@@ -36,38 +36,38 @@ export interface StateCue {
 }
 
 export const STEP_STATE_CUES: Record<DerivedStepState, StateCue> = {
-  pending: { label: 'Pending', Icon: Circle, sr: 'pending', color: 'text-gray-400', glyph: '○' },
-  running: { label: 'Running', Icon: Loader2, sr: 'running', color: 'text-blue-400', glyph: '▶' },
+  pending: { label: '等待中', Icon: Circle, sr: '等待中', color: 'text-gray-400', glyph: '○' },
+  running: { label: '运行中', Icon: Loader2, sr: '运行中', color: 'text-blue-400', glyph: '▶' },
   completed: {
-    label: 'Completed',
+    label: '已完成',
     Icon: CheckCircle2,
-    sr: 'completed',
+    sr: '已完成',
     color: 'text-emerald-400',
     glyph: '✓',
   },
   retried: {
-    label: 'Retried',
+    label: '重试过',
     Icon: RotateCcw,
-    sr: 'retried after a failed attempt',
+    sr: '失败后重试过',
     color: 'text-amber-400',
     glyph: '↻',
   },
   skipped: {
-    label: 'Skipped',
+    label: '已跳过',
     Icon: SkipForward,
-    sr: 'skipped',
+    sr: '已跳过',
     color: 'text-gray-500',
     glyph: '»',
   },
-  failed: { label: 'Failed', Icon: XCircle, sr: 'failed', color: 'text-red-400', glyph: '✗' },
-  cancelled: { label: 'Cancelled', Icon: Ban, sr: 'cancelled', color: 'text-orange-400', glyph: '⊘' },
+  failed: { label: '失败', Icon: XCircle, sr: '失败', color: 'text-red-400', glyph: '✗' },
+  cancelled: { label: '已取消', Icon: Ban, sr: '已取消', color: 'text-orange-400', glyph: '⊘' },
 }
 
 /** The declared-gap cue — a first-class state distinct from empty (BR-4). */
 export const GAP_CUE: StateCue = {
-  label: 'Declared gap',
+  label: '缺失事件',
   Icon: AlertTriangle,
-  sr: 'declared gap in the event sequence — one or more events are missing',
+  sr: '事件序列存在缺失，有一条或多条事件没有记录',
   color: 'text-yellow-400',
   glyph: '⋯',
 }

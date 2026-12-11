@@ -28,10 +28,10 @@ import { AgentAvatar, CHIP_TONES, ClockSince, copyText } from './runPageParts'
 export type ConsoleTab = 'terminal' | 'output' | 'params' | 'events'
 
 const TABS: { id: ConsoleTab; label: string }[] = [
-  { id: 'terminal', label: 'Terminal' },
-  { id: 'output', label: 'Output' },
-  { id: 'params', label: 'Params' },
-  { id: 'events', label: 'Events' },
+  { id: 'terminal', label: '终端' },
+  { id: 'output', label: '输出' },
+  { id: 'params', label: '参数' },
+  { id: 'events', label: '事件' },
 ]
 
 /** Whether the workflow spec could be read for the Params tab. */
@@ -97,14 +97,14 @@ export function StepConsole({ runId, step, terminalId, runEnded, specStatus, eve
   }
 
   return (
-    <section aria-label={`Step ${step.id}`} className="flex min-h-0 flex-1 flex-col gap-3" data-testid="step-console">
+    <section aria-label={`步骤 ${step.id}`} className="flex min-h-0 flex-1 flex-col gap-3" data-testid="step-console">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <AgentAvatar agent={step.agent} large />
         <h2 className="truncate text-base font-semibold text-white">{step.id}</h2>
         <ConsoleStateChip step={step} runEnded={runEnded} />
         <div
           role="tablist"
-          aria-label={`Step ${step.id}`}
+          aria-label={`步骤 ${step.id}`}
           className="ml-1 inline-flex rounded-[9px] border border-gray-800 bg-[#0f151d] p-[3px]"
         >
           {TABS.map(t => (
@@ -140,14 +140,14 @@ export function StepConsole({ runId, step, terminalId, runEnded, specStatus, eve
           type="button"
           onClick={doCopy}
           disabled={!copyValue}
-          title={copyValue ? `Copy the ${tabLabel} text` : `Nothing to copy on the ${tabLabel} tab`}
+          title={copyValue ? `复制${tabLabel}文本` : `${tabLabel}标签页没有可复制的内容`}
           className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-lg border border-gray-700 bg-[#131b25] px-2.5 text-xs font-medium text-gray-200 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {copied === 'copied' ? <CopyCheck size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-          {copied === 'copied' ? 'Copied' : copied === 'failed' ? 'Copy failed' : 'Copy'}
+          {copied === 'copied' ? '已复制' : copied === 'failed' ? '复制失败' : '复制'}
         </button>
         <span aria-live="polite" className="sr-only" data-testid="console-copy-status">
-          {copied === 'copied' ? `Copied the ${tabLabel} text` : copied === 'failed' ? 'Copy failed' : ''}
+          {copied === 'copied' ? `已复制${tabLabel}文本` : copied === 'failed' ? '复制失败' : ''}
         </span>
       </header>
       <div
@@ -194,11 +194,11 @@ function ConsoleStateChip({ step, runEnded }: { step: RailStep; runEnded: boolea
       text
     )
   } else if (step.activity === 'pending') {
-    label = runEnded ? 'Not run' : 'Waiting'
+    label = runEnded ? '未运行' : '等待中'
   } else if (step.seconds != null && key === 'completed') {
-    label = `${text} in ${formatDuration(step.seconds)}`
+    label = `${text} 用时 ${formatDuration(step.seconds)}`
   } else if (step.seconds != null && key === 'failed') {
-    label = `${text} after ${formatDuration(step.seconds)}`
+    label = `${text} 之后用时 ${formatDuration(step.seconds)}`
   } else {
     label = text
   }
@@ -225,35 +225,35 @@ function Note({ children }: { children: React.ReactNode }) {
 function ParamsView({ step, specStatus }: { step: RailStep; specStatus: SpecStatus }) {
   const spec = step.spec
   if (!spec) {
-    if (specStatus === 'loading') return <Note>Reading the workflow file...</Note>
+    if (specStatus === 'loading') return <Note>正在读取工作流文件…</Note>
     if (specStatus === 'script') {
-      return <Note>This is a Python workflow, so its steps have no params in a workflow file.</Note>
+      return <Note>这是 Python 工作流，步骤参数不在工作流文件里。</Note>
     }
     if (specStatus === 'unavailable') {
-      return <Note>The workflow file could not be read, so this step&apos;s params are not shown.</Note>
+      return <Note>工作流文件读取失败，无法显示该步骤的参数。</Note>
     }
-    return <Note>This step is not in the current workflow file.</Note>
+    return <Note>当前工作流文件中没有这个步骤。</Note>
   }
   const call = spec.call ?? 'handoff'
   const params = Object.entries(spec.params ?? {})
   return (
     <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-gray-800 bg-[#0f151d] p-4" data-testid="step-params">
       <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-        <dt className="text-gray-500">Agent</dt>
+        <dt className="text-gray-500">智能体</dt>
         <dd className="break-all font-mono text-gray-200">{spec.agent}</dd>
-        <dt className="text-gray-500">Provider</dt>
+        <dt className="text-gray-500">提供方</dt>
         <dd className="break-all font-mono text-gray-200">{spec.provider}</dd>
-        <dt className="text-gray-500">Call type</dt>
+        <dt className="text-gray-500">调用类型</dt>
         <dd className="font-mono text-gray-200">
           {call}
-          {isReservedCall(call) && <span className="ml-2 font-sans text-xs text-amber-300">not built yet</span>}
+          {isReservedCall(call) && <span className="ml-2 font-sans text-xs text-amber-300">尚未实现</span>}
         </dd>
       </dl>
-      <h3 className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Params</h3>
+      <h3 className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">参数</h3>
       {params.length === 0 ? (
-        <p className="mt-2 text-sm text-gray-400">This step has no params.</p>
+        <p className="mt-2 text-sm text-gray-400">该步骤没有参数。</p>
       ) : (
-        <table className="mt-2 w-full text-sm" aria-label={`Params of step ${step.id}`}>
+        <table className="mt-2 w-full text-sm" aria-label={`步骤 ${step.id} 的参数`}>
           <tbody>
             {params.map(([name, value]) => (
               <tr key={name} className="border-t border-gray-800/70 first:border-t-0">
@@ -265,17 +265,17 @@ function ParamsView({ step, specStatus }: { step: RailStep; specStatus: SpecStat
         </table>
       )}
       <p className="mt-5 text-xs text-gray-500" data-testid="step-params-source">
-        From the current workflow file. This run may have started from an earlier version of it.
+        取自当前工作流文件。这次运行可能是从更早的版本启动的。
       </p>
     </div>
   )
 }
 
 function EventsView({ stepId, rows }: { stepId: string; rows: LabelledEvent[] }) {
-  if (rows.length === 0) return <Note>No events for this step yet.</Note>
+  if (rows.length === 0) return <Note>该步骤暂无事件。</Note>
   return (
     <ol
-      aria-label={`Events of step ${stepId}`}
+      aria-label={`步骤 ${stepId} 的事件`}
       className="min-h-0 flex-1 divide-y divide-gray-800/70 overflow-auto rounded-xl border border-gray-800 bg-[#0f151d]"
     >
       {rows.map(row => {

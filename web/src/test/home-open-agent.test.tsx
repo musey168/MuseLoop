@@ -56,7 +56,7 @@ describe('Home opens an agent', () => {
     const onOpenAgent = vi.fn()
     render(<DashboardHome onNavigate={vi.fn()} onOpenAgent={onOpenAgent} />)
     await settle()
-    const open = screen.getByRole('button', { name: 'Open reviewer review01' })
+    const open = screen.getByRole('button', { name: '打开 reviewer review01' })
     expect(open).toHaveTextContent('reviewer')
     expect(open).toHaveTextContent('review01')
     fireEvent.click(open)
@@ -66,7 +66,7 @@ describe('Home opens an agent', () => {
   it('gives the open target a 44 px height below the desktop breakpoint only', async () => {
     render(<DashboardHome onNavigate={vi.fn()} onOpenAgent={vi.fn()} />)
     await settle()
-    const cls = screen.getByRole('button', { name: 'Open developer alpha001' }).className
+    const cls = screen.getByRole('button', { name: '打开 developer alpha001' }).className
     expect(cls).toMatch(/\bmax-lg:min-h-11\b/)
     expect(cls).not.toMatch(/(^|\s)min-h-/)
   })

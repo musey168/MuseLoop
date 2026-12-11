@@ -54,8 +54,8 @@ describe('buildFlow', () => {
     expect(d.stepId).toBe('get')
     expect(d.fields).toEqual(['location'])
     expect(d.cases.map(c => [c.label, c.target])).toEqual([
-      ['location is Failure', 'exception'],
-      ['otherwise', 'check-dlq'],
+      ['location 等于 Failure', 'exception'],
+      ['否则分支', 'check-dlq'],
     ])
     // The list closes with an Otherwise case, so no answer falls off it.
     expect(d.open).toBe(false)
@@ -63,7 +63,7 @@ describe('buildFlow', () => {
       'get>d:get', 'd:get>exception', 'd:get>check-dlq', 'check-dlq>step-4', 'exception>step-4', 'step-4>step-4:end',
     ])
     expect(model.variables.map(v => [v.key, v.choices.map(c => c.label)])).toEqual([
-      ['get.location', ['"Failure"', 'anything else']],
+      ['get.location', ['"Failure"', '其它情况']],
     ])
   })
 
@@ -95,7 +95,7 @@ describe('buildFlow', () => {
       step('b'),
     ])
     expect(model.decisions[0].open).toBe(true)
-    expect(model.edges.filter(e => e.to === 'd:check:end').map(e => e.label)).toEqual(['no case matches'])
+    expect(model.edges.filter(e => e.to === 'd:check:end').map(e => e.label)).toEqual(['无匹配分支'])
   })
 
   it('keeps a `when` guard on the step it guards, not as a branch of its own', () => {
@@ -106,7 +106,7 @@ describe('buildFlow', () => {
     ])
     expect(model.decisions).toEqual([])
     const fix = model.nodes.find(n => n.kind === 'step' && n.id === 'fix')
-    expect(fix).toMatchObject({ guardLabel: 'if location is Failure' })
+    expect(fix).toMatchObject({ guardLabel: '当 location 等于 Failure 时' })
     // A guarded step still passes the run on, so the line is unbroken.
     expect(model.edges.map(e => `${e.from}>${e.to}`)).toEqual(['check>fix', 'fix>done', 'done>done:end'])
     // Its guard is an answer "what if" can try.
@@ -430,15 +430,15 @@ describe('FlowModal', () => {
 
   it('shows which steps would run for the tried value, and switches with the buttons', () => {
     open()
-    expect(screen.getByRole('dialog', { name: 'Flow of wf' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'wf 的流程' })).toBeInTheDocument()
     expect(screen.getByTestId('flow-node-exception')).toHaveAttribute('data-state', 'run')
     expect(screen.getByTestId('flow-node-check-dlq')).toHaveAttribute('data-state', 'skip')
-    expect(screen.getByTestId('flow-node-exception')).toHaveTextContent('would run')
+    expect(screen.getByTestId('flow-node-exception')).toHaveTextContent('将运行')
     // Each case labels its own edge out of the diamond.
-    expect(screen.getByTestId('flow-edge-label-d:get-exception')).toHaveTextContent('location is Failure')
-    expect(screen.getByTestId('flow-edge-label-d:get-check-dlq')).toHaveTextContent('otherwise')
+    expect(screen.getByTestId('flow-edge-label-d:get-exception')).toHaveTextContent('location 等于 Failure')
+    expect(screen.getByTestId('flow-edge-label-d:get-check-dlq')).toHaveTextContent('否则分支')
 
-    fireEvent.click(screen.getByRole('button', { name: 'anything else' }))
+    fireEvent.click(screen.getByRole('button', { name: '其它情况' }))
     expect(screen.getByTestId('flow-node-exception')).toHaveAttribute('data-state', 'skip')
     expect(screen.getByTestId('flow-node-check-dlq')).toHaveAttribute('data-state', 'run')
     expect(screen.getByTestId('flow-edge-d:get-check-dlq')).toHaveAttribute('data-hot', 'true')
@@ -449,11 +449,11 @@ describe('FlowModal', () => {
     fireEvent.click(await screen.findByTestId('flow-run-run-b'))
     await waitFor(() => expect(screen.getByTestId('flow-node-get')).toHaveAttribute('data-state', 'fail'))
     expect(screen.getByTestId('flow-node-exception')).toHaveAttribute('data-state', 'none')
-    expect(screen.getByRole('button', { name: 'Run history' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '运行历史' })).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(screen.getByTestId('flow-run-run-a'))
     await waitFor(() => expect(screen.getByTestId('flow-node-exception')).toHaveAttribute('data-state', 'run'))
-    fireEvent.click(screen.getByRole('button', { name: /Open this run/ }))
+    fireEvent.click(screen.getByRole('button', { name: /打开此运行/ }))
     expect(onOpenRun).toHaveBeenCalledWith('run-a')
   })
 
@@ -462,8 +462,8 @@ describe('FlowModal', () => {
     fireEvent.mouseEnter(screen.getByTestId('flow-node-exception'))
     const card = screen.getByTestId('flow-card')
     expect(card).toHaveTextContent('exception-agent · kiro_cli')
-    expect(card).toHaveTextContent('Reached when get decides location is Failure')
-    expect(card).toHaveTextContent('1 param: confirm')
+    expect(card).toHaveTextContent('当 get 判定为 location 等于 Failure 时到达')
+    expect(card).toHaveTextContent('1 个参数：confirm')
     fireEvent.click(screen.getByTestId('flow-node-exception'))
     fireEvent.mouseLeave(screen.getByTestId('flow-node-exception'))
     expect(screen.getByTestId('flow-card')).toBeInTheDocument()
@@ -484,7 +484,7 @@ describe('FlowModal', () => {
       />,
     )
     fireEvent.mouseEnter(screen.getByTestId('flow-node-fix'))
-    expect(screen.getByTestId('flow-card')).toHaveTextContent('Runs if location is Failure (from check)')
+    expect(screen.getByTestId('flow-card')).toHaveTextContent('运行条件：location 等于 Failure（来自 check）')
   })
 
   it('ends a decision path in a "Run ends" box, lit when that case is taken', () => {
@@ -498,9 +498,9 @@ describe('FlowModal', () => {
     render(<FlowModal name="wf" kind="yaml" model={model} runs={[]} onClose={() => {}} onOpenRun={() => {}} />)
     expect(screen.getByRole('button', { name: '"east"' })).toHaveAttribute('aria-pressed', 'true')
     const box = screen.getByTestId('flow-end-d:get')
-    expect(box).toHaveTextContent('Run ends')
+    expect(box).toHaveTextContent('运行结束')
     expect(box).not.toHaveAttribute('data-hot')
-    fireEvent.click(screen.getByRole('button', { name: 'anything else' }))
+    fireEvent.click(screen.getByRole('button', { name: '其它情况' }))
     expect(screen.getByTestId('flow-end-d:get')).toHaveAttribute('data-hot', 'true')
     expect(screen.getByTestId('flow-node-a')).toHaveAttribute('data-state', 'skip')
   })
@@ -508,7 +508,7 @@ describe('FlowModal', () => {
   it('closes on Escape, the close button and the backdrop', () => {
     const { onClose } = open()
     fireEvent.keyDown(window, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: 'Close flow' }))
+    fireEvent.click(screen.getByRole('button', { name: '关闭流程图' }))
     fireEvent.click(screen.getByTestId('flow-backdrop'))
     expect(onClose).toHaveBeenCalledTimes(3)
   })
@@ -516,7 +516,7 @@ describe('FlowModal', () => {
   it('stacks above the Workflows message bar', () => {
     render(<FlowModal name="wf" kind="yaml" model={buildFlow(STEPS)} runs={[]} onClose={() => {}} onOpenRun={() => {}} />)
     // The bar is z-[55], over the other dialogs; this one covers it.
-    expect(screen.getByRole('dialog', { name: 'Flow of wf' }).className).toContain('z-[60]')
+    expect(screen.getByRole('dialog', { name: 'wf 的流程' }).className).toContain('z-[60]')
   })
 })
 
@@ -544,7 +544,7 @@ describe('FlowModal on a decision into a guarded step', () => {
   it('What if: the replace case stays lit when replace is skipped by its guard, and runs on 2', () => {
     vi.spyOn(api, 'inspectWorkflowRun').mockImplementation(() => new Promise(() => {}))
     openTriage()
-    const items = screen.getByRole('group', { name: 'Try a value for items' })
+    const items = screen.getByRole('group', { name: '为 items 试一个值' })
     // The number field offers numbers, unquoted, on each side of `> 1`.
     expect(within(items).getAllByRole('button').map(b => b.textContent)).toEqual(['1', '2'])
     fireEvent.click(screen.getByRole('button', { name: '"replace"' }))
@@ -612,16 +612,16 @@ describe('the flow from the workflow page', () => {
     const [entry] = libraryEntries([def], [])
     render(<WorkflowDetail entry={entry} reloadKey={0} onEdit={() => {}} onDeleted={() => {}} onOpenRun={() => {}} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: /Open flow/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Flow of wf' })
+    fireEvent.click(await screen.findByRole('button', { name: /打开流程图/ }))
+    const dialog = screen.getByRole('dialog', { name: 'wf 的流程' })
     expect(within(dialog).getByTestId('flow-decision-get')).toBeInTheDocument()
     expect(within(dialog).getByTestId('flow-decision-get')).toHaveTextContent('location')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close flow' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭流程图' }))
     expect(screen.queryByRole('dialog')).toBeNull()
 
     fireEvent.keyDown(document.body, { key: 'f' })
-    expect(screen.getByRole('dialog', { name: 'Flow of wf' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'wf 的流程' })).toBeInTheDocument()
     // History is off when the workflow has no runs.
-    expect(screen.getByRole('button', { name: 'Run history' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '运行历史' })).toBeDisabled()
   })
 })

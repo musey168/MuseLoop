@@ -68,7 +68,7 @@ async function sideways(page: Page) {
 
 async function openAgentFromHome(page: Page, profile: string, id: string) {
   await page.goto('/')
-  await page.getByRole('button', { name: `Open ${profile} ${id}` }).tap()
+  await page.getByRole('button', { name: `打开 ${profile} ${id}` }).tap()
   await expect(page).toHaveURL(new RegExp(`#/agent/${id}$`))
   await expect(page.getByRole('heading', { name: profile })).toBeVisible()
 }
@@ -78,7 +78,7 @@ for (const tab of TABS) {
     const known = KNOWN_OVERFLOW[tab]
     if (known && page.viewportSize()!.width < known.below) test.fail(true, known.why)
     await page.goto(`/#/${tab}`)
-    await expect(page.getByTestId('screen-title')).toHaveText(tab === 'home' ? 'Agents' : tab === 'agents' ? 'Sessions' : new RegExp(`^${tab}$`, 'i'))
+    await expect(page.getByTestId('screen-title')).toHaveText(tab === 'home' ? '智能体' : tab === 'agents' ? '会话' : new RegExp(`^${tab}$`, 'i'))
     await page.waitForLoadState('networkidle')
     await sideways(page)
   })
@@ -96,7 +96,7 @@ test('the phone bar reaches every destination with touch-sized targets', async (
   await page.goto('/#/home')
   const nav = page.getByRole('navigation', { name: 'Primary' })
   for (const [name, hash, title] of [
-    ['Inbox', 'inbox', 'Inbox'], ['More', 'more', 'More'], ['Agents', 'home', 'Agents'],
+    ['收件箱', 'inbox', '收件箱'], ['更多', 'more', '更多'], ['智能体', 'home', '智能体'],
   ] as const) {
     const target = nav.getByRole('button', { name })
     const box = (await target.boundingBox())!
@@ -111,9 +111,9 @@ test('the phone bar reaches every destination with touch-sized targets', async (
 
 test('More opens Workspace by touch', async ({ page }) => {
   await page.goto('/#/more')
-  await page.getByRole('list', { name: 'More pages' }).getByRole('button', { name: 'Workspace' }).tap()
+  await page.getByRole('list', { name: '更多页面' }).getByRole('button', { name: '工作区' }).tap()
   await expect(page).toHaveURL(/#\/workspace$/)
-  await expect(page.getByTestId('screen-title')).toHaveText('Workspace')
+  await expect(page.getByTestId('screen-title')).toHaveText('工作区')
 })
 
 for (const route of ['inbox', 'more', 'new'] as const) {
@@ -121,36 +121,36 @@ for (const route of ['inbox', 'more', 'new'] as const) {
     await page.goto(`/#/${route}`)
     await page.reload()
     await expect(page).toHaveURL(new RegExp(`#/` + route + '$'))
-    if (route === 'new') await expect(page.getByRole('heading', { name: 'Spawn Agent' })).toBeVisible()
-    else await expect(page.getByTestId('screen-title')).toHaveText(route === 'inbox' ? 'Inbox' : 'More')
+    if (route === 'new') await expect(page.getByRole('heading', { name: '创建智能体' })).toBeVisible()
+    else await expect(page.getByTestId('screen-title')).toHaveText(route === 'inbox' ? '收件箱' : '更多')
   })
 }
 
 test('New closes with Back or Cancel without trapping browser history', async ({ page }) => {
   await page.goto('/#/inbox')
-  const newAgent = page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'New agent' })
+  const newAgent = page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: '新建智能体' })
   await newAgent.tap()
-  await expect(page.getByRole('heading', { name: 'Spawn Agent' })).toBeVisible()
-  await page.getByRole('button', { name: 'Cancel' }).tap()
+  await expect(page.getByRole('heading', { name: '创建智能体' })).toBeVisible()
+  await page.getByRole('button', { name: '取消' }).tap()
   await expect(page).toHaveURL(/#\/inbox$/)
-  await expect(page.getByRole('heading', { name: 'Spawn Agent' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '创建智能体' })).toHaveCount(0)
   await newAgent.tap()
   await page.goBack()
   await expect(page).toHaveURL(/#\/inbox$/)
-  await expect(page.getByRole('heading', { name: 'Spawn Agent' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '创建智能体' })).toHaveCount(0)
   await newAgent.tap()
   await page.evaluate(() => { window.location.hash = '#/agents' })
   await expect(page).toHaveURL(/#\/agents$/)
-  await expect(page.getByRole('heading', { name: 'Spawn Agent' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '创建智能体' })).toHaveCount(0)
 })
 
 test('the bottom bar is inert while the Sessions spawn dialog covers it', async ({ page }) => {
   await page.goto('/#/agents')
-  await page.getByRole('button', { name: 'Spawn Agent' }).first().tap()
-  await expect(page.getByRole('heading', { name: 'Spawn Agent' })).toBeVisible()
-  const bar = page.locator('nav[aria-label="Primary"]')
+  await page.getByRole('button', { name: '创建智能体' }).first().tap()
+  await expect(page.getByRole('heading', { name: '创建智能体' })).toBeVisible()
+  const bar = page.locator('nav[aria-label="主导航"]')
   await expect(bar.locator('..')).toHaveAttribute('inert', '')
-  await page.getByRole('button', { name: 'Cancel' }).tap()
+  await page.getByRole('button', { name: '取消' }).tap()
   await expect(bar.locator('..')).not.toHaveAttribute('inert', '')
 })
 
@@ -158,12 +158,12 @@ test('Add Agent inline form never traps the bottom bar, even after deselecting',
   await page.goto('/#/agents')
   await page.getByText('museloop-demo-alpha', { exact: true }).first().tap()
   await page.getByRole('button', { name: 'Add Agent' }).tap()
-  const bar = page.locator('nav[aria-label="Primary"]')
+  const bar = page.locator('nav[aria-label="主导航"]')
   await expect(bar.locator('..')).not.toHaveAttribute('inert', '')
   await page.getByText('museloop-demo-alpha', { exact: true }).first().tap()
   await expect(page.getByRole('button', { name: 'Add Agent' })).toHaveCount(0)
   await expect(bar.locator('..')).not.toHaveAttribute('inert', '')
-  await bar.getByRole('button', { name: 'Inbox' }).tap()
+  await bar.getByRole('button', { name: '收件箱' }).tap()
   await expect(page).toHaveURL(/#\/inbox$/)
 })
 
@@ -182,26 +182,26 @@ test('Inbox stops fetching while hidden and refreshes on return', async ({ page 
 
 test('reply: open an agent from Home, read its latest output, and send a message', async ({ page }) => {
   await openAgentFromHome(page, 'developer', 'alpha001')
-  const log = page.getByRole('log', { name: 'Latest output' })
+  const log = page.getByRole('log', { name: '最新输出' })
   await expect(log).toContainText('Done. Three issues found in the side panel.')
-  await expect(page.getByText('Showing 200 of 262 recent lines since the last input')).toBeVisible()
+  await expect(page.getByText('显示上次输入以来的 200 行中的 262 行')).toBeVisible()
   expect(parseFloat(await log.evaluate(el => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16)
   await sideways(page)
 
-  const field = page.getByRole('textbox', { name: 'Message to the agent' })
+  const field = page.getByRole('textbox', { name: '发给智能体的消息' })
   await field.tap()
   await field.fill('Please fix issue 2 first')
-  await page.getByRole('button', { name: 'Send' }).tap()
+  await page.getByRole('button', { name: '发送' }).tap()
   await expect(field).toHaveValue('')
   expect(api.writes).toContain(`POST /terminals/alpha001/input?message=${encodeURIComponent('Please fix issue 2 first')}&refuse_if_waiting=true`)
 })
 
 test('answer: a waiting agent gets an answer bar with quick replies', async ({ page }) => {
   await openAgentFromHome(page, 'reviewer', 'review01')
-  await expect(page.getByRole('region', { name: 'Agent reviewer' }).getByText('Awaiting Input')).toBeVisible()
+  await expect(page.getByRole('region', { name: '智能体 reviewer' }).getByText('等待输入')).toBeVisible()
   await expect(page.getByText('No quick replies for this prompt yet. If it is a menu, use the arrow keys and Enter, or Esc; otherwise open the live terminal.')).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Answer for the agent' })).toHaveCount(0)
-  await expect(page.getByRole('log', { name: 'Latest output' })).toContainText('Apply the suggested fix to App.tsx?')
+  await expect(page.getByRole('textbox', { name: '给智能体的回答' })).toHaveCount(0)
+  await expect(page.getByRole('log', { name: '最新输出' })).toContainText('Apply the suggested fix to App.tsx?')
   const replies = page.getByRole('group', { name: 'Quick replies' })
   await expect(replies).toBeVisible()
   await expect(replies.getByRole('button', { name: 'Answer 1' })).toHaveCount(0)
@@ -209,19 +209,19 @@ test('answer: a waiting agent gets an answer bar with quick replies', async ({ p
     const b = (await button.boundingBox())!
     expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44)
   }
-  await replies.getByRole('button', { name: 'Press Down' }).tap()
+  await replies.getByRole('button', { name: '按下 ↓' }).tap()
   await expect(replies).toBeVisible()
-  await replies.getByRole('button', { name: 'Press Enter' }).tap()
+  await replies.getByRole('button', { name: '按下 Enter' }).tap()
   await expect.poll(() => api.writes).toEqual(expect.arrayContaining([
     'POST /terminals/review01/answer',
   ]))
   await expect(replies).not.toBeVisible()
-  await expect(page.getByText('Answer sent; waiting for the agent.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Open live terminal' })).toHaveCount(0)
+  await expect(page.getByText('回答已发送，等待智能体处理。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '打开实时终端' })).toHaveCount(0)
   await page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 7_000))
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
-  await expect(page.getByText('Prompt still open: open the live terminal.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Open live terminal' })).toBeVisible()
+  await expect(page.getByText('回答已发送，等待智能体处理。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '打开实时终端' })).toBeVisible()
   expect(api.writes.filter(write => write === 'POST /terminals/review01/answer')).toHaveLength(2)
   await sideways(page)
 })
@@ -230,19 +230,19 @@ test('the message bar and the last output line stay above the soft keyboard', as
   await openAgentFromHome(page, 'developer', 'alpha001')
   const vh = page.viewportSize()!.height
   const keyboard = Math.round(vh * 0.45)
-  await page.getByRole('textbox', { name: 'Message to the agent' }).tap()
+  await page.getByRole('textbox', { name: '发给智能体的消息' }).tap()
   await page.evaluate(k => (window as unknown as { __keyboard: (k: number) => void }).__keyboard(k), keyboard)
   const visibleBottom = vh - keyboard
-  const send = page.getByRole('button', { name: 'Send' })
+  const send = page.getByRole('button', { name: '发送' })
   await expect.poll(async () => (await send.boundingBox())!.y + (await send.boundingBox())!.height).toBeLessThanOrEqual(visibleBottom + 0.5)
-  const bar = (await page.getByRole('textbox', { name: 'Message to the agent' }).boundingBox())!
+  const bar = (await page.getByRole('textbox', { name: '发给智能体的消息' }).boundingBox())!
   expect(bar.y + bar.height).toBeLessThanOrEqual(visibleBottom + 0.5)
-  const log = (await page.getByRole('log', { name: 'Latest output' }).boundingBox())!
+  const log = (await page.getByRole('log', { name: '最新输出' }).boundingBox())!
   expect(log.height).toBeGreaterThan(20)
   expect(log.y + log.height).toBeLessThanOrEqual(bar.y + 0.5)
   // The pane follows the end of the output, so the prompt's last lines stay in
   // view after the keyboard shrank the screen.
-  await expect.poll(() => page.getByRole('log', { name: 'Latest output' }).evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight))
+  await expect.poll(() => page.getByRole('log', { name: '最新输出' }).evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight))
     .toBeLessThanOrEqual(2)
   await page.evaluate(() => (window as unknown as { __keyboard: (k: number) => void }).__keyboard(0))
 })
@@ -263,20 +263,20 @@ test('a hidden page makes no requests, and refreshes at once when shown again', 
 
 test('the agent screen and its draft survive a reload, and Back returns Home', async ({ page }) => {
   await openAgentFromHome(page, 'developer', 'alpha001')
-  await page.getByRole('textbox', { name: 'Message to the agent' }).fill('half a thought')
+  await page.getByRole('textbox', { name: '发给智能体的消息' }).fill('half a thought')
   await page.reload()
   await expect(page.getByRole('heading', { name: 'developer' })).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Message to the agent' })).toHaveValue('half a thought')
-  await page.getByRole('button', { name: 'Back' }).tap()
+  await expect(page.getByRole('textbox', { name: '发给智能体的消息' })).toHaveValue('half a thought')
+  await page.getByRole('button', { name: '返回' }).tap()
   await expect(page.getByRole('heading', { name: 'developer' })).toBeHidden()
-  await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Agents' })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByTestId('screen-title')).toHaveText('Agents')
+  await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: '智能体' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByTestId('screen-title')).toHaveText('智能体')
 })
 
 test('a tab survives a reload', async ({ page }) => {
   await page.goto('/#/flows')
   await page.reload()
-  await expect(page.getByTestId('screen-title')).toHaveText('Flows')
+  await expect(page.getByTestId('screen-title')).toHaveText('定时任务')
 })
 
 test('form fields are at least 16 px, so iOS does not zoom on focus', async ({ page }) => {
@@ -294,7 +294,7 @@ test('form fields are at least 16 px, so iOS does not zoom on focus', async ({ p
   }
   await openAgentFromHome(page, 'reviewer', 'review01')
   await collect('agent detail')
-  await page.getByRole('button', { name: 'Back' }).tap()
+  await page.getByRole('button', { name: '返回' }).tap()
   await page.getByText('Message agent...').first().tap()
   await collect('home quick send')
   for (const tab of ['settings', 'profiles', 'agents'] as const) {

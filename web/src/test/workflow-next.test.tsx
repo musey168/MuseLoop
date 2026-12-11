@@ -241,9 +241,9 @@ describe('validateBuilder: next', () => {
   })
 
   it('needs a target that exists and is below this step', () => {
-    expect(errorsOf([step('a', { next: { kind: 'step', to: '' } }), step('b')], 0).next).toBe('Pick a step, or end the run.')
-    expect(errorsOf([step('a', { next: { kind: 'step', to: 'gone' } }), step('b')], 0).next).toBe('No step has this id. Pick another.')
-    expect(errorsOf([step('a'), step('b', { next: { kind: 'step', to: 'a' } })], 1).next).toBe('Pick a step below this one.')
+    expect(errorsOf([step('a', { next: { kind: 'step', to: '' } }), step('b')], 0).next).toBe('请选择一个步骤，或结束本次运行。')
+    expect(errorsOf([step('a', { next: { kind: 'step', to: 'gone' } }), step('b')], 0).next).toBe('没有这个步骤 ID，请换一个。')
+    expect(errorsOf([step('a'), step('b', { next: { kind: 'step', to: 'a' } })], 1).next).toBe('请选择下面的步骤。')
     expect(errorsOf([step('a', { next: { kind: 'step', to: 'b' } }), step('b')], 0).next).toBeUndefined()
     // Ending the run is always allowed.
     expect(errorsOf([step('a'), step('b')], 0).next).toBeUndefined()
@@ -267,10 +267,10 @@ describe('validateBuilder: next', () => {
       ],
       0,
     )
-    expect(errors['next.0.field']).toBe('Otherwise must be the last case.')
-    expect(errors['next.1.value']).toBe('Use one of: x, y.')
-    expect(errors['next.1.to']).toBe('No step has this id. Pick another.')
-    expect(errors['next.2.field']).toBe('Nothing this step can read returns this name. Pick another.')
+    expect(errors['next.0.field']).toBe('「否则」分支必须是最后一个分支。')
+    expect(errors['next.1.value']).toBe('请使用其中之一：x, y.')
+    expect(errors['next.1.to']).toBe('没有这个步骤 ID，请换一个。')
+    expect(errors['next.2.field']).toBe('本步骤可读取的内容里没有这个名称，请换一个。')
   })
 
   it('refuses a step that both decides and has a Run this step condition', () => {
@@ -285,7 +285,7 @@ describe('validateBuilder: next', () => {
       ],
       1,
     )
-    expect(errors.next).toBe('A step that decides cannot also have a "Run this step" condition.')
+    expect(errors.next).toBe('带条件分支的步骤不能再设「运行此步骤」条件。')
   })
 
   it('needs an Otherwise when a case reads a step that can be skipped', () => {
@@ -307,7 +307,7 @@ describe('validateBuilder: next', () => {
       d,
       step('end'),
     ]
-    const message = "This decision needs an Otherwise, because step 'report' can be skipped."
+    const message = "这个分支需要加「否则」，因为步骤 'report' 可能被跳过。"
     expect(errorsOf(base(decide()), 2).next).toBe(message)
     expect(errorsOf(base(decide({}, true)), 2).next).toBeUndefined()
 
@@ -320,7 +320,7 @@ describe('validateBuilder: next', () => {
       step('end'),
     ]
     viaPrompt[1] = { ...viaPrompt[1], next: { kind: 'step', to: 'middle' } }
-    expect(errorsOf(viaPrompt, 3).next).toBe("This decision needs an Otherwise, because step 'middle' can be skipped.")
+    expect(errorsOf(viaPrompt, 3).next).toBe("这个分支需要加「否则」，因为步骤 'middle' 可能被跳过。")
 
     // The deciding step itself can be skipped when its prompt reads a skippable step.
     const selfSkipped = base(step('decide', {
@@ -383,7 +383,7 @@ describe('appendStep, dropStep and followRenames', () => {
       1,
     )
     expect(viaCase[0].next).toMatchObject({ cases: [{ to: 'check' }, { to: '' }] })
-    expect(validateBuilder(workflow(viaCase))['steps.0.next.0.to']).toBe('No step has this id. Pick another.')
+    expect(validateBuilder(workflow(viaCase))['steps.0.next.0.to']).toBe('没有这个步骤 ID，请换一个。')
     const cases = dropStep(
       [DECIDE.steps[0], step('report', { next: { kind: 'step', to: 'escalate' } }), step('escalate')],
       1,
@@ -463,14 +463,14 @@ describe('appendStep, dropStep and followRenames', () => {
       1,
     )
     expect(steps[0].next).toEqual({ kind: 'step', to: '' })
-    expect(validateBuilder(workflow(steps))['steps.0.next']).toBe('Pick a step, or end the run.')
+    expect(validateBuilder(workflow(steps))['steps.0.next']).toBe('请选择一个步骤，或结束本次运行。')
   })
 
   it('words where a step sends the run', () => {
-    expect(nextLabel({ kind: 'end' })).toBe('then the run ends')
-    expect(nextLabel({ kind: 'step', to: 'b' })).toBe('then b')
-    expect(nextLabel({ kind: 'step', to: '' })).toBe('then nowhere yet')
-    expect(nextLabel(DECIDE.steps[0].next)).toBe('decides between 3 paths')
+    expect(nextLabel({ kind: 'end' })).toBe('然后运行结束')
+    expect(nextLabel({ kind: 'step', to: 'b' })).toBe('然后转到 b')
+    expect(nextLabel({ kind: 'step', to: '' })).toBe('然后尚未指定去向')
+    expect(nextLabel(DECIDE.steps[0].next)).toBe('在 3 条路径间做分支')
   })
 })
 
@@ -490,9 +490,9 @@ describe('the flow a decision draws', () => {
     render(<FlowDiagram model={buildFlow(steps)} />)
     expect(screen.getByTestId('flow-decision-check')).toHaveTextContent('verdict')
     expect(screen.getByTestId('flow-edge-check-d:check')).toBeInTheDocument()
-    expect(screen.getByTestId('flow-edge-label-d:check-report')).toHaveTextContent('verdict is pass')
-    expect(screen.getByTestId('flow-edge-label-d:check-escalate')).toHaveTextContent('otherwise')
-    expect(screen.getByTestId('flow-end-escalate')).toHaveTextContent('Run ends')
+    expect(screen.getByTestId('flow-edge-label-d:check-report')).toHaveTextContent('verdict 等于 pass')
+    expect(screen.getByTestId('flow-edge-label-d:check-escalate')).toHaveTextContent('否则分支')
+    expect(screen.getByTestId('flow-end-escalate')).toHaveTextContent('运行结束')
   })
 })
 
@@ -522,28 +522,28 @@ describe('the Then control', () => {
 
   it('ends the run by default, and goes to a step below when asked', () => {
     render(<Harness initial={step('check')} below={['report', 'escalate']} readable={READABLE} />)
-    expect(screen.getByLabelText('What happens after step 1')).toHaveValue('end')
-    expect(screen.getByTestId('step-1-then-hint')).toHaveTextContent('The run ends after this step.')
+    expect(screen.getByLabelText('步骤 1 之后做什么')).toHaveValue('end')
+    expect(screen.getByTestId('step-1-then-hint')).toHaveTextContent('运行到此步骤后结束，之后的步骤全部跳过。')
 
-    fireEvent.change(screen.getByLabelText('What happens after step 1'), { target: { value: 'step' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 之后做什么'), { target: { value: 'step' } })
     // It starts on the step just below, the common case.
     expect(next()).toEqual({ kind: 'step', to: 'report' })
-    const goes = screen.getByLabelText('Step 1 goes to')
-    expect(within(goes).getAllByRole('option').map(o => o.textContent)).toEqual(['Pick a step', 'report', 'escalate'])
+    const goes = screen.getByLabelText('步骤 1 转到')
+    expect(within(goes).getAllByRole('option').map(o => o.textContent)).toEqual(['请选择步骤', 'report', 'escalate'])
     fireEvent.change(goes, { target: { value: 'escalate' } })
     expect(next()).toEqual({ kind: 'step', to: 'escalate' })
   })
 
   it('cannot go to a step, or decide, when nothing comes after it', () => {
     render(<Harness initial={step('only')} below={[]} readable={[]} />)
-    expect(screen.getByRole('option', { name: 'Go to a step' })).toBeDisabled()
-    expect(screen.getByRole('option', { name: 'Decide' })).toBeDisabled()
-    expect(screen.getByTestId('step-1-then-hint')).toHaveTextContent('The run ends after this step.')
+    expect(screen.getByRole('option', { name: '转到某个步骤' })).toBeDisabled()
+    expect(screen.getByRole('option', { name: '条件分支' })).toBeDisabled()
+    expect(screen.getByTestId('step-1-then-hint')).toHaveTextContent('运行到此步骤后结束，之后的步骤全部跳过。')
   })
 
   it('starts a decision with one case and an Otherwise, reading this step’s own answer', () => {
     render(<Harness initial={step('check', { answer: [field('verdict', 'string', 'pass, fail')] })} below={['report', 'escalate']} readable={READABLE} />)
-    fireEvent.change(screen.getByLabelText('What happens after step 1'), { target: { value: 'decide' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 之后做什么'), { target: { value: 'decide' } })
     expect(next()).toEqual({
       kind: 'decide',
       cases: [
@@ -551,22 +551,22 @@ describe('the Then control', () => {
         { condition: null, to: 'escalate' },
       ],
     })
-    expect(screen.getByTestId('step-1-then-hint')).toHaveTextContent('The first case that holds wins, so the order matters.')
-    expect(screen.getByLabelText('What step 1 case 1 checks')).toHaveValue('check.verdict')
+    expect(screen.getByTestId('step-1-then-hint')).toHaveTextContent('第一个成立的分支生效，所以顺序很重要。')
+    expect(screen.getByLabelText('步骤 1 第 1 个分支读取的内容')).toHaveValue('check.verdict')
     // The allowed values come as a list, as they do for Run this step.
-    expect(screen.getByLabelText('Value step 1 case 1 compares with').tagName).toBe('SELECT')
+    expect(screen.getByLabelText('步骤 1 第 1 个分支的比较值').tagName).toBe('SELECT')
   })
 
   it('adds a case before Otherwise, edits it, and removes it', () => {
     render(<Harness initial={step('check', { answer: [field('verdict', 'string', 'pass, fail')] })} below={['report', 'escalate']} readable={READABLE} />)
-    fireEvent.change(screen.getByLabelText('What happens after step 1'), { target: { value: 'decide' } })
-    fireEvent.click(screen.getByRole('button', { name: /Add case/ }))
+    fireEvent.change(screen.getByLabelText('步骤 1 之后做什么'), { target: { value: 'decide' } })
+    fireEvent.click(screen.getByRole('button', { name: /添加分支/ }))
     expect(screen.getByTestId('step-1-case-2')).toBeInTheDocument()
     expect(screen.getByTestId('step-1-otherwise')).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('Value step 1 case 2 compares with'), { target: { value: 'fail' } })
-    fireEvent.change(screen.getByLabelText('Step 1 case 2 goes to'), { target: { value: 'escalate' } })
-    fireEvent.change(screen.getByLabelText('Step 1 otherwise goes to'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 第 2 个分支的比较值'), { target: { value: 'fail' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 第 2 个分支转到'), { target: { value: 'escalate' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 的否则分支转到'), { target: { value: '' } })
     expect(next()).toEqual({
       kind: 'decide',
       cases: [
@@ -576,11 +576,11 @@ describe('the Then control', () => {
       ],
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove step 1 case 2' }))
+    fireEvent.click(screen.getByRole('button', { name: '删除步骤 1 的第 2 个分支' }))
     expect(screen.queryByTestId('step-1-case-2')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove step 1 otherwise' }))
+    fireEvent.click(screen.getByRole('button', { name: '删除步骤 1 的否则分支' }))
     expect(screen.queryByTestId('step-1-otherwise')).toBeNull()
-    expect(screen.getByRole('button', { name: /Add Otherwise/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /添加「否则」分支/ })).toBeInTheDocument()
   })
 
   it('shows the error next to the case it belongs to', () => {
@@ -603,8 +603,8 @@ describe('the Then control', () => {
       />,
     )
     const row = screen.getByTestId('step-1-case-1')
-    expect(within(row).getByText('Use one of: pass, fail.')).toBeInTheDocument()
-    expect(within(row).getByText('No step has this id. Pick another.')).toBeInTheDocument()
+    expect(within(row).getByText('请使用其中之一：pass, fail.')).toBeInTheDocument()
+    expect(within(row).getByText('没有这个步骤 ID，请换一个。')).toBeInTheDocument()
   })
 })
 
@@ -620,18 +620,18 @@ describe('the builder writes next as the steps change', () => {
     render(<WorkflowBuilder mode="create" onClose={() => {}} onSaved={() => {}} />)
     // Let the provider and run-list reads land before the form is driven.
     await act(async () => { await new Promise(r => setTimeout(r, 0)) })
-    const yaml = () => (screen.getByLabelText('Workflow YAML') as HTMLTextAreaElement).value
+    const yaml = () => (screen.getByLabelText('工作流 YAML') as HTMLTextAreaElement).value
     expect(yaml()).toContain('"id": "step-1"')
     expect(yaml()).toContain('    "next":\n')
 
-    fireEvent.click(screen.getByRole('button', { name: /Add step/ }))
+    fireEvent.click(screen.getByRole('button', { name: /添加步骤/ }))
     expect(yaml()).toContain('    "next": "step-2"')
-    fireEvent.click(screen.getByRole('button', { name: /Add step/ }))
+    fireEvent.click(screen.getByRole('button', { name: /添加步骤/ }))
     expect(yaml()).toContain('    "next": "step-3"')
     // Step 1 still goes to step 2, and step 3 ends the run.
     expect(yaml().indexOf('"next": "step-2"')).toBeLessThan(yaml().indexOf('"next": "step-3"'))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove step 2' }))
+    fireEvent.click(screen.getByRole('button', { name: '移除第 2 步' }))
     expect(yaml()).not.toContain('"step-2"')
     expect(yaml()).toContain('    "next": "step-3"')
   })
@@ -640,15 +640,15 @@ describe('the builder writes next as the steps change', () => {
     const { WorkflowBuilder } = await import('../components/workflow/WorkflowBuilder')
     render(<WorkflowBuilder mode="create" onClose={() => {}} onSaved={() => {}} />)
     await act(async () => { await new Promise(r => setTimeout(r, 0)) })
-    const yaml = () => (screen.getByLabelText('Workflow YAML') as HTMLTextAreaElement).value
-    fireEvent.click(screen.getByRole('button', { name: /Add step/ }))
+    const yaml = () => (screen.getByLabelText('工作流 YAML') as HTMLTextAreaElement).value
+    fireEvent.click(screen.getByRole('button', { name: /添加步骤/ }))
     expect(yaml()).toContain('    "next": "step-2"')
-    fireEvent.change(screen.getByLabelText('Step 2 id'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('步骤 2 的 ID'), { target: { value: '' } })
     // Cleared: step 1 keeps the old id, so the form asks for it.
     expect(yaml()).toContain('    "next": "step-2"')
-    fireEvent.change(screen.getByLabelText('Step 2 id'), { target: { value: 'x' } })
+    fireEvent.change(screen.getByLabelText('步骤 2 的 ID'), { target: { value: 'x' } })
     expect(yaml()).toContain('    "next": "x"')
-    fireEvent.change(screen.getByLabelText('Step 2 id'), { target: { value: 'xy' } })
+    fireEvent.change(screen.getByLabelText('步骤 2 的 ID'), { target: { value: 'xy' } })
     expect(yaml()).toContain('    "next": "xy"')
   })
 })

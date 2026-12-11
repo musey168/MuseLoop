@@ -134,7 +134,7 @@ export function useEventFollow(
           headers: withAuth({ Accept: 'text/event-stream' }),
           signal: controller.signal,
         })
-        if (!res.ok || !res.body) throw new Error(`SSE ${res.status}`)
+        if (!res.ok || !res.body) throw new Error(`事件流连接失败：${res.status}`)
         setConnected(true)
 
         const reader = res.body.getReader()

@@ -179,7 +179,7 @@
  },
  "GET /fleet/status": {
   "body": {
-   "detail": "No fleet configured. Set MUSELOOP_ and MUSELOOP_ to point at your fleet's worker broker (port-forward it first if you are outside the cluster). These commands do not create a fleet: deploy one with its own manifests first, e.g. examples/museloop-clusters/kubernetes/eks/deploy.sh."
+   "detail": "未配置集群。请把 MUSELOOP_WORKER_BROKER_HOST 和 MUSELOOP_WORKER_BROKER_PORT 指向你的集群 worker broker（在集群外请先做端口转发）。这些命令不会创建集群：请先用集群自己的清单部署好，再回到这里。"
   },
   "status": 503
  },
@@ -189,7 +189,7 @@
     "agent_profile": "developer",
     "enabled": true,
     "engine": null,
-    "file_path": "/srv/demo/.aws/cli-agent-orchestrator/flows/nightly-check.flow.md",
+    "file_path": "/srv/demo/.museloop/flows/nightly-check.flow.md",
     "last_run": null,
     "name": "nightly-check",
     "next_run": "2026-12-01T02:00:00",
@@ -214,7 +214,7 @@
    ],
    "instance_label": null,
    "provider_init_timeout": 60,
-   "service": "cli-agent-orchestrator",
+   "service": "museloop",
    "status": "ok",
    "terminal_backend": "tmux",
    "version": "2.5.5"
@@ -384,9 +384,9 @@
  "GET /settings/agent-dirs": {
   "body": {
    "agent_dirs": {
-    "museloop_installed": "/srv/demo/.aws/cli-agent-orchestrator/agent-context",
-    "claude_code": "/srv/demo/.aws/cli-agent-orchestrator/agent-store",
-    "codex": "/srv/demo/.aws/cli-agent-orchestrator/agent-store",
+    "museloop_installed": "/srv/demo/.museloop/agent-context",
+    "claude_code": "/srv/demo/.museloop/agent-store",
+    "codex": "/srv/demo/.museloop/agent-store",
     "kiro_cli": "/srv/demo/.kiro/agents"
    },
    "disabled_dirs": [],

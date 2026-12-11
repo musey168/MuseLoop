@@ -142,18 +142,18 @@ export function eventOutcome(ev: WorkflowEvent): string | null {
 }
 
 const RUN_OUTCOME_WORDS: Record<string, string> = {
-  'run.completed': 'completed',
-  'run.failed': 'failed',
-  'run.cancelled': 'cancelled',
+  'run.completed': '完成',
+  'run.failed': '失败',
+  'run.cancelled': '取消',
 }
 
 /** Why a step was skipped, in plain words, by the reason its `step.skipped` event names. */
 const SKIP_REASON_PHRASES: Record<string, string> = {
-  upstream_halt: 'an earlier step stopped the run',
-  cancelled: 'the run was cancelled',
-  condition_false: 'its condition was false',
-  upstream_skipped: "it uses a skipped step's answer",
-  not_on_path: 'the workflow took another path',
+  upstream_halt: '前面的步骤中止了运行',
+  cancelled: '运行被取消',
+  condition_false: '它的条件为假',
+  upstream_skipped: '它依赖的步骤被跳过了',
+  not_on_path: '工作流走了另一条路径',
 }
 
 /**
@@ -170,26 +170,26 @@ export function eventLabels(events: WorkflowEvent[], runStartedAt?: string | nul
   let runStart: number | null = eventTimeMs(runStartedAt)
   return events.map(ev => {
     const at = eventTimeMs(ev.ts)
-    const attempt = ev.attempt != null ? `Attempt ${ev.attempt}` : 'Attempt'
+    const attempt = ev.attempt != null ? `第 ${ev.attempt} 次尝试` : '尝试'
     switch (ev.event_type) {
       case 'step.started':
         if (ev.step_id) stepStarts.set(ev.step_id, at)
-        return 'Step started'
+        return '步骤已启动'
       case 'step.attempt.started':
-        return `${attempt} started`
+        return `${attempt}已开始`
       case 'terminal.created':
-        return 'Terminal opened'
+        return '终端已打开'
       case 'step.attempt.failed':
-        return ev.error_kind ? `${attempt} failed (${ev.error_kind})` : `${attempt} failed`
+        return ev.error_kind ? `${attempt}失败（${ev.error_kind}）` : `${attempt}失败`
       case 'step.completed': {
         const s = secondsBetween(ev.step_id ? stepStarts.get(ev.step_id) : null, at)
-        return s != null ? `Step completed in ${formatDuration(s)}` : 'Step completed'
+        return s != null ? `步骤完成，用时 ${formatDuration(s)}` : '步骤已完成'
       }
       case 'step.failed':
-        return 'Step failed'
+        return '步骤失败'
       case 'step.skipped':
-        if (!ev.reason) return 'Step skipped'
-        return `Step skipped (${SKIP_REASON_PHRASES[ev.reason] ?? ev.reason})`
+        if (!ev.reason) return '步骤已跳过'
+        return `步骤已跳过（${SKIP_REASON_PHRASES[ev.reason] ?? ev.reason}）`
       case 'run.started':
         if (at != null) runStart = at
         return ev.event_type
@@ -202,7 +202,7 @@ export function eventLabels(events: WorkflowEvent[], runStartedAt?: string | nul
         // start: counting from the first start would include the time the run
         // sat stopped.
         runStart = null
-        return s != null ? `Run ${word} in ${formatDuration(s)}` : `Run ${word}`
+        return s != null ? `运行${word}，用时 ${formatDuration(s)}` : `运行${word}`
       }
       default:
         return ev.event_type

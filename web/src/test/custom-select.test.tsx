@@ -150,7 +150,7 @@ describe('CustomSelect — searchable', () => {
     const menu = screen.getByTestId('custom-select-menu')
     expect(menu.textContent?.indexOf('First')).toBeLessThan(menu.textContent!.indexOf('Second'))
     fireEvent.change(input, { target: { value: 'no match' } })
-    expect(screen.getByRole('status')).toHaveTextContent('No options match')
+    expect(screen.getByRole('status')).toHaveTextContent('没有匹配的选项')
     fireEvent.change(input, { target: { value: '   ' } })
     expect(screen.getAllByRole('option')).toHaveLength(4)
   })
@@ -328,15 +328,15 @@ describe('CustomSelect — review regressions', () => {
       expect(input).not.toHaveAttribute('aria-activedescendant')
       expect(onChange).not.toHaveBeenCalled()
     }
-    expect(screen.getByText('No options available')).toBeInTheDocument()
-    expect(fireEvent.mouseDown(screen.getByText('No options available'))).toBe(false)
+    expect(screen.getByText('没有可选项')).toBeInTheDocument()
+    expect(fireEvent.mouseDown(screen.getByText('没有可选项'))).toBe(false)
   })
 
   it('uses generic search copy and accepts caller overrides without changing the trigger placeholder', () => {
     const { input, rerender, onChange } = setup('')
-    expect(input).toHaveAttribute('placeholder', 'Search options...')
+    expect(input).toHaveAttribute('placeholder', '搜索选项…')
     fireEvent.change(input, { target: { value: 'missing' } })
-    expect(screen.getByRole('status')).toHaveTextContent('No options match')
+    expect(screen.getByRole('status')).toHaveTextContent('没有匹配的选项')
     rerender(<CustomSelect searchable ariaLabel="pick" value="" options={OPTIONS} onChange={onChange} placeholder="Pick letter" searchPlaceholder="Find letters" noResultsMessage="No letters" />)
     expect(input).toHaveAttribute('placeholder', 'Find letters')
     expect(screen.getByRole('status')).toHaveTextContent('No letters')

@@ -39,10 +39,10 @@ export function useDiagnosticsExport(runId: string): { exporting: boolean; expor
         a.remove()
         URL.revokeObjectURL(url)
       }
-      showNotice({ type: 'success', message: 'Diagnostics exported' })
+      showNotice({ type: 'success', message: '诊断信息已导出' })
     } catch (e) {
       const err = e as ApiError
-      showNotice({ type: 'error', message: err?.detail || err?.message || 'Export failed' })
+      showNotice({ type: 'error', message: err?.detail || err?.message || '导出失败' })
     } finally {
       setExporting(false)
     }
@@ -59,7 +59,7 @@ export function DiagnosticsExportButton({ runId }: DiagnosticsExportButtonProps)
       type="button"
       onClick={exportDiagnostics}
       disabled={exporting}
-      aria-label="Export diagnostics bundle"
+      aria-label="导出诊断信息包"
       className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-200 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors focus:outline-hidden focus:ring-2 focus:ring-emerald-500 disabled:opacity-60"
     >
       {exporting ? (
@@ -67,7 +67,7 @@ export function DiagnosticsExportButton({ runId }: DiagnosticsExportButtonProps)
       ) : (
         <Download size={14} aria-hidden="true" />
       )}
-      Export diagnostics
+      导出诊断信息
     </button>
   )
 }

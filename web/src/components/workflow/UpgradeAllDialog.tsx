@@ -35,23 +35,23 @@ function TargetRow({ target }: { target: UpgradeTarget }) {
       {error !== undefined ? (
         <p role="alert" className="text-red-300">{error} It is left as it is.</p>
       ) : !preview.needs_upgrade ? (
-        <p className="text-gray-400">Already in the current format. Nothing is written.</p>
+        <p className="text-gray-400">已经是当前格式，不会写入任何内容。</p>
       ) : (
         <>
           {preview.removed_keys.length > 0 ? (
             <div data-testid={`upgrade-all-removed-${name}`}>
-              <p>The upgrade drops these keys, which the old format ignored:</p>
+              <p>升级会丢弃以下键（旧格式会忽略它们）：</p>
               <ul className="mt-1 list-disc pl-5 font-mono">
                 {preview.removed_keys.map(key => <li key={key}>{key}</li>)}
               </ul>
             </div>
           ) : (
-            <p className="text-gray-400">No keys are dropped.</p>
+            <p className="text-gray-400">不会丢弃任何键。</p>
           )}
           {preview.has_comments && (
             <p data-testid={`upgrade-all-comments-${name}`} className="flex items-start gap-2 text-amber-200">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-              This file has comments, and comments are not kept when the file is rewritten.
+              这个文件里有注释，重写文件时注释不会保留。
             </p>
           )}
         </>
@@ -94,19 +94,19 @@ export function UpgradeAllDialog({ names, onCancel, onConfirm }: UpgradeAllDialo
   // Rendered at the page root: the library column is sticky, which makes it a
   // stacking context, so a dialog left inside it would draw under the detail pane.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label="Upgrade all workflows">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label="升级全部工作流">
       <div className="absolute inset-0 bg-black/70" />
       <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-gray-700 bg-[#0d131d] shadow-2xl">
         <header className="flex items-center gap-3 border-b border-gray-800 px-5 py-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-900/40">
             <ArrowUpCircle size={18} className="text-amber-300" aria-hidden="true" />
           </div>
-          <h2 className="flex-1 text-base font-semibold text-white">Upgrade all workflows</h2>
+          <h2 className="flex-1 text-base font-semibold text-white">升级全部工作流</h2>
           <button
             ref={closeRef}
             type="button"
             onClick={onCancel}
-            aria-label="Close upgrade all"
+            aria-label="关闭全部升级"
             className="rounded p-1 text-gray-400 hover:text-gray-200"
           >
             <X size={18} aria-hidden="true" />
@@ -116,20 +116,20 @@ export function UpgradeAllDialog({ names, onCancel, onConfirm }: UpgradeAllDialo
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-sm">
           {!targets ? (
             <p role="status" className="flex items-center gap-2 text-gray-500">
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" /> Reading the upgrades…
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" /> 正在读取升级预览…
             </p>
           ) : (
             <>
               <p className="text-xs text-gray-300" data-testid="upgrade-all-summary">
-                Each file is rewritten in the current format. Nothing is written until you confirm.
+                每个文件都会重写成当前格式。你确认之前不会写入任何内容。
               </p>
               {withComments.length > 0 && (
                 <p role="note" data-testid="upgrade-all-comments" className="flex items-start gap-2 rounded-lg border border-amber-700/50 bg-amber-950/30 p-2 text-xs text-amber-200">
                   <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  Comments are lost in {withComments.join(', ')}.
+                  {withComments.join('、')} 中的注释会丢失。
                 </p>
               )}
-              <ul aria-label="Workflows to upgrade" className="space-y-2">
+              <ul aria-label="待升级的工作流" className="space-y-2">
                 {targets.map(t => <TargetRow key={t.name} target={t} />)}
               </ul>
             </>
@@ -142,7 +142,7 @@ export function UpgradeAllDialog({ names, onCancel, onConfirm }: UpgradeAllDialo
             onClick={onCancel}
             className="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700"
           >
-            Cancel
+            取消
           </button>
           <button
             type="button"
@@ -151,7 +151,7 @@ export function UpgradeAllDialog({ names, onCancel, onConfirm }: UpgradeAllDialo
             className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ArrowUpCircle size={14} aria-hidden="true" />
-            {writable === 1 ? 'Upgrade 1 workflow' : `Upgrade ${writable} workflows`}
+            {writable === 1 ? '升级 1 个工作流' : `升级 ${writable} 个工作流`}
           </button>
         </footer>
       </div>

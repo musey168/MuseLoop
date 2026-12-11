@@ -57,7 +57,7 @@ export function SyncedTerminalPane({ event, step, runEnded = false }: SyncedTerm
     return (
       <div className="space-y-1">
         <p className="text-[11px] text-amber-400/90" data-testid="terminal-step-notice">
-          The terminal of step <span className="font-mono">{event.step_id}</span> now, not as it was at this event.
+          这是步骤 <span className="font-mono">{event.step_id}</span> 当前的终端画面，不是该事件发生时的画面。
         </p>
         <StepTerminal
           runId={event.run_id}
@@ -72,7 +72,7 @@ export function SyncedTerminalPane({ event, step, runEnded = false }: SyncedTerm
 
   return (
     <section
-      aria-label="Terminal output pane"
+      aria-label="终端输出面板"
       className="rounded-lg border border-gray-700/50 bg-gray-900/60 p-4"
       data-testid="terminal-no-step"
     >
@@ -80,8 +80,8 @@ export function SyncedTerminalPane({ event, step, runEnded = false }: SyncedTerm
         <Clock size={16} className="text-gray-500 shrink-0" aria-hidden="true" />
         <span>
           {event
-            ? 'This event belongs to the run, not to a step, so it has no terminal.'
-            : "Select an event to see its step's terminal."}
+            ? '该事件属于整个运行而非某个步骤，因此没有对应终端。'
+            : "选中一个事件即可查看它所属步骤的终端。"}
         </span>
       </div>
     </section>
@@ -113,7 +113,7 @@ function OffsetWindow({ event }: { event: WorkflowEvent }) {
       })
       .catch((e: ApiError) => {
         if (!cancelled) {
-          setError(e?.detail || e?.message || 'Failed to read terminal output')
+          setError(e?.detail || e?.message || '读取终端输出失败')
           setLoading(false)
         }
       })
@@ -124,7 +124,7 @@ function OffsetWindow({ event }: { event: WorkflowEvent }) {
 
   return (
     <section
-      aria-label={`Terminal output for ${terminalId}`}
+      aria-label={`${terminalId} 的终端输出`}
       className="rounded-lg border border-gray-700/50 bg-[#0d1117] overflow-hidden"
     >
       <header className="flex items-center gap-2 px-3 py-2 bg-gray-900 border-b border-gray-700/50">
@@ -138,7 +138,7 @@ function OffsetWindow({ event }: { event: WorkflowEvent }) {
         {loading && (
           <div className="flex items-center gap-2 text-xs text-gray-500" role="status">
             <Loader2 size={14} className={SPIN_CLASS} aria-hidden="true" />
-            Loading terminal output…
+            正在读取终端输出…
           </div>
         )}
         {error && !loading && (
@@ -149,7 +149,7 @@ function OffsetWindow({ event }: { event: WorkflowEvent }) {
         )}
         {!loading && !error && (
           <pre className="text-xs font-mono text-gray-300 whitespace-pre-wrap wrap-break-word max-h-64 overflow-auto">
-            {output || <span className="text-gray-600 italic">No output in this range.</span>}
+            {output || <span className="text-gray-600 italic">该区间没有输出。</span>}
           </pre>
         )}
       </div>

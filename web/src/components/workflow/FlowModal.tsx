@@ -62,10 +62,10 @@ interface FlowModalProps {
 }
 
 const BADGE: Record<FlowState, { text: string; cls: string }> = {
-  run: { text: 'ran', cls: 'bg-emerald-500/15 text-emerald-300' },
-  fail: { text: 'failed', cls: 'bg-red-500/15 text-red-300' },
-  skip: { text: 'skipped', cls: 'bg-gray-800 text-gray-400' },
-  none: { text: 'not reached', cls: 'bg-gray-800 text-gray-500' },
+  run: { text: '已运行', cls: 'bg-emerald-500/15 text-emerald-300' },
+  fail: { text: '失败', cls: 'bg-red-500/15 text-red-300' },
+  skip: { text: '已跳过', cls: 'bg-gray-800 text-gray-400' },
+  none: { text: '未到达', cls: 'bg-gray-800 text-gray-500' },
 }
 
 const BAR: Record<FlowState, string> = { run: 'bg-emerald-500', fail: 'bg-red-400', skip: 'bg-gray-700', none: 'bg-gray-800' }
@@ -178,17 +178,17 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
   return (
     // z-[60]: above the Workflows message bar (z-[55]), which sits over the other
     // dialogs on purpose but would cover this one's canvas.
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label={`Flow of ${name}`}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label={`${name} 的流程`}>
       <div className="absolute inset-0 bg-black/70" onClick={onClose} data-testid="flow-backdrop" />
       <div className="relative flex h-full max-h-[56rem] w-full max-w-[96rem] flex-col overflow-hidden rounded-2xl border border-gray-700 bg-[#0d131d] shadow-2xl">
         <header className="flex flex-wrap items-center gap-3 border-b border-gray-800 px-5 py-3">
           <h2 className="text-lg font-bold text-white">{name}</h2>
           <span className="rounded-md bg-gray-800 px-1.5 py-0.5 font-mono text-[11px] text-gray-400">{kind}</span>
           <span className="text-xs text-gray-500">
-            Flow · {model.order.length} step{model.order.length === 1 ? '' : 's'} · {model.decisions.length} decision{model.decisions.length === 1 ? '' : 's'}
+            流程 · {model.order.length} 个步骤 · {model.decisions.length} 个判断
           </span>
           <span className="flex-1" />
-          <div role="group" aria-label="Flow mode" className="inline-flex overflow-hidden rounded-lg border border-gray-700 text-xs">
+          <div role="group" aria-label="流程视图模式" className="inline-flex overflow-hidden rounded-lg border border-gray-700 text-xs">
             {(['whatif', 'history'] as const).map(m => (
               <button
                 key={m}
@@ -198,12 +198,12 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
                 onClick={() => setMode(m)}
                 className={`px-3 py-1.5 disabled:opacity-40 ${mode === m ? 'bg-gray-800 text-gray-100' : 'text-gray-400 hover:text-gray-200'}`}
               >
-                {m === 'whatif' ? 'What if' : 'Run history'}
+                {m === 'whatif' ? '假设推演' : '运行历史'}
               </button>
             ))}
           </div>
           {mode === 'whatif' && model.variables.map(v => (
-            <div key={v.key} role="group" aria-label={`Try a value for ${v.field}`} className="flex items-center gap-1.5">
+            <div key={v.key} role="group" aria-label={`为 ${v.field} 试一个值`} className="flex items-center gap-1.5">
               <span className="font-mono text-xs text-gray-400">{v.field} =</span>
               {v.choices.map(c => {
                 const on = tried[v.key] === c.value
@@ -225,11 +225,11 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
           ))}
           {mode === 'history' && selectedRun && (
             <span className="text-xs text-gray-400">
-              Showing <span className="font-mono text-gray-200">{shortRunId(selectedRun.run_id)}</span>{' '}
+              显示 <span className="font-mono text-gray-200">{shortRunId(selectedRun.run_id)}</span>{' '}
               <span className={runCue(selectedRun.state).color}>{runCue(selectedRun.state).label}</span>
             </span>
           )}
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close flow" className="ml-1 rounded p-1 text-gray-400 hover:text-gray-200">
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="关闭流程图" className="ml-1 rounded p-1 text-gray-400 hover:text-gray-200">
             <X size={18} aria-hidden="true" />
           </button>
         </header>
@@ -250,10 +250,10 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
           data-testid="flow-canvas"
         >
           <p className="pointer-events-none absolute left-4 top-3 z-10 text-[11.5px] text-gray-500">
-            {mode === 'whatif' ? 'Pick a value to see which steps run.' : 'The path the selected run took.'} Hover a step for details. Drag to pan, scroll to zoom.
+            {mode === 'whatif' ? '选择一个取值，看哪些步骤会执行。' : '所选运行实际走过的路径。'} 悬停步骤看详情，拖动平移，滚动缩放。
           </p>
           {model.order.length === 0 ? (
-            <p className="flex h-full items-center justify-center text-sm text-gray-500">This workflow has no steps to draw.</p>
+            <p className="flex h-full items-center justify-center text-sm text-gray-500">该工作流没有可绘制的步骤。</p>
           ) : (
             <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
               <FlowDiagram
@@ -266,7 +266,7 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
                 badge={id => {
                   const st = states[id]
                   if (!st) return null
-                  const b = mode === 'whatif' && st !== 'fail' ? { ...BADGE[st], text: st === 'run' ? 'would run' : 'would be skipped' } : BADGE[st]
+                  const b = mode === 'whatif' && st !== 'fail' ? { ...BADGE[st], text: st === 'run' ? '将运行' : '将被跳过' } : BADGE[st]
                   return <span className={`rounded-full px-1.5 py-px text-[10px] normal-case tracking-normal ${b.cls}`}>{b.text}</span>
                 }}
               >
@@ -288,42 +288,42 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
                 </div>
                 {cardGuard && (
                   <p className="mt-1.5 text-gray-400">
-                    Runs if <span className="font-mono text-gray-200">{conditionWords(cardGuard)}</span>
-                    <span className="text-gray-500"> (from {cardGuard.stepId})</span>
+                    运行条件：<span className="font-mono text-gray-200">{conditionWords(cardGuard)}</span>
+                    <span className="text-gray-500">（来自 {cardGuard.stepId}）</span>
                   </p>
                 )}
                 {route && (
                   <p className="mt-1.5 text-gray-400">
-                    Reached when <span className="font-mono text-gray-200">{route.decision.stepId}</span> decides{' '}
-                    <span className="font-mono text-gray-200">{route.kase.label}</span>
+                    当 <span className="font-mono text-gray-200">{route.decision.stepId}</span> 判定为{' '}
+                    <span className="font-mono text-gray-200">{route.kase.label}</span> 时到达
                   </p>
                 )}
                 {cardStep.prompt && <p className="mt-1.5 line-clamp-4 whitespace-pre-line text-gray-300">{cardStep.prompt}</p>}
                 <p className="mt-1.5 text-gray-500">
-                  {params.length ? `${params.length} param${params.length === 1 ? '' : 's'}: ${params.join(', ')}` : 'No params'}
+                  {params.length ? `${params.length} 个参数：${params.join(', ')}` : '无参数'}
                   {' · '}
-                  {cardStep.on_failure === 'continue' ? 'continues on failure' : 'halts the run on failure'}
+                  {cardStep.on_failure === 'continue' ? '失败后继续' : '失败即终止运行'}
                 </p>
-                {pinned === cardId && <p className="mt-1.5 text-[11px] text-gray-600">Pinned. Click the step again to unpin.</p>}
+                {pinned === cardId && <p className="mt-1.5 text-[11px] text-gray-600">已固定。再次点击该步骤可取消固定。</p>}
               </div>
             )
           })()}
           <div className="absolute bottom-3 left-4 z-10 flex gap-4 rounded-lg border border-gray-800 bg-[#0d131d]/90 px-3 py-1.5 text-[11.5px] text-gray-400">
-            <span className="text-emerald-300">━ {mode === 'whatif' ? 'would run' : 'ran'}</span>
-            <span>┅ skipped</span>
-            {mode === 'history' && <span className="text-red-300">▮ failed</span>}
+            <span className="text-emerald-300">━ {mode === 'whatif' ? '将运行' : '已运行'}</span>
+            <span>┅ 已跳过</span>
+            {mode === 'history' && <span className="text-red-300">▮ 失败</span>}
           </div>
           <div className="absolute bottom-3 right-4 z-10 flex flex-col overflow-hidden rounded-lg border border-gray-700 bg-[#0f1622] text-gray-300">
-            <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1.2)} className="grid h-8 w-8 place-items-center border-b border-gray-800 hover:bg-gray-800"><Plus size={14} aria-hidden="true" /></button>
-            <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.2)} className="grid h-8 w-8 place-items-center border-b border-gray-800 hover:bg-gray-800"><Minus size={14} aria-hidden="true" /></button>
-            <button type="button" aria-label="Fit to view" onClick={fit} className="grid h-8 w-8 place-items-center hover:bg-gray-800"><Maximize2 size={13} aria-hidden="true" /></button>
+            <button type="button" aria-label="放大" onClick={() => zoomBy(1.2)} className="grid h-8 w-8 place-items-center border-b border-gray-800 hover:bg-gray-800"><Plus size={14} aria-hidden="true" /></button>
+            <button type="button" aria-label="缩小" onClick={() => zoomBy(1 / 1.2)} className="grid h-8 w-8 place-items-center border-b border-gray-800 hover:bg-gray-800"><Minus size={14} aria-hidden="true" /></button>
+            <button type="button" aria-label="适应窗口" onClick={fit} className="grid h-8 w-8 place-items-center hover:bg-gray-800"><Maximize2 size={13} aria-hidden="true" /></button>
           </div>
         </div>
 
         <footer className="flex flex-wrap items-center gap-2.5 border-t border-gray-800 bg-[#0f141d] px-5 py-3">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Recent runs</span>
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">最近运行</span>
           {recent.length === 0 ? (
-            <span className="text-xs text-gray-500">This workflow has not run yet.</span>
+            <span className="text-xs text-gray-500">该工作流还没有运行过。</span>
           ) : (
             recent.map(r => {
               const insp = inspections[r.run_id]
@@ -335,7 +335,7 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
                   key={r.run_id}
                   type="button"
                   aria-pressed={on}
-                  aria-label={`Show the path of run ${shortRunId(r.run_id)}, ${cue.label}`}
+                  aria-label={`显示运行 ${shortRunId(r.run_id)} 的路径，${cue.label}`}
                   onClick={() => { setRunId(r.run_id); setMode('history') }}
                   data-testid={`flow-run-${r.run_id}`}
                   className={`min-w-[10rem] rounded-lg border px-2.5 py-1.5 text-left text-xs ${on ? 'border-sky-500/60 bg-sky-950/30' : 'border-gray-700 hover:bg-gray-800/50'}`}
@@ -359,7 +359,7 @@ export function FlowModal({ name, kind, model, runs, onClose, onOpenRun, returnF
               onClick={() => onOpenRun(selectedRun.run_id)}
               className="ml-auto rounded-lg border border-gray-700 px-2.5 py-1.5 text-xs text-gray-200 hover:bg-gray-800"
             >
-              Open this run ↗
+              打开此运行 ↗
             </button>
           )}
         </footer>

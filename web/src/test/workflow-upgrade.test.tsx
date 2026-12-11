@@ -13,7 +13,7 @@ import { RUN_PAGE_LIMIT, libraryEntries, matchesLibrary, needsUpgrade } from '..
 
 /** Press the confirm button in Upgrade all's dialog once its previews are read. */
 async function confirmUpgradeAll(label: string) {
-  const dialog = await screen.findByRole('dialog', { name: 'Upgrade all workflows' })
+  const dialog = await screen.findByRole('dialog', { name: '升级全部工作流' })
   const button = await within(dialog).findByRole('button', { name: label })
   await waitFor(() => expect(button).toBeEnabled())
   fireEvent.click(button)
@@ -98,19 +98,19 @@ describe('WorkflowLibrary: needs upgrade', () => {
 
   it('badges each older workflow and offers a filter chip for them', () => {
     renderLibrary([OLD, CURRENT, PYTHON])
-    expect(screen.getByTestId('library-upgrade-badge-nightly-check')).toHaveTextContent('Needs upgrade')
+    expect(screen.getByTestId('library-upgrade-badge-nightly-check')).toHaveTextContent('待升级')
     expect(screen.queryByTestId('library-upgrade-badge-dlq-triage')).toBeNull()
     expect(screen.queryByTestId('library-upgrade-badge-release-smoke')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Needs upgrade 1' }))
-    const rows = within(screen.getByRole('list', { name: 'Workflows' })).getAllByRole('button')
+    fireEvent.click(screen.getByRole('button', { name: '待升级 1' }))
+    const rows = within(screen.getByRole('list', { name: '工作流' })).getAllByRole('button')
     expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveTextContent('nightly-check')
   })
 
   it('shows neither the chip nor Upgrade all when every workflow is current', () => {
     renderLibrary([CURRENT, PYTHON])
-    expect(screen.queryByRole('button', { name: /Needs upgrade/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /需要升级/ })).toBeNull()
     expect(screen.queryByTestId('library-upgrade-all')).toBeNull()
   })
 
@@ -120,15 +120,15 @@ describe('WorkflowLibrary: needs upgrade', () => {
     const second = def('other', { format_version: 1 })
     const onUpgraded = renderLibrary([OLD, CURRENT, second])
 
-    expect(screen.getByRole('button', { name: 'Upgrade all 2' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 2' }))
-    await confirmUpgradeAll('Upgrade 2 workflows')
+    expect(screen.getByRole('button', { name: '全部升级（2）' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '全部升级（2）' }))
+    await confirmUpgradeAll('升级 2 个工作流')
     await waitFor(() => expect(screen.getByTestId('library-upgrade-results')).toBeInTheDocument())
     expect(show.mock.calls.map(c => c[0])).toEqual(['nightly-check', 'other'])
     expect(write.mock.calls).toEqual([['nightly-check', 'h-nightly-check'], ['other', 'h-other']])
     const results = screen.getByTestId('library-upgrade-results')
-    expect(results).toHaveTextContent('nightly-check: upgraded')
-    expect(results).toHaveTextContent('other: upgraded')
+    expect(results).toHaveTextContent('nightly-check: 已升级')
+    expect(results).toHaveTextContent('other: 已升级')
     expect(onUpgraded).toHaveBeenCalled()
   })
 
@@ -141,22 +141,22 @@ describe('WorkflowLibrary: needs upgrade', () => {
     const second = def('other', { format_version: 1 })
     renderLibrary([OLD, second])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 2' }))
-    await confirmUpgradeAll('Upgrade 2 workflows')
+    fireEvent.click(screen.getByRole('button', { name: '全部升级（2）' }))
+    await confirmUpgradeAll('升级 2 个工作流')
     await waitFor(() => expect(screen.getByTestId('library-upgrade-results')).toBeInTheDocument())
     const results = screen.getByTestId('library-upgrade-results')
     // A 409 says what happened in words, not the server's text with its two hashes.
     expect(results).toHaveTextContent(`nightly-check: ${UPGRADE_ALL_STALE_MESSAGE}`)
     expect(results).not.toHaveTextContent('it changed on disk')
-    expect(results).toHaveTextContent('other: upgraded')
+    expect(results).toHaveTextContent('other: 已升级')
   })
 
   it("keeps the server's reason for a 409 that running again cannot fix", async () => {
     vi.spyOn(api, 'previewWorkflowUpgrade').mockImplementation(async name => preview({ name }))
     vi.spyOn(api, 'upgradeWorkflow').mockRejectedValue(conflict('tier_collision', "nightly-check.py and nightly-check.yaml both exist"))
     renderLibrary([OLD])
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 1' }))
-    await confirmUpgradeAll('Upgrade 1 workflow')
+    fireEvent.click(screen.getByRole('button', { name: '全部升级（1）' }))
+    await confirmUpgradeAll('升级 1 个工作流')
     const results = await screen.findByTestId('library-upgrade-results')
     expect(results).toHaveTextContent('nightly-check: nightly-check.py and nightly-check.yaml both exist')
     expect(results).not.toHaveTextContent(UPGRADE_ALL_STALE_MESSAGE)
@@ -166,18 +166,18 @@ describe('WorkflowLibrary: needs upgrade', () => {
     vi.spyOn(api, 'previewWorkflowUpgrade').mockImplementation(async name => preview({ name }))
     vi.spyOn(api, 'upgradeWorkflow').mockRejectedValue(apiError(404, 'unknown workflow'))
     renderLibrary([OLD])
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 1' }))
-    await confirmUpgradeAll('Upgrade 1 workflow')
+    fireEvent.click(screen.getByRole('button', { name: '全部升级（1）' }))
+    await confirmUpgradeAll('升级 1 个工作流')
     const results = await screen.findByTestId('library-upgrade-results')
-    expect(results).toHaveTextContent("nightly-check: No workflow named 'nightly-check' exists any more.")
+    expect(results).toHaveTextContent("nightly-check: 已经没有名为 'nightly-check' 的工作流了。")
     expect(within(results).getByRole('listitem').className).toContain('break-words')
   })
 
   it('opens the confirm step at the page root, outside the sticky library column', async () => {
     vi.spyOn(api, 'previewWorkflowUpgrade').mockImplementation(async name => preview({ name }))
     renderLibrary([OLD])
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 1' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Upgrade all workflows' })
+    fireEvent.click(screen.getByRole('button', { name: '全部升级（1）' }))
+    const dialog = await screen.findByRole('dialog', { name: '升级全部工作流' })
     // The sticky column is a stacking context; inside it the dialog drew under the detail pane.
     expect(dialog.parentElement).toBe(document.body)
   })
@@ -186,11 +186,11 @@ describe('WorkflowLibrary: needs upgrade', () => {
     vi.spyOn(api, 'previewWorkflowUpgrade').mockResolvedValue(preview({ needs_upgrade: false }))
     const write = vi.spyOn(api, 'upgradeWorkflow')
     const onUpgraded = renderLibrary([OLD])
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 1' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Upgrade all workflows' })
-    expect(await within(dialog).findByText('Already in the current format. Nothing is written.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '全部升级（1）' }))
+    const dialog = await screen.findByRole('dialog', { name: '升级全部工作流' })
+    expect(await within(dialog).findByText('已经是当前格式，不会写入任何内容。')).toBeInTheDocument()
     // Nothing to write, so the confirm is off.
-    expect(within(dialog).getByRole('button', { name: 'Upgrade 0 workflows' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: '升级 0 个工作流' })).toBeDisabled()
     expect(write).not.toHaveBeenCalled()
     expect(onUpgraded).not.toHaveBeenCalled()
   })
@@ -204,18 +204,18 @@ describe('WorkflowLibrary: needs upgrade', () => {
     const write = vi.spyOn(api, 'upgradeWorkflow').mockResolvedValue(writeResult)
     const onUpgraded = renderLibrary([OLD, def('other', { format_version: 1 })])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 2' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Upgrade all workflows' })
+    fireEvent.click(screen.getByRole('button', { name: '全部升级（2）' }))
+    const dialog = await screen.findByRole('dialog', { name: '升级全部工作流' })
     const first = await within(dialog).findByTestId('upgrade-all-item-nightly-check')
     expect(within(first).getByTestId('upgrade-all-removed-nightly-check')).toHaveTextContent("step 'a': whn")
     expect(within(first).getByTestId('upgrade-all-comments-nightly-check')).toBeInTheDocument()
-    expect(within(dialog).getByTestId('upgrade-all-item-other')).toHaveTextContent('No keys are dropped.')
-    expect(within(dialog).getByTestId('upgrade-all-comments')).toHaveTextContent('Comments are lost in nightly-check.')
+    expect(within(dialog).getByTestId('upgrade-all-item-other')).toHaveTextContent('不会丢弃任何键。')
+    expect(within(dialog).getByTestId('upgrade-all-comments')).toHaveTextContent('nightly-check 中的注释会丢失。')
     expect(show).toHaveBeenCalledTimes(2)
     expect(write).not.toHaveBeenCalled()
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('dialog', { name: 'Upgrade all workflows' })).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
+    expect(screen.queryByRole('dialog', { name: '升级全部工作流' })).toBeNull()
     expect(write).not.toHaveBeenCalled()
     expect(onUpgraded).not.toHaveBeenCalled()
     expect(screen.queryByTestId('library-upgrade-results')).toBeNull()
@@ -228,12 +228,12 @@ describe('WorkflowLibrary: needs upgrade', () => {
     const write = vi.spyOn(api, 'upgradeWorkflow').mockResolvedValue(writeResult)
     renderLibrary([OLD, def('other', { format_version: 1 })])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 2' }))
-    await confirmUpgradeAll('Upgrade 2 workflows')
+    fireEvent.click(screen.getByRole('button', { name: '全部升级（2）' }))
+    await confirmUpgradeAll('升级 2 个工作流')
     const results = await screen.findByTestId('library-upgrade-results')
     expect(write.mock.calls).toEqual([['nightly-check', 'h-nightly-check'], ['other', 'h-other']])
-    expect(results).toHaveTextContent("nightly-check: upgraded, removed step 'a': whn, owner")
-    expect(within(results).getAllByRole('listitem')[1].textContent).toBe('other: upgraded')
+    expect(results).toHaveTextContent("nightly-check: 已升级，移除了 step 'a': whn, owner")
+    expect(within(results).getAllByRole('listitem')[1].textContent).toBe('other: 已升级')
   })
 
   it('lists a file whose upgrade cannot be read, skips it, and writes the rest', async () => {
@@ -244,14 +244,14 @@ describe('WorkflowLibrary: needs upgrade', () => {
     const write = vi.spyOn(api, 'upgradeWorkflow').mockResolvedValue(writeResult)
     renderLibrary([OLD, def('other', { format_version: 1 })])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 2' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Upgrade all workflows' })
+    fireEvent.click(screen.getByRole('button', { name: '全部升级（2）' }))
+    const dialog = await screen.findByRole('dialog', { name: '升级全部工作流' })
     expect(await within(dialog).findByTestId('upgrade-all-item-nightly-check')).toHaveTextContent('it does not validate. It is left as it is.')
-    await confirmUpgradeAll('Upgrade 1 workflow')
+    await confirmUpgradeAll('升级 1 个工作流')
     const results = await screen.findByTestId('library-upgrade-results')
     expect(write.mock.calls).toEqual([['other', 'h2']])
-    expect(results).toHaveTextContent('nightly-check: it does not validate.')
-    expect(results).toHaveTextContent('other: upgraded')
+    expect(results).toHaveTextContent('other: 已升级')
+    expect(results).toHaveTextContent('other: 已升级')
   })
 })
 
@@ -267,8 +267,8 @@ describe('WorkflowLibrary: a full run page', () => {
       <WorkflowLibrary defs={[def('busy'), def('quiet')]} runs={full} loading={false} error={null}
         selected={null} onSelect={() => {}} onNew={() => {}} />,
     )
-    expect(screen.getByTestId('library-row-quiet')).toHaveTextContent('No recent runs')
-    expect(screen.getByTestId('library-row-quiet')).not.toHaveTextContent('Never run')
+    expect(screen.getByTestId('library-row-quiet')).toHaveTextContent('暂无最近运行')
+    expect(screen.getByTestId('library-row-quiet')).not.toHaveTextContent('从未运行')
   })
 
   it('says Never run when the page is not full', () => {
@@ -276,7 +276,7 @@ describe('WorkflowLibrary: a full run page', () => {
       <WorkflowLibrary defs={[def('busy'), def('quiet')]} runs={[run('busy', 1)]} loading={false} error={null}
         selected={null} onSelect={() => {}} onNew={() => {}} />,
     )
-    expect(screen.getByTestId('library-row-quiet')).toHaveTextContent('Never run')
+    expect(screen.getByTestId('library-row-quiet')).toHaveTextContent('从未运行')
   })
 
   it('marks every entry partial only when the page is full, and keeps each last run', () => {
@@ -314,10 +314,10 @@ describe('WorkflowDetail on an older format', () => {
     })
     mount({ format_version: 1 })
     expect(await screen.findByTestId('run-blocked')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Run workflow' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '开始运行' })).toBeDisabled()
     expect(screen.getByText(OLD_FORMAT_MESSAGE)).toBeInTheDocument()
     expect(screen.queryByTestId('run-form')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Upgrade workflow nightly-check' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '升级工作流 nightly-check' })).toBeInTheDocument()
   })
 
   it('offers the run form and no Upgrade button when the file is current', async () => {
@@ -336,8 +336,8 @@ describe('WorkflowDetail on an older format', () => {
     })
     vi.spyOn(api, 'previewWorkflowUpgrade').mockResolvedValue(preview())
     const { onEdit } = mount({ format_version: 1 })
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit workflow nightly-check' }))
-    expect(await screen.findByRole('dialog', { name: 'Upgrade nightly-check' })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: '编辑工作流 nightly-check' }))
+    expect(await screen.findByRole('dialog', { name: '升级 nightly-check' })).toBeInTheDocument()
     expect(onEdit).not.toHaveBeenCalled()
   })
 
@@ -360,13 +360,13 @@ describe('UpgradeDialog', () => {
 
     expect(await screen.findByTestId('upgrade-before')).toHaveTextContent('name: nightly-check')
     expect(screen.getByTestId('upgrade-after')).toHaveTextContent('version: 2')
-    expect(screen.getByTestId('upgrade-summary')).toHaveTextContent('written in YAML format 1')
+    expect(screen.getByTestId('upgrade-summary')).toHaveTextContent('这个文件是 YAML 格式 1')
     expect(show).toHaveBeenCalledWith('nightly-check')
     // Nothing to report, so no removed keys and no comment warning.
     expect(screen.queryByTestId('upgrade-removed')).toBeNull()
     expect(screen.queryByTestId('upgrade-comments')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: /Save the upgrade/ }))
+    fireEvent.click(screen.getByRole('button', { name: /保存升级结果/ }))
     await waitFor(() => expect(write).toHaveBeenCalledWith('nightly-check', 'hash-1'))
     expect(onUpgraded).toHaveBeenCalledWith('nightly-check')
     expect(onClose).toHaveBeenCalled()
@@ -380,14 +380,14 @@ describe('UpgradeDialog', () => {
 
     const removed = await screen.findByTestId('upgrade-removed')
     expect(within(removed).getAllByRole('listitem').map(li => li.textContent)).toEqual(["step 'a': timeout_s", 'owner'])
-    expect(screen.getByTestId('upgrade-comments')).toHaveTextContent('comments are not kept when the file is rewritten')
+    expect(screen.getByTestId('upgrade-comments')).toHaveTextContent('重写文件时注释不会保留')
   })
 
   it('offers no save for a file that is already current', async () => {
     vi.spyOn(api, 'previewWorkflowUpgrade').mockResolvedValue(preview({ needs_upgrade: false, from_version: 2 }))
     render(<UpgradeDialog name="nightly-check" onClose={() => {}} onUpgraded={() => {}} />)
-    expect(await screen.findByTestId('upgrade-summary')).toHaveTextContent('There is nothing to upgrade.')
-    expect(screen.getByRole('button', { name: /Save the upgrade/ })).toBeDisabled()
+    expect(await screen.findByTestId('upgrade-summary')).toHaveTextContent('没有需要升级的内容')
+    expect(screen.getByRole('button', { name: /保存升级结果/ })).toBeDisabled()
   })
 
   it('says to reopen the upgrade when the file changed since it was shown', async () => {
@@ -395,7 +395,7 @@ describe('UpgradeDialog', () => {
     vi.spyOn(api, 'upgradeWorkflow').mockRejectedValue(apiError(409, 'it changed since its upgrade was shown'))
     const onUpgraded = vi.fn()
     render(<UpgradeDialog name="nightly-check" onClose={() => {}} onUpgraded={onUpgraded} />)
-    fireEvent.click(await screen.findByRole('button', { name: /Save the upgrade/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /保存升级结果/ }))
     expect(await screen.findByText(UPGRADE_STALE_MESSAGE)).toBeInTheDocument()
     expect(onUpgraded).not.toHaveBeenCalled()
   })
@@ -414,8 +414,8 @@ describe('UpgradeDialog', () => {
     const onClose = vi.fn()
     const onUpgraded = vi.fn()
     render(<UpgradeDialog name="nightly-check" onClose={onClose} onUpgraded={onUpgraded} />)
-    fireEvent.click(await screen.findByRole('button', { name: /Save the upgrade/ }))
-    expect(await screen.findByRole('button', { name: /Saving/ })).toBeDisabled()
+    fireEvent.click(await screen.findByRole('button', { name: /保存升级结果/ }))
+    expect(await screen.findByRole('button', { name: /正在保存/ })).toBeDisabled()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).not.toHaveBeenCalled()
     finish(writeResult)
@@ -428,18 +428,18 @@ describe('UpgradeDialog', () => {
     const onClose = vi.fn()
     render(<UpgradeDialog name="nightly-check" onClose={onClose} onUpgraded={() => {}} />)
     fireEvent.keyDown(window, { key: 'Escape' })
-    fireEvent.click(await screen.findByRole('button', { name: 'Close upgrade' }))
+    fireEvent.click(await screen.findByRole('button', { name: '关闭升级' }))
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
   it('maps the upgrade failures to their messages', () => {
-    expect(describeUpgradeError(apiError(404), 'wf')).toBe("No workflow named 'wf' exists any more.")
+    expect(describeUpgradeError(apiError(404), 'wf')).toBe("已经没有名为 'wf' 的工作流了。")
     expect(describeUpgradeError(apiError(409, 'stale'), 'wf')).toBe(UPGRADE_STALE_MESSAGE)
     expect(describeUpgradeError(conflict('stale_hash', 'it changed'), 'wf')).toBe(UPGRADE_STALE_MESSAGE)
     // Reopening cannot fix these, so the server's reason is shown, not "it changed".
     expect(describeUpgradeError(conflict('tier_collision', "wf.py and wf.yaml both exist"), 'wf')).toBe('wf.py and wf.yaml both exist')
     expect(describeUpgradeError(conflict('write_conflict', 'the file is in a subfolder'), 'wf')).toBe('the file is in a subfolder')
     expect(describeUpgradeError(apiError(400, 'bad yaml'), 'wf')).toBe('bad yaml')
-    expect(describeUpgradeError(undefined, 'wf')).toBe('Failed to upgrade this workflow.')
+    expect(describeUpgradeError(undefined, 'wf')).toBe('升级该工作流失败。')
   })
 })

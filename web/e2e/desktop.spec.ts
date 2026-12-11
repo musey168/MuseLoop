@@ -27,16 +27,16 @@ test('desktop tabs write and resume the hash', async ({ page }) => {
 test('phone-only hashes render Home at desktop width', async ({ page }) => {
   for (const route of ['inbox', 'more']) {
     await page.goto(`/#/${route}`)
-    await expect(page.getByRole('tab', { name: /Home/ })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('button', { name: 'Open developer alpha001' })).toBeVisible()
-    await expect(page.getByRole('list', { name: 'More pages' })).toHaveCount(0)
+    await expect(page.getByRole('tab', { name: /首页/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('button', { name: '打开 developer alpha001' })).toBeVisible()
+    await expect(page.getByRole('list', { name: '更多页面' })).toHaveCount(0)
   }
 })
 
 test('the agent detail opens from Home on desktop too', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Open developer alpha001' }).click()
-  await expect(page.getByRole('log', { name: 'Latest output' })).toContainText('Done. Three issues found')
-  await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('tab', { name: /Home/ })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('button', { name: '打开 developer alpha001' }).click()
+  await expect(page.getByRole('log', { name: '最新输出' })).toContainText('Done. Three issues found')
+  await page.getByRole('button', { name: '返回' }).click()
+  await expect(page.getByRole('tab', { name: /首页/ })).toHaveAttribute('aria-selected', 'true')
 })

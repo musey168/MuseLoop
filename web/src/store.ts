@@ -184,7 +184,7 @@ export const useStore = create<Store>((set, get) => ({
         }
         return
       }
-      throw new Error('Session descriptions kept changing; retry on the next poll')
+      throw new Error('会话说明持续变化，请在下一次轮询时重试')
     } catch (error) {
       // Preserve the mounted editor on transient failures, but remove deleted
       // sessions. A late failure must never clear a different selection.
@@ -199,11 +199,11 @@ export const useStore = create<Store>((set, get) => ({
   createSession: async (provider, agentProfile, workingDirectory, sessionName) => {
     try {
       await api.createSession(provider, agentProfile, sessionName, workingDirectory)
-      get().showSnackbar({ type: 'success', message: 'Session created' })
+      get().showSnackbar({ type: 'success', message: '会话已创建' })
       await get().fetchSessions()
       return true
     } catch (e: any) {
-      get().showSnackbar({ type: 'error', message: e.message || 'Failed to create session' })
+      get().showSnackbar({ type: 'error', message: e.message || '创建会话失败' })
       return false
     }
   },
@@ -211,7 +211,7 @@ export const useStore = create<Store>((set, get) => ({
   deleteSession: async (name) => {
     try {
       await api.deleteSession(name)
-      get().showSnackbar({ type: 'success', message: `Deleted ${name}` })
+      get().showSnackbar({ type: 'success', message: `已删除 ${name}` })
       if (get().activeSession === name) {
         set({ activeSession: null, activeSessionDetail: null })
       }
@@ -219,7 +219,7 @@ export const useStore = create<Store>((set, get) => ({
     } catch (e: any) {
       get().showSnackbar({
         type: 'error',
-        message: e.detail || e.message || 'Failed to delete session; retry after cleanup finishes',
+        message: e.detail || e.message || '删除会话失败；清理完成后重试',
       })
     }
   },
@@ -276,7 +276,7 @@ export const useStore = create<Store>((set, get) => ({
     } catch (e: any) {
       // Surface, do not swallow: an unreachable list endpoint is a real error
       // the RunList renders. Keep any prior list so a transient blip is inert.
-      const message = e?.message || 'Failed to load workflow runs'
+      const message = e?.message || '加载工作流运行记录失败'
       get().showWorkflowNotice({ type: 'error', message })
       // Returned (not thrown) so the caller can mirror it into an inline error
       // without every call site needing a .catch to stay rejection-safe.
@@ -327,7 +327,7 @@ export const useStore = create<Store>((set, get) => ({
       // arriving after B succeeded would blank B's loaded detail pane and blame it
       // for an error that belongs to a run the user already navigated away from.
       if (get().selectedRunId !== runId) return
-      const message = e?.message || 'Failed to load run'
+      const message = e?.message || '加载运行失败'
       set({ selectedRun: null, selectedRunError: message })
       get().showWorkflowNotice({ type: 'error', message })
     }
@@ -354,7 +354,7 @@ export const useStore = create<Store>((set, get) => ({
         inputs,
         run_id: runId || undefined,
       })
-      get().showWorkflowNotice({ type: 'success', message: `Started run ${ack.run_id}` })
+      get().showWorkflowNotice({ type: 'success', message: `已启动运行 ${ack.run_id}` })
       await get().fetchWorkflowRuns()
       await get().selectWorkflowRun(ack.run_id)
       return { runId: ack.run_id }
@@ -366,7 +366,7 @@ export const useStore = create<Store>((set, get) => ({
         return { approvalPlanId: planId, message: e?.detail }
       }
       // A refused run, such as a 422 for a step param, shows every message the server sent.
-      get().showWorkflowNotice({ type: 'error', message: errorDetailText(e) || e?.message || 'Failed to start workflow run' })
+      get().showWorkflowNotice({ type: 'error', message: errorDetailText(e) || e?.message || '启动工作流运行失败' })
       return null
     }
   },
@@ -374,18 +374,18 @@ export const useStore = create<Store>((set, get) => ({
   cancelWorkflowRun: async (runId) => {
     try {
       await api.cancelWorkflowRun(runId)
-      get().showWorkflowNotice({ type: 'success', message: `Cancelling ${runId}` })
+      get().showWorkflowNotice({ type: 'success', message: `正在取消 ${runId}` })
       await get().fetchWorkflowRuns()
       if (get().selectedRunId === runId) await get().selectWorkflowRun(runId)
     } catch (e: any) {
-      get().showWorkflowNotice({ type: 'error', message: e?.detail || e?.message || 'Failed to cancel run' })
+      get().showWorkflowNotice({ type: 'error', message: e?.detail || e?.message || '取消运行失败' })
     }
   },
 
   resumeWorkflowRun: async (runId) => {
     try {
       await api.resumeWorkflowRun(runId)
-      get().showWorkflowNotice({ type: 'success', message: `Resuming ${runId}` })
+      get().showWorkflowNotice({ type: 'success', message: `正在恢复 ${runId}` })
       await get().fetchWorkflowRuns()
       if (get().selectedRunId === runId) await get().selectWorkflowRun(runId)
       return { runId }
@@ -395,7 +395,7 @@ export const useStore = create<Store>((set, get) => ({
       if (e?.kind === 'approval_required' && typeof planId === 'string' && planId) {
         return { approvalPlanId: planId, message: e?.detail }
       }
-      get().showWorkflowNotice({ type: 'error', message: e?.detail || e?.message || 'Failed to resume run' })
+      get().showWorkflowNotice({ type: 'error', message: e?.detail || e?.message || '恢复运行失败' })
       return null
     }
   },

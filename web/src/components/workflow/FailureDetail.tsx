@@ -24,12 +24,12 @@ export function FailureDetail({ run }: FailureDetailProps) {
   if (!failedStep) {
     return (
       <section
-        aria-label="Failure detail"
+        aria-label="失败详情"
         className="rounded-lg border border-red-700/40 bg-red-950/20 px-3 py-2 text-xs text-red-300"
       >
         <div className="flex items-center gap-2">
           <AlertOctagon size={14} aria-hidden="true" />
-          Run failed — no per-step detail was recorded.
+          运行失败 — 没有记录逐步详情。
         </div>
       </section>
     )
@@ -37,28 +37,28 @@ export function FailureDetail({ run }: FailureDetailProps) {
 
   return (
     <section
-      aria-label="Failure detail"
+      aria-label="失败详情"
       className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg border border-red-700/40 bg-red-950/20 px-3 py-2"
     >
       <div className="flex items-center gap-2 text-sm font-medium text-red-300">
         <AlertOctagon size={16} aria-hidden="true" />
-        Run failed
+        运行失败
       </div>
       <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <div className="flex items-center gap-1.5">
-          <dt className="text-gray-500">Last step</dt>
+          <dt className="text-gray-500">最后一步</dt>
           <dd className="font-mono text-gray-300">{failedStep.id}</dd>
         </div>
         <div className="flex items-center gap-1.5">
-          <dt className="text-gray-500">Failing attempt</dt>
+          <dt className="text-gray-500">失败的那次尝试</dt>
           <dd className="text-gray-300 tabular-nums">{failedStep.attempts}</dd>
         </div>
         <div className="flex items-center gap-1.5">
-          <dt className="text-gray-500">Error kind</dt>
+          <dt className="text-gray-500">错误类型</dt>
           <dd className="font-mono text-red-300">{failedStep.error_kind || 'unknown'}</dd>
         </div>
         <div className="flex items-center gap-1.5">
-          <dt className="text-gray-500">Terminal</dt>
+          <dt className="text-gray-500">终端</dt>
           <dd className="font-mono text-gray-300">{failedStep.terminal_id || '—'}</dd>
         </div>
       </dl>

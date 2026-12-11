@@ -1,20 +1,17 @@
 <!--
-  Favicon variant of the museloop mark.
+  museloop 的站点图标。
 
-  Deliberately NOT the same drawing as museloop-mark.svg. The outlined mark relies
-  on an 11-unit ring and 7-unit connectors; at 16px those land on roughly one
-  physical pixel each and the whole thing turns to mush. So this variant
-  inverts the figure: the hexagon becomes a solid mass carrying the blue to
-  teal gradient, and the agent graph is knocked out of it in white.
+  这是实心填充版本，而不是页面顶部的描边版本：描边版依赖 11 单位宽的环和
+  7 单位宽的连接线，缩到 16px 时每条线只占约一个物理像素，整个图形会糊成一团。
+  所以这里把图形反过来：六边形变成实心色块，承载蓝到青的渐变，智能体图谱用
+  白色挖空。
 
-  Solid mass also solves the surface problem. A favicon has no color-mode hook,
-  so the same file is drawn on Chrome's light tab strip, Safari's dark one, and
-  a bookmark bar. An outlined navy mark disappears against dark chrome. A
-  saturated fill reads on all of them, so no dark counterpart is needed here.
+  实心填充同时解决了配色问题。站点图标没有跟随系统深浅色的钩子，同一个文件会
+  同时出现在 Chrome 的浅色标签栏、Safari 的深色标签栏和书签栏上；描边的深蓝标识
+  在深色界面里会消失，而饱和的填充色在三种背景上都能看清，因此不需要另做一版。
 
-  The corner rounding comes from stroking the fill with itself under a round
-  linejoin, which is also why the circumradius is 52 rather than 56: the
-  4-unit stroke halo is what reaches the edge of the viewBox.
+  圆角来自用自身描边填充区域并配合圆角连接，circumradius 取 52 而不是 56 也是
+  因为这层 4 单位的描边光晕正好抵达 viewBox 边缘。
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img"
      aria-label="museloop">

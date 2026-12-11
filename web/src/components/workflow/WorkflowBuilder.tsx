@@ -71,7 +71,7 @@ export type WorkflowBuilderProps = {
   onSaved: (name: string, result: WorkflowWriteResult) => void
 } & ({ mode: 'create'; name?: undefined } | { mode: 'edit'; name: string })
 
-export const STALE_MESSAGE = 'This workflow changed since you opened it. Reload it.'
+export const STALE_MESSAGE = '该工作流在你打开后已被改动，请重新加载。'
 
 export interface SaveError {
   message: string
@@ -87,11 +87,11 @@ export function describeSaveError(err: ApiError | undefined, mode: 'create' | 'e
   const details = Array.isArray(listed) ? listed.filter((d): d is string => typeof d === 'string') : []
   switch (err?.status) {
     case 400:
-      return { message: detail || 'The server refused this workflow.', details }
+      return { message: detail || '服务器拒绝了这个工作流。', details }
     case 404:
-      return { message: detail || `No workflow named '${name}' exists any more.` }
+      return { message: detail || `名为 '${name}' 的工作流已不存在。` }
     case 409:
-      if (mode === 'create') return { message: `A workflow named '${name}' already exists. Choose another name.` }
+      if (mode === 'create') return { message: `名为 '${name}' 的工作流已存在，请换一个名字。` }
       // An update 409 is a stale hash only when the server says the file changed
       // on disk (StaleSpecError's wording). Every other conflict is shown as the
       // server wrote it: a Python workflow, a cross-tier collision, or both
@@ -100,7 +100,7 @@ export function describeSaveError(err: ApiError | undefined, mode: 'create' | 'e
       if (!detail || /has changed on disk since it was read/i.test(detail)) return { message: STALE_MESSAGE, stale: true }
       return { message: detail }
     default:
-      return { message: detail || err?.message || 'Failed to save the workflow.' }
+      return { message: detail || err?.message || '保存工作流失败。' }
   }
 }
 
@@ -153,14 +153,14 @@ function CopyStatus({ copy, copiedFrom }: { copy: CopyState; copiedFrom: string 
   if (copy.status === 'loading') {
     return (
       <p className="mt-1 flex items-center gap-1.5 text-[11px] text-gray-500">
-        <Loader2 size={12} className="animate-spin" aria-hidden="true" /> Cloning {copy.source}...
+        <Loader2 size={12} className="animate-spin" aria-hidden="true" /> 正在克隆 {copy.source}…
       </p>
     )
   }
   if (copy.status === 'blocked') {
     return (
       <div role="alert" className="mt-1.5 rounded-lg border border-amber-700/50 bg-amber-950/30 p-2 text-xs text-amber-200">
-        <p>{copy.source} uses fields the builder cannot edit, so it cannot be cloned here:</p>
+        <p>{copy.source} 用了构建器无法编辑的字段，无法在这里克隆：</p>
         <ul className="mt-1 list-disc pl-5 font-mono">
           {copy.blocking.map(b => <li key={b}>{b}</li>)}
         </ul>
@@ -168,18 +168,18 @@ function CopyStatus({ copy, copiedFrom }: { copy: CopyState; copiedFrom: string 
     )
   }
   if (copy.status === 'error') {
-    return <p role="alert" className="mt-1 text-xs text-red-400">Could not clone {copy.source}: {copy.message}</p>
+    return <p role="alert" className="mt-1 text-xs text-red-400">无法克隆 {copy.source}：{copy.message}</p>
   }
   if (copiedFrom) {
     return (
       <p className="mt-0.5 text-[11px] text-gray-500">
-        Cloned from {copiedFrom}. Saving creates a new workflow and leaves {copiedFrom} unchanged.
+        克隆自 {copiedFrom}。保存会创建新工作流，{copiedFrom} 保持不变。
       </p>
     )
   }
   return (
     <p className="mt-0.5 text-[11px] text-gray-500">
-      Pick a workflow to copy its description, inputs and steps. Only YAML workflows are listed.
+      选一个工作流，把它的描述、输入和步骤复制到表单里。这里只列出 YAML 工作流。
     </p>
   )
 }
@@ -209,7 +209,7 @@ const WORKFLOW_DOCS_URL = 'https://github.com/musey168/museloop/blob/main/docs/w
 export const RUN_LIST_MAX_LIMIT = 500
 
 export const FUTURE_RUNS_NOTE =
-  'Changes apply to new runs only. Runs that already started, including runs you resume, keep the version they started with.'
+  '改动只对新运行生效。已经开始的运行（包括你恢复的那些）保持启动时的版本。'
 
 /**
  * Shown when editing a workflow that has runs. It is accurate for resumed runs
@@ -219,7 +219,7 @@ function FutureRunsNote() {
   return (
     <div
       role="note"
-      aria-label="Changes apply to new runs only"
+      aria-label="改动只对新运行生效"
       data-testid="builder-future-runs-note"
       className="mb-4 flex gap-2 rounded-xl border border-sky-800/60 bg-sky-950/30 p-3 text-xs text-sky-200"
     >
@@ -240,30 +240,30 @@ function YamlLimitsNote() {
   return (
     <div
       role="note"
-      aria-label="What YAML workflows cannot do"
+      aria-label="YAML 工作流做不到的事"
       className="mb-4 flex gap-2 rounded-xl border border-gray-800 bg-gray-950/40 p-3 text-xs text-gray-300"
     >
       <Info size={14} className="mt-0.5 shrink-0 text-gray-400" aria-hidden="true" />
       <div className="min-w-0 space-y-1">
         <p>
-          A YAML workflow runs a list of steps, one at a time. Each step says where the run goes after it: on to a
-          step below it, into a decision between paths, or to the end of the run. A step can run only when an earlier
-          step's answer matches a value. Workflows made here cannot:
+          YAML 工作流按顺序一个一个地跑步骤。每个步骤都会指明之后去哪：进入下一步、
+          分岔到不同路径，或者结束整个运行。一个步骤只有在前面某个步骤的
+          结果匹配到某个值时才会执行。这里做出来的工作流做不到：
         </p>
         <ul className="list-disc space-y-0.5 pl-5">
-          <li>loop, or run steps in parallel</li>
-          <li>decide on more than one comparison, such as this and that</li>
-          <li>run assign or send_message steps, which are not built yet</li>
+          <li>循环，或并行跑步骤</li>
+          <li>同时判断多个条件，比如「这个且那个」</li>
+          <li>执行 assign 或 send_message 步骤（尚未实现）</li>
         </ul>
         <p>
-          For these, write a Python workflow. See the{' '}
+          这类场景请改用 Python 工作流。参见{' '}
           <a
             href={WORKFLOW_DOCS_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="text-emerald-400 underline hover:text-emerald-300"
           >
-            workflow docs
+            工作流文档
           </a>
           .
         </p>
@@ -385,7 +385,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
       })
       .catch((e: ApiError) => {
         if (!token.isCurrent()) return
-        setLoadError(e?.detail || e?.message || 'Failed to load the workflow')
+        setLoadError(e?.detail || e?.message || '加载工作流失败')
         setLoadState('error')
       })
   }, [editing, editName])
@@ -432,7 +432,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
   )
   const [copiedFrom, setCopiedFrom] = useState('')
   const [copy, setCopy] = useState<CopyState>({ status: 'idle' })
-  // The choice waiting for "Replace": a source name, or '' for a blank workflow.
+  // The choice waiting for "替换": a source name, or '' for a blank workflow.
   const [pendingStart, setPendingStart] = useState<string | null>(null)
   const blankYaml = useMemo(() => toYaml({ name: '', description: '', inputs: [], steps: [newStep('step-1')] }), [])
 
@@ -474,7 +474,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
       })
       .catch((e: ApiError) => {
         if (!token.isCurrent()) return
-        setCopy({ status: 'error', source, message: e?.detail || e?.message || 'Failed to load the workflow' })
+        setCopy({ status: 'error', source, message: e?.detail || e?.message || '加载工作流失败' })
       })
   }
   // A blank form is replaced at once. Anything else asks first.
@@ -498,7 +498,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
       if (yamlRef.current === sent) setValidation(result)
     } catch (e: any) {
       if (yamlRef.current === sent) {
-        setValidation({ status: 'fail', errors: [e?.detail || e?.message || 'Validation request failed'] })
+        setValidation({ status: 'fail', errors: [e?.detail || e?.message || '校验请求失败'] })
       }
     } finally {
       setValidating(false)
@@ -512,7 +512,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
     setSaveError(null)
     if (!yamlEdited && errorCount > 0) return
     if (editing && !expectedHash) {
-      setSaveError({ message: 'The server sent no content hash for this workflow, so it cannot be replaced safely. Reload it.', stale: true })
+      setSaveError({ message: '服务端没有返回这个工作流的内容哈希，无法安全替换。请重新加载。', stale: true })
       return
     }
     const sent = shownYaml
@@ -526,12 +526,12 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
         check = await api.validateWorkflowSource(sent, 'yaml')
       } catch (e: any) {
         setValidation(null)
-        setSaveError({ message: `Not saved: the workflow could not be validated. ${e?.detail || e?.message || 'The request failed.'}` })
+        setSaveError({ message: `未保存：工作流未通过校验。${e?.detail || e?.message || '请求失败。'}` })
         return
       }
       if (yamlRef.current === sent) setValidation(check)
       if (check.status === 'fail') {
-        setSaveError({ message: 'Not saved: fix the validation errors first.' })
+        setSaveError({ message: '未保存：请先修正校验错误。' })
         return
       }
       const result = editing
@@ -604,7 +604,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
       return next
     })
 
-  const title = editing ? `Edit workflow ${editName}` : 'New workflow'
+  const title = editing ? `编辑工作流 ${editName}` : '新建工作流'
   const ready = loadState === 'ready'
 
   return (
@@ -617,13 +617,13 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
             <Workflow size={18} className="text-emerald-400" aria-hidden="true" />
           </div>
           <h3 className="flex-1 text-base font-semibold text-white">
-            {editing ? <>Edit workflow <span className="font-mono">{editName}</span></> : 'New workflow'}
+            {editing ? <>编辑工作流 <span className="font-mono">{editName}</span></> : '新建工作流'}
           </h3>
           <button
             type="button"
             onClick={saving ? undefined : onClose}
             disabled={saving}
-            aria-label="Close"
+            aria-label="关闭"
             className="rounded-sm p-1 text-gray-500 transition-colors hover:text-white disabled:opacity-50"
           >
             <X size={16} aria-hidden="true" />
@@ -632,21 +632,21 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
 
         <div className="flex-1 overflow-y-auto p-4">
           {loadState === 'loading' && (
-            <p className="flex items-center gap-2 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" aria-hidden="true" /> Loading the workflow...</p>
+            <p className="flex items-center gap-2 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" aria-hidden="true" /> 正在加载工作流…</p>
           )}
           {loadState === 'error' && (
             <div role="alert" className="space-y-2 rounded-lg border border-red-700/40 bg-red-900/20 p-3 text-sm text-red-300">
               <p>{loadError}</p>
-              <button type="button" onClick={load} className="rounded-lg border border-red-700/60 px-2 py-1 text-xs hover:bg-red-900/40">Try again</button>
+              <button type="button" onClick={load} className="rounded-lg border border-red-700/60 px-2 py-1 text-xs hover:bg-red-900/40">重试</button>
             </div>
           )}
           {loadState === 'blocked' && (
             <div role="alert" className="space-y-2 rounded-lg border border-amber-700/50 bg-amber-950/30 p-3 text-sm text-amber-200">
               <p>
-                The builder cannot edit this workflow without losing data. Edit the file directly
+                用表单编辑会丢数据，请直接改文件
                 {specPath ? <>: <code className="break-all font-mono text-amber-100">{specPath}</code></> : '.'}
               </p>
-              <p className="text-xs text-amber-300">Fields that block editing:</p>
+              <p className="text-xs text-amber-300">以下字段导致无法编辑：</p>
               <ul className="list-disc pl-5 font-mono text-xs">
                 {blocking.map(b => <li key={b}>{b}</li>)}
               </ul>
@@ -661,36 +661,36 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                 {yamlEdited && (
                   <div
                     role="note"
-                    aria-label="The form is paused"
+                    aria-label="表单已暂停"
                     data-testid="builder-form-paused"
                     className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-700/50 bg-amber-950/30 p-3 text-xs text-amber-200"
                   >
                     <p className="min-w-0 flex-1">
-                      You edited the YAML by hand, so the form is paused. Validate and Save use the YAML as written.
+                      你手动改过 YAML，所以表单已暂停。校验和保存都按你现在写的 YAML 来。
                     </p>
                     <button
                       type="button"
                       onClick={() => setConfirmDiscard(true)}
                       className="shrink-0 rounded-lg border border-amber-700/60 px-2 py-1 text-amber-100 hover:bg-amber-900/40"
                     >
-                      Discard YAML edits
+                      放弃 YAML 修改
                     </button>
                   </div>
                 )}
-                <fieldset disabled={yamlEdited} aria-label="Workflow form" className="min-w-0 space-y-4 disabled:opacity-50">
+                <fieldset disabled={yamlEdited} aria-label="工作流表单" className="min-w-0 space-y-4 disabled:opacity-50">
                 <section className="space-y-2">
                   {!editing && copySources.length > 0 && (
                     <div data-testid="builder-clone-from">
                       <label className="block">
-                        <span className="text-xs text-gray-400">Clone from</span>
+                        <span className="text-xs text-gray-400">克隆自</span>
                         <select
-                          aria-label="Clone from"
+                          aria-label="克隆自"
                           value={copy.status === 'loading' ? copy.source : copiedFrom}
                           onChange={e => startFrom(e.target.value)}
                           disabled={saving}
                           className={`mt-1 ${selectClass(false)}`}
                         >
-                          <option value="">None</option>
+                          <option value="">无</option>
                           {copySources.map(source => <option key={source} value={source}>{source}</option>)}
                         </select>
                       </label>
@@ -699,19 +699,19 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                   )}
                   {editing ? (
                     <div>
-                      <span className="text-xs text-gray-400">Name</span>
+                      <span className="text-xs text-gray-400">名称</span>
                       <p className="font-mono text-sm text-gray-100" data-testid="builder-fixed-name">{editName}</p>
-                      <p className="text-[11px] text-gray-500">The name is fixed when editing.</p>
+                      <p className="text-[11px] text-gray-500">编辑时名称不可修改。</p>
                     </div>
                   ) : (
                     <label className="block">
-                      <span className="text-xs text-gray-400">Name</span>
+                      <span className="text-xs text-gray-400">名称</span>
                       <input
-                        aria-label="Workflow name"
+                        aria-label="工作流名称"
                         aria-invalid={!!shown.name}
                         value={name}
                         onChange={e => setName(e.target.value)}
-                        placeholder="for example nightly-smoke-check"
+                        placeholder="例如 nightly-smoke-check"
                         spellCheck={false}
                         className={`mt-1 font-mono ${fieldClass(!!shown.name)}`}
                       />
@@ -719,23 +719,22 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                     </label>
                   )}
                   <label className="block">
-                    <span className="text-xs text-gray-400">Description</span>
+                    <span className="text-xs text-gray-400">描述</span>
                     <input
-                      aria-label="Workflow description"
+                      aria-label="工作流描述"
                       value={description}
                       onChange={e => setDescription(e.target.value)}
-                      placeholder="What this workflow checks or does"
+                      placeholder="这个工作流检查或做什么"
                       className={`mt-1 ${fieldClass(false)}`}
                     />
                   </label>
                 </section>
 
                 <section className="space-y-2 rounded-xl border border-gray-800 p-3">
-                  <h4 className="text-sm font-semibold text-gray-300">Inputs</h4>
+                  <h4 className="text-sm font-semibold text-gray-300">输入</h4>
                   <p className="text-[11px] text-gray-500">
-                    Values a run asks for. Use them in a prompt as {'{{workflow.inputs.NAME}}'}. Inputs and params are
-                    journaled in plaintext with every run, so do not enter secrets. Pass a name instead, such as an
-                    environment variable, and resolve the secret inside the step.
+                    运行时需要的值。在提示词里用 {'{{workflow.inputs.NAME}}'} 引用。输入和参数会随每次运行
+                    明文写入日志，不要填入密钥。请改传名称（如环境变量名），在步骤内部解析密钥。
                   </p>
                   {inputs.map((input, i) => {
                     const nameError = shown[`inputs.${i}.name`]
@@ -744,7 +743,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                       <div key={i}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <input
-                            aria-label={`Workflow input ${i + 1} name`}
+                            aria-label={`第 ${i + 1} 个工作流输入的名称`}
                             aria-invalid={!!nameError}
                             value={input.name}
                             onChange={e => setInput(i, { name: e.target.value })}
@@ -753,7 +752,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                             className={`font-mono ${fieldClass(!!nameError, 'w-36')}`}
                           />
                           <select
-                            aria-label={`Workflow input ${i + 1} type`}
+                            aria-label={`第 ${i + 1} 个工作流输入的类型`}
                             value={input.type}
                             onChange={e => setInputType(i, e.target.value as InputType)}
                             className={selectClass(false, 'w-24')}
@@ -763,39 +762,39 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                           <label className="inline-flex items-center gap-1 text-xs text-gray-300">
                             <input
                               type="checkbox"
-                              aria-label={`Workflow input ${i + 1} required`}
+                              aria-label={`第 ${i + 1} 个工作流输入是否必填`}
                               checked={input.required}
                               onChange={e => setInput(i, { required: e.target.checked })}
                             />
-                            required
+                            必填
                           </label>
                           {input.type === 'bool' ? (
                             <select
-                              aria-label={`Workflow input ${i + 1} default`}
+                              aria-label={`第 ${i + 1} 个工作流输入的默认值`}
                               aria-invalid={!!defaultError}
                               value={input.default ?? ''}
                               onChange={e => setInput(i, { default: e.target.value === '' ? null : e.target.value })}
                               className={selectClass(!!defaultError, 'w-32')}
                             >
-                              <option value="">no default</option>
+                              <option value="">无默认值</option>
                               <option value="true">true</option>
                               <option value="false">false</option>
                             </select>
                           ) : (
                             <input
-                              aria-label={`Workflow input ${i + 1} default`}
+                              aria-label={`第 ${i + 1} 个工作流输入的默认值`}
                               aria-invalid={!!defaultError}
                               inputMode={input.type === 'int' ? 'numeric' : undefined}
                               value={input.default ?? ''}
                               onChange={e => setInput(i, { default: e.target.value === '' ? null : e.target.value })}
-                              placeholder={input.type === 'int' ? 'default, a whole number' : 'default (optional)'}
+                              placeholder={input.type === 'int' ? '默认值，整数' : '默认值（可选）'}
                               className={fieldClass(!!defaultError, 'min-w-0 flex-1')}
                             />
                           )}
                           <button
                             type="button"
                             onClick={() => removeInput(i)}
-                            aria-label={`Remove workflow input ${i + 1}`}
+                            aria-label={`移除第 ${i + 1} 个工作流输入`}
                             className="p-1 text-gray-500 hover:text-red-400"
                           >
                             <X size={14} aria-hidden="true" />
@@ -811,25 +810,25 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                     onClick={addInput}
                     className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
                   >
-                    <Plus size={13} aria-hidden="true" /> Add input
+                    <Plus size={13} aria-hidden="true" /> 添加输入
                   </button>
                 </section>
 
                 <section className="space-y-2">
-                  <h4 className="text-sm font-semibold text-gray-300">Steps</h4>
-                  <p className="text-[11px] text-gray-500">The orchestrator runs the steps in this order.</p>
+                  <h4 className="text-sm font-semibold text-gray-300">步骤</h4>
+                  <p className="text-[11px] text-gray-500">编排器按此顺序执行各步骤。</p>
                   <ol className="space-y-3">
                     {cards.map((card, i) => (
                       <li key={card.key} className="rounded-xl border border-gray-800 bg-gray-950/40 p-3" data-testid={`step-card-${i + 1}`}>
                         <div className="mb-2 flex items-center gap-2">
-                          <span className="text-sm font-semibold text-gray-200">Step {i + 1}</span>
+                          <span className="text-sm font-semibold text-gray-200">步骤 {i + 1}</span>
                           <span className="truncate font-mono text-xs text-gray-500">{card.step.id}</span>
                           <div className="ml-auto flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => moveStep(i, -1)}
                               disabled={i === 0}
-                              aria-label={`Move step ${i + 1} up`}
+                              aria-label={`上移第 ${i + 1} 步`}
                               className="rounded-sm p-1 text-gray-400 hover:bg-gray-800 hover:text-gray-200 disabled:opacity-30"
                             >
                               <ArrowUp size={14} aria-hidden="true" />
@@ -838,7 +837,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                               type="button"
                               onClick={() => moveStep(i, 1)}
                               disabled={i === cards.length - 1}
-                              aria-label={`Move step ${i + 1} down`}
+                              aria-label={`下移第 ${i + 1} 步`}
                               className="rounded-sm p-1 text-gray-400 hover:bg-gray-800 hover:text-gray-200 disabled:opacity-30"
                             >
                               <ArrowDown size={14} aria-hidden="true" />
@@ -846,7 +845,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                             <button
                               type="button"
                               onClick={() => removeStep(card.key)}
-                              aria-label={`Remove step ${i + 1}`}
+                              aria-label={`移除第 ${i + 1} 步`}
                               className="rounded-sm p-1 text-gray-400 hover:bg-gray-800 hover:text-red-400"
                             >
                               <Trash2 size={14} aria-hidden="true" />
@@ -872,7 +871,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                     onClick={addStep}
                     className="inline-flex items-center gap-1 rounded-lg border border-gray-700 px-2 py-1 text-xs text-gray-300 hover:bg-gray-800"
                   >
-                    <Plus size={13} aria-hidden="true" /> Add step
+                    <Plus size={13} aria-hidden="true" /> 添加步骤
                   </button>
                 </section>
                 </fieldset>
@@ -880,16 +879,16 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
 
               <aside className="min-w-0 space-y-3">
                 <section className="rounded-xl border border-gray-800 p-3">
-                  <h4 className="mb-2 text-sm font-semibold text-gray-300">Flow</h4>
+                  <h4 className="mb-2 text-sm font-semibold text-gray-300">流程</h4>
                   {/* The flow is drawn from the form, so it pauses with the form. */}
                   {yamlEdited && (
                     <p className="mb-2 text-[11px] text-amber-200" data-testid="flow-paused">
-                      Paused with the form, so it does not show your YAML edits.
+                      跟着表单一起暂停，所以不会显示你对 YAML 的修改。
                     </p>
                   )}
                   <div className={yamlEdited ? 'opacity-50' : undefined}>
                     <WorkflowFlow
-                      label="Flow preview"
+                      label="流程预览"
                       steps={wf.steps.map(s => ({
                         id: s.id,
                         call: s.call,
@@ -906,17 +905,17 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                     <h4 className="text-sm font-semibold text-gray-300">YAML</h4>
                     {yamlEdited && (
                       <span className="rounded-sm bg-amber-900/40 px-1.5 py-0.5 text-[10px] font-medium text-amber-200" data-testid="yaml-edited">
-                        Edited by hand
+                        已手动编辑
                       </span>
                     )}
                   </div>
                   <p className="mb-2 text-[11px] text-gray-500">
                     {yamlEdited
-                      ? 'Saved as written, comments included. Save validates it first.'
-                      : 'Edit the YAML here, or use the form. Save validates it first. When the form writes the YAML, comments in the file are not kept.'}
+                      ? '按当前内容保存，含注释。保存前会先校验。'
+                      : '在这里改 YAML，或者用表单。保存前会先校验。表单写回 YAML 时，文件里的注释不会保留。'}
                   </p>
                   <textarea
-                    aria-label="Workflow YAML"
+                    aria-label="工作流 YAML"
                     value={shownYaml}
                     // Typing the form's own YAML back exactly puts the form back in charge.
                     onChange={e => setYamlDraft(e.target.value === yaml ? null : e.target.value)}
@@ -934,7 +933,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                       onClick={() => setConfirmDiscard(true)}
                       className="mt-2 rounded-lg border border-gray-700 px-2 py-1 text-xs text-gray-300 hover:bg-gray-800"
                     >
-                      Discard YAML edits
+                      放弃 YAML 修改
                     </button>
                   )}
                 </section>
@@ -947,19 +946,19 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
           <div className="space-y-2 border-t border-gray-800 px-4 py-3 text-xs">
             {attempted && errorCount > 0 && !yamlEdited && (
               <p role="alert" className="text-red-300">
-                Fix the {errorCount === 1 ? 'problem' : `${errorCount} problems`} marked in the form first.
+                先修好表单里标出的 {errorCount === 1 ? '这个问题' : `这 ${errorCount} 个问题`}。
               </p>
             )}
             {validation && (
               <div role="status" className={validation.status === 'fail' ? 'text-red-300' : validation.status === 'pass_reserved' || validation.status === 'upgrade_required' ? 'text-amber-200' : 'text-emerald-300'}>
                 <p className="font-medium">
                   {validation.status === 'fail'
-                    ? 'Validation failed.'
+                    ? '校验未通过。'
                     : validation.status === 'pass_reserved'
-                      ? 'Valid. It uses constructs that are not built yet, so it saves but a run is refused until they are built.'
+                      ? '校验通过，但用到了尚未实现的构造，所以能保存，构造实现前不会放行运行。'
                       : validation.status === 'upgrade_required'
-                        ? 'Valid, but written in an older format. Upgrade it before it can run.'
-                        : 'Valid.'}
+                        ? '校验通过，但用的是旧格式。请先升级才能运行。'
+                        : '校验通过。'}
                 </p>
                 <div className="mt-1">
                   <ValidationFindings
@@ -983,7 +982,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
                       onClick={load}
                       className="rounded-lg border border-red-700/60 px-2 py-0.5 hover:bg-red-900/40"
                     >
-                      Reload, discarding my changes
+                      重新加载，放弃我的修改
                     </button>
                   )}
                 </div>
@@ -999,7 +998,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
             disabled={saving}
             className="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-gray-300 transition-colors hover:bg-gray-700"
           >
-            Cancel
+            取消
           </button>
           <button
             type="button"
@@ -1008,7 +1007,7 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
             className="inline-flex items-center gap-2 rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-200 hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {validating ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ListChecks size={14} aria-hidden="true" />}
-            Validate
+            校验
           </button>
           <button
             type="button"
@@ -1017,30 +1016,30 @@ export function WorkflowBuilder(props: WorkflowBuilderProps) {
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-all hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Save size={14} aria-hidden="true" />}
-            {saving ? 'Saving...' : editing ? 'Save changes' : 'Create workflow'}
+            {saving ? '正在保存…' : editing ? '保存修改' : '创建工作流'}
           </button>
         </div>
       </div>
       <ConfirmModal
         open={pendingStart !== null}
-        title={pendingStart ? `Clone ${pendingStart}?` : 'Clear the form?'}
+        title={pendingStart ? `克隆 ${pendingStart}？` : '清空表单？'}
         message={
           pendingStart
-            ? `The form fills with the description, inputs and steps of ${pendingStart}. This replaces everything in the form.`
-            : 'This clears everything in the form.'
+            ? `表单会填入 ${pendingStart} 的描述、输入和步骤，并覆盖表单里现有的全部内容。`
+            : '这会清空表单中的全部内容。'
         }
-        confirmLabel="Replace"
-        cancelLabel="Keep editing"
+        confirmLabel="替换"
+        cancelLabel="继续编辑"
         variant="warning"
         onConfirm={() => { if (pendingStart !== null) applyStart(pendingStart) }}
         onCancel={() => setPendingStart(null)}
       />
       <ConfirmModal
         open={confirmDiscard}
-        title="Discard your YAML edits?"
-        message="The YAML goes back to what the form shows, and you can use the form again."
-        confirmLabel="Discard edits"
-        cancelLabel="Keep editing"
+        title="放弃 YAML 编辑？"
+        message="YAML 会回到表单所呈现的内容，你可以继续使用表单。"
+        confirmLabel="放弃编辑"
+        cancelLabel="继续编辑"
         variant="warning"
         onConfirm={() => { setYamlDraft(null); setConfirmDiscard(false) }}
         onCancel={() => setConfirmDiscard(false)}

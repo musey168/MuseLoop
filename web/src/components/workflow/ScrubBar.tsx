@@ -69,16 +69,16 @@ export function ScrubBar({
   const trailingText = trailingGaps
     .map(
       g =>
-        `Trailing gap: ${g.missing_count} event(s) lost after event ${g.after_seq}` +
+        `尾部缺口：事件 ${g.after_seq} 之后丢了 ${g.missing_count} 条事件` +
         ` (${g.reason})`
     )
     .join('. ')
 
   const baseValueText = selected
-    ? `Event ${selectedIndex + 1} of ${events.length}: ${selected.event_type}${
-        selected.step_id ? ` (${selected.step_id})` : ''
+    ? `第 ${selectedIndex + 1} 个事件，共 ${events.length} 个：${selected.event_type}${
+        selected.step_id ? `（${selected.step_id}）` : ''
       }`
-    : 'No events'
+    : '暂无事件'
   const valueText = trailingText ? `${baseValueText}. ${trailingText}` : baseValueText
 
   return (
@@ -87,7 +87,7 @@ export function ScrubBar({
         ref={thumbRef}
         role="slider"
         tabIndex={events.length ? 0 : -1}
-        aria-label="Playback position"
+        aria-label="回放位置"
         aria-valuemin={0}
         aria-valuemax={max}
         aria-valuenow={selectedIndex}
@@ -114,8 +114,8 @@ export function ScrubBar({
               onClick={() => onChange(i)}
               title={
                 isGap
-                  ? `Declared gap before event ${i + 1} (${ev.event_type})`
-                  : `Event ${i + 1}: ${ev.event_type}`
+                  ? `事件 ${i + 1} 之前声明了缺口（${ev.event_type}）`
+                  : `事件 ${i + 1}：${ev.event_type}`
               }
               className={`absolute top-0 h-full w-1 -translate-x-1/2 ${
                 isGap ? 'bg-[repeating-linear-gradient(45deg,#facc15,#facc15_2px,transparent_2px,transparent_4px)]' : 'bg-gray-600'
@@ -133,7 +133,7 @@ export function ScrubBar({
             key={`trailing-${g.before_seq}`}
             data-testid="scrub-trailing-gap"
             aria-hidden="true"
-            title={`Trailing gap: ${g.missing_count} event(s) lost after event ${g.after_seq} (${g.reason})`}
+            title={`尾部缺口：事件 ${g.after_seq} 之后丢了 ${g.missing_count} 条事件（${g.reason}）`}
             className="absolute top-0 right-0 h-full w-1.5 bg-[repeating-linear-gradient(45deg,#facc15,#facc15_2px,transparent_2px,transparent_4px)]"
           />
         ))}

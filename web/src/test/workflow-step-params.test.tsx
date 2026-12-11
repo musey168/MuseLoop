@@ -125,12 +125,12 @@ const valueOf = (step: BuilderStep, name: string) =>
   step.declared.status === 'ready' ? step.declared.values[step.declared.params.findIndex(p => p.name === name)] : undefined
 
 async function searchAndPick(n: number, name: string) {
-  fireEvent.change(screen.getByLabelText(`Search profiles for step ${n}`), { target: { value: name } })
-  const pick = await screen.findByRole('button', { name: `Use profile ${name}` })
+  fireEvent.change(screen.getByLabelText(`为步骤 ${n} 搜索配置档案`), { target: { value: name } })
+  const pick = await screen.findByRole('button', { name: `使用配置档案 ${name}` })
   await act(async () => { fireEvent.click(pick) })
 }
 
-const declaredGroup = (n = 1) => screen.findByRole('group', { name: `Params from the profile for step ${n}` })
+const declaredGroup = (n = 1) => screen.findByRole('group', { name: `步骤 ${n} 来自配置档案的参数` })
 const rowNames = (group: HTMLElement) => within(group).getAllByTestId('declared-param').map(r => r.dataset.name)
 const options = (select: HTMLElement) =>
   [...(select as HTMLSelectElement).options].map(o => ({ text: o.textContent, value: o.value, disabled: o.disabled }))
@@ -288,27 +288,27 @@ describe('validateBuilder with declared params', () => {
   })
 
   it('marks each empty required param Required., keyed by its place in the declaration', () => {
-    expect(check({})).toEqual({ 'declared.1': 'Required.', 'declared.3': 'Required.', 'declared.4': 'Required.' })
+    expect(check({})).toEqual({ 'declared.1': '必填。', 'declared.3': '必填。', 'declared.4': '必填。' })
   })
 
   it('checks an int as the server does: an optional minus and 1 to 18 digits', () => {
     for (const good of ['0', '-3', '007', '1'.repeat(18)]) expect(check({ ...full, limit: good }), good).toEqual({})
     for (const bad of ['1.5', '+1', ' 1', '1e3', 'ten', '1'.repeat(19)]) {
-      expect(check({ ...full, limit: bad })['declared.0'], bad).toBe('Use a whole number, up to 18 digits.')
+      expect(check({ ...full, limit: bad })['declared.0'], bad).toBe('请使用整数，最多 18 位。')
     }
   })
 
   it('checks a bool as exactly true or false', () => {
     expect(check({ ...full, consistent_read: 'true' })).toEqual({})
     expect(check({ ...full, consistent_read: 'false' })).toEqual({})
-    for (const bad of ['True', 'yes', '1']) expect(check({ ...full, consistent_read: bad })['declared.2'], bad).toBe('Use true or false.')
+    for (const bad of ['True', 'yes', '1']) expect(check({ ...full, consistent_read: bad })['declared.2'], bad).toBe('请使用 true 或 false。')
   })
 
   it('checks an enum against its values as text, naming at most 10 of them', () => {
-    expect(check({ ...full, partition_key_type: 'X' })['declared.4']).toBe('Use one of: S, N, B.')
+    expect(check({ ...full, partition_key_type: 'X' })['declared.4']).toBe('请使用以下之一：S, N, B.')
     expect(check({ ...full, batch: '20' })).toEqual({})
-    expect(check({ ...full, batch: '30' })['declared.6']).toBe('Use one of: 10, 20.')
-    expect(check({ ...full, letters: 'z' })['declared.7']).toBe('Use one of: a, b, c, d, e, f, g, h, i, j, ...')
+    expect(check({ ...full, batch: '30' })['declared.6']).toBe('请使用以下之一：10, 20.')
+    expect(check({ ...full, letters: 'z' })['declared.7']).toBe('请使用以下之一：a, b, c, d, e, f, g, h, i, j, ...')
   })
 
   it('refuses a {{...}} placeholder in a declared value and in a free-form row, and lets single braces pass', () => {
@@ -316,24 +316,24 @@ describe('validateBuilder with declared params', () => {
     expect(check({ ...full, limit: '{{ n }}' })['declared.0']).toBe(PLACEHOLDER_MESSAGE)
     const free = check(full, [{ key: 'filter', value: 'id = {{workflow.inputs.id}}' }, { key: 'payload', value: '{"a": 1}' }])
     expect(free).toEqual({ 'params.0.value': PLACEHOLDER_MESSAGE })
-    expect(PLACEHOLDER_MESSAGE).toBe('Param values are fixed when you build the workflow, so {{...}} placeholders are not allowed.')
+    expect(PLACEHOLDER_MESSAGE).toBe('构建工作流时参数值是固定的，因此不允许使用 {{...}} 占位符。')
     // The engine's own pattern, as the contract gives it.
     expect(PLACEHOLDER_RE.source).toBe(String.raw`\{\{\s*([^{}]+?)\s*\}\}`)
   })
 
   it('applies the line break and length rules to declared values too', () => {
-    expect(check({ ...full, table_name: 'a\nb' })['declared.1']).toBe('A param value cannot contain a line break.')
-    expect(check({ ...full, index_name: 'x'.repeat(513) })['declared.5']).toBe('A param value can have at most 512 characters.')
+    expect(check({ ...full, table_name: 'a\nb' })['declared.1']).toBe('参数值不能包含换行。')
+    expect(check({ ...full, index_name: 'x'.repeat(513) })['declared.5']).toBe('参数值最多 512 个字符。')
   })
 
   it('points a free-form row that repeats a declared name at the typed row', () => {
-    expect(check(full, [{ key: 'region', value: 'us-west-2' }])['params.0.key']).toBe('The profile declares this param. Set it in its row above.')
+    expect(check(full, [{ key: 'region', value: 'us-west-2' }])['params.0.key']).toBe('配置档案已声明该参数，请在上面的对应行里设置。')
   })
 
   it('counts declared values toward the 32-param limit', () => {
     const rows = Array.from({ length: MAX_PARAMS - 3 }, (_, j) => ({ key: `k${j}`, value: 'v' }))
     expect(check(full, rows).params).toBeUndefined()
-    expect(check({ ...full, limit: '1' }, rows).params).toBe('A step can have at most 32 params.')
+    expect(check({ ...full, limit: '1' }, rows).params).toBe('一个步骤最多有 32 个参数。')
   })
 
   it('runs no declared checks until the declaration is known', () => {
@@ -351,15 +351,15 @@ describe('StepEditor: params from the profile', () => {
     render(<StepHarness />)
     await searchAndPick(1, 'dynamodb-query-agent')
     const group = await declaredGroup()
-    expect(within(group).getByText('Params from the profile')).toBeInTheDocument()
+    expect(within(group).getByText('来自配置档案的参数')).toBeInTheDocument()
     expect(rowNames(group)).toEqual(['table_name', 'region', 'partition_key_type', 'limit', 'consistent_read', 'index_name'])
     const names = within(group).getAllByTestId('declared-param').map(r => r.firstElementChild?.textContent)
     expect(names).toEqual(['table_name*', 'region*', 'partition_key_type*', 'limit', 'consistent_read', 'index_name'])
-    expect(screen.getByLabelText('Step 1 param table_name')).toHaveAttribute('aria-required', 'true')
-    expect(screen.getByLabelText('Step 1 param limit')).not.toHaveAttribute('aria-required')
-    expect(screen.getByLabelText('Step 1 param table_name')).toHaveAccessibleDescription('DynamoDB table name')
-    expect(screen.getByLabelText('Step 1 param partition_key_type')).toHaveAccessibleDescription('DynamoDB key type')
-    expect(screen.getByLabelText('Step 1 param index_name')).not.toHaveAttribute('aria-describedby')
+    expect(screen.getByLabelText('步骤 1 的参数 table_name')).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByLabelText('步骤 1 的参数 limit')).not.toHaveAttribute('aria-required')
+    expect(screen.getByLabelText('步骤 1 的参数 table_name')).toHaveAccessibleDescription('DynamoDB table name')
+    expect(screen.getByLabelText('步骤 1 的参数 partition_key_type')).toHaveAccessibleDescription('DynamoDB key type')
+    expect(screen.getByLabelText('步骤 1 的参数 index_name')).not.toHaveAttribute('aria-describedby')
   })
 
   it('wraps a long name only after _ . or -, never mid-word, and keeps its * with it', async () => {
@@ -380,20 +380,20 @@ describe('StepEditor: params from the profile', () => {
     render(<StepHarness />)
     await searchAndPick(1, 'dynamodb-query-agent')
     await declaredGroup()
-    const table = screen.getByLabelText('Step 1 param table_name')
+    const table = screen.getByLabelText('步骤 1 的参数 table_name')
     expect(table.tagName).toBe('INPUT')
-    expect(table).toHaveAttribute('placeholder', 'value')
-    const limit = screen.getByLabelText('Step 1 param limit')
+    expect(table).toHaveAttribute('placeholder', '值')
+    const limit = screen.getByLabelText('步骤 1 的参数 limit')
     expect(limit.tagName).toBe('INPUT')
     expect(limit).toHaveAttribute('inputmode', 'numeric')
     fireEvent.change(limit, { target: { value: '25' } })
     expect(valueOf(current(), 'limit')).toBe('25')
 
     // A required enum: an empty value shows a prompt that cannot be picked, and no empty choice once set.
-    const keyType = screen.getByLabelText('Step 1 param partition_key_type')
+    const keyType = screen.getByLabelText('步骤 1 的参数 partition_key_type')
     expect(keyType.tagName).toBe('SELECT')
     expect(options(keyType)).toEqual([
-      { text: 'Pick a value', value: '', disabled: true },
+      { text: '请选择取值', value: '', disabled: true },
       { text: 'S', value: 'S', disabled: false },
       { text: 'N', value: 'N', disabled: false },
       { text: 'B', value: 'B', disabled: false },
@@ -403,9 +403,9 @@ describe('StepEditor: params from the profile', () => {
     expect(options(keyType).map(o => o.value)).toEqual(['S', 'N', 'B'])
 
     // An optional bool: true, false and an empty choice that names the default.
-    const consistent = screen.getByLabelText('Step 1 param consistent_read')
+    const consistent = screen.getByLabelText('步骤 1 的参数 consistent_read')
     expect(options(consistent)).toEqual([
-      { text: 'not set (default: false)', value: '', disabled: false },
+      { text: '未设置（默认值：false）', value: '', disabled: false },
       { text: 'true', value: 'true', disabled: false },
       { text: 'false', value: 'false', disabled: false },
     ])
@@ -417,26 +417,26 @@ describe('StepEditor: params from the profile', () => {
     render(<StepHarness />)
     await searchAndPick(1, 'queue-check-agent')
     await declaredGroup()
-    const dryRun = screen.getByLabelText('Step 1 param dry_run')
+    const dryRun = screen.getByLabelText('步骤 1 的参数 dry_run')
     expect(options(dryRun).map(o => [o.value, o.disabled])).toEqual([['', true], ['true', false], ['false', false]])
     fireEvent.change(dryRun, { target: { value: 'true' } })
     expect(options(dryRun).map(o => o.value)).toEqual(['true', 'false'])
-    expect(options(screen.getByLabelText('Step 1 param mode'))).toEqual([
-      { text: 'not set', value: '', disabled: false },
+    expect(options(screen.getByLabelText('步骤 1 的参数 mode'))).toEqual([
+      { text: '未设置', value: '', disabled: false },
       { text: 'fast', value: 'fast', disabled: false },
       { text: 'full', value: 'full', disabled: false },
     ])
     // An int enum is a select of its values as text.
-    expect(options(screen.getByLabelText('Step 1 param batch')).map(o => o.value)).toEqual(['', '10', '20'])
+    expect(options(screen.getByLabelText('步骤 1 的参数 batch')).map(o => o.value)).toEqual(['', '10', '20'])
   })
 
   it('picking a profile pre-fills each declared default as text', async () => {
     render(<StepHarness />)
     await searchAndPick(1, 'dynamodb-query-agent')
     await declaredGroup()
-    expect(screen.getByLabelText('Step 1 param limit')).toHaveValue('1')
-    expect(screen.getByLabelText('Step 1 param consistent_read')).toHaveValue('false')
-    expect(screen.getByLabelText('Step 1 param table_name')).toHaveValue('')
+    expect(screen.getByLabelText('步骤 1 的参数 limit')).toHaveValue('1')
+    expect(screen.getByLabelText('步骤 1 的参数 consistent_read')).toHaveValue('false')
+    expect(screen.getByLabelText('步骤 1 的参数 table_name')).toHaveValue('')
     expect(current().declared).toEqual({ status: 'ready', params: readDeclaredParams(QUERY_PARAMS), values: ['1', '', 'false', '', '', ''] })
     expect(current().provider).toBe('claude_code')
   })
@@ -449,11 +449,11 @@ describe('StepEditor: params from the profile', () => {
       ...applyDeclaredParams(newStep('step-1'), readDeclaredParams(QUERY_PARAMS), false),
     }
     render(<StepHarness initial={loaded} />)
-    const limit = screen.getByLabelText('Step 1 param limit')
+    const limit = screen.getByLabelText('步骤 1 的参数 limit')
     expect(limit).toHaveValue('')
-    expect(limit).toHaveAttribute('placeholder', 'default: 1')
-    expect(screen.getByLabelText('Step 1 param consistent_read')).toHaveValue('')
-    expect(options(screen.getByLabelText('Step 1 param consistent_read'))[0].text).toBe('not set (default: false)')
+    expect(limit).toHaveAttribute('placeholder', '默认值：1')
+    expect(screen.getByLabelText('步骤 1 的参数 consistent_read')).toHaveValue('')
+    expect(options(screen.getByLabelText('步骤 1 的参数 consistent_read'))[0].text).toBe('未设置（默认值：false）')
     expect(current().declared).toMatchObject({ status: 'ready', values: ['', '', '', '', '', ''] })
   })
 
@@ -461,20 +461,20 @@ describe('StepEditor: params from the profile', () => {
     render(<StepHarness />)
     await searchAndPick(1, 'dynamodb-query-agent')
     await declaredGroup()
-    fireEvent.change(screen.getByLabelText('Step 1 param table_name'), { target: { value: 'orders' } })
-    fireEvent.change(screen.getByLabelText('Step 1 param region'), { target: { value: 'us-east-1' } })
-    fireEvent.click(screen.getByRole('button', { name: /Add param/ }))
-    fireEvent.change(screen.getByLabelText('Step 1 param 1 name'), { target: { value: 'note' } })
-    fireEvent.change(screen.getByLabelText('Step 1 param 1 value'), { target: { value: 'nightly' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 的参数 table_name'), { target: { value: 'orders' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 的参数 region'), { target: { value: 'us-east-1' } })
+    fireEvent.click(screen.getByRole('button', { name: /添加参数/ }))
+    fireEvent.change(screen.getByLabelText('步骤 1 第 1 个参数的名称'), { target: { value: 'note' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 第 1 个参数的值'), { target: { value: 'nightly' } })
 
     await searchAndPick(1, 'dynamodb-scan-agent')
     const group = await declaredGroup()
     await waitFor(() => expect(rowNames(group)).toEqual(['table_name', 'segment_count']))
-    expect(screen.getByLabelText('Step 1 param table_name')).toHaveValue('orders')
-    expect(screen.getByLabelText('Step 1 param segment_count')).toHaveValue('4')
-    expect(screen.queryByLabelText('Step 1 param region')).toBeNull()
+    expect(screen.getByLabelText('步骤 1 的参数 table_name')).toHaveValue('orders')
+    expect(screen.getByLabelText('步骤 1 的参数 segment_count')).toHaveValue('4')
+    expect(screen.queryByLabelText('创建工作流')).toBeNull()
     expect(current().params).toEqual([{ key: 'note', value: 'nightly' }])
-    expect(screen.getByLabelText('Step 1 param 1 name')).toHaveValue('note')
+    expect(screen.getByLabelText('步骤 1 第 1 个参数的名称')).toHaveValue('note')
   })
 
   it('says so when the profile declares no params, and keeps the free-form rows', async () => {
@@ -482,21 +482,21 @@ describe('StepEditor: params from the profile', () => {
     await searchAndPick(1, 'plain-agent')
     const group = await declaredGroup()
     expect(await within(group).findByText(
-      'This profile declares no params. Clone it above, or edit it in the Profiles tab, to add some.',
+      '该配置档案没有声明任何参数。可在上方克隆，或到「配置档案」标签页编辑后添加。',
     )).toBeInTheDocument()
     expect(within(group).queryAllByTestId('declared-param')).toHaveLength(0)
-    expect(screen.getByLabelText('Step 1 param 1 name')).toHaveValue('note')
-    expect(screen.getByLabelText('Step 1 param 1 value')).toHaveValue('nightly')
+    expect(screen.getByLabelText('步骤 1 第 1 个参数的名称')).toHaveValue('note')
+    expect(screen.getByLabelText('步骤 1 第 1 个参数的值')).toHaveValue('nightly')
   })
 
   it('when the profile fails to load, says its params cannot be checked and shows every param as a free-form row', async () => {
     render(<StepHarness initial={{ ...newStep('step-1'), params: [{ key: 'note', value: 'nightly' }] }} />)
     await searchAndPick(1, 'dynamodb-query-agent')
     await declaredGroup()
-    fireEvent.change(screen.getByLabelText('Step 1 param table_name'), { target: { value: 'orders' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 的参数 table_name'), { target: { value: 'orders' } })
     await searchAndPick(1, 'broken-agent')
     const group = await declaredGroup()
-    expect(await within(group).findByText("Couldn't load this profile, so its params can't be checked.")).toBeInTheDocument()
+    expect(await within(group).findByText("无法加载该配置档案，因此无法校验它的参数。")).toBeInTheDocument()
     expect(within(group).queryAllByTestId('declared-param')).toHaveLength(0)
     expect(current().params).toEqual([
       { key: 'limit', value: '1' },
@@ -504,8 +504,8 @@ describe('StepEditor: params from the profile', () => {
       { key: 'consistent_read', value: 'false' },
       { key: 'note', value: 'nightly' },
     ])
-    expect(screen.getByLabelText('Step 1 param 2 name')).toHaveValue('table_name')
-    expect(screen.getByText('Could not read the profile. Pick a provider.')).toBeInTheDocument()
+    expect(screen.getByLabelText('步骤 1 第 2 个参数的名称')).toHaveValue('table_name')
+    expect(screen.getByText('读取配置档案失败，请选择一个 provider。')).toBeInTheDocument()
   })
 
   it('still applies the params when the user picks a provider while the profile is being read', async () => {
@@ -513,12 +513,12 @@ describe('StepEditor: params from the profile', () => {
     vi.spyOn(api, 'getProfile').mockImplementation(() => new Promise(r => { resolve = r }))
     render(<StepHarness />)
     await searchAndPick(1, 'dynamodb-query-agent')
-    expect(screen.getByText("Reading the profile's params...")).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Provider for step 1'), { target: { value: 'claude_code' } })
+    expect(screen.getByText("正在读取配置档案的参数…")).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('步骤 1 的提供方'), { target: { value: 'claude_code' } })
     await act(async () => { resolve({ ...PROFILES['dynamodb-query-agent'], provider: 'other_cli' }) })
     expect(current().provider).toBe('claude_code')
     expect(rowNames(await declaredGroup())).toHaveLength(6)
-    expect(screen.queryByText("Reading the profile's params...")).toBeNull()
+    expect(screen.queryByText("正在读取配置档案的参数…")).toBeNull()
   })
 })
 
@@ -558,26 +558,26 @@ describe('WorkflowBuilder with declared params', () => {
       name: 'query-orders', path: '/wf/query-orders.yaml', content_hash: 'h1', findings: [], status: 'pass', reserved_notes: [],
     })
     render(<WorkflowBuilder mode="create" onClose={() => {}} onSaved={() => {}} />)
-    fireEvent.change(screen.getByLabelText('Workflow name'), { target: { value: 'query-orders' } })
+    fireEvent.change(screen.getByLabelText('工作流名称'), { target: { value: 'query-orders' } })
     await searchAndPick(1, 'dynamodb-query-agent')
     await declaredGroup()
-    await waitFor(() => expect(screen.getByLabelText('Provider for step 1')).toHaveValue('claude_code'))
-    fireEvent.change(screen.getByLabelText('Prompt for step 1'), { target: { value: 'Query the table.' } })
+    await waitFor(() => expect(screen.getByLabelText('步骤 1 的提供方')).toHaveValue('claude_code'))
+    fireEvent.change(screen.getByLabelText('步骤 1 的提示词'), { target: { value: 'Query the table.' } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }))
-    expect(screen.getAllByText('Required.')).toHaveLength(3)
-    expect(screen.getByText('Fix the 3 problems marked in the form first.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Step 1 param table_name')).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
+    expect(screen.getAllByText('必填。')).toHaveLength(3)
+    expect(screen.getByText(/先修好表单里标出的/)).toBeInTheDocument()
+    expect(screen.getByLabelText('步骤 1 的参数 table_name')).toHaveAttribute('aria-invalid', 'true')
     expect(create).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByLabelText('Step 1 param table_name'), { target: { value: 'orders' } })
-    fireEvent.change(screen.getByLabelText('Step 1 param region'), { target: { value: 'us-east-1' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }))
-    expect(screen.getAllByText('Required.')).toHaveLength(1)
+    fireEvent.change(screen.getByLabelText('步骤 1 的参数 table_name'), { target: { value: 'orders' } })
+    fireEvent.change(screen.getByLabelText('步骤 1 的参数 region'), { target: { value: 'us-east-1' } })
+    fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
+    expect(screen.getAllByText('必填。')).toHaveLength(1)
     expect(create).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByLabelText('Step 1 param partition_key_type'), { target: { value: 'S' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }))
+    fireEvent.change(screen.getByLabelText('步骤 1 的参数 partition_key_type'), { target: { value: 'S' } })
+    fireEvent.click(screen.getByRole('button', { name: '创建工作流' }))
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
     expect(create.mock.calls[0][1]).toContain([
       '    "params":',
@@ -600,19 +600,19 @@ describe('WorkflowBuilder with declared params', () => {
     await waitFor(() => expect(rowNames(first)).toHaveLength(6))
     expect(getProfile).toHaveBeenCalledTimes(1)
     expect(getProfile).toHaveBeenCalledWith('dynamodb-query-agent')
-    expect(screen.getByLabelText('Step 1 param table_name')).toHaveValue('orders')
-    expect(screen.getByLabelText('Step 1 param region')).toHaveValue('us-east-1')
-    expect(screen.getByLabelText('Step 1 param partition_key_type')).toHaveValue('S')
+    expect(screen.getByLabelText('步骤 1 的参数 table_name')).toHaveValue('orders')
+    expect(screen.getByLabelText('步骤 1 的参数 region')).toHaveValue('us-east-1')
+    expect(screen.getByLabelText('步骤 1 的参数 partition_key_type')).toHaveValue('S')
     // Not in the file, so not set: the default is a placeholder only.
-    expect(screen.getByLabelText('Step 1 param limit')).toHaveValue('')
-    expect(screen.getByLabelText('Step 1 param limit')).toHaveAttribute('placeholder', 'default: 1')
-    expect(screen.getByLabelText('Step 1 param consistent_read')).toHaveValue('')
+    expect(screen.getByLabelText('步骤 1 的参数 limit')).toHaveValue('')
+    expect(screen.getByLabelText('步骤 1 的参数 limit')).toHaveAttribute('placeholder', '默认值：1')
+    expect(screen.getByLabelText('步骤 1 的参数 consistent_read')).toHaveValue('')
     // A name the profile does not declare stays a free-form row.
-    expect(screen.getByLabelText('Step 1 param 1 name')).toHaveValue('note')
-    expect(screen.getByLabelText('Step 2 param table_name')).toHaveValue('customers')
+    expect(screen.getByLabelText('步骤 1 第 1 个参数的名称')).toHaveValue('note')
+    expect(screen.getByLabelText('步骤 2 的参数 table_name')).toHaveValue('customers')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    expect(screen.getAllByText('Required.')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: '保存修改' }))
+    expect(screen.getAllByText('必填。')).toHaveLength(2)
     expect(update).not.toHaveBeenCalled()
 
     // Picking a profile in edit mode pre-fills its defaults, as in create mode.
@@ -620,11 +620,11 @@ describe('WorkflowBuilder with declared params', () => {
     await searchAndPick(2, 'dynamodb-scan-agent')
     const second = await declaredGroup(2)
     await waitFor(() => expect(rowNames(second)).toEqual(['table_name', 'segment_count']))
-    expect(screen.getByLabelText('Step 2 param segment_count')).toHaveValue('4')
-    expect(screen.getByLabelText('Step 2 param table_name')).toHaveValue('customers')
-    expect(screen.getByLabelText('Step 1 param limit')).toHaveValue('')
+    expect(screen.getByLabelText('步骤 2 的参数 segment_count')).toHaveValue('4')
+    expect(screen.getByLabelText('步骤 2 的参数 table_name')).toHaveValue('customers')
+    expect(screen.getByLabelText('步骤 1 的参数 limit')).toHaveValue('')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    fireEvent.click(screen.getByRole('button', { name: '保存修改' }))
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     const source = update.mock.calls[0][1]
     expect(source).toContain('    "params":\n      "table_name": "orders"\n      "region": "us-east-1"\n      "partition_key_type": "S"\n      "note": "nightly"\n    "prompt": "Query orders."\n')
@@ -638,11 +638,11 @@ describe('WorkflowBuilder with declared params', () => {
     const update = vi.spyOn(api, 'updateWorkflow').mockResolvedValue({ name: 'query-orders', path: '/wf/query-orders.yaml', content_hash: 'hash-2', findings: [] })
     render(<WorkflowBuilder mode="edit" name="query-orders" onClose={() => {}} onSaved={() => {}} />)
     const first = await declaredGroup(1)
-    expect(await within(first).findByText("Couldn't load this profile, so its params can't be checked.")).toBeInTheDocument()
-    expect(within(await declaredGroup(2)).getByText("Couldn't load this profile, so its params can't be checked.")).toBeInTheDocument()
+    expect(await within(first).findByText("无法加载该配置档案，因此无法校验它的参数。")).toBeInTheDocument()
+    expect(within(await declaredGroup(2)).getByText("无法加载该配置档案，因此无法校验它的参数。")).toBeInTheDocument()
     expect(['note', 'region', 'table_name', 'partition_key_type'].map((_, j) =>
-      (screen.getByLabelText(`Step 1 param ${j + 1} name`) as HTMLInputElement).value)).toEqual(['note', 'region', 'table_name', 'partition_key_type'])
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+      (screen.getByLabelText(`步骤 1 第 ${j + 1} 个参数的名称`) as HTMLInputElement).value)).toEqual(['note', 'region', 'table_name', 'partition_key_type'])
+    fireEvent.click(screen.getByRole('button', { name: '保存修改' }))
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     expect(update.mock.calls[0][1]).toContain('    "params":\n      "note": "nightly"\n      "region": "us-east-1"\n      "table_name": "orders"\n      "partition_key_type": "S"\n')
   })
@@ -651,12 +651,12 @@ describe('WorkflowBuilder with declared params', () => {
     mockProfiles()
     render(<WorkflowBuilder mode="create" onClose={() => {}} onSaved={() => {}} />)
     await act(async () => { await new Promise(r => setTimeout(r, 0)) })
-    fireEvent.click(screen.getByRole('button', { name: /Add input/ }))
-    expect(screen.getByLabelText('Workflow input 1 name')).toBeInTheDocument()
-    expect(screen.getByLabelText('Workflow input 1 type')).toBeInTheDocument()
-    expect(screen.getByLabelText('Workflow input 1 required')).toBeInTheDocument()
-    expect(screen.getByLabelText('Workflow input 1 default')).toBeInTheDocument()
-    expect(screen.getByText(/Values a run asks for/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /添加输入/ }))
+    expect(screen.getByLabelText('第 1 个工作流输入的名称')).toBeInTheDocument()
+    expect(screen.getByLabelText('第 1 个工作流输入的类型')).toBeInTheDocument()
+    expect(screen.getByLabelText('第 1 个工作流输入是否必填')).toBeInTheDocument()
+    expect(screen.getByLabelText('第 1 个工作流输入的默认值')).toBeInTheDocument()
+    expect(screen.getByText(/运行时需要的值/)).toBeInTheDocument()
   })
 })
 
@@ -677,8 +677,8 @@ describe('a refused run shows the server detail', () => {
     const fetchMock = vi.fn(async () => fail(422, detail))
     vi.stubGlobal('fetch', fetchMock)
     render(<WorkflowLauncher />)
-    fireEvent.click(screen.getByRole('button', { name: /Run a workflow/ }))
-    const run = await screen.findByRole('button', { name: /Run workflow/ })
+    fireEvent.click(screen.getByRole('button', { name: /运行工作流/ }))
+    const run = await screen.findByRole('button', { name: /开始运行/ })
     await waitFor(() => expect(run).toBeEnabled())
     await act(async () => { fireEvent.click(run) })
     expect(fetchMock).toHaveBeenCalledWith('/workflows/runs:submit', expect.anything())
@@ -744,12 +744,12 @@ describe('the Profiles tab with a params block', () => {
     const detail = await screen.findByTestId('profile-detail')
     expect(await within(detail).findByText('claude_code')).toBeInTheDocument()
 
-    fireEvent.click(within(detail).getByRole('button', { name: /edit/i }))
-    const editor = await screen.findByRole('textbox', { name: /profile source/i })
+    fireEvent.click(within(detail).getByRole('button', { name: /编辑/ }))
+    const editor = await screen.findByRole('textbox', { name: /配置档案来源/i })
     expect(editor).toHaveValue(SOURCE)
     const edited = SOURCE.replace('# Query the table.', '# Query the orders table.')
     fireEvent.change(editor, { target: { value: edited } })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
     const put = mock.mock.calls.find(([, o]) => o?.method === 'PUT')
     expect(put).toBeTruthy()
@@ -804,13 +804,13 @@ describe('the Profiles tab with a params block', () => {
       vi.stubGlobal('fetch', mock)
       render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
       await act(async () => {})
-      fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+      fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
       await act(async () => {})
-      fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'query-agent' } })
+      fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'query-agent' } })
     }
 
-    const section = () => screen.getByRole('region', { name: 'Params a workflow step must fill' })
-    const createButton = () => screen.getByRole('button', { name: /create profile/i })
+    const section = () => screen.getByRole('region', { name: '工作流步骤需要填写的参数' })
+    const createButton = () => screen.getByRole('button', { name: /创建配置档案/ })
     const postedContent = (mock: ReturnType<typeof scratchFetch>) => {
       const post = mock.mock.calls.find(([u, o]) => String(u).endsWith('/agents/profiles') && o?.method === 'POST')
       expect(post).toBeTruthy()
@@ -819,27 +819,27 @@ describe('the Profiles tab with a params block', () => {
 
     it('shows the Params section in the main form after System prompt, and no params field under Advanced properties', async () => {
       await openScratch(scratchFetch())
-      const prompt = screen.getByRole('textbox', { name: 'System prompt' })
-      const advanced = screen.getByRole('button', { name: /advanced properties/i })
+      const prompt = screen.getByRole('textbox', { name: '系统提示词' })
+      const advanced = screen.getByRole('button', { name: /高级属性/ })
       expect(prompt.compareDocumentPosition(section()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(section().compareDocumentPosition(advanced) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(within(section()).getByText('No params yet.')).toBeInTheDocument()
+      expect(within(section()).getByText('还没有参数。')).toBeInTheDocument()
       // The schema's params field is the section, so Advanced lists no field.
-      expect(advanced).toHaveTextContent('Advanced properties (0)')
+      expect(advanced).toHaveTextContent('高级属性（0）')
       fireEvent.click(advanced)
-      expect(screen.queryByRole('textbox', { name: 'params' })).toBeNull()
+      expect(screen.queryByRole('textbox', { name: '参数' })).toBeNull()
     })
 
     it('Create sends the params block just before the closing ---', async () => {
       const mock = scratchFetch()
       await openScratch(mock)
-      fireEvent.change(screen.getByRole('textbox', { name: 'System prompt' }), { target: { value: 'Query ${TABLE_NAME}.' } })
+      fireEvent.change(screen.getByRole('textbox', { name: '系统提示词' }), { target: { value: 'Query ${TABLE_NAME}.' } })
       fireEvent.click(within(section()).getByRole('button', { name: '+ TABLE_NAME' }))
-      fireEvent.click(within(section()).getByRole('button', { name: /Add param/ }))
-      fireEvent.change(screen.getByLabelText('Param 2 name'), { target: { value: 'limit' } })
-      fireEvent.change(screen.getByLabelText('Param 2 type'), { target: { value: 'int' } })
-      fireEvent.change(screen.getByLabelText('Param 2 default'), { target: { value: '1' } })
-      fireEvent.change(screen.getByLabelText('Param 2 description'), { target: { value: 'Max items to return' } })
+      fireEvent.click(within(section()).getByRole('button', { name: /添加参数/ }))
+      fireEvent.change(screen.getByLabelText('参数 2 名称'), { target: { value: 'limit' } })
+      fireEvent.change(screen.getByLabelText('参数 2 类型'), { target: { value: 'int' } })
+      fireEvent.change(screen.getByLabelText('参数 2 默认值'), { target: { value: '1' } })
+      fireEvent.change(screen.getByLabelText('参数 2 说明'), { target: { value: 'Max items to return' } })
       expect(createButton()).toBeEnabled()
       fireEvent.click(createButton())
       await act(async () => {})
@@ -864,15 +864,15 @@ describe('the Profiles tab with a params block', () => {
       const mock = scratchFetch()
       await openScratch(mock)
       expect(createButton()).toBeEnabled()
-      fireEvent.click(within(section()).getByRole('button', { name: /Add param/ }))
-      expect(within(section()).getByText('Enter a name.')).toBeInTheDocument()
+      fireEvent.click(within(section()).getByRole('button', { name: /添加参数/ }))
+      expect(within(section()).getByText('请输入名称。')).toBeInTheDocument()
       expect(createButton()).toBeDisabled()
-      fireEvent.change(screen.getByLabelText('Param 1 name'), { target: { value: 'limit' } })
-      fireEvent.change(screen.getByLabelText('Param 1 type'), { target: { value: 'int' } })
-      fireEvent.change(screen.getByLabelText('Param 1 default'), { target: { value: 'ten' } })
-      expect(screen.getByLabelText('Param 1 default')).toHaveAccessibleDescription('Use a whole number, up to 18 digits.')
+      fireEvent.change(screen.getByLabelText('参数 1 名称'), { target: { value: 'limit' } })
+      fireEvent.change(screen.getByLabelText('参数 1 类型'), { target: { value: 'int' } })
+      fireEvent.change(screen.getByLabelText('参数 1 默认值'), { target: { value: 'ten' } })
+      expect(screen.getByLabelText('参数 1 默认值')).toHaveAccessibleDescription('请使用整数，最多 18 位。')
       expect(createButton()).toBeDisabled()
-      fireEvent.change(screen.getByLabelText('Param 1 default'), { target: { value: '10' } })
+      fireEvent.change(screen.getByLabelText('参数 1 默认值'), { target: { value: '10' } })
       expect(createButton()).toBeEnabled()
       fireEvent.click(createButton())
       await act(async () => {})
@@ -881,40 +881,40 @@ describe('the Profiles tab with a params block', () => {
 
     it('a bool row has a not set, true or false default and no allowed values, and required clears and disables the default', async () => {
       await openScratch(scratchFetch())
-      fireEvent.click(within(section()).getByRole('button', { name: /Add param/ }))
-      fireEvent.change(screen.getByLabelText('Param 1 name'), { target: { value: 'dry_run' } })
-      fireEvent.change(screen.getByLabelText('Param 1 allowed values'), { target: { value: 'a, b' } })
-      fireEvent.change(screen.getByLabelText('Param 1 type'), { target: { value: 'bool' } })
-      const fallback = screen.getByLabelText('Param 1 default')
+      fireEvent.click(within(section()).getByRole('button', { name: /添加参数/ }))
+      fireEvent.change(screen.getByLabelText('参数 1 名称'), { target: { value: 'dry_run' } })
+      fireEvent.change(screen.getByLabelText('参数 1 可选值'), { target: { value: 'a, b' } })
+      fireEvent.change(screen.getByLabelText('参数 1 类型'), { target: { value: 'bool' } })
+      const fallback = screen.getByLabelText('参数 1 默认值')
       expect(fallback.tagName).toBe('SELECT')
-      expect([...(fallback as HTMLSelectElement).options].map(o => [o.value, o.textContent])).toEqual([['', 'not set'], ['true', 'true'], ['false', 'false']])
-      expect(screen.getByLabelText('Param 1 allowed values')).toHaveValue('')
-      expect(screen.getByLabelText('Param 1 allowed values')).toBeDisabled()
+      expect([...(fallback as HTMLSelectElement).options].map(o => [o.value, o.textContent])).toEqual([['', '未设置'], ['true', 'true'], ['false', 'false']])
+      expect(screen.getByLabelText('参数 1 可选值')).toHaveValue('')
+      expect(screen.getByLabelText('参数 1 可选值')).toBeDisabled()
       fireEvent.change(fallback, { target: { value: 'true' } })
-      expect(screen.getByLabelText('Param 1 default')).toHaveValue('true')
-      fireEvent.click(screen.getByLabelText('Param 1 required'))
-      expect(screen.getByLabelText('Param 1 default')).toHaveValue('')
-      expect(screen.getByLabelText('Param 1 default')).toBeDisabled()
+      expect(screen.getByLabelText('参数 1 默认值')).toHaveValue('true')
+      fireEvent.click(screen.getByLabelText('参数 1 必填'))
+      expect(screen.getByLabelText('参数 1 默认值')).toHaveValue('')
+      expect(screen.getByLabelText('参数 1 默认值')).toBeDisabled()
       expect(createButton()).toBeEnabled()
     })
 
     it('suggests params from the System prompt, leaving out covered names, shell variables and secret-looking names', async () => {
       await openScratch(scratchFetch())
-      fireEvent.click(within(section()).getByRole('button', { name: /Add param/ }))
-      fireEvent.change(screen.getByLabelText('Param 1 name'), { target: { value: 'region' } })
-      fireEvent.change(screen.getByRole('textbox', { name: 'System prompt' }), {
+      fireEvent.click(within(section()).getByRole('button', { name: /添加参数/ }))
+      fireEvent.change(screen.getByLabelText('参数 1 名称'), { target: { value: 'region' } })
+      fireEvent.change(screen.getByRole('textbox', { name: '系统提示词' }), {
         target: {
           value: 'Query ${TABLE_NAME} in ${AWS_REGION} with ${API_KEY} and ${GITHUB_TOKEN}.\nELAPSED=0\nWait ${ELAPSED} seconds. Read ${TABLE_NAME} again, then ${INDEX_NAME}.',
         },
       })
       const offered = () => within(section()).queryAllByRole('button', { name: /^\+ / }).map(b => b.textContent)
       expect(offered()).toEqual(['+ TABLE_NAME', '+ INDEX_NAME'])
-      expect(within(section()).getByText('Skipped 2 placeholders that look like secrets. Keep secrets in .env, not in params.')).toBeInTheDocument()
+      expect(within(section()).getByText(/已跳过 2 处看起来像密钥的占位符/)).toBeInTheDocument()
 
       fireEvent.click(within(section()).getByRole('button', { name: '+ TABLE_NAME' }))
-      expect(screen.getByLabelText('Param 2 name')).toHaveValue('table_name')
-      expect(screen.getByLabelText('Param 2 type')).toHaveValue('string')
-      expect(screen.getByLabelText('Param 2 required')).toBeChecked()
+      expect(screen.getByLabelText('参数 2 名称')).toHaveValue('table_name')
+      expect(screen.getByLabelText('参数 2 类型')).toHaveValue('string')
+      expect(screen.getByLabelText('参数 2 必填')).toBeChecked()
       expect(offered()).toEqual(['+ INDEX_NAME'])
     })
   })

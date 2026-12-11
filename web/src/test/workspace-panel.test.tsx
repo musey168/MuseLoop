@@ -64,27 +64,27 @@ describe('WorkspacePanel', () => {
     details['museloop-alpha'].terminals[0].ephemeral = ephemeral
     details['museloop-beta'].terminals[0].ephemeral = ephemeral
     render(<WorkspacePanel />)
-    const tabs = await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    const tabs = await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     const tab = within(tabs).getByRole('tab', { name: /supervisor/ })
     fireEvent.keyDown(window, { key: 'k', code: 'KeyK', altKey: true })
-    const dialog = await screen.findByRole('dialog', { name: 'Jump to agent' })
+    const dialog = await screen.findByRole('dialog', { name: '跳转到智能体' })
     const option = within(dialog).getByRole('option', { name: /reviewer/ })
     for (const row of [tab, option]) {
       if (ephemeral === true) {
-        expect(within(row).getByText('ephemeral')).toBeInTheDocument()
+        expect(within(row).getByText('临时')).toBeInTheDocument()
       } else {
-        expect(within(row).queryByText('ephemeral')).toBeNull()
+        expect(within(row).queryByText('临时')).toBeNull()
       }
     }
   })
 
   it('lists sessions, selects the first, and opens its oldest agent in the pane', async () => {
     render(<WorkspacePanel />)
-    const sidebar = await screen.findByRole('complementary', { name: 'Sessions' })
+    const sidebar = await screen.findByRole('complementary', { name: '会话' })
     await waitFor(() => expect(within(sidebar).getByText('museloop-alpha')).toBeInTheDocument())
     expect(within(sidebar).getByText('museloop-beta')).toBeInTheDocument()
 
-    const tabs = await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    const tabs = await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     expect(within(tabs).getByRole('tab', { name: /supervisor/ })).toHaveAttribute('aria-selected', 'true')
     expect(within(tabs).getByRole('tab', { name: /developer/ })).toHaveAttribute('aria-selected', 'false')
     await waitFor(() => expect(created).toEqual(['a1']))
@@ -93,64 +93,64 @@ describe('WorkspacePanel', () => {
 
   it('click shows an agent in the focused pane; shift+click opens it in a split', async () => {
     render(<WorkspacePanel />)
-    const tabs = await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    const tabs = await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     await waitFor(() => expect(created).toContain('a1'))
 
     fireEvent.click(within(tabs).getByRole('tab', { name: /developer/ }), { shiftKey: true })
     await waitFor(() => expect(screen.getByTestId('pane-1').querySelector('[data-terminal="a2"]')).not.toBeNull())
     expect(screen.getByTestId('pane-0').querySelector('[data-terminal="a1"]')).not.toBeNull()
-    expect(screen.getByRole('button', { name: '2 panes' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '2 个面板' })).toHaveAttribute('aria-pressed', 'true')
 
     // Closing the pane collapses back to one and never touches the agent.
-    fireEvent.click(screen.getByRole('button', { name: 'Close pane 2' }))
+    fireEvent.click(screen.getByRole('button', { name: '关闭第 2 个面板' }))
     await waitFor(() => expect(screen.queryByTestId('pane-1')).toBeNull())
   })
 
   it('picking 2 or 4 panes fills the empty panes with the session\'s agents', async () => {
     details['museloop-alpha'].terminals.push(term('a3', 'tester', 'idle'))
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     await waitFor(() => expect(created).toContain('a1'))
 
-    fireEvent.click(screen.getByRole('button', { name: '2 panes' }))
+    fireEvent.click(screen.getByRole('button', { name: '2 个面板' }))
     await waitFor(() => expect(screen.getByTestId('pane-1').querySelector('[data-terminal="a2"]')).not.toBeNull())
     expect(screen.getByTestId('pane-0').querySelector('[data-terminal="a1"]')).not.toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: '4 panes' }))
+    fireEvent.click(screen.getByRole('button', { name: '4 个面板' }))
     await waitFor(() => expect(screen.getByTestId('pane-2').querySelector('[data-terminal="a3"]')).not.toBeNull())
     expect(screen.getByTestId('pane-3').querySelector('[data-terminal]')).toBeNull()
-    expect(within(screen.getByTestId('pane-3')).getByText('Empty pane')).toBeInTheDocument()
+    expect(within(screen.getByTestId('pane-3')).getByText('空面板')).toBeInTheDocument()
 
     // Closing a pane is not undone by the poll; re-picking 4 panes refills.
-    fireEvent.click(screen.getByRole('button', { name: 'Close pane 2' }))
+    fireEvent.click(screen.getByRole('button', { name: '关闭第 2 个面板' }))
     await waitFor(() => expect(screen.queryByTestId('pane-2')).toBeNull())
     await poll()
     expect(screen.queryByTestId('pane-2')).toBeNull()
     expect(document.querySelector('[data-terminal="a2"]')?.closest('[data-testid^="pane-"]') ?? null).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '4 panes' }))
+    fireEvent.click(screen.getByRole('button', { name: '4 个面板' }))
     await waitFor(() => expect(screen.getByTestId('pane-2').querySelector('[data-terminal="a2"]')).not.toBeNull())
   })
 
   it('shrinking or picking 1 pane never fills an empty pane', async () => {
     details['museloop-alpha'].terminals.push(term('a3', 'tester', 'idle'))
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     await waitFor(() => expect(created).toContain('a1'))
 
     // 4 panes holding only a1 (the others' agents went away), then shrink.
     act(() => useWorkspace.setState(s => ({ layouts: { ...s.layouts, 'museloop-alpha': { count: 4, panes: ['a1', null, null, null], focused: 0 } } })))
-    fireEvent.click(screen.getByRole('button', { name: '2 panes' }))
+    fireEvent.click(screen.getByRole('button', { name: '2 个面板' }))
     await waitFor(() => expect(screen.queryByTestId('pane-2')).toBeNull())
     expect(screen.getByTestId('pane-1').querySelector('[data-terminal]')).toBeNull()
 
     act(() => useWorkspace.setState(s => ({ layouts: { ...s.layouts, 'museloop-alpha': { count: 1, panes: [null], focused: 0 } } })))
-    fireEvent.click(screen.getByRole('button', { name: '1 pane' }))
+    fireEvent.click(screen.getByRole('button', { name: '1 个面板' }))
     expect(screen.getByTestId('pane-0').querySelector('[data-terminal]')).toBeNull()
   })
 
   it('flags an off-screen agent that finished, and clears it once viewed', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     await poll() // first sight of every status
 
     // b1 (other session, off screen) finishes; a1 (on screen) finishes too.
@@ -158,7 +158,7 @@ describe('WorkspacePanel', () => {
     details['museloop-alpha'].terminals[0].status = 'idle'
     await poll()
 
-    const sidebar = screen.getByRole('complementary', { name: 'Sessions' })
+    const sidebar = screen.getByRole('complementary', { name: '会话' })
     const beta = within(sidebar).getByText('museloop-beta').closest('button')!
     expect(beta.querySelector('[data-attention="done"]')).not.toBeNull()
     const alpha = within(sidebar).getByText('museloop-alpha').closest('button')!
@@ -173,50 +173,50 @@ describe('WorkspacePanel', () => {
   it('flags an agent waiting for input even on first sight', async () => {
     details['museloop-beta'].terminals[0].status = 'waiting_user_answer'
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     await poll()
-    const beta = within(screen.getByRole('complementary', { name: 'Sessions' })).getByText('museloop-beta').closest('button')!
+    const beta = within(screen.getByRole('complementary', { name: '会话' })).getByText('museloop-beta').closest('button')!
     await waitFor(() => expect(beta.querySelector('[data-attention="waiting"]')).not.toBeNull())
   })
 
   it('drops a deleted session and the panes showing its agents', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     delete details['museloop-alpha']
     useStore.setState({ sessions: [details['museloop-beta'].session] })
     await poll()
-    await waitFor(() => expect(screen.queryByRole('tablist', { name: 'Agents in museloop-alpha' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('tablist', { name: 'museloop-alpha 的智能体' })).toBeNull())
   })
 
   it('Alt+K opens the switcher; Enter jumps to the agent across sessions', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     fireEvent.keyDown(window, { key: 'k', code: 'KeyK', altKey: true })
-    const dialog = await screen.findByRole('dialog', { name: 'Jump to agent' })
-    const input = within(dialog).getByRole('textbox', { name: 'Search agents' })
+    const dialog = await screen.findByRole('dialog', { name: '跳转到智能体' })
+    const input = within(dialog).getByRole('textbox', { name: '搜索智能体' })
     fireEvent.change(input, { target: { value: 'review' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    const tabs = await screen.findByRole('tablist', { name: 'Agents in museloop-beta' })
+    const tabs = await screen.findByRole('tablist', { name: 'museloop-beta 的智能体' })
     expect(within(tabs).getByRole('tab', { name: /reviewer/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('a/A step the terminal font size for every pane and remember it', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     await waitFor(() => expect(fontSizes.a1).toBe(14))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Smaller terminal text' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Smaller terminal text' }))
+    fireEvent.click(screen.getByRole('button', { name: '缩小终端文字' }))
+    fireEvent.click(screen.getByRole('button', { name: '缩小终端文字' }))
     await waitFor(() => expect(fontSizes.a1).toBe(12))
     expect(localStorage.getItem('museloop.workspace.fontSize')).toBe('12')
 
     // A terminal opened afterwards starts at the chosen size.
-    const tabs = screen.getByRole('tablist', { name: 'Agents in museloop-alpha' })
+    const tabs = screen.getByRole('tablist', { name: 'museloop-alpha 的智能体' })
     fireEvent.click(within(tabs).getByRole('tab', { name: /developer/ }), { shiftKey: true })
     await waitFor(() => expect(fontSizes.a2).toBe(12))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Larger terminal text' }))
+    fireEvent.click(screen.getByRole('button', { name: '放大终端文字' }))
     await waitFor(() => expect(fontSizes.a1).toBe(13))
     expect(fontSizes.a2).toBe(13)
   })
@@ -224,14 +224,14 @@ describe('WorkspacePanel', () => {
   it('disables a/A at the ends of the range', async () => {
     useWorkspace.setState({ fontSize: 9 })
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
-    expect(screen.getByRole('button', { name: 'Smaller terminal text' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Larger terminal text' })).not.toBeDisabled()
+    await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
+    expect(screen.getByRole('button', { name: '缩小终端文字' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '放大终端文字' })).not.toBeDisabled()
   })
 
   it('Ctrl+K opens the switcher outside a terminal but is left to the shell inside one', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
 
     const xterm = document.createElement('div')
     xterm.className = 'xterm'
@@ -240,25 +240,25 @@ describe('WorkspacePanel', () => {
     document.body.appendChild(xterm)
     input.focus()
     fireEvent.keyDown(input, { key: 'k', ctrlKey: true })
-    expect(screen.queryByRole('dialog', { name: 'Jump to agent' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: '跳转到智能体' })).toBeNull()
 
     input.blur()
     xterm.remove()
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
-    expect(await screen.findByRole('dialog', { name: 'Jump to agent' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: '跳转到智能体' })).toBeInTheDocument()
   })
 
   it('keeps the last good view when a poll fails with anything but 404', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    await screen.findByRole('tablist', { name: 'museloop-alpha 的智能体' })
     vi.mocked(api.getSession).mockImplementation(async () => {
       throw Object.assign(new Error('500 Internal Server Error'), { status: 500 })
     })
 
     await poll()
 
-    const tabs = screen.getByRole('tablist', { name: 'Agents in museloop-alpha' })
+    const tabs = screen.getByRole('tablist', { name: 'museloop-alpha 的智能体' })
     expect(within(tabs).getByRole('tab', { name: /supervisor/ })).toBeInTheDocument()
-    expect(within(screen.getByRole('complementary', { name: 'Sessions' })).getByText('museloop-beta')).toBeInTheDocument()
+    expect(within(screen.getByRole('complementary', { name: '会话' })).getByText('museloop-beta')).toBeInTheDocument()
   })
 })

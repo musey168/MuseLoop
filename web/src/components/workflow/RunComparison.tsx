@@ -15,9 +15,9 @@ interface RunComparisonProps {
 }
 
 const STATUS_CUE: Record<string, { label: string; Icon: typeof Plus; color: string; glyph: string; sr: string }> = {
-  aligned: { label: 'Aligned', Icon: Equal, color: 'text-gray-400', glyph: '=', sr: 'aligned in both runs' },
-  added: { label: 'Added', Icon: Plus, color: 'text-emerald-400', glyph: '+', sr: 'added: present only in the compare run' },
-  removed: { label: 'Removed', Icon: Minus, color: 'text-red-400', glyph: '−', sr: 'removed: present only in the baseline run' },
+  aligned: { label: '一致', Icon: Equal, color: 'text-gray-400', glyph: '=', sr: 'aligned in both runs' },
+  added: { label: '新增', Icon: Plus, color: 'text-emerald-400', glyph: '+', sr: 'added: present only in the compare run' },
+  removed: { label: '移除', Icon: Minus, color: 'text-red-400', glyph: '−', sr: 'removed: present only in the baseline run' },
 }
 
 export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
@@ -43,7 +43,7 @@ export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
       setData(result)
     } catch (e) {
       const err = e as ApiError
-      setError(err?.detail || err?.message || 'Comparison failed')
+      setError(err?.detail || err?.message || '对比失败')
       setData(null)
     } finally {
       setLoading(false)
@@ -51,16 +51,16 @@ export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
   }
 
   return (
-    <section aria-label="Run comparison" className="space-y-3">
+    <section aria-label="运行对比" className="space-y-3">
       <div className="flex items-center gap-2">
         <GitCompare size={16} className="text-gray-400 shrink-0" aria-hidden="true" />
-        <span className="text-sm text-gray-300">Compare against</span>
+        <span className="text-sm text-gray-300">对比对象</span>
         <div className="min-w-[16rem]">
           <CustomSelect
             value={against}
             onChange={runCompare}
             options={options}
-            placeholder={options.length ? 'Select a run…' : 'No other runs'}
+            placeholder={options.length ? '选择一个运行…' : '没有其他运行'}
           />
         </div>
       </div>
@@ -68,7 +68,7 @@ export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
       {loading && (
         <div className="flex items-center gap-2 text-xs text-gray-500" role="status">
           <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-          Comparing…
+          正在对比…
         </div>
       )}
       {error && !loading && (
@@ -78,13 +78,13 @@ export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
       )}
 
       {data && !loading && (
-        <table className="w-full text-xs" aria-label="Aligned step comparison">
+        <table className="w-full text-xs" aria-label="对齐后的步骤对比">
           <thead>
             <tr className="text-gray-500 text-left">
-              <th className="py-1 font-medium">Step</th>
-              <th className="py-1 font-medium">Status</th>
-              <th className="py-1 font-medium">Baseline</th>
-              <th className="py-1 font-medium">Compare</th>
+              <th className="py-1 font-medium">步骤</th>
+              <th className="py-1 font-medium">状态</th>
+              <th className="py-1 font-medium">基准</th>
+              <th className="py-1 font-medium">对比</th>
             </tr>
           </thead>
           <tbody>
@@ -102,10 +102,10 @@ export function RunComparison({ runId, otherRuns }: RunComparisonProps) {
                     </span>
                   </td>
                   <td className="py-1.5 text-gray-400">
-                    {step.a ? `${step.a.state} · ${step.a.attempts}×` : <span className="text-gray-600">absent</span>}
+                    {step.a ? `${step.a.state} · ${step.a.attempts}×` : <span className="text-gray-600">缺失</span>}
                   </td>
                   <td className="py-1.5 text-gray-400">
-                    {step.b ? `${step.b.state} · ${step.b.attempts}×` : <span className="text-gray-600">absent</span>}
+                    {step.b ? `${step.b.state} · ${step.b.attempts}×` : <span className="text-gray-600">缺失</span>}
                   </td>
                 </tr>
               )

@@ -110,14 +110,14 @@ export interface FlowModel {
 }
 
 const OP_WORDS: Record<ConditionOp, string> = {
-  '==': 'is',
-  '!=': 'is not',
-  '>': 'is more than',
-  '>=': 'is at least',
-  '<': 'is less than',
-  '<=': 'is at most',
-  contains: 'contains',
-  '!contains': 'does not contain',
+  '==': '等于',
+  '!=': '不等于',
+  '>': '大于',
+  '>=': '大于等于',
+  '<': '小于',
+  '<=': '小于等于',
+  contains: '包含',
+  '!contains': '不包含',
 }
 
 /** A string as a finite number, or null when it is not one. */
@@ -203,7 +203,7 @@ function plainTarget(step: WorkflowSpecStep): string | null {
 function decisionOf(step: WorkflowSpecStep, raw: WorkflowSpecNextCase[]): FlowDecision {
   const cases: FlowCase[] = raw.map(entry => {
     const condition = readCondition(entry.when)
-    if (!condition) return { condition: null, target: caseTarget(entry, true), label: 'otherwise' }
+    if (!condition) return { condition: null, target: caseTarget(entry, true), label: '否则分支' }
     return { condition, target: caseTarget(entry, false), label: conditionWords(condition) }
   })
   const fields: string[] = []
@@ -259,7 +259,7 @@ function variablesFor(conditions: FlowCondition[], byId: Record<string, Workflow
     const numeric = type === 'integer' || type === 'number' || reads.some(c => NUMERIC_OPS.has(c.op))
     const numbers = numeric ? numberChoices(reads) : null
     if (numbers) return { ...variable, choices: numbers }
-    return { ...variable, choices: [...variable.choices, { label: 'anything else', value: null }] }
+    return { ...variable, choices: [...variable.choices, { label: '其它情况', value: null }] }
   })
 }
 
@@ -269,7 +269,7 @@ const NUMERIC_OPS: ReadonlySet<ConditionOp> = new Set<ConditionOp>(['>', '>=', '
  * The numbers "what if" offers for a number field: for each comparison, the
  * value on each side of it, so every comparison can be tried both ways. For
  * `items > 1` that is 1 and 2; for `items == 3`, 3 and 4. Smallest first, written
- * as numbers. "Anything else" is left out: it would stand for no number at all,
+ * as numbers. "其他情况" is left out: it would stand for no number at all,
  * which no comparison holds for. Null when a compared value is not a number.
  */
 function numberChoices(reads: FlowCondition[]): FlowChoice[] | null {
@@ -309,7 +309,7 @@ export function buildFlow(steps: WorkflowSpecStep[] | null | undefined): FlowMod
       kind: 'step',
       id: step.id,
       guard,
-      guardLabel: guard ? `if ${conditionWords(guard)}` : null,
+      guardLabel: guard ? `当 ${conditionWords(guard)} 时` : null,
     })
     const raw = nextCases(step)
     if (raw) {
@@ -323,7 +323,7 @@ export function buildFlow(steps: WorkflowSpecStep[] | null | undefined): FlowMod
       })
       // A list with no Otherwise ends the run when no case matches.
       // Its case index is one past the last case, so onPath can light it as the case taken.
-      if (decision.open) endEdge(decision.key, 'no case matches', decision.key, decision.cases.length)
+      if (decision.open) endEdge(decision.key, '无匹配分支', decision.key, decision.cases.length)
       continue
     }
     const target = plainTarget(step)
@@ -530,7 +530,7 @@ export interface PlacedNode {
   guardLabel: string | null
 }
 export interface PlacedDiamond { key: string; decision: FlowDecision; x: number; y: number; w: number; h: number }
-/** Where a path ends, drawn as a small "Run ends" box. */
+/** Where a path ends, drawn as a small "运行结束" box. */
 export interface PlacedEnd { id: string; sourceKey: string; x: number; y: number; w: number; h: number }
 export interface PlacedEdge {
   from: string

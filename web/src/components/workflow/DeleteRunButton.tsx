@@ -32,13 +32,13 @@ export function DeleteRunDialog({ runId, workflowName, open, onClose }: DeleteRu
     setLoading(true)
     try {
       await api.deleteWorkflowRun(runId)
-      showNotice({ type: 'success', message: `Deleted run ${runId.slice(0, 8)}` })
+      showNotice({ type: 'success', message: `已删除运行 ${runId.slice(0, 8)}` })
       clearSelectedRun()
       await fetchWorkflowRuns()
       onClose()
     } catch (e) {
       const err = e as ApiError
-      showNotice({ type: 'error', message: err?.detail || err?.message || 'Failed to delete run' })
+      showNotice({ type: 'error', message: err?.detail || err?.message || '删除运行失败' })
     } finally {
       setLoading(false)
     }
@@ -47,13 +47,13 @@ export function DeleteRunDialog({ runId, workflowName, open, onClose }: DeleteRu
   return (
     <ConfirmModal
       open={open}
-      title="Delete run"
-      message="This permanently deletes the run and all its retained diagnostic data. This cannot be undone."
+      title="删除运行"
+      message="这会永久删除该运行及其保留的全部诊断数据，无法撤销。"
       details={[
-        { label: 'Run', value: runId },
-        { label: 'Workflow', value: workflowName },
+        { label: '运行', value: runId },
+        { label: '工作流', value: workflowName },
       ]}
-      confirmLabel="Delete"
+      confirmLabel="删除"
       variant="danger"
       loading={loading}
       onConfirm={handleConfirm}
@@ -69,11 +69,11 @@ export function DeleteRunButton({ runId, workflowName }: DeleteRunButtonProps) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Delete this run"
+        aria-label="删除这次运行"
         className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-red-300 bg-red-950/40 hover:bg-red-900/50 rounded-lg transition-colors focus:outline-hidden focus:ring-2 focus:ring-red-500"
       >
         <Trash2 size={14} aria-hidden="true" />
-        Delete run
+        删除运行
       </button>
       <DeleteRunDialog runId={runId} workflowName={workflowName} open={open} onClose={() => setOpen(false)} />
     </>

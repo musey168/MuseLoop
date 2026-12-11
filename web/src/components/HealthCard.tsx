@@ -10,8 +10,8 @@ import { api, HealthInfo } from '../api'
 // on PATH (herdr on a tmux host, a provider CLI nobody installed), which is not a
 // fault. Shown neutral, so red stays for components that actually failed.
 function componentChip(state: unknown): { className: string; label: string } {
-  if (state === 'ok') return { className: 'bg-emerald-900/40 text-emerald-300', label: 'ok' }
-  if (state === 'unavailable') return { className: 'bg-gray-800 text-gray-400', label: 'not installed' }
+  if (state === 'ok') return { className: 'bg-emerald-900/40 text-emerald-300', label: '正常' }
+  if (state === 'unavailable') return { className: 'bg-gray-800 text-gray-400', label: '未安装' }
   return { className: 'bg-red-900/40 text-red-300', label: String(state) }
 }
 
@@ -23,25 +23,25 @@ export function HealthCard() {
     let cancelled = false
     api.getHealth()
       .then(h => { if (!cancelled && h && typeof h === 'object') { setHealth(h); setError(null) } })
-      .catch((e: any) => { if (!cancelled) setError(e?.detail || e?.message || 'Health check failed') })
+      .catch((e: any) => { if (!cancelled) setError(e?.detail || e?.message || '健康检查失败') })
     return () => { cancelled = true }
   }, [])
 
   return (
-    <div className="rounded-xl border border-gray-700/50 bg-gray-900/40 p-4" aria-label="Server health">
+    <div className="rounded-xl border border-gray-700/50 bg-gray-900/40 p-4" aria-label="服务健康状态">
       <div className="flex items-center gap-2 text-sm font-semibold text-gray-300">
-        <Server size={15} aria-hidden="true" /> Server
+        <Server size={15} aria-hidden="true" /> 服务
         {health?.version && <span className="ml-auto font-mono text-xs text-gray-500">v{health.version}</span>}
       </div>
       {error ? (
         <p className="mt-2 text-xs text-red-400" role="alert">{error}</p>
       ) : !health ? (
-        <p className="mt-2 text-xs text-gray-500">Checking…</p>
+        <p className="mt-2 text-xs text-gray-500">检查中…</p>
       ) : (
         <div className="mt-2 space-y-1 text-xs">
           {health.terminal_backend && (
             <p className="text-gray-400">
-              Terminal backend: <span className="font-mono text-gray-200">{health.terminal_backend}</span>
+              终端后端：<span className="font-mono text-gray-200">{health.terminal_backend}</span>
             </p>
           )}
           <div className="flex flex-wrap gap-1.5">

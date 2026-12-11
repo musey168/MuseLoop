@@ -28,7 +28,7 @@ interface CustomSelectProps {
 /** Menu height cap; also used to decide when to flip the menu upward. */
 const MENU_MAX_H = 256
 
-export function CustomSelect({ value, onChange, options, placeholder = 'Select...', className = '', ariaLabel, invalid = false, searchable = false, searchPlaceholder = 'Search options...', noResultsMessage = 'No options match' }: CustomSelectProps) {
+export function CustomSelect({ value, onChange, options, placeholder = '请选择…', className = '', ariaLabel, invalid = false, searchable = false, searchPlaceholder = '搜索选项…', noResultsMessage = '没有匹配的选项' }: CustomSelectProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState<string | null>(null)
@@ -262,7 +262,7 @@ export function CustomSelect({ value, onChange, options, placeholder = 'Select..
             <div role="status" className="px-3 py-4 text-sm text-gray-500 text-center">{noResultsMessage}</div>
           )}
           {options.length === 0 && (
-            <div className="px-3 py-4 text-sm text-gray-500 text-center">No options available</div>
+            <div className="px-3 py-4 text-sm text-gray-500 text-center">没有可选项</div>
           )}
         </div>,
         document.body,

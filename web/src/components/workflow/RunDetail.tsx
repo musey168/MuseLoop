@@ -10,7 +10,7 @@
 // - The console: StepConsole for the selected step (Terminal, Output, Params,
 //   Events), or the run-level panels for Result (RunResultPanel, RunArtifacts,
 //   RunComparison).
-// - EventsStrip: the newest three events, and "All N events", which opens
+// - EventsStrip: the newest three events, and "全部 N 条事件", which opens
 //   WorkflowTimeline (playback, declared gaps) and the SyncedTerminalPane under
 //   it in a slide-over.
 //
@@ -107,7 +107,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
     try {
       await api.approveWorkflowPlan(resumePlanId)
     } catch (e: any) {
-      showNotice({ type: 'error', message: e?.detail || e?.message || 'Failed to approve plan' })
+      showNotice({ type: 'error', message: e?.detail || e?.message || '放行方案失败' })
       return
     }
     await resume()
@@ -302,10 +302,10 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
             <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-amber-700/60 bg-amber-950/30 px-3 py-2">
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="text-sm text-amber-200">
-                  The workflow changed since its plan was approved, so resuming needs a new approval.
+                  方案批准后工作流已改动，恢复运行需要重新批准。
                 </p>
                 <p className="text-xs text-gray-400">
-                  Plan id: <code className="break-all font-mono text-gray-300">{resumePlanId}</code>
+                  方案 ID：<code className="break-all font-mono text-gray-300">{resumePlanId}</code>
                 </p>
               </div>
               <button
@@ -314,7 +314,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
                 onClick={act(approveAndResume)}
                 className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-amber-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50"
               >
-                <ShieldCheck size={14} aria-hidden="true" /> Approve &amp; resume
+                <ShieldCheck size={14} aria-hidden="true" /> 批准并继续
               </button>
             </div>
           )}
@@ -336,18 +336,18 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
           runId={run.run_id}
           tier={run.tier}
         />
-        <section aria-label="Console" className="flex min-h-0 min-w-0 flex-col">
+        <section aria-label="控制台" className="flex min-h-0 min-w-0 flex-col">
           <div className="flex min-h-0 flex-1 flex-col px-5 pb-4 pt-4">
             {current?.kind === 'result' ? (
-              <section aria-label="Result of the run" className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1" data-testid="run-result-view">
+              <section aria-label="运行结果" className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1" data-testid="run-result-view">
                 <header className="flex items-center gap-3">
                   <Flag size={16} aria-hidden="true" className="text-gray-400" />
-                  <h2 className="text-base font-semibold text-white">Result</h2>
+                  <h2 className="text-base font-semibold text-white">结果</h2>
                   <span
                     className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold ${CHIP_TONES[flowStateKey(effectiveState)]}`}
                   >
                     {effectiveState === 'completed' && seconds != null
-                      ? `Completed in ${formatDuration(seconds)}`
+                      ? `耗时 ${formatDuration(seconds)}`
                       : flowStateView(effectiveState).text}
                   </span>
                 </header>
@@ -368,7 +368,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
                 events={stepEvents}
               />
             ) : (
-              <p className="text-sm text-gray-500" role="status">No steps recorded for this run.</p>
+              <p className="text-sm text-gray-500" role="status">本次运行没有记录步骤。</p>
             )}
           </div>
           <EventsStrip rows={labelled} gaps={gaps} onOpen={openEvents} />
@@ -376,7 +376,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
       </div>
 
       {slide === 'events' && (
-        <SlideOver title="All events" onClose={() => setSlide(null)} testId="events-slide-over">
+        <SlideOver title="全部事件" onClose={() => setSlide(null)} testId="events-slide-over">
           <div className="space-y-4">
             <WorkflowTimeline
               events={events}
@@ -398,7 +398,7 @@ export function RunDetail({ run, allRuns }: RunDetailProps) {
         </SlideOver>
       )}
       {slide === 'compare' && (
-        <SlideOver title="Compare runs" onClose={() => setSlide(null)} testId="compare-slide-over">
+        <SlideOver title="对比运行" onClose={() => setSlide(null)} testId="compare-slide-over">
           <RunComparison runId={run.run_id} otherRuns={allRuns} />
         </SlideOver>
       )}

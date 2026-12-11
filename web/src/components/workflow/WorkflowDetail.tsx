@@ -1,6 +1,6 @@
 // WorkflowDetail — the Workflows page's right side for the workflow picked in
 // the library: its steps (with each condition), Edit and Delete, the run form,
-// a few numbers from its runs, and its recent runs. "Other runs" shows only the
+// a few numbers from its runs, and its recent runs. "其他运行" shows only the
 // runs whose workflow is no longer stored.
 //
 // A workflow whose file is in an older YAML format cannot run: the run form is
@@ -23,7 +23,7 @@ import { FlowDiagram, flowLayout } from './FlowDiagram'
 import { FlowModal } from './FlowModal'
 import { buildFlow, type FlowModel } from './flowModel'
 
-/** How many runs the page lists before "Show all". */
+/** How many runs the page lists before "显示全部". */
 export const RECENT_RUNS = 5
 
 interface WorkflowDetailProps {
@@ -36,7 +36,7 @@ interface WorkflowDetailProps {
   onUpgraded?: (name: string) => void
 }
 
-export const OLD_FORMAT_MESSAGE = 'This workflow uses an older format. Upgrade it to run.'
+export const OLD_FORMAT_MESSAGE = '该工作流使用旧格式，请升级后再运行。'
 
 function Stat({ label, children, testid }: { label: string; children: React.ReactNode; testid: string }) {
   return (
@@ -75,7 +75,7 @@ function FlowPreview({ model, onOpen, buttonRef }: { model: FlowModel; onOpen: (
     return () => ro?.disconnect()
   }, [layout])
   // The Open flow button sits in the row under the canvas, not on it, so it
-  // never covers a node or the "Run ends" box of a short flow.
+  // never covers a node or the "运行结束" box of a short flow.
   return (
     <div>
       <div
@@ -90,7 +90,7 @@ function FlowPreview({ model, onOpen, buttonRef }: { model: FlowModel; onOpen: (
         </div>
       </div>
       <div className="mt-1 flex items-center justify-between gap-2">
-        <p className="text-[11px] text-gray-500">Click the diagram, or press F, to open the full flow.</p>
+        <p className="text-[11px] text-gray-500">点击图示或按 F 打开完整流程图。</p>
         <button
           ref={buttonRef}
           type="button"
@@ -98,7 +98,7 @@ function FlowPreview({ model, onOpen, buttonRef }: { model: FlowModel; onOpen: (
           data-testid="flow-preview-open"
           className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-gray-700 bg-gray-950/90 px-2 py-1 text-xs text-gray-200 hover:bg-gray-800"
         >
-          <Maximize2 size={12} aria-hidden="true" /> Open flow
+          <Maximize2 size={12} aria-hidden="true" /> 打开流程图
         </button>
       </div>
     </div>
@@ -113,7 +113,7 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
   const progress = useRunProgress(runs)
   const stats = workflowStats(entry.runs)
   const other = entry.def === null
-  const title = other ? 'Other runs' : entry.name
+  const title = other ? '其他运行' : entry.name
   const spec = useSpec(other ? null : entry.name, reloadKey)
   const model = useMemo(() => (spec && Array.isArray(spec.steps) ? buildFlow(spec.steps) : null), [spec])
   const [flowOpen, setFlowOpen] = useState(false)
@@ -153,12 +153,12 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
             {!other && <span className="rounded-md bg-gray-800 px-1.5 py-0.5 font-mono text-[11px] text-gray-400">{entry.kind}</span>}
           </div>
           {other ? (
-            <p className="text-xs text-gray-500">Runs of workflows that are deleted, or that were run from a file path.</p>
+            <p className="text-xs text-gray-500">以下是已删除的工作流、或从文件路径直接运行的运行记录。</p>
           ) : (
             <>
               {entry.def!.description && <p className="text-xs text-gray-400">{entry.def!.description}</p>}
               {spec && !Array.isArray(spec.steps) && (
-                <p className="text-xs text-gray-500">A Python workflow. Its steps are read from the script when it runs.</p>
+                <p className="text-xs text-gray-500">这是一个 Python 工作流，步骤在运行时从脚本里读取。</p>
               )}
               {model && model.order.length > 0 && (
                 <FlowPreview model={model} onOpen={() => setFlowOpen(true)} buttonRef={openRef} />
@@ -172,19 +172,19 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
               <button
                 type="button"
                 onClick={() => setUpgradeOpen(true)}
-                aria-label={`Upgrade workflow ${entry.name}`}
+                aria-label={`升级工作流 ${entry.name}`}
                 className="inline-flex items-center gap-1 rounded-lg border border-amber-700/60 bg-amber-950/30 px-2.5 py-1 text-xs text-amber-200 hover:bg-amber-900/40"
               >
-                <ArrowUpCircle size={13} aria-hidden="true" /> Upgrade
+                <ArrowUpCircle size={13} aria-hidden="true" /> 升级
               </button>
             )}
             <button
               type="button"
               onClick={edit}
-              aria-label={`Edit workflow ${entry.name}`}
+              aria-label={`编辑工作流 ${entry.name}`}
               className="inline-flex items-center gap-1 rounded-lg border border-gray-700 px-2.5 py-1 text-xs text-gray-200 hover:bg-gray-800"
             >
-              <Pencil size={13} aria-hidden="true" /> Edit
+              <Pencil size={13} aria-hidden="true" /> 编辑
             </button>
             <DeleteWorkflowButton name={entry.name} onDeleted={onDeleted} />
           </div>
@@ -195,7 +195,7 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
         {!other && (
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_16rem]">
             <div className="rounded-lg border border-gray-800 p-3">
-              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Run</h3>
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">运行</h3>
               {old ? (
                 <div data-testid="run-blocked" className="space-y-2">
                   {/* No run form at all: the engine refuses a run of an older
@@ -206,7 +206,7 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
                     disabled
                     className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white opacity-50"
                   >
-                    Run workflow
+                    开始运行
                   </button>
                   <p className="text-xs text-amber-200">{OLD_FORMAT_MESSAGE}</p>
                 </div>
@@ -217,16 +217,16 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
             <div className="grid grid-cols-2 content-start gap-2">
               {/* A full run page holds only the newest runs, so the numbers
                   are lower bounds and no run in it does not mean never run. */}
-              <Stat label="Last run" testid="stat-last">
+              <Stat label="最近一次运行" testid="stat-last">
                 {entry.lastRun
                   ? <span className={runCue(entry.lastRun.state).color}>{runCue(entry.lastRun.state).label}</span>
-                  : <span className="text-gray-500">{entry.partial ? 'No recent runs' : 'Never'}</span>}
+                  : <span className="text-gray-500">{entry.partial ? '暂无最近运行' : '从未'}</span>}
               </Stat>
-              <Stat label="Runs" testid="stat-runs">{entry.partial ? `${stats.total}+` : stats.total}</Stat>
-              <Stat label="Completed" testid="stat-completed">
-                {stats.total ? `${stats.completed} of ${entry.partial ? `the newest ${stats.total}` : stats.total}` : '–'}
+              <Stat label="运行次数" testid="stat-runs">{entry.partial ? `${stats.total}+` : stats.total}</Stat>
+              <Stat label="已完成" testid="stat-completed">
+                {stats.total ? `${stats.completed} / ${entry.partial ? `最新 ${stats.total} 次` : stats.total}` : '–'}
               </Stat>
-              <Stat label="Typical duration" testid="stat-duration">{stats.typicalSeconds != null ? formatDuration(stats.typicalSeconds) : '–'}</Stat>
+              <Stat label="典型耗时" testid="stat-duration">{stats.typicalSeconds != null ? formatDuration(stats.typicalSeconds) : '–'}</Stat>
             </div>
           </div>
         )}
@@ -234,7 +234,7 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
         <div>
           <div className="mb-1 flex items-center gap-2">
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-              {other ? 'Runs' : 'Recent runs'}
+              {other ? '运行' : '最近运行'}
             </h3>
             {entry.runs.length > RECENT_RUNS && (
               <button
@@ -243,8 +243,8 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
                 className="ml-auto text-xs text-gray-400 hover:text-gray-200"
               >
                 {showAll
-                  ? `Show the last ${RECENT_RUNS}`
-                  : entry.partial ? `Show the newest ${entry.runs.length} runs` : `Show all ${entry.runs.length} runs`}
+                  ? `只显示最近 ${RECENT_RUNS} 次`
+                  : entry.partial ? `显示最新的 ${entry.runs.length} 次运行` : `显示全部 ${entry.runs.length} 次运行`}
               </button>
             )}
           </div>
@@ -256,7 +256,7 @@ export function WorkflowDetail({ entry, reloadKey, onEdit, onDeleted, onOpenRun,
               onSelect={onOpenRun}
               progress={progress}
               showWorkflow={other}
-              label={`Runs of ${title}`}
+              label={`${title} 的运行记录`}
             />
           </div>
         </div>

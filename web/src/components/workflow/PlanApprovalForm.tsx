@@ -27,7 +27,7 @@ export function PlanApprovalForm() {
     try {
       setResult(await api.approveWorkflowPlan(id))
     } catch (e: any) {
-      setError(e?.detail || e?.message || 'Failed to approve plan')
+      setError(e?.detail || e?.message || '放行方案失败')
     } finally {
       setBusy(false)
     }
@@ -42,16 +42,15 @@ export function PlanApprovalForm() {
         className="flex w-full items-center gap-2 text-sm font-semibold text-gray-300"
       >
         {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-        Approve a plan id
+        批准一个方案 ID
       </button>
       {open && (
         <div className="mt-3 space-y-2">
           <p className="text-xs text-gray-500">
-            Paste the plan id an agent reported with approval_required. Approval covers that script with
-            exactly those inputs.
+            粘贴智能体在 approval_required 时上报的方案 ID。批准只覆盖那个脚本和那些输入。
           </p>
           <input
-            aria-label="Plan id"
+            aria-label="方案 ID"
             value={planId}
             onChange={e => setPlanId(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') approve() }}
@@ -65,14 +64,14 @@ export function PlanApprovalForm() {
             className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ShieldCheck size={14} aria-hidden="true" />}
-            Approve
+            批准
           </button>
           {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
           {result && (
             <p className="text-xs text-emerald-300" role="status">
-              {result.changed ? 'Approved' : 'Already approved'}
-              {result.approved_at ? ` at ${result.approved_at}` : ''}
-              {result.approved_by ? ` by ${result.approved_by}` : ''}. Ask the agent to run it again.
+              {result.changed ? '已放行' : '已放行过了'}
+              {result.approved_at ? `，时间 ${result.approved_at}` : ''}
+              {result.approved_by ? `，批准人 ${result.approved_by}` : ''}。请让智能体再运行一次。
             </p>
           )}
         </div>

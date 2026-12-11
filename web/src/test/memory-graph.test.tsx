@@ -1,7 +1,7 @@
 // Tests for the Memory panel's List⇄Graph toggle and the graph sub-view.
 //
 // Sigma needs a real WebGL2 context which jsdom lacks, so `sigma` is mocked
-// (mirroring museloop_mcp_apps/src/graph/GraphView.test.tsx): the fake records the
+// (mirroring the upstream GraphView test): the fake records the
 // graphology graph it was constructed with and lets tests simulate clickNode.
 // Assertions target the graph data + wired handlers + api calls, not canvas
 // pixels.
@@ -131,7 +131,7 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
   // text — but that same string also appears in the graph scope-guard message,
   // so target the FIRST match (the select trigger, rendered before the guard).
   function selectGlobalScope() {
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     // The dropdown option is a <button>; "global" also appears as text in the
     // guard message, so disambiguate by role.
     fireEvent.click(screen.getByRole('button', { name: 'global' }))
@@ -161,9 +161,9 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
     // List is the default view.
     expect(await screen.findByText('project-conventions')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     // Graph tab now selected; list row gone from the DOM.
-    await waitFor(() => expect(screen.getByRole('tab', { name: /graph/i })).toHaveAttribute('aria-selected', 'true'))
+    await waitFor(() => expect(screen.getByRole('tab', { name: /图谱/i })).toHaveAttribute('aria-selected', 'true'))
     expect(screen.queryByText('project-conventions')).not.toBeInTheDocument()
   })
 
@@ -173,10 +173,10 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return { status: 200, body: [] }
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     // scopeFilter defaults to '' (All scopes) → guard, no graph fetch.
-    expect(await screen.findByText(/Pick/i)).toBeInTheDocument()
+    expect(await screen.findByText(/选择/)).toBeInTheDocument()
     expect(mockFetch.mock.calls.some(c => String(c[0]).startsWith('/graph/'))).toBe(false)
   })
 
@@ -190,8 +190,8 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return { status: 200, body: [] }
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
 
     await waitFor(() => expect(getLastSigma()).toBeDefined())
@@ -216,11 +216,11 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return { status: 200, body: [] }
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
 
-    expect(await screen.findByText(/Memory lint enrichment is disabled/i)).toBeInTheDocument()
+    expect(await screen.findByText(/记忆 lint 增强已关闭/)).toBeInTheDocument()
     await waitFor(() => expect(getLastSigma()).toBeDefined())
     const graph = getLastSigma()!.graph as import('graphology').default
     expect(graph.hasNode('hub1')).toBe(true)
@@ -239,8 +239,8 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return { status: 200, body: [] }
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
     await waitFor(() => expect(getLastSigma()).toBeDefined())
 
@@ -266,19 +266,19 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return { status: 200, body: [] }
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
     await waitFor(() => expect(getLastSigma()).toBeDefined())
 
-    fireEvent.click(screen.getByText('Export to Obsidian'))
+    fireEvent.click(screen.getByText('导出到 Obsidian'))
 
     // Feedback goes through the shared store snackbar (rendered by <App>, not
     // this isolated panel), so assert on the store state.
     await waitFor(() => expect(useStore.getState().snackbar).toBeTruthy())
     const snack = useStore.getState().snackbar!
     expect(snack.type).toBe('success')
-    expect(snack.message).toMatch(/Exported 1 note/)
+    expect(snack.message).toMatch(/已导出 1 条笔记/)
     expect(snack.message).toContain('global-vault')
     expect(exportBody).toEqual({ options: {}, sink: 'obsidian', dest: 'global-vault' })
   })
@@ -289,8 +289,8 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return { status: 200, body: [] }
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
     await waitFor(() => expect(getLastSigma()).toBeDefined())
 
@@ -355,8 +355,8 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return { status: 200, body: [] }
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
     await waitFor(() => expect(getLastSigma()).toBeDefined())
 
@@ -378,8 +378,8 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return { status: 200, body: [] }
     })
     const { unmount } = render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
     await waitFor(() => expect(getLastSigma()).toBeDefined())
 
@@ -405,9 +405,9 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
     })
     render(<MemoryPanel />)
     await screen.findByText('project-conventions')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     // Pick the project scope; the panel defaults graphScopeId from MEMORIES.
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
 
     await waitFor(() => expect(getLastSigma()).toBeDefined())
@@ -426,10 +426,10 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
     })
     render(<MemoryPanel />)
     await screen.findByText('project-conventions')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
 
     // First select project so a scope_id ('my-proj') lands in shared state.
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
     await waitFor(() => expect(graphUrls.some(u => u.includes('scope=project'))).toBe(true))
     expect(graphUrls.some(u => u === '/graph/memory?scope=project&scope_id=my-proj')).toBe(true)
@@ -457,8 +457,8 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return Promise.resolve({ ok: true, status: 200, statusText: 'OK', json: () => Promise.resolve([]) })
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
 
     const errBox = await screen.findByTestId('graph-error')
@@ -478,12 +478,12 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return Promise.resolve({ ok: true, status: 200, statusText: 'OK', json: () => Promise.resolve([]) })
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
 
     const errBox = await screen.findByTestId('graph-error')
-    expect(errBox.textContent).toMatch(/timed out/i)
+    expect(errBox.textContent).toMatch(/图谱读取超时/)
     expect(errBox.textContent).toMatch(/:9889/)
     expect(errBox.textContent).not.toMatch(/9894/)
   })
@@ -506,12 +506,12 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return { status: 200, body: [] }
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
 
     const errBox = await screen.findByTestId('graph-error')
-    expect(errBox.textContent).toMatch(/timed out on the server/i)
+    expect(errBox.textContent).toMatch(/图谱投影在服务端超时/)
     expect(errBox.textContent).toMatch(/90s/)
     expect(errBox.textContent).not.toMatch(/waited 120s/)
   })
@@ -549,10 +549,10 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
 
     render(<MemoryPanel />)
     await screen.findByText('project-conventions')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
 
     // Start the (slow) project fetch.
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
 
     // Switch to global before the project fetch resolves; global resolves first
@@ -609,11 +609,11 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
 
     render(<MemoryPanel />)
     await screen.findByText('project-conventions')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
 
     // Start the (slow, doomed) project fetch, then switch to global before it
     // settles. Global resolves first and renders its graph.
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
     fireEvent.click(screen.getByRole('button', { name: 'global' }))
@@ -667,11 +667,11 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
 
     render(<MemoryPanel />)
     await screen.findByText('project-conventions')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
 
     // Start project (fetch A, loading=true), then switch to global (fetch B,
     // still pending). Both leave loading=true; the spinner is showing.
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
     fireEvent.click(screen.getByRole('button', { name: 'global' }))
@@ -698,19 +698,19 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
       return { status: 200, body: [] }
     })
     render(<MemoryPanel />)
-    await screen.findByText('No memories stored.')
-    fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
+    await screen.findByText('还没有存储任何记忆。')
+    fireEvent.click(screen.getByRole('tab', { name: /图谱/i }))
     selectGlobalScope()
     await waitFor(() => expect(getLastSigma()).toBeDefined())
 
-    fireEvent.click(screen.getByText('Export to Obsidian'))
+    fireEvent.click(screen.getByText('导出到 Obsidian'))
 
     await waitFor(() => expect(useStore.getState().snackbar).toBeTruthy())
     const snack = useStore.getState().snackbar!
     expect(snack.type).toBe('error')
-    expect(snack.message).toMatch(/secret gate/i)
+    expect(snack.message).toMatch(/导出被密钥闸门拦下/)
     // Only the server's pattern-name detail is surfaced — never content.
     expect(snack.message).toContain('aws-access-key-id')
-    expect(snack.message).toMatch(/Nothing was written/i)
+    expect(snack.message).toMatch(/没有写入任何内容/)
   })
 })

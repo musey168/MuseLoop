@@ -48,14 +48,14 @@ export function PlaybackTransport({
     'p-2 rounded-lg text-gray-300 bg-gray-800 hover:bg-gray-700 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed'
 
   return (
-    <div className="flex items-center gap-2" role="group" aria-label="Playback transport">
+    <div className="flex items-center gap-2" role="group" aria-label="回放控制条">
       <button
         type="button"
         className={btn}
         onClick={() => onSetIndex(0)}
         disabled={disabled || selectedIndex === 0}
-        aria-label="Jump to first event"
-        title="First event (Home)"
+        aria-label="跳到第一条事件"
+        title="第一条事件（快捷键 Home）"
       >
         <ChevronFirst size={16} aria-hidden="true" />
       </button>
@@ -64,8 +64,8 @@ export function PlaybackTransport({
         className={btn}
         onClick={() => onSetIndex(Math.max(0, selectedIndex - 1))}
         disabled={disabled || selectedIndex === 0}
-        aria-label="Step back one event"
-        title="Step back"
+        aria-label="后退一条事件"
+        title="后退一步"
       >
         <SkipBack size={16} aria-hidden="true" />
       </button>
@@ -74,9 +74,9 @@ export function PlaybackTransport({
         className={btn}
         onClick={() => onSetPlaying(!playing)}
         disabled={disabled}
-        aria-label={playing ? 'Pause playback' : 'Play events'}
+        aria-label={playing ? '暂停回放' : '播放事件'}
         aria-pressed={playing}
-        title={playing ? 'Pause' : 'Play'}
+        title={playing ? '暂停' : '播放'}
       >
         {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
       </button>
@@ -85,8 +85,8 @@ export function PlaybackTransport({
         className={btn}
         onClick={() => onSetIndex(Math.min(max, selectedIndex + 1))}
         disabled={disabled || selectedIndex >= max}
-        aria-label="Step forward one event"
-        title="Step forward"
+        aria-label="前进一条事件"
+        title="前进一步"
       >
         <SkipForward size={16} aria-hidden="true" />
       </button>
@@ -95,8 +95,8 @@ export function PlaybackTransport({
         className={btn}
         onClick={() => onSetIndex(max)}
         disabled={disabled || selectedIndex >= max}
-        aria-label="Jump to last event"
-        title="Last event (End)"
+        aria-label="跳到最后一条事件"
+        title="最后一条事件（快捷键 End）"
       >
         <ChevronLast size={16} aria-hidden="true" />
       </button>

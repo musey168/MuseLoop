@@ -28,7 +28,7 @@ export function AgentDescription({ id, description, onSaved, className = '' }: {
     if (sending.current) return
     const normalized = normalizeDescription(draft)
     if (Array.from(normalized || '').length > DESCRIPTION_MAX_LENGTH) {
-      setError(`Description must be at most ${DESCRIPTION_MAX_LENGTH} characters`)
+      setError(`描述最多 ${DESCRIPTION_MAX_LENGTH} 个字符`)
       return
     }
     sending.current = true
@@ -39,7 +39,7 @@ export function AgentDescription({ id, description, onSaved, className = '' }: {
       onSaved(terminal.description)
       setEditing(false)
     } catch (err) {
-      setError((err as ApiError).detail || (err instanceof Error ? err.message : 'Failed to save description'))
+      setError((err as ApiError).detail || (err instanceof Error ? err.message : '保存说明失败'))
     } finally {
       sending.current = false
       setPending(false)
@@ -48,20 +48,20 @@ export function AgentDescription({ id, description, onSaved, className = '' }: {
   return <div className={`min-w-0 text-xs text-gray-400 ${className}`}>
     {editing ? <>
       <div className="flex flex-wrap items-center gap-2 min-w-0">
-        <input aria-label="Agent description" autoFocus value={draft} disabled={pending}
+        <input aria-label="智能体说明" autoFocus value={draft} disabled={pending}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={event => {
             if (event.key === 'Enter') { event.preventDefault(); void save() }
             if (event.key === 'Escape') { event.preventDefault(); cancel() }
           }}
           className="min-w-0 flex-1 bg-gray-900 border border-gray-600 rounded-sm px-2 py-1 focus:outline-hidden focus:border-emerald-500" />
-        <button disabled={pending} onClick={() => void save()} className="text-emerald-400 disabled:opacity-40">{pending ? 'Saving...' : 'Save'}</button>
-        <button disabled={pending} onClick={cancel}>Cancel</button>
+        <button disabled={pending} onClick={() => void save()} className="text-emerald-400 disabled:opacity-40">{pending ? '保存中...' : '保存'}</button>
+        <button disabled={pending} onClick={cancel}>取消</button>
       </div>
       {error && <p role="alert" className="text-red-400 mt-1">{error}</p>}
     </> : <div className="flex items-center gap-2 min-w-0">
       {description && <span className="truncate min-w-0" title={description}>{description}</span>}
-      <button aria-label="Edit agent description" title="Edit agent description"
+      <button aria-label="编辑智能体说明" title="编辑智能体说明"
         className="shrink-0 p-1 text-gray-500 hover:text-gray-200 focus-visible:outline-solid focus-visible:outline-emerald-500"
         onClick={() => { setDraft(description || ''); setError(''); setEditing(true) }}><Pencil size={10} /></button>
     </div>}

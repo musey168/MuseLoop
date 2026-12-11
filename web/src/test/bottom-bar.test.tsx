@@ -7,25 +7,25 @@ afterEach(cleanup)
 describe('BottomBar', () => {
   it('offers Agents, Inbox, New agent and More, in that order', () => {
     render(<BottomBar active="overview" locked={false} onNavigate={() => {}} />)
-    const nav = screen.getByRole('navigation', { name: 'Primary' })
+    const nav = screen.getByRole('navigation', { name: '主导航' })
     const names = within(nav).getAllByRole('button').map(b => b.getAttribute('aria-label') || b.textContent)
-    expect(names).toEqual(['Agents', 'Inbox', 'New agent', 'More'])
+    expect(names).toEqual(['智能体', '收件箱', '新建智能体', '更多'])
   })
 
   it('sends each item to its route', () => {
     const onNavigate = vi.fn()
     render(<BottomBar active="overview" locked={false} onNavigate={onNavigate} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Agents' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Inbox' }))
-    fireEvent.click(screen.getByRole('button', { name: 'New agent' }))
-    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('button', { name: '智能体' }))
+    fireEvent.click(screen.getByRole('button', { name: '收件箱' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
+    fireEvent.click(screen.getByRole('button', { name: '更多' }))
     expect(onNavigate.mock.calls.map(c => c[0])).toEqual(['home', 'inbox', 'new', 'more'])
   })
 
   it('marks only the active item as the current page', () => {
     render(<BottomBar active="inbox" locked={false} onNavigate={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Inbox' })).toHaveAttribute('aria-current', 'page')
-    for (const name of ['Agents', 'New agent', 'More']) {
+    expect(screen.getByRole('button', { name: '收件箱' })).toHaveAttribute('aria-current', 'page')
+    for (const name of ['智能体', '新建智能体', '更多']) {
       expect(screen.getByRole('button', { name })).not.toHaveAttribute('aria-current')
     }
   })
@@ -33,16 +33,16 @@ describe('BottomBar', () => {
   it('refuses navigation while a save holds the nav lock, and says so', () => {
     const onNavigate = vi.fn()
     render(<BottomBar active="overview" locked onNavigate={onNavigate} />)
-    const more = screen.getByRole('button', { name: 'More' })
+    const more = screen.getByRole('button', { name: '更多' })
     expect(more).toHaveAttribute('aria-disabled', 'true')
-    expect(more).toHaveAttribute('title', 'Finish or cancel the in-flight save first')
+    expect(more).toHaveAttribute('title', '请先完成或取消当前正在进行的保存')
     fireEvent.click(more)
     expect(onNavigate).not.toHaveBeenCalled()
   })
 
   it('pads for the home indicator and stays out of the desktop layout', () => {
     render(<BottomBar active="overview" locked={false} onNavigate={() => {}} />)
-    const nav = screen.getByRole('navigation', { name: 'Primary' })
+    const nav = screen.getByRole('navigation', { name: '主导航' })
     expect(nav.className).toContain('lg:hidden')
     expect(nav.className).toContain('pb-[env(safe-area-inset-bottom)]')
   })

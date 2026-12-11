@@ -18,8 +18,8 @@ interface Row {
 }
 
 function pendingLabel(n: number): string {
-  if (n === 0) return 'No pending messages'
-  return `${n} pending message${n === 1 ? '' : 's'}`
+  if (n === 0) return '没有待处理消息'
+  return `${n} 条待处理消息`
 }
 
 export function InboxScreen({ onOpenAgent }: { onOpenAgent: (id: string) => void }) {
@@ -51,7 +51,7 @@ export function InboxScreen({ onOpenAgent }: { onOpenAgent: (id: string) => void
     setRows(next)
     setFailed(errors)
     setLoadedKey(key)
-    if (errors > 0) throw new Error('Could not read every session')
+    if (errors > 0) throw new Error('部分会话读取失败')
   }
 
   const { refresh } = usePoller(load, REFRESH_MS)
@@ -70,31 +70,31 @@ export function InboxScreen({ onOpenAgent }: { onOpenAgent: (id: string) => void
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-400">Messages waiting for each agent. Tap an agent to read and reply.</p>
+      <p className="text-sm text-gray-400">每个智能体等待的消息。点按智能体可阅读并回复。</p>
       {!loading && loadedKey === sessionsKey && failed > 0 && (
         <p role="status" className="text-sm text-amber-300">
-          {totalFailure ? 'Could not read your agents. It will try again.' : `Could not read ${failed} session${failed === 1 ? '' : 's'}; showing the rest.`}
+          {totalFailure ? '读取智能体失败，稍后会自动重试。' : `有 ${failed} 个会话读取失败，其余照常显示。`}
         </p>
       )}
       {sessions.length === 0 && !connected && sessionsFetchAttempted ? (
-        <p role="status" className="text-sm text-amber-300">Could not load agents. It will try again.</p>
+        <p role="status" className="text-sm text-amber-300">加载智能体失败，稍后会自动重试。</p>
       ) : sessions.length === 0 && !connected ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <p className="text-sm text-gray-500">加载中…</p>
       ) : loading && sessions.length > 0 ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <p className="text-sm text-gray-500">加载中…</p>
       ) : totalFailure ? null : empty ? (
-        <p className="text-sm text-gray-500">No agents are running.</p>
+        <p className="text-sm text-gray-500">当前没有运行中的智能体。</p>
       ) : rows === null ? (
-        <p className="text-sm text-gray-500">Loading…</p>
+        <p className="text-sm text-gray-500">加载中…</p>
       ) : (
-        <ul aria-label="Agent inboxes" className="divide-y divide-gray-800 overflow-hidden rounded-xl border border-gray-800 bg-gray-900/60">
+        <ul aria-label="智能体收件箱" className="divide-y divide-gray-800 overflow-hidden rounded-xl border border-gray-800 bg-gray-900/60">
           {rows.map(({ terminal: t, session, pending }) => {
             const profile = t.agent_profile || 'default'
             return (
               <li key={t.id}>
                 <button
                   type="button"
-                  aria-label={`${profile} in ${session}: ${pendingLabel(pending)}`}
+                  aria-label={`${session} 里的 ${profile}：${pendingLabel(pending)}`}
                   onClick={() => onOpenAgent(t.id)}
                   className="flex w-full min-h-14 items-center gap-3 px-4 py-3 text-left active:bg-gray-800"
                 >

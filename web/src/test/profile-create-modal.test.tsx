@@ -156,7 +156,7 @@ describe('ProfileCreateModal — template flow (stage 3)', () => {
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     // listProfileTemplates + getProfileSchema fire on open
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     // schema-driven fields render from the template schema
     expect(screen.getByRole('textbox', { name: 'queue_url' })).toBeInTheDocument()
@@ -171,7 +171,7 @@ describe('ProfileCreateModal — template flow (stage 3)', () => {
     await openWithTemplate(mock)
     expect(screen.getByTestId('template-preview')).toHaveTextContent('# You watch queues.')
     // Name field followed the rendered frontmatter default
-    expect(screen.getByRole('textbox', { name: 'Profile name' })).toHaveValue('sqs-monitor-agent')
+    expect(screen.getByRole('textbox', { name: '配置档案名称' })).toHaveValue('sqs-monitor-agent')
     const previews = mock.mock.calls.filter(([u]) => String(u).includes('/preview'))
     expect(previews).toHaveLength(1)
   })
@@ -189,8 +189,8 @@ describe('ProfileCreateModal — template flow (stage 3)', () => {
     expect(mock.mock.calls.filter(([u]) => String(u).includes('/preview'))).toHaveLength(2)
 
     // Override the name, then create
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'my-poller' } })
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'my-poller' } })
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
 
     const post = mock.mock.calls.find(([u, o]) => String(u).endsWith('/agents/profiles') && o?.method === 'POST')
@@ -215,7 +215,7 @@ describe('ProfileCreateModal — template flow (stage 3)', () => {
     }))
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10))
 
@@ -240,7 +240,7 @@ describe('ProfileCreateModal — template flow (stage 3)', () => {
     // so the displayed (rewritten) preview carries that default name.
     expect(screen.getByTestId('template-preview').textContent).toContain('sqs-monitor-agent')
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'my-poller' } })
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'my-poller' } })
     const previewText = screen.getByTestId('template-preview').textContent as string
     expect(previewText).toContain('name: "my-poller"')
     expect(previewText).not.toContain('sqs-monitor-agent')
@@ -255,11 +255,11 @@ describe('ProfileCreateModal — template flow (stage 3)', () => {
     }))
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     expect(screen.getByRole('status')).toHaveTextContent('template store unreadable')
     // Create stays disabled: no schema, no preview
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeDisabled()
   })
 
   it('outlines the template config fields named by the preview error', async () => {
@@ -277,7 +277,7 @@ describe('ProfileCreateModal — template flow (stage 3)', () => {
     }))
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10))
 
@@ -293,17 +293,17 @@ describe('ProfileCreateModal — template flow (stage 3)', () => {
     vi.stubGlobal('fetch', mock)
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeDisabled()
 
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10))
     // Preview rendered + name auto-followed from frontmatter -> enabled
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeEnabled()
 
     // Clearing the name disables it again
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: '' } })
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeDisabled()
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: '' } })
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeDisabled()
   })
 
   it('surfaces a 409 conflict from the create POST', async () => {
@@ -319,10 +319,10 @@ describe('ProfileCreateModal — template flow (stage 3)', () => {
     }))
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10))
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
     expect(screen.getByRole('alert')).toHaveTextContent(/already exists/)
   })
@@ -335,7 +335,7 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
   async function openScratch() {
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+    fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
     await act(async () => {})
   }
 
@@ -349,7 +349,7 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
     expect(screen.getByRole('textbox', { name: 'tags' })).toBeInTheDocument()
     // Advanced fields hidden until expanded
     expect(screen.queryByRole('button', { name: 'engine' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /advanced properties/i }))
+    fireEvent.click(screen.getByRole('button', { name: /高级属性/ }))
     // enum -> select, boolean -> checkbox, integer -> number, object -> JSON textarea
     expect(screen.getByRole('button', { name: 'engine' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'useLegacyMcpJson' })).toBeInTheDocument()
@@ -360,15 +360,15 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
   it('invalid JSON in an object field shows an error and blocks create', async () => {
     vi.stubGlobal('fetch', routedFetch())
     await openScratch()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'scratch-agent' } })
-    fireEvent.click(screen.getByRole('button', { name: /advanced properties/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'scratch-agent' } })
+    fireEvent.click(screen.getByRole('button', { name: /高级属性/ }))
     fireEvent.change(screen.getByRole('textbox', { name: 'mcpServers' }), { target: { value: '{ not json' } })
-    expect(screen.getByText(/invalid json/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeDisabled()
+    expect(screen.getByText(/JSON 无效/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeDisabled()
     // Fixing the JSON re-enables create
     fireEvent.change(screen.getByRole('textbox', { name: 'mcpServers' }), { target: { value: '{"srv": {"command": "uvx"}}' } })
-    expect(screen.queryByText(/invalid json/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeEnabled()
+    expect(screen.queryByText(/JSON 无效/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeEnabled()
   })
 
   it('a JSON draft survives collapsing and reopening Advanced (display matches what saves)', async () => {
@@ -377,10 +377,10 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
     // the user saw a blank field but the typed JSON still saved.
     vi.stubGlobal('fetch', routedFetch())
     await openScratch()
-    fireEvent.click(screen.getByRole('button', { name: /advanced properties/i }))
+    fireEvent.click(screen.getByRole('button', { name: /高级属性/ }))
     fireEvent.change(screen.getByRole('textbox', { name: 'mcpServers' }), { target: { value: '{"srv": {"command": "uvx"}}' } })
-    fireEvent.click(screen.getByRole('button', { name: /advanced properties/i })) // collapse
-    fireEvent.click(screen.getByRole('button', { name: /advanced properties/i })) // reopen
+    fireEvent.click(screen.getByRole('button', { name: /高级属性/ })) // collapse
+    fireEvent.click(screen.getByRole('button', { name: /高级属性/ })) // reopen
     expect(screen.getByRole('textbox', { name: 'mcpServers' })).toHaveValue('{"srv": {"command": "uvx"}}')
   })
 
@@ -394,7 +394,7 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
     const menu = screen.getByTestId('custom-select-menu')
     const texts = within(menu).getAllByRole('button').map(b => b.textContent)
     // Uninstalled providers carry the 'Not installed' sublabel, same as Flows
-    expect(texts).toEqual(['(unset)', 'kiro_cli', 'claude_codeNot installed'])
+    expect(texts).toEqual(['（未设置）', 'kiro_cli', 'claude_code未安装'])
     // Uninstalled stays selectable
     fireEvent.click(within(menu).getAllByRole('button')[2])
     expect(trigger).toHaveTextContent('claude_code')
@@ -403,14 +403,14 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
   it('provider falls back to a free text input when the registry is unavailable', async () => {
     vi.stubGlobal('fetch', routedFetch({ '/agents/providers': () => errJson(500, 'registry down') }))
     await openScratch()
-    expect(screen.queryByRole('button', { name: 'provider' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '提供方' })).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'provider' })).toBeInTheDocument()
   })
 
   it('role is a text input with built-in datalist suggestions, free text preserved', async () => {
     vi.stubGlobal('fetch', routedFetch())
     await openScratch()
-    fireEvent.click(screen.getByRole('button', { name: /advanced properties/i }))
+    fireEvent.click(screen.getByRole('button', { name: /高级属性/ }))
     // An input[type=text] with a list attribute has implicit role 'combobox'
     const role = screen.getByRole('combobox', { name: 'role' })
     // Datalist attached with the three built-in roles
@@ -426,22 +426,22 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
   it('a JSON array is rejected for an object field', async () => {
     vi.stubGlobal('fetch', routedFetch())
     await openScratch()
-    fireEvent.click(screen.getByRole('button', { name: /advanced properties/i }))
+    fireEvent.click(screen.getByRole('button', { name: /高级属性/ }))
     fireEvent.change(screen.getByRole('textbox', { name: 'mcpServers' }), { target: { value: '[1,2]' } })
-    expect(screen.getByText(/must be a json object/i)).toBeInTheDocument()
+    expect(screen.getByText('必须是 JSON 对象')).toBeInTheDocument()
   })
 
   it('POSTs frontmatter built from the form plus the markdown body', async () => {
     const mock = routedFetch()
     vi.stubGlobal('fetch', mock)
     await openScratch()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'scratch-agent' } })
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'scratch-agent' } })
     fireEvent.change(screen.getByRole('textbox', { name: 'description' }), { target: { value: 'Does things' } })
     fireEvent.change(screen.getByRole('textbox', { name: 'tags' }), { target: { value: 'sqs, monitoring' } })
-    fireEvent.change(screen.getByRole('textbox', { name: 'System prompt' }), { target: { value: '# Be helpful.' } })
-    fireEvent.click(screen.getByRole('button', { name: /advanced properties/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: '系统提示词' }), { target: { value: '# Be helpful.' } })
+    fireEvent.click(screen.getByRole('button', { name: /高级属性/ }))
     fireEvent.change(screen.getByRole('textbox', { name: 'mcpServers' }), { target: { value: '{"srv": {"command": "uvx"}}' } })
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
 
     const post = mock.mock.calls.find(([u, o]) => String(u).endsWith('/agents/profiles') && o?.method === 'POST')
@@ -468,14 +468,14 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
       return okJson([])
     }))
     await openScratch()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'x-agent' } })
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'x-agent' } })
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
 
     // The named fields carry the red boundary; an untouched field does not
     expect(screen.getByRole('textbox', { name: 'provider' }).className).toContain('border-red-500!')
     expect(screen.getByRole('textbox', { name: 'provider' }).className).toContain('border-2')
-    expect(screen.getByRole('textbox', { name: 'Profile name' }).className).toContain('border-red-500!')
+    expect(screen.getByRole('textbox', { name: '配置档案名称' }).className).toContain('border-red-500!')
     expect(screen.getByRole('textbox', { name: 'description' }).className).not.toContain('border-red-500!')
     // And the findings render as a bulleted list, one per finding
     const list = screen.getByTestId('validation-findings')
@@ -495,10 +495,10 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
       return okJson([])
     }))
     await openScratch()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'x-agent' } })
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'x-agent' } })
     // Advanced section starts collapsed — mcpServers not in the document
     expect(screen.queryByRole('textbox', { name: 'mcpServers' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
 
     // The dotted path roots at mcpServers: section auto-opens, field is red
@@ -521,8 +521,8 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
       return okJson([])
     }))
     await openScratch()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'bad-agent' } })
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'bad-agent' } })
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
     expect(screen.getByRole('alert')).toHaveTextContent('Profile validation failed')
     const list = screen.getByTestId('validation-findings')
@@ -556,13 +556,13 @@ describe('ProfileCreateModal — stale preview invalidation (#692 review)', () =
     vi.stubGlobal('fetch', mock)
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     // Debounce fires: A's preview request is now in flight, response gated
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10))
 
     // Switch to B while A's render is still in flight
-    await pickOption('Template', 'aws/stepfunction')
+    await pickOption('模板', 'aws/stepfunction')
     await act(async () => {})
 
     // A's stale response lands
@@ -571,8 +571,8 @@ describe('ProfileCreateModal — stale preview invalidation (#692 review)', () =
     // Nothing of A may surface: no preview pane, no pre-filled name, and
     // Create must stay disabled even with a name typed in.
     expect(screen.queryByTestId('template-preview')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'victim' } })
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeDisabled()
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'victim' } })
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeDisabled()
     const posts = mock.mock.calls.filter(([u, o]) => String(u).endsWith('/agents/profiles') && o?.method === 'POST')
     expect(posts).toHaveLength(0)
   })
@@ -589,7 +589,7 @@ describe('ProfileCreateModal — stale preview invalidation (#692 review)', () =
     vi.stubGlobal('fetch', mock)
     const { rerender } = render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10)) // A's render in flight
 
@@ -600,8 +600,8 @@ describe('ProfileCreateModal — stale preview invalidation (#692 review)', () =
     // The pre-close response lands after reopen: must be dropped entirely
     await act(async () => { releaseA() })
     expect(screen.queryByTestId('template-preview')).not.toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Profile name' })).toHaveValue('')
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: '配置档案名称' })).toHaveValue('')
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeDisabled()
   })
 
   it("template schemas resolving out of order never leave A's form under B's selection", async () => {
@@ -614,9 +614,9 @@ describe('ProfileCreateModal — stale preview invalidation (#692 review)', () =
     vi.stubGlobal('fetch', mock)
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor') // A schema in flight (gated)
+    await pickOption('模板', 'aws/sqs-monitor') // A schema in flight (gated)
     await act(async () => {})
-    await pickOption('Template', 'aws/stepfunction') // B schema resolves immediately
+    await pickOption('模板', 'aws/stepfunction') // B schema resolves immediately
     await act(async () => {})
     expect(screen.getByRole('textbox', { name: 'queue_url' })).toBeInTheDocument()
 
@@ -634,7 +634,7 @@ describe('ProfileCreateModal — round-3 review fixes (#692)', () => {
   async function openScratchMode() {
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+    fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
     await act(async () => {})
   }
 
@@ -650,14 +650,14 @@ describe('ProfileCreateModal — round-3 review fixes (#692)', () => {
     }))
     render(<ProfileCreateModal open={true} onClose={onClose} onCreated={() => {}} />)
     await act(async () => {})
-    fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+    fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
     await act(async () => {})
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'x' } })
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
 
     // POST parked on the gate: X must be inert, matching Cancel and backdrop
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }))
     expect(onClose).not.toHaveBeenCalled()
 
     await act(async () => { releasePost() })
@@ -671,8 +671,8 @@ describe('ProfileCreateModal — round-3 review fixes (#692)', () => {
     const mock = routedFetch()
     vi.stubGlobal('fetch', mock)
     await openScratchMode()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'my-agent ' } })
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'my-agent ' } })
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
 
     const post = mock.mock.calls.find(([u, o]) => String(u).endsWith('/agents/profiles') && o?.method === 'POST')
@@ -705,22 +705,22 @@ describe('ProfileCreateModal — round-3 review fixes (#692)', () => {
     vi.stubGlobal('fetch', mock)
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10))
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
     // Findings + saveError rendered in template mode
     expect(screen.getByText('template-mode failure')).toBeInTheDocument()
-    const nameBox = screen.getByRole('textbox', { name: 'Profile name' })
+    const nameBox = screen.getByRole('textbox', { name: '配置档案名称' })
     expect(nameBox.className).toContain('border-red-500')
 
     // Switch to From scratch: all error surfaces from template mode clear
-    fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+    fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
     await act(async () => {})
     expect(screen.queryByText('template-mode failure')).not.toBeInTheDocument()
     expect(screen.queryByText(/validation failed/i)).not.toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Profile name' }).className).not.toContain('border-red-500')
+    expect(screen.getByRole('textbox', { name: '配置档案名称' }).className).not.toContain('border-red-500')
   })
 })
 
@@ -739,14 +739,14 @@ describe('mode round-trip must not strand template mode (adversarial probe)', ()
     }))
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     expect(screen.getByText(/template schema exploded/)).toBeInTheDocument()
 
     // Round-trip through From scratch and back
-    fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+    fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
     await act(async () => {})
-    fireEvent.click(screen.getByRole('tab', { name: 'From template' }))
+    fireEvent.click(screen.getByRole('tab', { name: '从模板' }))
     await act(async () => {})
 
     // The load error must still be visible; a spinner with no in-flight
@@ -779,7 +779,7 @@ describe('round-4 review: async ordering (#692)', () => {
     vi.stubGlobal('fetch', mock)
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10)) // A in flight, gated
 
@@ -789,8 +789,8 @@ describe('round-4 review: async ordering (#692)', () => {
 
     // A must be discarded: no stale body, Create still gated on the pending render
     expect(screen.queryByText(/OLD-CONFIG-BODY/)).not.toBeInTheDocument()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'victim' } })
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeDisabled()
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'victim' } })
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeDisabled()
 
     // B's own render lands normally once the debounce fires
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10))
@@ -808,16 +808,16 @@ describe('round-4 review: async ordering (#692)', () => {
     }))
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+    fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
     await act(async () => {})
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'x' } })
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
 
     // Mid-save: switching modes would let the old mode's result repopulate
     // errors on the new form -- both tabs must be inert
-    expect(screen.getByRole('tab', { name: 'From template' })).toBeDisabled()
-    expect(screen.getByRole('tab', { name: 'From scratch' })).toBeDisabled()
+    expect(screen.getByRole('tab', { name: '从模板' })).toBeDisabled()
+    expect(screen.getByRole('tab', { name: '从空白' })).toBeDisabled()
 
     await act(async () => { releasePost() })
   })
@@ -842,23 +842,23 @@ describe('round-5 review: a SETTLED preview cannot outlive its template (#692)',
     vi.stubGlobal('fetch', mock)
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10))
     await act(async () => {})
     // A's preview has fully settled: pane visible, Create armed
     expect(screen.getByTestId('template-preview')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeEnabled()
 
     // Switch to B; its schema stays pending, so nothing can render for B
-    await pickOption('Template', 'aws/stepfunction')
+    await pickOption('模板', 'aws/stepfunction')
     await act(async () => {})
 
     // Nothing of A may remain actionable: no preview pane, Create disabled,
     // and no POST can carry A's body under B's identity
     expect(screen.queryByTestId('template-preview')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
     const posts = mock.mock.calls.filter(([u, o]: any[]) => String(u).endsWith('/agents/profiles') && o?.method === 'POST')
     expect(posts).toHaveLength(0)
@@ -881,13 +881,13 @@ describe('round-5 review: a SETTLED preview cannot outlive its template (#692)',
     vi.stubGlobal('fetch', mock)
     render(<ProfileCreateModal open={true} onClose={() => {}} onCreated={() => {}} />)
     await act(async () => {})
-    await pickOption('Template', 'aws/sqs-monitor')
+    await pickOption('模板', 'aws/sqs-monitor')
     await act(async () => {})
     await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS + 10))
     await act(async () => {})
     expect(screen.getByTestId('template-preview')).toHaveTextContent('TEMPLATE-A-BODY')
 
-    await pickOption('Template', 'aws/stepfunction')
+    await pickOption('模板', 'aws/stepfunction')
     await act(async () => {})
     expect(screen.queryByTestId('template-preview')).not.toBeInTheDocument()
 
@@ -897,6 +897,6 @@ describe('round-5 review: a SETTLED preview cannot outlive its template (#692)',
     await act(async () => {})
     expect(screen.getByTestId('template-preview')).toBeInTheDocument()
     expect(screen.getByTestId('template-preview')).not.toHaveTextContent('TEMPLATE-A-BODY')
-    expect(screen.getByRole('button', { name: /create profile/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /创建配置档案/ })).toBeEnabled()
   })
 })

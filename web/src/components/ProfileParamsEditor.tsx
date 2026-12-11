@@ -21,7 +21,7 @@ import {
   type ParamType,
 } from './profileParams'
 
-export const PARAMS_SECTION_TITLE = 'Params a workflow step must fill'
+export const PARAMS_SECTION_TITLE = '工作流步骤需要填写的参数'
 
 interface ProfileParamsEditorProps {
   rows: ParamRow[]
@@ -73,9 +73,9 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
     <div data-testid="param-row" className="space-y-1.5 rounded-lg border border-gray-800 p-2">
       <div className="grid grid-cols-[minmax(0,1fr)_7rem_auto_auto] items-end gap-2">
         <label className="block min-w-0">
-          <span className="text-[11px] text-gray-500">Name</span>
+          <span className="text-[11px] text-gray-500">名称</span>
           <input
-            aria-label={`Param ${n} name`}
+            aria-label={`参数 ${n} 名称`}
             {...described('name')}
             value={row.name}
             disabled={disabled}
@@ -86,9 +86,9 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
           />
         </label>
         <label className="block">
-          <span className="text-[11px] text-gray-500">Type</span>
+          <span className="text-[11px] text-gray-500">类型</span>
           <select
-            aria-label={`Param ${n} type`}
+            aria-label={`参数 ${n} 类型`}
             value={row.type}
             disabled={disabled}
             onChange={e => change({ type: e.target.value as ParamType })}
@@ -100,17 +100,17 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
         <label className="flex items-center gap-1.5 pb-2 text-xs text-gray-400">
           <input
             type="checkbox"
-            aria-label={`Param ${n} required`}
+            aria-label={`参数 ${n} 必填`}
             checked={row.required}
             disabled={disabled}
             onChange={e => change({ required: e.target.checked })}
             className="rounded-sm border-gray-700 bg-gray-900"
           />
-          Required
+          必填
         </label>
         <button
           type="button"
-          aria-label={`Remove param ${n}`}
+          aria-label={`删除参数 ${n}`}
           disabled={disabled}
           onClick={() => { if (!disabled) onRemove() }}
           className="mb-1 p-1 text-gray-500 hover:text-red-400 disabled:opacity-50"
@@ -123,29 +123,29 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="block">
-            <span className="text-[11px] text-gray-500">Default</span>
+            <span className="text-[11px] text-gray-500">默认值</span>
             {row.type === 'bool' ? (
               <select
-                aria-label={`Param ${n} default`}
+                aria-label={`参数 ${n} 默认值`}
                 {...described('default')}
                 value={row.default}
                 disabled={disabled || row.required}
                 onChange={e => change({ default: e.target.value })}
                 className={selectClass(!!errors.default)}
               >
-                <option value="">not set</option>
+                <option value="">未设置</option>
                 <option value="true">true</option>
                 <option value="false">false</option>
               </select>
             ) : (
               <input
-                aria-label={`Param ${n} default`}
+                aria-label={`参数 ${n} 默认值`}
                 {...described('default')}
                 value={row.default}
                 disabled={disabled || row.required}
                 onChange={e => change({ default: e.target.value })}
                 inputMode={row.type === 'int' ? 'numeric' : undefined}
-                placeholder={row.required ? 'none, the param is required' : 'not set'}
+                placeholder={row.required ? '无，该参数必填' : '未设置'}
                 spellCheck={false}
                 className={fieldClass(!!errors.default)}
               />
@@ -155,14 +155,14 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
         </div>
         <div>
           <label className="block">
-            <span className="text-[11px] text-gray-500">Allowed values</span>
+            <span className="text-[11px] text-gray-500">可选值</span>
             <input
-              aria-label={`Param ${n} allowed values`}
+              aria-label={`参数 ${n} 可选值`}
               {...described('allowed')}
               value={row.allowed}
               disabled={disabled || row.type === 'bool'}
               onChange={e => change({ allowed: e.target.value })}
-              placeholder={row.type === 'bool' ? 'true or false' : 'any, or a comma-separated list'}
+              placeholder={row.type === 'bool' ? 'true 或 false' : '任意值，或用逗号分隔的列表'}
               spellCheck={false}
               className={fieldClass(!!errors.allowed)}
             />
@@ -173,14 +173,14 @@ function ParamRowFields({ row, index, errors, disabled, idBase, onChange, onRemo
 
       <div>
         <label className="block">
-          <span className="text-[11px] text-gray-500">Description</span>
+          <span className="text-[11px] text-gray-500">说明</span>
           <input
-            aria-label={`Param ${n} description`}
+            aria-label={`参数 ${n} 说明`}
             {...described('description')}
             value={row.description}
             disabled={disabled}
             onChange={e => change({ description: e.target.value })}
-            placeholder="What the value is, for example: the table to query"
+            placeholder="这个值是什么，例如：要查询的表名"
             className={fieldClass(!!errors.description)}
           />
         </label>
@@ -220,7 +220,7 @@ export function ProfileParamsEditor({
       {status}
       {!hideRows && (
         <>
-          {rows.length === 0 && !disabled && <p className="text-xs text-gray-500">No params yet.</p>}
+          {rows.length === 0 && !disabled && <p className="text-xs text-gray-500">还没有参数。</p>}
           {rows.map((row, i) => (
             <ParamRowFields
               key={i}
@@ -239,11 +239,11 @@ export function ProfileParamsEditor({
             disabled={disabled || full}
             className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200 disabled:opacity-50"
           >
-            <Plus size={13} aria-hidden="true" /> Add param
+            <Plus size={13} aria-hidden="true" /> 添加参数
           </button>
           {suggestions.names.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5" data-testid="param-suggestions">
-              <span className="text-[11px] text-gray-500">From the prompt:</span>
+              <span className="text-[11px] text-gray-500">从提示词中提取：</span>
               {suggestions.names.map(name => (
                 <button
                   key={name}
@@ -260,17 +260,17 @@ export function ProfileParamsEditor({
           {suggestions.skippedSecrets > 0 && (
             <p className="text-[11px] text-amber-300">
               {suggestions.skippedSecrets === 1
-                ? 'Skipped 1 placeholder that looks like a secret.'
-                : `Skipped ${suggestions.skippedSecrets} placeholders that look like secrets.`}{' '}
-              Keep secrets in .env, not in params.
+                ? '已跳过 1 处看起来像密钥的占位符。'
+                : `已跳过 ${suggestions.skippedSecrets} 处看起来像密钥的占位符。`}{' '}
+              密钥请放 .env，不要写进 params。
             </p>
           )}
         </>
       )}
       <p className="text-[11px] text-gray-500">
-        A step's values reach the agent under "Parameters for this step". Tell the agent which placeholder each
-        param fills, for example: <code className="font-mono">table_name</code> fills{' '}
-        <code className="font-mono">{'${TABLE_NAME}'}</code>.
+        步骤里的值会以「该步骤的参数」传给智能体。请告诉智能体每个参数对应哪个占位符，
+        例如：<code className="font-mono">table_name</code> 对应{' '}
+        <code className="font-mono">{'${TABLE_NAME}'}</code>。
       </p>
     </section>
   )

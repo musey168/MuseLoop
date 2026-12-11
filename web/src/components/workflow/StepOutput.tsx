@@ -39,10 +39,10 @@ export function StepOutput({ step, state, runEnded }: StepOutputProps) {
   if (structured != null) {
     return (
       <div className="space-y-1" data-testid="step-output">
-        <p className="text-[11px] text-gray-500">Structured output</p>
+        <p className="text-[11px] text-gray-500">结构化输出</p>
         <pre
           tabIndex={0}
-          aria-label="Structured output"
+          aria-label="结构化输出"
           className="max-h-80 overflow-auto rounded-sm bg-gray-950 p-2 font-mono text-[11px] text-gray-300"
         >
           {structured}
@@ -54,13 +54,13 @@ export function StepOutput({ step, state, runEnded }: StepOutputProps) {
     return (
       <div className="space-y-1" data-testid="step-output">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[11px] text-gray-500">Final answer</p>
-          {result?.truncated && <Badge>Truncated</Badge>}
-          {result?.redacted && <Badge>Secrets redacted</Badge>}
+          <p className="text-[11px] text-gray-500">最终回答</p>
+          {result?.truncated && <Badge>已截断</Badge>}
+          {result?.redacted && <Badge>密钥已脱敏</Badge>}
         </div>
         <pre
           tabIndex={0}
-          aria-label="Final answer"
+          aria-label="最终回答"
           className="max-h-80 overflow-auto whitespace-pre-wrap wrap-break-word rounded-sm bg-gray-950 p-2 font-mono text-[11px] text-gray-300"
         >
           {answer}
@@ -69,7 +69,7 @@ export function StepOutput({ step, state, runEnded }: StepOutputProps) {
     )
   }
   const empty =
-    activity === 'running' ? 'Still running' : activity === 'pending' ? 'This step has not started.' : 'No answer was recorded'
+    activity === 'running' ? '仍在运行' : activity === 'pending' ? '该步骤尚未开始。' : '未记录回答'
   return (
     <p className="text-xs text-gray-500" role="status" data-testid="step-output">
       {empty}

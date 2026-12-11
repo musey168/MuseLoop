@@ -10,7 +10,7 @@ import { AlertTriangle, CircleAlert, MoreHorizontal } from 'lucide-react'
  * advisory findings were). The UI must render it as a truncation notice, not
  * as the 100th finding.
  */
-export const OMISSION_MESSAGE = 'Additional validation findings omitted.'
+export const OMISSION_MESSAGE = '另有校验问题未显示。'
 
 function isOmissionMarker(f: ProfileValidationMessage, index: number, all: ProfileValidationMessage[]): boolean {
   return f.message === OMISSION_MESSAGE && index === all.length - 1
@@ -33,19 +33,19 @@ export function ValidationFindings({ findings }: { findings: ProfileValidationMe
   return (
     <div className="border border-gray-700/60 rounded-lg overflow-hidden" data-testid="validation-findings">
       <div className="px-3 py-2 bg-gray-800/60 text-xs text-gray-400 flex items-center gap-3">
-        <span className="font-medium text-gray-300">Validation findings</span>
+        <span className="font-medium text-gray-300">校验结果</span>
         {errorCount > 0 && <span className="text-red-400">{errorCount} error{errorCount !== 1 ? 's' : ''}</span>}
         {warningCount > 0 && <span className="text-amber-400">{warningCount} warning{warningCount !== 1 ? 's' : ''}</span>}
-        {marker && <span className="text-gray-500 italic">list truncated</span>}
+        {marker && <span className="text-gray-500 italic">列表已截断</span>}
       </div>
       <ul className="py-1 max-h-52 overflow-y-auto">
         {regular.map((f, i) => (
           <li key={i} className="px-3 py-1.5 flex items-start gap-2 text-xs">
             <span aria-hidden="true" className={`mt-px shrink-0 ${f.severity === 'error' ? 'text-red-400' : 'text-amber-400'}`}>•</span>
             {f.severity === 'error' ? (
-              <CircleAlert size={13} className="text-red-400 mt-0.5 shrink-0" aria-label="error" />
+              <CircleAlert size={13} className="text-red-400 mt-0.5 shrink-0" aria-label="错误" />
             ) : (
-              <AlertTriangle size={13} className="text-amber-400 mt-0.5 shrink-0" aria-label="warning" />
+              <AlertTriangle size={13} className="text-amber-400 mt-0.5 shrink-0" aria-label="警告" />
             )}
             <div className="min-w-0">
               {f.path && <span className="font-mono text-gray-500 mr-1.5">{f.path}</span>}
@@ -62,7 +62,7 @@ export function ValidationFindings({ findings }: { findings: ProfileValidationMe
           >
             <MoreHorizontal size={13} className="shrink-0" />
             {marker.message}
-            {marker.severity === 'error' && <span className="not-italic text-[10px] uppercase tracking-wide ml-1">(errors among omitted)</span>}
+            {marker.severity === 'error' && <span className="not-italic text-[10px] uppercase tracking-wide ml-1">（省略项中含错误）</span>}
           </li>
         )}
       </ul>

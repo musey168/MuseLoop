@@ -37,28 +37,28 @@ const APP_TITLE = 'museloop'
 // went last rather than into a "logical" slot. (Agent Plugins, not the
 // event-plugin system — see docs/agent-plugins.md.)
 const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
-  { key: 'home', label: 'Home', icon: <Home size={16} /> },
-  { key: 'profiles', label: 'Profiles', icon: <Package size={16} /> },
-  { key: 'agents', label: 'Agents', icon: <Bot size={16} /> },
-  { key: 'flows', label: 'Flows', icon: <Clock size={16} /> },
-  { key: 'settings', label: 'Settings', icon: <Settings size={16} /> },
-  { key: 'memory', label: 'Memory', icon: <Brain size={16} /> },
-  { key: 'workflows', label: 'Workflows', icon: <Workflow size={16} /> },
-  { key: 'plugins', label: 'Plugins', icon: <Puzzle size={16} /> },
+  { key: 'home', label: '首页', icon: <Home size={16} /> },
+  { key: 'profiles', label: '配置档案', icon: <Package size={16} /> },
+  { key: 'agents', label: '智能体', icon: <Bot size={16} /> },
+  { key: 'flows', label: '定时任务', icon: <Clock size={16} /> },
+  { key: 'settings', label: '设置', icon: <Settings size={16} /> },
+  { key: 'memory', label: '记忆', icon: <Brain size={16} /> },
+  { key: 'workflows', label: '工作流', icon: <Workflow size={16} /> },
+  { key: 'plugins', label: '插件', icon: <Puzzle size={16} /> },
   // Appended last so the Alt+N numbers of the existing tabs do not shift.
-  { key: 'workspace', label: 'Workspace', icon: <PanelsTopLeft size={16} /> },
+  { key: 'workspace', label: '工作区', icon: <PanelsTopLeft size={16} /> },
 ]
 
 const SCREEN_TITLE: Record<ShellKey, string> = {
-  home: 'Agents', profiles: 'Profiles', agents: 'Sessions', flows: 'Flows', settings: 'Settings',
-  memory: 'Memory', workflows: 'Workflows', plugins: 'Plugins', workspace: 'Workspace',
-  inbox: 'Inbox', more: 'More', new: 'New agent',
+  home: '智能体', profiles: '配置档案', agents: '会话', flows: '定时任务', settings: '设置',
+  memory: '记忆', workflows: '工作流', plugins: '插件', workspace: '工作区',
+  inbox: '收件箱', more: '更多', new: '新建智能体',
 }
 const MORE_DESCRIPTION: Partial<Record<TabKey, string>> = {
-  profiles: 'Browse, install and author agent profiles', agents: 'Spawn agents and manage sessions',
-  flows: 'Scheduled flows', settings: 'Agent folders and server access', memory: 'Stored memories',
-  workflows: 'Workflows and their runs', plugins: 'Agent plugins',
-  workspace: 'Terminals side by side; best on a larger screen',
+  profiles: '浏览、安装和编写智能体配置档案', agents: '创建智能体并管理会话',
+  flows: '定时任务', settings: '智能体目录与服务访问', memory: '已存储的记忆',
+  workflows: '工作流及其运行记录', plugins: '智能体插件',
+  workspace: '并排显示终端，屏幕越大越好用',
 }
 
 // What a hash shows (see router.ts): a tab, and maybe one agent's screen on top
@@ -176,7 +176,7 @@ export default function App() {
     t => (t.key !== 'memory' || memoryEnabled) && (t.key !== 'plugins' || PLUGINS_TAB_ENABLED)
   )
   const moreItems: MoreItem[] = visibleTabs.filter(t => t.key !== 'home').map(t => ({
-    key: t.key, label: t.key === 'agents' ? 'Sessions' : t.label,
+    key: t.key, label: t.key === 'agents' ? '会话' : t.label,
     description: MORE_DESCRIPTION[t.key], icon: t.icon,
   }))
   const desktopPhoneRoute = desktop && (tab === 'inbox' || tab === 'more')
@@ -281,7 +281,7 @@ export default function App() {
           <div className={`flex items-center gap-3 ${instanceLabel ? 'min-w-0 [&>svg]:shrink-0' : ''}`}>
             <MuseloopMark size={32} />
             <h1 className="text-lg font-bold text-white max-lg:hidden">{APP_TITLE}</h1>
-            <h1 className="lg:hidden min-w-0 truncate text-lg font-bold text-white" data-testid="screen-title">{agentId ? 'Agent' : SCREEN_TITLE[tab]}</h1>
+            <h1 className="lg:hidden min-w-0 truncate text-lg font-bold text-white" data-testid="screen-title">{agentId ? '智能体' : SCREEN_TITLE[tab]}</h1>
             {instanceLabel && (
               <span
                 className="min-w-0 max-w-xs truncate rounded-md border border-amber-400/70 bg-amber-500/15 px-2.5 text-lg font-bold text-amber-300"
@@ -293,15 +293,15 @@ export default function App() {
             )}
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-xs text-gray-500 max-sm:hidden">{sessions.length} session{sessions.length !== 1 ? 's' : ''}</span>
-            <div className="flex items-center gap-1.5" title={connected ? 'Connected' : 'Disconnected'}>
+            <span className="text-xs text-gray-500 max-sm:hidden">{sessions.length} 个会话</span>
+            <div className="flex items-center gap-1.5" title={connected ? '已连接' : '未连接'}>
               {connected ? (
                 <Wifi size={14} className="text-emerald-400" />
               ) : (
                 <WifiOff size={14} className="text-red-400" />
               )}
               <span className={`text-xs ${connected ? 'text-emerald-400' : 'text-red-400'}`}>
-                {connected ? 'Live' : 'Offline'}
+                {connected ? '在线' : '离线'}
               </span>
             </div>
           </div>
@@ -326,7 +326,7 @@ export default function App() {
                       ? 'text-gray-600 cursor-not-allowed'
                       : 'text-gray-400 hover:text-white hover:bg-gray-800/50'
                 }`}
-                title={navLocked && stripTab !== t.key ? 'Finish or cancel the in-flight save first' : `Alt+${i + 1}`}
+                title={navLocked && stripTab !== t.key ? '请先完成或取消当前正在进行的保存' : `Alt+${i + 1}`}
               >
                 {t.icon}
                 {t.label}
@@ -348,7 +348,7 @@ export default function App() {
         ? 'flex-1 min-h-0 w-full px-4 py-3 max-lg:px-2 max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))]'
         : 'max-w-7xl mx-auto px-6 py-6 max-lg:py-4 max-lg:pl-[max(0.75rem,env(safe-area-inset-left))] max-lg:pr-[max(0.75rem,env(safe-area-inset-right))] max-lg:pb-[calc(5rem+env(safe-area-inset-bottom))]'}>
         <ErrorBoundary>
-          <Suspense fallback={<div className="text-gray-500 text-sm py-12 text-center">Loading...</div>}>
+          <Suspense fallback={<div className="text-gray-500 text-sm py-12 text-center">加载中...</div>}>
             {(tab === 'home' || desktopPhoneRoute) && <div hidden={Boolean(agentId)}><DashboardHome onNavigate={(t) => requestTabChange(t as TabKey)} onOpenAgent={openAgent} suspended={Boolean(agentId)} /></div>}
             {!agentId && <>
             {tab === 'profiles' && <ProfilesPanel />}

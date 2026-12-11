@@ -52,7 +52,7 @@ export function RunResultPanel({ runId, terminal, state, lastStep }: RunResultPa
     let cancelled = false
     api.getWorkflowRunResult(runId)
       .then(r => { if (!cancelled) setResult(r) })
-      .catch((e: any) => { if (!cancelled) setError(e?.detail || e?.message || 'Failed to load the run result') })
+      .catch((e: any) => { if (!cancelled) setError(e?.detail || e?.message || '加载运行结果失败') })
     return () => { cancelled = true }
     // `state` re-reads the result after a resume finishes the run again.
   }, [runId, terminal, state])
@@ -63,22 +63,22 @@ export function RunResultPanel({ runId, terminal, state, lastStep }: RunResultPa
   const outputs = result ? (result.steps ?? []).filter(s => s.output != null) : []
 
   return (
-    <div className="rounded-lg border border-gray-700/50 bg-gray-900/40 p-3" aria-label="Run result">
-      <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Result</h3>
+    <div className="rounded-lg border border-gray-700/50 bg-gray-900/40 p-3" aria-label="运行结果">
+      <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">结果</h3>
       {error ? (
         <p className="text-xs text-red-400" role="alert">{error}</p>
       ) : !result ? (
-        <p className="text-xs text-gray-500">Loading result…</p>
+        <p className="text-xs text-gray-500">正在加载结果…</p>
       ) : (
         <div className="space-y-2 text-xs">
           <p className="text-gray-300">
-            Final state: <span className="font-mono text-white">{result.state}</span>
+            最终状态：<span className="font-mono text-white">{result.state}</span>
             {result.kind ? <span className="text-gray-500"> ({result.kind})</span> : null}
-            {result.finished_at ? <span className="text-gray-500"> · finished {result.finished_at}</span> : null}
+            {result.finished_at ? <span className="text-gray-500"> · 结束于 {result.finished_at}</span> : null}
           </p>
           {reports.map(path => (
             <p key={path} className="flex items-center gap-1.5 text-emerald-300">
-              <FileText size={13} aria-hidden="true" /> Report: <code className="break-all font-mono">{path}</code>
+              <FileText size={13} aria-hidden="true" /> 报告：<code className="break-all font-mono">{path}</code>
             </p>
           ))}
           {(result.warnings ?? []).map(w => <p key={w} className="text-amber-300">{w}</p>)}
@@ -91,7 +91,7 @@ export function RunResultPanel({ runId, terminal, state, lastStep }: RunResultPa
                 className="inline-flex items-center gap-1 text-gray-400 hover:text-gray-200"
               >
                 {showJson ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
-                Step outputs ({outputs.length})
+                步骤输出（{outputs.length}）
               </button>
               {showJson && (
                 <pre className="mt-1 max-h-80 overflow-auto rounded bg-gray-950 p-2 font-mono text-[11px] text-gray-300">
@@ -105,7 +105,7 @@ export function RunResultPanel({ runId, terminal, state, lastStep }: RunResultPa
       {lastStep && (
         <div className="mt-3 space-y-1 text-xs" data-testid="run-result-last-step">
           <p className="text-gray-400">
-            Last answer, from step <span className="font-mono text-gray-200">{lastStep.step.id}</span>
+            最后一条回答，来自步骤 <span className="font-mono text-gray-200">{lastStep.step.id}</span>
           </p>
           <StepOutput step={lastStep.step} state={lastStep.state} runEnded={terminal} />
         </div>

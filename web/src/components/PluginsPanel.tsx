@@ -54,22 +54,20 @@ function AffectedSessions({ sessions }: { sessions: PluginAffectedSession[] }) {
   return (
     <div className="rounded-sm border border-amber-800 bg-amber-950/40 p-3 text-xs space-y-1">
       <p className="text-amber-300 font-medium">
-        {sessions.length} live session{sessions.length === 1 ? '' : 's'} reference a skill this
-        plugin provides.
+        {sessions.length} 个活跃会话引用了此插件提供的技能。
       </p>
       <ul className="text-gray-300 space-y-0.5">
         {sessions.map(s => (
           <li key={s.terminal_id}>
-            session <span className="font-mono">{s.session_name}</span> · terminal{' '}
-            <span className="font-mono">{s.terminal_id}</span> · profile{' '}
-            <span className="font-mono">{s.profile_name}</span> · skills:{' '}
+            会话 <span className="font-mono">{s.session_name}</span> · 终端{' '}
+            <span className="font-mono">{s.terminal_id}</span> · 档案{' '}
+            <span className="font-mono">{s.profile_name}</span> · 技能：{' '}
             <span className="font-mono">{s.skill_names.join(', ')}</span>
           </li>
         ))}
       </ul>
       <p className="text-gray-400">
-        Removing it now can leave an agent that is mid-task holding a stale reference to a skill
-        that no longer resolves.
+        现在移除，正在干活的智能体可能还持有一个已经失效的技能引用。
       </p>
     </div>
   )
@@ -103,7 +101,7 @@ export function PluginsPanel() {
       setPlugins(data.plugins)
       setWarning(data.untrusted_content_warning)
     } catch (e) {
-      showSnackbar({ type: 'error', message: (e as ApiError).detail || 'Failed to load agent plugins' })
+      showSnackbar({ type: 'error', message: (e as ApiError).detail || '加载智能体插件失败' })
     } finally {
       setLoading(false)
     }
@@ -134,7 +132,7 @@ export function PluginsPanel() {
     try {
       setPreview(await api.validatePlugin(body()))
     } catch (e) {
-      showSnackbar({ type: 'error', message: (e as ApiError).detail || 'Validation failed' })
+      showSnackbar({ type: 'error', message: (e as ApiError).detail || '校验未通过' })
     } finally {
       setBusy(false)
     }
@@ -145,7 +143,7 @@ export function PluginsPanel() {
     setBusy(true)
     try {
       const outcome = await api.installPlugin(body())
-      showSnackbar({ type: 'success', message: `Installed '${outcome.record?.name ?? source}'` })
+      showSnackbar({ type: 'success', message: `已安装 '${outcome.record?.name ?? source}'` })
       setSource('')
       setRef('')
       setSubdir('')
@@ -155,7 +153,7 @@ export function PluginsPanel() {
       const err = e as ApiError
       // A 422 carries the full validation report, so surface the first fatal
       // finding rather than a bare status.
-      const detail = typeof err.detail === 'string' ? err.detail : 'Plugin is not loadable'
+      const detail = typeof err.detail === 'string' ? err.detail : '插件无法加载'
       showSnackbar({ type: 'error', message: detail })
       if (err.status === 422) await handleValidate()
     } finally {
@@ -169,12 +167,12 @@ export function PluginsPanel() {
     setBusy(true)
     try {
       await api.uninstallPlugin(name, purgeData)
-      showSnackbar({ type: 'success', message: `Removed '${name}'` })
+      showSnackbar({ type: 'success', message: `已移除 '${name}'` })
       setPending(null)
       setPurgeData(false)
       await load()
     } catch (e) {
-      showSnackbar({ type: 'error', message: (e as ApiError).detail || `Failed to remove '${name}'` })
+      showSnackbar({ type: 'error', message: (e as ApiError).detail || `移除失败：'${name}'` })
     } finally {
       setBusy(false)
     }
@@ -184,14 +182,14 @@ export function PluginsPanel() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-          <Puzzle size={18} /> Agent Plugins
+          <Puzzle size={18} /> 智能体插件
         </h2>
         <button
           onClick={load}
           className="text-sm text-gray-400 hover:text-white flex items-center gap-1.5"
-          title="Reload"
+          title="重新加载"
         >
-          <RefreshCw size={14} /> Refresh
+          <RefreshCw size={14} /> 刷新
         </button>
       </div>
 
@@ -207,27 +205,27 @@ export function PluginsPanel() {
 
       {/* Install from a path or a GitHub URL */}
       <div className="rounded-lg border border-gray-800 bg-gray-900/50 p-4 space-y-3">
-        <h3 className="text-sm font-medium text-gray-200">Install a plugin</h3>
+        <h3 className="text-sm font-medium text-gray-200">安装插件</h3>
         <input
           value={source}
           onChange={e => setSource(e.target.value)}
-          placeholder="https://github.com/owner/repo  or  /path/to/plugin"
-          aria-label="Plugin source"
+          placeholder="https://github.com/owner/repo  或  /path/to/plugin"
+          aria-label="插件来源"
           className="w-full bg-gray-950 border border-gray-800 rounded-sm px-3 py-2 text-sm text-gray-200"
         />
         <div className="flex gap-3">
           <input
             value={ref}
             onChange={e => setRef(e.target.value)}
-            placeholder="branch or tag (git only)"
-            aria-label="Git ref"
+            placeholder="分支或标签（仅 git）"
+            aria-label="Git 引用"
             className="flex-1 bg-gray-950 border border-gray-800 rounded-sm px-3 py-2 text-sm text-gray-200"
           />
           <input
             value={subdir}
             onChange={e => setSubdir(e.target.value)}
-            placeholder="subdirectory (optional)"
-            aria-label="Subdirectory"
+            placeholder="子目录（可选）"
+            aria-label="子目录"
             className="flex-1 bg-gray-950 border border-gray-800 rounded-sm px-3 py-2 text-sm text-gray-200"
           />
         </div>
@@ -237,14 +235,14 @@ export function PluginsPanel() {
             disabled={busy || !source.trim()}
             className="px-3 py-2 rounded-sm text-sm bg-gray-800 text-gray-200 hover:bg-gray-700 disabled:opacity-50"
           >
-            Validate
+            校验
           </button>
           <button
             onClick={handleInstall}
             disabled={busy || !source.trim()}
             className="px-3 py-2 rounded-sm text-sm bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50 flex items-center gap-1.5"
           >
-            <Plus size={14} /> Install
+            <Plus size={14} /> 安装
           </button>
         </div>
 
@@ -253,16 +251,16 @@ export function PluginsPanel() {
             <p className="text-sm">
               <span className="text-gray-400">{preview.name ?? preview.root}: </span>
               <span className={preview.loadable ? 'text-emerald-400' : 'text-red-400'}>
-                {preview.loadable ? 'loadable' : 'NOT loadable'}
+                {preview.loadable ? '可加载' : '无法加载'}
               </span>
             </p>
             {preview.skills.length > 0 && (
               <p className="text-xs text-gray-400">
-                skills: {preview.skills.map(s => s.name).join(', ')}
+                技能：{preview.skills.map(s => s.name).join('、')}
               </p>
             )}
             {preview.mcp_present && (
-              <p className="text-xs text-gray-400">mcp.json: present</p>
+              <p className="text-xs text-gray-400">mcp.json：存在</p>
             )}
             {preview.findings.length > 0 && (
               <ul>
@@ -277,9 +275,9 @@ export function PluginsPanel() {
 
       {/* Installed set */}
       {loading ? (
-        <p className="text-gray-500 text-sm">Loading…</p>
+        <p className="text-gray-500 text-sm">加载中…</p>
       ) : plugins.length === 0 ? (
-        <p className="text-gray-500 text-sm">No agent plugins installed</p>
+        <p className="text-gray-500 text-sm">还没有安装任何智能体插件</p>
       ) : (
         <ul className="space-y-2">
           {plugins.map(plugin => {
@@ -306,8 +304,8 @@ export function PluginsPanel() {
                       )}
                       <span className="block text-xs text-gray-400">
                         {plugin.projected_skill_names.length > 0
-                          ? `skills: ${plugin.projected_skill_names.join(', ')}`
-                          : 'contributes no skills'}
+                          ? `技能：${plugin.projected_skill_names.join('、')}`
+                          : '未提供技能'}
                       </span>
                     </span>
                   </button>
@@ -317,8 +315,8 @@ export function PluginsPanel() {
                       setPurgeData(false)
                     }}
                     className="text-red-400 hover:text-red-300 shrink-0"
-                    title={`Remove ${plugin.name}`}
-                    aria-label={`Remove ${plugin.name}`}
+                    title={`删除 ${plugin.name}`}
+                    aria-label={`删除 ${plugin.name}`}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -332,7 +330,7 @@ export function PluginsPanel() {
                     </p>
                     {unprojected.length > 0 && (
                       <p className="text-xs text-amber-400">
-                        not projected: {unprojected.join(', ')}
+                        未投影：{unprojected.join(', ')}
                       </p>
                     )}
                     {plugin.findings.length > 0 && (
@@ -355,17 +353,17 @@ export function PluginsPanel() {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Remove ${pending.name}`}
+          aria-label={`删除 ${pending.name}`}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
         >
           <div className="w-full max-w-lg rounded-lg border border-gray-800 bg-gray-900 p-5 space-y-4">
-            <h3 className="text-white font-semibold">Remove &lsquo;{pending.name}&rsquo;?</h3>
+            <h3 className="text-white font-semibold">移除「{pending.name}」？</h3>
 
             {pending.affected_sessions.length > 0 ? (
               <AffectedSessions sessions={pending.affected_sessions} />
             ) : (
               <p className="text-sm text-gray-400">
-                No live session references a skill this plugin provides.
+                没有活跃会话引用此插件提供的技能。
               </p>
             )}
 
@@ -375,7 +373,7 @@ export function PluginsPanel() {
                 checked={purgeData}
                 onChange={e => setPurgeData(e.target.checked)}
               />
-              Also delete its persistent data directory
+              同时删除它的持久化数据目录
             </label>
 
             <div className="flex justify-end gap-2">
@@ -383,14 +381,14 @@ export function PluginsPanel() {
                 onClick={() => setPending(null)}
                 className="px-3 py-2 rounded-sm text-sm bg-gray-800 text-gray-200 hover:bg-gray-700"
               >
-                Cancel
+                取消
               </button>
               <button
                 onClick={confirmRemove}
                 disabled={busy}
                 className="px-3 py-2 rounded-sm text-sm bg-red-600 text-white hover:bg-red-500 disabled:opacity-50"
               >
-                Remove
+                移除
               </button>
             </div>
           </div>

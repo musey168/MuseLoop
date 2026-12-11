@@ -1150,7 +1150,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ template, config }),
       // Authoring calls run the full validator server-side; the 10s
-      // default turns a slow round-trip into a phantom 'Validation failed'.
+      // default turns a slow round-trip into a phantom '校验未通过'.
       timeoutMs: 30000
     }),
   validateProfile: (content: string) =>
@@ -1159,7 +1159,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content }),
       // Authoring calls run the full validator server-side; the 10s
-      // default turns a slow round-trip into a phantom 'Validation failed'.
+      // default turns a slow round-trip into a phantom '校验未通过'.
       timeoutMs: 30000
     }),
   createProfile: (name: string, content: string) =>
@@ -1168,7 +1168,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, content }),
       // Authoring calls run the full validator server-side; the 10s
-      // default turns a slow round-trip into a phantom 'Validation failed'.
+      // default turns a slow round-trip into a phantom '校验未通过'.
       timeoutMs: 30000
     }),
   // The authoring read: returns the document exactly as stored, with env-var
@@ -1183,7 +1183,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content }),
       // Authoring calls run the full validator server-side; the 10s
-      // default turns a slow round-trip into a phantom 'Validation failed'.
+      // default turns a slow round-trip into a phantom '校验未通过'.
       timeoutMs: 30000
     }),
   deleteProfile: (name: string) =>
@@ -1209,7 +1209,7 @@ export const api = {
       const detail = await fetchJSON<SessionDetail>(`/sessions/${name}`)
       if (revision === sessionDescriptionRevision) return detail
     }
-    throw new Error('Session descriptions kept changing; retry on the next poll')
+    throw new Error('会话说明持续变化，请在下一次轮询时重试')
   },
   // Synchronous create: no `initial_message`, so the server holds the response
   // until provider.initialize() returns. Budget from createBudgetMs(), never a
@@ -1224,7 +1224,7 @@ export const api = {
   deleteSession: async (name: string) => {
     const result = await fetchJSON<{ success: boolean; deleted: string[]; errors: any[] }>(`/sessions/${name}`, { method: 'DELETE' })
     if (!result?.success || (result.errors && result.errors.length > 0)) {
-      const err: ApiError = new Error(result?.errors?.[0]?.error || 'Session cleanup is pending; retry delete')
+      const err: ApiError = new Error(result?.errors?.[0]?.error || '会话清理进行中，请稍后重试删除')
       err.status = 409
       err.detail = err.message
       throw err
@@ -1262,7 +1262,7 @@ export const api = {
   deleteTerminal: async (id: string) => {
     const result = await fetchJSON<{ success: boolean }>(`/terminals/${id}`, { method: 'DELETE' })
     if (!result?.success) {
-      const err: ApiError = new Error('Terminal cleanup is pending; retry delete')
+      const err: ApiError = new Error('终端清理进行中，请稍后重试删除')
       err.status = 409
       err.detail = err.message
       throw err
@@ -1587,7 +1587,7 @@ export const api = {
       timeoutMs: 30000,
     }),
 
-  // Delete a workflow's file and its index row (needs museloop:admin).
+  // Delete a workflow's file and its index row (needs the museloop:admin scope).
   deleteWorkflow: (name: string) =>
     fetchJSON<{ success: boolean; name: string }>(`/workflows/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 

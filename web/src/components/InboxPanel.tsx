@@ -12,10 +12,10 @@ interface InboxPanelProps {
 type StatusFilter = 'all' | 'pending' | 'delivered' | 'failed'
 
 const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'pending', label: 'Pending' },
-  { key: 'delivered', label: 'Delivered' },
-  { key: 'failed', label: 'Failed' },
+  { key: 'all', label: '全部' },
+  { key: 'pending', label: '待处理' },
+  { key: 'delivered', label: '已送达' },
+  { key: 'failed', label: '失败' },
 ]
 
 function formatRelativeTime(dateStr: string | null): string {
@@ -23,21 +23,21 @@ function formatRelativeTime(dateStr: string | null): string {
   const now = Date.now()
   const then = parseServerTime(dateStr).getTime()
   const diffSec = Math.floor((now - then) / 1000)
-  if (diffSec < 0) return 'just now'
-  if (diffSec < 60) return `${diffSec}s ago`
+  if (diffSec < 0) return '刚刚'
+  if (diffSec < 60) return `${diffSec} 秒前`
   const diffMin = Math.floor(diffSec / 60)
-  if (diffMin < 60) return `${diffMin}m ago`
+  if (diffMin < 60) return `${diffMin} 分钟前`
   const diffHr = Math.floor(diffMin / 60)
-  if (diffHr < 24) return `${diffHr}h ago`
+  if (diffHr < 24) return `${diffHr} 小时前`
   const diffDay = Math.floor(diffHr / 24)
-  return `${diffDay}d ago`
+  return `${diffDay} 天前`
 }
 
 function MessageStatusBadge({ status }: { status: InboxMessage['status'] }) {
   const config = {
-    delivered: { bg: 'bg-emerald-400/10', text: 'text-emerald-400', label: 'Delivered' },
-    pending: { bg: 'bg-amber-400/10', text: 'text-amber-400', label: 'Pending' },
-    failed: { bg: 'bg-red-400/10', text: 'text-red-400', label: 'Failed' },
+    delivered: { bg: 'bg-emerald-400/10', text: 'text-emerald-400', label: '已送达' },
+    pending: { bg: 'bg-amber-400/10', text: 'text-amber-400', label: '待处理' },
+    failed: { bg: 'bg-red-400/10', text: 'text-red-400', label: '失败' },
   }
   const c = config[status] || config.pending
   return (
@@ -129,14 +129,14 @@ export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
               <Mail size={16} className="text-emerald-400" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-white">Agent Inbox</h3>
-              <p className="text-[11px] text-gray-500">Messages between agents in this session <span className="font-mono">({terminalId})</span></p>
+              <h3 className="text-sm font-semibold text-white">智能体收件箱</h3>
+              <p className="text-[11px] text-gray-500">本会话中智能体之间的消息 <span className="font-mono">({terminalId})</span></p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="p-1.5 text-gray-500 hover:text-white transition-colors rounded-lg hover:bg-gray-800"
-            title="Close"
+            title="关闭"
           >
             <X size={16} />
           </button>
@@ -170,8 +170,8 @@ export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
           ) : messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-gray-500">
               <Mail size={32} className="mb-3 opacity-40" />
-              <p className="text-sm">No messages yet</p>
-              <p className="text-xs text-gray-600 mt-1">Messages appear here when agents communicate via handoff, assign, or send_message. You can also send a message manually below.</p>
+              <p className="text-sm">暂无消息</p>
+              <p className="text-xs text-gray-600 mt-1">智能体通过 handoff、assign 或 send_message 通信时，消息会出现在这里。你也可以在下方手动发送消息。</p>
             </div>
           ) : (
             messages.map(msg => {
@@ -215,7 +215,7 @@ export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
               value={sendText}
               onChange={e => setSendText(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Type a message..."
+              placeholder="输入消息…"
               className="flex-1 bg-gray-800 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-2.5 focus:border-emerald-500 focus:outline-hidden placeholder-gray-600"
             />
             <button
@@ -228,7 +228,7 @@ export function InboxPanel({ terminalId, onClose }: InboxPanelProps) {
               ) : (
                 <Send size={14} />
               )}
-              Send
+              发送
             </button>
           </div>
         </div>

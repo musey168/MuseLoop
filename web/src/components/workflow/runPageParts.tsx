@@ -137,7 +137,7 @@ export function SlideOver({ title, onClose, children, testId }: SlideOverProps) 
             ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label={`Close ${title}`}
+            aria-label={`关闭${title}`}
             className="ml-auto rounded-md p-1.5 text-gray-400 hover:bg-gray-800 hover:text-white"
           >
             <X size={16} aria-hidden="true" />

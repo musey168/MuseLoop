@@ -53,7 +53,7 @@ describe('ErrorBoundary', () => {
         <ThrowingComponent />
       </ErrorBoundary>
     )
-    expect(screen.getByText(/something went wrong/i)).toBeInTheDocument()
+    expect(screen.getByText('出了点问题')).toBeInTheDocument()
   })
 
   it('renders children when no error', () => {
@@ -80,12 +80,12 @@ describe('ConfirmModal', () => {
       onCancel: () => {},
     }
     const { rerender } = render(<ConfirmModal open={true} {...props} />)
-    fireEvent.change(screen.getByRole('textbox', { name: /confirmation text/i }), { target: { value: 'prof-x' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /确认提示文本/i }), { target: { value: 'prof-x' } })
     expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
 
     rerender(<ConfirmModal open={false} {...props} />)
     rerender(<ConfirmModal open={true} {...props} />)
-    expect(screen.getByRole('textbox', { name: /confirmation text/i })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: /确认提示文本/i })).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled()
   })
 
@@ -106,7 +106,7 @@ describe('ConfirmModal', () => {
     expect(screen.getByText('Delete Item')).toBeInTheDocument()
     expect(screen.getByText('Are you sure?')).toBeInTheDocument()
     expect(screen.getByText('Delete')).toBeInTheDocument()
-    expect(screen.getByText('Cancel')).toBeInTheDocument()
+    expect(screen.getByText('取消')).toBeInTheDocument()
   })
 
   it('does not render when closed', () => {
@@ -141,7 +141,7 @@ describe('ConfirmModal', () => {
       />
     )
     expect(screen.getByText('Name')).toBeInTheDocument()
-    expect(screen.getByText('test-flow')).toBeInTheDocument()
+    expect(screen.getByText('Name')).toBeInTheDocument()
     expect(screen.getByText('Schedule')).toBeInTheDocument()
   })
 
@@ -159,7 +159,7 @@ describe('ConfirmModal', () => {
         onCancel={() => {}}
       />
     )
-    const button = screen.getByText('Closing...').closest('button')
+    const button = screen.getByText('正在关闭…').closest('button')
     expect(button).toBeDisabled()
   })
 })

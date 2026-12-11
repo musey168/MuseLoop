@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PYTHON_HIGHLIGHT_SIZE_CAP, tokenizePython } from '../components/workflow/pythonHighlight'
 
@@ -79,12 +77,12 @@ describe('tokenizePython', () => {
   })
 
   it('preserves every source character in representative workflow scripts', () => {
-    for (const path of [
-      '../examples/workflow/workflow.py',
-      '../examples/workflows/pr-health/pr_health.py',
-      '../examples/workflows/pr-health/pr_health_biweekly_guard.py',
+    // The upstream examples/ tree is not part of this repo, so the same
+    // constructs they exercised are inlined here.
+    for (const source of [
+      '"""订单巡检。\n\n多行说明。\n"""\nfrom __future__ import annotations\n\nimport asyncio\n\n\n@retry(times=3)\nasync def check_orders(rows: list[str], limit: int = 0x1F) -> int:\n    """统计订单。"""\n    total = 0\n    for row in rows[:limit] or rows:\n        total += int(row.get("qty", 0)) if row else 0\n    return total\n',
+      'import re\n\nPATTERN = re.compile(r"^\\d{4}-\\d{2}-\\d{2}$")\n\n\ndef healthy(name):\n    """判断是否健康。"""\n    if not name:\n        return False\n    return bool(PATTERN.match(name))\n',
     ]) {
-      const source = readFileSync(join(process.cwd(), path), 'utf-8')
       expect(joined(source)).toBe(source)
     }
   })

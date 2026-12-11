@@ -81,23 +81,23 @@ describe('Profiles tab navigation (stage 1)', () => {
   it('renders the Profiles tab between Home and Agents', async () => {
     render(<App />)
     const tabs = screen.getAllByRole('tab').map(t => t.textContent)
-    const home = tabs.findIndex(t => t?.includes('Home'))
-    const profiles = tabs.findIndex(t => t?.includes('Profiles'))
-    const agents = tabs.findIndex(t => t?.includes('Agents'))
+    const home = tabs.findIndex(t => t?.includes('首页'))
+    const profiles = tabs.findIndex(t => t?.includes('配置档案'))
+    const agents = tabs.findIndex(t => t?.includes('智能体'))
     expect(profiles).toBe(home + 1)
     expect(agents).toBe(profiles + 1)
   })
 
   it('opens the Profiles panel when the tab is clicked', async () => {
     render(<App />)
-    fireEvent.click(screen.getByRole('tab', { name: /profiles/i }))
-    expect(await screen.findByRole('searchbox', { name: /search profiles/i })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /配置档案/i }))
+    expect(await screen.findByRole('searchbox', { name: /搜索配置档案/i })).toBeInTheDocument()
   })
 
   it('navigates to the Profiles tab from the Home stat card', async () => {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: /open profiles tab/i }))
-    expect(await screen.findByRole('searchbox', { name: /search profiles/i })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /打开配置档案标签页/i }))
+    expect(await screen.findByRole('searchbox', { name: /搜索配置档案/i })).toBeInTheDocument()
   })
 
   it('Alt+2 selects Profiles and Alt+3 selects Agents (the renumbered shortcuts)', async () => {
@@ -105,10 +105,10 @@ describe('Profiles tab navigation (stage 1)', () => {
     // pins the new mapping beyond DOM order.
     render(<App />)
     fireEvent.keyDown(window, { key: '2', altKey: true })
-    expect(screen.getByRole('tab', { name: /profiles/i })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /配置档案/i })).toHaveAttribute('aria-selected', 'true')
     fireEvent.keyDown(window, { key: '3', altKey: true })
-    expect(screen.getByRole('tab', { name: /agents/i })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: /profiles/i })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tab', { name: /智能体/i })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /配置档案/i })).toHaveAttribute('aria-selected', 'false')
   })
 })
 
@@ -117,7 +117,7 @@ describe('ProfilesPanel — list and detail (stage 2)', () => {
 
   it('lists the catalog in server order with source badges', async () => {
     render(<ProfilesPanel />)
-    const list = await screen.findByRole('listbox', { name: /profile list/i })
+    const list = await screen.findByRole('listbox', { name: /配置档案列表/i })
     const options = within(list).getAllByRole('option')
     expect(options.map(o => o.textContent)).toEqual([
       expect.stringContaining('developer'),
@@ -139,7 +139,7 @@ describe('ProfilesPanel — list and detail (stage 2)', () => {
     expect(within(detail).getByText('claude-sonnet-4')).toBeInTheDocument()
     expect(within(detail).getByText('reports')).toBeInTheDocument()
     expect(within(detail).getByText('analyze sqs metrics')).toBeInTheDocument()
-    expect(within(detail).getByText(/also defined in: custom/i)).toBeInTheDocument()
+    expect(within(detail).getByText(/也定义于：custom/)).toBeInTheDocument()
   })
 
   it('shows the duplicated_in warning when the profile is reached through SEARCH', async () => {
@@ -155,11 +155,11 @@ describe('ProfilesPanel — list and detail (stage 2)', () => {
     try {
       render(<ProfilesPanel />)
       await act(async () => {})
-      fireEvent.change(screen.getByRole('searchbox', { name: /search profiles/i }), { target: { value: 'analyst' } })
+      fireEvent.change(screen.getByRole('searchbox', { name: /搜索配置档案/i }), { target: { value: 'analyst' } })
       await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS + 10))
       fireEvent.click(screen.getByRole('option', { name: /analyst/i }))
       await act(async () => {})
-      expect(within(screen.getByTestId('profile-detail')).getByText(/also defined in: custom/i)).toBeInTheDocument()
+      expect(within(screen.getByTestId('profile-detail')).getByText(/也定义于：custom/)).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
@@ -206,7 +206,7 @@ describe('ProfilesPanel — search debounce and ordering (stage 2)', () => {
     const mock = routedFetch()
     vi.stubGlobal('fetch', mock)
     render(<ProfilesPanel />)
-    const box = screen.getByRole('searchbox', { name: /search profiles/i })
+    const box = screen.getByRole('searchbox', { name: /搜索配置档案/i })
 
     // Burst of keystrokes inside the debounce window
     fireEvent.change(box, { target: { value: 'r' } })
@@ -226,10 +226,10 @@ describe('ProfilesPanel — search debounce and ordering (stage 2)', () => {
     const mock = routedFetch()
     vi.stubGlobal('fetch', mock)
     render(<ProfilesPanel />)
-    fireEvent.change(screen.getByRole('searchbox', { name: /search profiles/i }), { target: { value: 'data' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: /搜索配置档案/i }), { target: { value: 'data' } })
     await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS + 10))
 
-    const list = screen.getByRole('listbox', { name: /profile list/i })
+    const list = screen.getByRole('listbox', { name: /配置档案列表/i })
     const options = within(list).getAllByRole('option')
     // Ranked order m->a->z: distinct from alphabetical (a->m->z) AND catalog
     // (z->a->m), so neither re-sorting nor catalog fallthrough can pass.
@@ -244,7 +244,7 @@ describe('ProfilesPanel — search debounce and ordering (stage 2)', () => {
     const mock = routedFetch()
     vi.stubGlobal('fetch', mock)
     render(<ProfilesPanel />)
-    const box = screen.getByRole('searchbox', { name: /search profiles/i })
+    const box = screen.getByRole('searchbox', { name: /搜索配置档案/i })
     fireEvent.change(box, { target: { value: 'data' } })
     await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS + 10))
     expect(searchCalls(mock)).toHaveLength(1)
@@ -252,7 +252,7 @@ describe('ProfilesPanel — search debounce and ordering (stage 2)', () => {
     fireEvent.change(box, { target: { value: '' } })
     await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS + 10))
     expect(searchCalls(mock)).toHaveLength(1) // no extra call for the empty query
-    const list = screen.getByRole('listbox', { name: /profile list/i })
+    const list = screen.getByRole('listbox', { name: /配置档案列表/i })
     expect(within(list).getAllByRole('option')).toHaveLength(CATALOG.length)
   })
 
@@ -260,16 +260,16 @@ describe('ProfilesPanel — search debounce and ordering (stage 2)', () => {
     const mock = routedFetch({ '/agents/profiles/search': () => okJson([]) })
     vi.stubGlobal('fetch', mock)
     render(<ProfilesPanel />)
-    fireEvent.change(screen.getByRole('searchbox', { name: /search profiles/i }), { target: { value: 'zzz' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: /搜索配置档案/i }), { target: { value: 'zzz' } })
     await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS + 10))
-    expect(screen.getByText(/no profiles match this search/i)).toBeInTheDocument()
+    expect(screen.getByText(/没有匹配该搜索的配置档案。/)).toBeInTheDocument()
   })
 
   it('surfaces a search API error', async () => {
     const mock = routedFetch({ '/agents/profiles/search': () => errJson(500, 'search backend down') })
     vi.stubGlobal('fetch', mock)
     render(<ProfilesPanel />)
-    fireEvent.change(screen.getByRole('searchbox', { name: /search profiles/i }), { target: { value: 'x' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: /搜索配置档案/i }), { target: { value: 'x' } })
     await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS + 10))
     expect(screen.getByRole('alert')).toHaveTextContent('search backend down')
   })
@@ -290,9 +290,9 @@ describe('ProfilesPanel — stale in-flight responses are discarded (#692 review
     const mock = routedFetch({ '/agents/profiles/search': () => gate })
     vi.stubGlobal('fetch', mock)
     render(<ProfilesPanel />)
-    const box = screen.getByRole('searchbox', { name: /search profiles/i })
+    const box = screen.getByRole('searchbox', { name: /搜索配置档案/i })
     await act(async () => {}) // catalog fetch settles
-    const list = screen.getByRole('listbox', { name: /profile list/i })
+    const list = screen.getByRole('listbox', { name: /配置档案列表/i })
 
     // Type, let the debounce fire -> request in flight, response gated
     fireEvent.change(box, { target: { value: 'mid' } })
@@ -342,17 +342,17 @@ describe('round-4 review: mutation vs search/catalog ordering (#692)', () => {
       render(<ProfilesPanel />)
       await act(async () => {})
       // Activate a search whose results will NOT contain the new profile
-      const box = screen.getByRole('searchbox', { name: /search profiles/i })
+      const box = screen.getByRole('searchbox', { name: /搜索配置档案/i })
       fireEvent.change(box, { target: { value: 'old' } })
       await act(() => vi.advanceTimersByTimeAsync(400))
       expect(screen.getByRole('option', { name: /old-agent/ })).toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: /new profile/i }))
+      fireEvent.click(screen.getByRole('button', { name: /新建档案/i }))
       await act(async () => {}) // modal open-effect fetches settle
-      fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+      fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
       await act(async () => {})
-      fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'fresh-agent' } })
-      fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+      fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'fresh-agent' } })
+      fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
       await act(async () => {})
 
       // Search cleared, new row visible AND selected
@@ -392,12 +392,12 @@ describe('round-4 review: mutation vs search/catalog ordering (#692)', () => {
     render(<ProfilesPanel />)
     await act(async () => {}) // mount load in flight, gated
 
-    fireEvent.click(screen.getByRole('button', { name: /new profile/i }))
+    fireEvent.click(screen.getByRole('button', { name: /新建档案/i }))
     await act(async () => {}) // modal open-effect fetches settle
-    fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+    fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
     await act(async () => {})
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'fresh-agent' } })
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'fresh-agent' } })
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
     expect(screen.getByRole('option', { name: /fresh-agent/ })).toBeInTheDocument()
 
@@ -429,7 +429,7 @@ describe('round-5 review: settled-state and navigation ownership (#692)', () => 
     try {
       render(<ProfilesPanel />)
       await act(async () => {})
-      const box = screen.getByRole('searchbox', { name: /search profiles/i })
+      const box = screen.getByRole('searchbox', { name: /搜索配置档案/i })
       fireEvent.change(box, { target: { value: 'alpha' } })
       await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS + 10)) // A in flight, gated
 
@@ -480,16 +480,16 @@ describe('round-5 review: settled-state and navigation ownership (#692)', () => 
       render(<ProfilesPanel />)
       await act(async () => {})
 
-      fireEvent.click(screen.getByRole('button', { name: /new profile/i }))
+      fireEvent.click(screen.getByRole('button', { name: /新建档案/i }))
       await act(async () => {})
-      fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+      fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
       await act(async () => {})
-      fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'fresh-agent' } })
-      fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+      fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'fresh-agent' } })
+      fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
       await act(async () => {}) // POST settles; post-create refresh now in flight, gated
 
       // User navigates while the refresh is pending
-      const box = screen.getByRole('searchbox', { name: /search profiles/i })
+      const box = screen.getByRole('searchbox', { name: /搜索配置档案/i })
       fireEvent.change(box, { target: { value: 'reviewer' } })
       await act(async () => {})
 
@@ -543,16 +543,16 @@ describe('round-6 review: post-edit detail reload vs navigation ownership (#692)
       expect(within(screen.getByTestId('profile-detail')).getByText('pre-edit-model')).toBeInTheDocument()
 
       // In-place edit through the real editor modal
-      fireEvent.click(within(screen.getByTestId('profile-detail')).getByRole('button', { name: /edit/i }))
+      fireEvent.click(within(screen.getByTestId('profile-detail')).getByRole('button', { name: /编辑/ }))
       await act(async () => {})
-      const editor = screen.getByRole('textbox', { name: /profile source/i })
+      const editor = screen.getByRole('textbox', { name: /配置档案来源/i })
       fireEvent.change(editor, { target: { value: SOURCE.replace('Body.', 'New body.') } })
-      fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+      fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
       await act(async () => {}) // PUT settles; post-save refresh now in flight, gated
 
       // User navigates while the refresh is pending: this must NOT suppress
       // the detail reload for the edited (still-selected) profile
-      fireEvent.change(screen.getByRole('searchbox', { name: /search profiles/i }), { target: { value: 'developer' } })
+      fireEvent.change(screen.getByRole('searchbox', { name: /搜索配置档案/i }), { target: { value: 'developer' } })
       await act(async () => {})
 
       await act(async () => { releaseRefresh() })
@@ -593,10 +593,10 @@ describe('round-6 review: post-edit detail reload vs navigation ownership (#692)
     await act(async () => {})
     expect(within(screen.getByTestId('profile-detail')).getByText('pre-edit-model')).toBeInTheDocument()
 
-    fireEvent.click(within(screen.getByTestId('profile-detail')).getByRole('button', { name: /edit/i }))
+    fireEvent.click(within(screen.getByTestId('profile-detail')).getByRole('button', { name: /编辑/ }))
     await act(async () => {})
-    fireEvent.change(screen.getByRole('textbox', { name: /profile source/i }), { target: { value: SOURCE.replace('Body.', 'New body.') } })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: /配置档案来源/i }), { target: { value: SOURCE.replace('Body.', 'New body.') } })
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {}) // PUT ok; refresh fails; continuation returns early
     await act(async () => {})
     expect(within(screen.getByTestId('profile-detail')).getByText('post-edit-model')).toBeInTheDocument()
@@ -622,13 +622,13 @@ describe('round-7 review: navigation lock while a save owns the interaction (#69
 
   async function openScratchCreate() {
     render(<App />)
-    fireEvent.click(screen.getByRole('tab', { name: /profiles/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /配置档案/i }))
     await act(async () => {})
-    fireEvent.click(screen.getByRole('button', { name: /new profile/i }))
+    fireEvent.click(screen.getByRole('button', { name: /新建档案/i }))
     await act(async () => {})
-    fireEvent.click(screen.getByRole('tab', { name: 'From scratch' }))
+    fireEvent.click(screen.getByRole('tab', { name: '从空白' }))
     await act(async () => {})
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'fresh-agent' } })
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'fresh-agent' } })
   }
 
   it('Alt+digit and tab clicks are refused while deferred validation is in flight', async () => {
@@ -640,14 +640,14 @@ describe('round-7 review: navigation lock while a save owns the interaction (#69
       '/agents/profiles/validate': () => new Promise(() => {}), // never settles
     }))
     await openScratchCreate()
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {}) // validation in flight; lock held
 
     fireEvent.keyDown(window, { key: '3', altKey: true })
-    fireEvent.click(screen.getByRole('tab', { name: /agents/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /智能体/i }))
     await act(async () => {})
-    expect(screen.getByRole('tab', { name: /profiles/i })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('textbox', { name: 'Profile name' })).toHaveValue('fresh-agent')
+    expect(screen.getByRole('tab', { name: /配置档案/i })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('textbox', { name: '配置档案名称' })).toHaveValue('fresh-agent')
   })
 
   it('a write rejection lands in a still-mounted modal: draft and error survive Alt navigation, and the lock releases after', async () => {
@@ -664,24 +664,24 @@ describe('round-7 review: navigation lock while a save owns the interaction (#69
       },
     }))
     await openScratchCreate()
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {}) // POST in flight; lock held
 
     fireEvent.keyDown(window, { key: '3', altKey: true }) // must be refused
     await act(async () => {})
-    expect(screen.getByRole('tab', { name: /profiles/i })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /配置档案/i })).toHaveAttribute('aria-selected', 'true')
 
     // The rejection lands in the STILL-MOUNTED modal
     await act(async () => { rejectPost() })
     // Scoped by text rather than role: the app shell renders its own
     // role="alert" (connection banner), so the bare role query is ambiguous.
     expect(screen.getByText(/write exploded/)).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Profile name' })).toHaveValue('fresh-agent')
+    expect(screen.getByRole('textbox', { name: '配置档案名称' })).toHaveValue('fresh-agent')
 
     // The failed save released the lock: navigation works again
     fireEvent.keyDown(window, { key: '3', altKey: true })
     await act(async () => {})
-    expect(screen.getByRole('tab', { name: /agents/i })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /智能体/i })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('the lock cannot leak when a successful save unmounts the editor modal', async () => {
@@ -699,20 +699,20 @@ describe('round-7 review: navigation lock while a save owns the interaction (#69
           : okJson({ name: 'developer', description: 'Writes code', provider: '', model: '', tags: [], capabilities: [] }),
     }))
     render(<App />)
-    fireEvent.click(screen.getByRole('tab', { name: /profiles/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /配置档案/i }))
     await act(async () => {})
     fireEvent.click(screen.getByRole('option', { name: /developer/ }))
     await act(async () => {})
-    fireEvent.click(within(screen.getByTestId('profile-detail')).getByRole('button', { name: /edit/i }))
+    fireEvent.click(within(screen.getByTestId('profile-detail')).getByRole('button', { name: /编辑/ }))
     await act(async () => {})
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
     await act(async () => {}) // save succeeded; editor unmounted
 
     // Navigation must work: the unmount path released the lock
     fireEvent.keyDown(window, { key: '3', altKey: true })
     await act(async () => {})
-    expect(screen.getByRole('tab', { name: /agents/i })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /智能体/i })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('the refusal is visible, not silent: other tabs are aria-disabled while the lock is held', async () => {
@@ -723,12 +723,12 @@ describe('round-7 review: navigation lock while a save owns the interaction (#69
       '/agents/profiles/validate': () => new Promise(() => {}),
     }))
     await openScratchCreate()
-    expect(screen.getByRole('tab', { name: /agents/i })).toHaveAttribute('aria-disabled', 'false')
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    expect(screen.getByRole('tab', { name: /智能体/i })).toHaveAttribute('aria-disabled', 'false')
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
-    expect(screen.getByRole('tab', { name: /agents/i })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('tab', { name: /智能体/i })).toHaveAttribute('aria-disabled', 'true')
     // The ACTIVE tab is not marked disabled -- it is not being refused
-    expect(screen.getByRole('tab', { name: /profiles/i })).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('tab', { name: /配置档案/i })).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('browser unload is guarded while a save is in flight, and released after', async () => {
@@ -748,7 +748,7 @@ describe('round-7 review: navigation lock while a save owns the interaction (#69
       },
     }))
     await openScratchCreate()
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {}) // save in flight
 
     const during = new Event('beforeunload', { cancelable: true })
@@ -791,10 +791,10 @@ describe('round-7 review: P3 follow-ups fixed in the same pass (#692)', () => {
     fireEvent.click(screen.getByRole('option', { name: /developer/ }))
     await act(async () => {})
 
-    fireEvent.click(within(screen.getByTestId('profile-detail')).getByRole('button', { name: /edit/i }))
+    fireEvent.click(within(screen.getByTestId('profile-detail')).getByRole('button', { name: /编辑/ }))
     await act(async () => {})
-    fireEvent.change(screen.getByRole('textbox', { name: /profile source/i }), { target: { value: SOURCE.replace('Body.', 'New body.') } })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: /配置档案来源/i }), { target: { value: SOURCE.replace('Body.', 'New body.') } })
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
     await act(async () => {})
     // Detail refetched (post-edit) even though the catalog snapshot is stale
@@ -822,20 +822,20 @@ describe('round-7 review: P3 follow-ups fixed in the same pass (#692)', () => {
     try {
       render(<ProfilesPanel />)
       await act(async () => {})
-      fireEvent.change(screen.getByRole('searchbox', { name: /search profiles/i }), { target: { value: 'shared' } })
+      fireEvent.change(screen.getByRole('searchbox', { name: /搜索配置档案/i }), { target: { value: 'shared' } })
       await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS + 10))
       fireEvent.click(screen.getByRole('option', { name: /shared-agent/ }))
       await act(async () => {})
 
-      fireEvent.click(within(screen.getByTestId('profile-detail')).getByRole('button', { name: /delete/i }))
-      const modal = screen.getByText('Delete profile').closest('.fixed') as HTMLElement
-      fireEvent.change(within(modal).getByRole('textbox', { name: /confirmation text/i }), { target: { value: 'shared-agent' } })
-      fireEvent.click(within(modal).getByRole('button', { name: 'Delete' }))
+      fireEvent.click(within(screen.getByTestId('profile-detail')).getByRole('button', { name: /删除/ }))
+      const modal = screen.getByText('删除配置档案').closest('.fixed') as HTMLElement
+      fireEvent.change(within(modal).getByRole('textbox', { name: /确认提示文本/i }), { target: { value: 'shared-agent' } })
+      fireEvent.click(within(modal).getByRole('button', { name: '删除' }))
       await act(async () => {})
       await act(async () => {})
 
       // Search cleared; the refreshed catalog exposes the built-in fallback
-      expect(screen.getByRole('searchbox', { name: /search profiles/i })).toHaveValue('')
+      expect(screen.getByRole('searchbox', { name: /搜索配置档案/i })).toHaveValue('')
       const row = screen.getByRole('option', { name: /shared-agent/ })
       expect(within(row).getByText('built-in')).toBeInTheDocument()
     } finally {
@@ -872,7 +872,7 @@ describe('ProfilesPanel — install from file', () => {
 
   async function openInstallRow() {
     render(<ProfilesPanel />)
-    fireEvent.click(await screen.findByRole('button', { name: /^install$/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /^安装$/ }))
     return screen.getByTestId('install-file-input') as HTMLInputElement
   }
 
@@ -890,7 +890,7 @@ describe('ProfilesPanel — install from file', () => {
     expect(bodies.map(b => b.source)).toEqual(['analysis_supervisor', 'data_analyst'])
     expect(bodies[0].content).toContain('name: analysis_supervisor')
     expect(bodies[0]).not.toHaveProperty('provider')
-    expect(banner).toHaveTextContent('Installed analysis_supervisor, data_analyst')
+    expect(banner).toHaveTextContent('已安装 analysis_supervisor、data_analyst')
     expect(useStore.getState().snackbar).toBeNull()
   })
 
@@ -905,7 +905,7 @@ describe('ProfilesPanel — install from file', () => {
 
     fireEvent.change(input, { target: { files: [mdFile('good_one.md')] } })
 
-    expect(await screen.findByTestId('install-success')).toHaveTextContent('Installed good_one.md → report_generator')
+    expect(await screen.findByTestId('install-success')).toHaveTextContent('已安装 good_one.md → report_generator')
   })
 
   it('sends the chosen provider with each file', async () => {
@@ -915,7 +915,7 @@ describe('ProfilesPanel — install from file', () => {
 
     // Wait for the provider list, then pick from the CustomSelect menu.
     await waitFor(() => expect(fetchMock.mock.calls.some(c => String(c[0]).includes('/agents/providers'))).toBe(true))
-    fireEvent.click(screen.getByRole('button', { name: /install provider/i }))
+    fireEvent.click(screen.getByRole('button', { name: /安装提供方/i }))
     const menu = await screen.findByTestId('custom-select-menu')
     const opt = await waitFor(() => {
       const found = within(menu).getAllByRole('button').find(b => b.textContent?.includes('claude_code'))
@@ -939,9 +939,9 @@ describe('ProfilesPanel — install from file', () => {
     const banner = await screen.findByTestId('install-error')
     expect(bodies.map(b => b.source)).toEqual(['good'])
     const message = banner.textContent ?? ''
-    expect(message).toContain('Installed good.')
-    expect(message).toContain('bad name.md: file name must match')
-    expect(message).toContain('notes.txt: not a .md file')
+    expect(message).toContain('已安装 good。')
+    expect(message).toContain('bad name.md：文件名须匹配 [A-Za-z0-9_-]{1,64}.md')
+    expect(message).toContain('notes.txt：不是 .md 文件')
     // Install outcomes never go to the auto-dismissing snackbar.
     expect(useStore.getState().snackbar).toBeNull()
   })
@@ -954,8 +954,8 @@ describe('ProfilesPanel — install from file', () => {
     fireEvent.change(input, { target: { files: [mdFile('dup.md')] } })
 
     const banner = await screen.findByTestId('install-error')
-    expect(banner).toHaveTextContent("Failed: dup.md: Profile 'dup' is owned by another install")
-    const heading = screen.getByRole('heading', { name: 'Profiles' })
+    expect(banner).toHaveTextContent("失败：dup.md：Profile 'dup' is owned by another install")
+    const heading = screen.getByRole('heading', { name: '配置档案' })
     expect(banner.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -967,7 +967,7 @@ describe('ProfilesPanel — install from file', () => {
     fireEvent.change(input, { target: { files: [mdFile('dup.md'), mdFile('bad name.md')] } })
 
     const banner = await screen.findByTestId('install-error')
-    expect(banner.textContent).toContain('dup.md: Rename one of these profiles; bad name.md: file name must match')
+    expect(banner.textContent).toContain('dup.md：Rename one of these profiles；bad name.md：文件名须匹配 [A-Za-z0-9_-]{1,64}.md')
     expect(banner.textContent).not.toContain('.;')
   })
 
@@ -980,13 +980,13 @@ describe('ProfilesPanel — install from file', () => {
     vi.stubGlobal('fetch', fetchMock)
     await openInstallRow()
 
-    fireEvent.change(screen.getByRole('textbox', { name: /profile name to install/i }), { target: { value: 'reviewer' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /要安装的配置档案名称/i }), { target: { value: 'reviewer' } })
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
-      fireEvent.click(screen.getAllByRole('button', { name: /^install$/i })[1])
+      fireEvent.click(screen.getAllByRole('button', { name: /^安装$/ })[1])
       const banner = await screen.findByTestId('install-success')
       expect(banner).toHaveTextContent("Agent 'reviewer' installed successfully")
-      const heading = screen.getByRole('heading', { name: 'Profiles' })
+      const heading = screen.getByRole('heading', { name: '配置档案' })
       expect(banner.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       await act(async () => { vi.advanceTimersByTime(60_000) })
       expect(screen.getByTestId('install-success')).toBeInTheDocument()
@@ -995,7 +995,7 @@ describe('ProfilesPanel — install from file', () => {
     }
     expect(useStore.getState().snackbar).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: /dismiss install message/i }))
+    fireEvent.click(screen.getByRole('button', { name: /关闭安装提示/i }))
     expect(screen.queryByTestId('install-success')).toBeNull()
   })
 
@@ -1014,7 +1014,7 @@ describe('ProfilesPanel — install from file', () => {
       vi.useRealTimers()
     }
 
-    fireEvent.click(screen.getByRole('button', { name: /dismiss install error/i }))
+    fireEvent.click(screen.getByRole('button', { name: /关闭安装错误提示/i }))
     expect(screen.queryByTestId('install-error')).toBeNull()
 
     fireEvent.change(input, { target: { files: [mdFile('dup.md')] } })
@@ -1028,6 +1028,6 @@ describe('profileFileProblem', () => {
   it('accepts a valid .md file and rejects oversize ones', () => {
     expect(profileFileProblem(new File(['x'], 'ok_name-1.md'))).toBeNull()
     const big = new File(['x'.repeat(PROFILE_FILE_MAX_BYTES + 1)], 'big.md')
-    expect(profileFileProblem(big)).toBe('larger than 256 KiB')
+    expect(profileFileProblem(big)).toBe('超过 256 KiB')
   })
 })

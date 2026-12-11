@@ -20,15 +20,15 @@ function fmtRel(dateStr: string | null | undefined): string | null {
   const d = parseServerTime(dateStr)
   if (isNaN(d.getTime())) return null
   const diff = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000))
-  if (diff < 60) return 'just now'
+  if (diff < 60) return '刚刚'
   const m = Math.floor(diff / 60)
-  if (m < 60) return `${m}m ago`
+  if (m < 60) return `${m} 分钟前`
   const h = Math.floor(m / 60)
   const rm = m % 60
-  if (h < 24) return rm ? `${h}h ${rm}m ago` : `${h}h ago`
+  if (h < 24) return rm ? `${h} 小时 ${rm} 分钟前` : `${h} 小时前`
   const days = Math.floor(h / 24)
   const rh = h % 24
-  return rh ? `${days}d ${rh}h ago` : `${days}d ago`
+  return rh ? `${days} 天 ${rh} 小时前` : `${days} 天前`
 }
 
 function fmtAbs(dateStr: string | null | undefined): string | null {
@@ -41,7 +41,7 @@ function fmtAbs(dateStr: string | null | undefined): string | null {
 const STATUS_META: Record<string, { label: string; dot: string; text: string; pulse?: boolean }> = Object.fromEntries(
   Object.entries(STATUS_CONFIG).map(([k, v]) => [k, { label: v.label, dot: v.dotClass, text: v.textClass, pulse: v.pulse }])
 )
-STATUS_META['UNKNOWN'] = { label: 'Unknown', dot: 'bg-gray-500', text: 'text-gray-500' }
+STATUS_META['UNKNOWN'] = { label: '未知', dot: 'bg-gray-500', text: 'text-gray-500' }
 
 const STATUS_ACTIVE_BG: Record<string, string> = {
   PROCESSING: 'bg-blue-900/40 border-blue-500/50 text-blue-300',
@@ -201,11 +201,11 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
     try {
       await api.deleteTerminal(pendingClose.id)
       if (liveTerminal?.id === pendingClose.id) setLiveTerminal(null)
-      showSnackbar({ type: 'success', message: `Terminal ${pendingClose.id} closed` })
+      showSnackbar({ type: 'success', message: `终端 ${pendingClose.id} 已关闭` })
     } catch (e: any) {
       showSnackbar({
         type: 'error',
-        message: e.detail || e.message || `Failed to close terminal`,
+        message: e.detail || e.message || `关闭终端失败`,
       })
     }
     setClosingTerminal(null)
@@ -217,9 +217,9 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
     setExitingTerminal(pendingExit.id)
     try {
       await api.exitTerminal(pendingExit.id)
-      showSnackbar({ type: 'success', message: `Graceful exit sent` })
+      showSnackbar({ type: 'success', message: `已发送正常退出` })
     } catch {
-      showSnackbar({ type: 'error', message: `Failed to send exit` })
+      showSnackbar({ type: 'error', message: `发送退出失败` })
     }
     setExitingTerminal(null)
     setPendingExit(null)
@@ -242,11 +242,11 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
     try {
       await api.sendInput(terminalId, message, true)
       setSendInputValues(prev => ({ ...prev, [terminalId]: '' }))
-      showSnackbar({ type: 'success', message: 'Message sent' })
+      showSnackbar({ type: 'success', message: '消息已发送' })
     } catch (error) {
       const failure = error as { status?: number; kind?: string }
       showSnackbar({ type: 'error', message: failure.status === 409 && failure.kind === 'terminal_waiting_for_answer'
-        ? 'The agent is waiting for an answer: open it to answer.' : 'Failed to send message' })
+        ? '智能体正在等待回答：请打开后回复。' : '发送消息失败' })
     }
     setSendingInput(null)
   }
@@ -271,7 +271,7 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
             </div>
             <div>
               <div className="text-2xl font-bold text-white">{sessions.length}</div>
-              <div className="text-xs text-gray-400 uppercase tracking-wide">Sessions</div>
+              <div className="text-xs text-gray-400 uppercase tracking-wide">会话</div>
             </div>
           </div>
         </div>
@@ -282,13 +282,13 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
             </div>
             <div>
               <div className="text-2xl font-bold text-white">{totalTerminals}</div>
-              <div className="text-xs text-gray-400 uppercase tracking-wide">Running Agents</div>
+              <div className="text-xs text-gray-400 uppercase tracking-wide">运行中的智能体</div>
             </div>
           </div>
         </div>
         <button
           onClick={() => onNavigate('profiles')}
-          aria-label="Open Profiles tab"
+          aria-label="打开配置档案标签页"
           className="bg-linear-to-br from-gray-800/80 to-gray-900/80 rounded-xl p-5 border border-gray-700/50 text-left hover:border-blue-500/60 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
@@ -297,7 +297,7 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
             </div>
             <div>
               <div className="text-2xl font-bold text-white">{profileCount}</div>
-              <div className="text-xs text-gray-400 uppercase tracking-wide">Profiles</div>
+              <div className="text-xs text-gray-400 uppercase tracking-wide">配置档案</div>
             </div>
           </div>
         </button>
@@ -312,10 +312,10 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       {/* Quick Actions */}
       <div className="flex gap-3 flex-wrap">
         <button onClick={() => onNavigate('agents')} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors">
-          <Bot size={16} /> Spawn Agent
+          <Bot size={16} /> 创建智能体
         </button>
         <button onClick={() => onNavigate('flows')} className="flex items-center gap-2 bg-gray-700 hover:bg-gray-600 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors">
-          <Zap size={16} /> Manage Flows
+          <Zap size={16} /> 管理定时任务
         </button>
       </div>
 
@@ -323,14 +323,14 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       <div>
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide">Active Sessions</h3>
+            <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide">活跃会话</h3>
             <p className="text-xs text-gray-500 mt-1">
-              Each session is a workspace where one or more AI agents run and collaborate.
+              每个会话都是一个工作区，其中一个或多个 AI 智能体协同运行。
             </p>
           </div>
           <button onClick={() => setSortOrder(o => o === 'desc' ? 'asc' : 'desc')} className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg transition-colors">
             <ArrowDownUp size={12} />
-            {sortOrder === 'desc' ? 'Newest first' : 'Oldest first'}
+            {sortOrder === 'desc' ? '最新优先' : '最早优先'}
           </button>
         </div>
       </div>
@@ -339,7 +339,7 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       {allAgentTypes.length > 0 && (
         <div className="flex items-center gap-2 flex-wrap">
           <Filter size={12} className="text-gray-500" />
-          <button onClick={() => setAgentTypeFilter(null)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${!agentTypeFilter ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>All</button>
+          <button onClick={() => setAgentTypeFilter(null)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${!agentTypeFilter ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>全部</button>
           {allAgentTypes.map(t => (
             <button key={t} onClick={() => setAgentTypeFilter(agentTypeFilter === t ? null : t)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${agentTypeFilter === t ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>{t}</button>
           ))}
@@ -349,7 +349,7 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       {/* Status filter */}
       <div className="flex items-center gap-2 flex-wrap">
         <Filter size={12} className="text-gray-500" />
-        <button onClick={() => setStatusFilter(null)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${!statusFilter ? 'bg-gray-700 border-gray-500/50 text-gray-200' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>Any status</button>
+        <button onClick={() => setStatusFilter(null)} className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${!statusFilter ? 'bg-gray-700 border-gray-500/50 text-gray-200' : 'border-gray-700 text-gray-400 hover:text-gray-200'}`}>全部状态</button>
         {STATUS_ORDER.map(s => {
           const meta = STATUS_META[s]
           return (
@@ -367,11 +367,11 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
           <Bot size={32} className="mx-auto text-gray-600 mb-3" />
           {sessionData.length === 0 ? (
             <>
-              <p className="text-gray-400 text-sm">No active sessions.</p>
-              <p className="text-gray-600 text-xs mt-1">Go to the <span className="text-emerald-400 cursor-pointer" onClick={() => onNavigate('agents')}>Agents tab</span> to spawn your first agent.</p>
+              <p className="text-gray-400 text-sm">暂无活跃会话。</p>
+              <p className="text-gray-600 text-xs mt-1">到<span className="text-emerald-400 cursor-pointer" onClick={() => onNavigate('agents')}>智能体</span>标签页创建你的第一个智能体。</p>
             </>
           ) : (
-            <p className="text-gray-400 text-sm">No sessions match the current filter.</p>
+            <p className="text-gray-400 text-sm">没有符合当前筛选条件的会话。</p>
           )}
         </div>
       ) : (
@@ -417,7 +417,7 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                 <button
                   onClick={(e) => { e.stopPropagation(); setPendingDeleteSession(session.name) }}
                   className="absolute top-3 right-3 p-1.5 text-gray-600 hover:text-red-400 bg-gray-800/80 hover:bg-gray-700 rounded-lg transition-colors z-10"
-                  title="Delete session"
+                  title="删除会话"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -438,8 +438,8 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                     </div>
                     <StatusSummary counts={statusCounts} />
                     <div className="flex items-center gap-3 text-[10px] text-gray-600">
-                      {sessionStart && <span title={fmtAbs(sessionStart) || ''}>Started {fmtRel(sessionStart)}</span>}
-                      {sessionLastActive && <span title={fmtAbs(sessionLastActive) || ''}>Active {fmtRel(sessionLastActive)}</span>}
+                      {sessionStart && <span title={fmtAbs(sessionStart) || ''}>启动于 {fmtRel(sessionStart)}</span>}
+                      {sessionLastActive && <span title={fmtAbs(sessionLastActive) || ''}>活跃于 {fmtRel(sessionLastActive)}</span>}
                     </div>
                   </div>
                 </button>
@@ -471,17 +471,17 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                                       <button
                                         type="button"
                                         onClick={() => onOpenAgent(t.id)}
-                                        aria-label={`Open ${t.agent_profile || 'default'} ${t.id}`}
+                                        aria-label={`打开 ${t.agent_profile || '默认'} ${t.id}`}
                                         className="flex items-center gap-2 min-w-0 text-left max-lg:min-h-11"
                                       >
                                         <span className="text-xs font-medium text-gray-300 truncate">{t.agent_profile || 'default'}</span>
-                                        {t.ephemeral === true && <span className="text-[10px] text-amber-300">ephemeral</span>}
+                                        {t.ephemeral === true && <span className="text-[10px] text-amber-300">临时</span>}
                                         <span className="text-[10px] font-mono text-gray-600 shrink-0">{t.id.slice(0, 8)}</span>
                                       </button>
                                     ) : (
                                       <>
                                         <span className="text-xs font-medium text-gray-300 truncate">{t.agent_profile || 'default'}</span>
-                                        {t.ephemeral === true && <span className="text-[10px] text-amber-300">ephemeral</span>}
+                                        {t.ephemeral === true && <span className="text-[10px] text-amber-300">临时</span>}
                                         <span className="text-[10px] font-mono text-gray-600">{t.id.slice(0, 8)}</span>
                                       </>
                                     )}
@@ -492,8 +492,8 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                                     <button
                                       onClick={() => setInboxTerminalId(t.id)}
                                       className="relative p-1 text-gray-500 hover:text-white bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors"
-                                      title="Inbox"
-                                      aria-label={pendingInboxCount > 1 ? `Inbox: ${pendingInboxCount} pending messages` : 'Inbox'}
+                                      title="收件箱"
+                                      aria-label={pendingInboxCount > 1 ? `收件箱：${pendingInboxCount} 条待处理消息` : '收件箱'}
                                     >
                                       <Mail size={12} />
                                       {pendingInboxCount > 1 && (
@@ -502,10 +502,10 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                                         </span>
                                       )}
                                     </button>
-                                    <button onClick={() => setOutputTerminalId(t.id)} className="p-1 text-gray-500 hover:text-white bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title="Output"><FileText size={12} /></button>
-                                    <button onClick={() => setLiveTerminal({ id: t.id, provider: t.provider, agentProfile: t.agent_profile })} className="flex items-center gap-1 px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-medium rounded-sm transition-colors"><Monitor size={12} />Terminal</button>
-                                    <button onClick={() => setPendingExit(t)} disabled={exitingTerminal === t.id} className="p-1 text-gray-500 hover:text-amber-400 bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title="Graceful Exit"><LogOut size={12} /></button>
-                                    <button onClick={() => setPendingClose(t)} disabled={closingTerminal === t.id} className="p-1 text-gray-500 hover:text-red-400 bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title="Close"><Trash2 size={12} /></button>
+                                    <button onClick={() => setOutputTerminalId(t.id)} className="p-1 text-gray-500 hover:text-white bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title="输出"><FileText size={12} /></button>
+                                    <button onClick={() => setLiveTerminal({ id: t.id, provider: t.provider, agentProfile: t.agent_profile })} className="flex items-center gap-1 px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-medium rounded-sm transition-colors"><Monitor size={12} />终端</button>
+                                    <button onClick={() => setPendingExit(t)} disabled={exitingTerminal === t.id} className="p-1 text-gray-500 hover:text-amber-400 bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title="正常退出"><LogOut size={12} /></button>
+                                    <button onClick={() => setPendingClose(t)} disabled={closingTerminal === t.id} className="p-1 text-gray-500 hover:text-red-400 bg-gray-800 hover:bg-gray-700 rounded-sm transition-colors" title="关闭"><Trash2 size={12} /></button>
                                   </div>
                                 </div>
                                 <AgentDescription id={t.id} description={t.description} onSaved={description => {
@@ -529,10 +529,10 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
                                 </div>
                                 {/* Quick Send */}
                                 {!sendInputOpen[t.id] ? (
-                                  <button onClick={() => setSendInputOpen(prev => ({ ...prev, [t.id]: true }))} className="text-[10px] text-gray-600 hover:text-gray-300 transition-colors">Message agent...</button>
+                                  <button onClick={() => setSendInputOpen(prev => ({ ...prev, [t.id]: true }))} className="text-[10px] text-gray-600 hover:text-gray-300 transition-colors">发消息给智能体...</button>
                                 ) : (
                                   <div className="flex items-center gap-1.5">
-                                    <input type="text" value={sendInputValues[t.id] || ''} onChange={e => setSendInputValues(prev => ({ ...prev, [t.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') handleSendInput(t.id) }} placeholder="Type a message..." className="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-mono rounded-sm px-2 py-1 focus:border-emerald-500 focus:outline-hidden" autoFocus />
+                                    <input type="text" value={sendInputValues[t.id] || ''} onChange={e => setSendInputValues(prev => ({ ...prev, [t.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') handleSendInput(t.id) }} placeholder="输入消息..." className="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-[11px] font-mono rounded-sm px-2 py-1 focus:border-emerald-500 focus:outline-hidden" autoFocus />
                                     <button onClick={() => handleSendInput(t.id)} disabled={sendingInput === t.id || !(sendInputValues[t.id] || '').trim()} className="flex items-center gap-1 px-2 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-[10px] font-medium rounded-sm transition-colors"><Send size={10} /></button>
                                   </div>
                                 )}
@@ -561,13 +561,13 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       {outputTerminalId && <OutputViewer terminalId={outputTerminalId} onClose={() => setOutputTerminalId(null)} />}
       <ConfirmModal
         open={!!pendingClose}
-        title="Close Terminal"
-        message="This will kill the tmux window and terminate the agent process."
+        title="关闭终端"
+        message="这会终止终端窗口并结束智能体进程。"
         details={pendingClose ? [
-          { label: 'Terminal', value: `${pendingClose.agent_profile || 'default'} (${pendingClose.id})` },
-          { label: 'Session', value: pendingClose.tmux_session },
+          { label: '终端', value: `${pendingClose.agent_profile || 'default'} (${pendingClose.id})` },
+          { label: '会话', value: pendingClose.tmux_session },
         ] : []}
-        confirmLabel="Close Terminal"
+        confirmLabel="关闭终端"
         variant="danger"
         loading={!!closingTerminal}
         onConfirm={handleDeleteTerminal}
@@ -575,13 +575,13 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       />
       <ConfirmModal
         open={!!pendingExit}
-        title="Graceful Exit"
-        message="This will send the provider-specific exit command (e.g., /exit)."
+        title="正常退出"
+        message="这会发送该提供方的退出命令（如 /exit）。"
         details={pendingExit ? [
-          { label: 'Terminal', value: `${pendingExit.agent_profile || 'default'} (${pendingExit.id})` },
-          { label: 'Provider', value: pendingExit.provider },
+          { label: '终端', value: `${pendingExit.agent_profile || 'default'} (${pendingExit.id})` },
+          { label: '提供方', value: pendingExit.provider },
         ] : []}
-        confirmLabel="Send Exit"
+        confirmLabel="发送退出命令"
         variant="warning"
         loading={!!exitingTerminal}
         onConfirm={handleExitTerminal}
@@ -589,12 +589,12 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
       />
       <ConfirmModal
         open={!!pendingDeleteSession}
-        title="Delete Session"
-        message="This will terminate all agents in this session and remove it."
+        title="删除会话"
+        message="这会终止该会话中的所有智能体并删除会话。"
         details={pendingDeleteSession ? [
-          { label: 'Session', value: pendingDeleteSession },
+          { label: '会话', value: pendingDeleteSession },
         ] : []}
-        confirmLabel="Delete Session"
+        confirmLabel="删除会话"
         variant="danger"
         loading={deletingSession}
         onConfirm={handleDeleteSession}

@@ -66,7 +66,7 @@ describe('PluginsPanel', () => {
       render(<PluginsPanel />)
 
       expect(await screen.findByText('demo')).toBeInTheDocument()
-      expect(screen.getByText(/skills: alpha/)).toBeInTheDocument()
+      expect(screen.getByText(/技能：alpha/)).toBeInTheDocument()
     })
 
     it('states the untrusted-content warning', async () => {
@@ -84,14 +84,14 @@ describe('PluginsPanel', () => {
 
       expect(await screen.findByText(/projection.preexisting_collision/)).toBeInTheDocument()
       expect(screen.getByText('skipped')).toBeInTheDocument()
-      expect(screen.getByText(/not projected: beta/)).toBeInTheDocument()
+      expect(screen.getByText(/未投影：beta/)).toBeInTheDocument()
     })
 
     it('shows an empty state when nothing is installed', async () => {
       stubList([])
       render(<PluginsPanel />)
 
-      expect(await screen.findByText('No agent plugins installed')).toBeInTheDocument()
+      expect(await screen.findByText('还没有安装任何智能体插件')).toBeInTheDocument()
     })
   })
 
@@ -103,12 +103,12 @@ describe('PluginsPanel', () => {
         .mockResolvedValue({ installed: true, record: { name: 'demo' } } as never)
 
       render(<PluginsPanel />)
-      await screen.findByText('No agent plugins installed')
+      await screen.findByText('还没有安装任何智能体插件')
 
-      fireEvent.change(screen.getByLabelText('Plugin source'), {
+      fireEvent.change(screen.getByLabelText('插件来源'), {
         target: { value: 'https://github.com/agentplugins/agent-plugins-example' },
       })
-      fireEvent.click(screen.getByRole('button', { name: /install/i }))
+      fireEvent.click(screen.getByRole('button', { name: /安装/i }))
 
       await waitFor(() =>
         expect(install).toHaveBeenCalledWith(
@@ -126,16 +126,16 @@ describe('PluginsPanel', () => {
         .mockResolvedValue({ installed: true, record: { name: 'demo' } } as never)
 
       render(<PluginsPanel />)
-      await screen.findByText('No agent plugins installed')
+      await screen.findByText('还没有安装任何智能体插件')
 
-      fireEvent.change(screen.getByLabelText('Plugin source'), {
+      fireEvent.change(screen.getByLabelText('插件来源'), {
         target: { value: 'https://github.com/musey168/museloop' },
       })
-      fireEvent.change(screen.getByLabelText('Git ref'), { target: { value: 'main' } })
-      fireEvent.change(screen.getByLabelText('Subdirectory'), {
+      fireEvent.change(screen.getByLabelText('Git 引用'), { target: { value: 'main' } })
+      fireEvent.change(screen.getByLabelText('子目录'), {
         target: { value: 'agent-plugin/museloop' },
       })
-      fireEvent.click(screen.getByRole('button', { name: /install/i }))
+      fireEvent.click(screen.getByRole('button', { name: /安装/i }))
 
       await waitFor(() =>
         expect(install).toHaveBeenCalledWith(
@@ -168,12 +168,12 @@ describe('PluginsPanel', () => {
       } as never)
 
       render(<PluginsPanel />)
-      await screen.findByText('No agent plugins installed')
+      await screen.findByText('还没有安装任何智能体插件')
 
-      fireEvent.change(screen.getByLabelText('Plugin source'), { target: { value: '/src/demo' } })
-      fireEvent.click(screen.getByRole('button', { name: /validate/i }))
+      fireEvent.change(screen.getByLabelText('插件来源'), { target: { value: '/src/demo' } })
+      fireEvent.click(screen.getByRole('button', { name: /校验/i }))
 
-      expect(await screen.findByText('NOT loadable')).toBeInTheDocument()
+      expect(await screen.findByText('无法加载')).toBeInTheDocument()
       expect(screen.getByText(/manifest.schema_unsupported/)).toBeInTheDocument()
       expect(install).not.toHaveBeenCalled()
     })
@@ -185,7 +185,7 @@ describe('PluginsPanel', () => {
       const uninstall = vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove demo' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
 
       // The dialog is open and nothing has been deleted.
       expect(await screen.findByRole('dialog')).toBeInTheDocument()
@@ -197,7 +197,7 @@ describe('PluginsPanel', () => {
       vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove demo' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
 
       const dialog = await screen.findByRole('dialog')
       expect(dialog).toHaveTextContent('museloop-live')
@@ -211,8 +211,8 @@ describe('PluginsPanel', () => {
       const uninstall = vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove demo' }))
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
+      fireEvent.click(await screen.findByRole('button', { name: '移除' }))
 
       await waitFor(() => expect(uninstall).toHaveBeenCalledWith('demo', false))
     })
@@ -222,8 +222,8 @@ describe('PluginsPanel', () => {
       const uninstall = vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove demo' }))
-      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
+      fireEvent.click(await screen.findByRole('button', { name: '取消' }))
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(uninstall).not.toHaveBeenCalled()
@@ -234,10 +234,10 @@ describe('PluginsPanel', () => {
       const uninstall = vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove demo' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
 
       const dialog = await screen.findByRole('dialog')
-      expect(dialog).toHaveTextContent(/No live session references/i)
+      expect(dialog).toHaveTextContent('没有活跃会话引用此插件提供的技能。')
       expect(uninstall).not.toHaveBeenCalled()
     })
 
@@ -246,9 +246,9 @@ describe('PluginsPanel', () => {
       const uninstall = vi.spyOn(api, 'uninstallPlugin').mockResolvedValue({} as never)
 
       render(<PluginsPanel />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove demo' }))
+      fireEvent.click(await screen.findByRole('button', { name: '删除 demo' }))
       fireEvent.click(await screen.findByRole('checkbox'))
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+      fireEvent.click(await screen.findByRole('button', { name: '移除' }))
 
       await waitFor(() => expect(uninstall).toHaveBeenCalledWith('demo', true))
     })

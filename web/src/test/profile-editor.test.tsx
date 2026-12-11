@@ -66,17 +66,17 @@ describe('Stage 4 — action visibility by source', () => {
   it('local profile shows Edit, Clone, and Delete', async () => {
     vi.stubGlobal('fetch', routedFetch())
     const detail = await openDetail('local-agent')
-    expect(within(detail).getByRole('button', { name: /edit/i })).toBeInTheDocument()
-    expect(within(detail).getByRole('button', { name: /^clone$/i })).toBeInTheDocument()
-    expect(within(detail).getByRole('button', { name: /delete/i })).toBeInTheDocument()
+    expect(within(detail).getByRole('button', { name: /编辑/ })).toBeInTheDocument()
+    expect(within(detail).getByRole('button', { name: /^克隆$/ })).toBeInTheDocument()
+    expect(within(detail).getByRole('button', { name: /删除/ })).toBeInTheDocument()
   })
 
   it('built-in profile is read-only: only Clone to customise', async () => {
     vi.stubGlobal('fetch', routedFetch())
     const detail = await openDetail('builtin-agent')
-    expect(within(detail).queryByRole('button', { name: /edit/i })).not.toBeInTheDocument()
-    expect(within(detail).queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
-    expect(within(detail).getByRole('button', { name: /clone to customise/i })).toBeInTheDocument()
+    expect(within(detail).queryByRole('button', { name: /编辑/ })).not.toBeInTheDocument()
+    expect(within(detail).queryByRole('button', { name: /删除/ })).not.toBeInTheDocument()
+    expect(within(detail).getByRole('button', { name: /克隆后自定义/i })).toBeInTheDocument()
   })
 })
 
@@ -85,16 +85,16 @@ describe('Stage 4 — edit flow', () => {
     const mock = routedFetch()
     vi.stubGlobal('fetch', mock)
     const detail = await openDetail('local-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /edit/i }))
+    fireEvent.click(within(detail).getByRole('button', { name: /编辑/ }))
 
-    const editor = await screen.findByRole('textbox', { name: /profile source/i })
+    const editor = await screen.findByRole('textbox', { name: /配置档案来源/i })
     // The ${MY_KEY} placeholder must come from /source, not the resolved parse
     expect(editor).toHaveValue(SOURCE)
     const sourceCalls = mock.mock.calls.filter(([u]) => String(u).includes('/source'))
     expect(sourceCalls).toHaveLength(1)
 
     fireEvent.change(editor, { target: { value: SOURCE.replace('Do local things.', 'Do MORE things.') } })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
 
     const put = mock.mock.calls.find(([, o]) => o?.method === 'PUT')
@@ -116,9 +116,9 @@ describe('Stage 4 — edit flow', () => {
             : okJson(DETAIL),
     }))
     const detail = await openDetail('local-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /edit/i }))
-    await screen.findByRole('textbox', { name: /profile source/i })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(within(detail).getByRole('button', { name: /编辑/ }))
+    await screen.findByRole('textbox', { name: /配置档案来源/i })
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
     expect(screen.getByRole('alert')).toHaveTextContent(/not found in the local store/)
   })
@@ -132,9 +132,9 @@ describe('Stage 4 — edit flow', () => {
     })
     vi.stubGlobal('fetch', mock)
     const detail = await openDetail('local-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /edit/i }))
-    await screen.findByRole('textbox', { name: /profile source/i })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(within(detail).getByRole('button', { name: /编辑/ }))
+    await screen.findByRole('textbox', { name: /配置档案来源/i })
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
     // The PUT was issued despite the failed pre-check
     expect(mock.mock.calls.some(([, o]) => o?.method === 'PUT')).toBe(true)
@@ -150,12 +150,12 @@ describe('Stage 4 — clone flow', () => {
     })
     vi.stubGlobal('fetch', mock)
     const detail = await openDetail('builtin-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /clone to customise/i }))
+    fireEvent.click(within(detail).getByRole('button', { name: /克隆后自定义/i }))
 
-    const nameBox = await screen.findByRole('textbox', { name: /new profile name/i })
+    const nameBox = await screen.findByRole('textbox', { name: /新配置档案名称/i })
     expect(nameBox).toHaveValue('builtin-agent-copy') // sensible default
     fireEvent.change(nameBox, { target: { value: 'my-variant' } })
-    fireEvent.click(screen.getByRole('button', { name: /create copy/i }))
+    fireEvent.click(screen.getByRole('button', { name: /创建副本/i }))
     await act(async () => {})
 
     const post = mock.mock.calls.find(([u, o]) => String(u).endsWith('/agents/profiles') && o?.method === 'POST')
@@ -180,9 +180,9 @@ describe('Stage 4 — clone flow', () => {
       },
     }))
     const detail = await openDetail('builtin-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /clone to customise/i }))
-    await screen.findByRole('textbox', { name: /profile source/i })
-    fireEvent.click(screen.getByRole('button', { name: /create copy/i }))
+    fireEvent.click(within(detail).getByRole('button', { name: /克隆后自定义/i }))
+    await screen.findByRole('textbox', { name: /配置档案来源/i })
+    fireEvent.click(screen.getByRole('button', { name: /创建副本/i }))
     await act(async () => {})
     expect(screen.getByRole('alert')).toHaveTextContent(/already exists/)
   })
@@ -193,21 +193,21 @@ describe('Stage 4 — delete flow', () => {
     const mock = routedFetch()
     vi.stubGlobal('fetch', mock)
     const detail = await openDetail('local-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /delete/i }))
+    fireEvent.click(within(detail).getByRole('button', { name: /删除/ }))
 
     // Nothing deleted yet — the confirm gate is up
     expect(mock.mock.calls.filter(([, o]) => o?.method === 'DELETE')).toHaveLength(0)
-    expect(screen.getByText('Delete profile')).toBeInTheDocument()
+    expect(screen.getByText('删除配置档案')).toBeInTheDocument()
 
     // Two "Delete" buttons exist now (detail pane + modal); confirm inside the modal.
-    const modal = screen.getByText('Delete profile').closest('.fixed') as HTMLElement
+    const modal = screen.getByText('删除配置档案').closest('.fixed') as HTMLElement
     // Type-to-confirm gate: Delete stays disabled until the exact name is typed
-    expect(within(modal).getByRole('button', { name: 'Delete' })).toBeDisabled()
-    fireEvent.change(within(modal).getByRole('textbox', { name: /confirmation text/i }), { target: { value: 'wrong-name' } })
-    expect(within(modal).getByRole('button', { name: 'Delete' })).toBeDisabled()
-    fireEvent.change(within(modal).getByRole('textbox', { name: /confirmation text/i }), { target: { value: 'local-agent' } })
-    expect(within(modal).getByRole('button', { name: 'Delete' })).toBeEnabled()
-    fireEvent.click(within(modal).getByRole('button', { name: 'Delete' }))
+    expect(within(modal).getByRole('button', { name: '删除' })).toBeDisabled()
+    fireEvent.change(within(modal).getByRole('textbox', { name: /确认提示文本/i }), { target: { value: 'wrong-name' } })
+    expect(within(modal).getByRole('button', { name: '删除' })).toBeDisabled()
+    fireEvent.change(within(modal).getByRole('textbox', { name: /确认提示文本/i }), { target: { value: 'local-agent' } })
+    expect(within(modal).getByRole('button', { name: '删除' })).toBeEnabled()
+    fireEvent.click(within(modal).getByRole('button', { name: '删除' }))
     await act(async () => {})
 
     const del = mock.mock.calls.find(([, o]) => o?.method === 'DELETE')
@@ -234,10 +234,10 @@ describe('Stage 4 — delete flow', () => {
       return okJson([])
     }))
     const detail = await openDetail('local-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /delete/i }))
-    const modal = screen.getByText('Delete profile').closest('.fixed') as HTMLElement
-    fireEvent.change(within(modal).getByRole('textbox', { name: /confirmation text/i }), { target: { value: 'local-agent' } })
-    fireEvent.click(within(modal).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(detail).getByRole('button', { name: /删除/ }))
+    const modal = screen.getByText('删除配置档案').closest('.fixed') as HTMLElement
+    fireEvent.change(within(modal).getByRole('textbox', { name: /确认提示文本/i }), { target: { value: 'local-agent' } })
+    fireEvent.click(within(modal).getByRole('button', { name: '删除' }))
     await act(async () => {})
 
     expect(screen.queryByRole('option', { name: /local-agent/ })).not.toBeInTheDocument()
@@ -263,20 +263,20 @@ describe('Stage 4 — delete flow', () => {
       return okJson([])
     }))
     render(<ProfilesPanel />)
-    fireEvent.change(await screen.findByRole('searchbox', { name: /search profiles/i }), { target: { value: 'agent' } })
+    fireEvent.change(await screen.findByRole('searchbox', { name: /搜索配置档案/i }), { target: { value: 'agent' } })
     // Wait for the debounced search to land and render the ranked rows
     await screen.findByText('1 match', undefined, { timeout: 2000 })
 
     fireEvent.click(screen.getByRole('option', { name: /local-agent/ }))
     const detail = await screen.findByTestId('profile-detail')
-    fireEvent.click(within(detail).getByRole('button', { name: /delete/i }))
-    const modal = screen.getByText('Delete profile').closest('.fixed') as HTMLElement
-    fireEvent.change(within(modal).getByRole('textbox', { name: /confirmation text/i }), { target: { value: 'local-agent' } })
-    fireEvent.click(within(modal).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(detail).getByRole('button', { name: /删除/ }))
+    const modal = screen.getByText('删除配置档案').closest('.fixed') as HTMLElement
+    fireEvent.change(within(modal).getByRole('textbox', { name: /确认提示文本/i }), { target: { value: 'local-agent' } })
+    fireEvent.click(within(modal).getByRole('button', { name: '删除' }))
     await act(async () => {})
     await act(async () => {})
 
-    expect(screen.getByRole('searchbox', { name: /search profiles/i })).toHaveValue('')
+    expect(screen.getByRole('searchbox', { name: /搜索配置档案/i })).toHaveValue('')
     expect(screen.queryByRole('option', { name: /local-agent/ })).not.toBeInTheDocument()
   })
 
@@ -284,10 +284,10 @@ describe('Stage 4 — delete flow', () => {
     const mock = routedFetch()
     vi.stubGlobal('fetch', mock)
     const detail = await openDetail('local-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /delete/i }))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(detail).getByRole('button', { name: /删除/ }))
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(mock.mock.calls.filter(([, o]) => o?.method === 'DELETE')).toHaveLength(0)
-    expect(screen.queryByText('Delete profile')).not.toBeInTheDocument()
+    expect(screen.queryByText('删除配置档案')).not.toBeInTheDocument()
   })
 
   it('a DELETE failure shows an error snackbar and keeps the row listed', async () => {
@@ -299,10 +299,10 @@ describe('Stage 4 — delete flow', () => {
     }))
     useStore.setState({ snackbar: null })
     const detail = await openDetail('local-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /delete/i }))
-    const modal = screen.getByText('Delete profile').closest('.fixed') as HTMLElement
-    fireEvent.change(within(modal).getByRole('textbox', { name: /confirmation text/i }), { target: { value: 'local-agent' } })
-    fireEvent.click(within(modal).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(detail).getByRole('button', { name: /删除/ }))
+    const modal = screen.getByText('删除配置档案').closest('.fixed') as HTMLElement
+    fireEvent.change(within(modal).getByRole('textbox', { name: /确认提示文本/i }), { target: { value: 'local-agent' } })
+    fireEvent.click(within(modal).getByRole('button', { name: '删除' }))
     await act(async () => {})
 
     expect(useStore.getState().snackbar?.type).toBe('error')
@@ -327,14 +327,14 @@ describe('post-save warnings surface via snackbar', () => {
     }))
     useStore.setState({ snackbar: null })
     const detail = await openDetail('local-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /edit/i }))
-    await screen.findByRole('textbox', { name: /profile source/i })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(within(detail).getByRole('button', { name: /编辑/ }))
+    await screen.findByRole('textbox', { name: /配置档案来源/i })
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
 
     const snackbar = useStore.getState().snackbar
     expect(snackbar?.type).toBe('info')
-    expect(snackbar?.message).toContain("Profile 'local-agent' saved with 1 warning")
+    expect(snackbar?.message).toContain('档案「local-agent」已保存，有 1 条警告')
     expect(snackbar?.message).toContain('description is recommended')
   })
 
@@ -342,9 +342,9 @@ describe('post-save warnings surface via snackbar', () => {
     vi.stubGlobal('fetch', routedFetch())
     useStore.setState({ snackbar: null })
     const detail = await openDetail('local-agent')
-    fireEvent.click(within(detail).getByRole('button', { name: /edit/i }))
-    await screen.findByRole('textbox', { name: /profile source/i })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(within(detail).getByRole('button', { name: /编辑/ }))
+    await screen.findByRole('textbox', { name: /配置档案来源/i })
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
     expect(useStore.getState().snackbar?.type).toBe('success')
   })
@@ -360,8 +360,8 @@ describe('editor textarea red boundary on validation errors', () => {
       return okJson([])
     }))
     render(<ProfileEditorModal open={true} mode="edit" name="local-agent" onClose={() => {}} onSaved={() => {}} />)
-    const box = await screen.findByRole('textbox', { name: /profile source/i })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    const box = await screen.findByRole('textbox', { name: /配置档案来源/i })
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
     expect(screen.getByText('name is required')).toBeInTheDocument()
     expect(box.className).toContain('border-red-500')
@@ -378,9 +378,9 @@ describe('editor textarea red boundary on validation errors', () => {
       return okJson([])
     }))
     render(<ProfileEditorModal open={true} mode="edit" name="local-agent" onClose={() => {}} onSaved={() => {}} />)
-    const box = await screen.findByRole('textbox', { name: /profile source/i })
+    const box = await screen.findByRole('textbox', { name: /配置档案来源/i })
     expect(box.className).not.toContain('border-red-500!')
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
     expect(box.className).toContain('border-red-500!')
     expect(screen.getByTestId('validation-findings')).toHaveTextContent('name is required')
@@ -399,12 +399,12 @@ describe('backdrop close gating during save', () => {
       return okJson([])
     }))
     render(<ProfileEditorModal open={true} mode="edit" name="local-agent" onClose={onClose} onSaved={() => {}} />)
-    await screen.findByRole('textbox', { name: /profile source/i })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    await screen.findByRole('textbox', { name: /配置档案来源/i })
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
 
     // Save is in flight (PUT parked on the gate): backdrop click must be inert
-    const dialog = screen.getByRole('dialog', { name: /edit profile/i })
+    const dialog = screen.getByRole('dialog', { name: /编辑配置档案/i })
     const backdrop = dialog.querySelector('.absolute.inset-0') as HTMLElement
     fireEvent.click(backdrop)
     expect(onClose).not.toHaveBeenCalled()
@@ -412,7 +412,7 @@ describe('backdrop close gating during save', () => {
     // The header X is gated the same way: the panel renders the editor
     // conditionally, so a mid-flight close UNMOUNTS it and a late 400
     // rejection lands nowhere (#692 review)
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }))
     expect(onClose).not.toHaveBeenCalled()
 
     // Release the save; modal closes through the normal success path
@@ -423,7 +423,7 @@ describe('backdrop close gating during save', () => {
     // And once idle, the backdrop and X work again on a fresh modal
     fireEvent.click(backdrop)
     expect(onClose).toHaveBeenCalledTimes(2)
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }))
     expect(onClose).toHaveBeenCalledTimes(3)
   })
 })
@@ -437,7 +437,7 @@ describe('Stage 4 — editor source loading error', () => {
     render(<ProfileEditorModal open={true} mode="edit" name="ghost" onClose={() => {}} onSaved={() => {}} />)
     await act(async () => {})
     expect(screen.getByRole('alert')).toHaveTextContent(/not found/)
-    expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /保存修改/i })).toBeDisabled()
   })
 })
 
@@ -460,9 +460,9 @@ describe('detail pane refreshes after an in-place edit (#692 review)', () => {
     const detail = await openDetail('local-agent')
     await screen.findByText('claude-sonnet-4')
 
-    fireEvent.click(within(detail).getByRole('button', { name: /edit/i }))
-    await screen.findByRole('textbox', { name: /profile source/i })
-    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    fireEvent.click(within(detail).getByRole('button', { name: /编辑/ }))
+    await screen.findByRole('textbox', { name: /配置档案来源/i })
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/i }))
     await act(async () => {})
 
     // The pane must show the post-edit model, proving a refetch happened
@@ -498,15 +498,15 @@ describe('panel-level create flow (#692 review)', () => {
     render(<ProfilesPanel />)
     await screen.findByRole('option', { name: /local-agent/ })
 
-    fireEvent.click(screen.getByRole('button', { name: /new profile/i }))
-    fireEvent.click(await screen.findByRole('tab', { name: 'From scratch' }))
+    fireEvent.click(screen.getByRole('button', { name: /新建档案/i }))
+    fireEvent.click(await screen.findByRole('tab', { name: '从空白' }))
     await act(async () => {})
-    fireEvent.change(screen.getByRole('textbox', { name: 'Profile name' }), { target: { value: 'fresh-agent' } })
-    fireEvent.click(screen.getByRole('button', { name: /create profile/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: '配置档案名称' }), { target: { value: 'fresh-agent' } })
+    fireEvent.click(screen.getByRole('button', { name: /创建配置档案/ }))
     await act(async () => {})
 
     expect(useStore.getState().snackbar?.type).toBe('success')
-    expect(useStore.getState().snackbar?.message).toContain("'fresh-agent' created")
+    expect(useStore.getState().snackbar?.message).toContain('档案「fresh-agent」已创建')
     // Selection landed AFTER the refetch, so the new row renders in both panes
     expect(await screen.findByRole('option', { name: /fresh-agent/ })).toBeInTheDocument()
     expect(within(screen.getByTestId('profile-detail')).getByText('Newly made')).toBeInTheDocument()

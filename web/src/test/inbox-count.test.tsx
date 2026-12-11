@@ -26,7 +26,7 @@ async function settle() { await act(async () => { await vi.advanceTimersByTimeAs
 function assertCount(count?: number) {
   const visible = (count ?? 0) > 1
   const button = screen.getByRole('button', {
-    name: visible ? `Inbox: ${count} pending messages` : 'Inbox',
+    name: visible ? `收件箱：${count} 条待处理消息` : '收件箱',
   })
   if (visible) {
     expect(within(button).getByText(String(count), { exact: true })).toBeVisible()
@@ -71,12 +71,12 @@ for (const view of ['Home', 'Agents'] as const) {
     it.each([undefined, 0, 1, 2, 3, 123])('renders count %s with its accessible name', async count => {
       await mount([terminal('receiver-a', count)])
       const button = assertCount(count)
-      if (view === 'Agents') expect(button).toHaveTextContent('Inbox')
+      if (view === 'Agents') expect(button).toHaveTextContent('收件箱')
     })
     it.each(['button', 'number'])('opens the second receiver through its %s', async target => {
       await mount([terminal('receiver-a', 2), terminal('receiver-b', 123)])
-      const first = screen.getByRole('button', { name: 'Inbox: 2 pending messages' })
-      const second = screen.getByRole('button', { name: 'Inbox: 123 pending messages' })
+      const first = screen.getByRole('button', { name: '收件箱：2 条待处理消息' })
+      const second = screen.getByRole('button', { name: '收件箱：123 条待处理消息' })
       expect(within(first).getByText('2')).toBeVisible()
       expect(within(second).getByText('123')).toBeVisible()
       expect(first.parentElement?.parentElement?.textContent).toContain('receiver-a')

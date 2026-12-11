@@ -88,9 +88,9 @@ export const ANSWER_TYPES: readonly AnswerType[] = ['string', 'integer', 'boolea
 
 /** How the builder names each answer type. */
 export const ANSWER_TYPE_LABELS: Record<AnswerType, string> = {
-  string: 'text',
-  integer: 'whole number',
-  boolean: 'true or false',
+  string: '文本',
+  integer: '整数',
+  boolean: 'true 或 false',
 }
 
 /** One field of a step's answer format. Every field is required, so a later step can always read it. */
@@ -106,14 +106,14 @@ export type ConditionOp = '==' | '!=' | '>' | '>=' | '<' | '<=' | 'contains' | '
 
 /** How the builder names each comparison. */
 export const CONDITION_OP_LABELS: Record<ConditionOp, string> = {
-  '==': 'is',
-  '!=': 'is not',
-  '>': 'is more than',
-  '>=': 'is at least',
-  '<': 'is less than',
-  '<=': 'is at most',
-  contains: 'contains',
-  '!contains': 'does not contain',
+  '==': '等于',
+  '!=': '不等于',
+  '>': '大于',
+  '>=': '大于等于',
+  '<': '小于',
+  '<=': '小于等于',
+  contains: '包含',
+  '!contains': '不包含',
 }
 
 /**
@@ -515,7 +515,7 @@ export function conditionText(condition: BuilderCondition, type: AnswerType | nu
 /** A condition in plain words, for the flow preview: "if check.verdict is pass". Null until a name is picked. */
 export function conditionLabel(condition: BuilderCondition | null): string | null {
   if (!condition || condition.stepId === '' || condition.field === '') return null
-  return `if ${condition.stepId}.${condition.field} ${CONDITION_OP_LABELS[condition.op]} ${condition.value}`
+  return `若 ${condition.stepId}.${condition.field} ${CONDITION_OP_LABELS[condition.op]} ${condition.value}`
 }
 
 /**
@@ -523,10 +523,10 @@ export function conditionLabel(condition: BuilderCondition | null): string | nul
  * check-dlq", "then the run ends", or "decides between 2 paths".
  */
 export function nextLabel(next: BuilderNext): string {
-  if (next.kind === 'end') return 'then the run ends'
-  if (next.kind === 'step') return next.to === '' ? 'then nowhere yet' : `then ${next.to}`
+  if (next.kind === 'end') return '然后运行结束'
+  if (next.kind === 'step') return next.to === '' ? '然后尚未指定去向' : `然后转到 ${next.to}`
   const n = next.cases.length
-  return `decides between ${n} path${n === 1 ? '' : 's'}`
+  return `在 ${n} 条路径间做分支`
 }
 
 /**
@@ -893,8 +893,8 @@ const isSet = (value: unknown) => value !== null && value !== undefined
  */
 export function fromSpec(spec: WorkflowSpec): FromSpecResult {
   const path = typeof spec.path === 'string' ? spec.path : ''
-  if (/\.py$/i.test(path)) return { ok: false, blocking: ['Python workflow (edit the .py file)'] }
-  if (!Array.isArray(spec.steps)) return { ok: false, blocking: ['steps (not a list)'] }
+  if (/\.py$/i.test(path)) return { ok: false, blocking: ['Python 工作流（请直接改 .py 文件）'] }
+  if (!Array.isArray(spec.steps)) return { ok: false, blocking: ['steps 不是列表'] }
 
   const blocking: string[] = []
   if (isSet(spec.mode) && spec.mode !== 'sequential') blocking.push(`mode: ${String(spec.mode)}`)
@@ -984,21 +984,21 @@ export function fromSpec(spec: WorkflowSpec): FromSpecResult {
  */
 export type BuilderErrors = Record<string, string>
 
-const NAME_HINT = 'Use 1 to 64 letters, digits, "_" or "-".'
+const NAME_HINT = '请使用 1 到 64 个字母、数字、"_" 或 "-"。'
 
 export const PLACEHOLDER_MESSAGE =
-  'Param values are fixed when you build the workflow, so {{...}} placeholders are not allowed.'
+  '构建工作流时参数值是固定的，因此不允许使用 {{...}} 占位符。'
 
 function nameError(value: string, what: string): string | null {
-  if (value === '') return `Enter ${what}.`
+  if (value === '') return `请输入${what}。`
   return NAME_RE.test(value) ? null : NAME_HINT
 }
 
 /** The checks every param value gets, declared or free-form. */
 function paramValueError(value: string): string | null {
-  if (LINE_BREAK_RE.test(value)) return 'A param value cannot contain a line break.'
+  if (LINE_BREAK_RE.test(value)) return '参数值不能包含换行。'
   // Count code points, as the server does, not UTF-16 units.
-  if ([...value].length > MAX_PARAM_VALUE_CHARS) return `A param value can have at most ${MAX_PARAM_VALUE_CHARS} characters.`
+  if ([...value].length > MAX_PARAM_VALUE_CHARS) return `参数值最多 ${MAX_PARAM_VALUE_CHARS} 个字符。`
   if (PLACEHOLDER_RE.test(value)) return PLACEHOLDER_MESSAGE
   return null
 }
@@ -1011,12 +1011,12 @@ function listValues(values: string[]): string {
 
 /** A declared param's value against its declaration. An empty value is missing. */
 function declaredValueError(param: DeclaredParam, value: string): string | null {
-  if (value === '') return param.required ? 'Required.' : null
+  if (value === '') return param.required ? '必填。' : null
   const general = paramValueError(value)
   if (general) return general
-  if (param.enum) return param.enum.includes(value) ? null : `Use one of: ${listValues(param.enum)}`
-  if (param.type === 'int' && !PARAM_INT_RE.test(value)) return 'Use a whole number, up to 18 digits.'
-  if (param.type === 'bool' && value !== 'true' && value !== 'false') return 'Use true or false.'
+  if (param.enum) return param.enum.includes(value) ? null : `请使用以下之一：${listValues(param.enum)}`
+  if (param.type === 'int' && !PARAM_INT_RE.test(value)) return '请使用整数，最多 18 位。'
+  if (param.type === 'bool' && value !== 'true' && value !== 'false') return '请使用 true 或 false。'
   return null
 }
 
@@ -1035,12 +1035,12 @@ function repeats(keys: string[]): Set<number> {
 function allowedError(field: AnswerField): string | null {
   const values = allowedValues(field)
   if (values.length === 0) return null
-  if (values.length > MAX_ENUM_VALUES) return `List at most ${MAX_ENUM_VALUES} values.`
+  if (values.length > MAX_ENUM_VALUES) return `最多列出 ${MAX_ENUM_VALUES} 个值。`
   if (field.type === 'integer' && values.some(v => !PARAM_INT_RE.test(v) || intText(v) === null)) {
-    return 'Use whole numbers, separated by commas.'
+    return '请用逗号分隔的整数。'
   }
   const normal = field.type === 'integer' ? values.map(v => intText(v) ?? v) : values
-  return new Set(normal).size === normal.length ? null : 'List each value once.'
+  return new Set(normal).size === normal.length ? null : '每个值只能列一次。'
 }
 
 /**
@@ -1061,43 +1061,43 @@ function conditionErrors(
   where: 'when' | 'case' = 'when',
 ): Record<string, string> {
   const names = where === 'case' ? namesAt(steps, index) : namesBefore(steps, index)
-  const reach = where === 'case' ? 'this step or an earlier step' : 'an earlier step'
-  if (condition.stepId === '' || condition.field === '') return { field: `Pick a name ${reach} returns.` }
+  const reach = where === 'case' ? '本步骤或更早步骤' : '更早步骤'
+  if (condition.stepId === '' || condition.field === '') return { field: `请选择一个${reach}返回的名称。` }
   const source = matchIn(names, condition)
   if (!source) {
-    return { field: where === 'case' ? 'Nothing this step can read returns this name. Pick another.' : 'No earlier step returns this name. Pick another.' }
+    return { field: where === 'case' ? '本步骤可读取的内容里没有这个名称，请换一个。' : '更早步骤没有返回这个名称，请换一个。' }
   }
   const out: Record<string, string> = {}
   const values = allowedValues(source)
   const value = condition.value
   if (isTextOp(condition.op)) {
-    if (source.type !== 'string') return { op: `${CONDITION_OP_LABELS[condition.op]} works on text only.` }
-    if (value === '') out.value = 'Enter the text to look for.'
-    else if (value.includes("'") && value.includes('"')) out.value = 'The text cannot hold both \' and ".'
+    if (source.type !== 'string') return { op: `「${CONDITION_OP_LABELS[condition.op]}」只能用于文本。` }
+    if (value === '') out.value = '请输入要查找的文本。'
+    else if (value.includes("'") && value.includes('"')) out.value = '文本不能同时包含 \' 和 "。'
     else if (values.length > 0 && !values.some(v => fold(v).includes(fold(value)))) {
-      out.value = 'None of the allowed values holds this text.'
+      out.value = '允许值中没有能匹配该文本的项。'
     }
     return out
   }
   if (isNumericOp(condition.op)) {
-    if (source.type !== 'integer') return { op: `${CONDITION_OP_LABELS[condition.op]} works on whole numbers only.` }
+    if (source.type !== 'integer') return { op: `「${CONDITION_OP_LABELS[condition.op]}」只能用于整数。` }
     // The server's grammar: an optional minus and 1 to 18 digits. "+5" or "05.0" would be refused there.
-    if (!PARAM_INT_RE.test(value.trim())) out.value = 'Use a whole number, up to 18 digits.'
+    if (!PARAM_INT_RE.test(value.trim())) out.value = '请使用整数，最多 18 位。'
     return out
   }
   if (source.type === 'boolean') {
-    if (value !== 'true' && value !== 'false') out.value = 'Pick true or false.'
+    if (value !== 'true' && value !== 'false') out.value = '请选择 true 或 false。'
   } else if (source.type === 'integer') {
-    if (!PARAM_INT_RE.test(value.trim())) out.value = 'Use a whole number, up to 18 digits.'
+    if (!PARAM_INT_RE.test(value.trim())) out.value = '请使用整数，最多 18 位。'
     else if (values.length > 0 && !values.map(v => intText(v) ?? v).includes(intText(value) ?? value.trim())) {
-      out.value = `Use one of: ${listValues(values)}`
+      out.value = `请使用以下之一：${listValues(values)}`
     }
   } else if (value === '') {
-    out.value = 'Enter a value.'
+    out.value = '请输入取值。'
   } else if (value.includes("'") && value.includes('"')) {
-    out.value = 'The value cannot hold both \' and ".'
+    out.value = '取值不能同时包含 \' 和 "。'
   } else if (values.length > 0 && !values.includes(value)) {
-    out.value = `Use one of: ${listValues(values)}`
+    out.value = `请使用其中之一：${listValues(values)}`
   }
   return out
 }
@@ -1116,28 +1116,28 @@ export function validateBuilder(wf: BuilderWorkflow): BuilderErrors {
     if (message) errors[key] = message
   }
 
-  put('name', nameError(wf.name, 'a workflow name'))
+  put('name', nameError(wf.name, '工作流名称'))
 
   const repeatedInputs = repeats(wf.inputs.map(i => i.name))
   wf.inputs.forEach((input, i) => {
-    put(`inputs.${i}.name`, nameError(input.name, 'an input name') ?? (repeatedInputs.has(i) ? 'Another input has this name.' : null))
+    put(`inputs.${i}.name`, nameError(input.name, '输入名称') ?? (repeatedInputs.has(i) ? '已有同名输入。' : null))
     if (input.default === null) return
-    if (input.type === 'int' && intText(input.default) === null) put(`inputs.${i}.default`, 'The default must be a whole number.')
-    if (input.type === 'bool' && input.default !== 'true' && input.default !== 'false') put(`inputs.${i}.default`, 'The default must be true or false.')
+    if (input.type === 'int' && intText(input.default) === null) put(`inputs.${i}.default`, '默认值必须是整数。')
+    if (input.type === 'bool' && input.default !== 'true' && input.default !== 'false') put(`inputs.${i}.default`, '默认值必须是 true 或 false。')
   })
 
-  if (wf.steps.length === 0) put('steps', 'Add at least one step.')
+  if (wf.steps.length === 0) put('steps', '至少要添加一个步骤。')
   const repeatedSteps = repeats(wf.steps.map(s => s.id))
   const skippable = skippableSteps(wf.steps)
   wf.steps.forEach((step, i) => {
     const at = `steps.${i}`
-    put(`${at}.id`, nameError(step.id, 'a step id') ?? (repeatedSteps.has(i) ? 'Another step has this id.' : null))
-    if (step.provider.trim() === '') put(`${at}.provider`, 'Pick a provider.')
-    if (step.agent.trim() === '') put(`${at}.agent`, 'Pick an agent profile.')
-    if (step.prompt.trim() === '') put(`${at}.prompt`, 'Write a prompt.')
-    if (step.retries.trim() !== '' && retriesText(step.retries) === null) put(`${at}.retries`, 'Use a whole number, 0 or more.')
+    put(`${at}.id`, nameError(step.id, '步骤 ID') ?? (repeatedSteps.has(i) ? '已有同名的步骤 ID。' : null))
+    if (step.provider.trim() === '') put(`${at}.provider`, '请选择 Provider。')
+    if (step.agent.trim() === '') put(`${at}.agent`, '请选择智能体配置档案。')
+    if (step.prompt.trim() === '') put(`${at}.prompt`, '请填写提示词。')
+    if (step.retries.trim() !== '' && retriesText(step.retries) === null) put(`${at}.retries`, '请使用大于等于 0 的整数。')
 
-    if (writtenParams(step).length > MAX_PARAMS) put(`${at}.params`, `A step can have at most ${MAX_PARAMS} params.`)
+    if (writtenParams(step).length > MAX_PARAMS) put(`${at}.params`, `一个步骤最多有 ${MAX_PARAMS} 个参数。`)
     const declared = step.declared.status === 'ready' ? step.declared : null
     declared?.params.forEach((param, k) => put(`${at}.declared.${k}`, declaredValueError(param, declared.values[k] ?? '')))
     const declaredNames = new Set(declared?.params.map(p => p.name) ?? [])
@@ -1145,23 +1145,23 @@ export function validateBuilder(wf: BuilderWorkflow): BuilderErrors {
     step.params.forEach((param, j) => {
       const key =
         param.key === ''
-          ? 'Enter a param name, or remove this row.'
+          ? '请输入参数名，或删除这一行。'
           : !PARAM_KEY_RE.test(param.key)
-            ? 'Start with a letter, then use up to 63 letters, digits, "_", "." or "-".'
+            ? '以字母开头，之后最多使用 63 个字母、数字、"_"、"." 或 "-"。'
             : declaredNames.has(param.key)
-              ? 'The profile declares this param. Set it in its row above.'
+              ? '配置档案已声明该参数，请在上面的对应行里设置。'
               : repeatedParams.has(j)
-                ? 'Another param has this name.'
+                ? '已有同名参数。'
                 : null
       put(`${at}.params.${j}.key`, key)
       put(`${at}.params.${j}.value`, paramValueError(param.value))
     })
 
-    if (step.answer.length > MAX_ANSWER_FIELDS) put(`${at}.answer`, `A step can return at most ${MAX_ANSWER_FIELDS} fields.`)
+    if (step.answer.length > MAX_ANSWER_FIELDS) put(`${at}.answer`, `一个步骤最多返回 ${MAX_ANSWER_FIELDS} 个字段。`)
     const repeatedFields = repeats(step.answer.map(f => f.name))
     step.answer.forEach((field, j) => {
       const nameMessage =
-        field.name === '' ? 'Enter a name, or remove this row.' : !NAME_RE.test(field.name) ? NAME_HINT : repeatedFields.has(j) ? 'Another field has this name.' : null
+        field.name === '' ? '请输入名称，或删除这一行。' : !NAME_RE.test(field.name) ? NAME_HINT : repeatedFields.has(j) ? '已有同名字段。' : null
       put(`${at}.answer.${j}.name`, nameMessage)
       put(`${at}.answer.${j}.allowed`, allowedError(field))
     })
@@ -1180,8 +1180,8 @@ export function validateBuilder(wf: BuilderWorkflow): BuilderErrors {
  */
 function targetError(steps: BuilderStep[], index: number, to: string): string | null {
   const at = steps.findIndex(s => s.id === to)
-  if (at < 0) return 'No step has this id. Pick another.'
-  if (at <= index) return 'Pick a step below this one.'
+  if (at < 0) return '没有这个步骤 ID，请换一个。'
+  if (at <= index) return '请选择下面的步骤。'
   return null
 }
 
@@ -1195,16 +1195,16 @@ function nextErrors(steps: BuilderStep[], index: number, skippable: ReadonlySet<
   const next = steps[index].next
   if (next.kind === 'end') return {}
   if (next.kind === 'step') {
-    if (next.to === '') return { next: 'Pick a step, or end the run.' }
+    if (next.to === '') return { next: '请选择一个步骤，或结束本次运行。' }
     const message = targetError(steps, index, next.to)
     return message ? { next: message } : {}
   }
   const out: Record<string, string> = {}
-  if (next.cases.length === 0) return { next: 'Add a case, or choose another Then.' }
-  if (steps[index].condition) out.next = 'A step that decides cannot also have a "Run this step" condition.'
+  if (next.cases.length === 0) return { next: '请添加一个分支，或改用其他「然后」方式。' }
+  if (steps[index].condition) out.next = '带条件分支的步骤不能再设「运行此步骤」条件。'
   next.cases.forEach((c, j) => {
     if (c.condition === null) {
-      if (j !== next.cases.length - 1) out[`next.${j}.field`] = 'Otherwise must be the last case.'
+      if (j !== next.cases.length - 1) out[`next.${j}.field`] = '「否则」分支必须是最后一个分支。'
     } else {
       for (const [key, message] of Object.entries(conditionErrors(steps, index, c.condition, 'case'))) {
         out[`next.${j}.${key}`] = message
@@ -1217,7 +1217,7 @@ function nextErrors(steps: BuilderStep[], index: number, skippable: ReadonlySet<
   })
   if (!out.next) {
     const culprit = skippedReadBy(steps[index], skippable)
-    if (culprit) out.next = `This decision needs an Otherwise, because step '${culprit}' can be skipped.`
+    if (culprit) out.next = `这个分支需要加「否则」，因为步骤 '${culprit}' 可能被跳过。`
   }
   return out
 }

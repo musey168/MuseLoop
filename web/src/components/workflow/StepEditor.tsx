@@ -83,21 +83,21 @@ export interface StepEditorProps {
 type Lookup = 'idle' | 'loading' | 'from-profile' | 'no-provider' | 'error'
 
 const LOOKUP_HINTS: Partial<Record<Lookup, string>> = {
-  'from-profile': 'From the profile.',
-  'no-provider': 'This profile names no provider. Pick one.',
-  error: 'Could not read the profile. Pick a provider.',
+  'from-profile': '来自配置档案。',
+  'no-provider': '该配置档案没有指定 provider，请选择一个。',
+  error: '读取配置档案失败，请选择一个 provider。',
 }
 
 const CALL_LABELS: Record<StepCall, string> = {
   handoff: 'handoff',
-  assign: 'assign (not built yet)',
-  send_message: 'send_message (not built yet)',
+  assign: 'assign（尚未实现）',
+  send_message: 'send_message（尚未实现）',
 }
 
 const CALL_HINTS: Record<StepCall, string> = {
-  handoff: 'Starts the agent, sends the prompt and waits for the answer.',
-  assign: 'Starts the agent and moves on without waiting.',
-  send_message: 'Sends the prompt to an agent that an earlier step started.',
+  handoff: '启动智能体，发送提示词并等待回答。',
+  assign: '启动智能体后直接继续，不等待回答。',
+  send_message: '向前一步启动的智能体发送提示词。',
 }
 
 const fieldBase = (invalid: boolean, width: string) =>
@@ -135,9 +135,9 @@ function FieldError({ message }: { message?: string }) {
 export function paramSpaceWarning(value: string): string | null {
   const starts = /^\s/.test(value)
   const ends = /\s$/.test(value)
-  if (starts && ends) return 'This value starts and ends with a space.'
-  if (starts) return 'This value starts with a space.'
-  if (ends) return 'This value ends with a space.'
+  if (starts && ends) return '该值开头和结尾都有空格。'
+  if (starts) return '该值开头有空格。'
+  if (ends) return '该值结尾有空格。'
   return null
 }
 
@@ -148,8 +148,8 @@ function SpaceWarning({ id, message }: { id: string; message: string | null }) {
 
 /** The placeholder of a declared param's text field: its default, or a hint at its type. */
 function declaredPlaceholder(param: DeclaredParam): string {
-  if (param.default !== null) return `default: ${param.default}`
-  return param.type === 'int' ? 'a whole number' : 'value'
+  if (param.default !== null) return `默认值：${param.default}`
+  return param.type === 'int' ? '整数' : '值'
 }
 
 /**
@@ -192,8 +192,8 @@ function DeclaredParamRow({ param, value, error, label, descriptionId, onChange 
   const shown = choices && value !== '' && !choices.includes(value) ? [value, ...choices] : choices
   const control = shown ? (
     <select {...common} value={value} onChange={e => onChange(e.target.value)} className={selectClass(!!error)}>
-      {!param.required && <option value="">{param.default !== null ? `not set (default: ${param.default})` : 'not set'}</option>}
-      {param.required && value === '' && <option value="" disabled>Pick a value</option>}
+      {!param.required && <option value="">{param.default !== null ? `未设置（默认值：${param.default}）` : '未设置'}</option>}
+      {param.required && value === '' && <option value="" disabled>请选择取值</option>}
       {shown.map(c => <option key={c} value={c}>{c}</option>)}
     </select>
   ) : (
@@ -309,11 +309,11 @@ function ConditionFields({ condition, names, labels, errors, onChange }: {
       >
         {!picked && (
           <option value={nameKey(condition.stepId, condition.field)}>
-            {condition.stepId && condition.field ? `${condition.stepId} › ${condition.field}` : 'Pick a name'}
+            {condition.stepId && condition.field ? `${condition.stepId} › ${condition.field}` : '请选择名称'}
           </option>
         )}
         {groups.map((g, k) => (
-          <optgroup key={`${g.stepId}-${k}`} label={`${g.stepId} returns`}>
+          <optgroup key={`${g.stepId}-${k}`} label={`${g.stepId} 返回`}>
             {g.names.map(name => (
               <option key={name.field.name} value={nameKey(name.stepId, name.field.name)}>
                 {`${name.stepId} › ${name.field.name}`}
@@ -341,7 +341,7 @@ function ConditionFields({ condition, names, labels, errors, onChange }: {
           onChange={e => setValue(e.target.value)}
           className={`min-w-[8rem] flex-1 font-mono ${selectClass(!!errors.value, '')}`}
         >
-          {!choices.includes(condition.value) && <option value={condition.value}>{condition.value || 'Pick a value'}</option>}
+          {!choices.includes(condition.value) && <option value={condition.value}>{condition.value || '请选择取值'}</option>}
           {choices.map(v => <option key={v} value={v}>{v}</option>)}
         </select>
       ) : (
@@ -351,7 +351,7 @@ function ConditionFields({ condition, names, labels, errors, onChange }: {
           value={condition.value}
           onChange={e => setValue(e.target.value)}
           inputMode={type === 'integer' ? 'numeric' : undefined}
-          placeholder={isTextOp(condition.op) ? 'text to look for' : type === 'integer' ? 'a whole number' : 'value'}
+          placeholder={isTextOp(condition.op) ? '要匹配的文本' : type === 'integer' ? '整数' : '值'}
           spellCheck={false}
           className={`min-w-[8rem] flex-1 font-mono ${fieldClass(!!errors.value, '')}`}
         />
@@ -382,32 +382,32 @@ function RunThisStep({ n, condition, earlier, errors, onChange }: {
 
   const hint = !condition
     ? earlier.length === 0
-      ? 'Only if needs an earlier step with an answer format.'
-      : 'Runs every time.'
+      ? '「仅当」需要前面有带回答格式的步骤。'
+      : '每次都会执行。'
     : isTextOp(condition.op)
-      ? 'Decided when the run reaches this step. The match ignores case. If it does not match, the step is skipped, and the run page says why.'
+      ? '运行到这个步骤时判定。匹配忽略大小写；不匹配则跳过该步骤，运行页会说明原因。'
       : type === 'string' && values.length === 0
-        ? 'An agent rarely writes the same words twice. Use contains, or give the field allowed values.'
-        : 'Decided when the run reaches this step. If it does not match, the step is skipped, and the run page says why.'
+        ? '智能体很少两次写出完全相同的话。可以用「包含」，或给该字段设定允许值。'
+        : '运行到这个步骤时判定。不匹配则跳过该步骤，运行页会说明原因。'
 
   return (
     <div data-testid={`step-${n}-run`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-gray-400">Run this step</span>
+        <span className="text-xs text-gray-400">运行此步骤</span>
         <select
-          aria-label={`When step ${n} runs`}
+          aria-label={`步骤 ${n} 的运行条件`}
           value={condition ? 'if' : 'always'}
           onChange={e => (e.target.value === 'if' ? turnOn() : onChange({ condition: null }))}
           className={selectClass(false, 'w-auto')}
         >
-          <option value="always">Always</option>
-          <option value="if" disabled={earlier.length === 0 && !condition}>Only if</option>
+          <option value="always">总是</option>
+          <option value="if" disabled={earlier.length === 0 && !condition}>仅当</option>
         </select>
         {condition && (
           <ConditionFields
             condition={condition}
             names={earlier}
-            labels={{ name: `What step ${n} checks`, op: `How step ${n} compares`, value: `Value step ${n} compares with` }}
+            labels={{ name: `步骤 ${n} 读取的内容`, op: `步骤 ${n} 的比较方式`, value: `步骤 ${n} 的比较值` }}
             errors={{ field: fieldError, op: opError, value: valueError }}
             onChange={update => onChange(s => (s.condition ? { condition: update(s.condition) } : {}))}
           />
@@ -425,7 +425,7 @@ function RunThisStep({ n, condition, earlier, errors, onChange }: {
 const BLANK_CONDITION: BuilderCondition = { stepId: '', field: '', op: '==', value: '' }
 
 /** The select of where a path goes: one of the steps below, or the end of the run. */
-function GoesTo({ label, value, below, invalid, onChange, endLabel = 'End the run' }: {
+function GoesTo({ label, value, below, invalid, onChange, endLabel = '结束本次运行' }: {
   label: string
   value: string
   below: string[]
@@ -506,54 +506,54 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
 
   const hint =
     next.kind === 'end'
-      ? 'The run ends after this step. Every step after it is skipped.'
+      ? '运行到此步骤后结束，之后的步骤全部跳过。'
       : next.kind === 'step'
         ? below.length === 0
-          ? 'Nothing comes after this step, so it can only end the run.'
-          : 'The run goes straight to this step, whatever this step answers.'
-        : 'The first case that holds wins, so the order matters. Otherwise covers every other answer.'
+          ? '此步骤之后没有别的步骤，只能结束运行。'
+          : '无论此步骤返回什么，运行都直接进入该步骤。'
+        : '第一个成立的分支生效，所以顺序很重要。「否则」覆盖其余所有回答。'
   // A step that decides cannot also have a `when`: the server refuses both on one step.
   const noDecide = below.length === 0 || hasCondition
 
   return (
     <div data-testid={`step-${n}-then`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-gray-400">Then</span>
+        <span className="text-xs text-gray-400">然后</span>
         <select
-          aria-label={`What happens after step ${n}`}
+          aria-label={`步骤 ${n} 之后做什么`}
           value={next.kind}
           onChange={e => setMode(e.target.value as BuilderNext['kind'])}
           className={selectClass(!!errors.next, 'w-auto')}
         >
-          <option value="step" disabled={below.length === 0 && next.kind !== 'step'}>Go to a step</option>
-          <option value="end">End the run</option>
-          <option value="decide" disabled={noDecide && next.kind !== 'decide'}>Decide</option>
+          <option value="step" disabled={below.length === 0 && next.kind !== 'step'}>转到某个步骤</option>
+          <option value="end">结束运行</option>
+          <option value="decide" disabled={noDecide && next.kind !== 'decide'}>条件分支</option>
         </select>
         {next.kind === 'step' && (
           <GoesTo
-            label={`Step ${n} goes to`}
+            label={`步骤 ${n} 转到`}
             value={next.to}
             below={below}
             invalid={!!errors.next}
-            endLabel="Pick a step"
+            endLabel="请选择步骤"
             onChange={to => onChange({ next: { kind: 'step', to } })}
           />
         )}
       </div>
 
       {next.kind === 'decide' && (
-        <ol className="mt-1.5 space-y-1.5" aria-label={`Cases of step ${n}`}>
+        <ol className="mt-1.5 space-y-1.5" aria-label={`步骤 ${n} 的分支`}>
           {whenCases.map((c, j) => (
             <li key={j} data-testid={`step-${n}-case-${j + 1}`}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-gray-400">{j === 0 ? 'If' : 'Else if'}</span>
+                <span className="text-xs text-gray-400">{j === 0 ? '如果' : '否则如果'}</span>
                 <ConditionFields
                   condition={c.condition ?? BLANK_CONDITION}
                   names={readable}
                   labels={{
-                    name: `What step ${n} case ${j + 1} checks`,
-                    op: `How step ${n} case ${j + 1} compares`,
-                    value: `Value step ${n} case ${j + 1} compares with`,
+                    name: `步骤 ${n} 第 ${j + 1} 个分支读取的内容`,
+                    op: `步骤 ${n} 第 ${j + 1} 个分支的比较方式`,
+                    value: `步骤 ${n} 第 ${j + 1} 个分支的比较值`,
                   }}
                   errors={{
                     field: errors[`next.${j}.field`],
@@ -562,9 +562,9 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
                   }}
                   onChange={update => setCase(j, current => ({ ...current, condition: update(current.condition ?? BLANK_CONDITION) }))}
                 />
-                <span className="text-xs text-gray-400">go to</span>
+                <span className="text-xs text-gray-400">转到</span>
                 <GoesTo
-                  label={`Step ${n} case ${j + 1} goes to`}
+                  label={`步骤 ${n} 第 ${j + 1} 个分支转到`}
                   value={c.to}
                   below={below}
                   invalid={!!errors[`next.${j}.to`]}
@@ -573,7 +573,7 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
                 <button
                   type="button"
                   onClick={() => removeCase(j)}
-                  aria-label={`Remove step ${n} case ${j + 1}`}
+                  aria-label={`删除步骤 ${n} 的第 ${j + 1} 个分支`}
                   className="shrink-0 p-1 text-gray-500 hover:text-red-400"
                 >
                   <X size={14} aria-hidden="true" />
@@ -588,9 +588,9 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
           {otherwise && (
             <li data-testid={`step-${n}-otherwise`}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-gray-400">Otherwise go to</span>
+                <span className="text-xs text-gray-400">否则转到</span>
                 <GoesTo
-                  label={`Step ${n} otherwise goes to`}
+                  label={`步骤 ${n} 的否则分支转到`}
                   value={otherwise.to}
                   below={below}
                   invalid={!!errors[`next.${cases.length - 1}.to`]}
@@ -599,7 +599,7 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
                 <button
                   type="button"
                   onClick={() => removeCase(cases.length - 1)}
-                  aria-label={`Remove step ${n} otherwise`}
+                  aria-label={`删除步骤 ${n} 的否则分支`}
                   className="shrink-0 p-1 text-gray-500 hover:text-red-400"
                 >
                   <X size={14} aria-hidden="true" />
@@ -614,7 +614,7 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
               onClick={addCase}
               className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
             >
-              <Plus size={13} aria-hidden="true" /> Add case
+              <Plus size={13} aria-hidden="true" /> 添加分支
             </button>
             {!otherwise && (
               <button
@@ -622,7 +622,7 @@ function ThenThisStep({ n, next, below, readable, hasCondition, errors, onChange
                 onClick={() => setCases(current => [...current, { condition: null, to: '' }])}
                 className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
               >
-                <Plus size={13} aria-hidden="true" /> Add Otherwise
+                <Plus size={13} aria-hidden="true" /> 添加「否则」分支
               </button>
             )}
           </li>
@@ -655,11 +655,10 @@ function AnswerFormat({ n, stepId, answer, errors, onChange }: {
   return (
     <fieldset className="space-y-1.5" data-testid={`step-${n}-answer`}>
       <legend className="text-xs text-gray-400">
-        Answer format <span className="text-gray-600">optional</span>
+        回答格式 <span className="text-gray-600">可选</span>
       </legend>
       <p className="text-[11px] text-gray-500">
-        The names this step returns, and what each holds. MUSELOOP asks the agent to return them. A later step can run
-        only when one of them matches, and its prompt can use one as{' '}
+        此步骤要返回的名称，以及每个名称的内容。museloop 会要求智能体按格式返回。只有其中一个匹配时，后续步骤才会运行，其提示词可以用{' '}
         <code className="font-mono text-gray-400">{`{{steps.${stepId || 'ID'}.output.NAME}}`}</code>.
       </p>
       {answer.map((field, j) => {
@@ -669,16 +668,16 @@ function AnswerFormat({ n, stepId, answer, errors, onChange }: {
           <div key={j}>
             <div className="flex items-center gap-2">
               <input
-                aria-label={`Step ${n} answer field ${j + 1} name`}
+                aria-label={`步骤 ${n} 第 ${j + 1} 个回答字段的名称`}
                 aria-invalid={!!nameError}
                 value={field.name}
                 onChange={e => setField(j, () => ({ name: e.target.value }))}
-                placeholder="name"
+                placeholder="名称"
                 spellCheck={false}
                 className={`font-mono ${fieldClass(!!nameError, 'w-40 shrink-0')}`}
               />
               <select
-                aria-label={`Step ${n} answer field ${j + 1} type`}
+                aria-label={`步骤 ${n} 第 ${j + 1} 个回答字段的类型`}
                 value={field.type}
                 onChange={e => {
                   const type = e.target.value as AnswerType
@@ -689,19 +688,19 @@ function AnswerFormat({ n, stepId, answer, errors, onChange }: {
                 {ANSWER_TYPES.map(t => <option key={t} value={t}>{ANSWER_TYPE_LABELS[t]}</option>)}
               </select>
               <input
-                aria-label={`Step ${n} answer field ${j + 1} allowed values`}
+                aria-label={`步骤 ${n} 第 ${j + 1} 个回答字段的允许值`}
                 aria-invalid={!!allowedError}
                 value={field.allowed}
                 disabled={field.type === 'boolean'}
                 onChange={e => setField(j, () => ({ allowed: e.target.value }))}
-                placeholder={field.type === 'boolean' ? 'true or false' : 'allowed values, separated by commas (optional)'}
+                placeholder={field.type === 'boolean' ? 'true 或 false' : '允许值，用逗号分隔（可选）'}
                 spellCheck={false}
                 className={`disabled:opacity-60 ${fieldClass(!!allowedError, 'min-w-0 flex-1')}`}
               />
               <button
                 type="button"
                 onClick={() => remove(j)}
-                aria-label={`Remove step ${n} answer field ${j + 1}`}
+                aria-label={`删除步骤 ${n} 的第 ${j + 1} 个回答字段`}
                 className="shrink-0 p-1 text-gray-500 hover:text-red-400"
               >
                 <X size={14} aria-hidden="true" />
@@ -720,11 +719,11 @@ function AnswerFormat({ n, stepId, answer, errors, onChange }: {
           disabled={answer.length >= MAX_ANSWER_FIELDS}
           className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200 disabled:opacity-50"
         >
-          <Plus size={13} aria-hidden="true" /> Add field
+          <Plus size={13} aria-hidden="true" /> 添加字段
         </button>
         {answer.length > 0 && (
           <span className="text-[11px] text-gray-500" data-testid={`step-${n}-answer-example`}>
-            The agent returns, for example: <code className="font-mono text-gray-300">{exampleAnswer(answer)}</code>
+            智能体返回示例：<code className="font-mono text-gray-300">{exampleAnswer(answer)}</code>
           </span>
         )}
       </div>
@@ -762,7 +761,7 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
           setSearchError(null)
         })
         .catch((e: ApiError) => {
-          if (token.isCurrent()) setSearchError(e?.detail || e?.message || 'Search failed')
+          if (token.isCurrent()) setSearchError(e?.detail || e?.message || '搜索失败')
         })
         .finally(() => {
           if (token.isCurrent()) setSearching(false)
@@ -858,9 +857,9 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
   return (
     <div className="space-y-3">
       <label className="block">
-        <span className="text-xs text-gray-400">Step id</span>
+        <span className="text-xs text-gray-400">步骤 ID</span>
         <input
-          aria-label={`Step ${n} id`}
+          aria-label={`步骤 ${n} 的 ID`}
           aria-invalid={!!errors.id}
           value={step.id}
           onChange={e => onChange({ id: e.target.value })}
@@ -875,7 +874,7 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
       )}
 
       <div>
-        <span className="text-xs text-gray-400">Agent profile</span>
+        <span className="text-xs text-gray-400">智能体配置档案</span>
         {step.agent ? (
           <div className="mt-1 flex items-center gap-2">
             <span className="truncate rounded-sm bg-gray-800 px-2 py-0.5 font-mono text-sm text-gray-100" data-testid={`step-${n}-agent`}>
@@ -884,39 +883,39 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
             <button
               type="button"
               onClick={() => setCloneSource(step.agent)}
-              aria-label={`Clone profile ${step.agent}`}
+              aria-label={`克隆配置档案 ${step.agent}`}
               className="inline-flex items-center gap-1 rounded-lg border border-gray-700 px-2 py-0.5 text-xs text-gray-300 hover:bg-gray-800"
             >
-              <Copy size={12} aria-hidden="true" /> Clone
+              <Copy size={12} aria-hidden="true" /> 克隆
             </button>
-            {lookup === 'loading' && <Loader2 size={12} className="animate-spin text-gray-500" aria-label="Reading the profile" />}
+            {lookup === 'loading' && <Loader2 size={12} className="animate-spin text-gray-500" aria-label="正在读取配置档案" />}
           </div>
         ) : (
-          <p className="mt-1 text-xs text-gray-500">No profile picked yet. Search for one below.</p>
+          <p className="mt-1 text-xs text-gray-500">尚未选择配置档案，可在下方搜索。</p>
         )}
         <div className="relative mt-1.5">
           <Search size={13} aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-gray-500" />
           <input
             type="search"
-            aria-label={`Search profiles for step ${n}`}
+            aria-label={`为步骤 ${n} 搜索配置档案`}
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search profiles by name, role or capability"
+            placeholder="按名称、角色或能力搜索配置档案"
             className={`pl-7 ${fieldClass(!!errors.agent && !step.agent)}`}
           />
         </div>
-        {searching && <p className="mt-1 text-xs text-gray-500">Searching...</p>}
+        {searching && <p className="mt-1 text-xs text-gray-500">正在搜索…</p>}
         {searchError && <p className="mt-1 text-xs text-red-400" role="alert">{searchError}</p>}
         {results && !searching && (results.length === 0 ? (
-          <p className="mt-1 text-xs text-gray-500">No profiles match.</p>
+          <p className="mt-1 text-xs text-gray-500">没有匹配的配置档案。</p>
         ) : (
-          <ul aria-label={`Profile results for step ${n}`} className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-700 divide-y divide-gray-800">
+          <ul aria-label={`步骤 ${n} 的配置档案搜索结果`} className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-gray-700 divide-y divide-gray-800">
             {results.map(r => (
               <li key={r.name}>
                 <button
                   type="button"
                   onClick={() => selectProfile(r.name)}
-                  aria-label={`Use profile ${r.name}`}
+                  aria-label={`使用配置档案 ${r.name}`}
                   className="block w-full px-2 py-1.5 text-left hover:bg-gray-800"
                 >
                   <span className="font-mono text-sm text-gray-100">{r.name}</span>
@@ -932,27 +931,27 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
 
       <div>
         <label className="block">
-          <span className="text-xs text-gray-400">Provider</span>
+          <span className="text-xs text-gray-400">提供方</span>
           {providerOptions.length > 0 ? (
             <select
-              aria-label={`Provider for step ${n}`}
+              aria-label={`步骤 ${n} 的提供方`}
               aria-invalid={!!errors.provider}
               value={step.provider}
               onChange={e => pickProvider(e.target.value)}
               className={`mt-1 ${selectClass(!!errors.provider)}`}
             >
-              <option value="">Pick a provider</option>
+              <option value="">请选择提供方</option>
               {providerOptions.map(p => (
-                <option key={p.name} value={p.name}>{p.installed ? p.name : `${p.name} (not installed)`}</option>
+                <option key={p.name} value={p.name}>{p.installed ? p.name : `${p.name}（未安装）`}</option>
               ))}
             </select>
           ) : (
             <input
-              aria-label={`Provider for step ${n}`}
+              aria-label={`步骤 ${n} 的提供方`}
               aria-invalid={!!errors.provider}
               value={step.provider}
               onChange={e => pickProvider(e.target.value)}
-              placeholder="for example claude_code"
+              placeholder="例如 claude_code"
               spellCheck={false}
               className={`mt-1 font-mono ${fieldClass(!!errors.provider)}`}
             />
@@ -964,9 +963,9 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
 
       <div>
         <label className="block">
-          <span className="text-xs text-gray-400">Call type</span>
+          <span className="text-xs text-gray-400">调用类型</span>
           <select
-            aria-label={`Call type for step ${n}`}
+            aria-label={`步骤 ${n} 的调用类型`}
             value={step.call}
             onChange={e => onChange({ call: e.target.value as StepCall })}
             className={`mt-1 ${selectClass(false)}`}
@@ -977,31 +976,31 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
         <p className="mt-0.5 text-xs text-gray-500">{CALL_HINTS[step.call]}</p>
         {isReservedCall(step.call) && (
           <p className="mt-0.5 text-xs text-amber-300" data-testid={`step-${n}-reserved`}>
-            Not built yet. The step saves, validates and shows in the flow, but a run is refused until {step.call} is built.
+            尚未实现。该步骤可以保存、校验并显示在流程图中，但在 {step.call} 实现之前，运行会被拒绝。
           </p>
         )}
       </div>
 
       <fieldset>
-        <legend className="text-xs text-gray-400">Params</legend>
+        <legend className="text-xs text-gray-400">参数</legend>
         <p className="text-[11px] text-gray-500">
-          Added to the end of the prompt. The profile's params come first, then the rows below in their order.
-          Params are journaled in plaintext, so do not enter secrets.
+          这些参数会追加到提示词末尾。先是配置档案声明的参数，然后是下方各行。
+          参数会以明文记入日志，请勿填入密钥。
         </p>
         {showDeclared && (
           <div
             role="group"
-            aria-label={`Params from the profile for step ${n}`}
+            aria-label={`步骤 ${n} 来自配置档案的参数`}
             className="mt-1.5 space-y-1.5 rounded-lg border border-gray-800 p-2"
           >
-            <p className="text-xs text-gray-300">Params from the profile</p>
-            {reading && <p className="text-[11px] text-gray-500">Reading the profile's params...</p>}
+            <p className="text-xs text-gray-300">来自配置档案的参数</p>
+            {reading && <p className="text-[11px] text-gray-500">正在读取配置档案的参数…</p>}
             {!reading && declared.status === 'error' && (
-              <p className="text-[11px] text-amber-300">Couldn't load this profile, so its params can't be checked.</p>
+              <p className="text-[11px] text-amber-300">无法加载该配置档案，因此无法校验它的参数。</p>
             )}
             {!reading && declared.status === 'ready' && declared.params.length === 0 && (
               <p className="text-[11px] text-gray-500">
-                This profile declares no params. Clone it above, or edit it in the Profiles tab, to add some.
+                该配置档案没有声明任何参数。可在上方克隆，或到「配置档案」标签页编辑后添加。
               </p>
             )}
             {declared.status === 'ready' && declaredRows.length > 0 && (
@@ -1012,7 +1011,7 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
                     param={param}
                     value={declared.values[k] ?? ''}
                     error={errors[`declared.${k}`]}
-                    label={`Step ${n} param ${param.name}`}
+                    label={`步骤 ${n} 的参数 ${param.name}`}
                     descriptionId={`${uid}-declared-${k}`}
                     onChange={value => setDeclaredValue(param.name, value)}
                   />
@@ -1031,28 +1030,28 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
               <div key={j}>
                 <div className="flex items-center gap-1.5">
                   <input
-                    aria-label={`Step ${n} param ${j + 1} name`}
+                    aria-label={`步骤 ${n} 第 ${j + 1} 个参数的名称`}
                     aria-invalid={!!keyError}
                     value={p.key}
                     onChange={e => setParam(j, { key: e.target.value })}
-                    placeholder="name"
+                    placeholder="名称"
                     spellCheck={false}
                     className={`font-mono ${fieldClass(!!keyError, 'w-40 shrink-0')}`}
                   />
                   <input
-                    aria-label={`Step ${n} param ${j + 1} value`}
+                    aria-label={`步骤 ${n} 第 ${j + 1} 个参数的值`}
                     aria-invalid={!!valueError}
                     aria-describedby={warning ? warningId : undefined}
                     value={p.value}
                     onChange={e => setParam(j, { value: e.target.value })}
-                    placeholder="value"
+                    placeholder="值"
                     spellCheck={false}
                     className={fieldClass(!!valueError, 'min-w-0 flex-1')}
                   />
                   <button
                     type="button"
                     onClick={() => removeParam(j)}
-                    aria-label={`Remove step ${n} param ${j + 1}`}
+                    aria-label={`删除步骤 ${n} 的第 ${j + 1} 个参数`}
                     className="shrink-0 p-1 text-gray-500 hover:text-red-400"
                   >
                     <X size={14} aria-hidden="true" />
@@ -1071,20 +1070,20 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
             disabled={writtenParams(step).length >= MAX_PARAMS}
             className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200 disabled:opacity-50"
           >
-            <Plus size={13} aria-hidden="true" /> Add param
+            <Plus size={13} aria-hidden="true" /> 添加参数
           </button>
         </div>
       </fieldset>
 
       <label className="block">
-        <span className="text-xs text-gray-400">Prompt</span>
+        <span className="text-xs text-gray-400">提示词</span>
         <textarea
-          aria-label={`Prompt for step ${n}`}
+          aria-label={`步骤 ${n} 的提示词`}
           aria-invalid={!!errors.prompt}
           rows={4}
           value={step.prompt}
           onChange={e => onChange({ prompt: e.target.value })}
-          placeholder="What the agent should do. Use {{workflow.inputs.NAME}} to insert an input."
+          placeholder="这个步骤要让智能体做什么。用 {{workflow.inputs.NAME}} 插入输入。"
           className={`mt-1 ${fieldClass(!!errors.prompt)}`}
         />
       </label>
@@ -1112,34 +1111,34 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
           className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
         >
           {showAdvanced ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
-          Advanced
+          高级设置
         </button>
         {showAdvanced && (
           <div className="mt-1.5 grid grid-cols-2 gap-2">
             <label className="block">
-              <span className="text-xs text-gray-400">Retries</span>
+              <span className="text-xs text-gray-400">重试次数</span>
               <input
-                aria-label={`Retries for step ${n}`}
+                aria-label={`步骤 ${n} 的重试次数`}
                 aria-invalid={!!errors.retries}
                 inputMode="numeric"
                 value={step.retries}
                 onChange={e => onChange({ retries: e.target.value })}
-                placeholder="engine default"
+                placeholder="引擎默认值"
                 className={`mt-1 ${fieldClass(!!errors.retries)}`}
               />
               <FieldError message={errors.retries} />
             </label>
             <label className="block">
-              <span className="text-xs text-gray-400">On failure</span>
+              <span className="text-xs text-gray-400">失败时</span>
               <select
-                aria-label={`On failure for step ${n}`}
+                aria-label={`步骤 ${n} 失败时的处理`}
                 value={step.onFailure}
                 onChange={e => onChange({ onFailure: e.target.value as OnFailure })}
                 className={`mt-1 ${selectClass(false)}`}
               >
-                <option value="">engine default</option>
-                <option value="halt">halt</option>
-                <option value="continue">continue</option>
+                <option value="">引擎默认值</option>
+                <option value="halt">中止</option>
+                <option value="continue">继续</option>
               </select>
             </label>
           </div>
@@ -1156,8 +1155,8 @@ export function StepEditor({ step, index, errors = {}, providers, earlier = [], 
             showNotice({
               type: 'success',
               message: warnings.length
-                ? `Cloned to ${name}, with ${warnings.length} warning${warnings.length > 1 ? 's' : ''}`
-                : `Cloned to ${name}`,
+                ? `已克隆到 ${name}，附带 ${warnings.length} 条警告`
+                : `已克隆到 ${name}`,
             })
             selectProfile(name)
           }}

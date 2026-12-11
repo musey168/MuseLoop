@@ -1,6 +1,6 @@
 # MUSELOOP Web UI
 
-A single-page dashboard for managing museloop sessions, agents, flows, and settings from the browser.
+A single-page dashboard for museloop, the agent orchestration control plane: sessions, agents, flows, and settings from the browser.
 
 ## Dependency security
 
@@ -123,14 +123,14 @@ Manages scheduled agent sessions (cron-based). Lists all flows with schedule, ne
 
 ### Settings (`SettingsPanel.tsx`)
 
-Configures agent profile directories per provider. Reads and writes to `~/.aws/cli-agent-orchestrator/settings.json` via the `/settings/agent-dirs` API endpoint. Default directories:
+Configures agent profile directories per provider. Reads and writes to `~/.museloop/settings.json` via the `/settings/agent-dirs` API endpoint. Default directories:
 
 | Provider | Default Directory |
 |----------|------------------|
 | Kiro CLI | `~/.kiro/agents` |
-| Claude Code | `~/.aws/cli-agent-orchestrator/agent-store` |
-| Codex | `~/.aws/cli-agent-orchestrator/agent-store` |
-| MUSELOOP Installed | `~/.aws/cli-agent-orchestrator/agent-context` |
+| Claude Code | `~/.museloop/agent-store` |
+| Codex | `~/.museloop/agent-store` |
+| MUSELOOP Installed | `~/.museloop/agent-context` |
 
 Users can also add extra custom directories that are scanned for agent profiles.
 
