@@ -2,7 +2,19 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"fmt"
+	"time"
+)
+
+// RunEventFailed 是「运行失败」事件类型：交接校验不过等失败态写入 run_events 供运行历史回查。
+const RunEventFailed = "failed"
+
+// 门禁命令的运行事件类型：每条命令跑完都落一条，成功失败都进产物快照（#77）。
+const (
+	RunEventGatePass = "gate_pass"
+	RunEventGateFail = "gate_fail"
 )
 
 // RunEvent 是一条运行事件。#91（运行历史）会把这里扩展成完整的工具轨迹与日志关联，
@@ -14,6 +26,29 @@ type RunEvent struct {
 	Message   string `json:"message"`
 	Data      string `json:"data"` // 原始 JSON 文本
 	CreatedAt string `json:"created_at"`
+}
+
+// AppendRunEvent 追加一条运行事件，作为「产物快照」接缝：门禁命令的退出码与输出按 kind 落库可查。
+// data 为 nil 时落空对象。写入失败明确报错，绝不静默丢弃审计。
+func (s *Store) AppendRunEvent(ctx context.Context, issueID, kind, message string, data map[string]any) error {
+	if data == nil {
+		data = map[string]any{}
+	}
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return fmt.Errorf("序列化运行事件失败：%w", err)
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	return s.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx,
+			"INSERT INTO run_events (issue_id, kind, message, data, created_at) VALUES (?, ?, ?, ?, ?)",
+			issueID, kind, message, string(raw), now,
+		)
+		if err != nil {
+			return fmt.Errorf("写入运行事件失败：%w", err)
+		}
+		return nil
+	})
 }
 
 // ListRunEvents 按工单列出运行事件，按写入顺序稳定排序。

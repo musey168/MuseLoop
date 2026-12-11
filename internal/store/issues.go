@@ -460,3 +460,32 @@ func (s *Store) MarkWaitingHuman(ctx context.Context, id string) error {
 		return nil
 	})
 }
+
+// MarkFailed 把工单标记为失败（failed），把失败原因写一条 failed 运行事件供运行历史回查，
+// 并清空认领租约持有人。交接校验不过时用：票不再是"在跑"，失败原因可查。
+// 工单不存在返回 ErrIssueNotFound。
+func (s *Store) MarkFailed(ctx context.Context, id, reason string) error {
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	return s.Write(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			"UPDATE issues SET status = 'failed', updated_at = ? WHERE id = ?", now, id)
+		if err != nil {
+			return fmt.Errorf("更新工单状态失败：%w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrIssueNotFound
+		}
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE leases SET holder = '', expires_at = ? WHERE issue_id = ?", now, id); err != nil {
+			return fmt.Errorf("释放租约失败：%w", err)
+		}
+		data, _ := json.Marshal(map[string]string{"reason": reason})
+		if _, err := tx.ExecContext(ctx,
+			"INSERT INTO run_events (issue_id, kind, message, data, created_at) VALUES (?, ?, ?, ?, ?)",
+			id, RunEventFailed, reason, string(data), now,
+		); err != nil {
+			return fmt.Errorf("写入失败事件失败：%w", err)
+		}
+		return nil
+	})
+}

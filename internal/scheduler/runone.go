@@ -2,8 +2,8 @@
 //
 // #76 的最小 run-one 主干：认领一张文件型票 → 定位本机 checkout → 建 worktree + 私有
 // CODEX_HOME → 起 codex 线程 → 发首回合 → 读 .museloop/handoff.json → 票推进到待确认
-// （waiting_human）。#84 把 run-one 升级成自动主循环：每跳 同步 → 认领 → 派工 → 回收。
-// 并发桶、成本刹车、四层验证归后续票。
+// （waiting_human）。#77 在回合后加命令门禁。#78 强校验交接字段。#84 把 run-one 升级成
+// 自动主循环：每跳 同步 → 认领 → 派工 → 回收。并发桶、成本刹车、独立评审/人工验收归后续票。
 // 派工时序参考 Sortie internal/orchestrator（主循环与回收，只读形状，Apache-2.0 §4）。
 package scheduler
 
@@ -29,8 +29,8 @@ import (
 // fileSource 是文件型票在 issues 表里的来源标识。
 const fileSource = "file"
 
-// Handoff 是本票最小读取的交接字段：PR 号、仓库、分支。
-// 严格校验（按交付类型逐字段判定）归 #78，这里只把三样读出来。
+// Handoff 是代码票的交接字段：PR 号、仓库、分支。
+// 逐字段强校验见 validateHandoff（#78）；research / ops 的按类型校验归 #176。
 type Handoff struct {
 	PRNumber any    `json:"pr_number"`
 	Repo     string `json:"repo"`
@@ -50,6 +50,10 @@ type RunOneConfig struct {
 	// NewDriver 按私有 CODEX_HOME 与尝试次数造一个 harness driver；
 	// 生产用真 codex（见 CodexFactory），测试注入假 driver。
 	NewDriver func(codexHome string, attempt int) harness.Driver
+	// GateCommands 是项目级门禁命令默认值；票级 checks/gate 覆盖它（#77）。
+	GateCommands []string
+	// GateRetryLimit 是门禁失败后续跑重试次数上限；<=0 用默认值。
+	GateRetryLimit int
 }
 
 // Result 是一张票跑通的产出。
@@ -61,8 +65,8 @@ type Result struct {
 }
 
 // RunOne 同步文件型票、认领一张待办、跑通到待确认，返回产出。
-// 内部拆成「派工」与「读交接推进」两段：主循环（loop.go）复用这两段分别作为
-// 派工阶段与回收阶段，RunOne 只是把它们串成一次性跑通。
+// 内部拆成「派工」与「读交接推进」两段：主循环（loop.go）复用这两段分别作为派工阶段与
+// 回收阶段，RunOne 只是把它们串成一次性跑通。
 func RunOne(ctx context.Context, cfg RunOneConfig) (Result, error) {
 	if err := validateRunOne(cfg); err != nil {
 		return Result{}, err
@@ -102,15 +106,15 @@ func validateRunOne(cfg RunOneConfig) error {
 	return nil
 }
 
-// dispatchOutcome 是一张票派工阶段（回合跑完）的产出。
+// dispatchOutcome 是一张票派工阶段（回合跑完、门禁放行）的产出。
 type dispatchOutcome struct {
 	Workspace store.Workspace
 	ThreadID  string
 }
 
-// dispatchClaimed 对一张已认领的票建工作区、起线程、跑回合、跑 after_run。
-// 只负责「把活干了」：不改工单状态、不读交接——状态推进留给回收阶段（advanceHandoff），
-// 保证所有工单状态写入只在主循环那条 goroutine 上发生。
+// dispatchClaimed 对一张已认领的票建工作区、起线程、跑回合、跑门禁。
+// 只负责「把活干了、验过门禁」：不把票推进到待确认——推进留给回收阶段（advanceHandoff），
+// 让主循环的回收阶段去读交接落状态；门禁不过则当场把票标失败并返回错误。
 func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (dispatchOutcome, error) {
 	d, err := cfg.Store.GetIssue(ctx, issueID)
 	if err != nil {
@@ -170,17 +174,82 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (dis
 	if err := workspace.AfterRun(ctx, params); err != nil {
 		return dispatchOutcome{}, err
 	}
+
+	// 先读并强校验交接（#78）：交接接不上当场标失败，不让它流到回收阶段。
+	if _, err := readAndValidateHandoff(ctx, cfg.Store, d.ID, d.WorkType, ws.Path); err != nil {
+		return dispatchOutcome{}, err
+	}
+
+	// 命令门禁（#77）：真实退出码判定是否放行；失败喂回续跑重试，超限标失败。
+	commands, err := resolveGateCommands(d, cfg.GateCommands)
+	if err != nil {
+		return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, "门禁配置有误："+err.Error())
+	}
+	limit := cfg.GateRetryLimit
+	if limit <= 0 {
+		limit = defaultGateRetryLimit
+	}
+	for attempt := 0; len(commands) > 0; attempt++ {
+		outcome, gerr := runGates(ctx, cfg.Store, d.ID, ws.Path, commands)
+		if gerr != nil {
+			return dispatchOutcome{}, fmt.Errorf("工单 %s：跑门禁失败：%w", issueID, gerr)
+		}
+		if outcome.Passed {
+			break
+		}
+		if attempt >= limit {
+			reason := fmt.Sprintf("门禁失败，已重试 %d 次仍未通过（%s，退出码 %d）：%s",
+				attempt, outcome.FailCommand, outcome.FailExit, clip(outcome.FailOutput, 2000))
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, reason)
+		}
+		retryThread, rerr := drv.Resume(ctx, thread.ID)
+		if rerr != nil {
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后无法续跑（上下文丢失）："+rerr.Error())
+		}
+		retryTurn, rerr := drv.RunTurn(ctx, retryThread, harness.RunTurnParams{
+			Prompt:  buildGateRetryPrompt(outcome),
+			OnEvent: func(harness.Event) {},
+		})
+		if rerr != nil {
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
+		}
+		if retryTurn.ExitReason != harness.ExitCompleted {
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID,
+				fmt.Sprintf("门禁失败后续跑回合未正常完成（%s）", retryTurn.ExitReason))
+		}
+		// shortcut: 续跑回合后不重读交接，依赖 agent 只在同分支上改代码、不动交接与分支；要支持换分支再补校验。
+		if err := workspace.AfterRun(ctx, params); err != nil {
+			return dispatchOutcome{}, err
+		}
+	}
 	return dispatchOutcome{Workspace: ws, ThreadID: thread.ID}, nil
 }
 
-// advanceHandoff 读工作区里的交接文件并把票推进到待确认（复用 #76 的读取与推进）。
+// advanceHandoff 读工作区里的交接文件、强校验并把票推进到待确认（复用 #76 的读取与推进）。
+// 交接不合格（缺失/坏 JSON/字段不全）则把票标失败并返回错误，不静默放过。
 func advanceHandoff(ctx context.Context, st *store.Store, issueID, wsPath string) (Handoff, error) {
-	h, err := readHandoff(wsPath)
+	d, err := st.GetIssue(ctx, issueID)
 	if err != nil {
-		return Handoff{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		return Handoff{}, fmt.Errorf("读工单 %s 失败：%w", issueID, err)
 	}
-	if err := st.MarkWaitingHuman(ctx, issueID); err != nil {
+	h, err := readAndValidateHandoff(ctx, st, d.ID, d.WorkType, wsPath)
+	if err != nil {
+		return Handoff{}, err
+	}
+	if err := st.MarkWaitingHuman(ctx, d.ID); err != nil {
 		return Handoff{}, fmt.Errorf("工单 %s：推进到待确认失败：%w", issueID, err)
+	}
+	return h, nil
+}
+
+// readAndValidateHandoff 读交接并按交付类型强校验；不合格即标失败并返回错误（错误文案前缀「反馈接不上」）。
+func readAndValidateHandoff(ctx context.Context, st *store.Store, issueID, workType, wsPath string) (Handoff, error) {
+	h, err := readHandoff(wsPath)
+	if err == nil {
+		err = validateHandoff(workType, h)
+	}
+	if err != nil {
+		return Handoff{}, failIssue(ctx, st, issueID, "反馈接不上："+err.Error())
 	}
 	return h, nil
 }
@@ -237,6 +306,50 @@ func readHandoff(wsPath string) (Handoff, error) {
 		return Handoff{}, fmt.Errorf("交接文件 %s 不是合法 JSON：%w", path, err)
 	}
 	return h, nil
+}
+
+// validateHandoff 按交付类型校验交接字段，缺字段就点名缺哪个，绝不静默放过。
+// 本票只落地 code 票的硬校验（PR 号 / 仓库 / 分支必填）；workType 入参与 switch
+// 就是「按类型校验」的接缝，research / ops 的差异化校验归 #176。
+func validateHandoff(workType string, h Handoff) error {
+	switch workType {
+	case "", "code":
+		return validateCodeHandoff(h)
+	default:
+		return fmt.Errorf("交付类型 %q 的交接校验尚未实现（见 #176），不能放行", workType)
+	}
+}
+
+// validateCodeHandoff 强校验代码票必需字段：PR 号（正整数）、仓库、分支。
+func validateCodeHandoff(h Handoff) error {
+	var missing []string
+	if !hasPRNumber(h.PRNumber) {
+		missing = append(missing, "pr_number")
+	}
+	if strings.TrimSpace(h.Repo) == "" {
+		missing = append(missing, "repo")
+	}
+	if strings.TrimSpace(h.Branch) == "" {
+		missing = append(missing, "branch")
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("交接字段不全，缺：%s", strings.Join(missing, "、"))
+	}
+	return nil
+}
+
+// hasPRNumber 判定交接里的 PR 号是否有效：JSON 解码后数字是 float64，正整数值才算数。
+func hasPRNumber(v any) bool {
+	switch n := v.(type) {
+	case nil:
+		return false
+	case float64:
+		return n > 0 && n == float64(int64(n))
+	case int:
+		return n > 0
+	default:
+		return false
+	}
 }
 
 // buildPrompt 生成首回合提示词：给 agent 一个真实可完成的小任务——改点东西、git 提交、
@@ -296,4 +409,12 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+// failIssue 把票标失败并写原因，然后把同一原因作为运行错误返回；写失败态也失败时一并说明。
+func failIssue(ctx context.Context, st *store.Store, issueID, reason string) error {
+	if ferr := st.MarkFailed(ctx, issueID, reason); ferr != nil {
+		return fmt.Errorf("工单 %s：%s（追记失败态也失败：%v）", issueID, reason, ferr)
+	}
+	return fmt.Errorf("工单 %s：%s", issueID, reason)
 }
