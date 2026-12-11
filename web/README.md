@@ -1,6 +1,6 @@
 # MUSELOOP Web UI
 
-A single-page dashboard for managing CLI Agent Orchestrator sessions, agents, flows, and settings from the browser.
+A single-page dashboard for museloop, the agent orchestration control plane: sessions, agents, flows, and settings from the browser.
 
 ## Dependency security
 

@@ -1,5 +1,5 @@
 /**
- * The CLI Agent Orchestrator mark, inlined rather than loaded as an asset.
+ * The museloop mark, inlined rather than loaded as an asset.
  *
  * At 32px this is smaller than the HTTP request that would fetch it, and the
  * dashboard build output is force-included into the Python wheel
