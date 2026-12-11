@@ -178,7 +178,7 @@ def test_production_binding_carries_managed_folder_and_exclude(tmp_path):
     binding = resolve("project", "fixture-project", vault_config=config)
 
     assert isinstance(binding, VaultBinding)
-    assert binding.managed_folder == "MUSELOOP"
+    assert binding.managed_folder == "museloop"
     assert binding.exclude == ("Private/**",)
 
 
@@ -187,7 +187,7 @@ def test_production_binding_carries_managed_folder_and_exclude(tmp_path):
     [
         ("Projects/museloop Design/Notes", ()),
         ("Projects/museloop Design", ("Projects/museloop Design/Design.md",)),
-        ("Projects/MUSELOOP", ()),
+        ("Projects/museloop", ()),
     ],
     ids=["narrowed-folder", "new-exclude", "component-prefix"],
 )
@@ -400,7 +400,7 @@ def test_metadata_recall_uses_vault_builder_not_native_wiki_parser(tmp_path, mon
     monkeypatch.setattr(memory_service, "_is_memory_enabled", lambda: True)
 
     fixture = build_vault_fixture(tmp_path)
-    (fixture.root / "MUSELOOP" / "Guide.md").write_text(
+    (fixture.root / "museloop" / "Guide.md").write_text(
         "---\nmuseloop:\n  key: guide\n---\n# Guide\n\nordinary vault prose",
         encoding="utf-8",
     )

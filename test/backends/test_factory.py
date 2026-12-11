@@ -302,7 +302,7 @@ class TestHerdrAppSelection:
         assert isinstance(BackendFactory.create("herdr-app"), HerdrAppBackend)
 
     def test_the_users_default_session_is_refused(self, _isolated_settings, monkeypatch):
-        """docs/upstream/herdr-app.md promises MUSELOOP never uses the app's own `default` session."""
+        """docs/upstream/herdr-app.md promises museloop never uses the app's own `default` session."""
         monkeypatch.setenv("MUSELOOP_TERMINAL_BACKEND", "herdr-app")
         monkeypatch.setenv("MUSELOOP_HERDR_APP_SESSION", "default")
         connected = []

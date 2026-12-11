@@ -308,7 +308,7 @@ def test_rediscovery_preserves_real_worktree_until_exact_runtime_absence(
         deferred_init_external_owner=True,
     )
     database.update_terminal_deferred_init_failure(
-        "tid-1", {"kind": "interrupted_init", "message": "MUSELOOP restarted during init"}
+        "tid-1", {"kind": "interrupted_init", "message": "museloop restarted during init"}
     )
     backend = FakeBackend(
         outcome(

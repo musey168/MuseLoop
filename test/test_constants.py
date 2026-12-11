@@ -353,7 +353,7 @@ class TestIsWsOriginAllowed:
 
     def test_origin_authority_mismatch_with_host_is_rejected(self):
         """A foreign Origin is rejected even when a Host is supplied — the
-        attacker's Origin authority never equals the MUSELOOP server's Host."""
+        attacker's Origin authority never equals the museloop server's Host."""
         from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
@@ -592,7 +592,7 @@ class TestPipeLivenessCheckIntervalClamp:
 
 
 class TestMuseloopHomeDir:
-    """Tests for MUSELOOP home directory constants."""
+    """Tests for museloop home directory constants."""
 
     def test_museloop_home_dir_is_under_aws_museloop(self):
         """With MUSELOOP_HOME_DIR unset, MUSELOOP_HOME_DIR is ~/.museloop.
@@ -642,10 +642,10 @@ class TestMuseloopHomeDir:
 
 
 class TestMuseloopHomeDirEnvOverride:
-    """The ``MUSELOOP_HOME_DIR`` env var relocates MUSELOOP's entire data tree.
+    """The ``MUSELOOP_HOME_DIR`` env var relocates museloop's entire data tree.
 
     Some environments restrict access to ``~/.aws`` to protect AWS credentials, which
-    can leave MUSELOOP unable to read its own agent profiles. The default home
+    can leave museloop unable to read its own agent profiles. The default home
     (``~/.museloop``) already sits outside that zone; setting ``MUSELOOP_HOME_DIR``
     moves the whole tree elsewhere. The override is read at import, so a single reload must
     propagate to every derived path.
@@ -830,7 +830,7 @@ class TestEventBusConstants:
 
 
 class TestTmuxHistoryLimitConstant:
-    """``TMUX_HISTORY_LIMIT`` is the scrollback floor MUSELOOP raises a shared tmux
+    """``TMUX_HISTORY_LIMIT`` is the scrollback floor museloop raises a shared tmux
     server to (#728). An operator on a memory-constrained box needs a way to
     lower or disable it, so it reads ``MUSELOOP_TMUX_HISTORY_LIMIT``."""
 

@@ -257,7 +257,7 @@ class TestIsMuseloopManagedCopilotAgent:
     """The context-file existence probe validates its segment before joining.
 
     The name comes from the frontmatter of a file already sitting in the Copilot
-    agents dir, so it is untrusted. An unsafe name is simply not MUSELOOP-managed.
+    agents dir, so it is untrusted. An unsafe name is simply not museloop-managed.
     """
 
     def test_valid_name_with_context_file_is_managed(self, tmp_path, monkeypatch):
@@ -309,7 +309,7 @@ class TestIsMuseloopManagedCopilotAgent:
 
         Without validation, ``"../evil"`` joins to ``<context>/../evil.md`` — a
         real file here — so the probe would answer True and treat an agent whose
-        context file lives OUTSIDE the context dir as MUSELOOP-managed, feeding it to
+        context file lives OUTSIDE the context dir as museloop-managed, feeding it to
         the refresh path. The guard makes the answer False.
         """
         context_dir = tmp_path / "context"
@@ -327,7 +327,7 @@ class TestRefreshAllMuseloopManagedAgents:
         context_dir = tmp_path / "agent-context"
         copilot_dir = tmp_path / "copilot"
 
-        # Create context file (marks this as MUSELOOP-managed)
+        # Create context file (marks this as museloop-managed)
         context_file = context_dir / "developer.md"
         context_file.parent.mkdir(parents=True, exist_ok=True)
         context_file.write_text("context", encoding="utf-8")
@@ -355,7 +355,7 @@ class TestRefreshAllMuseloopManagedAgents:
         context_dir.mkdir(parents=True, exist_ok=True)
         copilot_dir = tmp_path / "copilot"
 
-        # No context file for this agent — not MUSELOOP-managed
+        # No context file for this agent — not museloop-managed
         copilot_path = copilot_dir / "external.agent.md"
         _write_agent_md(copilot_path, "external", "External agent", "External prompt")
         original_bytes = copilot_path.read_bytes()

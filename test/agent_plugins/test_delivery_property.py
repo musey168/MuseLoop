@@ -17,7 +17,7 @@ and reads each provider's real artifact. ``test_invalid_plugin_skills_reach_no_p
 concrete parametrized tests in that same file (the last two as Criteria 13.6/13.7).
 
 The one genuinely irreplaceable test in this file is
-``TestTheRejectedAlternativeWouldNotHaveWorked``. It is not a test of MUSELOOP's
+``TestTheRejectedAlternativeWouldNotHaveWorked``. It is not a test of museloop's
 behaviour at all — it is a test of the *counterfactual* the design rests on. The
 design's single most consequential choice is projecting into ``SKILLS_DIR``
 instead of registering plugin roots as extra skill directories, and the stated
@@ -249,7 +249,7 @@ class TestTheRejectedAlternativeWouldNotHaveWorked:
     path rooted at ``SKILLS_DIR``. If that were wrong, the whole projection
     mechanism would be unnecessary complexity — so the claim is worth a test.
 
-    These tests assert a property of the *alternative*, not of MUSELOOP. They pass by
+    These tests assert a property of the *alternative*, not of museloop. They pass by
     demonstrating that a skill placed outside ``SKILLS_DIR`` is invisible to a
     ``SKILLS_DIR``-rooted glob no matter how it was registered.
     """
@@ -262,7 +262,7 @@ class TestTheRejectedAlternativeWouldNotHaveWorked:
         """Whatever an extra-directory registration did, the glob cannot see it.
 
         Kiro receives patterns rooted at ``SKILLS_DIR``; expansion happens inside
-        Kiro. So registering a directory elsewhere in MUSELOOP's settings changes
+        Kiro. So registering a directory elsewhere in museloop's settings changes
         nothing about what those patterns match — which is precisely why extra-dirs
         registration was rejected and Requirement 13.7 records the limitation.
         """

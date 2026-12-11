@@ -1,4 +1,4 @@
-"""The whole MUSELOOP MCP tool surface is gated on the caller's allowlist (#671).
+"""The whole museloop MCP tool surface is gated on the caller's allowlist (#671).
 
 #769 and #811 guarded the tools that mint a new agent identity — ``assign``,
 ``handoff``, ``assign_elastic``, the ``workflow_run`` family,
@@ -13,7 +13,7 @@ any provider — that is the mechanism this issue reported and it is unchanged.
 
 Two properties under test, and they pull against each other:
 
-* Every non-exempt MUSELOOP tool denies a bound caller without the grant, and the
+* Every non-exempt museloop tool denies a bound caller without the grant, and the
   gate is installed once rather than per call site so a tool added later is
   gated by default.
 * The callback protocol stays reachable. ``skills/museloop-worker-protocols`` has an
@@ -144,7 +144,7 @@ class TestUngatedSurfaceNowDenies:
 
 
 class TestCallbackProtocolStaysReachable:
-    """A restricted worker must still be able to report, or MUSELOOP deadlocks."""
+    """A restricted worker must still be able to report, or museloop deadlocks."""
 
     @pytest.mark.parametrize("tool", sorted(server.CALLBACK_EXEMPT_TOOLS))
     def test_exempt_tool_allows_a_caller_without_the_grant(self, tool):

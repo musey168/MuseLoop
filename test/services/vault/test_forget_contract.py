@@ -44,7 +44,7 @@ def _vault_service(tmp_path, monkeypatch):
 
 def test_forget_result_preserves_bool_contract() -> None:
     assert bool(ForgetResult("deleted", "native", "global/topic.md")) is True
-    assert bool(ForgetResult("deindexed", "vault", "MUSELOOP/topic.md")) is True
+    assert bool(ForgetResult("deindexed", "vault", "museloop/topic.md")) is True
     assert bool(ForgetResult("absent", "native", "global/missing.md")) is False
 
 
@@ -59,7 +59,7 @@ def test_forget_deindexes_vault_note_without_unlinking(tmp_path, monkeypatch) ->
             key="managed-topic",
         )
     )
-    note_path = fixture.root / "MUSELOOP" / "managed-topic.md"
+    note_path = fixture.root / "museloop" / "managed-topic.md"
     assert stored.source_kind == "vault"
     assert note_path.exists()
 
@@ -67,13 +67,13 @@ def test_forget_deindexes_vault_note_without_unlinking(tmp_path, monkeypatch) ->
 
     assert result.action == "deindexed"
     assert result.source_kind == "vault"
-    assert result.path == "MUSELOOP/managed-topic.md"
+    assert result.path == "museloop/managed-topic.md"
     assert note_path.exists()
     with Session() as db:
         note = db.query(VaultNoteModel).filter_by(museloop_key="managed-topic").one()
         assert note.status == "excluded"
         exclusion = db.query(VaultExclusionModel).filter_by(museloop_key="managed-topic").one()
-        assert exclusion.last_known_relpath == "MUSELOOP/managed-topic.md"
+        assert exclusion.last_known_relpath == "museloop/managed-topic.md"
 
     reconcile_module.reconcile(fixture.vault, apply=True, run_id="after-forget")
 
@@ -127,7 +127,7 @@ def test_memory_forget_reports_legacy_bool_and_authoritative_action(
 
     class _Service:
         async def forget(self, **_kwargs):
-            return ForgetResult("deindexed", "vault", "MUSELOOP/managed-topic.md")
+            return ForgetResult("deindexed", "vault", "museloop/managed-topic.md")
 
     monkeypatch.setattr(memory_service, "MemoryService", _Service)
     monkeypatch.setattr(server, "_get_terminal_context_from_env", lambda: None)
@@ -138,7 +138,7 @@ def test_memory_forget_reports_legacy_bool_and_authoritative_action(
         "success": True,
         "deleted": True,
         "action": "deindexed",
-        "path": "MUSELOOP/managed-topic.md",
+        "path": "museloop/managed-topic.md",
         "key": "managed-topic",
         "scope": "global",
     }
@@ -201,7 +201,7 @@ def test_store_refuses_non_writable_vault_binding_without_native_fallback(
         )
 
     assert not native_path.exists()
-    assert not (fixture.root / "MUSELOOP" / "read-only-topic.md").exists()
+    assert not (fixture.root / "museloop" / "read-only-topic.md").exists()
     assert binding.non_writable_write_refusal_count(fixture.vault.id) == 1
 
 
@@ -230,7 +230,7 @@ def test_store_refuses_vault_write_when_native_peer_exists(tmp_path, monkeypatch
             )
         )
 
-    assert not (fixture.root / "MUSELOOP" / "shared-topic.md").exists()
+    assert not (fixture.root / "museloop" / "shared-topic.md").exists()
 
 
 def test_store_refuses_native_write_when_vault_peer_exists(tmp_path, monkeypatch) -> None:

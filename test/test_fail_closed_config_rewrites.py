@@ -47,8 +47,8 @@ ALLOWLIST: Dict[str, str] = {
     "museloop/providers/kimi_runtime_home.py::"
     "KimiCodeRuntimeHomeBuilder.build": (
         "read_user_mcp_servers() degrades to {} by design, but the write target is "
-        "the MUSELOOP-owned runtime home, NOT the user file that was read. An "
-        "unparseable user mcp.json loses its servers from the MUSELOOP copy; the user's "
+        "the museloop-owned runtime home, NOT the user file that was read. An "
+        "unparseable user mcp.json loses its servers from the museloop copy; the user's "
         "own file is never rewritten."
     ),
     "museloop/services/ephemeral_service.py::decision_inputs": (

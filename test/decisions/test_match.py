@@ -469,7 +469,7 @@ def test_never_widens(drawn):
 
 
 # #810, as amended on 2026-11-05: a decider can never raise a helper's tier, providers or tools.
-# MUSELOOP's own match may raise the tier, only to a model the operator declared and only up to
+# museloop's own match may raise the tier, only to a model the operator declared and only up to
 # ephemeral.max_tier (the band's ceiling), and never raises providers or tools.
 
 

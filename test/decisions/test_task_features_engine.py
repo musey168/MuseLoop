@@ -573,7 +573,7 @@ async def test_AC6_only_the_options_codex_never_appears(h):
 
 
 # #810, as amended on 2026-11-05: a decider can never raise a helper's tier, providers or tools.
-# MUSELOOP's own match may raise the tier, only to a model the operator declared and only up to
+# museloop's own match may raise the tier, only to a model the operator declared and only up to
 # ephemeral.max_tier, and never raises providers or tools. Here codex covers every need better,
 # and provider.route isn't the match's: the tier match stays on the creator's CLI.
 UNDECLARED_OPUS = {

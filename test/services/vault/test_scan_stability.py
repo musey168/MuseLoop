@@ -17,7 +17,7 @@ def test_same_size_mutation_during_the_first_read_is_recovered_by_a_reread(tmp_p
     """ADR-006: a torn first read window is retried; the clean second window is indexed."""
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     target = mapped / "Changing.md"
@@ -64,7 +64,7 @@ def test_same_size_mutation_during_the_first_read_is_recovered_by_a_reread(tmp_p
 def test_discovery_inode_mismatch_is_refused_on_the_open_descriptor(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     target = mapped / "Changing.md"
@@ -85,7 +85,7 @@ def test_discovery_inode_mismatch_is_refused_on_the_open_descriptor(tmp_path):
 def test_nonblocking_scan_open_refuses_fifo_swapped_after_discovery(tmp_path, monkeypatch):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     target = mapped / "Changing.md"
@@ -114,7 +114,7 @@ def test_nonblocking_scan_open_refuses_fifo_swapped_after_discovery(tmp_path, mo
 def test_realpath_outside_root_is_refused_before_open(tmp_path, monkeypatch):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     outside = tmp_path / "outside.md"
     outside.write_text("outside", encoding="utf-8")
     vault = _vault(root)
@@ -150,7 +150,7 @@ def test_stat_identity_individually_includes_inode_and_ctime():
 def test_utf8_normalization_parser_and_secret_gate_are_scanned(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "Windows.md").write_bytes(b"---\r\nmuseloop:\r\n  key: windows\r\n---\r\nline\r\n")
@@ -169,7 +169,7 @@ def test_utf8_normalization_parser_and_secret_gate_are_scanned(tmp_path):
 def test_secret_gate_leaves_user_frontmatter_outside_body_scan(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "FrontmatterCredential.md").write_text(
@@ -187,7 +187,7 @@ def test_secret_gate_leaves_user_frontmatter_outside_body_scan(tmp_path):
 def test_case_collisions_are_refused_before_projection(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "Case.md").write_text("one", encoding="utf-8")
@@ -205,7 +205,7 @@ def test_case_collisions_are_refused_before_projection(tmp_path):
 def test_excalidraw_is_refused_before_projection(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "Plugin.excalidraw.md").write_text("plugin", encoding="utf-8")

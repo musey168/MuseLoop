@@ -1,4 +1,4 @@
-"""#1398: Dependency Security blocks only on what MUSELOOP ships; toolchain findings are reported.
+"""#1398: Dependency Security blocks only on what museloop ships; toolchain findings are reported.
 
 Written against the interface in ``scripts/dependency_security.py`` (module docstring).
 Every rule has a control case, so a test cannot pass by doing nothing:

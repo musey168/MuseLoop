@@ -483,7 +483,7 @@ class TestAgentProfileSchemaEndpoint:
             "default": False,
             "description": (
                 "Grok Build only. Explicitly permits Grok-native subagents, "
-                "workflows, and /goal in this MUSELOOP terminal."
+                "workflows, and /goal in this museloop terminal."
             ),
         }
 
@@ -1172,7 +1172,7 @@ class TestUrlBasedMcpServersAreWritable:
     def test_the_written_profile_loads_and_keeps_its_transport(self, client, write_store) -> None:
         """Accepting it is only correct if the runtime can then use it.
 
-        Guards against fixing the gate by loosening it past what MUSELOOP supports:
+        Guards against fixing the gate by loosening it past what museloop supports:
         the entry has to survive both the profile parse and MCP resolution with
         its ``type``/``url`` intact.
         """

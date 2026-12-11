@@ -332,7 +332,7 @@ class TestCreatePane:
         host_window.split.assert_not_called()
 
     def test_an_absent_host_window_is_created(self, tmux, tmp_path):
-        """Nothing in MUSELOOP makes this window, so the first pane terminal must."""
+        """Nothing in museloop makes this window, so the first pane terminal must."""
         from museloop.clients.tmux import TERMINAL_ID_OPTION, TERMINAL_MARK_OPTION
 
         session = session_with()

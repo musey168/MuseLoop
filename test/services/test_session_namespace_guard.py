@@ -12,7 +12,7 @@ def test_delete_session_refuses_unprefixed_name_before_touching_anything():
         patch("museloop.services.session_service.list_terminals_by_session") as rows,
         patch("museloop.services.session_service.get_backend") as backend,
     ):
-        with pytest.raises(ValueError, match="not a MUSELOOP session name"):
+        with pytest.raises(ValueError, match="not a museloop session name"):
             delete_session("dev")
     rows.assert_not_called()
     backend.assert_not_called()

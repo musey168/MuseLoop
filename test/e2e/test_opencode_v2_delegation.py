@@ -93,7 +93,7 @@ def test_codex_handoff_to_opencode_v2(delegation_server, require_codex, require_
     developer["mcpServers"] = mcp
     developer["allowedTools"] = ["@builtin", "fs_*", "execute_bash", "@museloop-mcp-server", "discovery"]
     supervisor = frontmatter.Post(
-        "Use MUSELOOP handoff to delegate to developer when asked. Report the returned result.",
+        "Use museloop handoff to delegate to developer when asked. Report the returned result.",
         name="mini-supervisor",
         role="supervisor",
         mcpServers=mcp,
@@ -147,7 +147,7 @@ def test_codex_handoff_to_opencode_v2(delegation_server, require_codex, require_
             pytest.fail("Codex supervisor did not initialize")
         prompt = (
             "Call museloop-mcp-server handoff with agent_profile developer, timeout 120, "
-            "and message: 'Use the museloop-mcp-server list_siblings tool to inspect your MUSELOOP "
+            "and message: 'Use the museloop-mcp-server list_siblings tool to inspect your museloop "
             "session and create mini-worker.txt in your working directory containing "
             "MINI_WORKER_OK, then respond with exactly MINI_WORKER_OK.' "
             "After handoff returns, reply SUPERVISOR_RECEIVED followed by the worker result. "

@@ -1124,7 +1124,7 @@ PROVIDER_RULES = [
 
 
 def drop_provider_support(rt, monkeypatch, rule):
-    """Make the table refuse the stored claude_code launch, as a MUSELOOP upgrade could."""
+    """Make the table refuse the stored claude_code launch, as a museloop upgrade could."""
     row = caps.CAPABILITIES["claude_code"]
     if rule.endswith(":provider_unsupported"):
         # validate_block reads the same table: the operator has already removed the provider.

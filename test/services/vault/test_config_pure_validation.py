@@ -2,7 +2,7 @@
 
 Issue #644 follow-up. ``VaultConfig.model_validate`` used to resolve project
 aliases through ``clients.database`` from inside a ``model_validator``, so
-validating a document with a project mapping failed on a MUSELOOP home whose
+validating a document with a project mapping failed on a museloop home whose
 database had never been initialised, and the outcome of validation depended on
 runtime state. Alias canonicalisation now lives on the loading path
 (``settings_service.get_vault_config``), which is where a database exists.
@@ -33,9 +33,9 @@ def _document(root: str) -> dict:
             {
                 "id": "primary",
                 "root": root,
-                "managed_folder": "MUSELOOP",
+                "managed_folder": "museloop",
                 "mappings": [
-                    {"folder": "MUSELOOP", "scope": "agent", "scope_id": "writer", "writable": True},
+                    {"folder": "museloop", "scope": "agent", "scope_id": "writer", "writable": True},
                     {"folder": "Projects", "scope": "project", "scope_id": "old-project"},
                 ],
             }
@@ -56,7 +56,7 @@ def test_vault_config_validates_on_a_clean_museloop_home_without_a_database(tmp_
     """Validate a project-mapped document in a subprocess whose home has never run init_db()."""
     home = tmp_path / "home"
     vault_root = tmp_path / "vault"
-    (vault_root / "MUSELOOP").mkdir(parents=True)
+    (vault_root / "museloop").mkdir(parents=True)
     (vault_root / "Projects").mkdir()
     script = (
         "import json, sys\n"
@@ -82,7 +82,7 @@ def test_vault_config_validates_on_a_clean_museloop_home_without_a_database(tmp_
 
 
 def test_vault_config_validation_never_opens_a_database_session(tmp_path, monkeypatch):
-    (tmp_path / "MUSELOOP").mkdir()
+    (tmp_path / "museloop").mkdir()
     monkeypatch.setattr(database, "SessionLocal", _unavailable_session_local)
 
     config = VaultConfig.model_validate(_document(str(tmp_path)))
@@ -103,7 +103,7 @@ def test_literal_duplicate_mapping_identity_is_still_rejected_purely(tmp_path, m
 
 def test_config_list_lookup_works_without_a_database(tmp_path, monkeypatch):
     """``museloop config list`` is introspection and must not need the alias table."""
-    (tmp_path / "MUSELOOP").mkdir()
+    (tmp_path / "museloop").mkdir()
     monkeypatch.setattr(database, "SessionLocal", _unavailable_session_local)
     monkeypatch.setattr(
         settings_service, "_load", lambda: {"memory": {"vault": _document(str(tmp_path))}}
@@ -125,7 +125,7 @@ def _settings(monkeypatch, document: dict) -> None:
 
 
 def test_loader_canonicalises_configured_project_aliases(tmp_path, monkeypatch):
-    (tmp_path / "MUSELOOP").mkdir()
+    (tmp_path / "museloop").mkdir()
     _settings(monkeypatch, _document(str(tmp_path)))
     monkeypatch.setattr(
         binding,

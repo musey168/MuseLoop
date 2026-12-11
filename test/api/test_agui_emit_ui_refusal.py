@@ -2,7 +2,7 @@
 
 A real off-list call still gets the same 400, and the server now also publishes
 a metadata-only refusal record: built from a fixed schema, with no props,
-attributed only to a terminal MUSELOOP knows, rate-limited, appended to the event log
+attributed only to a terminal museloop knows, rate-limited, appended to the event log
 and published lossily. These tests drive the real route.
 """
 

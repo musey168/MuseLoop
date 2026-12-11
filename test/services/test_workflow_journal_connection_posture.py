@@ -584,7 +584,7 @@ def test_connect_signature_unchanged(db_path: Path):
 def test_journal_mode_unchanged_and_no_wal_sidecar(db_path: Path):
     """This unit sets no database-level property (BR-8, SR-4).
 
-    ``journal_mode`` is a property of the FILE, shared with every other MUSELOOP
+    ``journal_mode`` is a property of the FILE, shared with every other museloop
     subsystem that opens it (terminals, sessions, the spec index), which is why WAL
     is out of scope here and ``busy_timeout`` is not.
     """

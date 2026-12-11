@@ -251,7 +251,7 @@ class TestRunStepHandler:
         journal row has no recorded admission state, so ``launch_guard.check``
         (#1014) refuses with 409 ``plan_inputs_changed`` before ``create_terminal``
         ever compares the developer's allowlist with the reviewer's ceiling. The
-        admission check wins on purpose: a run MUSELOOP cannot prove it admitted must be
+        admission check wins on purpose: a run museloop cannot prove it admitted must be
         restarted whatever its steps ask for, and both refusals happen before any
         launch, so the order changes only which message the operator reads. Either
         way nothing launches."""

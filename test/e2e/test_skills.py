@@ -5,7 +5,7 @@ Tests the full skill pipeline — validates that:
    (verified by inspecting the tmux scrollback, not LLM output)
 2. The load_skill MCP tool / API endpoint returns installed skill content
 
-Requires: running MUSELOOP server, authenticated CLI tools, tmux, seeded skills.
+Requires: running museloop server, authenticated CLI tools, tmux, seeded skills.
 
 Run:
     uv run pytest -m e2e test/e2e/test_skills.py -v
@@ -175,7 +175,7 @@ def _run_skill_injection_test(provider: str, agent_profile: str):
             payload = Path(m.group(1), "system.md").read_text(encoding="utf-8")
             source = f"kimi system.md ({m.group(1)})"
         elif provider == "omp":
-            # OMP receives MUSELOOP context from a private --append-system-prompt
+            # OMP receives museloop context from a private --append-system-prompt
             # file. The launch command exposes the path, while its contents do
             # not appear in TUI scrollback after startup.
             resp = requests.get(f"{API_BASE_URL}/terminals/{terminal_id}")
@@ -293,7 +293,7 @@ class TestGrokCliSkills:
     """E2E runtime skill-catalog injection test for Grok Build CLI."""
 
     def test_skill_catalog_injected(self, require_grok):
-        """Grok's additive rules contain the MUSELOOP worker protocol catalog."""
+        """Grok's additive rules contain the museloop worker protocol catalog."""
         _run_skill_injection_test(provider="grok_cli", agent_profile="developer")
 
 

@@ -190,10 +190,10 @@ class TestGetConfig:
                 {
                     "id": "primary",
                     "root": str(tmp_path),
-                    "managed_folder": "MUSELOOP",
+                    "managed_folder": "museloop",
                     "mappings": [
                         {
-                            "folder": "MUSELOOP",
+                            "folder": "museloop",
                             "scope": "agent",
                             "scope_id": "writer",
                             "writable": True,

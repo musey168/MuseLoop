@@ -43,7 +43,7 @@ def test_vault_clip_records_scope_and_exact_dropped_memory_magnitudes(monkeypatc
         scope_id=None,
         vault_id="fixture",
         root="/vault",
-        mapping=FolderMapping(folder="MUSELOOP", scope="global"),
+        mapping=FolderMapping(folder="museloop", scope="global"),
     )
     calls: list[tuple[str, str, int]] = []
     monkeypatch.setattr(settings_service, "get_vault_config", lambda: object())
@@ -76,7 +76,7 @@ def test_native_clip_performs_no_vault_counter_write(monkeypatch) -> None:
         scope_id=None,
         vault_id="fixture",
         root="/vault",
-        mapping=FolderMapping(folder="MUSELOOP", scope="global"),
+        mapping=FolderMapping(folder="museloop", scope="global"),
     )
     monkeypatch.setattr(
         settings_service, "get_vault_config", lambda: config_reads.append(object()) or object()
@@ -105,7 +105,7 @@ def test_related_vault_budget_skip_records_a_distinct_counter(monkeypatch) -> No
         scope_id=None,
         vault_id="fixture",
         root="/vault",
-        mapping=FolderMapping(folder="MUSELOOP", scope="global"),
+        mapping=FolderMapping(folder="museloop", scope="global"),
     )
     calls: list[tuple[str, str, int]] = []
     monkeypatch.setattr(settings_service, "get_vault_config", lambda: object())
@@ -165,7 +165,7 @@ def test_status_reads_recall_counters_written_in_another_process(tmp_path) -> No
     home = tmp_path / "museloop-home"
     vault_root = tmp_path / "vault"
     vault_root.mkdir()
-    (vault_root / "MUSELOOP").mkdir()
+    (vault_root / "museloop").mkdir()
     env = {
         **os.environ,
         "MUSELOOP_HOME_DIR": str(home),
@@ -175,7 +175,7 @@ def test_status_reads_recall_counters_written_in_another_process(tmp_path) -> No
         "from museloop.services.vault.config import "
         "FolderMapping, VaultConfig, VaultSpec; "
         f"config = VaultConfig(enabled=True, vaults=[VaultSpec(id='fixture', root={str(vault_root)!r}, "
-        "managed_folder='MUSELOOP', mappings=[FolderMapping(folder='MUSELOOP', scope='global', writable=True)])]); "
+        "managed_folder='museloop', mappings=[FolderMapping(folder='museloop', scope='global', writable=True)])]); "
     )
     writer = subprocess.run(
         [

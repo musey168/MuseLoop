@@ -420,7 +420,7 @@ def test_legacy_ui_is_not_a_requested_capability():
     """--legacy-ui is no longer probed for: there is no legacy retry to verify.
 
     Requiring it would also reject wrappers that dropped the flag but are
-    otherwise fully usable by MUSELOOP.
+    otherwise fully usable by museloop.
     """
     for yolo in (False, True):
         requested = requested_kiro_capabilities(KiroEngine.V2, model=None, yolo=yolo)

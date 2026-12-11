@@ -1,4 +1,4 @@
-"""Kiro v3 engine selection across MUSELOOP's surfaces (#1167 Phase 1).
+"""Kiro v3 engine selection across museloop's surfaces (#1167 Phase 1).
 
 ``v3`` is the canonical engine value and ``kas`` an input alias stored as
 ``v3`` (design D1). v3 now launches through its own checks (PR 1c), ``museloop launch`` shows the

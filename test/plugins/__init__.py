@@ -1,1 +1,1 @@
-"""Tests for MUSELOOP plugin primitives."""
+"""Tests for museloop plugin primitives."""

@@ -6,7 +6,7 @@ built-in tool. The pane strings below are the ones measured on kiro-cli 2.32.0,
 plus real captures from ``fixtures/``.
 
 ``kiro_cli_tui_2_34_2_fallback_launch.txt`` is the rendered screen (220x50,
-``capture-pane -p``) of a MUSELOOP launch on kiro-cli 2.34.2 whose agent file did
+``capture-pane -p``) of a museloop launch on kiro-cli 2.34.2 whose agent file did
 not load: requested ``sk1-broken``, header ``kiro_default · auto · ◔ 4%``.
 ``kiro_cli_tui_2_34_2_plan_mode_reconstructed.txt`` is NOT a capture: it is that
 screen with the agent loaded and in Kiro's plan mode, as a reviewer described it
@@ -170,7 +170,7 @@ class TestHeaderAgents:
 
 
 # A row naming the requested agent, placed on the real 2.34.2 fallback screen at
-# MUSELOOP's fixed pane width (clients/tmux.py: 220 columns). Whether kiro-cli ever
+# museloop's fixed pane width (clients/tmux.py: 220 columns). Whether kiro-cli ever
 # renders such a row is not known; what each case models is named on it.
 _WIDTH = 220
 _REQUESTED = "sk1-broken"

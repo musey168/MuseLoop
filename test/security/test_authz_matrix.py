@@ -1,7 +1,7 @@
 """Route-by-scope authorization matrix with the auth layer enabled.
 
 Derived from the ``authz_matrix`` security harness written by Augusto Santos
-(@gutosantos82) while reviewing MUSELOOP's CI security gates, converted to pytest and
+(@gutosantos82) while reviewing museloop's CI security gates, converted to pytest and
 pinned to the behaviour the scope tiers are meant to produce.
 
 Every HTTP route in the live FastAPI table is requested four times with auth

@@ -54,7 +54,7 @@ def test_reconcile_relative_inline_markdown_link_creates_vault_edge(tmp_path):
         nested = mapped / "Nested"
         nested_target_dir = nested / "Sub"
         nested_target_dir.mkdir(parents=True)
-        (root / "MUSELOOP").mkdir()
+        (root / "museloop").mkdir()
         (mapped / "Source.md").write_text(
             "[Target](Sub/Target.md)", encoding="utf-8"
         )
@@ -103,7 +103,7 @@ def test_reconcile_relative_inline_markdown_link_creates_vault_edge(tmp_path):
         vault = VaultSpec(
             id="inline-link-test",
             root=str(root),
-            managed_folder="MUSELOOP",
+            managed_folder="museloop",
             max_note_bytes=4096,
             max_notes=100,
             max_frontmatter_bytes=1024,
@@ -113,7 +113,7 @@ def test_reconcile_relative_inline_markdown_link_creates_vault_edge(tmp_path):
                     scope="global",
                 ),
                 FolderMapping(
-                    folder="MUSELOOP",
+                    folder="museloop",
                     scope="agent",
                     scope_id="writer",
                     writable=True,

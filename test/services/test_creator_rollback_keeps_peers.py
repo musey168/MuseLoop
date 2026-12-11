@@ -2,7 +2,7 @@
 
 On a non-headless ``museloop launch`` the supervisor's row and session are committed
 before ``provider.initialize()`` runs, so the pane is live, has
-``MUSELOOP_TERMINAL_ID`` and can ``assign`` workers into its own session while MUSELOOP
+``MUSELOOP_TERMINAL_ID`` and can ``assign`` workers into its own session while museloop
 still counts it as initializing. When that initialization then failed, the
 rollback killed the WHOLE session (``created_session=True``), taking every worker
 that had joined it with it, and herdr's ``workspace.closed`` reconciliation then

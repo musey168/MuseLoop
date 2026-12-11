@@ -1,10 +1,10 @@
-"""Guard test: when MUSELOOP restates an external CLI's config-file contract, every
+"""Guard test: when museloop restates an external CLI's config-file contract, every
 operator-facing surface must carry the layout that CLI actually accepts.
 
 #967 was a documentation-contract drift, not a logic bug. ``codexProfile`` is
-the only route to a sandboxed Codex worker, and MUSELOOP told operators to put the
+the only route to a sandboxed Codex worker, and museloop told operators to put the
 settings in a ``[profiles.<name>]`` table inside ``~/.codex/config.toml`` --
-the layout codex-cli 0.162 refuses outright. The flag MUSELOOP *builds*
+the layout codex-cli 0.162 refuses outright. The flag museloop *builds*
 (``--profile <name>``) never changed, every provider test asserts on that argv,
 so the whole suite stayed green while the instructions for the file the flag
 *reads* went stale at eight independent sites: ``docs/upstream/codex-cli.md`` (x3),
@@ -20,7 +20,7 @@ sites and ship a regression test, and still missed
 ``docusaurus/docs/features/profiles.md`` precisely because both the fix and the
 test named their sites by hand.
 
-Add a ``Contract`` entry whenever MUSELOOP documents the layout of a config file
+Add a ``Contract`` entry whenever museloop documents the layout of a config file
 owned by another CLI.
 
 Scope, stated honestly: ``CONTRACTS`` is a hand-maintained table of one entry,
@@ -74,7 +74,7 @@ _WINDOW = 6
 
 @dataclass(frozen=True)
 class Contract:
-    """An external CLI's config-file layout that MUSELOOP restates to operators."""
+    """An external CLI's config-file layout that museloop restates to operators."""
 
     knob: str
     # The layout the external CLI rejects (or no longer reads).
@@ -96,7 +96,7 @@ CONTRACTS: Tuple[Contract, ...] = (
             # a whole TOML key/value line, `profile = "<name>"` (optionally
             # indented, optionally with a trailing comment) and nothing else.
             # Matching the bare `profile="..."` token anywhere on a line flagged
-            # MUSELOOP's own Python keyword argument (`set_table(..., profile="worker")`)
+            # museloop's own Python keyword argument (`set_table(..., profile="worker")`)
             # as the codex layout; a kwarg is never alone on its line without a
             # trailing `,` or `)`, and a copyable TOML line never has one.
             r"|^\s*profile\s*=\s*[\"'][\w<>.-]*[\"']\s*(?:#.*)?$"
@@ -170,7 +170,7 @@ def test_every_surface_defining_the_knob_names_the_file_it_reads(contract: Contr
 
 
 # Lines a scanned surface may legitimately contain. The ``rejected`` oracle must
-# be exactly the external CLI's grammar: a guard that also matches MUSELOOP's own
+# be exactly the external CLI's grammar: a guard that also matches museloop's own
 # API spelled with the same word flags a correct example and tells its author
 # the line "copies the rejected codex layout", which is false.
 _NOT_THE_REJECTED_LAYOUT = (

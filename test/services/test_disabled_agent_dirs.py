@@ -273,7 +273,7 @@ class TestNestedSchemaStorage:
     def test_get_prefers_nested_falls_back_to_flat(self, isolated_settings):
         import json
 
-        # Legacy flat-only file (written by an older MUSELOOP) still reads.
+        # Legacy flat-only file (written by an older museloop) still reads.
         svc.SETTINGS_FILE.write_text(json.dumps({"disabled_agent_dirs": ["/flat"]}))
         assert svc.get_disabled_agent_dirs() == ["/flat"]
         # Nested wins when both exist.

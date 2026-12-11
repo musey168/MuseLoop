@@ -10,7 +10,7 @@ old spec a ``next`` it never wrote:
   that lets a list with no ``else`` always find a path;
 - what a step may read: only steps on every path to it, plus, in a case, its own answer;
 - the ``version`` rules: no ``version`` is format 1, ``next`` needs format 2, a newer
-  format needs a newer MUSELOOP, and a version that is not a whole number fails;
+  format needs a newer museloop, and a version that is not a whole number fails;
 - ``upgrade_spec_data`` and the keys it removes, ``spec_from_snapshot`` for a run
   journaled under either format, and ``dump_spec_yaml`` writing an empty ``next:``.
 

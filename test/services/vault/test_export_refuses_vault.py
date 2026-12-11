@@ -17,7 +17,7 @@ def test_okf_export_refuses_a_vault_bound_scope_before_native_collection(monkeyp
         scope_id=None,
         vault_id="fixture",
         root=str(tmp_path / "vault"),
-        mapping=FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+        mapping=FolderMapping(folder="museloop", scope="global", writable=True),
     )
     monkeypatch.setattr(binding, "resolve", lambda *_args, **_kwargs: vault_binding)
 

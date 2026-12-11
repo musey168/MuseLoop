@@ -39,7 +39,7 @@ from museloop.utils.tool_mapping import resolve_allowed_tools
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC = REPO_ROOT / "src" / "museloop"
 
-#: MUSELOOP's own operator package, whose ``mcp.json`` declares exactly one server.
+#: museloop's own operator package, whose ``mcp.json`` declares exactly one server.
 #: Used rather than a synthetic fixture because the defect is about what the
 #: *real* install path does with a *real* plugin's servers.
 OPERATOR_PACKAGE = REPO_ROOT / "agent-plugin" / "museloop"
@@ -454,7 +454,7 @@ class TestTheInstallPathActuallyExcludesThem:
         """The same rule on the provider that persists what it granted.
 
         OpenCode's per-agent ``tools`` map is its ``@<server>`` equivalent, and
-        ``museloop-grants.json`` is MUSELOOP's record of the keys it wrote there. A rule
+        ``museloop-grants.json`` is museloop's record of the keys it wrote there. A rule
         that holds for Kiro and not for OpenCode is not a rule.
         """
         installer.run("unnamed-agent", ProviderType.OPENCODE_CLI.value)

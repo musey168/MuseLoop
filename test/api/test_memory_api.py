@@ -106,7 +106,7 @@ def _real_vault_service(tmp_path: Path, monkeypatch, keys: tuple[str, ...]):
         assert stored.source_kind == "vault"
 
     reconcile_module.reconcile(fixture.vault, apply=True, run_id="api-clear-index")
-    note_paths = tuple(fixture.root / "MUSELOOP" / f"{key}.md" for key in keys)
+    note_paths = tuple(fixture.root / "museloop" / f"{key}.md" for key in keys)
     return service, {path: path.read_bytes() for path in note_paths}
 
 
@@ -485,7 +485,7 @@ class TestDeleteMemory:
 
     def test_delete_vault_deindex_returns_retained_file_action(self, client, mock_service):
         mock_service.forget.return_value = ForgetResult(
-            "deindexed", "vault", "MUSELOOP/managed-topic.md"
+            "deindexed", "vault", "museloop/managed-topic.md"
         )
 
         response = client.delete("/memory/managed-topic?scope=global")
@@ -494,7 +494,7 @@ class TestDeleteMemory:
         assert response.json() == {
             "success": True,
             "action": "deindexed",
-            "path": "MUSELOOP/managed-topic.md",
+            "path": "museloop/managed-topic.md",
             "source_kind": "vault",
         }
 
@@ -555,8 +555,8 @@ class TestClearMemories:
         mock_service.recall.return_value = [_make_memory(key=f"m{index}") for index in range(5)]
         mock_service.forget.side_effect = [
             ForgetResult("deleted", "native", "global/m0.md"),
-            ForgetResult("deindexed", "vault", "MUSELOOP/m1.md"),
-            ForgetResult("deleted_and_deindexed", "both", "MUSELOOP/m2.md"),
+            ForgetResult("deindexed", "vault", "museloop/m1.md"),
+            ForgetResult("deleted_and_deindexed", "both", "museloop/m2.md"),
             ForgetResult("absent", "native", None),
             RuntimeError("induced failure"),
         ]

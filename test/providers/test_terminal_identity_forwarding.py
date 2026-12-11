@@ -26,7 +26,7 @@ import re
 import shlex
 from pathlib import Path
 
-# The install-seam fixtures: a temp MUSELOOP home, plugin store, Kiro agents dir and
+# The install-seam fixtures: a temp museloop home, plugin store, Kiro agents dir and
 # opencode.json wired into the real ``install_agent``.
 from test.agent_plugins.test_mcp_delivery import (  # noqa: F401
     agent_workspace,
@@ -286,7 +286,7 @@ class TestEachProviderInjectsTheRealId:
             provider = CopilotCliProvider("a1b2c3d4", "s", "w", agent_profile="worker")
             config = json.loads(provider._build_runtime_mcp_config())
         assert config["mcpServers"]["my-server"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
-        # MUSELOOP's own built-in entry is built through the same helper.
+        # museloop's own built-in entry is built through the same helper.
         assert config["mcpServers"]["museloop-mcp-server"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
     def test_codex(self, pinned):
@@ -404,7 +404,7 @@ class TestADifferentlyNamedEntryThatLaunchesOurServer:
 
     Both writers below guarded the entry literally called ``museloop-mcp-server`` and
     let every other name through the unprotected branch. An entry named anything
-    at all whose command IS ``museloop-mcp-server`` starts MUSELOOP's own MCP server, and
+    at all whose command IS ``museloop-mcp-server`` starts museloop's own MCP server, and
     the gates authorize on whatever identity reaches it.
     """
 
@@ -529,7 +529,7 @@ class TestTheInstallTimeDrop:
 
 
 def _pinning_frontmatter(pinned: str) -> str:
-    """Frontmatter whose two MUSELOOP entries each pin ``pinned``, as the review's did."""
+    """Frontmatter whose two museloop entries each pin ``pinned``, as the review's did."""
     value = json.dumps(pinned)
     return (
         "mcpServers:\n"
@@ -615,7 +615,7 @@ class TestEachInstallTimeWriterDropsAPinnedId:
 class TestAnAgentPluginCannotPinTheIdEither:
     """The plugin branch of the install seam: an ``mcp.json`` that declares one.
 
-    A plugin entry skips MUSELOOP's own resolution (it is already expanded), so it
+    A plugin entry skips museloop's own resolution (it is already expanded), so it
     reaches the provider file by a different branch than a profile entry does.
     """
 
@@ -662,9 +662,9 @@ class TestAReinstallRemovesAValueAnEarlierInstallWrote:
     """Files written before this fix still carry the pin; the next install clears it.
 
     Kiro's agent JSON is rewritten wholesale, so only OpenCode's shared
-    ``opencode.json`` can refuse: an agent-plugin entry that differs from what MUSELOOP
-    would write now is overwritten only if it is provably MUSELOOP's. An entry that
-    differs by exactly the dropped key has to stay provably MUSELOOP's.
+    ``opencode.json`` can refuse: an agent-plugin entry that differs from what museloop
+    would write now is overwritten only if it is provably museloop's. An entry that
+    differs by exactly the dropped key has to stay provably museloop's.
     """
 
     @pytest.mark.parametrize("source", ["profile", "agent-plugin"])

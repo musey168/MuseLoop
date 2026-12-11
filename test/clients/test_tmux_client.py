@@ -435,8 +435,8 @@ def _server_reporting(history_limit, *, then=None):
 
 
 class TestSetServerHistoryLimit:
-    """MUSELOOP shares the operator's tmux server. The scrollback raise is a FLOOR:
-    a global at or above MUSELOOP's value is left alone, a lower one is raised, and
+    """museloop shares the operator's tmux server. The scrollback raise is a FLOOR:
+    a global at or above museloop's value is left alone, a lower one is raised, and
     a value that cannot be read is never overwritten."""
 
     def test_the_read_starts_the_server_in_the_same_invocation(self, tmux):
@@ -451,7 +451,7 @@ class TestSetServerHistoryLimit:
         assert tmux.server.cmd.call_args_list[0] == _READ_HISTORY_LIMIT
 
     def test_higher_existing_limit_is_left_alone(self, tmux):
-        """An operator-set 100000 must survive a MUSELOOP session launch untouched:
+        """An operator-set 100000 must survive a museloop session launch untouched:
         no ``set-option`` at all, not a set to the same value."""
         tmux.server.cmd.side_effect = _server_reporting(100000)
 
@@ -467,7 +467,7 @@ class TestSetServerHistoryLimit:
         assert tmux.server.cmd.call_args_list == [_READ_HISTORY_LIMIT]
 
     def test_default_limit_is_raised_to_museloop_floor(self, tmux):
-        """tmux's own 2000 default is below MUSELOOP's floor and gets raised."""
+        """tmux's own 2000 default is below museloop's floor and gets raised."""
         tmux.server.cmd.side_effect = _server_reporting(2000)
 
         tmux._set_server_history_limit()
@@ -476,7 +476,7 @@ class TestSetServerHistoryLimit:
 
     def test_an_operators_lower_limit_is_raised_too(self, tmux):
         """This is a floor, not a preservation of whatever is there: an
-        operator who set 1000 gets MUSELOOP's value on this server. The override
+        operator who set 1000 gets museloop's value on this server. The override
         for that operator is ``MUSELOOP_TMUX_HISTORY_LIMIT`` (docs/upstream/tmux.md)."""
         tmux.server.cmd.side_effect = _server_reporting(1000)
 
@@ -1503,7 +1503,7 @@ class TestRealTmuxExitEmpty:
     ``-m 'not integration'`` on top (DEVELOPMENT.md) to skip it. tmux itself
     is a project prerequisite, not an optional provider CLI (DEVELOPMENT.md:
     "tmux 3.2+ (for running the orchestrator and integration tests)"), so
-    this is the correct tier — lighter than ``e2e`` (no MUSELOOP server, no
+    this is the correct tier — lighter than ``e2e`` (no museloop server, no
     provider CLI, no auth), but still a real subprocess/real-tmux test that
     the fast unit loop is allowed to skip.
 
@@ -1657,7 +1657,7 @@ class TestRealTmuxExitEmpty:
 
 @pytest.mark.integration
 class TestRealTmuxHistoryLimit:
-    """A MUSELOOP pane must keep enough scrollback to hold a worker's whole reply (#728).
+    """A museloop pane must keep enough scrollback to hold a worker's whole reply (#728).
 
     Real tmux, isolated socket, same tier and lifecycle discipline as
     ``TestRealTmuxExitEmpty`` above — and for the same reason: the bug being
@@ -1680,9 +1680,9 @@ class TestRealTmuxHistoryLimit:
     another process), and lines a pane has already discarded at 2000 do not
     come back when the option is raised later.
 
-    tmux versions. Every assertion about a pane MUSELOOP creates holds on every
+    tmux versions. Every assertion about a pane museloop creates holds on every
     tmux this project supports (3.2+; CI runs Ubuntu 24.04's 3.4, developers
-    tend to run 3.8). What happens to a pane that ALREADY existed when MUSELOOP
+    tend to run 3.8). What happens to a pane that ALREADY existed when museloop
     raised the global changed in tmux 3.7 ("When history-limit is changed,
     apply to existing panes, not just new ones", CHANGES, issue 4705): before
     3.7 that pane reports the 2000 it was created with for the rest of its
@@ -1768,7 +1768,7 @@ class TestRealTmuxHistoryLimit:
         extraction rung could not reach further than the middle rungs and a
         long reply was silently lost from scrollback (#728).
 
-        Holds on every supported tmux (3.2+): only a pane MUSELOOP created is in view.
+        Holds on every supported tmux (3.2+): only a pane museloop created is in view.
         """
         self._require_tmux()
         socket_name = f"museloop-test-history-limit-{uuid.uuid4().hex[:12]}"
@@ -1778,7 +1778,7 @@ class TestRealTmuxHistoryLimit:
             client.create_session("history-probe", "win1", "term-hist-1", str(tmp_path))
 
             assert self._pane_limits(socket_name, "history-probe:win1") == [TMUX_HISTORY_LIMIT], (
-                "the first pane of a MUSELOOP session must keep MUSELOOP's configured "
+                "the first pane of a museloop session must keep museloop's configured "
                 "scrollback, not tmux's 2000-line default"
             )
         finally:
@@ -1803,7 +1803,7 @@ class TestRealTmuxHistoryLimit:
             client.create_window("pre", "win2", "term-hist-2", str(tmp_path))
 
             assert self._pane_limits(socket_name, "pre:win2") == [TMUX_HISTORY_LIMIT], (
-                "a worker window added to a pre-existing session must get MUSELOOP's "
+                "a worker window added to a pre-existing session must get museloop's "
                 "scrollback floor; it inherited the stale global instead"
             )
         finally:
@@ -1839,7 +1839,7 @@ class TestRealTmuxHistoryLimit:
             ), f"expected exactly one split pane, panes went {before} -> {after}"
             (new_id,) = new_ids
             assert after[new_id] == TMUX_HISTORY_LIMIT, (
-                "the split pane must get MUSELOOP's scrollback floor; the window was at "
+                "the split pane must get museloop's scrollback floor; the window was at "
                 f"2000 before create_pane ran and the new pane reports {after[new_id]}"
             )
 
@@ -1874,7 +1874,7 @@ class TestRealTmuxHistoryLimit:
             client.create_pane("pre", "museloop-agents", "coder-1", "term-hist-4", str(tmp_path))
 
             assert self._pane_limits(socket_name, "pre:museloop-agents") == [TMUX_HISTORY_LIMIT], (
-                "the host window a pane-mode terminal opens must get MUSELOOP's "
+                "the host window a pane-mode terminal opens must get museloop's "
                 "scrollback floor; it inherited the stale global instead"
             )
         finally:
@@ -1884,9 +1884,9 @@ class TestRealTmuxHistoryLimit:
         """The ladder must be monotonic on real tmux: with the default 2000-line
         limit, ``-S -5000`` and ``-S -`` both return ~2004 lines on a pane that
         printed 3000 (measured, tmux 3.2a) and the earliest ~1000 lines are
-        gone. With MUSELOOP's limit in force the deepest rung sees all of them.
+        gone. With museloop's limit in force the deepest rung sees all of them.
 
-        Holds on every supported tmux (3.2+): the pane is created by MUSELOOP after
+        Holds on every supported tmux (3.2+): the pane is created by museloop after
         the raise, so its limit does not depend on the 3.7 change.
         """
         self._require_tmux()
@@ -1942,7 +1942,7 @@ class TestRealTmuxHistoryLimit:
 
 
 class TestKillRefusesForeignSessions:
-    """MUSELOOP shares the operator's tmux server; kills stay inside the museloop- namespace."""
+    """museloop shares the operator's tmux server; kills stay inside the museloop- namespace."""
 
     def test_kill_session_refuses_unprefixed_name_before_any_lookup(self, tmux):
         with pytest.raises(ValueError, match="only acts on sessions it created"):

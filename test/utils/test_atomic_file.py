@@ -85,7 +85,7 @@ def test_no_lock_file_pollutes_target_directory(tmp_path: Path) -> None:
     assert not (target.with_name(target.name + ".lock")).exists()
     assert list(tmp_path.glob("*.lock")) == []
 
-    # And the lock file that WAS used lives under the MUSELOOP-owned LOCK_DIR, keyed
+    # And the lock file that WAS used lives under the museloop-owned LOCK_DIR, keyed
     # by the target's resolved absolute path.
     lock_path = _lock_path_for(target)
     assert atomic_file.LOCK_DIR in lock_path.parents
@@ -432,7 +432,7 @@ def _hold_lock_in_subprocess(
     test proves two independent processes derive the SAME lock file for the
     same target (the cross-process correctness invariant). Only the lock
     directory is handed over: a spawned child re-imports ``LOCK_DIR`` from its
-    MUSELOOP home, while the parent's tests use a per-test one.
+    museloop home, while the parent's tests use a per-test one.
     """
     import fcntl
 
@@ -453,7 +453,7 @@ def _hold_lock_in_subprocess(
 @pytest.mark.skipif(os.name != "posix", reason="fcntl.flock is POSIX-only")
 def test_second_writer_blocked_by_subprocess_holding_lock(tmp_path: Path) -> None:
     """Multi-process coverage of the lock: a real OS subprocess acquires and
-    holds the MUSELOOP-owned lockfile via flock (the same mechanism
+    holds the museloop-owned lockfile via flock (the same mechanism
     locked_atomic_rewrite uses), and a second, in-process attempt to acquire
     the SAME lock must either block until released or time out clearly —
     never silently proceed. This is the process-level guarantee threading
@@ -950,7 +950,7 @@ def test_umask_is_never_touched(tmp_path: Path, monkeypatch) -> None:
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
 def test_new_file_mode_follows_a_restrictive_umask_too(tmp_path: Path) -> None:
-    """The kernel, not MUSELOOP, applies the umask: a 0o077 umask yields 0600."""
+    """The kernel, not museloop, applies the umask: a 0o077 umask yields 0600."""
     target = tmp_path / "private.md"
     old_umask = os.umask(0o077)
     try:

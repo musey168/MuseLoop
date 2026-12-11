@@ -648,7 +648,7 @@ def test_local_token_with_idp_is_idp_mode(monkeypatch, rsa_key):
 
 
 def test_local_token_mode_internal_hop_helpers(monkeypatch):
-    """MUSELOOP's own clients forward the token and see no misconfiguration: the one
+    """museloop's own clients forward the token and see no misconfiguration: the one
     variable is both the enable switch and the credential."""
     monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     assert auth.get_local_bearer() == LOCAL_TOKEN

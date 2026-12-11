@@ -23,11 +23,11 @@ def _document(root: str) -> dict:
             {
                 "id": "primary",
                 "root": root,
-                "managed_folder": "MUSELOOP",
+                "managed_folder": "museloop",
                 "exclude": ["Private/**"],
                 "mappings": [
                     {
-                        "folder": "MUSELOOP",
+                        "folder": "museloop",
                         "scope": "agent",
                         "scope_id": "writer",
                         "writable": True,
@@ -47,8 +47,8 @@ def _load(document: dict) -> VaultConfig:
 
 
 def _set_invalid_managed_folder(document: dict, root: Path) -> None:
-    document["vaults"][0]["managed_folder"] = "MUSELOOP Notes"
-    document["vaults"][0]["mappings"][0]["folder"] = "MUSELOOP Notes"
+    document["vaults"][0]["managed_folder"] = "museloop Notes"
+    document["vaults"][0]["mappings"][0]["folder"] = "museloop Notes"
 
 
 def test_folder_accepts_real_vault_characters(tmp_path):
@@ -100,7 +100,7 @@ def test_folder_accepts_real_vault_characters(tmp_path):
         ),
         (
             9,
-            lambda document, root: document["vaults"][0]["mappings"][1].update(folder="MUSELOOP/nested"),
+            lambda document, root: document["vaults"][0]["mappings"][1].update(folder="museloop/nested"),
             "must not overlap",
         ),
         (
@@ -175,7 +175,7 @@ def test_rule_5_rejects_memory_base_overlap(tmp_path, monkeypatch):
         _load(document)
 
 
-@pytest.mark.parametrize("folder", [".", "./MUSELOOP"])
+@pytest.mark.parametrize("folder", [".", "./museloop"])
 def test_rule_7_rejects_dot_segments_that_bypass_mapping_overlap(tmp_path, folder):
     document = _document(str(tmp_path))
     document["vaults"][0]["mappings"][1].update(folder=folder, inject=True)

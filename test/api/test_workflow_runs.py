@@ -445,7 +445,7 @@ def test_blocking_script_start_returns_approval_refusal(client, monkeypatch):
 
 
 def test_script_start_returns_503_when_the_plan_identity_is_unavailable(client, monkeypatch):
-    """Issue #583 Bolt 3: a failed freeze is a MUSELOOP fault, not a permission problem.
+    """Issue #583 Bolt 3: a failed freeze is a museloop fault, not a permission problem.
 
     The status is the deliverable. Enforcement now defaults on, so this path is reachable in a default
     installation, and an operator or agent that reads 403 here will go looking for an approval to
@@ -479,7 +479,7 @@ def test_script_start_returns_503_when_the_plan_identity_is_unavailable(client, 
 
     assert response.status_code == 503, (
         f"expected 503, got {response.status_code}: 403 would assert the caller lacked permission "
-        "for a freeze that MUSELOOP itself failed to complete"
+        "for a freeze that museloop itself failed to complete"
     )
     # REWRITTEN at issue #583 Bolt 3 (``authoring-sequence``), and the history matters because the
     # original was deliberate. It asserted ``isinstance(response.json()["detail"], str)`` with the

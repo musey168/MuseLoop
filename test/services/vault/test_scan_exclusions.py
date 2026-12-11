@@ -46,7 +46,7 @@ def test_canonical_boundary_rejects_non_relative_component_paths(relpath: str) -
 def test_scan_refuses_unsupported_file_and_indexes_healthy_sibling(tmp_path) -> None:
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "\\weird.md").write_text("refused", encoding="utf-8")
@@ -67,7 +67,7 @@ def test_scan_refuses_unsupported_file_and_indexes_healthy_sibling(tmp_path) -> 
 def test_scan_prunes_unsupported_directory_and_indexes_healthy_sibling(tmp_path) -> None:
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     refused_dir = mapped / "\\refused"
@@ -151,7 +151,7 @@ def test_exclusion_globs_match_root_case_insensitively_and_always_exclusions_any
 ):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "Drawing.excalidraw.md").write_text("drawing", encoding="utf-8")
@@ -225,7 +225,7 @@ def test_scan_prunes_nested_and_wildcard_trailing_slash_exclusions_before_open(
 ) -> None:
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     (mapped / "Private" / "Sub").mkdir(parents=True)
     (mapped / "Private" / "Secret.md").write_text("secret", encoding="utf-8")
@@ -281,7 +281,7 @@ def test_fixture_parser_and_sync_refusals_are_reported_with_their_specific_codes
 def test_real_sync_conflict_filename_patterns_are_skipped(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "A (conflicted copy 2024).md").write_text("conflict", encoding="utf-8")
@@ -295,7 +295,7 @@ def test_real_sync_conflict_filename_patterns_are_skipped(tmp_path):
 def test_non_regular_markdown_entry_is_refused_before_open(tmp_path, monkeypatch):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     fifo = mapped / "blocked.md"
@@ -321,7 +321,7 @@ def test_non_regular_markdown_entry_is_refused_before_open(tmp_path, monkeypatch
 def test_per_note_and_total_byte_caps_refuse_before_open(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "Big.md").write_bytes(b"x" * 17)
@@ -342,7 +342,7 @@ def test_per_note_and_total_byte_caps_refuse_before_open(tmp_path):
 def test_note_count_cap_stops_before_opening_another_candidate(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "First.md").write_text("first", encoding="utf-8")
@@ -359,7 +359,7 @@ def test_note_count_cap_stops_before_opening_another_candidate(tmp_path):
 def test_total_byte_budget_cannot_be_disabled(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     (root / "Mapped").mkdir()
 
     with pytest.raises(ValueError, match="max_total_bytes must be between"):
@@ -369,7 +369,7 @@ def test_total_byte_budget_cannot_be_disabled(tmp_path):
 def test_missing_and_unreadable_mapping_folders_are_reported(tmp_path, monkeypatch):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "Visible.md").write_text("visible", encoding="utf-8")
@@ -396,7 +396,7 @@ def test_missing_and_unreadable_mapping_folders_are_reported(tmp_path, monkeypat
 def test_disabled_mapping_is_omitted_while_enabled_mapping_is_scanned(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     (root / "Enabled").mkdir()
     (root / "Disabled").mkdir()
     (root / "Enabled" / "Note.md").write_text("enabled", encoding="utf-8")
@@ -415,7 +415,7 @@ def test_disabled_mapping_is_omitted_while_enabled_mapping_is_scanned(tmp_path):
             scope_id="disabled-agent",
             index=False,
         ),
-        FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+        FolderMapping(folder="museloop", scope="global", writable=True),
     ]
 
     report = scan_vault(vault)
@@ -427,7 +427,7 @@ def test_disabled_mapping_is_omitted_while_enabled_mapping_is_scanned(tmp_path):
 def test_bom_is_removed_before_text_and_both_hashes(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     content = "---\nmuseloop:\n  key: bom\n---\nBody\n"
@@ -446,7 +446,7 @@ def test_bom_is_removed_before_text_and_both_hashes(tmp_path):
 def test_nul_bytes_are_refused(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "Nul.md").write_bytes(b"before\x00after")
@@ -466,7 +466,7 @@ def test_nfc_and_nfd_filesystems_produce_identical_report_ordering(tmp_path):
     ):
         root = tmp_path / f"vault-{index}"
         root.mkdir()
-        (root / "MUSELOOP").mkdir()
+        (root / "museloop").mkdir()
         mapped = root / "Mapped"
         mapped.mkdir()
         for filename in ("Rat.md", "Rz.md", f"{name}.md"):
@@ -482,7 +482,7 @@ def _vault(root: Path, *, max_note_bytes: int = 4096) -> VaultSpec:
     return VaultSpec(
         id="scan-test",
         root=str(root),
-        managed_folder="MUSELOOP",
+        managed_folder="museloop",
         max_note_bytes=max_note_bytes,
         max_notes=100,
         max_frontmatter_bytes=1024,
@@ -493,7 +493,7 @@ def _vault(root: Path, *, max_note_bytes: int = 4096) -> VaultSpec:
                 scope_id="scan-project",
                 writable=False,
             ),
-            FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+            FolderMapping(folder="museloop", scope="global", writable=True),
         ],
     )
 

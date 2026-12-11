@@ -1,6 +1,6 @@
-"""GitHub and Git side of the MUSELOOP pull request review workflow.
+"""GitHub and Git side of the museloop pull request review workflow.
 
-``pr_review.py`` is the MUSELOOP workflow. It reads local evidence files and never
+``pr_review.py`` is the museloop workflow. It reads local evidence files and never
 calls GitHub. This helper makes the GitHub and Git calls around it, so the
 agents never hold a GitHub write token and the publisher never runs an agent:
 
@@ -30,8 +30,8 @@ agents never hold a GitHub write token and the publisher never runs an agent:
 - ``summary`` runs the local checks of ``publish`` on ``review.json`` and adds
   the review to the job summary of the workflow run. It makes no GitHub call
   and never prints the review to the job log.
-- ``print-logs`` prints one line for each step of the MUSELOOP run, then the bounded
-  tails of each step's last message and terminal log and of the MUSELOOP logs, for
+- ``print-logs`` prints one line for each step of the museloop run, then the bounded
+  tails of each step's last message and terminal log and of the museloop logs, for
   troubleshooting. It prints nothing from a part that holds a credential, and
   it turns off workflow commands while it prints agent text.
 
@@ -116,13 +116,13 @@ DEFAULT_REVIEWER_LOGIN = "github-actions[bot]"
 MARKER_PREFIX = "<!-- museloop-pr-review: "
 MARKER_RE = re.compile(r"<!-- museloop-pr-review: (\{[^\n]*?\}) -->")
 FIRST_LINE = (
-    "AI-assisted review run by the `pr-review` workflow (MUSELOOP, `{engine}`, "
+    "AI-assisted review run by the `pr-review` workflow (museloop, `{engine}`, "
     "reviewers `{reviewers}`), started by @{actor}. This is not an approval. "
     "A later run of the workflow posts a new comment and does not change this one."
 )
 SUMMARY_FIRST_LINE = (
     "AI-assisted review of {repo}#{number} at `{head_sha}`, run by the `pr-review` "
-    "workflow (MUSELOOP, `{engine}`, reviewers `{reviewers}`). This is not an approval. "
+    "workflow (museloop, `{engine}`, reviewers `{reviewers}`). This is not an approval. "
     "The `publish` job reports whether it posted the review comment on the PR."
 )
 CHECK_RUN_NAME = "PR review (advisory)"
@@ -589,11 +589,11 @@ def check_secrets(path: Path, env_names: list[str]) -> int:
 # Bounds of each part that print-logs shows.
 LOG_TAIL_LINES = 200
 LOG_TAIL_CHARS = 32_000
-# The rules of MUSELOOP: WORKFLOW_NAME_RE for a step ID, and the terminal ID of
+# The rules of museloop: WORKFLOW_NAME_RE for a step ID, and the terminal ID of
 # workflow_step_view.py. A terminal ID becomes a file name, so it must match.
 STEP_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 TERMINAL_ID_RE = re.compile(r"^[a-f0-9]{8}$")
-# The name of a MUSELOOP log file: museloop_<date>_<time>.log (utils/logging.py).
+# The name of a museloop log file: museloop_<date>_<time>.log (utils/logging.py).
 MUSELOOP_LOG_NAME_RE = re.compile(r"^museloop_[0-9_-]{1,40}\.log$")
 STEP_WORD_RE = re.compile(r"^[a-z_]{1,40}$")
 # Terminal escape sequences: CSI, OSC, and the two-byte and nF forms.
@@ -611,7 +611,7 @@ def _word(value: Any, pattern: re.Pattern[str], missing: str = "none") -> str:
 
 
 def step_line(item: dict[str, Any]) -> str:
-    """One line of fixed fields for a step of the MUSELOOP run view. Never agent text."""
+    """One line of fixed fields for a step of the museloop run view. Never agent text."""
     attempts = item.get("attempts")
     result = item.get("result")
     status = result.get("status") if isinstance(result, dict) else None
@@ -686,7 +686,7 @@ def _print_part(title: str, text: Optional[str], env_names: list[str]) -> None:
 
 
 def print_logs(run_view: Path, museloop_home: Path, server_log: Path, env_names: list[str]) -> int:
-    """Print the step lines of the MUSELOOP run, then the bounded logs. Always exit 0.
+    """Print the step lines of the museloop run, then the bounded logs. Always exit 0.
 
     The logs are for troubleshooting only. ``review.json``, the PR comment and the
     check run never get text from them.
@@ -698,7 +698,7 @@ def print_logs(run_view: Path, museloop_home: Path, server_log: Path, env_names:
     steps = view.get("steps") if isinstance(view, dict) else None
     steps = [item for item in steps if isinstance(item, dict)] if isinstance(steps, list) else []
     if not steps:
-        print("The MUSELOOP run view lists no step (the run did not start, or the server stopped).")
+        print("The museloop run view lists no step (the run did not start, or the server stopped).")
     terminal_dir = museloop_home / "logs" / "terminal"
     for item in steps:
         print(step_line(item))
@@ -713,7 +713,7 @@ def print_logs(run_view: Path, museloop_home: Path, server_log: Path, env_names:
             _print_part(f"Step {step_id}: last message", _plain(text), env_names)
         terminal_id = item.get("terminal_id")
         if isinstance(terminal_id, str) and TERMINAL_ID_RE.fullmatch(terminal_id):
-            # MUSELOOP writes the .scrollback file when it removes the terminal. The raw
+            # museloop writes the .scrollback file when it removes the terminal. The raw
             # .log is the fallback for a terminal that was still open.
             transcript = _file_text(terminal_dir / f"{terminal_id}.scrollback")
             if transcript is None:
@@ -722,7 +722,7 @@ def print_logs(run_view: Path, museloop_home: Path, server_log: Path, env_names:
     _print_part("museloop-server output", _file_text(server_log), env_names)
     for path in sorted((museloop_home / "logs").glob("museloop_*.log")):
         if MUSELOOP_LOG_NAME_RE.fullmatch(path.name):
-            _print_part(f"MUSELOOP log {path.name}", _file_text(path), env_names)
+            _print_part(f"museloop log {path.name}", _file_text(path), env_names)
     return 0
 
 
@@ -1558,7 +1558,7 @@ def _pattern(regex: re.Pattern[str], name: str) -> Any:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="GitHub side of the MUSELOOP PR review workflow.")
+    parser = argparse.ArgumentParser(description="GitHub side of the museloop PR review workflow.")
     commands = parser.add_subparsers(dest="command", required=True)
     repo_arg = _pattern(REPO_RE, "repository")
 
@@ -1586,7 +1586,7 @@ def _parser() -> argparse.ArgumentParser:
     )
 
     logs = commands.add_parser(
-        "print-logs", help="print the step lines and the logs of the MUSELOOP run, for troubleshooting"
+        "print-logs", help="print the step lines and the logs of the museloop run, for troubleshooting"
     )
     logs.add_argument("--run-view", required=True, type=Path)
     logs.add_argument("--museloop-home", required=True, type=Path)

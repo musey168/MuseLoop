@@ -1,7 +1,7 @@
 """museloop_workflow — the WorkflowShim (C7): authoring convenience for scripts spawned by
 ``museloop workflow run``.
 
-This package runs in the SCRIPT subprocess, never in the MUSELOOP API server
+This package runs in the SCRIPT subprocess, never in the museloop API server
 process, and imports NOTHING from ``museloop.*`` (BR-2, the
 HTTP-only boundary). Its entire public surface is ``step``, ``run_step``,
 ``emit_output``, ``get_inputs``, ``StepHandle``, and the ``ShimError``

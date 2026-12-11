@@ -33,7 +33,7 @@ from museloop.services import workflow_spec_service as svc
 def isolated_index(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Exercise the real index against a fresh DB, independent of the MUSELOOP install."""
+    """Exercise the real index against a fresh DB, independent of the museloop install."""
     db_path = tmp_path_factory.mktemp("wf-index") / "wf.db"
     monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path)
     _migrate_workflow_index()
@@ -230,7 +230,7 @@ def test_refuses_a_cross_tier_collision_before_writing(tmp_path: Path) -> None:
 # The lint gate (BR-3A3-5, SR-3A3-3)
 # ---------------------------------------------------------------------------
 def test_refuses_a_spec_with_a_lint_error_and_says_which_rule(tmp_path: Path) -> None:
-    """MUSELOOP must not write a spec it would refuse to run.
+    """museloop must not write a spec it would refuse to run.
 
     A syntax error is an ERROR finding, so the gate refuses before
     ``_extract_inputs`` is ever reached — which is why this unit does not need the

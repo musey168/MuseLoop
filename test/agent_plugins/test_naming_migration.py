@@ -90,14 +90,14 @@ _UNSCOPED_DOCS = [
     "memory.md",
     "otel-deployment.md",
     # Provider docs that gained an agent-plugin MCP-delivery note in review 3 on
-    # #584. Every occurrence in them is MUSELOOP's own noun, so the strict rule fits
+    # #584. Every occurrence in them is museloop's own noun, so the strict rule fits
     # directly — no third-party "Plugin" to work around.
     "omp-cli.md",
     "grok-cli.md",
     "hermes.md",
     "mock-cli-provider.md",
     # Gained an agent-plugin transport note in review 4 on #584 (item 5). Same
-    # situation as the three above: MUSELOOP's own noun throughout, no vendor "Plugin".
+    # situation as the three above: museloop's own noun throughout, no vendor "Plugin".
     "kimi-cli.md",
     "qwen-cli.md",
     # Gained an agent-plugin working-directory note in review 4 on #584 (item 4).
@@ -107,7 +107,7 @@ _UNSCOPED_DOCS = [
     "claude-code.md",
     "copilot-cli.md",
     # PR #1000 (#827): "What an approval does not cover" names agent-plugin MCP
-    # delivery as a launch input outside plan_id. MUSELOOP's own noun, qualified.
+    # delivery as a launch input outside plan_id. museloop's own noun, qualified.
     "workflows.md",
     # #1062: gained one agent-plugin reference, naming `museloop-ops` as the operator
     # context the ops-MCP gate leaves unchanged. It had ZERO plugin occurrences
@@ -117,10 +117,10 @@ _UNSCOPED_DOCS = [
     "decisions.md",
     # PR #652: the weekly release does not count the bot's
     # `chore(agent-plugin): repin packages to vX.Y.Z` commit, and the doc quotes that
-    # subject so an operator can recognise it. MUSELOOP's own noun, inside a code span.
+    # subject so an operator can recognise it. museloop's own noun, inside a code span.
     "RELEASING.md",
-    # Remote MUSELOOP guide: the only occurrences are museloop's own `session-manager-plugin`
-    # program, inside code spans. No MUSELOOP plugin system is mentioned.
+    # Remote museloop guide: the only occurrences are museloop's own `session-manager-plugin`
+    # program, inside code spans. No museloop plugin system is mentioned.
     "remote.md",
 ]
 
@@ -144,17 +144,17 @@ _VOCABULARY_BACKLOG_DOCS = [
     "minimax-code.md",  # MiniMax's own "Plugin" schema and user-installed Plugins — same reason
     # Its one bare "plugin" is the operator's Claude Code plugins (the subagent bullet:
     # "can be any agent in the operator's Claude Code agent store or plugins"). That is
-    # Claude Code's own extension system, not a MUSELOOP agent plugin, so no MUSELOOP qualifier fits.
-    # Since #1062 the doc ALSO cites MUSELOOP's agent plugins (the `museloop-ops` operator
+    # Claude Code's own extension system, not a museloop agent plugin, so no museloop qualifier fits.
+    # Since #1062 the doc ALSO cites museloop's agent plugins (the `museloop-ops` operator
     # context), so it is declared in _THIRD_PARTY_DOCS_CITING_AGENT_PLUGINS too.
     "tool-restrictions.md",
     # Its two bare "plugin" mentions are Claude Code plugins and plugins installed in
-    # Kiro Crew, both reaching the MUSELOOP Shelf relay chat's model: third-party extension
-    # systems, not MUSELOOP agent or event plugins. It does not cite MUSELOOP agent plugins.
+    # Kiro Crew, both reaching the museloop Shelf relay chat's model: third-party extension
+    # systems, not museloop agent or event plugins. It does not cite museloop agent plugins.
     "kiro-crew.md",
 ]
 
-#: Third-party-plugin docs that **also** legitimately reference MUSELOOP's agent
+#: Third-party-plugin docs that **also** legitimately reference museloop's agent
 #: plugins, declared explicitly rather than discovered.
 #:
 #: The original contract assumed the two were mutually exclusive: a doc naming a
@@ -169,23 +169,23 @@ _VOCABULARY_BACKLOG_DOCS = [
 #:
 #: So membership here is a narrower promise than the backlog's, not a wider
 #: exemption: the third party's own noun may stay bare, but every reference to
-#: **MUSELOOP's** system must use the qualified ``agent plugin`` / ``agent-plugin``
+#: **museloop's** system must use the qualified ``agent plugin`` / ``agent-plugin``
 #: spelling. The list stays the reviewer-visible signal — a doc cannot start
 #: citing agent plugins without appearing here.
 _THIRD_PARTY_DOCS_CITING_AGENT_PLUGINS = [
     "minimax-code.md",
     "opencode-cli.md",
     # Review 4 on #584 (item 4) added an agent-plugin working-directory note to it.
-    # Its bare noun is Cursor's own plugin manifest, which no MUSELOOP qualifier fits, so
+    # Its bare noun is Cursor's own plugin manifest, which no museloop qualifier fits, so
     # it takes the narrower promise here rather than moving to _UNSCOPED_DOCS.
     "cursor-cli.md",
     # #1062 names `museloop-ops` in the operator agent-plugin as the operator context the
     # ops-MCP gate leaves unchanged (qualified spelling). Its one bare noun is the
-    # operator's Claude Code plugins, which no MUSELOOP qualifier fits.
+    # operator's Claude Code plugins, which no museloop qualifier fits.
     "tool-restrictions.md",
 ]
 
-#: Every spelling that counts as *qualified* when naming MUSELOOP's agent plugins.
+#: Every spelling that counts as *qualified* when naming museloop's agent plugins.
 #:
 #: ``agent-plugin`` (hyphenated, singular) is included because it was a real
 #: loophole: the contract test looked only for ``agent plugin`` and
@@ -340,7 +340,7 @@ class TestNoPluginDocIsSilentlyExempt:
 
         * ``_UNSCOPED_DOCS`` when every occurrence can be qualified; or
         * ``_THIRD_PARTY_DOCS_CITING_AGENT_PLUGINS`` when the bare noun names a
-          vendor's own product, which no MUSELOOP qualifier can correctly describe.
+          vendor's own product, which no museloop qualifier can correctly describe.
 
         Either way the citation is visible in a list a reviewer reads, which is the
         property that matters. Silence is the only outcome this forbids.
@@ -351,7 +351,7 @@ class TestNoPluginDocIsSilentlyExempt:
         assert doc in _THIRD_PARTY_DOCS_CITING_AGENT_PLUGINS, (
             f"{doc} now references agent plugins, so bare 'plugin' in it is ambiguous. "
             f"Qualify its prose and move it to _UNSCOPED_DOCS, or — if its bare noun is "
-            f"a third party's own product that no MUSELOOP qualifier fits — add it to "
+            f"a third party's own product that no museloop qualifier fits — add it to "
             f"_THIRD_PARTY_DOCS_CITING_AGENT_PLUGINS."
         )
 
@@ -379,7 +379,7 @@ class TestNoPluginDocIsSilentlyExempt:
     # so it matched nothing while looking like enforcement.
     #
     # The obvious repair was to lean on case: in these docs the vendor's product is
-    # "Plugin" and MUSELOOP's is "plugin", so flag every lowercase bare occurrence. That
+    # "Plugin" and museloop's is "plugin", so flag every lowercase bare occurrence. That
     # premise is false. `opencode-cli.md`'s prerequisites describe *OpenCode's own*
     # extension system as "its plugin system", lowercase, which is how OpenCode
     # writes it. Any regex strong enough to pass that line needs a phrase allowlist,
@@ -387,8 +387,8 @@ class TestNoPluginDocIsSilentlyExempt:
     #
     # What is enforced instead is the *declaration*: the two tests above make a doc
     # unable to start citing agent plugins without appearing in this list, where a
-    # reviewer reads it. The narrower promise (MUSELOOP's noun qualified, the vendor's
-    # left alone) is held by review, and the six bare MUSELOOP references this commit
+    # reviewer reads it. The narrower promise (museloop's noun qualified, the vendor's
+    # left alone) is held by review, and the six bare museloop references this commit
     # introduced were qualified when the check was removed rather than left behind
     # it. Do not re-add a matcher without a discriminator that survives that
     # OpenCode line.

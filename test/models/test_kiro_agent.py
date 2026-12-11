@@ -92,7 +92,7 @@ class TestNoRetiredSpellingIsAField:
     """The class guard: a retired spelling may be an input alias, never a field.
 
     A field is what gets serialized. If a later edit re-declares one under a
-    retired name, every MUSELOOP-installed spec carries it again and the duplicate-field
+    retired name, every museloop-installed spec carries it again and the duplicate-field
     rejection returns the moment another writer adds the canonical key.
     """
 

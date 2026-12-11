@@ -1405,7 +1405,7 @@ class TestWebSocketLocalhostRestriction:
         ws = MagicMock()
         ws.client = MagicMock(host="127.0.0.1")  # browser connects from loopback
         # Attacker page: its Origin is its own site, but the socket's Host is
-        # the MUSELOOP server it targets (browser sets Host, script cannot forge it).
+        # the museloop server it targets (browser sets Host, script cannot forge it).
         ws.headers = {"origin": "http://evil.example.com", "host": "localhost:9889"}
         ws.accept = AsyncMock()
         ws.close = AsyncMock()

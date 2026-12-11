@@ -114,7 +114,7 @@ def test_dry_run_performs_no_write_row_change_or_commit(tmp_path, svc, monkeypat
     assert writes == []
     assert before == after == 1
     assert commits == []
-    assert not (fixture.root / "MUSELOOP" / "dry-run.md").exists()
+    assert not (fixture.root / "museloop" / "dry-run.md").exists()
 
 
 def test_delete_source_requires_apply_and_second_confirmation(tmp_path, svc) -> None:
@@ -143,7 +143,7 @@ def test_confirmed_delete_source_removes_native_only_after_a_successful_write(
     assert report.migrated == 1
     assert report.deleted_source == 1
     assert not svc.get_wiki_path("global", None, "delete-me").exists()
-    assert (fixture.root / "MUSELOOP" / "delete-me.md").exists()
+    assert (fixture.root / "museloop" / "delete-me.md").exists()
 
 
 def test_delete_source_targets_native_memory_not_the_new_vault_note(
@@ -241,7 +241,7 @@ def test_typed_relationships_are_written_to_museloop_links_and_round_trip(tmp_pa
 
     report = _migrate(svc, fixture, apply=True, relationship_service=relationships)
 
-    text = (fixture.root / "MUSELOOP" / "linked.md").read_text(encoding="utf-8")
+    text = (fixture.root / "museloop" / "linked.md").read_text(encoding="utf-8")
     parsed = parse_note(
         text,
         max_frontmatter_bytes=fixture.vault.max_frontmatter_bytes,
@@ -285,7 +285,7 @@ def test_museloop_links_reemit_authored_origin_instead_of_vault_ownership(tmp_pa
     _migrate(svc, fixture, apply=True, relationship_service=relationships)
 
     parsed = parse_note(
-        (fixture.root / "MUSELOOP" / "linked.md").read_text(encoding="utf-8"),
+        (fixture.root / "museloop" / "linked.md").read_text(encoding="utf-8"),
         max_frontmatter_bytes=fixture.vault.max_frontmatter_bytes,
         secret_gate="reject",
     )
@@ -334,8 +334,8 @@ def test_secret_bearing_item_is_reported_while_later_items_migrate(tmp_path, svc
     assert report.failed == 1
     assert "credential" in report.errors
     assert "note matched credential pattern" in report.errors["credential"]
-    assert (fixture.root / "MUSELOOP" / "ordinary.md").exists()
-    assert not (fixture.root / "MUSELOOP" / "credential.md").exists()
+    assert (fixture.root / "museloop" / "ordinary.md").exists()
+    assert not (fixture.root / "museloop" / "credential.md").exists()
 
 
 def test_more_than_maximum_links_is_reported_without_silent_truncation(tmp_path, svc) -> None:

@@ -234,7 +234,7 @@ def aliased_default_topology(tmp_path, monkeypatch) -> Path:
 def test_a_servable_profile_in_the_aliased_default_topology_is_covered_by_plan_identity(
     aliased_default_topology, tmp_path
 ):
-    """SERVABLE IMPLIES COVERED, in the topology MUSELOOP actually ships (issue #827, still-owed fix).
+    """SERVABLE IMPLIES COVERED, in the topology museloop actually ships (issue #827, still-owed fix).
 
     ``claude_code`` and ``codex`` default to the SAME directory as the local store. The local scan
     claims that path first and lists a nested ``<name>/agent.md`` entry ``loadable: False`` — but the
@@ -293,10 +293,10 @@ def test_the_launch_path_serves_nothing_the_identity_scan_does_not_list(roots):
 
 
 def test_every_installed_provider_artifact_is_covered_by_plan_identity(roots, tmp_path):
-    """SERVABLE IMPLIES COVERED, extended to the files the provider reads instead of the MUSELOOP profile.
+    """SERVABLE IMPLIES COVERED, extended to the files the provider reads instead of the museloop profile.
 
     The matrix is ``install_service.installed_artifact_paths`` — the installer's own sink list — so a
-    new per-agent sink is covered the day it is added. For the default provider (Kiro) the MUSELOOP profile
+    new per-agent sink is covered the day it is added. For the default provider (Kiro) the museloop profile
     is consulted at launch only for ``model``; ``tools``, ``allowedTools``, ``hooks`` and ``mcpServers``
     live in the JSON written at install, and before this guard an edit there moved nothing (PR #1000,
     P2-2).

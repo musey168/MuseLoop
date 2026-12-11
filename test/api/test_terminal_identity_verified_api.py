@@ -2,7 +2,7 @@
 
 The Kiro identity gate (#1074) records on the row whether a ``kiro_cli``
 terminal passed its identity check, and refuses input until it has. A client
-outside MUSELOOP that picks terminals by ``status`` alone cannot see that refusal
+outside museloop that picks terminals by ``status`` alone cannot see that refusal
 coming, so ``GET /terminals/{id}`` and the session's terminal lists report the
 stored value as it is: False and True for Kiro, None for other providers and
 for Kiro rows older than the column, never coerced to False.

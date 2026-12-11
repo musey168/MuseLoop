@@ -1,7 +1,7 @@
 """Run-time inputs accessor for authored scripts (Unit A, FR-A4, A6).
 
 Deferred env read (call-time, not import-time) so ``import museloop_workflow`` stays
-side-effect-free — mirrors ``_identity``. The MUSELOOP run route validates + caps the
+side-effect-free — mirrors ``_identity``. The museloop run route validates + caps the
 inputs and the runner delivers them as the compact-JSON ``MUSELOOP_WORKFLOW_INPUTS``
 spawn-env key; this module is the author-facing read of that value.
 """

@@ -776,7 +776,7 @@ class TestTheDecisionIsDurable:
 
         Proved by a SEPARATE INTERPRETER reading the database file, so nothing about this
         process's connection, module state or caches can carry the answer. It proves the write
-        is committed and visible elsewhere; it does not exercise MUSELOOP's own startup path.
+        is committed and visible elsewhere; it does not exercise museloop's own startup path.
         """
         _seed_step(state=StepState.COMPLETED.value)
         apply_decisions(RUN, {STEP: RecoveryDecision.SKIP})

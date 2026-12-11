@@ -552,7 +552,7 @@ class TestStatusWithCompletionFooter:
 
     def test_daybreak_disabled_picker_is_waiting_user_answer(self):
         """Notice::Disabled renders the refusal cell and opens an interactive enable picker;
-        MUSELOOP must report WAITING_USER_ANSWER so queued inbox text is never typed into it."""
+        museloop must report WAITING_USER_ANSWER so queued inbox text is never typed into it."""
         disabled_refusal = DISABLED_REFUSAL
         picker = [
             "  Turn on Daybreak for your next request?",
@@ -682,7 +682,7 @@ class TestStatusWithCompletionFooter:
     @pytest.mark.parametrize("capture", [RuntimeError("tmux gone"), ""], ids=["failed", "empty"])
     def test_refusal_waits_without_a_pre_dispatch_read(self, capture):
         """Without that read the old refusal on screen can't be told from a new
-        one, so the turn waits. A pane MUSELOOP never sent to ends on a refusal."""
+        one, so the turn waits. A pane museloop never sent to ends on a refusal."""
         frame = screen(*_HISTORY, *_BLOCK)
         provider = footer_provider()
         with patch("museloop.providers.codex.get_backend") as get_backend:
@@ -1741,7 +1741,7 @@ def test_captured_bordered_completed_status_and_extraction():
     expected = (
         "• I’ve read the task context and am waiting for the "
         "developer proposal. I’ll send the review to terminal "
-        "supervisor1 through MUSELOOP\n"
+        "supervisor1 through museloop\n"
         "  and\n"
         "  remain available for revisions.\n"
         "\n"

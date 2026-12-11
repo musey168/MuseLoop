@@ -123,7 +123,7 @@ async def test_daemon_survives_a_failing_interval_read_and_shutdown_completes(mo
         await task
 
 
-# The suite's own hermeticity: no test may sweep or lock in the startup MUSELOOP home.
+# The suite's own hermeticity: no test may sweep or lock in the startup museloop home.
 
 
 def test_every_test_gets_a_private_ephemeral_store_and_lock_dir():
@@ -224,7 +224,7 @@ def _home_state(museloop_home: Path) -> dict:
 def test_lifespans_and_creates_under_test_leave_the_startup_museloop_home_alone(tmp_path):
     """Run lifespans and a create under a stand-in home; the seeded store must not change.
 
-    The probes run in a subprocess, so its MUSELOOP home is the stand-in, and they load the
+    The probes run in a subprocess, so its museloop home is the stand-in, and they load the
     repo's conftest, which is what keeps each test's ephemeral store and lock dir
     private. Without that, the startup sweep deletes the running agent's files (they
     look rowless to a replacement database) and prunes the aged record, and the create

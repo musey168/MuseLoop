@@ -15,7 +15,7 @@ validate provider lifecycle (can receive input, produce output) but do NOT
 test the MCP tool delegation flow.
 
 Requires:
-- Running MUSELOOP server
+- Running museloop server
 - Authenticated CLI tools
 - Agent profiles installed: analysis_supervisor, data_analyst, report_generator
   (install with: museloop install examples/assign/analysis_supervisor.md)
@@ -879,7 +879,7 @@ class TestAntigravityCliSupervisorOrchestration:
 
 @pytest.mark.e2e
 class TestOmpSupervisorOrchestration:
-    """OMP supervisor delegates through MUSELOOP's extension-provided MCP tools."""
+    """OMP supervisor delegates through museloop's extension-provided MCP tools."""
 
     def test_supervisor_handoff(self, require_omp):
         _run_supervisor_handoff_test(provider="omp")
@@ -982,7 +982,7 @@ class TestQwenCliSupervisorOrchestration:
                     call = {"name": call["input"]["name"], "input": call["input"]["arguments"]}
                 calls.append(call)
             # A prompt-only role is not a sandbox: prove that this supervisor
-            # used MUSELOOP delegation, without native execution or native subagents.
+            # used museloop delegation, without native execution or native subagents.
             assert calls and all(c["name"].startswith("mcp__museloop-mcp-server__") for c in calls)
             assigns = [c for c in calls if c["name"].endswith("__assign")]
             handoffs = [c for c in calls if c["name"].endswith("__handoff")]

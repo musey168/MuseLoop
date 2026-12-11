@@ -121,7 +121,7 @@ Options:
 
 # Reconstructed legacy `kimi-cli` surface: the MCP mechanism is a CLI flag and
 # neither `--auto` nor `--output-format` exists. `--agent-file` is deliberately
-# included because legacy MUSELOOP already passes it (a YAML agent file), which is
+# included because legacy museloop already passes it (a YAML agent file), which is
 # exactly why the CODE signature is an AND over three flags rather than a
 # single-flag test.
 LEGACY_HELP = """\
@@ -754,7 +754,7 @@ class TestKimiTrustOptInKnob:
         assert kimi_trust_opt_in({}) is False
 
     def test_opt_in_is_not_exported_to_kimi(self, tmp_path):
-        """It is MUSELOOP's policy knob; Kimi has no corresponding setting.
+        """It is museloop's policy knob; Kimi has no corresponding setting.
 
         ``_kimi_source_home`` is redirected so building the launch command never
         reads the real ``~/.kimi-code``.
@@ -767,7 +767,7 @@ class TestKimiTrustOptInKnob:
 
 
 class TestKimiTrustOptInGate:
-    """A3-5 — MUSELOOP must not grant project trust on its own initiative.
+    """A3-5 — museloop must not grant project trust on its own initiative.
 
     The A3-5 probe against Kimi Code 0.43.1 established that choosing
     *Don't trust* exits the process, so trust is not optional for a working
@@ -1002,10 +1002,10 @@ class TestKimiCodeMarkdownAgent:
         return provider, profile
 
     def test_base_prompt_interpolated_before_museloop_text(self):
-        provider, profile = self._provider_with_prompt("MUSELOOP INSTRUCTIONS")
+        provider, profile = self._provider_with_prompt("museloop INSTRUCTIONS")
         rendered = provider._render_markdown_agent(profile)
         assert "${base_prompt}" in rendered
-        assert rendered.index("${base_prompt}") < rendered.index("MUSELOOP INSTRUCTIONS")
+        assert rendered.index("${base_prompt}") < rendered.index("museloop INSTRUCTIONS")
 
     def test_frontmatter_has_kebab_name(self):
         provider, profile = self._provider_with_prompt("hello")
@@ -1738,7 +1738,7 @@ class TestA4WorkspaceTrustSnapshot:
     """A4 — preserve the operator's existing workspace-trust decisions.
 
     Kimi raises its trust dialog for any cwd with no record in the home it runs
-    against. Because every MUSELOOP worker gets a fresh, disposable
+    against. Because every museloop worker gets a fresh, disposable
     ``KIMI_CODE_HOME``, discarding the source trust store re-asked a question the
     operator had already answered — for every terminal — which left the
     server-wide ``MUSELOOP_KIMI_CODE_TRUST_WORKSPACE`` override as the only unattended
@@ -2371,7 +2371,7 @@ class TestKimiMcpMerge:
         assert merged["s"]["env"] == {"K": "V"}
 
     def test_timeout_becomes_both_mcp_timeouts(self):
-        """MUSELOOP's single knob maps onto Kimi's per-server pair (A1.4 rule 5)."""
+        """museloop's single knob maps onto Kimi's per-server pair (A1.4 rule 5)."""
 
         merged = merge_mcp_servers({}, {"s": {"command": "npx", "timeout": 120}})
         assert merged["s"]["startupTimeoutMs"] == 120
@@ -2909,7 +2909,7 @@ class TestKimiCodeResponseRegion:
     def test_mid_turn_pane_returns_partial_answer_without_chrome(self):
         """A processing pane legitimately yields partial output — but no chrome.
 
-        MUSELOOP extracts mid-turn during PROCESSING, so partial text is expected.
+        museloop extracts mid-turn during PROCESSING, so partial text is expected.
         What must never appear is the spinner row, the status footer, or the
         thinking/tool rows that surround the partial answer.
         """
@@ -3539,7 +3539,7 @@ class TestA3TruecolorThinking:
 
         Both of Kimi's own styles are greyscale (reasoning 244, answer 253), so
         channel spread cannot separate them — the measured answer colour is what
-        does. For a truecolor row MUSELOOP therefore errs toward reasoning: a misread
+        does. For a truecolor row museloop therefore errs toward reasoning: a misread
         *answer* bullet raises OutputExtractionError (loud), whereas a misread
         *reasoning* bullet would silently publish private reasoning as the
         agent's message.
@@ -3622,14 +3622,14 @@ class TestA3McpTimeoutUnits:
     * the values bind to ``[mcp] startup_timeout_ms`` / ``[mcp] tool_timeout_ms``,
       and per-server ``startupTimeoutMs`` / ``toolTimeoutMs`` override them.
 
-    So MUSELOOP's constants are already correct in unit; these tests pin that and
+    So museloop's constants are already correct in unit; these tests pin that and
     stop a future "convert to seconds" change from silently shortening them.
     """
 
     def test_timeout_constants_are_milliseconds(self):
         assert KIMI_MCP_STARTUP_TIMEOUT_MS == 60_000
         assert KIMI_MCP_TOOL_TIMEOUT_MS == 600_000
-        # 600 s: MUSELOOP's handoff budget, preserved from the legacy path.
+        # 600 s: museloop's handoff budget, preserved from the legacy path.
         assert KIMI_MCP_TOOL_TIMEOUT_MS // 1000 == 600
 
     def test_timeout_constants_are_within_kimis_range(self):
@@ -3675,9 +3675,9 @@ class TestA3McpTimeoutUnits:
 # =============================================================================
 #
 # The D6 production smoke installed the frozen branch, launched a real
-# MUSELOOP-managed Kimi Code worker in a pre-trusted repository, and asked it to call
-# the MUSELOOP MCP tool `find_profiles`. `GET /terminals/{id}/output?mode=last` — the
-# string MUSELOOP hands to handoff/assign callers and to the memory layer — returned:
+# museloop-managed Kimi Code worker in a pre-trusted repository, and asked it to call
+# the museloop MCP tool `find_profiles`. `GET /terminals/{id}/output?mode=last` — the
+# string museloop hands to handoff/assign callers and to the memory layer — returned:
 #
 #     hand off, message, or delete anything.
 #     ● Used find_profiles · MCP/museloop-mcp-server (kimi)
@@ -3691,7 +3691,7 @@ class TestA3McpTimeoutUnits:
 #          echo (only the sparkle row was), so its continuation stayed inside
 #          the response region;
 #   D6-F2  the completed tool row was not recognised as a tool row, because the
-#          rule required a **capitalised** tool name and MUSELOOP's own MCP tools are
+#          rule required a **capitalised** tool name and museloop's own MCP tools are
 #          snake_case (`find_profiles`, `send_message`, …);
 #   D6-F3  the tool payload that follows a header carries no marker of its own,
 #          so a row-by-row classifier cannot tell it from an indented prose
@@ -3703,7 +3703,7 @@ class TestA3McpTimeoutUnits:
 #: The submitted message as Kimi Code renders it: row 1 carries the sparkle and
 #: colour 222 in the SPLIT SGR form, the wrapped continuation carries colour 222
 #: in the COMBINED form and no sparkle at all.
-_D6_PROMPT_FIRST = "\x1b[1m\x1b[38;5;222m✨ Use the MUSELOOP MCP tool find_profiles exactly once.\x1b[0m"
+_D6_PROMPT_FIRST = "\x1b[1m\x1b[38;5;222m✨ Use the museloop MCP tool find_profiles exactly once.\x1b[0m"
 _D6_PROMPT_CONT = "    \x1b[1;38;5;222mhand off, message, or delete anything.\x1b[22m\x1b[39m"
 #: The completed tool row, exactly as measured live: colour-114 bullet, plain
 #: `Used `, bold colour-111 snake_case tool name, dim `· MCP/<server> (arg)`.
@@ -3792,8 +3792,8 @@ class TestD6UserInputContinuation:
 class TestD6McpToolRows:
     """D6-F2 — tool rows are recognised by shape, never by capitalisation.
 
-    MUSELOOP's own MCP tools are snake_case. The pre-D6 clean-form rule required
-    `Used [A-Z]...`, so every MUSELOOP MCP tool row fell through to the bullet branch
+    museloop's own MCP tools are snake_case. The pre-D6 clean-form rule required
+    `Used [A-Z]...`, so every museloop MCP tool row fell through to the bullet branch
     and was published as the agent's answer.
     """
 
@@ -4107,7 +4107,7 @@ class TestD6ProductionExtraction:
 
         pane = "\n".join(
             [
-                "✨ Use the MUSELOOP MCP tool find_profiles exactly once. Do not create, assign,",
+                "✨ Use the museloop MCP tool find_profiles exactly once. Do not create, assign,",
                 "hand off, message, or delete anything.",
                 "",
                 "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
@@ -4124,7 +4124,7 @@ class TestD6ProductionExtraction:
     def test_reproduction_negative_assertions(self):
         pane = "\n".join(
             [
-                "✨ Use the MUSELOOP MCP tool find_profiles exactly once. Do not create, assign,",
+                "✨ Use the museloop MCP tool find_profiles exactly once. Do not create, assign,",
                 "hand off, message, or delete anything.",
                 "",
                 "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
@@ -4149,7 +4149,7 @@ class TestD6ProductionExtraction:
 
         pane = "\n".join(
             [
-                "✨ Use the MUSELOOP MCP tool find_profiles exactly once. Do not create, assign,",
+                "✨ Use the museloop MCP tool find_profiles exactly once. Do not create, assign,",
                 "hand off, message, or delete anything.",
                 "",
                 "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
@@ -4214,7 +4214,7 @@ class TestD6RealSourceSideTurn:
     """D6 — the shape a real source-side Kimi turn produced end to end.
 
     Captured from an isolated source-side museloop-server driving real Kimi Code
-    0.43.1 through the MUSELOOP MCP server (`find_profiles`). Two measured rows here
+    0.43.1 through the museloop MCP server (`find_profiles`). Two measured rows here
     are not in the production rollback capture and are pinned deliberately:
 
     * the MCP result arrives wrapped in a multi-line ``<mcp-result-extras>``
@@ -4233,7 +4233,7 @@ class TestD6RealSourceSideTurn:
     def _pane(self):
         return "\n".join(
             [
-                '✨ Use the MUSELOOP MCP tool `find_profiles` exactly once with query "kimi" and limit 3.',
+                '✨ Use the museloop MCP tool `find_profiles` exactly once with query "kimi" and limit 3.',
                 "hand off, message, or delete anything.",
                 "",
                 "● Used find_profiles · MCP/museloop-mcp-server (kimi)",
@@ -4314,7 +4314,7 @@ class TestD6SourceSideRealCapture:
 
     ``kimi_code_0431_11_mcp_tool_turn_source_e2e.txt`` is a scrubbed
     ``tmux capture-pane -p -e`` dump taken from an isolated source-side
-    museloop-server driving real Kimi Code 0.43.1 through the MUSELOOP MCP server. It is
+    museloop-server driving real Kimi Code 0.43.1 through the museloop MCP server. It is
     the rendered history the ``mode=last`` path actually consumes — launch-shell
     echo, probe command, boot chrome, the wrapped submitted message, the MCP
     tool block, an intermediate reasoning bullet, the answer, composer, footer.
@@ -4479,7 +4479,7 @@ class TestP2ReviewProbeShellBoundary:
     string fish rejects ("Unexpected end of string", exit 127).
 
     The command is therefore built only from :data:`SHELL_SAFE_CHARS`, with the
-    POSIX program in a MUSELOOP-owned script and the probe file passed as a positional
+    POSIX program in a museloop-owned script and the probe file passed as a positional
     parameter. There is nothing for any shell to quote, split or expand.
     """
 

@@ -67,12 +67,12 @@ def _lifecycle(tmp_path, monkeypatch) -> _Lifecycle:
     monkeypatch.setattr(memory_service, "_is_memory_enabled", lambda: True)
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     vault = VaultSpec(
         id="receipt-vault",
         root=str(root),
-        managed_folder="MUSELOOP",
-        mappings=[FolderMapping(folder="MUSELOOP", scope="global", writable=True)],
+        managed_folder="museloop",
+        mappings=[FolderMapping(folder="museloop", scope="global", writable=True)],
     )
     config = {"value": VaultConfig(enabled=False)}
     monkeypatch.setattr(settings_service, "get_vault_config", lambda: config["value"])
@@ -158,10 +158,10 @@ def test_default_migration_receipt_allows_exact_matching_store_update(
         assert receipt.scope_id == ""
         assert receipt.museloop_key == "migrated"
         assert receipt.native_relpath == "global/wiki/global/migrated.md"
-        assert receipt.managed_relpath == "MUSELOOP/migrated.md"
+        assert receipt.managed_relpath == "museloop/migrated.md"
         assert receipt.superseded_edges == "[]"
 
-    target = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    target = tmp_path / "vault" / "museloop" / "migrated.md"
     target.write_text(
         target.read_text(encoding="utf-8") + "\nHuman canonical edit.\n",
         encoding="utf-8",
@@ -186,7 +186,7 @@ def test_rerun_after_vault_edit_skips_publication(tmp_path, monkeypatch) -> None
     state = _lifecycle(tmp_path, monkeypatch)
     _store(state, "retained native bytes")
     _migrate(state)
-    target = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    target = tmp_path / "vault" / "museloop" / "migrated.md"
     target.write_text(
         target.read_text(encoding="utf-8") + "\nHuman canonical edit.\n",
         encoding="utf-8",
@@ -212,7 +212,7 @@ def test_rerun_after_native_source_drift_skips_without_rewriting_receipt(
     _store(state, "retained native bytes")
     report = _migrate(state)
     assert report.failed == 0, report.errors
-    target = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    target = tmp_path / "vault" / "museloop" / "migrated.md"
     before = target.read_bytes()
     with state.session() as db:
         receipt = db.query(VaultMigrationReceiptModel).one()
@@ -238,7 +238,7 @@ def test_exact_rerun_is_idempotent_without_republishing(tmp_path, monkeypatch) -
     state = _lifecycle(tmp_path, monkeypatch)
     _store(state, "retained native bytes")
     _migrate(state)
-    target = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    target = tmp_path / "vault" / "museloop" / "migrated.md"
     before = target.read_bytes()
 
     monkeypatch.setattr(
@@ -274,7 +274,7 @@ def test_rolled_back_receipt_refuses_remigration_in_dry_run_and_apply(
     rolled_back = repair.reconcile(apply=True, receipt_id=receipt_id)
     assert rolled_back.records[0].status == "repaired"
 
-    canonical = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    canonical = tmp_path / "vault" / "museloop" / "migrated.md"
     observed = canonical
     if control == "native_source_changed":
         native = state.service.get_wiki_path("global", None, "migrated")
@@ -372,7 +372,7 @@ def test_remigration_refusal_is_scoped_to_the_rolled_back_identity(tmp_path, mon
     assert report.migrated == 1
     assert report.failed == 0
     assert report.skipped_vault_authoritative == {"migrated": "receipt_not_active"}
-    assert (tmp_path / "vault" / "MUSELOOP" / "second.md").is_file()
+    assert (tmp_path / "vault" / "museloop" / "second.md").is_file()
     with state.session() as db:
         assert db.get(VaultMigrationReceiptModel, receipt_id).status == "rolled_back"
         assert db.query(VaultMigrationReceiptModel).count() == 2
@@ -458,8 +458,8 @@ def test_receipt_guard_refuses_exact_mismatches(tmp_path, monkeypatch, mismatch:
         changed = VaultSpec(
             id="different-vault",
             root=state.vault.root,
-            managed_folder="MUSELOOP",
-            mappings=[FolderMapping(folder="MUSELOOP", scope="global", writable=True)],
+            managed_folder="museloop",
+            mappings=[FolderMapping(folder="museloop", scope="global", writable=True)],
         )
         state.config["value"] = VaultConfig(enabled=True, vaults=[changed])
     elif mismatch == "changed_managed_folder":
@@ -472,7 +472,7 @@ def test_receipt_guard_refuses_exact_mismatches(tmp_path, monkeypatch, mismatch:
         )
         state.config["value"] = VaultConfig(enabled=True, vaults=[changed])
     elif mismatch == "missing_target":
-        (tmp_path / "vault" / "MUSELOOP" / "migrated.md").unlink()
+        (tmp_path / "vault" / "museloop" / "migrated.md").unlink()
         reconcile_module.reconcile(state.vault, apply=True)
     elif mismatch == "orphan_receipt":
         with state.session() as db:
@@ -516,7 +516,7 @@ def test_unrelated_collision_without_receipt_still_refuses(tmp_path, monkeypatch
 def test_migration_rejects_symlinked_managed_folder(tmp_path, monkeypatch) -> None:
     state = _lifecycle(tmp_path, monkeypatch)
     _store(state, "retained native bytes")
-    managed = tmp_path / "vault" / "MUSELOOP"
+    managed = tmp_path / "vault" / "museloop"
     managed.rmdir()
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -543,7 +543,7 @@ def test_receipt_insert_failure_leaves_no_exemption(tmp_path, monkeypatch) -> No
 
     assert report.failed == 1
     assert report.errors == {"migrated": "receipt transaction failed"}
-    assert (tmp_path / "vault" / "MUSELOOP" / "migrated.md").exists()
+    assert (tmp_path / "vault" / "museloop" / "migrated.md").exists()
     with state.session() as db:
         assert db.query(VaultMigrationReceiptModel).count() == 0
     with pytest.raises(ValueError, match="resolve the cross-tier collision"):
@@ -637,7 +637,7 @@ def test_migration_receipt_supersedes_only_copied_edges_atomically(tmp_path, mon
 
     assert report.migrated == 2
     _store(state, "post-migration append")
-    target_path = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    target_path = tmp_path / "vault" / "museloop" / "migrated.md"
     parsed = parse_note(
         target_path.read_text(encoding="utf-8"),
         max_frontmatter_bytes=state.vault.max_frontmatter_bytes,
@@ -727,7 +727,7 @@ def test_migration_receipt_restores_recorded_proposed_edge_via_repair(
         )
     archive_dir = tmp_path / "vault" / "Archive"
     archive_dir.mkdir()
-    canonical = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    canonical = tmp_path / "vault" / "museloop" / "migrated.md"
     archived = archive_dir / "migrated.md"
     canonical.rename(archived)
     archived_bytes = archived.read_bytes()
@@ -775,7 +775,7 @@ def test_authored_origin_round_trips_while_receipt_uses_stored_origin(
         db.commit()
     report = _migrate(state)
     assert report.failed == 0, report.errors
-    target = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    target = tmp_path / "vault" / "museloop" / "migrated.md"
     parsed = parse_note(
         target.read_text(encoding="utf-8"),
         max_frontmatter_bytes=state.vault.max_frontmatter_bytes,
@@ -832,7 +832,7 @@ def test_more_than_64_edges_receipts_exact_published_prefix_only(tmp_path, monke
 
     assert report.migrated == 1
     assert report.lossy_fields["migrated"]["museloop.links"] == 1
-    target = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    target = tmp_path / "vault" / "museloop" / "migrated.md"
     published = parse_note(
         target.read_text(encoding="utf-8"),
         max_frontmatter_bytes=state.vault.max_frontmatter_bytes,
@@ -878,7 +878,7 @@ def test_repair_preserves_archived_canonical_note_and_current_exclusion_policy(
         ).one().source_kind = "vault"
         db.commit()
     _migrate(state)
-    canonical = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    canonical = tmp_path / "vault" / "museloop" / "migrated.md"
     canonical.write_text(
         canonical.read_text(encoding="utf-8") + "\nHuman canonical edit.\n",
         encoding="utf-8",
@@ -959,7 +959,7 @@ def test_successful_rollback_respects_current_visibility_policy(
             )
             db.commit()
     if policy_change == "configured_exclusion":
-        changed = state.vault.model_copy(update={"exclude": ["MUSELOOP/migrated.md"]})
+        changed = state.vault.model_copy(update={"exclude": ["museloop/migrated.md"]})
         state.vault = changed
         state.config["value"] = VaultConfig(enabled=True, vaults=[changed])
     elif policy_change == "index_disabled":
@@ -968,7 +968,7 @@ def test_successful_rollback_respects_current_visibility_policy(
                 "managed_folder": "Writes",
                 "mappings": [
                     FolderMapping(
-                        folder="MUSELOOP",
+                        folder="museloop",
                         scope="global",
                         index=False,
                         writable=False,
@@ -1011,7 +1011,7 @@ def test_successful_rollback_restores_native_on_all_surfaces_once_scope_is_unmap
     state = _lifecycle(tmp_path, monkeypatch)
     _store(state, "retained native bytes")
     _migrate(state)
-    canonical = tmp_path / "vault" / "MUSELOOP" / "migrated.md"
+    canonical = tmp_path / "vault" / "museloop" / "migrated.md"
     archive_dir = tmp_path / "vault" / "Archive"
     archive_dir.mkdir()
     archived = archive_dir / "migrated.md"
@@ -1026,7 +1026,7 @@ def test_successful_rollback_restores_native_on_all_surfaces_once_scope_is_unmap
         update={
             "mappings": [
                 FolderMapping(
-                    folder="MUSELOOP",
+                    folder="museloop",
                     scope="project",
                     scope_id="different-project",
                     writable=True,
@@ -1422,7 +1422,7 @@ def test_edge_snapshot_drift_does_not_expand_five_condition_write_guard(
     stored = _store(state, "write remains permitted")
 
     assert stored.source_kind == "vault"
-    assert "write remains permitted" in (tmp_path / "vault" / "MUSELOOP" / "migrated.md").read_text(
+    assert "write remains permitted" in (tmp_path / "vault" / "museloop" / "migrated.md").read_text(
         encoding="utf-8"
     )
 
@@ -1441,7 +1441,7 @@ def test_receipt_dormancy_never_restores_native_after_policy_or_integrity_change
     if policy_change == "forget":
         asyncio.run(state.service.forget("migrated", scope="global"))
     elif policy_change == "exclude":
-        changed = state.vault.model_copy(update={"exclude": ["MUSELOOP/migrated.md"]})
+        changed = state.vault.model_copy(update={"exclude": ["museloop/migrated.md"]})
         state.vault = changed
         state.config["value"] = VaultConfig(enabled=True, vaults=[changed])
         reconcile_module.reconcile(changed, apply=True)
@@ -1451,7 +1451,7 @@ def test_receipt_dormancy_never_restores_native_after_policy_or_integrity_change
             update={
                 "managed_folder": "Writes",
                 "mappings": [
-                    FolderMapping(folder="MUSELOOP", scope="global", index=False),
+                    FolderMapping(folder="museloop", scope="global", index=False),
                     FolderMapping(
                         folder="Writes",
                         scope="agent",
@@ -1466,7 +1466,7 @@ def test_receipt_dormancy_never_restores_native_after_policy_or_integrity_change
         state.config["value"] = VaultConfig(enabled=True, vaults=[changed])
         reconcile_module.reconcile(changed, apply=True)
     elif policy_change == "target_missing":
-        (tmp_path / "vault" / "MUSELOOP" / "migrated.md").unlink()
+        (tmp_path / "vault" / "museloop" / "migrated.md").unlink()
         reconcile_module.reconcile(state.vault, apply=True)
     elif policy_change == "source_drift":
         state.service.get_wiki_path("global", None, "migrated").write_text(

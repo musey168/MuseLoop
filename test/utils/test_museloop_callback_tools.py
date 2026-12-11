@@ -1,4 +1,4 @@
-"""A Kiro install keeps the MUSELOOP callback tools the tool gate always allows.
+"""A Kiro install keeps the museloop callback tools the tool gate always allows.
 
 Kiro gives an agent only the tools in its installed ``tools`` list, written from the
 resolved allowlist. A profile that pinned ``allowedTools`` without ``@museloop-mcp-server``

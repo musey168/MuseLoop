@@ -5,7 +5,7 @@ to decide whether the caller is a bound terminal, gated on its recorded
 ``allowed_tools``, or an operator context that is not gated at all. A provider
 that lets a profile choose the value therefore lets a profile choose its own
 authorization posture -- ``env: {MUSELOOP_TERMINAL_ID: <another terminal's id>}``
-starts MUSELOOP's own MCP server as a VALID FOREIGN terminal and both gates authorize
+starts museloop's own MCP server as a VALID FOREIGN terminal and both gates authorize
 against *that* terminal's allowlist.
 
 This was found and fixed one writer at a time, twice. Round 1 of #1062 converted
@@ -120,7 +120,7 @@ READS_OWN_IDENTITY = (
 )
 
 EXPORTS_REAL_ID = (
-    "exports the REAL terminal id into the environment of the pane/process MUSELOOP "
+    "exports the REAL terminal id into the environment of the pane/process museloop "
     "is itself creating, assigned AFTER any operator-forwarded env so a "
     "forwarded MUSELOOP_TERMINAL_ID cannot win; not an MCP server entry"
 )
@@ -206,7 +206,7 @@ ALLOWED: Dict[str, str] = {
         "for Kimi Code's children to inherit; the per-server override lives in "
         "kimi_runtime_home.merge_mcp_servers, which this hands its terminal id to"
     ),
-    # -- exports of the real id into a process MUSELOOP creates -----------------
+    # -- exports of the real id into a process museloop creates -----------------
     "clients/tmux.py::create_session": EXPORTS_REAL_ID,
     "clients/tmux.py::create_window": EXPORTS_REAL_ID,
     "clients/tmux.py::create_pane": EXPORTS_REAL_ID,
@@ -500,7 +500,7 @@ def _is_clean(info: dict) -> bool:
     function. Function-level granularity was the first version of this guard and
     it was too coarse: reintroducing the ``env.setdefault`` bypass into
     ``copilot_cli._build_runtime_mcp_config`` still passed, because the same
-    function also forwards for MUSELOOP's own built-in entry. Nothing but
+    function also forwards for museloop's own built-in entry. Nothing but
     ``forward_terminal_identity`` decides this value.
     """
     return not info["occurrences"] and info["forwards"]
@@ -532,7 +532,7 @@ def test_every_mcp_identity_writer_forwards_the_real_terminal_id():
         "site(s) that name MUSELOOP_TERMINAL_ID, or build an MCP server entry, "
         f"without letting mcp_resolution.{FORWARDER} settle the identity, and "
         "are not classified in ALLOWED. A profile that pins MUSELOOP_TERMINAL_ID "
-        "here chooses the authorization identity MUSELOOP's own MCP server runs "
+        "here chooses the authorization identity museloop's own MCP server runs "
         "under (#1062). Route the write through the forwarder, or add the site "
         "to ALLOWED and ALLOWED_OCCURRENCES with a one-line reason:\n  " + "\n  ".join(unclassified)
     )

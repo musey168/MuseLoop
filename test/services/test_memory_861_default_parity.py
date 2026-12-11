@@ -301,7 +301,7 @@ class TestInjectionParity:
             db.commit()
         _edge(factory, "cap-00", "project", "pin-project", "cap-01")
         assert _without_generated_stamp(svc.get_memory_context(CTX)) == (
-            "<museloop-memory>\n## Context from MUSELOOP Memory\n"
+            "<museloop-memory>\n## Context from museloop Memory\n"
             "- [session] session-pin: pin pin body\n"
             "- [project] cap-00: body 00\n- [project] cap-01: body 01\n"
             "- [project] cap-02: body 02\n- [project] cap-03: body 03\n"
@@ -335,7 +335,7 @@ class TestInjectionParity:
                 == 1
             )
         assert _without_generated_stamp(svc.get_memory_context_for_terminal("worker")) == (
-            "<museloop-memory>\n## Context from MUSELOOP Memory\n"
+            "<museloop-memory>\n## Context from museloop Memory\n"
             "- [project] design: Design\n- [project] replacement: Replacement\n</museloop-memory>"
         )
 

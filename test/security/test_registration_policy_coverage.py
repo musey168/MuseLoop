@@ -1,8 +1,8 @@
-"""One registration-policy coverage table across every surface MUSELOOP registers on.
+"""One registration-policy coverage table across every surface museloop registers on.
 
 Why this module exists (#1005, from the sweep findings on #671, #829, #744):
-MUSELOOP enforces authorization **per registration**, not at a chokepoint. A FastAPI
-route carries its own ``require_any_scope`` dependency; a MUSELOOP MCP tool calls
+museloop enforces authorization **per registration**, not at a chokepoint. A FastAPI
+route carries its own ``require_any_scope`` dependency; a museloop MCP tool calls
 ``_tool_denied_reason`` in its own body; an MCP Apps tool declares its own
 ``_meta.ui.requiredScopes``. That design means **a newly registered tool or
 route is ungated by default**, and the only thing standing between "someone adds
@@ -196,13 +196,13 @@ def _ws_registrations() -> Dict[str, bool]:
 
 
 # --------------------------------------------------------------------------- #
-# Row 4 — MUSELOOP MCP tools (``@museloop-mcp-server``).
+# Row 4 — museloop MCP tools (``@museloop-mcp-server``).
 #
 # Mechanism: ``mcp_server/server.py::_tool_denied_reason``, the #671 guard. It
 # enforces the caller terminal's effective ``allowed_tools`` against the
 # ``@museloop-mcp-server`` selector.
 #
-# The invariant is NOT "every MUSELOOP MCP tool calls the guard". Most of these tools
+# The invariant is NOT "every museloop MCP tool calls the guard". Most of these tools
 # act strictly inside the caller's own identity — ``memory_store`` writes to the
 # caller's own memory scope, ``send_message`` posts as the caller, the
 # ``workflow_*`` reads only read. Gating those on ``@museloop-mcp-server`` would break
@@ -307,7 +307,7 @@ def test_memory_restore_policy_is_checked_with_feature_off():
 # caller and forwards it to ``POST /sessions``, so a bound terminal holding a
 # narrow allowlist that happens to have the ops server mounted can launch a
 # session with ``allowed_tools=["*"]`` — the exact escalation the #671 guard was
-# written to stop on the MUSELOOP server. ``install_profile``, ``send_session_message``
+# written to stop on the museloop server. ``install_profile``, ``send_session_message``
 # and ``shutdown_session`` are the same shape.
 #
 # The row is ``xfail(strict=True)`` and NOT exempted away: #1005 says to report
@@ -332,7 +332,7 @@ def _ops_mcp_registrations() -> Dict[str, bool]:
 #
 # ``PluginRegistry.register_mcp_server_surfaces`` hands any installed
 # ``museloop.plugins`` entry point the live FastMCP server and lets it register tools.
-# That is a third registration path into MUSELOOP's MCP surface, reached by neither of
+# That is a third registration path into museloop's MCP surface, reached by neither of
 # the two MCP rows above when the plugin is disabled by default — which the
 # built-in ``mcp_apps`` plugin is (``MUSELOOP_MCP_APPS_ENABLED``).
 #
@@ -380,7 +380,7 @@ def _plugin_mcp_registrations() -> Dict[str, bool]:
 #
 # Dispatch is keyed on ``event_type`` strings set by the ``@hook`` decorator and
 # resolved at registration time with no validation, so a typo'd or invented
-# event name registers a handler that is simply never called — and an event MUSELOOP
+# event name registers a handler that is simply never called — and an event museloop
 # starts emitting under a new name silently reaches no declared hook. The policy
 # here is the declared event vocabulary in ``plugins/events.py``: every hook an
 # installed plugin declares must name a ``MuseloopEvent`` subclass that exists.

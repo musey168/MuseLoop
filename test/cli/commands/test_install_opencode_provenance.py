@@ -1,7 +1,7 @@
 """Provenance-based opencode collision guard tests (PR #493).
 
 Unlike ``test_install_opencode.py`` — which monkeypatches ``get_agent_dirs`` to
-``{}`` and so never scans the MUSELOOP installed dir — these tests keep the DEFAULT
+``{}`` and so never scans the museloop installed dir — these tests keep the DEFAULT
 ``museloop_installed`` mapping pointed at the real context dir. That is the only way
 to reproduce the regression: on reinstall, ``list_agent_profiles()`` discovers
 the profile's OWN prior context copy (written by ``_write_context_file`` under
@@ -43,7 +43,7 @@ def _assert_installed_copy_remedy(output: str, context_copy: Path) -> None:
     assert str(context_copy) in output
     assert (
         f"If '{context_copy}' is your own profile's context copy from an earlier "
-        "MUSELOOP 请删除它并重新安装。"
+        "museloop 请删除它并重新安装。"
     ) in output
 
 
@@ -527,7 +527,7 @@ class TestTextualProvenanceInsert:
         """Two competing UNQUOTED marker lines are a fixable case, not just a
         raise-worthy one: both are deleted and one clean line is inserted, so
         the reader's last-wins duplicate-key resolution can never disagree
-        with what MUSELOOP intended to stamp."""
+        with what museloop intended to stamp."""
         raw = (
             "---\n"
             f"{_CONTEXT_SOURCE_STEM_KEY}: 'profile-b'\n"
@@ -549,11 +549,11 @@ class TestTextualProvenanceInsert:
 
 class TestProvenanceMarkerSpoofRefused:
     """R1: a marker spelling the textual regex cannot see must not silently
-    win over the one MUSELOOP wrote. Round 3's frontmatter.loads/dumps round-trip
+    win over the one museloop wrote. Round 3's frontmatter.loads/dumps round-trip
     gave this property for free (a dict assignment collapses every spelling
     of the key into one entry); the textual inserter must re-earn it by
     verifying its own output through the same YAML path the guard reads.
-    Every shape here reads back a value MUSELOOP never wrote if the write is
+    Every shape here reads back a value museloop never wrote if the write is
     trusted blindly, so the install must be refused instead of silently
     stamping (and therefore trusting) the wrong stem.
     """
@@ -583,7 +583,7 @@ class TestProvenanceMarkerSpoofRefused:
         """R3: a multi-line marker value would otherwise leave an orphaned
         continuation line (invalid YAML) in the written copy. Refusing here
         means the corrupt copy is never written, so reinstall is never
-        permanently blocked by MUSELOOP's own output."""
+        permanently blocked by museloop's own output."""
         raw = "---\nx-museloop-source-stem: >\n  old\nname: foo\n---\nbody\n"
 
         with pytest.raises(ValueError, match=_CONTEXT_SOURCE_STEM_KEY):
@@ -687,7 +687,7 @@ class TestFrontmatterlessBodyOpeningWithDashRule:
     frontmatter-less document. The marker then got inserted into the middle
     of prose, the assembled content was invalid YAML, and the readback gate
     (correctly) refused the install — but the refusal took down a profile
-    shape that fixup 4 (and pre-PR MUSELOOP) installed successfully. A leading
+    shape that fixup 4 (and pre-PR museloop) installed successfully. A leading
     dash line only counts as frontmatter if what follows it actually parses
     as a YAML mapping; a bare markdown rule does not, and must fall back to
     the ordinary "no leading block -> prepend a clean one" path.
@@ -727,7 +727,7 @@ class TestFrontmatterlessBodyOpeningWithDashRule:
         assert result.exit_code == 0 and "Error:" not in result.output, result.output
         context_copy = workspace["context_dir"] / "ruled.md"
         assert context_copy.exists()
-        # The written copy must itself round-trip through the parser MUSELOOP
+        # The written copy must itself round-trip through the parser museloop
         # uses everywhere else, not merely "the CLI exited 0".
         post = frontmatter.loads(context_copy.read_text(encoding="utf-8"))
         assert post.metadata[_CONTEXT_SOURCE_STEM_KEY] == "ruled"
@@ -851,7 +851,7 @@ class TestContextFileModePreservation:
         umask 0o000 is the discriminating case: under a umask-derived mode this
         would land 0o666, so this test fails if the hardening is ever traded back
         for umask semantics. Reinstalls are a separate contract -- they preserve
-        whatever mode the target already has (see the test above), so MUSELOOP does not
+        whatever mode the target already has (see the test above), so museloop does not
         silently re-tighten a mode an operator widened on purpose.
         """
         _write_profile(workspace["local_store"] / "new-agent.md", name="new-agent")
@@ -1005,7 +1005,7 @@ class TestContextDirFollowsConfiguredInstalledDir:
 def _assert_only_our_line_was_added(raw: str, stamped: str, source_name: str) -> None:
     """Like ``_assert_inserted_marker_only`` for sources whose own text already
     spells the key (so counting occurrences proves nothing): the readback must
-    be ours, and removing the one line MUSELOOP added must give the source back."""
+    be ours, and removing the one line museloop added must give the source back."""
     assert _context_source_stem(stamped) == source_name
     assert _remove_marker_line(stamped).encode("utf-8") == raw.encode("utf-8")
 
@@ -1013,7 +1013,7 @@ def _assert_only_our_line_was_added(raw: str, stamped: str, source_name: str) ->
 class TestOnlyTheTopLevelMarkerIsReplaced:
     """The whitespace-tolerant line regex matched every frontmatter line that
     merely LOOKED like the marker: a literal scalar's indented text and a nested
-    mapping's key were deleted as if they were MUSELOOP's own provenance line."""
+    mapping's key were deleted as if they were museloop's own provenance line."""
 
     def test_literal_scalar_text_that_spells_the_key_is_preserved(self) -> None:
         raw = (
@@ -1057,7 +1057,7 @@ class TestOnlyTheTopLevelMarkerIsReplaced:
 
     def test_nested_mapping_key_that_spells_the_key_is_preserved(self) -> None:
         """An MCP server that happens to be named after the marker is the
-        operator's data, not MUSELOOP's provenance; it used to vanish, leaving
+        operator's data, not museloop's provenance; it used to vanish, leaving
         ``mcpServers: null``."""
         raw = (
             "---\n"
@@ -1193,7 +1193,7 @@ class TestFlowStyleFrontmatterIsPreserved:
         assert post.content.strip() == "Body", label
 
     def test_flow_mapping_that_declares_the_marker_is_still_refused(self) -> None:
-        """Round-3's spoof case must stay closed: MUSELOOP cannot textually replace a
+        """Round-3's spoof case must stay closed: museloop cannot textually replace a
         key inside a flow mapping, so it refuses rather than append a second
         one and rely on the reader's last-wins duplicate handling."""
         raw = "---\n{x-museloop-source-stem: profile-b, name: shared}\n---\nBody\n"

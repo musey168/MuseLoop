@@ -185,7 +185,7 @@ def test_an_entry_that_cannot_be_read_raises_the_os_error(store, monkeypatch):
     """A fault READING the store is not a verdict about an entry, and must not be laundered into one.
 
     ``FileNotFoundError`` and ``ValueError`` are the reader's own refusals and classify the entry.
-    ``PermissionError`` means MUSELOOP cannot know what the set is, so the digest cannot be computed at all;
+    ``PermissionError`` means museloop cannot know what the set is, so the digest cannot be computed at all;
     ``manifest_freeze`` turns this into the closed ``profiles_unreadable`` reason rather than ``internal``.
     """
     store(reviewer="---\nname: reviewer\n---\nA.")
@@ -253,7 +253,7 @@ def adversarial_store(tmp_path, monkeypatch):
     outside their root, and a file whose name contains ``..``.
 
     Before the fix each of these NULLed every manifest (``FileNotFoundError`` or ``ValueError`` escaping
-    ``profile_set_digest``), so MUSELOOP refused every script run as ``internal`` while
+    ``profile_set_digest``), so museloop refused every script run as ``internal`` while
     ``load_agent_profile("reviewer")`` kept working.
     """
     root = tmp_path / "agent-store"
@@ -344,7 +344,7 @@ def test_an_unreadable_file_raises_permission_error_rather_than_classifying(adve
 def test_the_digest_does_not_expand_managed_env_placeholders(store, monkeypatch, tmp_path):
     """``resolve_env_vars`` is deliberately not applied to the raw source.
 
-    It substitutes ``${VAR}`` from the managed MUSELOOP ``.env`` file (``museloop env set``), which is where
+    It substitutes ``${VAR}`` from the managed museloop ``.env`` file (``museloop env set``), which is where
     credentials live; a digest of the substituted text would carry a hash of each credential into an
     identifier that is logged, displayed and stored. The documented cost is that a changed managed
     value does not move ``plan_id`` (see ``docs/upstream/workflows.md``, "What an approval does not cover").
@@ -382,7 +382,7 @@ def test_the_installer_has_per_agent_sinks_for_this_test_to_cover():
 def test_every_installed_artifact_is_in_the_digest_by_presence_content_and_absence(store):
     """THE CLASS: a file ``museloop install`` wrote for a profile that the identity cannot see.
 
-    For the default provider the MUSELOOP profile is consulted at launch only for ``model``; the tool policy
+    For the default provider the museloop profile is consulted at launch only for ``model``; the tool policy
     and the prompt Kiro actually runs come from ``~/.kiro/agents/<name>.json`` and the context copy it
     references. Keyed on ``installed_artifact_paths`` so a sink the installer gains later is covered
     without editing this test.
@@ -408,7 +408,7 @@ def test_every_installed_artifact_is_in_the_digest_by_presence_content_and_absen
 
 
 def test_an_artifact_for_an_unlisted_name_is_not_in_the_digest(store):
-    """Only names the launch path can be asked for carry artifacts; an orphan Kiro JSON with no MUSELOOP
+    """Only names the launch path can be asked for carry artifacts; an orphan Kiro JSON with no museloop
     profile cannot launch under enforcement (``launch_guard.check`` refuses an unrecorded name)."""
     before = store(reviewer="---\nname: reviewer\n---\nHello.")
     orphan = _artifact_labels("nobody")["kiro_cli"]

@@ -1,5 +1,5 @@
 # Kiro CLI 2.x TUI (engine v2), permission prompt answered with "No" (Down, Down, Enter).
-# Source: a captured GET /terminals/{id}/output?mode=full of a "No" run. At save time MUSELOOP
+# Source: a captured GET /terminals/{id}/output?mode=full of a "No" run. At save time museloop
 # reported waiting_user_answer for this buffer although its last report is state=done.
 # Encoding: \x1b = ESC, \x07 = BEL, \r = CR are written as text escapes; every real newline is one \n byte.
 # Normalised (verdict-neutral): window starts at the "Kiro is working · 2s" frame; each line of the Kiro

@@ -222,7 +222,7 @@ class TestValidateProfileText:
 
 
 class TestMuseloopNativeFields:
-    """Tests for the MUSELOOP-native ``container`` and ``provider_init_timeout`` fields.
+    """Tests for the museloop-native ``container`` and ``provider_init_timeout`` fields.
 
     Both are documented in ``docs/upstream/agent-profile.md`` and read at runtime by
     ``providers/base.py``, but were absent from the schema, so
@@ -234,7 +234,7 @@ class TestMuseloopNativeFields:
         """The worked example from docs/upstream/agent-profile.md must validate cleanly.
 
         This is the regression guard: the schema and the documented profile
-        format have to agree, or the validator rejects profiles MUSELOOP itself
+        format have to agree, or the validator rejects profiles museloop itself
         tells users to write.
         """
         metadata = {
@@ -326,12 +326,12 @@ class TestSchemaModelParity:
     def test_every_schema_property_is_a_model_field(self) -> None:
         """The reverse direction: the schema must not advertise dead fields.
 
-        ``x-``-prefixed properties are exempt. They are MUSELOOP-generated markers
-        stamped into a file's frontmatter by MUSELOOP itself, not fields a client
+        ``x-``-prefixed properties are exempt. They are museloop-generated markers
+        stamped into a file's frontmatter by museloop itself, not fields a client
         authors, so the concern this test exists for -- someone filling in a
         field that is then silently dropped -- does not apply to them. They must
         still be *declared*, because the schema is ``additionalProperties:
-        false`` and MUSELOOP's own generated files are validated against it; they must
+        false`` and museloop's own generated files are validated against it; they must
         NOT be model fields, because they are read straight out of the
         frontmatter mapping rather than through ``AgentProfile``. The first such
         marker is ``x-museloop-source-stem`` (context-copy install provenance, #493).
@@ -688,7 +688,7 @@ class TestMcpServerTransports:
     """``mcpServers`` entries may be command-launched *or* url-based.
 
     The schema required ``command`` unconditionally, which made the write routes
-    reject a form MUSELOOP supports: ``resolve_mcp_server_config`` documents entries
+    reject a form museloop supports: ``resolve_mcp_server_config`` documents entries
     without a ``command`` (``{"type": "http", "url": ...}``) as passing through
     untouched, and providers forward them to their own MCP config. Because
     #585 made this schema the blocking gate in front of persistence, a latent

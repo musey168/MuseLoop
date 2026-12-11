@@ -598,7 +598,7 @@ class TestMemoryProviderEdgeCases:
                 vault_id="vault",
                 root=str(tmp_path),
                 mapping=mapping,
-                managed_folder="MUSELOOP",
+                managed_folder="museloop",
                 exclude=("Mapped/Private/**",),
             )
         }
@@ -641,7 +641,7 @@ class TestMemoryProviderEdgeCases:
             vault_id="vault",
             root=str(tmp_path),
             mapping=mapping.model_copy(update={"folder": "Mapped/Public"}),
-            managed_folder="MUSELOOP",
+            managed_folder="museloop",
             exclude=("Mapped/Private/**",),
         )
         fingerprints.append(memory_provider_module.binding_fingerprint(current["binding"]))
@@ -652,7 +652,7 @@ class TestMemoryProviderEdgeCases:
             vault_id="vault",
             root=str(tmp_path),
             mapping=mapping,
-            managed_folder="MUSELOOP",
+            managed_folder="museloop",
             exclude=("Mapped/**",),
         )
         fingerprints.append(memory_provider_module.binding_fingerprint(current["binding"]))
@@ -663,7 +663,7 @@ class TestMemoryProviderEdgeCases:
             vault_id="vault",
             root=str(tmp_path),
             mapping=mapping.model_copy(update={"index": False}),
-            managed_folder="MUSELOOP",
+            managed_folder="museloop",
             exclude=("Mapped/Private/**",),
         )
         fingerprints.append(memory_provider_module.binding_fingerprint(current["binding"]))

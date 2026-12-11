@@ -14,7 +14,7 @@ Test strategy:
 
 Provider coverage:
 - Kiro CLI: Hard enforcement at install time. ``museloop install`` writes the
-  resolved policy into the agent JSON's ``tools`` (availability); MUSELOOP still
+  resolved policy into the agent JSON's ``tools`` (availability); museloop still
   launches --trust-all-tools, which only suppresses prompts for the tools that
   remain (utils/enforcement.py classifies kiro_cli ``native``). The profiles
   are installed into the managed server's HOME by a fixture, since that is the
@@ -27,7 +27,7 @@ Provider coverage:
   Tests verify the prompt-based restriction is present (best-effort).
 
 Requires:
-- Running MUSELOOP server
+- Running museloop server
 - Authenticated CLI tools (claude, kiro-cli, kimi)
 - tmux
 - Agent profiles installed: code_supervisor, developer
@@ -574,10 +574,10 @@ class TestKiroCliAllowedTools:
     """E2E allowedTools tests for the Kiro CLI provider.
 
     ``museloop install`` writes the profile's resolved ``allowedTools`` into the agent
-    JSON as ``allowedTools`` (Kiro's run-without-a-prompt list; MUSELOOP launches
+    JSON as ``allowedTools`` (Kiro's run-without-a-prompt list; museloop launches
     ``--trust-all-tools`` so it restricts nothing) AND, translated to Kiro's
     tool names, as ``tools``, which is what the agent can use at all. That is
-    where the MUSELOOP policy is enforced, natively and at install time, so
+    where the museloop policy is enforced, natively and at install time, so
     utils/enforcement.py classifies kiro_cli ``native`` alongside OpenCode.
     Runtime allowed_tools API params are stored in the DB for auditing and
     inheritance and do not change the installed agent.
@@ -916,7 +916,7 @@ class TestOmpAllowedTools:
     """OMP restrictions are advisory: extension and MCP tools remain ambient."""
 
     @pytest.mark.xfail(
-        reason="OMP MUSELOOP restrictions are soft enforcement only",
+        reason="OMP museloop restrictions are soft enforcement only",
         strict=False,
     )
     def test_restricted_supervisor_cannot_bash(self, require_omp):
@@ -1015,12 +1015,12 @@ class TestQwenCliAllowedTools:
     """E2E allowedTools tests for the Qwen Code provider.
 
     Qwen Code launches with ``--approval-mode yolo`` and does not enforce a
-    native tool denylist for MUSELOOP; restrictions are enforced softly via the
+    native tool denylist for museloop; restrictions are enforced softly via the
     SECURITY_PROMPT appended to the system prompt. This is advisory only.
     """
 
     @pytest.mark.xfail(
-        reason="Qwen Code lacks native MUSELOOP tool blocking under yolo; soft enforcement is advisory only",
+        reason="Qwen Code lacks native museloop tool blocking under yolo; soft enforcement is advisory only",
         strict=False,
     )
     def test_restricted_supervisor_cannot_bash(self, require_qwen_cli):

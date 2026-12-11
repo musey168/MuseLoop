@@ -2,7 +2,7 @@
 
 Kiro falls back to its full-tool ``Default`` agent on a malformed file or rule,
 drops a rule with an unknown capability, and its own validator passes broken v3
-files, so MUSELOOP validates every file itself. Each negative here must refuse with
+files, so museloop validates every file itself. Each negative here must refuse with
 its own code. Codes are provisional (#1167).
 """
 
@@ -40,7 +40,7 @@ SERVER = {"type": "stdio", "command": "museloop-mcp-server", "args": [], "timeou
 
 
 def _render(grant=GRANT, name="reviewer", servers=None):
-    """A universal file as MUSELOOP renders it, built from the tool-map functions."""
+    """A universal file as museloop renders it, built from the tool-map functions."""
     servers = {"museloop-mcp-server": dict(SERVER)} if servers is None else servers
     data = {
         "name": name,
@@ -136,7 +136,7 @@ NEGATIVES = {
     ),
     "missing_shell_deny": (_drop_rule("shell", "deny"), "render_mismatch"),
     "extra_shell_allow": (_rule({"capability": "shell", "effect": "allow"}), "render_mismatch"),
-    # An empty match/exclude is not an absent one: MUSELOOP renders each deny with
+    # An empty match/exclude is not an absent one: museloop renders each deny with
     # neither key, and how Kiro reads an empty list is unmeasured (#1167 review).
     "denies_with_empty_match": (_on_denies("match", []), "render_mismatch"),
     "denies_with_empty_exclude": (_on_denies("exclude", []), "render_mismatch"),
@@ -401,7 +401,7 @@ def test_meta_capabilities_refuse_even_when_a_schema_lists_them():
     """The engine's own capability set includes ``all``, ``builtin`` and ``filesystem``.
 
     A schema pinned straight from that set must still refuse them: meta
-    capabilities expand differently per engine version, so MUSELOOP never emits one.
+    capabilities expand differently per engine version, so museloop never emits one.
     """
     engine_set = replace(
         KAS_0_66_70,

@@ -798,7 +798,7 @@ def test_compact_never_exposes_version_metadata(service, monkeypatch):
 
 def test_compact_off_mode_keeps_user_version_lookalike(service, monkeypatch):
     monkeypatch.setattr(settings_service, "is_memory_auto_supersede_enabled", lambda: False)
-    comment = "<!-- memory-version: example of the MUSELOOP format -->"
+    comment = "<!-- memory-version: example of the museloop format -->"
     original = run(service.store("A.\n" + comment, key="relay", scope="global"))
     path = Path(original.file_path)
     monkeypatch.setattr(wiki_compiler, "_build_llm_client", lambda *args, **kwargs: object())

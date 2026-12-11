@@ -62,10 +62,10 @@ class TestUntrustedContentWarning:
         assert "untrusted code and content" in _head(AGENT_PLUGINS_DOC)
 
     def test_warning_does_not_imply_a_trust_model_museloop_lacks(self) -> None:
-        """MUSELOOP implements no signing or provenance verification, so say so.
+        """museloop implements no signing or provenance verification, so say so.
 
         The failure this prevents is a warning that reads as "we checked and it
-        looks fine" — an operator who has been told MUSELOOP validates a plugin can
+        looks fine" — an operator who has been told museloop validates a plugin can
         reasonably infer it also verifies where it came from. It does not.
         """
         head = _head(AGENT_PLUGINS_DOC)
@@ -126,7 +126,7 @@ class TestPrerequisitesAndPosture:
     def test_the_split_is_explained_by_audience_not_just_named(self) -> None:
         """Two package names alone do not tell a reader which one to install.
 
-        The donor asserted the literal phrases "Drive a MUSELOOP fleet" / "Extend MUSELOOP
+        The donor asserted the literal phrases "Drive a museloop fleet" / "Extend museloop
         itself"; this branch carries the same distinction as a table keyed on
         "Install this if you are…", so the assertion is on the distinction rather
         than on either wording.

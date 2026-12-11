@@ -536,7 +536,7 @@ class TestGetStatusV2026Issue752:
         # bar renders "Auto" and matches neither alternative in
         # TUI_STATUS_BAR_PATTERN. Readiness must come from the
         # placeholder instead, or every Free-plan launch sits at
-        # UNKNOWN until wait_until_status times out and MUSELOOP tears the
+        # UNKNOWN until wait_until_status times out and museloop tears the
         # session down.
         output = load_fixture("cursor_cli_v2026_free_plan_idle_output.txt")
         # Sanity: the status-bar half of the old gate genuinely fails here.
@@ -870,7 +870,7 @@ class TestBuildCommand:
         # any ``--system-prompt <file>`` request with
         # ``[invalid_argument] unknown option '--system-prompt'``,
         # so the provider deliberately does not pass that flag
-        # even when a profile has a system prompt. The MUSELOOP role
+        # even when a profile has a system prompt. The museloop role
         # context still reaches the agent via the museloop-mcp-server
         # inbox (handoff / assign payloads include role + prompt
         # on the wire), so dropping the flag is the right

@@ -3,7 +3,7 @@
 AG-UI 1.0 ``basic/capabilities.mdx``: "An implementation that exposes
 capabilities by any means MUST use this shape for them." The shape is the
 schema's ``AgentCapabilities``; retrieval is the implementation's choice, and
-MUSELOOP serves it beside the run plane, at the same scope floor.
+museloop serves it beside the run plane, at the same scope floor.
 """
 
 from __future__ import annotations

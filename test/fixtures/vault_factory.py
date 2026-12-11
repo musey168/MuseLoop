@@ -46,7 +46,7 @@ def build_vault_fixture(
         path.write_bytes(content)
 
     entries = (
-        ("MUSELOOP/.keep", b""),
+        ("museloop/.keep", b""),
         ("Projects/museloop Design/.obsidian/app.json", b"{}"),
         ("Projects/museloop Design/.trash/Deleted.md", b"deleted"),
         ("Projects/museloop Design/.git/config", b"[core]"),
@@ -76,7 +76,7 @@ def build_vault_fixture(
     vault = VaultSpec(
         id="fixture",
         root=str(root),
-        managed_folder="MUSELOOP",
+        managed_folder="museloop",
         exclude=["Private/**"],
         max_note_bytes=4096,
         max_notes=100,
@@ -95,7 +95,7 @@ def build_vault_fixture(
                 inject=True,
             ),
             FolderMapping(folder="Private", scope="agent", scope_id="private"),
-            FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+            FolderMapping(folder="museloop", scope="global", writable=True),
         ],
     )
     return VaultFixture(root=root, vault=vault)

@@ -483,7 +483,7 @@ class TestCreateTerminalUseWorktree:
     ):
         """Regression (review on PR #634): a fresh-session caller (no
         MUSELOOP_TERMINAL_ID -- e.g. `museloop agent handoff --use-worktree` run outside
-        a MUSELOOP terminal) used to have use_worktree silently dropped, because
+        a museloop terminal) used to have use_worktree silently dropped, because
         only the existing-session branch above forwarded it. POST /sessions
         itself needed the same parameter its /sessions/{name}/terminals
         sibling already had."""
@@ -594,7 +594,7 @@ class TestCreateTerminalUseWorktree:
     def test_two_keyed_fresh_session_retries_send_the_same_session_name(
         self, mock_requests, mock_resolve_provider
     ):
-        """A keyed retry outside a MUSELOOP terminal must reattach, not 409.
+        """A keyed retry outside a museloop terminal must reattach, not 409.
 
         Review on PR #634. The test above pins ``generate_session_name`` to one
         value and calls once, so it cannot see this: the server fingerprints

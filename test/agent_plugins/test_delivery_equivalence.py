@@ -176,7 +176,7 @@ def test_every_provider_reaches_the_full_union(delivery_world, provider):
     if provider not in (ProviderType.KIRO_CLI.value, ProviderType.OPENCODE_CLI.value):
         # Requirement 13.6: the catalog-scan providers include extra_dirs.
         # Requirement 13.7 excludes exactly Kiro and OpenCode, whose glob and
-        # symlink are both rooted at SKILLS_DIR — pre-existing MUSELOOP behaviour for
+        # symlink are both rooted at SKILLS_DIR — pre-existing museloop behaviour for
         # every skill, plugin-provided or not, and not something projection
         # changes. This branch is the assertion Criterion 7 points back to.
         expected |= {"extra-skill"}
@@ -257,7 +257,7 @@ def test_property_delivery_equivalence_across_providers(
     Note the `extra_dirs` term of the union is exercised by the concrete test
     above rather than here, because Requirements 13.6 and 13.7 make it
     provider-dependent: Kiro's glob and OpenCode's symlink are both rooted at
-    ``SKILLS_DIR`` and so never see extra dirs — pre-existing MUSELOOP behaviour for
+    ``SKILLS_DIR`` and so never see extra dirs — pre-existing museloop behaviour for
     every skill, not something projection changes. This property is about the
     term Criterion 13.2 makes universal, which is the term projection controls.
     """
@@ -326,7 +326,7 @@ def delivered_server_names(provider: str, store) -> Set[str]:
 STDIO_SERVER = {"type": "stdio", "command": "demo-server"}
 HTTP_SERVER = {"type": "streamable-http", "url": "https://example.test/mcp"}
 
-#: The providers whose MUSELOOP agent-plugin delivery is stdio-only, audited against
+#: The providers whose museloop agent-plugin delivery is stdio-only, audited against
 #: each adapter rather than assumed (review on #584 caught the
 #: original single-entry set as wrong):
 #:
@@ -341,7 +341,7 @@ HTTP_SERVER = {"type": "streamable-http", "url": "https://example.test/mcp"}
 #: worse than absent, because it would look configured.
 #: * ``qwen_cli`` — the adapter declares only stdio agent-plugin delivery.
 #:   Its native ``--mcp-config`` retains server fields, but remote transport
-#:   delivery through MUSELOOP has not been validated and is not advertised.
+#:   delivery through museloop has not been validated and is not advertised.
 STDIO_ONLY_PROVIDERS = {
     ProviderType.OPENCODE_CLI.value,
     ProviderType.CODEX.value,

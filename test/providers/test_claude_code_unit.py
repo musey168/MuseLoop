@@ -167,7 +167,7 @@ class TestClaudeCodeProviderInitialization:
     async def test_initialize_with_missing_profile_falls_back_to_native_agent(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load, _
     ):
-        """Test missing MUSELOOP profile falls back to --agent <name> for native agent store."""
+        """Test missing museloop profile falls back to --agent <name> for native agent store."""
         mock_wait_shell.return_value = True
         mock_wait_status.return_value = True
         mock_load.side_effect = FileNotFoundError("Profile not found")
@@ -1422,7 +1422,7 @@ class TestClaudeCodeProviderMisc:
 
     def test_build_claude_command_with_resume_session_id(self):
         """resume_session_id maps to `claude --resume <sid>` (durable-orchestra
-        recovery: re-open a prior supervisor conversation in a new MUSELOOP session)."""
+        recovery: re-open a prior supervisor conversation in a new museloop session)."""
         provider = ClaudeCodeProvider(
             "test123",
             "test-session",
@@ -1441,7 +1441,7 @@ class TestClaudeCodeProviderMisc:
         assert "--resume" not in command
 
     def test_build_claude_command_with_fresh_session_id(self):
-        """Issue #1082 (provisional): a fresh launch's MUSELOOP-generated session_id
+        """Issue #1082 (provisional): a fresh launch's museloop-generated session_id
         maps to `claude --session-id <sid>`."""
         provider = ClaudeCodeProvider(
             "test123",
@@ -1598,8 +1598,8 @@ class TestClaudeCodeProviderMisc:
 
     @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_mcp_forwards_this_museloop_address_and_home(self, mock_load, monkeypatch):
-        """A MUSELOOP running on a non-default port/home tells its agents' bundled
-        museloop-mcp-server, so their tool calls reach this MUSELOOP and not the default."""
+        """A museloop running on a non-default port/home tells its agents' bundled
+        museloop-mcp-server, so their tool calls reach this museloop and not the default."""
         monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
         monkeypatch.setenv("MUSELOOP_HOME_DIR", "/srv/museloop-b")
         monkeypatch.setattr(
@@ -1624,7 +1624,7 @@ class TestClaudeCodeProviderMisc:
 
     @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_mcp_adds_nothing_for_a_default_museloop(self, mock_load, monkeypatch):
-        """A default MUSELOOP (none of the three address vars set) writes exactly the
+        """A default museloop (none of the three address vars set) writes exactly the
         same MCP config as before this fix."""
         for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
             monkeypatch.delenv(key, raising=False)
@@ -1644,11 +1644,11 @@ class TestClaudeCodeProviderMisc:
 
     @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_uvx_launched_entry_named_museloop_mcp_server_gets_the_address(self, mock_load, monkeypatch):
-        """#1075 P3-1: an entry started through ``uvx`` is still the MUSELOOP server
+        """#1075 P3-1: an entry started through ``uvx`` is still the museloop server
         when its own entry name is ``museloop-mcp-server``, even though ``command``
         is ``uvx`` rather than the bare console script. Claude Code does not
         forward the parent env, so without this the server would fall back to
-        the default MUSELOOP."""
+        the default museloop."""
         monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
         monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
         monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
@@ -1842,11 +1842,11 @@ class TestClaudeCodeProviderModelFlag:
         assert "--model" not in command
 
     def test_no_agent_profile_still_honors_explicit_model(self):
-        """No MUSELOOP profile exists (agent_profile passed straight through to
+        """No museloop profile exists (agent_profile passed straight through to
         Claude Code's own native agent store) -- an explicit model override
         still applies since there's no profile.model to conflict with."""
         provider = ClaudeCodeProvider("tid", "sess", "win", "agent", model="fable-5")
-        # profile is None on this path (agent_profile has no MUSELOOP profile file).
+        # profile is None on this path (agent_profile has no museloop profile file).
         with patch(
             "museloop.providers.claude_code.agent_profiles.load_agent_profile",
             side_effect=FileNotFoundError,
@@ -1969,7 +1969,7 @@ class TestClaudeCodeProviderClaudeConfig:
         assert "--agent my-claude-agent" in command and "--effort" not in command
 
     def test_a_per_launch_effort_is_emitted_with_no_museloop_profile(self):
-        # No MUSELOOP profile exists: honors_effort is still True on this path (#201a §2.2).
+        # No museloop profile exists: honors_effort is still True on this path (#201a §2.2).
         provider = ClaudeCodeProvider("tid", "sess", "win", "agent", effort="high")
         with patch(
             "museloop.providers.claude_code.agent_profiles.load_agent_profile",
@@ -2126,8 +2126,8 @@ class TestClaudeCodeBuiltinAgentToolsArgv:
     """The launch argv cuts Claude Code's own agent tools on a restricted grant.
 
     A live helper granted ``fs_read`` and ``@museloop-mcp-server`` replied with
-    Claude Code's built-in ``SendMessage``, which no MUSELOOP terminal receives, so
-    its answer was lost. MUSELOOP's ``send_message`` must stay available.
+    Claude Code's built-in ``SendMessage``, which no museloop terminal receives, so
+    its answer was lost. museloop's ``send_message`` must stay available.
     """
 
     @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
@@ -2370,7 +2370,7 @@ class TestClaudeCodeProviderStartupPrompts:
     @pytest.mark.asyncio
     @patch("museloop.backends.registry._backend")
     async def test_handle_startup_prompts_moves_from_no_to_trust(self, mock_tmux):
-        """Claude Code 2.1.250 preselects No, so MUSELOOP must move to Yes."""
+        """Claude Code 2.1.250 preselects No, so museloop must move to Yes."""
         mock_tmux.get_history.side_effect = [
             "Accessing workspace: /home/museloop/workspace\n"
             "❯ No, exit\n"
@@ -2642,7 +2642,7 @@ class TestClaudeCodeProviderStartupPrompts:
         """The real, live-captured "Try the new fullscreen renderer?" onboarding upsell must
         classify as WAITING_USER_ANSWER, not UNKNOWN -- the exact status initialize()'s
         wait_until_status call now also accepts as a real, alive, non-failure outcome. Nothing in
-        this file answers the prompt on the operator's behalf -- this only lets MUSELOOP recognize the
+        this file answers the prompt on the operator's behalf -- this only lets museloop recognize the
         terminal is alive and blocked on something a human needs to see."""
         output = (
             "Try the new fullscreen renderer?\n\n  ❯ 1. Yes, try it\n    2. Not now\n\n"
@@ -2665,7 +2665,7 @@ class TestClaudeCodeProviderStartupPrompts:
         """initialize() must succeed (not raise TimeoutError) when the terminal settles on
         WAITING_USER_ANSWER -- a genuinely unrecognized-but-alive interactive prompt is a real,
         legitimate terminal state, not a failed launch. Before this fix, ONLY {IDLE, COMPLETED}
-        were accepted, so this exact scenario always timed out and MUSELOOP's own
+        were accepted, so this exact scenario always timed out and museloop's own
         terminal_service.create_terminal tore the session down before the operator ever saw it."""
         mock_wait_shell.return_value = True
         mock_wait_status.return_value = True
@@ -2941,7 +2941,7 @@ class TestClaudeCodeScreenDetection:
         the first task hit a not-ready agent."""
         screen = [
             "rkram@host:/tmp$ claude --append-system-prompt '...",
-            "> `memory_store` and `memory_recall` are MUSELOOP tools",
+            "> `memory_store` and `memory_recall` are museloop tools",
             "- **museloop-session-management**: ...",
         ]
         assert self._p().get_status_from_screen(screen) == TerminalStatus.UNKNOWN
@@ -2954,7 +2954,7 @@ class TestClaudeCodeScreenDetection:
         screen = [
             "rkram@host:/tmp$ claude --append-system-prompt '...",
             "─" * 40,
-            "> `memory_store` and `memory_recall` are MUSELOOP tools",
+            "> `memory_store` and `memory_recall` are museloop tools",
             "- **museloop-session-management**: ...",
         ]
         assert self._p().get_status_from_screen(screen) == TerminalStatus.UNKNOWN

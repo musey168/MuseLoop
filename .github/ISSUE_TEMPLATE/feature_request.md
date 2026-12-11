@@ -1,32 +1,32 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
+about: 给这个项目提一个功能建议
 title: "[Feat]"
 labels: enhancement
 assignees: ''
 
 ---
 
-## Overview
-Brief description of the feature being built.
+## 概述
+简要描述这个功能要做什么。
 
-## User Stories
-- As a [user type], I want to [action] so that [benefit]
+## 用户故事
+- 作为[用户类型]，我希望[做什么]，以便[得到什么好处]
 
-## Acceptance Criteria
-- Criterion 1
-- Criterion 2
+## 验收标准
+- 标准 1
+- 标准 2
 
-## Proposed solution
-- New module feature1.py
-- Modify module util2.py
+## 建议的方案
+- 新增模块 feature1.py
+- 修改模块 util2.py
 
-## Additional context
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+## 补充说明
+**这个功能建议要解决什么问题？请描述。**
+清楚、简洁地描述问题是什么。例如：我总是被 [...] 困扰。
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+**你考虑过哪些替代方案？**
+清楚、简洁地描述你考虑过的其他方案或功能。
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+**其他补充**
+在这里补充其他信息或截图。

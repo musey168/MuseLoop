@@ -33,7 +33,7 @@ class TestUiMeta:
         assert "resourceUri" not in ui
         assert "preferredFrameSize" not in ui
         assert "domain" not in ui
-        # MUSELOOP declares no elevated browser permissions by design.
+        # museloop declares no elevated browser permissions by design.
         assert "permissions" not in ui
 
     def test_enriched_shape_with_resource(self) -> None:
@@ -49,7 +49,7 @@ class TestUiMeta:
 
     def test_permissions_omitted_by_default(self) -> None:
         # The spec `permissions` field is an OBJECT keyed by capability
-        # (camera/microphone/geolocation/clipboardWrite). MUSELOOP needs none, so the
+        # (camera/microphone/geolocation/clipboardWrite). museloop needs none, so the
         # field is omitted (== no permissions requested, per the spec default).
         assert "permissions" not in ui_meta()["ui"]
         assert "permissions" not in ui_meta(resource_uri=AGENT_RESOURCE_URI)["ui"]
@@ -106,9 +106,9 @@ class TestGetResourceBody:
             get_resource_body("ui://museloop/nope")
 
     def test_resolves_from_static_dir(self, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
-        (tmp_path / "dashboard.html").write_text("<title>MUSELOOP Dashboard</title>", encoding="utf-8")
+        (tmp_path / "dashboard.html").write_text("<title>museloop Dashboard</title>", encoding="utf-8")
         monkeypatch.setenv("MUSELOOP_MCP_APPS_STATIC_DIR", str(tmp_path))
-        assert "MUSELOOP Dashboard" in get_resource_body(DASHBOARD_RESOURCE_URI)
+        assert "museloop Dashboard" in get_resource_body(DASHBOARD_RESOURCE_URI)
 
     def test_missing_artifact_raises(self, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
         monkeypatch.setenv("MUSELOOP_MCP_APPS_STATIC_DIR", str(tmp_path))

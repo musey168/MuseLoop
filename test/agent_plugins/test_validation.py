@@ -173,9 +173,9 @@ class TestManifestTolerances:
     def test_extension_namespace_contents_are_never_validated(self, tmp_path):
         """A namespace value the schema would reject must still not be validated.
 
-        The pinned schema declares ``extensions`` values as objects. If MUSELOOP let
+        The pinned schema declares ``extensions`` values as objects. If museloop let
         the schema see them, a non-object namespace value would be fatal —
-        which would be MUSELOOP validating the contents of a namespace it does not
+        which would be museloop validating the contents of a namespace it does not
         implement, exactly what §8.1 forbids.
         """
         root = build_plugin(

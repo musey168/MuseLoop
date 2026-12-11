@@ -402,10 +402,10 @@ def _pinned_store(tmp_path, monkeypatch):
 
 
 def test_capture_and_check_see_an_edit_to_an_installed_provider_artifact(tmp_path, monkeypatch):
-    """The guard binds the files the PROVIDER reads, not only the MUSELOOP profile (PR #1000, P2-2).
+    """The guard binds the files the PROVIDER reads, not only the museloop profile (PR #1000, P2-2).
 
     A Kiro step runs ``kiro-cli chat --agent worker`` and takes its tool policy from the installed
-    agent JSON. Before this fix the guard recorded a digest of the MUSELOOP profile alone, so rewriting
+    agent JSON. Before this fix the guard recorded a digest of the museloop profile alone, so rewriting
     ``allowedTools`` mid-run passed ``check`` and the step launched with the new policy.
     """
     from museloop.services.install_service import installed_artifact_paths

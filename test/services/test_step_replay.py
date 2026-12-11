@@ -993,7 +993,7 @@ class TestDecisionShape:
 class TestIncomingFingerprintPrecondition:
     """Without this check a caller bug reaches rule 6, mismatches a stored ``v2`` value, and
     halts the run with ``DIVERGED`` — reporting tampering-shaped evidence about the user's
-    script when the defect is in MUSELOOP. A truthfulness threat, not a confidentiality one."""
+    script when the defect is in museloop. A truthfulness threat, not a confidentiality one."""
 
     @pytest.mark.parametrize(
         "bad",

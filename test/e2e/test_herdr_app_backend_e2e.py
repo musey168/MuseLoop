@@ -113,7 +113,7 @@ def test_inbox_delivers_on_native_idle(backend, tmp_path, monkeypatch):
 
     session, tid = "museloop-inbox", "e2e00004"
     rows = [{"id": tid, "tmux_session": session}]
-    # Seams to MUSELOOP's database: this test has no MUSELOOP rows, only the one it declares.
+    # Seams to museloop's database: this test has no museloop rows, only the one it declares.
     monkeypatch.setattr(mod, "_rows_by_session", lambda: {session: rows})
     monkeypatch.setattr(mod, "_rows_for", lambda s: rows if s == session else [])
     recorded = []

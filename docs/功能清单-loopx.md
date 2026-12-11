@@ -69,7 +69,7 @@
 
 ## A. CLI 接入、状态与运维诊断
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-A01 | A | `loopx version` | 打印当前 LoopX 版本号（唯一免加载路径）。 | CLI | `loopx/cli_commands/version.py:29` | 无 | S | 核心 | `loopx version` 输出 `loopx 2.4.2` | 部分—museloop 也有版本命令，能力等同 |
 | LX-A02 | A | `loopx commands` | 输出按组组织的命令参考（Start here / Daily operator / Loop driver / Setup / Maintainer）。 | CLI | `loopx/help_surface.py:17` | 无 | M | 可裁 | `loopx commands` 覆盖 5 组入口说明 | 部分—museloop 有 `museloop --help`，形态相近 |
@@ -128,7 +128,7 @@
 
 ## B. CLI Goal / Task / Quota 生命周期
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-B01 | B | `loopx todo list` | 列出当前 Agent 可见的 Todo（支持 thin/summary/归档过滤）。 | CLI | `loopx/cli_commands/todo_argument_validation.py:165` | 无 | M | 核心 | `loopx todo list --role agent` 返回当前未完成项 | 是—Todo 生命周期是 museloop 核心 |
 | LX-B02 | B | `loopx todo receipt` / `result-read` | 读取一次已提交操作回执 / 一次结果内容（不重新执行）。 | CLI | `loopx/cli_commands/todo_argument_validation.py:165` | 无 | S | 核心 | 用 `--operation-id` 可读到原回执 | 是 |
@@ -196,7 +196,7 @@
 
 ## C. CLI 协作、通道与外部投影
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-C01 | C | `loopx delegation` | 跨 Agent 委派：列出/检查/启动/等待/停止原始委派操作。 | CLI | `loopx/cli_commands/delegation.py:17` | 宿主 Agent | XL | 核心 | 委派后原始 operation 可被读回；超时重试复用同一 id | 部分—museloop 的 worker 编排同域但无幂等 operation 语义 |
 | LX-C02 | C | `loopx goal-channel setup` | 为一个 Goal 建立并校验 provider 通道绑定。 | CLI | `loopx/cli_commands/goal_channel.py:61` | Lark / Miaoda | L | 可裁 | setup 后 `goal-channel doctor` 通过 | 部分 |
@@ -259,7 +259,7 @@
 
 ## D. CLI 能力、评测、研究与内容
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-D01 | D | `loopx capability list` | 列出注册的能力与 provider 就绪度（协议数、smoke 数）。 | CLI | `loopx/cli_commands/capability.py:107`、`loopx/capabilities/catalog.py:57` | 无 | M | 核心 | 返回 25 条内置能力 + provider 列表 | 部分—能力目录是 museloop 定位核心 |
 | LX-D02 | D | `loopx capability show` | 展开单个能力的协议、实现 provider 与耐久验证。 | CLI | `loopx/cli_commands/capability.py:107` | 无 | M | 核心 | `capability show issue-fix` 返回 24 协议 / 18 smoke | 部分 |
@@ -345,7 +345,7 @@
 
 > LoopX 共 4 类 MCP 接入：① `loopx-collaboration`（FastMCP，协作 + 委派，19 个工具）；② 共享 goal-mode 控制平面（FastMCP，`loopx` / `loopx-kunluncode` / Kiro 三个 server 名共用同一实现，6 个工具）；③ OAR 控制平面 MCP（TypeScript，6 个工具）；④ Ark Turn 的 MCP **客户端**（不是 server，负责绑定工具集与结果上限）。
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-E01 | E | MCP 服务器 `loopx-collaboration` | FastMCP 服务器，按 Goal/Agent/workspace 作用域提供协作与委派工具。 | MCP | `loopx/collaboration_mcp.py:196` | mcp==1.30.0 | XL | 核心 | `mcp` 客户端能列出全部工具 | 部分—museloop 的 MCP 是编排控制面，语义不同 |
 | LX-E02 | E | 工具 `read_context` | 读待处理请求、材料版本校验与未消费 peer 结果（分页）。 | MCP | `loopx/collaboration_mcp.py:224` | 无 | L | 核心 | 传入 cursor 能翻页，read_token 可回传 | 部分 |
@@ -388,7 +388,7 @@
 
 > 全部来自 `loopx/capabilities/catalog.py:57` `BUILTIN_CAPABILITIES`，协议数 / smoke 数取自 `loopx capability list --format json` 的 `implemented_protocol_count` / `smoke_count`；目录行数为该 capability 包内 `.py/.ts/.json` 实测总行数。
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-F01 | F | `benchmark-toolkit`（38 协议 / 1 smoke，20,561 行） | 基准实验工具箱：权限、完整性与运行后分析边界。 | CLI | `loopx/capabilities/benchmark_toolkit/catalog_entry.py` | 无 | XL | 可裁 | `capability show benchmark-toolkit` 报 38/1 | 部分—museloop 无基准实验框架 |
 | LX-F02 | F | `integration-branch-reconcile`（3 协议 / 1 smoke，1,479 行） | 本地集成分支对账：检测评审过的源码分支漂移并安全重建。 | CLI | `loopx/capabilities/integration_branch/catalog_entry.py` | Git | M | 可裁 | 漂移检测可复现 | 部分 |
@@ -420,7 +420,7 @@
 
 > `loopx/host_loop_activation.py:85` `SUPPORTED_AGENT_TYPES` 列出 **22 个** agent_type，`loopx/host_loop_activation.py:110` `AGENT_TYPE_CATALOG` 给出每个的 host_loop / entry / accepted_inputs；`loopx/host_loop_activation.py:373` `HOST_SURFACE_TO_AGENT_TYPE` 做宿主 surface → agent_type 映射；`loopx/host_loop_activation.py:334` `AMBIGUOUS_AGENT_TYPE_INPUTS` 对 `codex`/`cli` 这类歧义输入直接拒绝。
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-G01 | G | `ark-managed-agent` | 由 Goal 运行时托管的一次性 Goal 激活（提交生成的 task_body）。 | CLI | `loopx/host_loop_activation.py:111` | Ark runtime | M | 可选 | `agent-onboard --agent-type ark-managed-agent` 输出 task_body | 部分—宿主专属 |
 | LX-G02 | G | `codex-app` | Codex App 心跳自动化宿主循环。 | CLI | `loopx/host_loop_activation.py:124` | Codex App | M | 可选 | 心跳 RRULE 可写回 | 部分—宿主专属 |
@@ -457,7 +457,7 @@
 
 ## H. 扩展体系
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-H01 | H | `loopx extension init` | 生成一份扩展脚手架（manifest + 最小 provider）。 | CLI | `loopx/cli_commands/extension.py:94` | 无 | M | 可裁 | 生成目录含合法 `extension.toml` | 部分—museloop 有插件脚手架 |
 | LX-H02 | H | `loopx extension list` | 列出已安装/已声明扩展与 provider 状态。 | CLI | `loopx/cli_commands/extension.py:94` | 无 | M | 核心 | list 显示 installed/enabled/ready | 部分 |
@@ -487,7 +487,7 @@
 
 ### I.1 Workbench（`apps/workbench/`，9 个 package，1051 文件 / 294,031 行）
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-I01 | I | `@loopx/workbench-daemon` | Workbench 主守护进程：会话、终端、调度、扩展宿主、遥测。 | HTTP/UI | `apps/workbench/packages/daemon/src/daemon-main.ts` | Node ≥24.21、node-pty | XL | 可裁 | daemon 启动后健康检查通过 | 部分—museloop 的 server 是同域实现但接口不同 |
 | LX-I02 | I | `@loopx/workbench-web` | Workbench 前端（会话、时间线、todos、审批、团队、配额、个人工作区等 100+ 模块）。 | UI | `apps/workbench/packages/web/src/App.tsx` | Node ≥24.21、Vite | XL | 可裁 | 前端构建通过且关键页可渲染 | 部分—museloop 有 React UI |
@@ -503,7 +503,7 @@
 
 ### I.2 Dashboard / Chat / Status / Desktop
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-I12 | I | Dashboard 应用（`apps/presentation/dashboard`，379 文件 / 73,619 行） | 面向操作者的 React 控制台：状态、Goal、通道、评审、研究、委派。 | UI | `apps/presentation/dashboard/src/views/dashboard-page.tsx` | Node ≥24.21、Vite、React | XL | 可裁 | 构建通过；核心页可加载 | 部分—museloop 有 Web UI |
 | LX-I13 | I | Dashboard 数据层（38 个 `src/data/*` 模块） | 状态合并、来源目录、请求栅栏、Goal 工作图等只读数据源。 | UI | `apps/presentation/dashboard/src/data/status-merge.ts` | 无 | XL | 可裁 | 数据源与 CLI `--format json` 输出一致 | 部分 |
@@ -527,7 +527,7 @@
 
 ## J. 状态、数据与权威存储
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-J01 | J | 项目本地 `.loopx/` 目录 | 项目域状态根：`registry.json`、`goals/`、`config/`、`state/`、`inbox/`、`locks/`、`machine/`、`domain-state/` 等。 | CLI/内部 | `loopx/paths.py:19` | 无 | XL | 核心 | 项目根下生成 `.loopx/registry.json` 且被 `.gitignore` 覆盖 | 是—状态持久化是 museloop 核心定位 |
 | LX-J02 | J | 项目注册表 `.loopx/registry.json` | 项目内 Goal 与适配器声明的权威注册表。 | CLI/内部 | `loopx/paths.py:18`、`loopx/registry.py` | 无 | L | 核心 | `loopx registry` 能读到 Goal 行 | 是 |
@@ -558,7 +558,7 @@
 
 > 全仓 `LOOPX_*` 环境变量共 **409 个**（`loopx/`、`apps/`、`packages/`、`scripts/` 实测去重），其中约 170 个属 Workbench 内部变量；下列为对行为有决定性的一组。功能开关共 **16 个**（`loopx/configuration_catalog.py:48` `build_configuration_capability_descriptors()`）。
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-K01 | K | 全局 CLI 选项 | `--registry`（含 `@host-global`）、`--runtime-root`、`--format`（markdown/json）、`--cli-bin`。 | CLI | `loopx/cli_runtime.py:190` | 无 | M | 核心 | `--format json` 输出严格 UTF-8 JSON | 部分 |
 | LX-K02 | K | 注册表解析与回退 | 未显式指定时按 `@host-global` → 默认运行时根回退；不可读目录直接报错而非换注册表。 | CLI | `loopx/cli_runtime.py:221` | 无 | L | 核心 | 注册表不存在时回退到全局表；不可读时退出码非零 | 部分 |
@@ -585,7 +585,7 @@
 
 ## L. 工程化、验证与发布
 
-| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与MUSELOOP重叠(是/否/部分+说明) |
+| 功能ID | 一级模块 | 功能点 | 一句话说明 | 用户可见入口(CLI/MCP/UI/HTTP) | 关键源码位置(文件:行) | 外部依赖(provider/host/npm/外部服务) | 规模档S/M/L/XL | 裁剪建议(核心/可选/可裁) | 验收方式(怎么测算完成) | 与museloop重叠(是/否/部分+说明) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LX-L01 | L | CI 工作流总览（19 个） | ark-turn / ci-maintenance / dco / dependency-review / desktop-\* / dsh-plugin / frontstage-pages / full-public-smokes / memt-turn / package-smoke / python-tests / release-artifacts / runtime-snapshots / sonarcloud / split-release-candidate / stale / update-notes。 | 工程 | `.github/workflows/` | GitHub Actions | XL | 可裁 | 每个工作流可触发并产出结果 | 部分—museloop 也有 CI，但门禁内容不同 |
 | LX-L02 | L | Python 测试主工作流 | 分片、失败上下文、覆盖率、Windows 通道与选择执行。 | 工程 | `.github/workflows/python-tests.yml:1` | GitHub Actions | XL | 核心 | 本地确定性门禁通过后再看远端 | 部分 |

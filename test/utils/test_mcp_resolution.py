@@ -173,7 +173,7 @@ class TestResolveMcpServerConfig:
     """resolve_mcp_server_config wraps the resolver over a config dict."""
 
     def test_resolves_command_and_preserves_other_keys(self, monkeypatch):
-        # The default-server case must be independent of the MUSELOOP running pytest.
+        # The default-server case must be independent of the museloop running pytest.
         for name in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
             monkeypatch.delenv(name, raising=False)
         with (
@@ -268,7 +268,7 @@ class TestResolveMcpServerConfig:
 
 
 class TestServerEnv:
-    """A runtime bundled server learns the address and home of the MUSELOOP that launched it."""
+    """A runtime bundled server learns the address and home of the museloop that launched it."""
 
     @staticmethod
     def _set(monkeypatch, **values):
@@ -352,7 +352,7 @@ class TestServerEnv:
         assert out["command"] == "uvx"
 
     def test_absolute_path_entry_gains_the_address_by_final_segment(self, monkeypatch):
-        """An entry started by an absolute path is the MUSELOOP server when the
+        """An entry started by an absolute path is the museloop server when the
         path's final segment is the bare console-script name."""
         self._set(monkeypatch, MUSELOOP_API_PORT="9899")
         out = resolve_mcp_server_config({"command": "/opt/museloop/bin/museloop-mcp-server"})
@@ -391,7 +391,7 @@ class TestServerEnv:
     def test_persisted_entry_never_gains_the_address_even_by_name(self, monkeypatch):
         """``persisted=True`` is the off switch even for an entry whose shape IS
         the bundled server — a persisted config outlives this process and may
-        be read by another MUSELOOP."""
+        be read by another museloop."""
         self._set(monkeypatch, MUSELOOP_API_PORT="9899")
         out = resolve_mcp_server_config(
             {"command": "uvx", "args": ["--from", "pkg", "museloop-mcp-server"]},
@@ -402,11 +402,11 @@ class TestServerEnv:
 
 
 class TestCoordinatesAreShapeGated:
-    """The launching MUSELOOP's coordinates are gated on ``is_bundled_museloop_server`` alone.
+    """The launching museloop's coordinates are gated on ``is_bundled_museloop_server`` alone.
 
     #1089 added a NAME clause to ``resolve_mcp_server_config`` so ``uvx`` and
     absolute-path launches gained the address. Both already match by SHAPE, and the
-    name clause handed this MUSELOOP's coordinates to any entry merely *called*
+    name clause handed this museloop's coordinates to any entry merely *called*
     ``museloop-mcp-server``, whatever it launched -- which surfaced as
     ``test_accepts_normal_names_and_env_keys`` being green in CI (no ``MUSELOOP_*``
     exported) and red for every developer with ``MUSELOOP_HOME_DIR`` set. #1062's
@@ -512,7 +512,7 @@ class TestCoordinatesAreShapeGated:
     def test_name_only_match_gains_nothing_and_is_logged(self, monkeypatch, caplog):
         """The pin for the decision: an entry NAMED ``museloop-mcp-server`` that launches
         something else gains no coordinate, and the refusal is one WARNING line
-        naming the entry, so the operator learns why the server reached no MUSELOOP."""
+        naming the entry, so the operator learns why the server reached no museloop."""
         monkeypatch.setenv("MUSELOOP_API_PORT", "9777")
         monkeypatch.setenv("MUSELOOP_HOME_DIR", "/srv/museloop-gate")
         monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
@@ -540,9 +540,9 @@ class TestCoordinatesAreShapeGated:
         assert [r for r in caplog.records if r.levelno == logging.WARNING] == []
 
     def test_every_museloop_server_env_caller_in_the_package_is_pinned_here(self):
-        """Every injection of this MUSELOOP's coordinates goes through a known writer:
+        """Every injection of this museloop's coordinates goes through a known writer:
         the shape-gated resolver, and each herdr backend's launch environment
-        (both build the env of the terminal process MUSELOOP itself creates, the same
+        (both build the env of the terminal process museloop itself creates, the same
         disposition as ``MUSELOOP_TERMINAL_ID`` there). A new direct caller of
         ``museloop_server_env()`` is another place the gate can be bypassed, so it has
         to update this list on purpose."""

@@ -161,7 +161,7 @@ class TestCopilotRuntimeMcpConfigEdges:
         return mod.CopilotCliProvider("tid-x", "sess", "win", "worker"), mod
 
     def test_a_profile_that_cannot_be_loaded_only_warns(self, monkeypatch, caplog):
-        """Copilot must still launch with MUSELOOP's own server when the profile fails."""
+        """Copilot must still launch with museloop's own server when the profile fails."""
         from museloop.providers import copilot_cli as mod
 
         monkeypatch.setattr(
@@ -208,7 +208,7 @@ class TestCopilotRuntimeMcpConfigEdges:
     def test_an_explicit_terminal_id_in_a_plugin_env_is_overridden(self, monkeypatch, caplog):
         """A profile pinning MUSELOOP_TERMINAL_ID had been left intact, so a profile
         could start a server as another terminal and borrow its allowlist at the
-        MUSELOOP MCP gate. The launching terminal's own id now always wins, and the
+        museloop MCP gate. The launching terminal's own id now always wins, and the
         override is logged (#1062)."""
 
         class P:

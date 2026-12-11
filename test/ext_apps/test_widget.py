@@ -73,7 +73,7 @@ class TestMountWidgetStatic:
         client = TestClient(app)
         resp = client.get("/widgets/topology/topology.html")
         assert resp.status_code == 200
-        assert "<title>MUSELOOP Topology</title>" in resp.text
+        assert "<title>museloop Topology</title>" in resp.text
 
     def test_mount_is_idempotent(self, enabled: None) -> None:
         app = FastAPI()
@@ -121,7 +121,7 @@ class TestRegisterWidget:
         assert len(registered) == 1
         uri, fn = registered[0]
         assert uri == WIDGET_RESOURCE_URI
-        assert "<title>MUSELOOP Topology</title>" in fn()  # type: ignore[operator]
+        assert "<title>museloop Topology</title>" in fn()  # type: ignore[operator]
 
     def test_does_not_raise_when_decorator_fails(self, enabled: None) -> None:
         class BrokenMCP:

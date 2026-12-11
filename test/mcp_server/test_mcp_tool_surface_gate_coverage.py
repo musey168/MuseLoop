@@ -59,7 +59,7 @@ _SRC = Path(__file__).resolve().parents[2] / "src" / "museloop"
 
 BOUND = {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}
 
-#: Tools on the MUSELOOP surface that a restricted bound caller may still reach.
+#: Tools on the museloop surface that a restricted bound caller may still reach.
 #: Pinned literally: widening it is a diff reviewers can see, which is the whole
 #: point. See ``server.CALLBACK_EXEMPT_TOOLS`` for why these four must stay open.
 REVIEWED_UNGATED = frozenset(

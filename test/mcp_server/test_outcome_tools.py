@@ -228,7 +228,7 @@ class TestFailureTranslation:
             status_code = 503
 
             def json(self):
-                return {"detail": "MUSELOOP settings.json could not be read (PermissionError)"}
+                return {"detail": "museloop settings.json could not be read (PermissionError)"}
 
         def unavailable(*_a, **_kw):
             raise requests.HTTPError("503", response=_Resp())

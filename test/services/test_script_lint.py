@@ -49,7 +49,7 @@ class TestHappyPath:
         assert result.findings == []
 
     def test_relative_import_is_skipped(self):
-        # level>0 cannot name an absolute MUSELOOP path.
+        # level>0 cannot name an absolute museloop path.
         result = lint_script("from . import helpers\n", "rel.py")
         assert result.status == "pass"
         assert result.findings == []

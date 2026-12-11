@@ -25,7 +25,7 @@ pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
 SAMPLE_MEMORY_CONTEXT = (
     "<museloop-memory>\n"
-    "## Context from MUSELOOP Memory\n"
+    "## Context from museloop Memory\n"
     "- [project] deploy-pipeline: Uses GitHub Actions with OIDC auth\n"
     "- [global] prefer-pytest: Always use pytest\n"
     "</museloop-memory>"

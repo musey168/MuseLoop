@@ -1,6 +1,6 @@
 """Prototype cross-tenant conformance test for Agent Plugins (``/plugins*``, ``museloop plugin``), #1160.
 
-MUSELOOP has **no tenant model yet** (#778 is open): no request carries a tenant, an owner
+museloop has **no tenant model yet** (#778 is open): no request carries a tenant, an owner
 or a membership, and the plugin store is one directory per server. So this file does
 not prove a tenant boundary. It pins what the surface does **today**, for a server
 with one operator, so that a future tenant model has to change these tests on purpose:

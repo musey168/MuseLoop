@@ -261,7 +261,7 @@ def test_rebuilds_only_matching_index_entry_and_collapses_duplicates(
     topic = _write_topic(base, "agent", "developer", "target", tags="new")
     index = base / "global" / "wiki" / "index.md"
     index.write_text(
-        "# MUSELOOP Memory Index\n<!-- Updated: old -->\n\n"
+        "# museloop Memory Index\n<!-- Updated: old -->\n\n"
         "## agent\n"
         "- [target](agent/developer/target.md) — type:user tags:old ~1tok updated:old\n"
         "- [target](agent/developer/target.md) — type:user tags:old ~1tok updated:old\n"
@@ -285,7 +285,7 @@ def test_shared_index_is_read_and_written_constant_times(
     for number in range(12):
         _write_topic(base, "global", None, f"topic-{number}")
     index = base / "global" / "wiki" / "index.md"
-    index.write_text("# MUSELOOP Memory Index\n<!-- Updated: old -->\n", encoding="utf-8")
+    index.write_text("# museloop Memory Index\n<!-- Updated: old -->\n", encoding="utf-8")
     reads = 0
     writes = 0
     original_read = Path.read_text

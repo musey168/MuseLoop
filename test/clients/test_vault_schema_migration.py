@@ -420,7 +420,7 @@ def test_fresh_database_has_exact_vault_migration_receipt_schema(isolated_db):
                 native_relpath="global/wiki/global/migrated.md",
                 native_snapshot_sha256="a" * 64,
                 vault_id="primary",
-                managed_relpath="MUSELOOP/migrated.md",
+                managed_relpath="museloop/migrated.md",
                 vault_note_uid="note",
                 published_content_sha256="b" * 64,
                 superseded_edges="[]",

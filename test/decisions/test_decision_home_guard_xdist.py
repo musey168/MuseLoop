@@ -16,7 +16,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROBES = "test/decisions/test_decision_home_probe.py"
-MESSAGE = "Decision state changed under startup MUSELOOP home"
+MESSAGE = "Decision state changed under startup museloop home"
 
 
 def _run_probe(

@@ -1862,7 +1862,7 @@ def test_launch_gate_names_kiro_install_time_enforcement():
 
 
 def test_launch_gate_warns_when_the_installed_kiro_agent_predates_native_enforcement():
-    """An agent JSON with tools ["*"] was written before MUSELOOP put the policy into
+    """An agent JSON with tools ["*"] was written before museloop put the policy into
     `tools`; the restriction the gate prints is not what the agent runs with, so
     the gate must say so and name the reinstall command."""
     with patch(

@@ -375,7 +375,7 @@ async def test_reaper_never_reaps_a_working_child_and_restarts_its_window(keep, 
     assert database.get_terminal_metadata(CHILD) is not None
     assert database.get_kept_terminal(CHILD)["kept_until"] == NOW + timedelta(hours=5, minutes=10)
     assert keep.calls == []
-    # Idle again: the window counts from when MUSELOOP last saw it work.
+    # Idle again: the window counts from when museloop last saw it work.
     keep.statuses[CHILD] = TerminalStatus.IDLE
     keep.clock[0] = NOW + timedelta(hours=5, minutes=9)
     assert keep_service.reap() == {}
@@ -412,7 +412,7 @@ def test_reaper_purges_marks_whose_terminal_is_gone(keep):
     keep.setting()
     _child("a0000001")
     keep_service.keep_finished("a0000001", reason="handoff")
-    with database.SessionLocal() as db:  # a row removed behind MUSELOOP's back
+    with database.SessionLocal() as db:  # a row removed behind museloop's back
         db.query(database.TerminalModel).filter(database.TerminalModel.id == "a0000001").delete()
         db.commit()
     assert keep_service.reap() == {"orphans": 1}

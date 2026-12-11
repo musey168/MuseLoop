@@ -1054,13 +1054,13 @@ def test_the_sweep_removes_a_kiro_home_whose_terminal_row_is_gone(kiro_store):
 
 
 def test_an_archive_record_proves_only_this_homes_path(kiro_store, tmp_path):
-    """A record for the same terminal id under another MUSELOOP home is no proof for this one."""
+    """A record for the same terminal id under another museloop home is no proof for this one."""
     s = kiro_store
     other = tmp_path / "other-museloop" / "ephemeral" / "kiro" / CHILD
     kiro_launch(s, with_row=False, recorded_home=str(other))
     home = s.kiro.kiro_home_path(CHILD)
     assert str(home) != str(other) and s.service.kiro_home_record(CHILD) is None
-    assert s.service.remove_kiro_home(CHILD) is True  # not MUSELOOP's: nothing to retry
+    assert s.service.remove_kiro_home(CHILD) is True  # not museloop's: nothing to retry
     assert home.is_dir() and s.owners.calls == []
 
 

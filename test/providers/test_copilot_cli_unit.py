@@ -1602,7 +1602,7 @@ class TestCopilotCliProviderMisc:
 
     def test_build_runtime_mcp_config_forwards_this_museloop_address_and_home(self, monkeypatch):
         """Copilot CLI passes an MCP subprocess only the env a config entry sets
-        (just like Codex), so a MUSELOOP on a non-default port/home must carry its
+        (just like Codex), so a museloop on a non-default port/home must carry its
         address and home in that entry's env."""
         monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
         monkeypatch.setenv("MUSELOOP_HOME_DIR", "/srv/museloop-b")
@@ -1618,7 +1618,7 @@ class TestCopilotCliProviderMisc:
         assert "MUSELOOP_API_HOST" not in server_env
 
     def test_build_runtime_mcp_config_adds_no_address_for_a_default_museloop(self, monkeypatch):
-        """A default MUSELOOP (none of the three address vars set) adds no address or
+        """A default museloop (none of the three address vars set) adds no address or
         home to the env: only the terminal id and the workflow step identity."""
         for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
             monkeypatch.delenv(key, raising=False)
@@ -1633,7 +1633,7 @@ class TestCopilotCliProviderMisc:
 
     def test_build_runtime_mcp_config_forwards_the_workflow_step_identity(self, monkeypatch):
         """Copilot gives a stdio MCP server only PATH and a few platform variables,
-        so ``workflow_return`` could not see the step that MUSELOOP set on the window.
+        so ``workflow_return`` could not see the step that museloop set on the window.
         The entry asks Copilot to expand the identity from its own environment;
         the launch line keeps the placeholders literal for Copilot to expand."""
         monkeypatch.setenv("MUSELOOP_WORKFLOW_RUN_ID", "run-in-museloop-server")

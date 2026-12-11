@@ -333,7 +333,7 @@ class TestShutdownSessionAgainstRealRoute:
     async def test_bare_name_never_targets_a_coexisting_native_session(
         self, real_db, backend, routed_requests
     ) -> None:
-        """A native tmux ``review`` and a MUSELOOP ``museloop-review`` can coexist.
+        """A native tmux ``review`` and a museloop ``museloop-review`` can coexist.
 
         ``session_service.get_session`` reads the backend directly, WITHOUT the
         SESSION_PREFIX filter ``list_sessions`` applies, and the shipped tmux
@@ -342,12 +342,12 @@ class TestShutdownSessionAgainstRealRoute:
         NATIVE session, reported ``success: true``, and left ``museloop-review`` and
         its row alive. The canonical name is the only cleanup identity.
         """
-        backend.add_session("review", {"native-w"})  # not created through MUSELOOP: no rows
+        backend.add_session("review", {"native-w"})  # not created through museloop: no rows
         _seed(backend, "museloop-review", [("t1", "w1")])
 
         result = await ops_server.shutdown_session("review")
 
-        # The MUSELOOP session is gone from both stores ...
+        # The museloop session is gone from both stores ...
         assert backend.session_exists("museloop-review") is False
         assert database.list_terminals_by_session("museloop-review") == []
         # ... and the native session was never touched.
@@ -364,7 +364,7 @@ class TestShutdownSessionAgainstRealRoute:
         """The read path shares the same identity rule.
 
         With both present, the literal-first lookup returned the native session
-        -- which has no MUSELOOP terminals at all -- as if it were the MUSELOOP one.
+        -- which has no museloop terminals at all -- as if it were the museloop one.
         """
         backend.add_session("review", {"native-w"})
         _seed(backend, "museloop-review", [("t1", "w1")])
@@ -381,7 +381,7 @@ class TestShutdownSessionAgainstRealRoute:
         """The retained-row retry, with a native session under the bare name.
 
         This is where the two defects meet: after the deferred first delete the
-        MUSELOOP backend session is gone, so the canonical GET 404s, while the native
+        museloop backend session is gone, so the canonical GET 404s, while the native
         ``review`` still answers one. Treating that answer as the target killed
         the native session and left the canonical retry row behind.
         """
@@ -400,7 +400,7 @@ class TestShutdownSessionAgainstRealRoute:
         assert first["success"] is False
         assert "cleanup deferred" in first["message"]
         assert _deletes(routed_requests) == ["/sessions/museloop-review"]
-        # Only the native session is live now; the MUSELOOP row is the retry handle.
+        # Only the native session is live now; the museloop row is the retry handle.
         assert backend.session_exists("museloop-review") is False
         assert backend.session_exists("review") is True
         assert [t["id"] for t in database.list_terminals_by_session("museloop-review")] == ["t1"]

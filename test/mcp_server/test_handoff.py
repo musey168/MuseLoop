@@ -404,7 +404,7 @@ class TestHandoffContextPropagation:
     @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
     @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_no_supervisor_omits_session_and_caller(self, mock_provider, _nudge):
-        """Outside a MUSELOOP terminal there is no supervisor: the payload omits
+        """Outside a museloop terminal there is no supervisor: the payload omits
         session_name/caller_id/allowed_tools so the server auto-creates a fresh
         session (new_session=True)."""
         mock_provider.return_value = _ctx("kiro_cli")  # all context None

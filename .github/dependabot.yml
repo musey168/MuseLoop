@@ -1,4 +1,4 @@
-# Dependabot watches every dependency graph MUSELOOP ships, not just the Actions pins.
+# Dependabot watches every dependency graph museloop ships, not just the Actions pins.
 #
 # github-actions: keeps the commit-SHA pins in .github/workflows current. Every
 #   `uses:` is pinned to a full SHA with the tag as a trailing comment (see CI

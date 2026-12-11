@@ -747,7 +747,7 @@ class TestWorkflowJournalSettingsWritePath:
 
 
 class TestSavePrivateAndSymlinkSafe:
-    """settings.json is MUSELOOP-owned and may hold credentials: 0600, never via a symlink."""
+    """settings.json is museloop-owned and may hold credentials: 0600, never via a symlink."""
 
     def _patched(self, tmp_path):
         home = tmp_path / "museloop-home"

@@ -96,7 +96,7 @@ class TestCliMain:
         result = runner.invoke(cli, ["update", "--help"])
 
         assert result.exit_code == 0
-        assert "Update MUSELOOP" in result.output
+        assert "Update museloop" in result.output
 
     def test_cli_unknown_command(self):
         """Test CLI with unknown command."""

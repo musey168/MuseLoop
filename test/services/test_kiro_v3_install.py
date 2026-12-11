@@ -289,7 +289,7 @@ FACTORY_MANAGER = (
 def test_a_server_granted_only_per_tool_is_configured_with_only_that_tool(paths):
     """The factory manager grants ``@factory-sim`` and only ``send_message`` of
     ``museloop-mcp-server``. Both servers are in the v3 file; its rules allow just
-    the MUSELOOP callback tools and deny the rest (maintainer review on #1178). The
+    the museloop callback tools and deny the rest (maintainer review on #1178). The
     install adds the three other callback tools, which the tool gate allows
     to every bound terminal, so Kiro does not hide them."""
     text = FACTORY_MANAGER.read_text(encoding="utf-8")
@@ -342,7 +342,7 @@ def test_g11_plan_identity_keeps_its_label_set(paths):
 @pytest.mark.parametrize("name", ["reviewer", "memory_manager"])
 def test_a_file_kiros_upgrader_rewrote_reinstalls_as_v2(paths, name):
     """Kiro's upgrader adds ``permissions`` to a v2 file and marks it ``kiroUpgrade``.
-    That is not MUSELOOP's universal file, so a reinstall with no engine writes v2
+    That is not museloop's universal file, so a reinstall with no engine writes v2
     again (maintainer review on #1178); ``memory_manager`` sets ``tools``, which
     a v3 render refuses."""
     assert _install(name).success
@@ -387,7 +387,7 @@ def _with_marker(data):
 )
 def test_only_museloop_s_own_universal_render_counts_as_universal(paths, source, universal):
     """``permissions`` alone is not enough: the file must have ``excludedTools``,
-    which every MUSELOOP render has and Kiro's upgrader does not write, and no
+    which every museloop render has and Kiro's upgrader does not write, and no
     ``kiroUpgrade`` marker."""
     assert _install("reviewer", engine="v3").success
     target = paths["kiro"] / "reviewer.json"

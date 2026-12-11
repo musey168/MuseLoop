@@ -175,7 +175,7 @@ class TestAdd:
 class TestSourceKindDetection:
     """Syntactic classification only.
 
-    ``_looks_like_git`` answers "is this repository-shaped", not "can MUSELOOP clone
+    ``_looks_like_git`` answers "is this repository-shaped", not "can museloop clone
     it": an unsupported ``git+`` transport is git-shaped here and refused by
     ``_make_source``, which is where the two sides are reconciled. See
     ``test_git_source_forms.py`` for that invariant.

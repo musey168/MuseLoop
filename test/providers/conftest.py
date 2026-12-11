@@ -111,7 +111,7 @@ def managed_kimi_code_home(tmp_path, monkeypatch):
 
     The Kimi Code launch path writes the worker's ``KIMI_CODE_HOME`` to
     ``MUSELOOP_HOME_DIR/providers/kimi_code/<terminal digest>/kimi-home``, which in a
-    test session is the operator's real MUSELOOP home. That directory holds a copy of
+    test session is the operator's real museloop home. That directory holds a copy of
     the source home's credentials, so a test must never create it there.
     ``KimiCliProvider`` reads the module global on every call, so patching it
     here relocates every build/cleanup pair for the test without changing what

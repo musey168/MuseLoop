@@ -1,8 +1,8 @@
-"""Tests for the MUSELOOP→AG-UI event mapping.
+"""Tests for the museloop→AG-UI event mapping.
 
 
 Privacy boundary asserted: message bodies are never carried on the
-wire, even when the MUSELOOP event's payload includes them.
+wire, even when the museloop event's payload includes them.
 """
 
 from __future__ import annotations

@@ -78,8 +78,8 @@ OPERATOR_PATHS: Dict[str, str] = {
         "declared ceiling is what the new terminal records"
     ),
     "museloop/ops_mcp_server/server.py::_launch_session_impl": (
-        "ops MCP runs in the operator's own assistant outside any MUSELOOP terminal "
-        "(docs: manage sessions from outside a MUSELOOP session)"
+        "ops MCP runs in the operator's own assistant outside any museloop terminal "
+        "(docs: manage sessions from outside a museloop session)"
     ),
     "museloop/mcp_server/app_tools.py::_route_command": (
         "MCP Apps launch action is driven from the operator-facing widget; it "

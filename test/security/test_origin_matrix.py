@@ -1,7 +1,7 @@
 """Browser-boundary regression matrix for the HTTP and WebSocket surfaces.
 
 Derived from the ``origin_matrix`` security harness written by Augusto Santos
-(@gutosantos82) while reviewing MUSELOOP's CI security gates, converted to pytest and
+(@gutosantos82) while reviewing museloop's CI security gates, converted to pytest and
 pinned to the fixed behaviour. Each probe names the PR whose fix it guards:
 
 * #124  ``Host`` validation (DNS rebinding) answers 400 before routing;

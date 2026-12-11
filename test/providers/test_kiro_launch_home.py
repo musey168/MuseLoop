@@ -104,7 +104,7 @@ def home_tree(root: Path) -> dict[str, tuple]:
 
 @pytest.fixture
 def store(tmp_path, monkeypatch, operator_home):  # noqa: F811
-    """A MUSELOOP ephemeral store under tmp_path; the Kiro root is its realpath."""
+    """A museloop ephemeral store under tmp_path; the Kiro root is its realpath."""
     ephemeral = tmp_path / "museloop" / "ephemeral"
     ephemeral.mkdir(parents=True, mode=0o700)
     monkeypatch.setattr(ephemeral_service, "EPHEMERAL_DIR", ephemeral)
@@ -485,7 +485,7 @@ class TestKiroHomeRule:
         self, store, operator_home  # noqa: F811
     ):
         # The link names an ancestor of HOME: followed, Kiro's rule would call
-        # it "contains-home". Judged on the path MUSELOOP creates, it is "exists".
+        # it "contains-home". Judged on the path museloop creates, it is "exists".
         home = k.kiro_home_path(TID)
         home.parent.mkdir(parents=True, mode=0o700)
         home.symlink_to(operator_home.home.parent)
@@ -577,7 +577,7 @@ class TestVerifyAndSeal:
         prepared = prepare()
         replace_with_same_bytes(prepared.agent_file)
         assert refusal(k.seal_launch_home, prepared) == "kiro_home_invalid:seal"
-        # The replacement is not sealed on MUSELOOP's behalf.
+        # The replacement is not sealed on museloop's behalf.
         assert stat.S_IMODE(os.lstat(prepared.agent_file).st_mode) != 0o400
 
     @pytest.mark.parametrize(
@@ -1338,7 +1338,7 @@ class TestRemove:
         assert rmtree_calls == []
         assert removals == []
         assert k.prepared_launch_home(TID) is prepared
-        # With chmod working again, the next removal finds every MUSELOOP file as it was made.
+        # With chmod working again, the next removal finds every museloop file as it was made.
         assert remove() is True
         assert not os.path.lexists(prepared.home)
         assert removals == [

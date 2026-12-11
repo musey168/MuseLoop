@@ -2,7 +2,7 @@
 
 ``operator_home`` gives a test a fake ``HOME`` whose ``~/.kiro`` looks like a
 real operator's (agents, settings, steering and installed powers), and arms a
-spy for G19b: MUSELOOP may only ``stat`` or ``lstat`` anything under that
+spy for G19b: museloop may only ``stat`` or ``lstat`` anything under that
 ``~/.kiro``. Opening, listing, creating, writing, chmod-ing, renaming or
 removing any path there fails the test at teardown. A test that arranges its
 own ``~/.kiro`` does so inside ``operator_home.arranging()``.
@@ -154,4 +154,4 @@ def operator_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[O
     yield OperatorHome(home, kiro, spy)
     touches = list(spy.touches)
     spy.armed = False
-    assert not touches, f"MUSELOOP touched the operator's ~/.kiro beyond stat: {touches}"
+    assert not touches, f"museloop touched the operator's ~/.kiro beyond stat: {touches}"

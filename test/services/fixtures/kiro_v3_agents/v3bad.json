@@ -1,7 +1,7 @@
 {
   "name": "v3bad",
   "description": "KV3 malformed permissions (bad effect)",
-  "prompt": "You are a KV3 probe agent for a MUSELOOP compatibility test. Answer briefly.",
+  "prompt": "You are a KV3 probe agent for a museloop compatibility test. Answer briefly.",
   "tools": [
     "read_file"
   ],

@@ -315,7 +315,7 @@ class TestPermissionTranslation:
         assert perm["bash"] == "allow"
 
     def test_never_emits_ask(self, runner: CliRunner, install_workspace: Dict[str, Any]):
-        """MUSELOOP owns the permission decision — ``ask`` must never be written."""
+        """museloop owns the permission decision — ``ask`` must never be written."""
         _write_profile(
             install_workspace["local_store"] / "test-agent.md",
             extra_frontmatter="allowedTools:\n  - fs_read\n",
@@ -907,7 +907,7 @@ class TestAgentIdCollisionGuardInstalledProvenance:
         neither is installed, nothing owns ``shared-alias.md``, so installing either
         destroys nothing and must be allowed -- the guard deliberately does not
         refuse on a twin that merely exists in the local store. (The pre-emptive
-        form did, which is what made every profile named after one of MUSELOOP's six
+        form did, which is what made every profile named after one of museloop's six
         built-ins uninstallable.)
 
         Once ``profile-b`` has taken the id, installing ``profile-a`` WOULD overwrite
@@ -985,7 +985,7 @@ class TestAgentIdCollisionGuardInstalledProvenance:
         assert str(legacy_copy) in result.output
         assert (
             f"If '{legacy_copy}' is your own profile's context copy from an earlier "
-            "MUSELOOP 请删除它并重新安装。"
+            "museloop 请删除它并重新安装。"
         ) in result.output
         assert legacy_copy.read_text() == first_context
 

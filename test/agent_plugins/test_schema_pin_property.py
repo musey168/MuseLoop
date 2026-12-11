@@ -11,7 +11,7 @@ What this file adds is agreement **between** the artifacts that describe the pin
 ``PIN.json``, the vendored files, the vendoring script, and the validator's own
 notion of which schema id it supports. Each of those states the same facts, and
 nothing previously required them to agree, so any one could drift and the suite
-would stay green while MUSELOOP validated against a schema it no longer claimed to
+would stay green while museloop validated against a schema it no longer claimed to
 support.
 
 Deliberately **not** duplicated: ``test_vendored_bytes_hash_to_recorded_value``,
@@ -68,7 +68,7 @@ class TestThePinIsSelfDescribing:
     def test_the_pinned_commit_is_a_full_hash(self, pin: dict) -> None:
         """An abbreviated hash is ambiguous, so it cannot serve as a pin.
 
-        The commit is the only field that lets a reviewer fetch exactly what MUSELOOP
+        The commit is the only field that lets a reviewer fetch exactly what museloop
         vendored; a prefix would let two different upstream states satisfy it.
         """
         assert FULL_SHA.match(pin["specification_commit"]), pin["specification_commit"]
@@ -124,7 +124,7 @@ class TestTheArtifactsAgreeWithEachOther:
     def test_the_validator_supports_exactly_the_pinned_id(self, pin: dict, filename: str) -> None:
         """``supported_schema_id`` is what a plugin's ``$schema`` is compared against.
 
-        This is the assertion that ties acceptance to the pin: without it, MUSELOOP could
+        This is the assertion that ties acceptance to the pin: without it, museloop could
         vendor 1.0.0 and accept a different version's id, or reject the very
         documents it ships.
         """

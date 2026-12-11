@@ -42,7 +42,7 @@ def _isolate_stop_and_incarnations(monkeypatch: pytest.MonkeyPatch):
         "museloop.clients.database.get_session_incarnation",
         lambda name: f"inc-{name}",
     )
-    # No test reaches the real SessionLocal: by default MUSELOOP knows no terminal, and
+    # No test reaches the real SessionLocal: by default museloop knows no terminal, and
     # a test that needs one names it with _known_terminals().
     _known_terminals(monkeypatch)
     yield
@@ -248,7 +248,7 @@ def test_killed_session_finishes_its_subagents_and_leaves_the_run_open(
 ) -> None:
     # A kill is SUBAGENT_FINISHED with no outcome plus metadata.museloop.endReason
     # "killed". A stock 1.0 consumer reads an absent outcome as success (the 1.0
-    # subagent outcome has only success and suspended), so "killed" is MUSELOOP's
+    # subagent outcome has only success and suspended), so "killed" is museloop's
     # extension; this test pins that shape and that the run itself stays open.
     install(
         monkeypatch,
@@ -825,7 +825,7 @@ def test_request_stop_is_reentrant_on_the_lock_holding_thread() -> None:
 
 
 # ---------------------------------------------------------------------------
-# #1232 review P3-1 / Note 3: only a terminal the run has open, or one MUSELOOP knows,
+# #1232 review P3-1 / Note 3: only a terminal the run has open, or one museloop knows,
 # owns an event. A label such as "operator" (MCP Apps operator tools) or
 # "supervisor" (museloop-mcp-server without MUSELOOP_TERMINAL_ID) is not a subagent.
 # ---------------------------------------------------------------------------
@@ -930,7 +930,7 @@ def test_a_sender_that_is_not_a_terminal_is_not_a_subagent(
 def test_a_known_terminal_sender_owns_its_call_before_its_launch_is_seen(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The fix must not drop real terminals: one MUSELOOP knows (launched before this
+    # The fix must not drop real terminals: one museloop knows (launched before this
     # run's window) still owns its call.
     _known_terminals(monkeypatch, "cccc3333", "bbbb2222")
     install(
@@ -1012,7 +1012,7 @@ def _call_to_an_unannounced_receiver(monkeypatch: pytest.MonkeyPatch) -> List[Di
     """``operator`` assigns into a terminal of the same session that the run never
     announced (it started before the replay window), then the session ends.
 
-    The receiver is in the record's session, as MUSELOOP's one producer of these records
+    The receiver is in the record's session, as museloop's one producer of these records
     writes it. Because the run never opened the receiver, closing the session's
     open terminals does not reach the call; only the session's own close loop does.
     """
@@ -1066,7 +1066,7 @@ def test_a_call_the_session_close_ends_is_closed_by_completion(
 def test_a_failing_terminal_lookup_keeps_the_event_on_the_session(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A DB error in the "does MUSELOOP know this terminal" check must not break the
+    # A DB error in the "does museloop know this terminal" check must not break the
     # stream: the event stays on the receiver's session and the run continues.
     def _boom(terminal_id: str) -> bool:
         raise RuntimeError("database unavailable")
@@ -1101,7 +1101,7 @@ def test_a_failing_terminal_lookup_keeps_the_event_on_the_session(
 def test_emit_ui_for_an_unknown_terminal_announces_no_subagent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Review Note 3: emit_ui with a terminal_id MUSELOOP does not know.
+    # Review Note 3: emit_ui with a terminal_id museloop does not know.
     _known_terminals(monkeypatch)
     ui = dict(R.GENERATIVE_UI, id="u-1", terminal_id="deadbeef")
     install(monkeypatch, live=[R.SESSION_LAUNCH, ui])

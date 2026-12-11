@@ -40,7 +40,7 @@ def backend(hc, monkeypatch):
 
 
 def _terminal(backend, hc, terminal_id, **extra):
-    """A live MUSELOOP terminal of this server, as the core lists it."""
+    """A live museloop terminal of this server, as the core lists it."""
     labels = {**backend._managed, "museloop.terminal_id": terminal_id, "museloop.session": "museloop-a"}
     return hc.add_terminal({**labels, **extra})
 

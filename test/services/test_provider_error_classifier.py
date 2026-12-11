@@ -268,7 +268,7 @@ def test_real_adapters_extract_and_preserve_ownership():
 
 # Verbatim terminal renders captured from real CLI sessions.  The review asked for
 # fixtures captured from a live session of each CLI rather than hand-rolled output;
-# these are the exact renderings reported upstream, i.e. the shapes MUSELOOP's own
+# these are the exact renderings reported upstream, i.e. the shapes museloop's own
 # adapters extract from, so they pin the classifier against the real chrome:
 #   - Claude Code prints API errors on its ⏺/● response bullet
 #     (anthropics/claude-code#91345, anthropics/claude-code#92316);

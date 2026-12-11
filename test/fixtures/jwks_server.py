@@ -1,4 +1,4 @@
-"""JWKSServer — standalone JWKS HTTP fixture for the MUSELOOP test suite.
+"""JWKSServer — standalone JWKS HTTP fixture for the museloop test suite.
 
 Why this module exists
 ----------------------

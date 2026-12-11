@@ -5,12 +5,12 @@ Reported by review 3 on #584:
 > "Do not treat every regular file as a managed projection. […] For copy-mode
 > directories, persist a marker or other exact provenance before recursively
 > deleting; a prior name claim alone cannot prove that the current bytes are
-> MUSELOOP-owned."
+> museloop-owned."
 
-The old predicate answered "yes, MUSELOOP's" for *any* regular file and for *any*
+The old predicate answered "yes, museloop's" for *any* regular file and for *any*
 directory whenever the projection happened to be running in copy mode. Neither is
 provenance. A copied projection now carries ``.museloop-projection.json`` holding a
-digest of the bytes MUSELOOP wrote, and only three things count as ownership: a symlink
+digest of the bytes museloop wrote, and only three things count as ownership: a symlink
 resolving inside the plugin store, a directory whose marker digest still verifies,
 or a directory byte-identical to the source the caller names (the adoption rule,
 which is how copies written before this fix stay manageable).
@@ -132,7 +132,7 @@ class TestTheMarkerIsWrittenAndVerifiable:
         assert projection_module._tree_digest(projected) == projection_module._tree_digest(source)
 
     def test_a_symlink_mode_projection_carries_no_marker(self, world, monkeypatch):
-        """Nothing to prove: a store symlink is structurally MUSELOOP's already."""
+        """Nothing to prove: a store symlink is structurally museloop's already."""
         monkeypatch.setattr(
             "museloop.services.settings_service.get_skill_projection_mode",
             lambda: "symlink",
@@ -156,7 +156,7 @@ class TestOwnershipDecidesWhatMayBeSwept:
         assert not projected.exists()
 
     def test_a_user_edited_copy_is_not_swept_and_is_reported(self, world):
-        """The core of the finding: the bytes changed, so they are not MUSELOOP's to delete."""
+        """The core of the finding: the bytes changed, so they are not museloop's to delete."""
         _install(world)
         projected = world["skills_dir"] / SKILL
         (projected / "SKILL.md").write_text("# my own version\n", encoding="utf-8")
@@ -219,14 +219,14 @@ class TestOwnershipSurvivesASymlinkedMuseloopHome:
     """Reported by independent review of this fix (B1).
 
     ``_write_marker`` recorded ``str(source)`` unresolved while ``_within``
-    compares against ``os.path.realpath(root)``, so on any host whose MUSELOOP home
+    compares against ``os.path.realpath(root)``, so on any host whose museloop home
     contains a symlink component the marker never verified. The symlink branch of
     ``_is_managed_projection`` realpaths both sides; the marker branch did not.
 
     While the plugin is installed the adoption rule masks the bug (the copy is
     still byte-identical to its source). It becomes visible exactly when the
     source is gone — on ``uninstall`` — and the copy is stranded as "a directory
-    MUSELOOP did not place". macOS ``/tmp`` (→ ``/private/tmp``) and any symlinked
+    museloop did not place". macOS ``/tmp`` (→ ``/private/tmp``) and any symlinked
     ``$HOME`` hit this, so it is the common case there, not an exotic one.
     """
 
@@ -381,7 +381,7 @@ class TestTheMarkerBindsToTheLogicalSkillName:
     ``_write_marker`` recorded ``realpath(source)``, whose basename is the symlink
     TARGET's name — ``implementation`` — while the projected skill is
     ``inspection``. ``_verified_marker`` binds a marker to the directory holding it
-    by requiring that basename to equal ``path.name``, so **MUSELOOP rejected its own
+    by requiring that basename to equal ``path.name``, so **museloop rejected its own
     unchanged marker.**
 
     The adoption rule cannot paper over it where it matters: ``uninstall`` removes
@@ -451,7 +451,7 @@ class TestTheMarkerBindsToTheLogicalSkillName:
         assert payload["skill"] == skill
         assert (
             projection_module._verified_marker(projected, world["store"]) is not None
-        ), "MUSELOOP rejected its own unchanged marker"
+        ), "museloop rejected its own unchanged marker"
 
     @pytest.mark.parametrize("target", ["implementation", "impl-v2"])
     def test_removing_the_plugin_removes_the_skill_from_the_catalog(self, world, target):
@@ -534,7 +534,7 @@ class TestTheAdoptionRuleUpgradesPreMarkerCopies:
         assert _marker(world).is_file(), "the adopted copy was not re-marked"
 
     def test_a_markerless_copy_of_a_removed_plugin_is_preserved(self, world):
-        """No marker and no source to compare against ⇒ nothing proves it is MUSELOOP's.
+        """No marker and no source to compare against ⇒ nothing proves it is museloop's.
 
         The conservative direction. A pre-fix copy whose plugin is being removed in
         the same breath cannot be adopted, so the user keeps the directory.
@@ -569,7 +569,7 @@ class TestMaterializeUsesTheSamePredicate:
         path this test does not exercise. ``_preexisting_skill_names`` recognises
         the directory as the user's skill, so *election* refuses the name and the
         finding is ``preexisting_collision`` -- plus a ``sweep_skipped_unmanaged``
-        recording that MUSELOOP abandoned its claim without deleting. The real
+        recording that museloop abandoned its claim without deleting. The real
         ``_materialize`` refusal is exercised by the two variants below.
         """
         _install(world)
@@ -685,7 +685,7 @@ class TestSkillsAddDoesNotInheritTheMarker:
     def test_museloop_skills_add_strips_the_marker(self, world):
         """A user copying a projected skill must end up owning it outright.
 
-        Carrying the marker over would leave their own directory verifying as a MUSELOOP
+        Carrying the marker over would leave their own directory verifying as a museloop
         projection — and therefore sweepable the next time a plugin went away.
         """
         import shutil

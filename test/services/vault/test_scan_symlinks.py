@@ -10,7 +10,7 @@ from museloop.services.vault.scan import scan_vault
 def test_symlinked_file_and_directory_are_refused(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     outside = tmp_path / "outside"
@@ -32,7 +32,7 @@ def test_symlinked_file_and_directory_are_refused(tmp_path):
 def test_hardlinks_are_refused_unless_mapping_allows_them(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     outside = tmp_path / "outside.md"

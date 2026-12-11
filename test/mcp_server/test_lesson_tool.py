@@ -174,7 +174,7 @@ class TestStoreLessonFailureTranslation:
         from museloop.services.settings_service import LearningStatus
 
         unreadable = LearningStatus(
-            False, True, "MUSELOOP settings.json could not be read (PermissionError)"
+            False, True, "museloop settings.json could not be read (PermissionError)"
         )
         with (
             patch(LEARNING_TARGET, return_value=False),

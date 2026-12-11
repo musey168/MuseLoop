@@ -491,7 +491,7 @@ def test_cleanup_refuses_symlinked_managed_ancestor(tmp_path: Path):
     escaped_data_dir = external / digest
     escaped_data_dir.mkdir(parents=True)
     victim = escaped_data_dir / "must-survive.txt"
-    victim.write_text("outside MUSELOOP")
+    victim.write_text("outside museloop")
     (managed_parent / "minimax_code").symlink_to(external, target_is_directory=True)
 
     provider = make_provider(agent_profile=None)
@@ -499,7 +499,7 @@ def test_cleanup_refuses_symlinked_managed_ancestor(tmp_path: Path):
         with pytest.raises(ProviderError, match="managed MiniMax Code data directory"):
             provider.cleanup()
 
-    assert victim.read_text() == "outside MUSELOOP"
+    assert victim.read_text() == "outside museloop"
 
 
 def test_prepare_runtime_refuses_symlinked_managed_ancestor(tmp_path: Path):

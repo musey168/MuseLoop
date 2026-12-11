@@ -410,7 +410,7 @@ def test_the_lease_floor_is_rechecked_at_claim(create_store, monkeypatch):
     assert database.get_ephemeral_agent(name)["state"] == "pending"
 
 
-# The options: MUSELOOP's filter, in table order, always with the fallback.
+# The options: museloop's filter, in table order, always with the fallback.
 
 
 def options(env, name, spec=None):

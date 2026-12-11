@@ -22,7 +22,7 @@ NOTE: These tests do NOT test a supervisor agent calling the assign() MCP tool.
 For real supervisor→worker delegation tests, see test_supervisor_orchestration.py.
 
 Requires:
-- Running MUSELOOP server
+- Running museloop server
 - Authenticated CLI tools (codex, claude, kiro-cli, copilot)
 - tmux
 - Agent profiles installed: data_analyst, report_generator
@@ -497,7 +497,7 @@ class TestOpenCodeCliAssign:
 
     Requires:
     - opencode binary on PATH (skip otherwise via require_opencode fixture)
-    - Running MUSELOOP server
+    - Running museloop server
     - Agent profiles installed for opencode_cli:
         museloop install examples/assign/data_analyst.md --provider opencode_cli
         museloop install examples/assign/report_generator.md --provider opencode_cli
@@ -555,7 +555,7 @@ class TestCursorCliAssign:
     Requires:
     - ``agent`` (or legacy ``cursor-agent``) binary on PATH (skip otherwise
       via ``require_cursor`` fixture).
-    - Running MUSELOOP server.
+    - Running museloop server.
     - Agent profiles installed for cursor_cli::
 
         museloop install examples/assign/data_analyst.md --provider cursor_cli
@@ -608,7 +608,7 @@ class TestAntigravityCliAssign:
 
     Requires:
     - ``agy`` binary on PATH (skip otherwise via ``require_antigravity`` fixture).
-    - Running MUSELOOP server.
+    - Running museloop server.
     - Agent profiles installed for antigravity_cli::
 
         museloop install examples/assign/data_analyst.md --provider antigravity_cli
@@ -655,7 +655,7 @@ class TestAntigravityCliAssign:
 
 @pytest.mark.e2e
 class TestOmpAssign:
-    """OMP workers use the MUSELOOP MCP extension for assign and callbacks."""
+    """OMP workers use the museloop MCP extension for assign and callbacks."""
 
     def test_assign_data_analyst(self, require_omp):
         _run_assign_test(
@@ -745,7 +745,7 @@ class TestQwenCliAssign:
 
     Requires:
     - ``qwen`` binary on PATH (skip otherwise via ``require_qwen_cli`` fixture).
-    - Running MUSELOOP server.
+    - Running museloop server.
     - Agent profiles installed for qwen_cli::
 
         museloop install examples/assign/data_analyst.md --provider qwen_cli

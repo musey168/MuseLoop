@@ -2,9 +2,9 @@ agent-plugins-example — vendored canonical Agent Plugin fixture
 ===============================================================
 
 This directory is an unmodified copy of the upstream Agent Plugins reference
-package, vendored as the **known-good positive fixture** in MUSELOOP's Agent Plugins
+package, vendored as the **known-good positive fixture** in museloop's Agent Plugins
 conformance corpus (design.md "Testing Strategy"; requirements.md Requirement
-23.4). It is test data only: nothing here ships in the MUSELOOP wheel and nothing in
+23.4). It is test data only: nothing here ships in the museloop wheel and nothing in
 `src/` reads it.
 
 Source project : Agent Plugins Example

@@ -465,7 +465,7 @@ class TestSourceDeclaredMarkerIsReplacedNotRefused:
         self, runner: CliRunner, workspace: Dict[str, Any]
     ) -> None:
         """What the docs now say: a column-0 ``x-museloop-source-stem`` in the source is
-        replaced by MUSELOOP's own line; only a spelling that reads back differently is
+        replaced by museloop's own line; only a spelling that reads back differently is
         refused (see TestProvenanceMarkerSpoofRefused)."""
         store = workspace["local_store"]
         (store / "alpha.md").write_text(
@@ -1276,9 +1276,9 @@ class TestPlanIdentityCoversEveryFileTheInstallWrites:
 
         return {
             workspace["local_store"]
-            / f"{stem}.md": "the MUSELOOP profile itself; bound as ProfileEntry.source, not as an artifact",
+            / f"{stem}.md": "the museloop profile itself; bound as ProfileEntry.source, not as an artifact",
             opencode_config._grant_record_path(): (
-                "MUSELOOP's record of which opencode.json grants it owns; OpenCode never reads it, it "
+                "museloop's record of which opencode.json grants it owns; OpenCode never reads it, it "
                 "only decides what a later install withdraws"
             ),
         }

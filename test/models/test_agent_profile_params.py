@@ -1,6 +1,6 @@
 """The ``params`` block of an agent profile: the params a workflow step must fill.
 
-``AgentProfile.params`` is MUSELOOP-native frontmatter. These tests pin the model's rules and
+``AgentProfile.params`` is museloop-native frontmatter. These tests pin the model's rules and
 the JSON shape ``GET /agents/profiles/{name}`` returns for it. The profile validator and
 the JSON-Schema are held to the same rules in
 ``test/services/test_profile_params_validation.py``.

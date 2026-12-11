@@ -529,7 +529,7 @@ class TestEveryPluginResponseCarriesTheWarning:
 class TestPackagingFailuresAreNotBlamedOnThePlugin:
     """WP4.5 — the ``SchemaUnavailableError`` diagnostic distinction.
 
-    When MUSELOOP cannot load its own pinned schema, *every* plugin fails validation.
+    When museloop cannot load its own pinned schema, *every* plugin fails validation.
     Reporting that as a plugin defect sends the operator to fix something that is
     fine, so the report says whose fault it is.
     """
@@ -573,7 +573,7 @@ class TestPackagingFailuresAreNotBlamedOnThePlugin:
         """The distinction has to discriminate, not just exist.
 
         Without this, ``blocked_by_museloop`` could be hardcoded true and the test above
-        would still pass — and every real plugin defect would be excused as MUSELOOP's
+        would still pass — and every real plugin defect would be excused as museloop's
         fault, which is the same conflation in the opposite direction.
         """
         source = build_plugin(tmp_path / "src", "broken", skills=["alpha"], schema_id=None)

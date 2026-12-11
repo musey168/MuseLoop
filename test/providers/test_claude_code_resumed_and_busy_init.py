@@ -21,7 +21,7 @@ the pane was visibly up and working:
   only IDLE/COMPLETED/WAITING_USER_ANSWER, so init "timed out" and the rollback
   tore the session down. PROCESSING is now accepted at the (unchanged) deadline
   only with evidence that real work started: the REPL was seen ready during this
-  init, or the terminal made a MUSELOOP call recorded in the database.
+  init, or the terminal made a museloop call recorded in the database.
 """
 
 import logging
@@ -194,7 +194,7 @@ async def _initialize(
     """Run ``initialize()`` with the readiness wait timing out.
 
     ``frames`` feeds the real startup handler. ``during_init`` runs inside the
-    readiness wait (the window in which a live pane makes its MUSELOOP calls). The
+    readiness wait (the window in which a live pane makes its museloop calls). The
     status read after the wait returns ``status_at_deadline``. ``pane_commands``
     are the pane's foreground process names, read in order (the last one
     repeats): before the launch (the shell), then at the deadline.
@@ -331,7 +331,7 @@ async def test_busy_with_an_owned_ephemeral_profile_is_accepted_at_the_deadline(
 
 @pytest.mark.asyncio
 async def test_busy_without_evidence_still_times_out(real_db):
-    """PROCESSING alone is not evidence: MUSELOOP's own launch keystrokes can latch it."""
+    """PROCESSING alone is not evidence: museloop's own launch keystrokes can latch it."""
     provider = _provider()
     with pytest.raises(TimeoutError, match="Claude Code initialization timed out"):
         await _initialize(
@@ -413,7 +413,7 @@ async def test_busy_screen_over_a_bare_shell_is_not_accepted(real_db):
 
 @pytest.mark.asyncio
 async def test_busy_with_no_pre_launch_shell_reading_is_not_accepted(real_db):
-    """No baseline means MUSELOOP cannot tell claude from the shell, so it does not accept."""
+    """No baseline means museloop cannot tell claude from the shell, so it does not accept."""
     provider = _provider()
     with pytest.raises(TimeoutError, match="Claude Code initialization timed out"):
         await _initialize(

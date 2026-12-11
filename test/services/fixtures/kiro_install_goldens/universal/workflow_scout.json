@@ -1,6 +1,6 @@
 {
   "name": "workflow_scout",
-  "description": "Read-only locator for existing MUSELOOP workflow specs",
+  "description": "Read-only locator for existing museloop workflow specs",
   "tools": [
     "@museloop-mcp-server",
     "execute_bash",

@@ -96,7 +96,7 @@ class TestSkillsAddCommand:
         assert (skill_store / "python-testing" / "examples.txt").read_text() == "example data"
 
     def test_add_refreshes_museloop_managed_agent_prompt(self, runner, tmp_path, monkeypatch):
-        """Adding a skill should refresh MUSELOOP-managed installed Copilot agents."""
+        """Adding a skill should refresh museloop-managed installed Copilot agents."""
         skill_store = tmp_path / "skill-store"
         local_store = tmp_path / "agent-store"
         context_dir = tmp_path / "agent-context"
@@ -126,7 +126,7 @@ class TestSkillsAddCommand:
             "---\nname: developer\ndescription: Developer\nprompt: Base prompt\n---\nBody\n",
             encoding="utf-8",
         )
-        # A matching context file marks this Copilot agent as MUSELOOP-managed.
+        # A matching context file marks this Copilot agent as museloop-managed.
         (context_dir / "developer.md").write_text("context", encoding="utf-8")
         agent_md = copilot_dir / "developer.agent.md"
         agent_md.write_text(
@@ -208,7 +208,7 @@ class TestSkillsAddCommand:
     def test_add_with_no_installed_agents_prints_no_refresh_message(
         self, runner, tmp_path, monkeypatch
     ):
-        """Adding a skill with zero installed MUSELOOP-managed agents should stay quiet."""
+        """Adding a skill with zero installed museloop-managed agents should stay quiet."""
         skill_store = tmp_path / "skill-store"
         monkeypatch.setattr("museloop.cli.commands.skills.SKILLS_DIR", skill_store)
         monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skill_store)
@@ -260,7 +260,7 @@ class TestSkillsAddCommand:
             "museloop.utils.skill_injection.AGENT_CONTEXT_DIR", context_dir
         )
 
-        # No matching context file => not MUSELOOP-managed => must be left alone.
+        # No matching context file => not museloop-managed => must be left alone.
         unmanaged_md = copilot_dir / "developer.agent.md"
         unmanaged_md.write_text(
             "---\nname: developer\ndescription: Developer\n---\nManual prompt\n",
@@ -320,7 +320,7 @@ class TestSkillsRemoveCommand:
         assert "does not exist" in result.output
 
     def test_remove_refreshes_museloop_managed_agent_prompt(self, runner, tmp_path, monkeypatch):
-        """Removing a skill should refresh MUSELOOP-managed installed Copilot agents."""
+        """Removing a skill should refresh museloop-managed installed Copilot agents."""
         skill_store = tmp_path / "skill-store"
         local_store = tmp_path / "agent-store"
         context_dir = tmp_path / "agent-context"
@@ -387,7 +387,7 @@ class TestSkillsRemoveCommand:
         )
 
         _create_skill(skill_store / "python-testing", "python-testing", "Pytest conventions")
-        # No matching context file => not MUSELOOP-managed => must be left alone.
+        # No matching context file => not museloop-managed => must be left alone.
         unmanaged_md = copilot_dir / "developer.agent.md"
         unmanaged_md.write_text(
             "---\nname: developer\ndescription: Developer\n---\nManual prompt\n",

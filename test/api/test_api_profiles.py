@@ -68,7 +68,7 @@ class TestGetAgentProfileEndpoint:
         """An explicit false is distinct from an omitted backward-compatible field."""
         profile = AgentProfile(
             name="grok-controlled",
-            description="Grok agent managed by MUSELOOP",
+            description="Grok agent managed by museloop",
             provider="grok_cli",
             grokNativeWorkflows=False,
         )

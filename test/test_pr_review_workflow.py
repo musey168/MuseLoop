@@ -1,8 +1,8 @@
-"""Tests for the MUSELOOP pull request review workflow of this repository.
+"""Tests for the museloop pull request review workflow of this repository.
 
 The scripts live under ``.github/pr-review/``, so ``--cov=src`` does not cover them, and
-the tests load both scripts by path. Fakes replace every MUSELOOP and GitHub call: the
-tests use no network and no MUSELOOP server. Fakes also replace the Git calls, except in
+the tests load both scripts by path. Fakes replace every museloop and GitHub call: the
+tests use no network and no museloop server. Fakes also replace the Git calls, except in
 one ``collect`` test that runs git on a new local repository, because only git
 shows which ``.gitattributes`` it applies.
 """
@@ -447,7 +447,7 @@ def _context(pr_review: ModuleType, source_dir: Path, settled: list[Any]) -> dic
 
 
 def _schema_check(pr_review: ModuleType, value: Any, schema: dict[str, Any]) -> list[str]:
-    """The errors of the script's validator, after a check that MUSELOOP's validator agrees."""
+    """The errors of the script's validator, after a check that museloop's validator agrees."""
     jsonschema.Draft202012Validator.check_schema(schema)
     errors = pr_review.schema_errors(value, schema)
     assert (errors == []) is jsonschema.Draft202012Validator(schema).is_valid(value)
@@ -461,7 +461,7 @@ def _assert_publishable(github_review: ModuleType, review: Any, engine: str = "k
 
 
 class FakeMuseloop:
-    """MUSELOOP stand-in: ``step`` records the call and puts the seat's result in the run view.
+    """museloop stand-in: ``step`` records the call and puts the seat's result in the run view.
 
     An outcome is a report (returned with ``workflow_return``), None (no
     ``workflow_return`` call) or an exception (the step fails and raises it). A
@@ -505,9 +505,9 @@ class FakeMuseloop:
 
 
 class LateMuseloop(FakeMuseloop):
-    """The step call of ``late`` times out, and MUSELOOP ends the step after one more view read.
+    """The step call of ``late`` times out, and museloop ends the step after one more view read.
 
-    MUSELOOP can still end a step after its step call timed out (see SETTLE_TIMEOUT in
+    museloop can still end a step after its step call timed out (see SETTLE_TIMEOUT in
     pr_review.py), so the first view read after the call shows the step as running.
     """
 
@@ -561,7 +561,7 @@ def _run_review(
     museloop: FakeMuseloop,
     **changes: Any,
 ) -> dict[str, Any]:
-    """Run the review through the real ``run_seat``, with MUSELOOP's ``step`` faked."""
+    """Run the review through the real ``run_seat``, with museloop's ``step`` faked."""
     monkeypatch.setattr(pr_review, "step", museloop.step)
     config = pr_review.load_config(_inputs(workspace, **changes))
     evidence = pr_review.load_evidence(config["evidence_dir"])
@@ -578,7 +578,7 @@ def test_workflow_passes_static_validation() -> None:
     result = lint_script(path.read_text(encoding="utf-8"), str(path))
 
     # The one warning is for the time module, which settled_view uses only to
-    # poll the MUSELOOP run view (see SETTLE_TIMEOUT in pr_review.py).
+    # poll the museloop run view (see SETTLE_TIMEOUT in pr_review.py).
     assert result.status == "pass"
     assert [(item.rule_id, item.severity) for item in result.findings] == [
         ("nondeterminism", "warning")
@@ -1623,14 +1623,14 @@ def test_render_sections_names_an_idle_reviewer_in_the_full_and_compact_body(
             "HTTP 502 (provider_error)",
         ),
         (ShimHTTPError(504, "the step timed out"), "HTTP 504"),
-        # MUSELOOP refuses to start the agent, for example when kiro-cli shows no model.
+        # museloop refuses to start the agent, for example when kiro-cli shows no model.
         (
             ShimHTTPError(400, json.dumps({"detail": "Kiro agent identity not confirmed"})),
             "HTTP 400",
         ),
         (ShimHTTPError(429, json.dumps({"detail": {"kind": "Not a kind!"}})), "HTTP 429"),
         (ShimHTTPError(500, "Internal Server Error"), "HTTP 500"),
-        (ShimTransportError("the connection was reset"), "no answer from the MUSELOOP server"),
+        (ShimTransportError("the connection was reset"), "no answer from the museloop server"),
         (TimeoutError(), "timed out"),
     ],
 )
@@ -1736,7 +1736,7 @@ DROPPED = {"museloop_output_dropped": "oversize", "original_bytes": 300_000, "de
         ({"state": "completed", "output_json": "[]"}, "invalid report: it is not an object"),
         (
             {"state": "completed", "output_json": json.dumps(DROPPED)},
-            "no report: MUSELOOP did not keep it (too large or unreadable)",
+            "no report: museloop did not keep it (too large or unreadable)",
         ),
         (
             {"state": "completed_unvalidated", "output_json": json.dumps({"summary": "x"})},
@@ -1768,7 +1768,7 @@ def test_seat_report_returns_a_valid_report(pr_review: ModuleType, state: str) -
 
 
 def test_seat_report_reads_a_whole_number_float_as_an_integer(pr_review: ModuleType) -> None:
-    # MUSELOOP accepts 12.0 as an integer (JSON Schema Draft 2020-12), so the script must too.
+    # museloop accepts 12.0 as an integer (JSON Schema Draft 2020-12), so the script must too.
     schema = pr_review.reviewer_schema(6, CHECK_IDS)
     whole = json.dumps(_reviewer_report(_finding(line=12))).replace('"line": 12', '"line": 12.0')
     part = whole.replace('"line": 12.0', '"line": 12.5')
@@ -1894,7 +1894,7 @@ def test_run_phase_runs_a_seat_with_no_report_again_in_the_time_that_is_left(
     [
         # Less than MIN_STEP_TIMEOUT (300 s) of the 1800 s step timeout is left.
         pytest.param(None, "completed", 1501.0, id="too-little-time-left"),
-        # MUSELOOP still runs the step, so a second try would run the seat twice.
+        # museloop still runs the step, so a second try would run the seat twice.
         pytest.param("HTTP 504", "running", 0.0, id="step-still-open"),
     ],
 )
@@ -2370,7 +2370,7 @@ def test_run_review_ends_each_phase_before_the_museloop_script_limit(
         # gives the time of its phase. A phase with the full step timeout does not.
         cut = (
             f"; this phase had {int(line_time)} s, not the step timeout of {seat_time} s, "
-            "so that it ends before the MUSELOOP time limit"
+            "so that it ends before the museloop time limit"
         )
         assert review["step_timeout"] == seat_time
         assert review["justification"]["panel"] == dict.fromkeys([*REVIEWERS, "vote-1"], "valid")
@@ -2879,7 +2879,7 @@ def test_run_review_blocks_when_no_reviewer_returns_a_report(
     none = "no report: the agent did not call workflow_return"
     failed = (
         "no report: the step ended in state failed (provider_error); "
-        "the step call failed: no answer from the MUSELOOP server"
+        "the step call failed: no answer from the museloop server"
     )
     assert str(caught.value) == (
         "no reviewer returned a valid report: "
@@ -2982,7 +2982,7 @@ def test_main_writes_a_blocked_review(
 def test_main_writes_a_blocked_review_when_museloop_refuses_to_start_the_reviewers(
     pr_review: ModuleType, workspace: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # MUSELOOP answers 400 when it refuses to start an agent, for example a Kiro agent
+    # museloop answers 400 when it refuses to start an agent, for example a Kiro agent
     # that shows no model because the key is wrong. The run must not fail.
     refusal = json.dumps({"detail": "Kiro agent identity not confirmed for 'pr_reviewer'"})
     outputs: list[Any] = []
@@ -2994,7 +2994,7 @@ def test_main_writes_a_blocked_review_when_museloop_refuses_to_start_the_reviewe
     monkeypatch.setattr(pr_review, "emit_output", outputs.append)
     monkeypatch.setattr(pr_review, "step", refused_step)
     # The run view of a real refused start: the step failed with no error kind.
-    # Stage 1 runs first, so MUSELOOP refuses its steps. The second try of each seat
+    # Stage 1 runs first, so museloop refuses its steps. The second try of each seat
     # is refused too.
     stage_steps = [seat + pr_review.JUSTIFICATION_SUFFIX for seat in REVIEWERS]
     monkeypatch.setattr(
@@ -3993,7 +3993,7 @@ def _print_logs(
     view: Optional[str],
     *names: str,
 ) -> str:
-    """Run print-logs for the MUSELOOP home ``tmp_path/museloop``. ``view`` None writes no run view.
+    """Run print-logs for the museloop home ``tmp_path/museloop``. ``view`` None writes no run view.
 
     Returns the output, with each part that has workflow commands off as
     ``<off>`` ... ``<on>``. A part that another token ends stays as it is.
@@ -4033,14 +4033,14 @@ def test_print_logs_prints_each_step_and_its_logs_with_workflow_commands_off(
 ) -> None:
     logs = tmp_path / "museloop" / "logs"
     (logs / "terminal").mkdir(parents=True)
-    # MUSELOOP writes the .scrollback file when it removes a terminal. Agent text can
+    # museloop writes the .scrollback file when it removes a terminal. Agent text can
     # hold escape codes, control characters and a line that looks like a command.
     (logs / "terminal" / "0a1b2c3d.scrollback").write_bytes(
         b"\x1b[31mKiro is having trouble responding right now\x1b[0m\r\n::error::fake\x07\n"
     )
     (logs / "terminal" / "4e5f6a7b.log").write_text("the second try\n", encoding="utf-8")
     (logs / "museloop_2026-07-01_10-00-00.log").write_text("INFO started\n", encoding="utf-8")
-    (logs / "museloop_other;name.log").write_text("not a MUSELOOP log name\n", encoding="utf-8")
+    (logs / "museloop_other;name.log").write_text("not a museloop log name\n", encoding="utf-8")
     (tmp_path / "museloop-server.log").write_text("Uvicorn running\n", encoding="utf-8")
     view = {
         "steps": [
@@ -4070,7 +4070,7 @@ def test_print_logs_prints_each_step_and_its_logs_with_workflow_commands_off(
         "::group::Step reviewer-a-retry: terminal 4e5f6a7b\n<off>\n"
         "the second try\n<on>\n::endgroup::\n"
         "::group::museloop-server output\n<off>\nUvicorn running\n<on>\n::endgroup::\n"
-        "::group::MUSELOOP log museloop_2026-07-01_10-00-00.log\n<off>\nINFO started\n<on>\n"
+        "::group::museloop log museloop_2026-07-01_10-00-00.log\n<off>\nINFO started\n<on>\n"
         "::endgroup::\n"
     )
 
@@ -4200,7 +4200,7 @@ def test_print_logs_without_a_run_view_still_prints_the_server_log(
     out = _print_logs(github_review, tmp_path, capsys, view)
 
     assert out == (
-        "The MUSELOOP run view lists no step (the run did not start, or the server stopped).\n"
+        "The museloop run view lists no step (the run did not start, or the server stopped).\n"
         "::group::museloop-server output\n(not found)\n::endgroup::\n"
     )
 
@@ -4208,7 +4208,7 @@ def test_print_logs_without_a_run_view_still_prints_the_server_log(
 def test_print_logs_reads_no_file_for_an_unsafe_terminal_id(
     github_review: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (tmp_path / "secret.scrollback").write_text("a file outside the MUSELOOP home\n", encoding="utf-8")
+    (tmp_path / "secret.scrollback").write_text("a file outside the museloop home\n", encoding="utf-8")
     (tmp_path / "museloop-server.log").write_text("", encoding="utf-8")
     step = _step_view(
         id="reviewer a",
@@ -4264,7 +4264,7 @@ def test_publish_posts_one_comment_and_a_neutral_check_run(
     ]
     (method, _, comment), (_, _, check_run), (_, _, change_request), assign = process.writes()
     first_line = (
-        "AI-assisted review run by the `pr-review` workflow (MUSELOOP, `kiro_cli`, "
+        "AI-assisted review run by the `pr-review` workflow (museloop, `kiro_cli`, "
         "reviewers `single`), started by @octocat. This is not an approval. "
         "A later run of the workflow posts a new comment and does not change this one."
     )
@@ -5924,7 +5924,7 @@ def test_summary_adds_the_review_to_the_run_summary_and_not_to_the_log(
 
     first_line = (
         f"AI-assisted review of {REPO}#{NUMBER} at `{HEAD}`, run by the `pr-review` "
-        "workflow (MUSELOOP, `kiro_cli`, reviewers `single`). This is not an approval. "
+        "workflow (museloop, `kiro_cli`, reviewers `single`). This is not an approval. "
         "The `publish` job reports whether it posted the review comment on the PR."
     )
     written = summary.read_text(encoding="utf-8")
@@ -6004,7 +6004,7 @@ ENGINE_CREDENTIALS = {
     "GITHUB_TOKEN": "${{ inputs.engine == 'copilot_cli' && github.token || '' }}",
 }
 CREDENTIAL_CHECK = "Check the review for credentials, then require a publishable result"
-PRINT_LOGS = "Print the MUSELOOP and agent logs"
+PRINT_LOGS = "Print the museloop and agent logs"
 PREPARE_STEP = (
     "jobs",
     "prepare",
@@ -6072,7 +6072,7 @@ def test_workflow_writes_kiro_effort_settings_only_where_needed(
     voter_effort: Optional[str],
 ) -> None:
     prepare = _step(
-        workflow["jobs"]["review"], "Prepare the MUSELOOP home and agent working directories"
+        workflow["jobs"]["review"], "Prepare the museloop home and agent working directories"
     )
     subprocess.run(
         ["bash", "-e", "-c", prepare["run"]],
@@ -6116,7 +6116,7 @@ def test_workflow_permissions_are_least_privilege(workflow: dict[Any, Any]) -> N
 def test_the_review_step_outlasts_the_museloop_limits(
     workflow: dict[Any, Any], pr_review: ModuleType
 ) -> None:
-    # pr_review.py keeps its own copies of the MUSELOOP script limit and the shim slack.
+    # pr_review.py keeps its own copies of the museloop script limit and the shim slack.
     assert pr_review.MUSELOOP_SCRIPT_TIMEOUT == WORKFLOW_SCRIPT_TIMEOUT
     view_reads = 2 * pr_review.RUN_VIEW_TIMEOUT
     settle = pr_review.SETTLE_TIMEOUT + pr_review.SETTLE_POLL_INTERVAL
@@ -6424,7 +6424,7 @@ def test_an_invalid_number_of_slots_fails_prepare(
     assert not output.exists()
 
 
-@pytest.mark.parametrize("name", ["Save the MUSELOOP run view", PRINT_LOGS])
+@pytest.mark.parametrize("name", ["Save the museloop run view", PRINT_LOGS])
 def test_the_log_steps_always_run_and_never_fail_the_job(
     workflow: dict[Any, Any], name: str
 ) -> None:
@@ -6501,7 +6501,7 @@ def test_run_the_review_names_the_policy_and_prints_one_line_for_each_seat(
         f"Policy: the agents read and apply REVIEW.md at the root of owner/repo at {'a' * 40}"
         f" (the dispatched ref main), SHA-256 {digest}."
         " A REVIEW.md in the PR is evidence only, not policy.",
-        "The MUSELOOP run completed.",
+        "The museloop run completed.",
         "stage 1, reviewer-a (model model-a): valid report",
         "stage 1, reviewer-b (model CLI default): valid report",
         "line review, reviewer-a (model model-a): valid report",
@@ -6519,8 +6519,8 @@ def test_run_the_review_points_to_the_logs_when_the_museloop_run_fails(
 
     assert result.returncode == 1
     assert result.stdout.splitlines()[-1] == (
-        "::error::The MUSELOOP run did not complete (state: failed)."
-        ' See the step "Print the MUSELOOP and agent logs".'
+        "::error::The museloop run did not complete (state: failed)."
+        ' See the step "Print the museloop and agent logs".'
     )
 
 
@@ -6553,7 +6553,7 @@ def test_a_blocked_review_gives_the_reason_and_points_to_the_logs(
     assert result.returncode == 1
     assert result.stdout.splitlines() == [
         f'::error::Blocked: the review is not publishable: "{reason}".'
-        ' See the step "Print the MUSELOOP and agent logs".'
+        ' See the step "Print the museloop and agent logs".'
     ]
 
 
@@ -6563,7 +6563,7 @@ def test_the_agents_stop_before_a_later_step_gets_a_credential(workflow: dict[An
     stop = names.index("Stop museloop-server and the agents")
 
     # Between the review and the stop, only a step with no env runs.
-    assert names[stop - 2 : stop] == ["Run the review", "Save the MUSELOOP run view"]
+    assert names[stop - 2 : stop] == ["Run the review", "Save the museloop run view"]
     assert "env" not in steps[stop - 1]
     # test_only_the_review_job_gets_an_engine_credential names these steps.
     assert (
@@ -6579,7 +6579,7 @@ def test_the_agents_stop_before_a_later_step_gets_a_credential(workflow: dict[An
 
 def test_the_review_applies_the_review_md_of_the_dispatched_ref(workflow: dict[Any, Any]) -> None:
     job = workflow["jobs"]["review"]
-    checkout = _step(job, "Check out MUSELOOP and the review scripts from the dispatched ref")
+    checkout = _step(job, "Check out museloop and the review scripts from the dispatched ref")
     run = _step(job, "Run the review")["run"]
 
     assert checkout["with"] == {"path": "trusted", "persist-credentials": False}

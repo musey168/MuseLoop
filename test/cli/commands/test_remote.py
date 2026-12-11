@@ -1,4 +1,4 @@
-"""Tests for the experimental, read-only Remote MUSELOOP CLI."""
+"""Tests for the experimental, read-only Remote museloop CLI."""
 
 from __future__ import annotations
 

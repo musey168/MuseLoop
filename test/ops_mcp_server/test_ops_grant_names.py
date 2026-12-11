@@ -5,8 +5,8 @@ grant and allows a list with it. It hands the gate a list it wrote itself, so it
 cannot say which list a REAL profile ends up with. Two findings lived in that gap:
 
 * The gate reads the fixed selector, never the key a profile declares the server
-  under. The docs tell an operator to declare the ops server as ``museloop-ops`` and to
-  grant ``@museloop-ops`` -- a list the gate refuses.
+  under. museloop's own operator agent-plugin declares it as ``museloop-ops``, and the docs
+  told an operator to grant ``@museloop-ops`` -- a list the gate refuses.
 * ``resolve_allowed_tools`` appends ``@<server>`` for every server a profile
   declares itself unless the profile pins an explicit list (#772). A role-default
   profile that declares ``museloop-ops-mcp-server`` therefore HOLDS the grant, while
@@ -14,11 +14,13 @@ cannot say which list a REAL profile ends up with. Two findings lived in that ga
 
 So every test here starts from a profile, resolves its list with the functions
 launch uses (``grantable_server_names`` and ``resolve_allowed_tools``), and drives
-that list through the real gate. The documented lists are read out of the docs
-rather than retyped, so a doc that names a grant the gate refuses fails here.
+that list through the real gate. The documented lists are read out of the docs and
+the dog-food script rather than retyped, so a doc that names a grant the gate
+refuses fails here.
 """
 
 import asyncio
+import json
 import os
 import re
 from pathlib import Path
@@ -44,7 +46,9 @@ from museloop.utils.tool_mapping import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-AGENT_PLUGINS_DOC = REPO_ROOT / "docs" / "upstream" / "agent-plugins.md"
+PLUGIN_MCP_JSON = REPO_ROOT / "agent-plugin" / "museloop" / "mcp.json"
+AGENT_PLUGINS_DOC = REPO_ROOT / "docs" / "agent-plugins.md"
+DOGFOOD_DIR = REPO_ROOT / "examples" / "agent-plugins" / "agent-plugins-dogfood"
 
 GRANT = MUSELOOP_OPS_MCP_SERVER_SELECTOR
 OPS_SCRIPT = "museloop-ops-mcp-server"
@@ -55,21 +59,15 @@ GATED_TOOL = "launch_session"
 FAIL_SAFE_TOOL = "decisions_off"
 
 
-def _documented_server_key() -> str:
-    """The key the docs tell an operator to declare the ops server under.
-
-    The packaged operator plugin that used to declare it (``agent-plugin/museloop/mcp.json``)
-    is gone, so the docs are the only place the key is written down. It is read from there
-    rather than hardcoded, so renaming the key in the docs fails here instead of silently
-    making every list below refer to a server nobody declares.
-    """
-    text = AGENT_PLUGINS_DOC.read_text(encoding="utf-8")
-    keys = sorted(set(re.findall(r"mcpServers\.([A-Za-z0-9_-]+)", text)))
-    assert len(keys) == 1, f"expected one documented ops server key, found {keys}"
+def _plugin_server_key() -> str:
+    """The key museloop's own operator plugin declares the ops server under."""
+    servers = json.loads(PLUGIN_MCP_JSON.read_text())["mcpServers"]
+    keys = [name for name, entry in servers.items() if OPS_SCRIPT in entry.get("args", [])]
+    assert len(keys) == 1, f"expected one entry launching {OPS_SCRIPT}, found {keys}"
     return keys[0]
 
 
-PLUGIN_KEY = _documented_server_key()
+PLUGIN_KEY = _plugin_server_key()
 
 
 def _ops_entry() -> Dict[str, Any]:
@@ -150,11 +148,26 @@ def _inline_lists(text: str) -> List[List[str]]:
     return found
 
 
+def _heredoc_profile_lists(script: str) -> List[List[str]]:
+    """``allowedTools`` of every profile ``run.sh`` writes that names the server."""
+    found = []
+    for document in re.findall(r"<<'MD'\n---\n(.*?)\n---\n", script, flags=re.DOTALL):
+        allowed = yaml.safe_load(document).get("allowedTools")
+        if allowed and f"@{PLUGIN_KEY}" in allowed:
+            found.append(list(allowed))
+    return found
+
+
 def _documented_opt_in_lists() -> Dict[str, List[str]]:
     doc = AGENT_PLUGINS_DOC.read_text()
+    readme = (DOGFOOD_DIR / "README.md").read_text()
+    script = (DOGFOOD_DIR / "run.sh").read_text()
     sources = {
         "docs/upstream/agent-plugins.md yaml": _yaml_block_lists(doc),
         "docs/upstream/agent-plugins.md inline": _inline_lists(doc),
+        "dogfood README.md inline": _inline_lists(readme),
+        "dogfood run.sh profile": _heredoc_profile_lists(script),
+        "dogfood run.sh inline": _inline_lists(script),
     }
     return {
         f"{source} #{index}": entries
@@ -167,9 +180,9 @@ DOCUMENTED = _documented_opt_in_lists()
 
 
 class TestTheOperatorPluginInsideMuseloop:
-    """P2-1: the documented key is ``museloop-ops``; the gate asks for the fixed selector."""
+    """P2-1: the plugin's key is ``museloop-ops``; the gate asks for the fixed selector."""
 
-    def test_the_documented_key_is_not_the_selector(self):
+    def test_the_plugin_declares_the_server_under_a_key_that_is_not_the_selector(self):
         """The premise. If this ever fails the two names agree and the docs can shrink."""
         assert PLUGIN_KEY == "museloop-ops"
         assert f"@{PLUGIN_KEY}" != GRANT
@@ -234,13 +247,16 @@ class TestTheOperatorPluginInsideMuseloop:
         assert {
             "docs/upstream/agent-plugins.md yaml",
             "docs/upstream/agent-plugins.md inline",
+            "dogfood README.md inline",
+            "dogfood run.sh profile",
+            "dogfood run.sh inline",
         } <= sources, f"an opt-in example moved or changed shape; found only {sorted(sources)}"
 
     @pytest.mark.parametrize("source", sorted(DOCUMENTED))
     def test_every_documented_opt_in_list_is_accepted_by_the_gate(self, source):
-        """A doc that names a grant the gate refuses breaks the "Through MUSELOOP" setup.
+        """A doc that names a grant the gate refuses breaks the "Through museloop" setup.
 
-        The agent ``museloop install`` produces runs in a MUSELOOP terminal, so its ops
+        The agent ``museloop install`` produces runs in a museloop terminal, so its ops
         server is bound and gated. Each documented list must both select the
         plugin's server at the provider layer AND satisfy the gate.
         """
@@ -252,7 +268,7 @@ class TestTheOperatorPluginInsideMuseloop:
         denial = _denial(recorded)
         assert denial is None, (
             f"{source} documents allowedTools {allowed}, which the operations gate "
-            f"refuses inside a MUSELOOP terminal: {denial}"
+            f"refuses inside a museloop terminal: {denial}"
         )
 
 

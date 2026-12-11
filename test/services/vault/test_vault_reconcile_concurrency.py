@@ -881,7 +881,7 @@ def test_writer_refresh_reenters_projection_lock_without_deadlock(tmp_path, monk
     assert not contender_errors
     assert contender_acquired.is_set()
     assert contender_acquired_after_release == [True]
-    assert (fixture.root / "MUSELOOP" / "reentrant.md").exists()
+    assert (fixture.root / "museloop" / "reentrant.md").exists()
 
 
 def test_apply_plan_rejects_external_stale_plan(tmp_path, monkeypatch) -> None:
@@ -1210,7 +1210,7 @@ def test_writer_fcntl_unavailable_fails_before_mutation(tmp_path, monkeypatch) -
             expected_content_sha256=None,
         )
 
-    assert not (fixture.root / "MUSELOOP" / "unavailable.md").exists()
+    assert not (fixture.root / "museloop" / "unavailable.md").exists()
 
 
 def test_store_fcntl_unavailable_fails_before_snapshot_db_session(tmp_path, monkeypatch) -> None:

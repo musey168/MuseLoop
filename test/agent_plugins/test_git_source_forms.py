@@ -35,7 +35,7 @@ pytestmark = pytest.mark.usefixtures("_isolate_settings")
 GIT = shutil.which("git")
 requires_git = pytest.mark.skipif(GIT is None, reason="git is not installed")
 
-#: The two ``git+`` forms MUSELOOP supports, and the URL each must become before it
+#: The two ``git+`` forms museloop supports, and the URL each must become before it
 #: reaches ``git clone``. Pinned against the production table by
 #: ``test_the_supported_table_is_the_one_production_uses`` below, so adding a
 #: third supported form cannot be done without extending these expectations —

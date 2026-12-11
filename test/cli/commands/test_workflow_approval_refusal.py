@@ -2,7 +2,7 @@
 
 The APPROVE step of FR-10's sequence, at the human surface. Before this unit a refusal reached the
 operator as whatever ``_extract_detail`` made of it, with no distinction between "approve this plan"
-and "MUSELOOP failed its own freeze" beyond a status code the CLI never showed.
+and "museloop failed its own freeze" beyond a status code the CLI never showed.
 
 The two that carry the load:
 
@@ -204,7 +204,7 @@ def test_both_skill_examples_frame_approval_as_a_user_decision():
 
 
 def test_identity_refusal_does_not_invent_retry(runner, monkeypatch):
-    message = "MUSELOOP could not compute a plan identifier. Gitignore the large untracked files."
+    message = "museloop could not compute a plan identifier. Gitignore the large untracked files."
     payload = {"detail": {"kind": "plan_identity_unavailable", "plan_id": None, "message": message}}
     response = SimpleNamespace(
         status_code=503, json=lambda: payload, text=json.dumps(payload), headers={}

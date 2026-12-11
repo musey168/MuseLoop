@@ -326,7 +326,7 @@ class TestOperatorContextIsUnchanged:
 
 
 class TestFailsClosed:
-    """A claimed identity that cannot be resolved denies, as on the MUSELOOP surface."""
+    """A claimed identity that cannot be resolved denies, as on the museloop surface."""
 
     def test_an_unregistered_bound_caller_is_denied(self, reached):
         with patch.dict(os.environ, BOUND):
