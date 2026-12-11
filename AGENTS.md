@@ -5,12 +5,10 @@
 本地优先的 Agent 控制面：把任务派给跑在独立终端里的编程助手，收回结果，
 汇总成可验收的证据，人工放行后才算数。
 
-基于上游 CLI Agent Orchestrator（MUSELOOP，Apache-2.0）修改而来，见 `NOTICE`。
-
 ## 硬规则
 
 - 界面、命令行、错误信息、文档一律中文；代码标识符英文
-- 借鉴 LoopX 与 CLI Agent Orchestrator 的架构结构，代码自己维护，不复制上游源码
+- 借鉴 LoopX 的架构结构，代码自己维护，不复制上游源码
 - 终端后端只用 herdr-core，不装 tmux，不自建 PTY
 - 记忆全砍：宿主 codex 自己管 hindsight，museloop 只继承它的配置与 hook，不写入、不召回、不浏览
 - 不做模型选型，模型由编程助手自己决定
