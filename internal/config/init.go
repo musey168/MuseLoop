@@ -47,6 +47,13 @@ const repoSkeleton = `# museloop 仓库层配置：这个项目怎么跑
 #   kind: github
 #   repo: owner/name
 
+# 仓库定位：声明本机已有的 checkout，引擎按 git remote 匹配票上的仓库地址
+# 匹配不上会把票打回并说明缺哪个远端，不猜
+# repos:
+#   - path: ~/Desktop/museloop
+#     name: museloop
+#     default_branch: dev
+
 # 派工规则：哪些状态可做、标签过滤等
 # dispatch:
 #   active_states: [todo, ready]

@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/musey168/museloop/internal/repo"
 )
 
 // 默认值。端口与监听地址不在这里：服务固定只绑 127.0.0.1:7878，配置文件改不动对外暴露。
@@ -22,7 +24,7 @@ const (
 )
 
 // 支持的用户层/仓库层顶层键，用于报错时列出期望值。
-var topLevelKeys = []string{"workspace", "max_concurrent_agents", "harness", "codex", "projects"}
+var topLevelKeys = []string{"workspace", "max_concurrent_agents", "harness", "codex", "repos", "projects"}
 
 // WorkspaceConfig 是工作区相关设置。
 type WorkspaceConfig struct {
@@ -40,6 +42,7 @@ type Config struct {
 	MaxConcurrentAgents int
 	Harness             string
 	Codex               CodexConfig
+	Repos               []repo.Spec
 	Projects            map[string]string
 }
 
@@ -163,6 +166,12 @@ func applyMap(cfg *Config, raw map[string]any) error {
 					return &ConfigError{Key: "codex." + k, Expect: "无法识别的键；codex 下支持：path"}
 				}
 			}
+		case "repos":
+			repos, err := parseRepos(val)
+			if err != nil {
+				return err
+			}
+			cfg.Repos = repos
 		case "projects":
 			m, err := asMap(key, val)
 			if err != nil {
@@ -191,6 +200,47 @@ func asMap(key string, val any) (map[string]any, error) {
 		return nil, &ConfigError{Key: key, Expect: "一个映射（缩进的键值对）"}
 	}
 	return m, nil
+}
+
+// parseRepos 解析 repos: 列表：每项含必填 path，可选 name、default_branch。
+func parseRepos(val any) ([]repo.Spec, error) {
+	if val == nil {
+		return nil, nil
+	}
+	list, ok := val.([]any)
+	if !ok {
+		return nil, &ConfigError{Key: "repos", Expect: "仓库列表，每项含 path（可选 name、default_branch）"}
+	}
+	out := make([]repo.Spec, 0, len(list))
+	for i, item := range list {
+		key := fmt.Sprintf("repos[%d]", i)
+		m, ok := item.(map[string]any)
+		if !ok {
+			return nil, &ConfigError{Key: key, Expect: "映射（缩进的键值对）"}
+		}
+		var spec repo.Spec
+		for k, v := range m {
+			s, ok := v.(string)
+			if !ok {
+				return nil, &ConfigError{Key: key + "." + k, Expect: "字符串"}
+			}
+			switch k {
+			case "path":
+				spec.Path = expandHome(s)
+			case "name":
+				spec.Name = s
+			case "default_branch":
+				spec.DefaultBranch = s
+			default:
+				return nil, &ConfigError{Key: key + "." + k, Expect: "无法识别的键；repos 每项支持：path、name、default_branch"}
+			}
+		}
+		if strings.TrimSpace(spec.Path) == "" {
+			return nil, &ConfigError{Key: key + ".path", Expect: "必填，指向本机已有的 git checkout 目录"}
+		}
+		out = append(out, spec)
+	}
+	return out, nil
 }
 
 // expandHome 把开头的 ~ 展开为用户主目录。

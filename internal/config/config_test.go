@@ -116,3 +116,43 @@ func TestLoadRejectsBadIntegerType(t *testing.T) {
 		t.Errorf("应指出键 max_concurrent_agents，得到 %q", ce.Key)
 	}
 }
+
+func TestLoadParsesRepos(t *testing.T) {
+	dir := t.TempDir()
+	user := filepath.Join(dir, "user.yaml")
+	writeFile(t, user, `repos:
+  - path: /Users/me/work/widgets
+    name: widgets
+    default_branch: dev
+  - path: /Users/me/work/gadgets
+`)
+
+	cfg, err := Load(user, filepath.Join(dir, "repo.yaml"))
+	if err != nil {
+		t.Fatalf("期望无错误，得到：%v", err)
+	}
+	if len(cfg.Repos) != 2 {
+		t.Fatalf("应解析出 2 条 repo，得到 %d：%+v", len(cfg.Repos), cfg.Repos)
+	}
+	if cfg.Repos[0].Path != "/Users/me/work/widgets" || cfg.Repos[0].Name != "widgets" || cfg.Repos[0].DefaultBranch != "dev" {
+		t.Errorf("第一条 repo 解析不对：%+v", cfg.Repos[0])
+	}
+	if cfg.Repos[1].Path != "/Users/me/work/gadgets" {
+		t.Errorf("第二条 repo 解析不对：%+v", cfg.Repos[1])
+	}
+}
+
+func TestLoadRejectsRepoWithoutPath(t *testing.T) {
+	dir := t.TempDir()
+	user := filepath.Join(dir, "user.yaml")
+	writeFile(t, user, "repos:\n  - name: widgets\n")
+
+	_, err := Load(user, filepath.Join(dir, "repo.yaml"))
+	var ce *ConfigError
+	if !errors.As(err, &ce) {
+		t.Fatalf("期望 ConfigError，得到：%v", err)
+	}
+	if ce.Key != "repos[0].path" {
+		t.Errorf("应指出键 repos[0].path，得到 %q", ce.Key)
+	}
+}
