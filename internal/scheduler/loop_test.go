@@ -96,7 +96,7 @@ func loopTestConfig(t *testing.T, st *store.Store, remote, tasksDir, wsRoot stri
 	}
 }
 
-// 默认每 30 秒一跳、默认单线程串行。
+// 默认每 30 秒一跳、默认全局并发上限 10（docs/功能规格.md F10）。
 func TestLoopDefaults(t *testing.T) {
 	cfg := RunOneConfig{
 		Store: &store.Store{}, Locator: &repo.Locator{},
@@ -110,17 +110,17 @@ func TestLoopDefaults(t *testing.T) {
 	if loop.interval != 30*time.Second {
 		t.Errorf("默认每跳间隔应为 30s，得到 %s", loop.interval)
 	}
-	if loop.maxConcurrent != 1 {
-		t.Errorf("默认派工上限应为 1（串行），得到 %d", loop.maxConcurrent)
+	if loop.limiter.GlobalMax() != 10 {
+		t.Errorf("默认全局并发上限应为 10，得到 %d", loop.limiter.GlobalMax())
 	}
 
 	// 可配：显式给间隔与上限时按配置生效。
-	loop2, err := NewLoop(LoopConfig{RunOne: cfg, Interval: 5 * time.Second, MaxConcurrent: 3})
+	loop2, err := NewLoop(LoopConfig{RunOne: cfg, Interval: 5 * time.Second, Concurrency: LimiterConfig{GlobalMax: 3}})
 	if err != nil {
 		t.Fatalf("NewLoop 失败：%v", err)
 	}
-	if loop2.interval != 5*time.Second || loop2.maxConcurrent != 3 {
-		t.Errorf("可配间隔/上限未生效：interval=%s max=%d", loop2.interval, loop2.maxConcurrent)
+	if loop2.interval != 5*time.Second || loop2.limiter.GlobalMax() != 3 {
+		t.Errorf("可配间隔/上限未生效：interval=%s max=%d", loop2.interval, loop2.limiter.GlobalMax())
 	}
 }
 
@@ -238,8 +238,9 @@ func TestLoopSerialDispatch(t *testing.T) {
 	}
 
 	loop, err := NewLoop(LoopConfig{
-		RunOne:   loopTestConfig(t, st, remote, tasksDir, wsRoot, onTurn),
-		Interval: 10 * time.Millisecond,
+		RunOne:      loopTestConfig(t, st, remote, tasksDir, wsRoot, onTurn),
+		Interval:    10 * time.Millisecond,
+		Concurrency: LimiterConfig{GlobalMax: 1},
 	})
 	if err != nil {
 		t.Fatalf("NewLoop 失败：%v", err)
