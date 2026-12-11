@@ -30,7 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 SCRIPT = SCRIPTS_DIR / "assert_release_version.py"
 PUBLISH_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "publish-to-pypi.yml"
-RELEASING_DOC = REPO_ROOT / "docs" / "RELEASING.md"
+RELEASING_DOC = REPO_ROOT / "docs" / "upstream" / "RELEASING.md"
 
 
 def _load_module():
@@ -464,8 +464,8 @@ class TestReleasingDocDescribesTheGate:
     def test_the_troubleshooting_entry_no_longer_says_to_re_run_the_same_tag(self):
         text = RELEASING_DOC.read_text(encoding="utf-8")
         assert "fix `pyproject.toml` manually and re-run" not in text
-        assert "re-create" in text and "uv.lock" in text
+        assert "重新创建" in text and "uv.lock" in text
 
     def test_the_testpypi_dispatch_section_names_its_precondition(self):
         text = RELEASING_DOC.read_text(encoding="utf-8")
-        assert "not already on TestPyPI" in text
+        assert "尚未出现在 TestPyPI 上" in text

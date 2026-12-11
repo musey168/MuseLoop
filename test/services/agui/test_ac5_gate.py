@@ -63,7 +63,7 @@ def test_ac5_each_construct_has_docs_and_example() -> None:
         d = _REPO_ROOT / "examples" / "ag-ui" / name
         assert (d / "run.sh").is_file(), f"{name}: missing runnable example"
         assert (d / "README.md").is_file(), f"{name}: missing docs"
-    assert (_REPO_ROOT / "docs" / "agui.md").is_file()
+    assert (_REPO_ROOT / "docs" / "upstream" / "agui.md").is_file()
 
 
 # --- Criterion 2a: approve/deny exactly once via the REST resume route -------

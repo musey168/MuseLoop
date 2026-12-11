@@ -39,7 +39,7 @@ FORBIDDEN_SUBSTRINGS: Tuple[str, ...] = (
 
 # Files/dirs that document the MCP Apps surface and must stay on canonical refs.
 _SCAN_TARGETS: Tuple[Path, ...] = (
-    _REPO_ROOT / "docs" / "mcp-apps.md",
+    _REPO_ROOT / "docs" / "upstream" / "mcp-apps.md",
     _REPO_ROOT / "README.md",
     _REPO_ROOT / "museloop_mcp_apps" / "README.md",
     _REPO_ROOT / "skills" / "museloop-mcp-apps",

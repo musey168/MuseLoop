@@ -31,7 +31,7 @@ from pathlib import Path
 
 import click
 
-DOC = Path(__file__).resolve().parents[1] / "docs" / "workflows.md"
+DOC = Path(__file__).resolve().parents[1] / "docs" / "upstream" / "workflows.md"
 
 #: The spelled-out numbers the two sentences can use. Kept as an explicit map rather than a
 #: general-purpose number-word parser: the set of counts a reference table can plausibly have is

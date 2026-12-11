@@ -964,7 +964,7 @@ class TestCodexProfileDocumentedForm:
 
     def test_docs_profile_example_is_a_standalone_profile_config_file(self):
         """The worked example must parse as a profile config file, not a table."""
-        docs = (REPO_ROOT / "docs" / "codex-cli.md").read_text(encoding="utf-8")
+        docs = (REPO_ROOT / "docs" / "upstream" / "codex-cli.md").read_text(encoding="utf-8")
         assert "museloop_reviewer.config.toml" in docs, (
             "the worked example no longer names a <name>.config.toml file; codex "
             "0.162+ loads profile settings only from $CODEX_HOME/<name>.config.toml"
@@ -993,7 +993,7 @@ class TestCodexProfileDocumentedForm:
     @pytest.mark.parametrize("doc", ["codex-cli.md", "hermes.md"])
     def test_no_doc_offers_a_legacy_profiles_table_to_copy(self, doc):
         """Prose may warn about the legacy table; no copyable block may contain it."""
-        docs = (REPO_ROOT / "docs" / doc).read_text(encoding="utf-8")
+        docs = (REPO_ROOT / "docs" / "upstream" / doc).read_text(encoding="utf-8")
         for block in toml_blocks(docs):
             offenders = [
                 line for line in block.splitlines() if line.strip().startswith("[profiles.")

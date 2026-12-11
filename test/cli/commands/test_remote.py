@@ -605,7 +605,7 @@ def test_remote_herdr_version_must_match_laptop(box, tmp_path):
 
 
 def test_remote_docs_describe_ssh_sessions_and_no_setup_commands():
-    docs = Path(__file__).parents[3] / "docs" / "remote-cli.md"
+    docs = Path(__file__).parents[3] / "docs" / "upstream" / "remote-cli.md"
     content = docs.read_text(encoding="utf-8")
     assert "can open SSM sessions (up to three during a full check)" in content
     assert "remote setup command" in content

@@ -3,8 +3,8 @@
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-MEMORY_DOC = REPO_ROOT / "docs" / "memory.md"
-CONFIGURATION_DOC = REPO_ROOT / "docs" / "configuration.md"
+MEMORY_DOC = REPO_ROOT / "docs" / "upstream" / "memory.md"
+CONFIGURATION_DOC = REPO_ROOT / "docs" / "upstream" / "configuration.md"
 CHANGELOG = REPO_ROOT / "CHANGELOG.md"
 
 

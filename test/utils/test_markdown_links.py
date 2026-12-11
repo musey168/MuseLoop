@@ -37,7 +37,7 @@ def test_valid_paths_fragments_duplicate_headings_and_directory_indexes(
         tmp_path / "docs" / "guide file.md",
         "# Repeated Heading\n\n## Repeated Heading\n",
     )
-    _write(tmp_path / "docs" / "README.md", "# Index\n")
+    _write(tmp_path / "docs" / "upstream" / "README.md", "# Index\n")
 
     assert validate_markdown_links(tmp_path, [source, tmp_path / "docs" / "guide file.md"]) == []
 

@@ -23,7 +23,7 @@ import pytest
 from museloop.cli.commands import init as init_module
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DOCS = REPO_ROOT / "docs"
+DOCS = REPO_ROOT / "docs" / "upstream"
 V2_5_4_TREE = Path(__file__).parent / "fixtures" / "museloop_plugin_v2_5_4_tree.json"
 
 

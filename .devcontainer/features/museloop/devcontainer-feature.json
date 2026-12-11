@@ -1,0 +1,49 @@
+{
+  "id": "museloop",
+  "version": "2.6.0",
+  "name": "museloop",
+  "description": "在本 devcontainer 里装好 museloop：本地优先的智能体控制面",
+  "documentationURL": "https://github.com/musey168/museloop#readme",
+  "license": "MIT",
+  "options": {
+    "version": {
+      "type": "string",
+      "proposals": ["latest"],
+      "default": "latest",
+      "description": "要检出的 git ref：latest、tag 或 commit SHA"
+    },
+    "webui": {
+      "type": "boolean",
+      "default": false,
+      "description": "安装期间是否构建 Web 界面资源（需要容器里有 npm）"
+    },
+    "port": {
+      "type": "string",
+      "default": "9889",
+      "description": "自动启动时 museloop-server 监听的端口"
+    },
+    "autostart": {
+      "type": "boolean",
+      "default": false,
+      "description": "容器启动时是否自动运行 museloop-server"
+    }
+  },
+  "entrypoint": "/usr/local/share/museloop/entrypoint.sh",
+  "mounts": [
+    {
+      "source": "museloop-devcontainer-feature",
+      "target": "/usr/local/share/museloop",
+      "type": "volume"
+    }
+  ],
+  "containerEnv": {
+    "MUSELOOP_HOME_DIR": "/usr/local/share/museloop/home"
+  },
+  "dependsOn": {
+    "ghcr.io/devcontainers/features/python:1": {}
+  },
+  "installsAfter": [
+    "ghcr.io/devcontainers/features/node:1",
+    "ghcr.io/devcontainers/features/python:1"
+  ]
+}

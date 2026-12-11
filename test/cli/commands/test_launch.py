@@ -1688,7 +1688,7 @@ def test_launch_gate_names_native_enforcement():
     assert "WARNING: this provider does not enforce" not in result.output
 
 
-_DOCS = Path(__file__).resolve().parents[3] / "docs" / "tool-restrictions.md"
+_DOCS = Path(__file__).resolve().parents[3] / "docs" / "upstream" / "tool-restrictions.md"
 
 # The Blocked line `museloop launch` prints for the developer default on Claude Code:
 # only Claude Code's own messaging and agent tools, which every restricted grant

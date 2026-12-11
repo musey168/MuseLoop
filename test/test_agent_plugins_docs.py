@@ -35,9 +35,9 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-AGENT_PLUGINS_DOC = REPO_ROOT / "docs" / "agent-plugins.md"
-EVENT_PLUGINS_DOC = REPO_ROOT / "docs" / "plugins.md"
-SKILLS_DOC = REPO_ROOT / "docs" / "skills.md"
+AGENT_PLUGINS_DOC = REPO_ROOT / "docs" / "upstream" / "agent-plugins.md"
+EVENT_PLUGINS_DOC = REPO_ROOT / "docs" / "upstream" / "plugins.md"
+SKILLS_DOC = REPO_ROOT / "docs" / "upstream" / "skills.md"
 
 #: "Stated in the first screenful" made concrete. A reader must not have to
 #: scroll to learn they are about to run untrusted code.

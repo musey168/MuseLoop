@@ -47,7 +47,7 @@ from museloop.utils.tool_mapping import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PLUGIN_MCP_JSON = REPO_ROOT / "agent-plugin" / "museloop" / "mcp.json"
-AGENT_PLUGINS_DOC = REPO_ROOT / "docs" / "agent-plugins.md"
+AGENT_PLUGINS_DOC = REPO_ROOT / "docs" / "upstream" / "agent-plugins.md"
 DOGFOOD_DIR = REPO_ROOT / "examples" / "agent-plugins" / "agent-plugins-dogfood"
 
 GRANT = MUSELOOP_OPS_MCP_SERVER_SELECTOR
