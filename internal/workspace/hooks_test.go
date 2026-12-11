@@ -114,9 +114,11 @@ func TestAfterCreateFailureAbortsAndRollsBack(t *testing.T) {
 		Root: t.TempDir(), IssueID: "72", Title: "fail", RepoPath: repo,
 		Hooks: Hooks{AfterCreate: "exit 7"},
 	}
-	if _, err := Create(ctx, st, p); err == nil {
+	_, err := Create(ctx, st, p)
+	if err == nil {
 		t.Fatal("after_create 非零退出应使 Create 返回错误")
 	}
+	t.Logf("after_create 失败中止，返回错误：%v", err)
 	wsPath := filepath.Join(p.Root, p.IssueID)
 	if _, statErr := os.Stat(wsPath); !os.IsNotExist(statErr) {
 		t.Fatalf("after_create 失败后应回滚工作区目录，实际仍存在：%v", statErr)
@@ -174,10 +176,14 @@ func TestRunHookFailureAborts(t *testing.T) {
 	p.Hooks = Hooks{BeforeRun: "exit 3"}
 	if err := BeforeRun(ctx, p); err == nil {
 		t.Fatal("before_run 非零退出应返回错误（中止本次运行）")
+	} else {
+		t.Logf("before_run 失败中止：%v", err)
 	}
 	p.Hooks = Hooks{AfterRun: "exit 4"}
 	if err := AfterRun(ctx, p); err == nil {
 		t.Fatal("after_run 非零退出应返回错误（中止本次运行）")
+	} else {
+		t.Logf("after_run 失败中止：%v", err)
 	}
 }
 
@@ -212,6 +218,8 @@ func TestBeforeRemoveFailureKeepsDir(t *testing.T) {
 	p.Hooks = Hooks{BeforeRemove: fmt.Sprintf("echo x >> %q; exit 9", marker)}
 	if err := Remove(ctx, p); err == nil {
 		t.Fatal("before_remove 非零退出应阻止删除并返回错误")
+	} else {
+		t.Logf("before_remove 失败阻止删除：%v", err)
 	}
 	if n := countLines(t, marker); n != 1 {
 		t.Fatalf("before_remove 应运行 1 次，得到 %d", n)
