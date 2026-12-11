@@ -56,7 +56,7 @@ provider: kiro_cli  # 可选，默认 kiro_cli
 engine: v2          # 可选，Kiro 引擎；默认 v2，v3（别名 kas）暂不可启动
 ---
 
-回顾昨天的提交，并生成一份站会（standup）摘要。
+Review yesterday's commits and create a standup summary.
 ```
 
 调度器（APScheduler）把星期一作为一周的第 `0` 天，因此星期需写成名称（`mon-fri`），因为数字 `1-5` 表示的是周二到周六。
@@ -75,12 +75,12 @@ agent_profile: developer
 script: ./health-check.sh
 ---
 
-位于 [[url]] 的服务已宕机（状态：[[status_code]]）。
-请排查并分类处理该问题：
-1. 检查最近的部署
-2. 查看错误日志
-3. 定位根因
-4. 提出修复方案
+The service at [[url]] is down (status: [[status_code]]).
+Please investigate and triage the issue:
+1. Check recent deployments
+2. Review error logs
+3. Identify root cause
+4. Suggest remediation steps
 ```
 
 **脚本：`health-check.sh`**
