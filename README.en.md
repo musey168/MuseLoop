@@ -51,20 +51,20 @@ documentation and the directory skeleton only.
 
 ## Commands
 
-The CLI is `muse` (the product is museloop; the command stays short).
+The CLI is `musey` (the product is museloop; the command takes the author name).
 
 | Command | Purpose |
 |---|---|
-| `muse init` | Generate the two-layer configuration skeleton |
-| `muse serve` | Start the engine |
-| `muse doctor` | Health check |
-| `muse status` | Engine status |
-| `muse issue list\|show\|add\|claim\|release\|dispatch` | Issues |
-| `muse run list\|show\|watch` | Runs |
-| `muse say "<one sentence>"` | Start a task conversationally |
-| `muse inbox list\|approve\|reject\|rerun` | Review inbox |
-| `muse cost report` | Cost report |
-| `muse upgrade` | Check for a new release |
+| `musey init` | Generate the two-layer configuration skeleton |
+| `musey serve` | Start the engine |
+| `musey doctor` | Health check |
+| `musey status` | Engine status |
+| `musey issue list\|show\|add\|claim\|release\|dispatch` | Issues |
+| `musey run list\|show\|watch` | Runs |
+| `musey say "<one sentence>"` | Start a task conversationally |
+| `musey inbox list\|approve\|reject\|rerun` | Review inbox |
+| `musey cost report` | Cost report |
+| `musey upgrade` | Check for a new release |
 
 Full table: [docs/规格-接口.md](docs/规格-接口.md).
 

@@ -46,20 +46,20 @@ English version: [README.en.md](README.en.md)
 
 ## 命令
 
-命令名是 `muse`（产品名是 museloop，命令取短）。
+命令名是 `musey`（产品名是 museloop，命令取短）。
 
 | 命令 | 作用 |
 |---|---|
-| `muse init` | 生成两层配置骨架 |
-| `muse serve` | 启动引擎 |
-| `muse doctor` | 体检 |
-| `muse status` | 引擎状态 |
-| `muse issue list\|show\|add\|claim\|release\|dispatch` | 工单 |
-| `muse run list\|show\|watch` | 运行 |
-| `muse say "<一句话>"` | 对话直启 |
-| `muse inbox list\|approve\|reject\|rerun` | 待确认收件箱 |
-| `muse cost report` | 成本报表 |
-| `muse upgrade` | 查新版 |
+| `musey init` | 生成两层配置骨架 |
+| `musey serve` | 启动引擎 |
+| `musey doctor` | 体检 |
+| `musey status` | 引擎状态 |
+| `musey issue list\|show\|add\|claim\|release\|dispatch` | 工单 |
+| `musey run list\|show\|watch` | 运行 |
+| `musey say "<一句话>"` | 对话直启 |
+| `musey inbox list\|approve\|reject\|rerun` | 待确认收件箱 |
+| `musey cost report` | 成本报表 |
+| `musey upgrade` | 查新版 |
 
 完整命令表见 [docs/规格-接口.md](docs/规格-接口.md)。
 
