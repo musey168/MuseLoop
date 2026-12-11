@@ -1,6 +1,6 @@
 """Regression for #710: every MCP->API HTTP call honours server.mcp_request_timeout.
 
-``server.mcp_request_timeout`` is documented (docs/configuration.md) as the number
+``server.mcp_request_timeout`` is documented (docs/upstream/configuration.md) as the number
 of seconds to wait for HTTP calls between the MCP server process and the MUSELOOP API,
 and #318 made it configurable by routing ``mcp_server/server.py`` through
 ``_mcp_timeout()``. The sibling helper modules in the same package kept the

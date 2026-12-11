@@ -1,7 +1,7 @@
 """Unit tests for MockCliProvider and the fixture mock_cli binary.
 
 The MockCliProvider is the credential-free orchestration-testing
-primitive — see ``docs/mock-cli-provider.md`` for design + motivation.
+primitive — see ``docs/upstream/mock-cli-provider.md`` for design + motivation.
 
 These tests cover three surfaces:
   1. State detection on captured mock_cli output (mocked tmux).

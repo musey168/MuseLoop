@@ -7,8 +7,8 @@ settings in a ``[profiles.<name>]`` table inside ``~/.codex/config.toml`` --
 the layout codex-cli 0.162 refuses outright. The flag MUSELOOP *builds*
 (``--profile <name>``) never changed, every provider test asserts on that argv,
 so the whole suite stayed green while the instructions for the file the flag
-*reads* went stale at eight independent sites: ``docs/codex-cli.md`` (x3),
-``docs/hermes.md``, the ``codexProfile`` field comment, two comments in
+*reads* went stale at eight independent sites: ``docs/upstream/codex-cli.md`` (x3),
+``docs/upstream/hermes.md``, the ``codexProfile`` field comment, two comments in
 ``providers/codex.py``, and the published ``docusaurus/docs`` mirror.
 
 The class is "the same external-tool contract is restated in prose at N

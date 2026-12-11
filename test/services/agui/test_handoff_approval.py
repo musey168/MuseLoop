@@ -80,7 +80,7 @@ class TestInterruptCreation:
         assert "deny" in interrupt.options
 
     def test_message_redacts_raw_prompt(self, construct, emitter):
-        # Metadata-only (docs/agui.md, "privacy tests"): the raw terminal prompt
+        # Metadata-only (docs/upstream/agui.md, "privacy tests"): the raw terminal prompt
         # body must not be retained on the Interrupt nor emitted in the
         # approval_card props. Only the classified category (reason) survives.
         raw = "\u2191/\u2193 to navigate SECRET-TOKEN-abc123"

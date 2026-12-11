@@ -1297,7 +1297,7 @@ class TestUnconsumedConsentIsRevokedWhenTheDriveEnds:
     3. a ``skip`` is never consumed on ANY path, because a replay writes no row by design. One
        ``skip`` was standing authorisation for every later resume of that run.
 
-    All three contradict the guarantee the CLI, the MCP tool, ``docs/workflows.md``, the
+    All three contradict the guarantee the CLI, the MCP tool, ``docs/upstream/workflows.md``, the
     authoring guide and ``SKILL.md`` all state in the same words: *consent does not persist
     across resumes*.
 

@@ -36,7 +36,7 @@ mock_cli — deterministic CLI agent stub for MUSELOOP tests.
 
 Usage: mock_cli [--delay-ms N] [--version] [--help]
 
-This binary is intentionally minimal. See docs/mock-cli-provider.md
+This binary is intentionally minimal. See docs/upstream/mock-cli-provider.md
 in the museloop repo for the full protocol.
 EOF
             exit 0 ;;

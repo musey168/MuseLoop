@@ -76,7 +76,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config) -> None:
 # Make the `mock_cli` test-fixture binary discoverable for the pytest
 # session so MockCliProvider can `shlex.join(["mock_cli", ...])` without
 # an absolute path. Not on PATH outside the test session — production
-# code paths never reach this binary. See docs/mock-cli-provider.md.
+# code paths never reach this binary. See docs/upstream/mock-cli-provider.md.
 _MOCK_CLI_BIN_DIR = pathlib.Path(__file__).parent / "providers" / "fixtures" / "bin"
 if str(_MOCK_CLI_BIN_DIR) not in os.environ.get("PATH", "").split(os.pathsep):
     os.environ["PATH"] = f"{_MOCK_CLI_BIN_DIR}{os.pathsep}{os.environ.get('PATH', '')}"

@@ -247,7 +247,7 @@ class TestInstallation:
 
 
 class TestDiscoveryCarveOut:
-    """``discovery`` is a separate per-tool grant (docs/tool-restrictions.md:120-124).
+    """``discovery`` is a separate per-tool grant (docs/upstream/tool-restrictions.md:120-124).
 
     The gate must not require ``@museloop-mcp-server`` for the two tools that grant
     already covers independently -- ``_require_discovery_marker`` still does the

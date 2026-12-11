@@ -189,9 +189,9 @@ class TestEventPluginDisambiguation:
     @pytest.mark.parametrize(
         "source,label",
         [
-            ("README.md", "[Event plugins](docs/plugins.md)"),
-            ("CODEBASE.md", "[Event Plugins](docs/plugins.md)"),
-            ("docs/control-planes.md", "[Event Plugins](plugins.md)"),
+            ("README.md", "[Event plugins](docs/upstream/plugins.md)"),
+            ("CODEBASE.md", "[Event Plugins](docs/upstream/plugins.md)"),
+            ("docs/upstream/control-planes.md", "[Event Plugins](plugins.md)"),
         ],
     )
     def test_inbound_links_use_the_qualified_name(self, source: str, label: str) -> None:
@@ -208,7 +208,7 @@ class TestEventPluginDisambiguation:
         """
         offenders = [
             source
-            for source in ("README.md", "CODEBASE.md", "docs/control-planes.md")
+            for source in ("README.md", "CODEBASE.md", "docs/upstream/control-planes.md")
             if re.search(r"\[Plugins?\]\((?:docs/)?plugins\.md\)", _text(REPO_ROOT / source))
         ]
 
@@ -287,7 +287,7 @@ class TestProvisionalPendingDecisions:
         """A bare "provisional" tells a reader nothing about what might change."""
         text = _text(AGENT_PLUGINS_DOC)
 
-        assert "docs/plugins.md" in text or "plugins.md" in text
+        assert "docs/upstream/plugins.md" in text or "plugins.md" in text
         assert "retracts" in text or "roadmap" in text
 
     def test_the_unshipped_surfaces_are_named_with_their_gate(self) -> None:

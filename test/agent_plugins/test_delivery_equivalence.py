@@ -14,7 +14,7 @@ The ``extra_dirs`` term is provider-dependent because Kiro's glob and OpenCode's
 symlink are both rooted at ``SKILLS_DIR``. That asymmetry predates agent plugins;
 Requirement 13 was amended to record it (Criteria 6 and 7, with Criteria 3-5
 keeping their numbering), and it is documented under "Known Limitations" in
-``docs/skills.md``.
+``docs/upstream/skills.md``.
 """
 
 from __future__ import annotations

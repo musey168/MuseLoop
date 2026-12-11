@@ -347,7 +347,7 @@ def test_the_digest_does_not_expand_managed_env_placeholders(store, monkeypatch,
     It substitutes ``${VAR}`` from the managed MUSELOOP ``.env`` file (``museloop env set``), which is where
     credentials live; a digest of the substituted text would carry a hash of each credential into an
     identifier that is logged, displayed and stored. The documented cost is that a changed managed
-    value does not move ``plan_id`` (see ``docs/workflows.md``, "What an approval does not cover").
+    value does not move ``plan_id`` (see ``docs/upstream/workflows.md``, "What an approval does not cover").
     """
     from museloop.utils import env
 

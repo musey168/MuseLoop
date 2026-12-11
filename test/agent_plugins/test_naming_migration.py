@@ -61,7 +61,7 @@ def _prose_of(doc: str) -> str:
     """``doc``'s prose, with code, links and paths removed.
 
     A bare ``plugin`` inside ``museloop plugin add``, or inside a link to
-    ``docs/plugins.md``, is not prose making a claim about the noun — it is a
+    ``docs/upstream/plugins.md``, is not prose making a claim about the noun — it is a
     command or a filename, and neither can be "qualified" without breaking it.
     """
     text = (DOCS / doc).read_text(encoding="utf-8")

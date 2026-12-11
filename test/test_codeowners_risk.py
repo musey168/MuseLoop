@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-OWNER = "@musey168/multiq"
+OWNER = "@musey168"
 BLOCK_HEADER = "# Gate policy, release scripts, and trust-boundary code (#1350)"
 OLD_ENTRIES = [
     "/.github/workflows/",
@@ -23,14 +23,12 @@ OLD_ENTRIES = [
     "/vendor/",
     "/docusaurus/braces-compat/",
     "/web/braces-compat/",
-    "/museloop_mcp_apps/braces-compat/",
 ]
 EXPECTED_PATHS = {
     "/.github/zizmor.yml",
     "/.github/dependabot.yml",
     "/.github/dependency-security/",
     "/.gitleaks.toml",
-    "/tui/deny.toml",
     "/.coverage-baseline.json",
     "/mypy-baseline.json",
     "/mypy.ini",
@@ -39,15 +37,8 @@ EXPECTED_PATHS = {
     "/scripts/bump_version.py",
     "/scripts/assert_release_version.py",
     "/scripts/release_commit.py",
-    "/scripts/assert_wheel_matrix.py",
-    "/scripts/assert_mcp_app_views.py",
-    "/scripts/build_tui.py",
-    "/scripts/build_agent_plugin.py",
-    "/scripts/hatch_build_tui_tag.py",
     "/scripts/mypy_ratchet.py",
-    "/museloop_mcp_apps/scripts/coverage-ratchet.mjs",
     "/scripts/test-shipped-packages.mjs",
-    "/scripts/assert_no_ffi.py",
     "/test/_must_run.py",
     "/test/test_codeowners_risk.py",
     "/src/museloop/security/",
@@ -100,7 +91,7 @@ def test_ruff_gate_uses_root_config():
     ruff_steps = [step for step in steps if "ruff check" in step.get("run", "")]
     assert len(ruff_steps) == 1
     assert ruff_steps[0]["run"] == (
-        "uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ examples/ .github/pr-review/"
+        "uv run ruff check --config pyproject.toml --no-respect-gitignore src/ test/ .github/pr-review/"
     )
 
 
@@ -183,8 +174,8 @@ def test_codeowner_entries_resolve():
     ("extra", "expected"),
     [
         ("# A policy comment", []),
-        ("/mypy.ini @other/team @musey168/multiq", [("/mypy.ini", ["@other/team", OWNER])]),
-        ("/scripts/*.py @musey168/multiq # glob", [("/scripts/*.py", [OWNER])]),
+        ("/mypy.ini @other/team @musey168", [("/mypy.ini", ["@other/team", OWNER])]),
+        ("/scripts/*.py @musey168 # glob", [("/scripts/*.py", [OWNER])]),
     ],
 )
 def test_parser_accepts_comments_multiple_owners_and_globs(extra, expected):

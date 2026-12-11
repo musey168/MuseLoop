@@ -2,7 +2,7 @@
 
 WHY THIS EXISTS. #896's fix changed what eager delivery does while a Claude Code
 dialog is open: the message is now held, not pasted into the dialog. The fix
-updated ``docs/claude-code.md`` and ``docs/inbox-delivery.md`` and missed the
+updated ``docs/upstream/claude-code.md`` and ``docs/upstream/inbox-delivery.md`` and missed the
 published docusaurus guide, which kept saying messages are delivered "even
 during PROCESSING or WAITING_USER_ANSWER". The whole suite was green because
 nothing tied the three restatements of the contract to each other, which is the
@@ -80,7 +80,7 @@ def _paragraphs_naming_the_state(page: Path) -> Dict[int, str]:
 def test_the_scan_is_not_vacuous() -> None:
     """Guard the guard: the two pages this test was written for must be in the scan."""
     pages = {p.relative_to(REPO).as_posix() for p in _eager_delivery_pages()}
-    assert "docs/claude-code.md" in pages, pages
+    assert "docs/upstream/claude-code.md" in pages, pages
     assert "docusaurus/docs/guides/building-with-claude-code.md" in pages, pages
     checked = sum(len(_paragraphs_naming_the_state(p)) for p in _eager_delivery_pages())
     assert checked >= 2, "no eager-delivery page names WAITING_USER_ANSWER; the parse is broken"
@@ -94,7 +94,7 @@ def test_every_eager_delivery_page_states_the_dialog_hold() -> None:
             if STALE_CLAIM.search(paragraph):
                 problems.append(
                     f"{rel}:{line} still claims delivery happens during WAITING_USER_ANSWER; "
-                    "match the wording in docs/claude-code.md (#896)"
+                    "match the wording in docs/upstream/claude-code.md (#896)"
                 )
             elif not any(marker in paragraph for marker in HOLD_MARKERS):
                 problems.append(

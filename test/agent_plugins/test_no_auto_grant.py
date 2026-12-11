@@ -488,7 +488,7 @@ class TestTheInstallPathActuallyExcludesThem:
 
 
 class TestADocumentedGlobGrantIsHonored:
-    """``docs/agent-plugins.md:207`` promises ``"*"``, ``@server-name``, **or a
+    """``docs/upstream/agent-plugins.md:207`` promises ``"*"``, ``@server-name``, **or a
     matching glob**, and shows ``@plugin-*`` at line 225.
 
     Both grant sites implemented exact membership only, so the glob an operator
@@ -519,7 +519,7 @@ class TestADocumentedGlobGrantIsHonored:
         assert agent_tools.get(f"{PLUGIN_SERVER}*") is True, (
             f"the documented @museloop-op* grant authorized nothing: agent.glob-agent.tools is "
             f"{agent_tools} while {PLUGIN_SERVER} was written and enabled "
-            f"(docs/agent-plugins.md:207)"
+            f"(docs/upstream/agent-plugins.md:207)"
         )
         assert f"{PLUGIN_SERVER}*" in installer.opencode_sidecar()["agents"]["glob-agent"]
 

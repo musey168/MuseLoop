@@ -240,7 +240,7 @@ async def test_br_sec_2_capture_off_stores_no_prompt_or_output_text(settings, mo
     event log with capture off would surface a sentinel and fail here.
 
     The step row is functional state, retained regardless of the capture gate
-    (docs/configuration.md, "Step output is retained regardless of
+    (docs/upstream/configuration.md, "Step output is retained regardless of
     workflow_journal_capture_output"). Since the run view, a YAML step stores its final
     answer there the way a script step does, so the output may appear in exactly one
     step-row cell: ``result_json``, as the envelope ``build_envelope`` redacted and

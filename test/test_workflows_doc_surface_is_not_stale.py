@@ -1,14 +1,14 @@
-"""``docs/workflows.md``'s two reference tables match the live surfaces (issue #583 Bolt 3).
+"""``docs/upstream/workflows.md``'s two reference tables match the live surfaces (issue #583 Bolt 3).
 
 WHY THIS EXISTS, and it is the second instance of one failure shape rather than a new idea.
 
 ``test_command_catalog_counts_are_not_stale.py`` was written this same Bolt because ``catalog.rs``
 carried four stale command counts in prose while every test was green. Its docstring names the cause:
 "nothing compared the table against the CLI." Bolt 3 then did the same thing one file over —
-``docs/workflows.md`` announced "All thirteen verbs" and "Eleven workflow tools are exposed over MCP"
+``docs/upstream/workflows.md`` announced "All thirteen verbs" and "Eleven workflow tools are exposed over MCP"
 after this Bolt added two verbs and four tools, so the shipped documentation of the authoring feature
 was false about the authoring feature. The whole suite was green, including the three tests that read
-``docs/workflows.md`` for other reasons, because none of them counts anything.
+``docs/upstream/workflows.md`` for other reasons, because none of them counts anything.
 
 So this test compares the prose and both tables against the live surfaces. Two distinct checks,
 because a count and a table drift independently:
@@ -137,7 +137,7 @@ def test_the_documented_cli_verb_count_matches_the_click_tree():
     expected = len(_live_cli_verbs())
     stated = _spelled_count(_doc(), r"All (\w+) verbs live under")
     assert stated == expected, (
-        f"docs/workflows.md says {stated} `museloop workflow` verbs; Click registers {expected}. "
+        f"docs/upstream/workflows.md says {stated} `museloop workflow` verbs; Click registers {expected}. "
         "Update the sentence and the table together."
     )
 
@@ -153,7 +153,7 @@ def test_the_documented_mcp_tool_count_matches_the_server():
     expected = len(_live_mcp_workflow_tools())
     stated = _spelled_count(_doc(), r"(\w+) workflow tools are exposed over MCP")
     assert stated == expected, (
-        f"docs/workflows.md says {stated} MCP workflow tools; the server registers {expected}. "
+        f"docs/upstream/workflows.md says {stated} MCP workflow tools; the server registers {expected}. "
         "Update the sentence and the table together."
     )
 

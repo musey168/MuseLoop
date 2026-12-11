@@ -1,4 +1,4 @@
-"""SECURITY.md and docs/tool-restrictions.md must agree with utils/enforcement.py.
+"""SECURITY.md and docs/upstream/tool-restrictions.md must agree with utils/enforcement.py.
 
 The two tables are what an operator reads before trusting a Blocked list; the
 module is what the launch gate and the server act on. This test is the only
@@ -55,7 +55,7 @@ def _table_rows(path: Path) -> dict:
     return rows
 
 
-@pytest.mark.parametrize("doc", ["SECURITY.md", "docs/tool-restrictions.md"])
+@pytest.mark.parametrize("doc", ["SECURITY.md", "docs/upstream/tool-restrictions.md"])
 def test_docs_table_matches_the_code(doc):
     rows = _table_rows(REPO / doc)
     seen = set()

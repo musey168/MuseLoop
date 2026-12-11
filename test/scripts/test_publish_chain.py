@@ -480,7 +480,7 @@ def test_the_evaluator_parses_every_condition_in_both_workflows(name):
 RELEASE_PATH_TEXTS = (
     ".github/workflows/publish-to-pypi.yml",
     ".github/workflows/release.yml",
-    "docs/RELEASING.md",
+    "docs/upstream/RELEASING.md",
     "scripts/assert_release_version.py",
     "scripts/bump_version.py",
     "scripts/release_commit.py",

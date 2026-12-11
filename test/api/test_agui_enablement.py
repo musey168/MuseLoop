@@ -3,7 +3,7 @@
 ``_agui_enabled()`` is true under the dedicated ``MUSELOOP_AGUI_ENABLED`` flag OR
 the pre-existing ``MUSELOOP_MCP_APPS_ENABLED`` flag (the surfaces share one event
 source and privacy boundary; see the docstring in api/main.py and
-docs/agui.md). This interaction is contractual rather than incidental —
+docs/upstream/agui.md). This interaction is contractual rather than incidental —
 these tests pin it.
 """
 

@@ -1922,7 +1922,7 @@ def test_restricted_command_allows_only_valid_configured_mcp_servers(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Documented ``@glob`` grants (docs/agent-plugins.md:207, example at :225).
+# Documented ``@glob`` grants (docs/upstream/agent-plugins.md:207, example at :225).
 #
 # ``_permitted_mcp_server_refs`` converted each ``@...`` entry to one exact
 # server name and required that literal to be configured, so the ``@plugin-*``
@@ -1975,7 +1975,7 @@ def test_grok_honors_a_documented_glob_mcp_grant(tmp_path):
 
     assert "MCPTool(plugin-tools__*)" in rules, (
         f"the documented @plugin-* grant authorized nothing; Grok was launched with "
-        f"{sorted(rules)} (docs/agent-plugins.md:207)"
+        f"{sorted(rules)} (docs/upstream/agent-plugins.md:207)"
     )
 
 

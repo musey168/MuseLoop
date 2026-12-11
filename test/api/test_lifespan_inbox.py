@@ -162,7 +162,7 @@ class TestLifespanInboxWiring:
     @pytest.mark.asyncio
     async def test_herdr_delivery_callback_forwards_trigger_source(self) -> None:
         """The callback forwards its source so delivery log lines carry the
-        trigger tag — docs/herdr.md promises a dead event path is visible in
+        trigger tag — docs/upstream/herdr.md promises a dead event path is visible in
         the logs, and the live smoke's verdict reads that tag."""
         tasks: list = []
         backend = MagicMock(spec=HerdrBackend)

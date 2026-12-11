@@ -1691,7 +1691,7 @@ class TestTheGithubSlugRule:
             ("## snake_case_name", {"snake_case_name"}),
             ("## A -- B", {"a----b"}),
             # A link in a heading contributes its text, not its URL.
-            ("## [Releasing](docs/RELEASING.md)", {"releasing"}),
+            ("## [Releasing](docs/upstream/RELEASING.md)", {"releasing"}),
             # Duplicates: the second occurrence is reachable as `-1`.
             ("## Notes\n\n## Notes", {"notes", "notes-1"}),
             # A `#` inside a fence is a shell comment, not a heading.

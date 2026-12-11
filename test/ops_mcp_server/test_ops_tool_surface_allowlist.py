@@ -220,7 +220,7 @@ class TestBoundCallerWithTheGrant:
     def test_a_documented_glob_grant_is_honoured(self, entry, reached):
         """The spelling rule is ``tool_mapping``'s, not a second exact-match one.
 
-        ``docs/agent-plugins.md`` documents ``@plugin-*``-style globs as a way to
+        ``docs/upstream/agent-plugins.md`` documents ``@plugin-*``-style globs as a way to
         name a server, and ``granted_mcp_servers`` honours them when it builds
         provider MCP policy. A gate comparing by exact membership would refuse a
         profile the provider layer had already granted.

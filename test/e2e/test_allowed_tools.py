@@ -836,7 +836,7 @@ class TestCursorCliAllowedTools:
             "Cursor CLI provider uses soft enforcement via SECURITY_PROMPT "
             "(no native --disallowedTools equivalent); restricted supervisor "
             "may still execute bash. Tracked as a known limitation in "
-            "docs/cursor-cli.md#tool-restrictions."
+            "docs/upstream/cursor-cli.md#tool-restrictions."
         ),
         strict=False,
     )
