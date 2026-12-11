@@ -13109,9 +13109,27 @@ from importlib.resources import files as _pkg_files
 
 WEB_DIST = Path(str(_pkg_files("museloop") / "web_ui"))
 if (WEB_DIST / "index.html").exists():
+    from starlette.exceptions import HTTPException as StarletteHTTPException
     from starlette.staticfiles import StaticFiles
 
-    app.mount("/", StaticFiles(directory=str(WEB_DIST), html=True), name="web")
+    class _SpaStaticFiles(StaticFiles):
+        """静态目录，外加 SPA 回退：扩展名之外的未知路径回 index.html。
+
+        规格里的页面路由（`/agents`、`/sessions/:sid` 等）是前端路径，直接刷新
+        或从别处点进来时请求的是这些路径而不是 `/`，静态目录没有对应文件就会
+        404。带扩展名的路径（`/assets/xxx.js`、`/favicon.ico`）不回退，缺文件
+        仍然 404，免得浏览器把 HTML 当脚本加载。
+        """
+
+        async def get_response(self, path: str, scope) -> Response:
+            try:
+                return await super().get_response(path, scope)
+            except StarletteHTTPException as exc:
+                if exc.status_code != 404 or "." in path.rsplit("/", 1)[-1]:
+                    raise
+                return await super().get_response("index.html", scope)
+
+    app.mount("/", _SpaStaticFiles(directory=str(WEB_DIST), html=True), name="web")
 
 
 def main():
