@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/musey168/museloop/internal/store"
 )
 
 // ListenAddr 是固定的监听地址：只绑本机回环，配置文件改不动它。
@@ -18,6 +20,7 @@ const ListenAddr = "127.0.0.1:7878"
 // Engine 持有引擎的运行时状态，供健康探针读取。
 type Engine struct {
 	version string
+	st      *store.Store // 工单查询用；nil 时相关接口返回 503
 
 	mu       sync.Mutex
 	status   string
@@ -31,6 +34,11 @@ func NewEngine(version string) *Engine {
 		status:   "running",
 		lastTick: time.Now(),
 	}
+}
+
+// SetStore 注入状态库，供工单列表与详情查询使用。
+func (e *Engine) SetStore(st *store.Store) {
+	e.st = st
 }
 
 // Tick 记录一次心跳（主循环每跳调用一次）。
@@ -60,6 +68,8 @@ type healthResponse struct {
 func (e *Engine) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/health", e.handleHealth)
+	mux.HandleFunc("/api/v1/issues", e.handleIssueList)
+	mux.HandleFunc("/api/v1/issues/", e.handleIssueDetail)
 	// 兜底：未命中的路径统一走 404 错误体，而不是 Go 默认的纯文本。
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, NewAPIError(CatNotFound, "not_found",
