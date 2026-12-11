@@ -848,7 +848,7 @@ class TestKimiCliProviderBuildCommand:
         """A profile does not get to declare the identity the gates authorize on.
 
         Inverted for #1062: this asserted that a declared value was kept, which
-        let a profile choose its own authorization posture on both MUSELOOP MCP
+        let a profile choose its own authorization posture on both museloop MCP
         surfaces. See ``test/providers/test_terminal_identity_forwarding.py``.
         """
         mock_profile = MagicMock()
@@ -1737,7 +1737,7 @@ class TestKimiTransportTranslation:
 
         ``_map_entry`` always sets ``type`` for a plugin server, so a type-less entry
         can only have come from a hand-written profile, where adding a ``transport``
-        MUSELOOP never asked for would be a behaviour change beyond this finding.
+        museloop never asked for would be a behaviour change beyond this finding.
         """
         doc = self._build(tmp_path, {"s": {"command": "srv"}})
         assert "transport" not in doc["s"]

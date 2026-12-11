@@ -62,7 +62,7 @@ class TestProjectionReplacesWhateverIsAtTheTarget:
         Amended by review 3 on #584. The leftover is now produced by a real
         copy-mode rebuild rather than hand-built with different content, because
         that is what the migration path actually leaves behind — and after this
-        review, what MUSELOOP may replace is exactly what it can prove it wrote. A
+        review, what museloop may replace is exactly what it can prove it wrote. A
         hand-made directory with different bytes is somebody else's data and is
         covered by ``test_an_edited_copy_at_a_projected_name_is_refused`` below.
         """
@@ -77,7 +77,7 @@ class TestProjectionReplacesWhateverIsAtTheTarget:
         assert (skills_dir / "alpha").is_symlink()
 
     def test_an_edited_copy_at_a_projected_name_is_refused(self, store, skills_dir, tmp_path):
-        """Reported by review 3 on #584: a name claim cannot prove the bytes are MUSELOOP's.
+        """Reported by review 3 on #584: a name claim cannot prove the bytes are museloop's.
 
         A copied projection the user edited in place is theirs now. Replacing it
         would silently destroy that edit, which is the same data loss the sweep
@@ -94,7 +94,7 @@ class TestProjectionReplacesWhateverIsAtTheTarget:
         assert (skills_dir / "alpha" / "SKILL.md").read_text(encoding="utf-8") == "my own edit"
 
     def test_symlink_mode_replaces_its_own_stale_symlink(self, store, skills_dir, tmp_path):
-        """A symlink into the plugin store is structurally MUSELOOP's, so it is retargeted.
+        """A symlink into the plugin store is structurally museloop's, so it is retargeted.
 
         This is the winner-transition path: the name moves between plugins and the
         old link must be repointed, not preserved.
@@ -132,7 +132,7 @@ class TestProjectionReplacesWhateverIsAtTheTarget:
         assert (skills_dir / "alpha").resolve() == elsewhere.resolve()
 
     def test_copy_mode_replaces_a_leftover_store_symlink(self, store, skills_dir, tmp_path):
-        """The reverse migration: symlink -> copy replaces MUSELOOP's own link."""
+        """The reverse migration: symlink -> copy replaces museloop's own link."""
         self._publish(store, tmp_path)
         (skills_dir / "alpha").symlink_to(
             store.plugin_root("demo") / "skills" / "alpha", target_is_directory=True

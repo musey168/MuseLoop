@@ -1,4 +1,4 @@
-"""MUSELOOP's own Agent Plugins packages — conformance, allowlists, and the drift guard.
+"""museloop's own Agent Plugins packages — conformance, allowlists, and the drift guard.
 
 **Validates: Requirements 1.1–1.6, 2.1–2.8, 3.1–3.5, 23.2**
 
@@ -70,7 +70,7 @@ class TestEveryPackageIsConformant:
 
     @pytest.mark.parametrize("package_dir", ALL_PACKAGE_DIRS)
     def test_package_skills_are_within_the_agent_skills_limits(self, package_dir):
-        """A MUSELOOP package another Agent Skills client would reject is a regression (#1154)."""
+        """A museloop package another Agent Skills client would reject is a regression (#1154)."""
         report = validate_plugin(package_dir)
         limits = [f for f in report.findings if f.code in AGENT_SKILLS_LIMIT_CODES]
         assert limits == [], [f"{f.code}: {f.message}" for f in limits]
@@ -225,7 +225,7 @@ class TestContributorPackage:
         """Requirement 2.5 — in *either* increment.
 
         Authoring skills read and write repo files through the host agent's own
-        tools and need no MUSELOOP runtime, so the uv/museloop-server prerequisites do not
+        tools and need no museloop runtime, so the uv/museloop-server prerequisites do not
         apply to this package at all.
         """
         assert not (CONTRIBUTOR_DIR / "mcp.json").exists()
@@ -335,7 +335,7 @@ class TestAgUiBuilderPackage:
         assert report.findings == ()
 
     def test_it_never_ships_an_mcp_json(self):
-        """The skill teaches emit-side vocabulary; it needs no MUSELOOP MCP server."""
+        """The skill teaches emit-side vocabulary; it needs no museloop MCP server."""
         assert builder.AG_UI_BUILDER.ships_mcp is False
         assert not (AG_UI_BUILDER_DIR / "mcp.json").exists()
         assert not (AG_UI_BUILDER_DIR / ".mcp.json").exists()
@@ -507,7 +507,7 @@ class TestPackagesInstallThroughTheRealPipeline:
         assert collisions == []
 
     def test_subdir_addressing_works_against_this_repository(self, store, skills_dir):
-        """Requirement 8.3, dogfooded: MUSELOOP's packages live in a subdirectory."""
+        """Requirement 8.3, dogfooded: museloop's packages live in a subdirectory."""
         outcome = install(
             PluginSource(kind="path", location=str(REPO_ROOT), subdir="agent-plugin/museloop"),
             store=store,

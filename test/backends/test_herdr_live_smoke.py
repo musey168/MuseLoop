@@ -9,7 +9,7 @@ a real worker is busy is delivered via the EVENT path — ``herdr-event`` or
 ``herdr-settle`` — and NOT by the slow reconciliation sweep.
 
 Why it is opt-in rather than part of the suite: herdr only emits
-``pane.agent_status_changed`` for an agent it natively detects, and MUSELOOP *reads*
+``pane.agent_status_changed`` for an agent it natively detects, and museloop *reads*
 that status (``herdr pane get``) rather than reporting it — confirmed in
 ``herdr_backend.get_native_status``. So there is no credential-free or mock way
 to drive the event; it needs a real, herdr-recognised agent CLI (claude/codex)

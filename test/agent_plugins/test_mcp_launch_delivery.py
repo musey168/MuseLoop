@@ -115,7 +115,7 @@ def _omp_artifact(provider, command: str) -> str:
 
 
 def _grok_artifact(provider, command: str) -> str:
-    """Grok writes a TOML config into its MUSELOOP-managed private home."""
+    """Grok writes a TOML config into its museloop-managed private home."""
     assert provider.grok_home is not None, "grok built no managed home"
     return (provider.grok_home / "config.toml").read_text(encoding="utf-8")
 
@@ -441,7 +441,7 @@ class TestTheLaunchCommandCarriesThePluginServer:
         raw = provider._build_runtime_mcp_config()
         servers = json.loads(raw)["mcpServers"]
 
-        assert "museloop-mcp-server" in servers, "MUSELOOP's own in-session server must remain"
+        assert "museloop-mcp-server" in servers, "museloop's own in-session server must remain"
         assert PLUGIN_SERVER in servers, (
             "Copilot's runtime MCP config omitted the plugin server, so plugin "
             "MCP delivery never reaches Copilot"
@@ -477,7 +477,7 @@ class TestGrokCarriesAnHttpPluginServer:
     """The transport-vocabulary mismatch, at the real artifact.
 
     Listing ``grok_cli`` as carrying all transports is only safe because
-    ``GROK_URL_TRANSPORTS`` translates MUSELOOP's ``streamable-http`` into Grok's
+    ``GROK_URL_TRANSPORTS`` translates museloop's ``streamable-http`` into Grok's
     ``http``. Without it, a schema-valid plugin server raises ``ProviderError``
     out of ``_render_mcp_config`` — during terminal creation, so the agent does
     not launch at all. The stdio fixture used by the matrix above cannot see this,
@@ -727,7 +727,7 @@ class TestCopilotCarriesAnHttpPluginServer:
     def test_museloop_own_server_is_not_given_a_transport_it_never_had(
         self, installed_plugin, monkeypatch
     ):
-        """MUSELOOP's in-session entry carries no ``type`` and must keep carrying none.
+        """museloop's in-session entry carries no ``type`` and must keep carrying none.
 
         It works today precisely because Copilot infers a command-based server
         from ``command``. A translation pass that invented a ``type`` for a

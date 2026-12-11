@@ -212,7 +212,7 @@ class TestKiroCliProviderInitialization:
 
     def test_get_profile_model_explicit_override_applies_without_loading_profile(self):
         """An explicit override short-circuits before even attempting to
-        load the MUSELOOP agent profile from disk."""
+        load the museloop agent profile from disk."""
         provider = KiroCliProvider(
             "test1234", "test-session", "window-0", "developer", model="fable-5"
         )
@@ -2381,7 +2381,7 @@ class TestKiroCliCheck6NoCredits:
 class TestKiroCli211Regressions:
     """Regression tests for kiro-cli 2.11+ TUI compatibility.
 
-    kiro-cli 2.11 changed three things that broke MUSELOOP's handoff flow:
+    kiro-cli 2.11 changed three things that broke museloop's handoff flow:
     1. Bracketed paste needs 2 Enters (not 1) to submit
     2. Processing indicator renamed from "Kiro is working" to "Thinking..."
     3. "ask a question or describe a task" placeholder stays visible in the

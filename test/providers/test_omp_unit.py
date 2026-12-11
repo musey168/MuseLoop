@@ -658,7 +658,7 @@ def test_command_omits_empty_context_and_preserves_native_configuration(tmp_path
 
 
 def test_command_overlay_only_disables_large_paste_menu(tmp_path, monkeypatch):
-    """OMP 18.3.1+ opens a menu for pastes of 100+ lines; MUSELOOP's submitting Enter
+    """OMP 18.3.1+ opens a menu for pastes of 100+ lines; museloop's submitting Enter
     would pick its first entry and leave the task staged in the composer."""
     monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
 
@@ -736,7 +736,7 @@ def test_command_uses_profile_model_when_no_explicit_model(tmp_path, monkeypatch
 def test_extension_root_merges_mcp_and_overrides_a_declared_terminal_id(tmp_path, monkeypatch):
     """The declared ``MUSELOOP_TERMINAL_ID`` on ``custom`` is replaced, not honoured.
 
-    Inverted for #1062: the MUSELOOP MCP gates authorize on this value, so a profile
+    Inverted for #1062: the museloop MCP gates authorize on this value, so a profile
     declaring it chose its own authorization posture. See
     ``test/providers/test_terminal_identity_forwarding.py``.
     """

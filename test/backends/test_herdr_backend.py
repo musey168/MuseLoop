@@ -430,7 +430,7 @@ class TestHerdrBackendCommands:
         cmd = mock_run.call_args_list[0][0][0]
         assert "AWS_REGION=us-west-2" in cmd
         assert "MNEMOSYNE_DIR=/root/mn" in cmd
-        # MUSELOOP identity vars still present
+        # museloop identity vars still present
         assert "MUSELOOP_TERMINAL_ID=tid1" in cmd
 
     @patch("subprocess.run")
@@ -540,7 +540,7 @@ class TestHerdrBackendCommands:
         tab_create_call = next(c[0][0] for c in mock_run.call_args_list if "create" in c[0][0])
         assert "--env" in tab_create_call
         assert "AWS_REGION=eu-central-1" in tab_create_call
-        # MUSELOOP identity vars ride along on the same tab create argv.
+        # museloop identity vars ride along on the same tab create argv.
         assert "MUSELOOP_TERMINAL_ID=tid2" in tab_create_call
 
     @patch("subprocess.run")
@@ -790,7 +790,7 @@ class TestHerdrBackendCommands:
 
     def test_max_history_lines_is_herdrs_documented_read_clamp(self, backend):
         """The cap get_output clips its ladder to must be the number herdr
-        enforces, not MUSELOOP's tmux floor: ``lines.min(1000)`` in herdr v0.9.5
+        enforces, not museloop's tmux floor: ``lines.min(1000)`` in herdr v0.9.5
         ``src/app/api_helpers.rs:117`` (default 80 at ``:118``)."""
         assert backend.max_history_lines == 1000
 
@@ -1479,7 +1479,7 @@ class TestGetNativeStatus:
 
     @patch("subprocess.run")
     def test_unrecognized_status_returns_none(self, mock_run, backend):
-        """Any agent_status herdr may add later that MUSELOOP does not map -> None,
+        """Any agent_status herdr may add later that museloop does not map -> None,
         same as 'unknown' (never leaks through as a bogus status)."""
         self._setup_fresh_resolution(backend)
         mock_run.side_effect = self._make_resolution_side_effects(
@@ -1681,10 +1681,10 @@ class TestBuildEnvArgs:
             terminal_id="tid", session_name="s", extra_env={"MUSELOOP_HOME_DIR": "/srv/override"}
         )
         values = [pairs[i + 1] for i in range(0, len(pairs), 2)]
-        # A pane must reach the MUSELOOP that created it, whoever started the herdr server.
+        # A pane must reach the museloop that created it, whoever started the herdr server.
         assert "MUSELOOP_API_PORT=9899" in values
         assert not any(v.startswith("MUSELOOP_API_HOST=") for v in values)
-        # An operator-forwarded value still overrides, and the MUSELOOP-owned vars still come last.
+        # An operator-forwarded value still overrides, and the museloop-owned vars still come last.
         assert "MUSELOOP_HOME_DIR=/srv/override" in values and "MUSELOOP_HOME_DIR=/srv/museloop-b" not in values
         assert values[-3:] == ["MUSELOOP_TERMINAL_ID=tid", "MUSELOOP_SESSION_NAME=s", "HISTFILE=/dev/null"]
 
@@ -1694,7 +1694,7 @@ class TestBuildEnvArgs:
         """P3-1: before this PR, an unresolvable MUSELOOP_HOME_DIR made the server
         fall back to defaults -- wrong, but the pane still launched. Baking
         museloop_server_env() values into ``--env`` must not turn that into a hard
-        failure for every pane on this MUSELOOP: an unsafe value is dropped (with a
+        failure for every pane on this museloop: an unsafe value is dropped (with a
         warning), not forwarded raw into the sanitizer's ValueError."""
         from pathlib import Path
 

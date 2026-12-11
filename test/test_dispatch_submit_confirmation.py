@@ -73,7 +73,7 @@ ALLOWED_UNCONFIRMED: Dict[Tuple[str, str], str] = {
     ),
     ("api/main.py", "send_terminal_input"): (
         "KNOWN GAP, tracked separately: POST /terminals/{id}/input returns success "
-        "when the paste was sent, with no proof the Enter landed. Nothing in MUSELOOP "
+        "when the paste was sent, with no proof the Enter landed. Nothing in museloop "
         "retries it; a caller that does not watch the pane loses the message (#78 "
         "shape). Confirming inline would block the API worker, so the fix is the "
         "inbox path's shape: answer after the paste, confirm in the background."

@@ -1,6 +1,6 @@
 """FR-9's Pass criterion, as one scenario (issue #583 Bolt 2, unit ``frozen-context-proof``).
 
-FR-9 says: *altering MUSELOOP memory after a failure does not change what a resumed run sees; the resolved
+FR-9 says: *altering museloop memory after a failure does not change what a resumed run sees; the resolved
 memory content, source and hash used by the run are recorded.* That is a claim about a SEQUENCE — a run
 resolves memory, fails, the memory is edited, the run resumes — and every other test in this Bolt
 verifies one link of it. Each of them can pass while the sequence is broken: a resume that reads the
@@ -159,7 +159,7 @@ def test_editing_memory_after_a_failure_does_not_change_what_the_resumed_run_see
     # Nothing to do, and that is the point of persist-before-use: the record was durable BEFORE the
     # block was ever handed over, so a failure at any moment after phase 1 leaves the record intact.
 
-    # ---- PHASE 3: MUSELOOP memory is edited ---------------------------------------------------------
+    # ---- PHASE 3: museloop memory is edited ---------------------------------------------------------
     def _resolve_after_edit(terminal_id, task_description):
         resolutions.append(terminal_id)
         return BLOCK_AFTER_EDIT

@@ -237,7 +237,7 @@ class TestCreateTerminal:
         mock_status_monitor,
         mock_schedule,
     ):
-        """Inherited callback env makes deferred failure MUSELOOP-owned even without explicit env_vars."""
+        """Inherited callback env makes deferred failure museloop-owned even without explicit env_vars."""
 
         from museloop.services import terminal_service
 
@@ -887,7 +887,7 @@ class TestCreateTerminal:
             "## Available Skills\n\n"
             "The following skills are available exclusively in this museloop orchestration context. "
             "To load a skill's full content, use the `load_skill` MCP tool provided by the "
-            "MUSELOOP MCP server. These skills are not accessible through provider-native skill "
+            "museloop MCP server. These skills are not accessible through provider-native skill "
             "commands or directories.\n\n"
             "- **museloop-worker-protocols**: Worker communication\n"
             "- **python-testing**: Pytest conventions"
@@ -940,7 +940,7 @@ class TestCreateTerminal:
                 "## Available Skills\n\n"
                 "The following skills are available exclusively in this museloop orchestration "
                 "context. To load a skill's full content, use the `load_skill` MCP tool "
-                "provided by the MUSELOOP MCP server. These skills are not accessible through "
+                "provided by the museloop MCP server. These skills are not accessible through "
                 "provider-native skill commands or directories.\n\n"
                 "- **museloop-worker-protocols**: Worker communication\n"
                 "- **python-testing**: Pytest conventions"
@@ -1096,7 +1096,7 @@ class TestCreateTerminal:
             "## Available Skills\n\n"
             "The following skills are available exclusively in this museloop orchestration context. "
             "To load a skill's full content, use the `load_skill` MCP tool provided by the "
-            "MUSELOOP MCP server. These skills are not accessible through provider-native skill "
+            "museloop MCP server. These skills are not accessible through provider-native skill "
             "commands or directories.\n\n"
             "- **python-testing**: Pytest conventions"
         )
@@ -1252,7 +1252,7 @@ class TestCreateTerminal:
         mock_status_monitor,
         mock_delete_terminals_by_session,
     ):
-        """A runtime-prompt provider with no profile in the MUSELOOP store builds the
+        """A runtime-prompt provider with no profile in the museloop store builds the
         catalog unfiltered (None). The `profile is None` guard must hold — no
         AttributeError on `profile.skills`."""
         mock_gen_id.return_value = "test1234"
@@ -1353,7 +1353,7 @@ class TestCreateTerminal:
         mock_status_monitor,
         mock_delete_terminals_by_session,
     ):
-        """Terminal creation succeeds when agent profile is not in MUSELOOP store (e.g. JSON-only profiles)."""
+        """Terminal creation succeeds when agent profile is not in museloop store (e.g. JSON-only profiles)."""
         mock_gen_id.return_value = "test1234"
         mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "my-agent-abcd"
@@ -2876,7 +2876,7 @@ class TestCreateTerminalWorktree:
         """The worktree WAS created before provider.initialize() failed later --
         the failure-cleanup path must roll it back too, or a provider-init
         timeout on a worktree-backed terminal leaves an orphan worktree/branch
-        with no MUSELOOP-side record pointing at it."""
+        with no museloop-side record pointing at it."""
         mock_gen_id.return_value = "test1234"
         mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
@@ -4154,7 +4154,7 @@ class TestDeleteTerminal:
 class TestDeleteTerminalWorktree:
     """issue #100 Phase 1: delete_terminal recognizes and removes a
     worktree-backed terminal's worktree from its own live pane cwd -- there
-    is no separate MUSELOOP-side record of which terminals are worktree-backed."""
+    is no separate museloop-side record of which terminals are worktree-backed."""
 
     @patch("museloop.services.terminal_service.worktree_service")
     @patch("museloop.services.terminal_service.status_monitor")
@@ -4532,7 +4532,7 @@ class TestDeferredInitFailureNotification:
         Kimi's strict execution-evidence path may reach ERROR without ever
         showing a processing spinner (for example an invalid model alias on the
         first turn). The retry loop must stop, the assign caller must be told,
-        and a stock MUSELOOP assign caller must be notified before the ordinary
+        and a stock museloop assign caller must be notified before the ordinary
         failed-worker teardown contract runs.
         """
 
@@ -4575,7 +4575,7 @@ class TestDeferredInitFailureNotification:
     async def test_deferred_kimi_provider_error_without_caller_stays_inspectable(
         self, mock_monitor, mock_meta, mock_send, mock_confirm, mock_surface, monkeypatch
     ):
-        """Bridge/operator sessions have no MUSELOOP caller to receive a failure inbox.
+        """Bridge/operator sessions have no museloop caller to receive a failure inbox.
 
         Keep the ERROR terminal alive so their external observer sees the
         provider failure instead of only a post-teardown 404. This exception is

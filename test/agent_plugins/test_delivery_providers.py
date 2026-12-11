@@ -190,7 +190,7 @@ class TestCopilotBakedCatalog:
 class TestKiroFilesystemGlob:
     """Kiro CLI — Requirement 13.2, Task 7.3.
 
-    Kiro is the one provider MUSELOOP hands a *pattern* rather than a resolved list, so
+    Kiro is the one provider museloop hands a *pattern* rather than a resolved list, so
     it is the one provider where delivery depends on someone else's glob
     implementation. That makes ``**`` a liability: its treatment of directory
     symlinks is genuinely implementation-dependent, and projected plugin skills
@@ -201,7 +201,7 @@ class TestKiroFilesystemGlob:
     def test_the_skill_resource_glob_traverses_the_projected_link(self, delivered):
         """The recursive glob reaches the projected skill under stdlib semantics.
 
-        No MUSELOOP code walks this glob — Kiro does, natively. So the assertion has
+        No museloop code walks this glob — Kiro does, natively. So the assertion has
         to be that the glob *as written* expands through the projected symlink.
         """
         pattern = f"{delivered}/**/SKILL.md"
@@ -287,7 +287,7 @@ class TestOpenCodeSymlink:
     ):
         """OpenCode reads ``OPENCODE_CONFIG_DIR/skills`` → ``SKILLS_DIR``.
 
-        Two links in a chain: OpenCode's own into the skill store, then MUSELOOP's
+        Two links in a chain: OpenCode's own into the skill store, then museloop's
         projection into the plugin root. Both must traverse.
         """
         config_dir = tmp_path / "opencode"

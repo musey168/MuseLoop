@@ -2,7 +2,7 @@
 
 No live capture of a scrolling ``/tools`` panel exists. A live 3.0.0 helper run
 kept only herdr's history at teardown, whose top rows were the top of the open
-panel's frame (its title among them) and MUSELOOP's refusal of the ``↓ more`` row.
+panel's frame (its title among them) and museloop's refusal of the ``↓ more`` row.
 So this draws the panel from the TUI's own layout code, which is the same in
 2.37.0 and 3.0.0, with the rows, columns and spacing of the 2.35.1 captures in
 ``fixtures/``:
@@ -20,7 +20,7 @@ So this draws the panel from the TUI's own layout code, which is the same in
   rows taller than the pane even before the chrome, and its top rows, the
   title among them, go above the pane's top row (``KiroPane``);
 * Kiro's default renderer keeps the scrollback (``chat.preserveScrollback``
-  is on unless set, and MUSELOOP's helper home leaves it alone). It repaints only
+  is on unless set, and museloop's helper home leaves it alone). It repaints only
   the pane's own rows, so rows above the pane keep the text they had when
   they left it (``KiroPane``'s ``viewport_tail`` mode).
 

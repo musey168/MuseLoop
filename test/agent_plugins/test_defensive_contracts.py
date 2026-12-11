@@ -1,6 +1,6 @@
 """Defensive contracts on the plugin path — each asserts a stated guarantee.
 
-These are the branches that exist because plugin content is untrusted and MUSELOOP's
+These are the branches that exist because plugin content is untrusted and museloop's
 own state can be edited by hand: an uncanonicalizable path, a manifest entry of
 the wrong JSON type, a corrupt timestamp in an install record. Every one of them
 has a documented "degrade, do not raise" contract, and a contract nothing

@@ -174,7 +174,7 @@ def test_step_frames_carry_the_terminal_in_metadata(agui_type):
         agui_type, {"step_id": "t1", "step_name": "worker"}, "th", "r", EventEncoder()
     )
     (event,) = _data([encoded])
-    # One nested ``museloop`` object, the shape the ambient stream uses for MUSELOOP fields.
+    # One nested ``museloop`` object, the shape the ambient stream uses for museloop fields.
     assert event["metadata"] == {"museloop": {"terminalId": "t1"}}
     assert "stepId" not in event
 
@@ -200,7 +200,7 @@ def _interrupts(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 @pytest.mark.asyncio
 async def test_interrupt_carries_expires_at_when_museloop_knows_it():
-    """``Interrupt.expiresAt`` (ISO 8601 by convention) mirrors MUSELOOP's ``expires_at``."""
+    """``Interrupt.expiresAt`` (ISO 8601 by convention) mirrors museloop's ``expires_at``."""
     construct = _construct()
     pending = _raise(construct)
     pending.expires_at = "2026-11-04T18:00:00+00:00"

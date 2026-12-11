@@ -24,7 +24,7 @@ def _startup_home() -> Path:
     tmp = Path(tempfile.gettempdir()).resolve()
     # Never touch a home outside the temp dir, whatever the session decided.
     if not home.is_relative_to(tmp):
-        pytest.skip(f"startup MUSELOOP home is not under the temp dir: {home}")
+        pytest.skip(f"startup museloop home is not under the temp dir: {home}")
     return home
 
 

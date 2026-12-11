@@ -326,7 +326,7 @@ def test_recall_returns_previously_invisible_topic(tmp_path: Path, engine: Any) 
     path = _topic(tmp_path, "visible-now", "The rarevisibilitytoken is searchable.")
     index = tmp_path / "global" / "wiki" / "index.md"
     index.write_text(
-        "# MUSELOOP Memory Index\n"
+        "# museloop Memory Index\n"
         "<!-- Updated: 2026-11-14T05:54:00Z -->\n\n"
         "## global\n"
         "- [visible-now](global/visible-now.md) — type:reference "

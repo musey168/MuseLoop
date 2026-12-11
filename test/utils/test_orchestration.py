@@ -234,7 +234,7 @@ class TestCancelImpl:
     @patch("museloop.utils.orchestration.requests.get")
     def test_interrupt_is_bound_to_the_callers_tree(self, mock_get, mock_post):
         """Review on PR #912 (P3): the interrupt path is bound like --delete.
-        A shell inside a MUSELOOP pane may not C-c a terminal it did not create."""
+        A shell inside a museloop pane may not C-c a terminal it did not create."""
         target = MagicMock()
         target.status_code = 200
         target.raise_for_status.return_value = None

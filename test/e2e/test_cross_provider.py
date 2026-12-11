@@ -1,7 +1,7 @@
 """E2E tests for cross-provider orchestration (PR #101).
 
 Verifies that agent profiles with a ``provider`` key in their frontmatter
-cause MUSELOOP to launch the worker on the declared provider, even when the
+cause museloop to launch the worker on the declared provider, even when the
 session was started on a different provider.
 
 Flow:
@@ -13,7 +13,7 @@ Flow:
 5. Send a data-analysis task and confirm COMPLETED + valid output.
 
 Requires:
-- Running MUSELOOP server
+- Running museloop server
 - Agent profiles installed:
     museloop install examples/cross-provider/data_analyst_claude_code.md
     museloop install examples/cross-provider/data_analyst_kiro_cli.md

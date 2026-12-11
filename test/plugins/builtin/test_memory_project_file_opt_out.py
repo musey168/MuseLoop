@@ -211,7 +211,7 @@ async def test_default_removes_unstamped_v254_kiro_file(
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
         "<museloop-memory>\n"
-        "## Context from MUSELOOP Memory\n"
+        "## Context from museloop Memory\n"
         "- [project] released content\n"
         "</museloop-memory>\n",
         encoding="utf-8",
@@ -234,7 +234,7 @@ async def test_default_removes_unstamped_v254_claude_and_codex_block(
         "before\n"
         f"{case.module.BEGIN_MARKER}\n"
         "<museloop-memory>\n"
-        "## Context from MUSELOOP Memory\n"
+        "## Context from museloop Memory\n"
         "- [project] released content\n"
         "</museloop-memory>\n"
         f"{case.module.END_MARKER}\n"

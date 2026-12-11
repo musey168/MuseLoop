@@ -204,11 +204,11 @@ class TestSweepRefusesUnmanagedPaths:
 
         The old rule was "a regular file is never something the engine placed, so
         removing it by name is safe and keeps the store tidy". Both halves of that
-        are true and the conclusion does not follow: MUSELOOP never places a file at a
+        are true and the conclusion does not follow: museloop never places a file at a
         projected name, which means a file there is *by construction* somebody
         else's — a note, a downloaded archive, a stub the user left. Tidiness is
-        not a licence to delete data MUSELOOP can prove it did not write. The name claim
-        is the only thing linking MUSELOOP to it, and a name claim is exactly what this
+        not a licence to delete data museloop can prove it did not write. The name claim
+        is the only thing linking museloop to it, and a name claim is exactly what this
         review established cannot authorise a delete.
         """
         stray = world["skills_dir"] / "shared-skill"
@@ -230,7 +230,7 @@ class TestSweepRefusesUnmanagedPaths:
         assert "a regular file" in skipped[0].message
 
     def test_a_copy_mode_projection_is_still_swept(self, world, monkeypatch):
-        """The legitimate case the guard wraps: a copy MUSELOOP wrote carries its marker."""
+        """The legitimate case the guard wraps: a copy museloop wrote carries its marker."""
         monkeypatch.setattr(
             "museloop.services.settings_service.get_skill_projection_mode",
             lambda: "copy",
@@ -261,7 +261,7 @@ class TestMaterializeRefusesUnclaimedTargets:
 
     The rule is deliberately non-circular, and review 3 on #584 replaced *which*
     non-circular rule it is: "a name the previous projection owned" became "a path
-    MUSELOOP can structurally prove it wrote" (a store symlink, or a copy whose marker
+    museloop can structurally prove it wrote" (a store symlink, or a copy whose marker
     digest still verifies). A name we own but whose bytes changed is no longer
     replaceable; a plugin upgrade and a copy-to-symlink migration still are.
     """

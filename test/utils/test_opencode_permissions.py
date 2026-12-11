@@ -1,4 +1,4 @@
-"""Unit tests for the MUSELOOP → OpenCode permission translator."""
+"""Unit tests for the museloop → OpenCode permission translator."""
 
 import pytest
 
@@ -96,7 +96,7 @@ class TestShippedRoleDefaults:
 
 
 class TestExplicitCategories:
-    """Named MUSELOOP categories (execute_bash, fs_read, etc.)."""
+    """Named museloop categories (execute_bash, fs_read, etc.)."""
 
     def test_execute_bash_and_fs_read(self):
         result = museloop_tools_to_opencode_permission(["execute_bash", "fs_read"])
@@ -152,7 +152,7 @@ class TestHardcodedPolicies:
 
 
 class TestEmptyAllowedTools:
-    """Empty list → all MUSELOOP-vocabulary tools denied, non-vocabulary follow defaults."""
+    """Empty list → all museloop-vocabulary tools denied, non-vocabulary follow defaults."""
 
     def test_empty_list_denies_all_vocabulary(self):
         result = museloop_tools_to_opencode_permission([])

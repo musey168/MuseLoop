@@ -149,7 +149,7 @@ class TestExplicitAllowedToolsIsTheWholeList:
         assert via_profile == via_cli
 
     def test_the_role_branch_still_appends(self):
-        """Unchanged: a role default is MUSELOOP's list, not the operator's."""
+        """Unchanged: a role default is museloop's list, not the operator's."""
         result = resolve_allowed_tools(None, "supervisor", ["my-server"])
         assert "@my-server" in result
 
@@ -239,7 +239,7 @@ class TestGetDisallowedTools:
     def test_mcp_refs_ignored(self):
         """@-prefixed MCP refs don't map to native tools."""
         result = get_disallowed_tools("claude_code", ["@museloop-mcp-server", "@custom"])
-        # Should block all native tools since no MUSELOOP tool categories are allowed
+        # Should block all native tools since no museloop tool categories are allowed
         assert len(result) > 0
 
 
@@ -477,7 +477,7 @@ _OTHER_PROVIDER_MAPPINGS_BEFORE = {
     },
 }
 
-# Newly mapped Claude Code 2.1.318 built-ins and the MUSELOOP tools that keep them.
+# Newly mapped Claude Code 2.1.318 built-ins and the museloop tools that keep them.
 _NEWLY_MAPPED = {
     "TaskStop": {"execute_bash"},
     "GetTask": {"execute_bash"},
@@ -512,9 +512,9 @@ class TestClaudeCodeBuiltinAgentToolsCut:
 
     Found live: a Claude Code helper granted ``fs_read`` and
     ``@museloop-mcp-server`` sent its answer with Claude Code's built-in
-    ``SendMessage`` instead of MUSELOOP's ``send_message``, got "Not sent — no
+    ``SendMessage`` instead of museloop's ``send_message``, got "Not sent — no
     agent named '<supervisor id>' is reachable", and its answer never
-    arrived. No MUSELOOP grant maps to these tools, so the cut never named them.
+    arrived. No museloop grant maps to these tools, so the cut never named them.
     """
 
     @pytest.mark.parametrize("allowed", _RESTRICTED_GRANTS)
@@ -528,7 +528,7 @@ class TestClaudeCodeBuiltinAgentToolsCut:
 
     @pytest.mark.parametrize("allowed", _RESTRICTED_GRANTS)
     def test_museloop_mcp_tools_are_never_named(self, allowed):
-        """MUSELOOP's send_message stays reachable whatever the grant.
+        """museloop's send_message stays reachable whatever the grant.
 
         A Claude Code 2.1.318 deny matches by exact name, a legacy alias, a
         ``*`` glob or an ``mcp__<server>`` prefix, and treats a name with ``_``
@@ -576,7 +576,7 @@ class TestClaudeCodeBuiltinAgentToolsCut:
 
     @pytest.mark.parametrize("allowed", _RESTRICTED_GRANTS)
     def test_tool_search_is_never_cut(self, allowed):
-        """MCP tools, MUSELOOP's included, load through ToolSearch when deferred."""
+        """MCP tools, museloop's included, load through ToolSearch when deferred."""
         assert "ToolSearch" not in get_disallowed_tools("claude_code", allowed)
 
     def test_the_subagent_tool_still_follows_execute_bash(self):
@@ -733,11 +733,11 @@ class TestGrantedMcpServers:
 
 
 class TestKiroAgentTools:
-    """``kiro_agent_tools`` writes the resolved MUSELOOP policy into Kiro's ``tools``.
+    """``kiro_agent_tools`` writes the resolved museloop policy into Kiro's ``tools``.
 
     On Kiro ``tools`` is availability: a tool not listed does not exist for the
-    agent. ``allowedTools`` (which MUSELOOP also writes) only names what runs without
-    a prompt, and MUSELOOP launches ``--trust-all-tools``, so ``tools`` is the only
+    agent. ``allowedTools`` (which museloop also writes) only names what runs without
+    a prompt, and museloop launches ``--trust-all-tools``, so ``tools`` is the only
     field that restricts anything. Measured on kiro-cli 2.25.0 (2026-09-29):
     the inventory under ``tools: ["*"]`` is the 14 names in
     ``KIRO_NATIVE_INVENTORY_2_25`` below, the older ``fs_read``/``execute_bash``
@@ -746,7 +746,7 @@ class TestKiroAgentTools:
     """
 
     # What `tools: ["*"]` exposes on kiro-cli 2.25.0. If Kiro adds a tool, this
-    # test fails until someone decides which MUSELOOP capability gates it; until
+    # test fails until someone decides which museloop capability gates it; until
     # then the new tool is simply unavailable to restricted profiles, which is
     # the safe direction.
     KIRO_NATIVE_INVENTORY_2_25 = {

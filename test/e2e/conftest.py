@@ -5,7 +5,7 @@ E2E tests require:
   claude, kiro-cli, gemini, copilot, or grok)
 - tmux available on the system
 
-The MUSELOOP server is started automatically by the ``museloop_server`` fixture from
+The museloop server is started automatically by the ``museloop_server`` fixture from
 ``test.fixtures.museloop_server``. New tests should consume ``museloop_server`` /
 ``museloop_terminal`` directly. The ``API_BASE_URL`` patch loop below is a
 back-compat shim for the 12 older modules that import the constant at
@@ -79,7 +79,7 @@ def _kiro_logged_in() -> tuple[bool, str]:
     The managed server seeds kiro's login into its redirected HOME by symlink
     (``test.fixtures.museloop_server._seed_kiro_e2e_state``), so a kiro that is
     logged out here is logged out there too -- and there it would open the
-    SSO device-login flow and sit at "Opening browser..." until MUSELOOP's
+    SSO device-login flow and sit at "Opening browser..." until museloop's
     agent-prompt timeout. Skipping is the honest outcome for that machine.
     """
     if "result" not in _KIRO_LOGIN:
@@ -247,7 +247,7 @@ def require_grok(require_museloop_server: MuseloopServer):
             "or set XAI_API_KEY before running Grok e2e tests"
         )
 
-    # The managed e2e server deliberately redirects HOME to isolate MUSELOOP state.
+    # The managed e2e server deliberately redirects HOME to isolate museloop state.
     # Mirror production's narrow auth reuse by linking only auth.json into that
     # disposable HOME; never copy credential contents into test artifacts.
     if auth_source.is_file():
@@ -258,7 +258,7 @@ def require_grok(require_museloop_server: MuseloopServer):
             auth_link.symlink_to(auth_source)
 
     # Orchestration e2e tests use the repository's assign example profiles.
-    # Seed copies into the same disposable MUSELOOP home so the managed server can
+    # Seed copies into the same disposable museloop home so the managed server can
     # resolve them without reading or modifying the developer's real store.
     repo_root = Path(__file__).resolve().parents[2]
     isolated_store = require_museloop_server.home_dir / ".museloop" / "agent-store"
@@ -312,7 +312,7 @@ def create_terminal(
     retries: int = 1,
     retry_delay: float = 30.0,
 ):
-    """Create a MUSELOOP session + terminal via the API.
+    """Create a museloop session + terminal via the API.
 
     Returns (terminal_id, actual_session_name).
 

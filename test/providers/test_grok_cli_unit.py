@@ -1117,7 +1117,7 @@ def test_unparsed_previous_completion_cannot_complete_new_turn_via_raw_redraw():
 def test_full_redelivery_is_not_a_new_logical_turn():
     """A redelivered dropped paste must complete its own first turn.
 
-    First delivery of turn 1 is dropped, then MUSELOOP re-delivers the SAME dispatch
+    First delivery of turn 1 is dropped, then museloop re-delivers the SAME dispatch
     via ``send_input()``.  The second delivery is another *attempt*, not a new
     logical turn: counting it as one would leave ``_turns == 2`` with no
     predecessor completion identity, which the fail-closed guards then treat as
@@ -2219,7 +2219,7 @@ def test_cleanup_unlinks_managed_home_symlink_without_following_target(tmp_path)
 
 @pytest.mark.parametrize("symlinked_ancestor", ["museloop_home", "grok", "terminals"])
 def test_cleanup_refuses_symlinked_managed_ancestor(tmp_path, symlinked_ancestor):
-    """Never let a lexical MUSELOOP path escape through a symlinked ancestor."""
+    """Never let a lexical museloop path escape through a symlinked ancestor."""
 
     provider = make_provider(terminal_id=f"symlinked-{symlinked_ancestor}")
     configured_home = tmp_path / "configured-museloop-home"
@@ -2641,9 +2641,9 @@ def test_atomic_write_repairs_existing_permissive_mode(tmp_path):
 
 
 def test_streamable_http_is_written_as_grok_http():
-    """Reproduced by review 3 on #584: MUSELOOP and Grok name the same transport differently.
+    """Reproduced by review 3 on #584: museloop and Grok name the same transport differently.
 
-    The Agent Plugins ``mcp.json`` schema and MUSELOOP's mapper use the MCP spec's
+    The Agent Plugins ``mcp.json`` schema and museloop's mapper use the MCP spec's
     ``streamable-http``; Grok's TOML calls it ``http``. Before the alias, wiring
     Grok into plugin delivery meant a schema-valid plugin server raised
     ``ProviderError`` out of ``_render_mcp_config`` — during terminal creation,

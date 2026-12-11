@@ -1,4 +1,4 @@
-"""Deterministic MUSELOOP event records for the ambient AG-UI stream tests.
+"""Deterministic museloop event records for the ambient AG-UI stream tests.
 
 One record per primitive (and the generative-UI and legacy-envelope shapes), in
 the bus/EventLog record format ``agui_stream.to_agui_event`` consumes. Shared by

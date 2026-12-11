@@ -603,7 +603,7 @@ async def test_a_lapsed_lease_after_the_recheck_leaves_only_the_stored_provider(
 @pytest.mark.parametrize("sweep", [True, False])
 @pytest.mark.parametrize("case", [C(policy=DEFAULTS)], indirect=True)
 async def test_a_crash_before_the_bind_leaves_only_the_stored_provider(pr, monkeypatch, sweep):
-    # No cleanup runs, as if the MUSELOOP process died between the recheck and the bind.
+    # No cleanup runs, as if the museloop process died between the recheck and the bind.
     from museloop.services import terminal_service
 
     service = pr.env[0]

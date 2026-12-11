@@ -211,7 +211,7 @@ def test_telemetry_fallback_covered_in_process(monkeypatch) -> None:
         sys.modules.update(saved)
         # Put the real ``opentelemetry`` modules back too. Leaving them deleted lets
         # the next ``import opentelemetry.trace`` build a second module with its own
-        # set-once global provider, while the restored MUSELOOP modules above still hold
+        # set-once global provider, while the restored museloop modules above still hold
         # the first one. Which of the two a later test's exporter was attached to
         # then depended on test order, so telemetry span tests saw zero spans on
         # some xdist workers (#1408).
@@ -221,7 +221,7 @@ def test_telemetry_fallback_covered_in_process(monkeypatch) -> None:
 
 
 def test_non_opentelemetry_import_error_is_reraised(monkeypatch) -> None:
-    """A real bug (a non-``opentelemetry`` ImportError from MUSELOOP's own telemetry
+    """A real bug (a non-``opentelemetry`` ImportError from museloop's own telemetry
     submodules) must surface loudly, not be masked as a silent no-op.
 
     Blocks a telemetry SUBMODULE import with an ImportError whose ``name`` does

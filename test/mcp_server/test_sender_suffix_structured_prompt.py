@@ -15,7 +15,7 @@ Code, Codex and the other providers read a leading ``@path`` as a file mention
 in prose and need the callback instruction exactly as much as any other task,
 so the guard is keyed on the receiver's provider at every send site.
 
-These tests pin the MUSELOOP-side contract: ``_assign_impl`` (local and remote) and
+These tests pin the museloop-side contract: ``_assign_impl`` (local and remote) and
 ``_send_message_impl`` deliver an ``@``-prefixed message byte-for-byte to a
 kiro_cli receiver and WITH the suffix to every other provider; the provider is
 looked up only when the text leads with ``@``; and every suffix is composed

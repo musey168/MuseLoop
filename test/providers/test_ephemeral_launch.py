@@ -235,7 +235,7 @@ def test_recorded_profile_prompt_tools_and_cleanup(create_store, monkeypatch, pr
         assert set(get_disallowed_tools("claude_code", tools)) < set(blocked)
         for tool in _EPHEMERAL_HELPER_CUT:
             assert blocked.count(tool) == 1, tool
-        # Claude Code's own messaging tool is cut; MUSELOOP's send_message is not.
+        # Claude Code's own messaging tool is cut; museloop's send_message is not.
         assert "SendMessage" in blocked and "ListAgents" in blocked
         assert [tool for tool in blocked if tool.startswith(("mcp__", "@"))] == []
         prompt_file = env[2] / "tmp" / "eeeeeeee.prompt"

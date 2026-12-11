@@ -1,4 +1,4 @@
-"""Tests for MUSELOOP plugin base primitives."""
+"""Tests for museloop plugin base primitives."""
 
 import pytest
 

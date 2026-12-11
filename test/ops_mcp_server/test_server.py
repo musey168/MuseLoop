@@ -1,4 +1,4 @@
-"""Tests for the MUSELOOP operations MCP server."""
+"""Tests for the museloop operations MCP server."""
 
 import os
 from typing import TypedDict
@@ -807,7 +807,7 @@ class TestSessionLifecycleTools:
         must resolve, since sessions are actually stored as "museloop-<name>".
 
         It is read as ``museloop-<name>`` directly, never as the literal name first:
-        an unprefixed name can never BE a MUSELOOP session (both creation paths
+        an unprefixed name can never BE a museloop session (both creation paths
         enforce the prefix), so a native tmux session answering that GET would
         be the wrong session entirely.
         """
@@ -877,7 +877,7 @@ class TestSessionLifecycleTools:
     ) -> None:
         """A bare name is canonicalized, checked by GET, and deleted once.
 
-        The literal name is never probed, let alone deleted: it cannot be a MUSELOOP
+        The literal name is never probed, let alone deleted: it cannot be a museloop
         session, and a native tmux session under it would answer the GET. The
         delete cannot report a wrong target itself either -- the real endpoint
         answers 200 for an absent session (it is idempotent), so a bare-name
@@ -1159,7 +1159,7 @@ def test_plugin_mcp_surfaces_are_registered_on_ops_server() -> None:
 class TestLocalBearer:
     """Reported by review 5222539218 on #584 (item 7).
 
-    The packaged ``museloop-ops`` server reached the MUSELOOP API with no ``Authorization``
+    The packaged ``museloop-ops`` server reached the museloop API with no ``Authorization``
     header even when the documented local bearer was configured, so against an
     auth-enabled API every scope-gated operation returned 401. Both call sites are
     covered: ``_request_json`` and ``_lookup_session`` (the latter arrived in the

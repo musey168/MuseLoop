@@ -20,7 +20,7 @@ class TestInfoCommand:
 
         assert result.exit_code == 0
         assert "Database path:" in result.output
-        assert "Not currently in a MUSELOOP session." in result.output
+        assert "Not currently in a museloop session." in result.output
 
     def test_info_via_museloop_session_name_env_var(self):
         """Test that MUSELOOP_SESSION_NAME env var is used for herdr backend detection."""
@@ -58,7 +58,7 @@ class TestInfoCommand:
         mock_run.assert_not_called()
 
     def test_info_in_tmux_non_museloop_session(self):
-        """Test output when in tmux but not a MUSELOOP session."""
+        """Test output when in tmux but not a museloop session."""
         runner = CliRunner()
         mock_result = MagicMock()
         mock_result.stdout = "my-random-session\n"
@@ -68,10 +68,10 @@ class TestInfoCommand:
 
         assert result.exit_code == 0
         assert "Database path:" in result.output
-        assert "Not currently in a MUSELOOP session." in result.output
+        assert "Not currently in a museloop session." in result.output
 
     def test_info_in_museloop_session_server_responds(self):
-        """Test output when in a MUSELOOP session and server is reachable."""
+        """Test output when in a museloop session and server is reachable."""
         runner = CliRunner()
         mock_subprocess = MagicMock()
         mock_subprocess.stdout = "museloop-test-session\n"
@@ -90,7 +90,7 @@ class TestInfoCommand:
         assert "Active terminals: 2" in result.output
 
     def test_info_in_museloop_session_server_404(self):
-        """Test output when in a MUSELOOP session but server returns 404."""
+        """Test output when in a museloop session but server returns 404."""
         runner = CliRunner()
         mock_subprocess = MagicMock()
         mock_subprocess.stdout = "museloop-test-session\n"
@@ -103,10 +103,10 @@ class TestInfoCommand:
                 result = runner.invoke(info)
 
         assert result.exit_code == 0
-        assert "Session not found in MUSELOOP server" in result.output
+        assert "Session not found in museloop server" in result.output
 
     def test_info_in_museloop_session_server_unreachable(self):
-        """Test output when in a MUSELOOP session but server is down."""
+        """Test output when in a museloop session but server is down."""
         import requests as req
 
         runner = CliRunner()
@@ -121,7 +121,7 @@ class TestInfoCommand:
                 result = runner.invoke(info)
 
         assert result.exit_code == 0
-        assert "Could not connect to MUSELOOP server" in result.output
+        assert "Could not connect to museloop server" in result.output
 
     def test_info_maps_a_browser_view_session_to_its_owner(self):
         """Inside an agent pane, '#S' can name the museloopweb-* view a browser attached."""
@@ -166,4 +166,4 @@ class TestInfoCommand:
                 result = runner.invoke(info)
 
         assert result.exit_code == 0
-        assert "Not currently in a MUSELOOP session." in result.output
+        assert "Not currently in a museloop session." in result.output

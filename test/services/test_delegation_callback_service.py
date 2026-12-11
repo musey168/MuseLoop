@@ -669,7 +669,7 @@ class TestMessagesFailed:
 class TestSystemNoticeMark:
     """The loop guard reads the mark in the row, never the text of the message.
 
-    Each notice MUSELOOP queues is marked as one. A peer message that only starts
+    Each notice museloop queues is marked as one. A peer message that only starts
     with ``[museloop `` is not, so its failure is still told to its sender.
     """
 
@@ -771,7 +771,7 @@ class TestSystemNoticeMark:
 
 
 class TestDeferredInitNoticeMark:
-    """The notice a worker's failed deferred init queues for its caller is a MUSELOOP notice too."""
+    """The notice a worker's failed deferred init queues for its caller is a museloop notice too."""
 
     def _notify(self, text="Worker wwww0003 failed to initialize: trust prompt"):
         from museloop.services import terminal_service as real_terminal_service

@@ -96,7 +96,7 @@ async def test_an_installed_profile_that_reads_like_a_helper_is_not_a_helper(
 
     env, name, backend, factory = runtime_store
     tools_line = "allowedTools:\n  - fs_read\n  - '@museloop-mcp-server'\n" if allowed_tools else ""
-    # Shaped like a helper's generated profile: no skills, only the MUSELOOP MCP server, a
+    # Shaped like a helper's generated profile: no skills, only the museloop MCP server, a
     # reserved-looking description and the helper fence. It is still an installed profile.
     (env[3] / "ordinary.md").write_text(
         "---\nname: ordinary\ndescription: Ramones-log_triage-3f9a ephemeral helper\n"

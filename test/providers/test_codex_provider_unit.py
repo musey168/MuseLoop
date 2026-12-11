@@ -720,11 +720,11 @@ class TestCodexBuildCommandExtra:
         tty's canonical-mode line-length limit (MAX_CANON, 4096 bytes on Linux) is silently
         truncated by the kernel's tty line discipline before the shell ever sees a complete,
         valid command -- the shell hangs at an unclosed-quote continuation prompt forever, no
-        codex process is ever spawned, and MUSELOOP's own init-timeout eventually fires with a
+        codex process is ever spawned, and museloop's own init-timeout eventually fires with a
         generic "Codex initialization timed out" that gives no hint of the real cause.
 
         Confirmed live (isolated scratch tmux pane, zero risk to any other session): an 8.3KB
-        escaped instructions payload, sent via MUSELOOP's own real send_keys code path to a real bare
+        escaped instructions payload, sent via museloop's own real send_keys code path to a real bare
         shell pane, never executed even after an explicit trailing Enter (verified with a
         marker-file test) -- while `dash -n`/`bash -n` on the exact same text as a plain script
         confirmed the content itself was syntactically valid, ruling out a quoting bug and
@@ -841,7 +841,7 @@ class TestCodexProviderCodexProfile:
     @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_codex_profile_composes_with_mcp_overrides(self, mock_load):
         # Regression guard: --profile <name> must still be followed by the
-        # -c mcp_servers... overrides MUSELOOP injects, so handoff/assign keep
+        # -c mcp_servers... overrides museloop injects, so handoff/assign keep
         # working when an agent profile opts into a named codex profile.
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -885,7 +885,7 @@ class TestCodexProviderCodexProfile:
         """#707: dropping an explicit containment setting must not be silent.
 
         Naming a ``codexProfile`` is the only way to keep Codex's sandbox and
-        approval policy in effect under MUSELOOP. ``allowed_tools`` containing ``"*"``
+        approval policy in effect under museloop. ``allowed_tools`` containing ``"*"``
         discards it and launches --yolo, so an operator who set both gets no
         sandbox. The launch still proceeds -- the point is that it says so.
         """
@@ -954,10 +954,10 @@ def toml_blocks(markdown: str) -> list[str]:
 class TestCodexProfileDocumentedForm:
     """#967: pin the profile layout codex actually accepts.
 
-    ``codexProfile`` is the ONLY route to a sandboxed Codex worker under MUSELOOP --
+    ``codexProfile`` is the ONLY route to a sandboxed Codex worker under museloop --
     every other launch is ``--yolo`` -- and the docs had it pointing at a
     ``[profiles.<name>]`` table in ``config.toml``, which codex-cli 0.162
-    rejects outright. The argv MUSELOOP builds (``--profile <name>``) is unchanged
+    rejects outright. The argv museloop builds (``--profile <name>``) is unchanged
     and so stayed green through that break; these tests cover the layout the
     flag reads, which nothing else in the suite looks at.
     """
@@ -1030,9 +1030,9 @@ class TestCodexProfileDocumentedForm:
 
 
 # Real captures of codex's config rejection. tmux 3.8, `new-session -x <W> -y 50`,
-# `capture-pane -e -p -S -200` (MUSELOOP's own path, clients/tmux.py get_history) with
+# `capture-pane -e -p -S -200` (museloop's own path, clients/tmux.py get_history) with
 # and without `-J`, escape-stripped, blank rows dropped. bash with
-# PS1='op@devbox:~/repo$ ' (MUSELOOP does not forward PS1, so a pane shows the
+# PS1='op@devbox:~/repo$ ' (museloop does not forward PS1, so a pane shows the
 # operator's own, prefixed, prompt) and a `codex` on PATH that prints
 # codex-cli 0.163.0's one-line rejection verbatim to stderr and exits 1. The
 # real binary, pointed at a CODEX_HOME holding a `[profiles.museloop_reviewer]`
@@ -1056,7 +1056,7 @@ CONFIG_REJECTION_PANE = "\n".join(
 )
 # The same pane WITHOUT -J, as tmux renders it: hard-wrapped at the exact column
 # (inside a word when that is where the column falls), trailing spaces trimmed,
-# leading spaces kept. 220 is MUSELOOP's default pane width (clients/tmux.py); an
+# leading spaces kept. 220 is museloop's default pane width (clients/tmux.py); an
 # operator attaching from a smaller terminal shrinks the window to theirs.
 CONFIG_REJECTION_PANE_WRAPPED = {
     220: (
@@ -1155,7 +1155,7 @@ class TestCodexConfigRejectionDiagnostic:
     def test_wrapped_capture_is_detected_without_the_prompt_at_every_width(self, width):
         """A capture that kept tmux's soft wraps still detects, and still stops
         at the prefixed prompt. The path in it is context only (it is split at
-        220 columns); the operator-facing text names the file from MUSELOOP's data."""
+        220 columns); the operator-facing text names the file from museloop's data."""
         message = _find_config_rejection(CONFIG_REJECTION_PANE_WRAPPED[width])
 
         assert message is not None, f"not detected at {width} columns"
@@ -1266,7 +1266,7 @@ class TestCodexConfigRejectionDiagnostic:
         ids=["bash-default", "zsh", "starship"],
     )
     def test_launch_boundary_is_found_behind_a_prefixed_prompt(self, prompt):
-        """The launch row MUSELOOP types is normally `user@host:/path$ codex ...`, not a bare `$`.
+        """The launch row museloop types is normally `user@host:/path$ codex ...`, not a bare `$`.
         The boundary must still be found, or the bounding is inert for every real shell."""
         pane = (
             CONFIG_REJECTION_PANE
@@ -1308,7 +1308,7 @@ class TestCodexConfigRejectionDiagnostic:
 
         message = str(excinfo.value)
         assert "museloop_reviewer.config.toml" in message, "the file to create is not reported"
-        assert "codexProfile" in message, "the MUSELOOP-side cause is not named"
+        assert "codexProfile" in message, "the museloop-side cause is not named"
         assert "timed out" not in message
         mock_wait_status.assert_not_called()
 
@@ -1356,7 +1356,7 @@ class TestCodexConfigRejectionDiagnostic:
     ):
         """A backend that hands back unjoined rows splits the path mid-word
         (``museloop_reviewer.confi`` / ``g.toml`` at 220 columns). The instruction
-        must still name the right file, from the codexProfile MUSELOOP launched
+        must still name the right file, from the codexProfile museloop launched
         with; the pane text is quoted as context after it."""
         mock_wait_shell.return_value = True
         mock_wait_status.return_value = True
@@ -1598,7 +1598,7 @@ class TestMcpKeyValidation:
         """Pin for the #1062/#1089 convergence. The test above is this fixture with
         no ``MUSELOOP_*`` exported; on main it was green in CI and red for any developer
         with ``MUSELOOP_HOME_DIR`` set, because #1089 trusted the entry NAME and handed
-        this MUSELOOP's coordinates to an entry that launches ``cmd``. The bundled
+        this museloop's coordinates to an entry that launches ``cmd``. The bundled
         server is identified by SHAPE (``is_bundled_museloop_server``), never by name,
         so with the coordinates exported the env table is still exactly the
         profile's own key plus the terminal id."""
@@ -1619,7 +1619,7 @@ class TestMcpKeyValidation:
 
     @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_entry_merely_named_museloop_mcp_server_is_not_deferred_exempt(self, mock_load):
-        """The launch config's own ``is_museloop_server`` flag (it keeps the MUSELOOP tools
+        """The launch config's own ``is_museloop_server`` flag (it keeps the museloop tools
         out of Codex's deferred tool search) is decided by shape, like the
         coordinates and the identity. An entry NAMED ``museloop-mcp-server`` whose
         command is a foreign program gets no ``omit_tools_from``; the real
@@ -1655,7 +1655,7 @@ class TestMcpKeyValidation:
 
     @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_bundled_server_default_museloop_adds_no_coordinate(self, mock_load, monkeypatch):
-        """A default MUSELOOP (none of the three address vars set) adds no address
+        """A default museloop (none of the three address vars set) adds no address
         coordinate to the bundled server's env. The terminal id still travels there
         since #1062 -- identity must reach the server even where env_vars inheritance
         fails -- so the env table is exactly the id, with none of the three coordinates."""
@@ -1672,7 +1672,7 @@ class TestMcpKeyValidation:
 
     @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_uvx_launched_entry_named_museloop_mcp_server_gets_the_address(self, mock_load, monkeypatch):
-        """#1075 P3-1: an entry started through ``uvx`` is still the MUSELOOP server
+        """#1075 P3-1: an entry started through ``uvx`` is still the museloop server
         even though ``command`` is ``uvx`` rather than the bare console script.
         It is recognised by SHAPE -- ``museloop-mcp-server`` is an ``args`` token
         (#1062 ``is_bundled_museloop_server``) -- not by its entry name. Since #1062
@@ -2099,7 +2099,7 @@ class TestCodexRenderedScreenStatusDetection:
     """Regression coverage for in-place Codex TUI redraws.
 
     ``tmux pipe-pane`` is append-only: text erased from the visible terminal
-    remains in MUSELOOP's raw rolling buffer.  MCP startup uses the same spinner
+    remains in museloop's raw rolling buffer.  MCP startup uses the same spinner
     shape as a live agent turn, so raw parsing can remain PROCESSING forever
     after the visible screen has returned to the idle composer.
     """
@@ -2757,7 +2757,7 @@ class TestCodexBulletFormatExtraction:
         output = (
             "› [museloop Handoff] Create a Python function called 'add_numbers'.\n"
             '• Called museloop-mcp-server.load_skill({"name":"museloop-worker-protocols"})\n'
-            "  └ # MUSELOOP Worker Protocols\n"
+            "  └ # museloop Worker Protocols\n"
             "\n"
             "    Use this skill when acting as a worker agent.\n"
             "    For example, Codex workers receive a `[museloop Handoff]` prefix.\n"
@@ -2774,7 +2774,7 @@ class TestCodexBulletFormatExtraction:
         assert "def add_numbers(a, b):" in message
         assert "return a + b" in message
         assert "[museloop Handoff]" not in message
-        assert "MUSELOOP Worker Protocols" not in message
+        assert "museloop Worker Protocols" not in message
         assert "Called museloop-mcp-server" not in message
 
     def test_extract_skips_tool_call_with_blank_separators(self):
@@ -3472,7 +3472,7 @@ class TestCodex541ReplyCellIsNotActivity:
 class TestCodex541SummaryCutByTmux:
     """A row that tmux cut at the pane width does not hide a cell (review of #1528).
 
-    MUSELOOP creates a pane 220 columns wide. When a narrower terminal attaches,
+    museloop creates a pane 220 columns wide. When a narrower terminal attaches,
     tmux cuts every row that is now too long, and a capture that does not
     join them returns the rest of the row as a row of its own, starting in
     the first column. The handoff result is read that way.
@@ -4671,7 +4671,7 @@ class TestCodexProviderTrustPrompt:
         credentials configured yet reaches a correctly-rendered, fully-alive login screen
         that never becomes IDLE/COMPLETED on its own -- initialize()'s own
         wait_until_status(..., {IDLE, COMPLETED}, ...) target set had no way to ever
-        succeed for it, so MUSELOOP tore the terminal down on every single attempt (a live,
+        succeed for it, so museloop tore the terminal down on every single attempt (a live,
         reproduced "Codex initialization timed out after 60 seconds", the operator's own
         "the session doesn't even start" symptom) before anyone had a real chance to open
         the session and complete login. WAITING_USER_ANSWER must be in the target set."""
@@ -5380,7 +5380,7 @@ class TestCodexProviderUpdateDialog:
 
     @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_update_check_suppression_is_last_override(self, mock_load):
-        """MUSELOOP's update suppression must win even if a profile sets the key."""
+        """museloop's update suppression must win even if a profile sets the key."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
@@ -5468,7 +5468,7 @@ class TestCodexProviderApprovalModal:
         output = (
             "› why did the last run stall?\n"
             "• The pane was blocked on Codex's Command Approval Required modal, "
-            "which offers [a] Accept and [d] Decline and cannot be answered by MUSELOOP.\n"
+            "which offers [a] Accept and [d] Decline and cannot be answered by museloop.\n"
             '• Switch the profile to approval_policy = "never" to avoid it.\n'
             "› \n"
             "  ? for shortcuts                     91% context left\n"
@@ -6085,7 +6085,7 @@ class TestCodexProviderApprovalPromptLive:
         """A menu whose long option WRAPPED at a narrow pane width must still
         classify WAITING through both public entry points.
 
-        MUSELOOP's panes shrink when a narrower terminal attaches and the screen
+        museloop's panes shrink when a narrower terminal attaches and the screen
         path is the production path, so at ``9418e65`` the width-100 rendering
         of this PR's own capture returned IDLE from ``get_status_from_screen``
         while the menu was live (haofeif round 6).

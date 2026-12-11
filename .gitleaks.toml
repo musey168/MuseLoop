@@ -19,7 +19,7 @@
 # annotation. Do NOT broadly allowlist `test/providers/fixtures/**` — that would
 # blind the gate to a real key captured into a fixture, which is exactly the
 # incident (#436) this guards against.
-title = "MUSELOOP gitleaks config"
+title = "museloop gitleaks config"
 
 [extend]
 useDefault = true

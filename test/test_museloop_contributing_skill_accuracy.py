@@ -15,13 +15,13 @@ introduced it (``ec433f38``) against ``_ci_job_names()``, using this test's own
 "documented" test, namely that the job name appears anywhere in the skill:
 
 * **Seven** of the thirteen jobs were absent. The six named were Unit Tests, Code
-  Quality, AG-UI demo, MUSELOOP MCP Apps, Web UI Build -- all five as table rows --
+  Quality, AG-UI demo, museloop MCP Apps, Web UI Build -- all five as table rows --
   plus Security Scan, which appeared only in prose.
 * ``95a08178`` closed **five** of the seven. It added six job rows, but one of
   them, Security Scan, was already named, so the newly-documented count is five
   where the new-row count is six (seven counting the ``step:`` row, which
   describes a step inside an already-listed job rather than a job of its own).
-  Discounting Security Scan and treating the split ``MUSELOOP MCP Apps E2E`` row as a
+  Discounting Security Scan and treating the split ``museloop MCP Apps E2E`` row as a
   restatement of an existing one gives the **four** reported elsewhere.
 * ``1d35d872`` closed the sixth, Agent Plugins dog-food.
 * The seventh was ``Dependency Review``, which this file had wrongly *exempted*
@@ -129,8 +129,8 @@ def _canonical_job_name(name: str) -> str:
 
     Deliberately does NOT strip ordinary parentheticals. ``(Playwright)`` and
     ``(AC3)`` are part of the real check name a contributor reads on the PR, so
-    dropping them would make ``MUSELOOP MCP Apps E2E`` compare equal to
-    ``MUSELOOP MCP Apps E2E (Playwright)`` -- one of the two truncations the exact
+    dropping them would make ``museloop MCP Apps E2E`` compare equal to
+    ``museloop MCP Apps E2E (Playwright)`` -- one of the two truncations the exact
     membership test below exists to reject.
     """
     return re.sub(r"\s*\(\$\{\{.*?\}\}\)", "", name).strip()
@@ -369,8 +369,8 @@ class TestTheGateMapMatchesCi:
 
         Exact set membership, not the bidirectional ``startswith`` this used to
         do. That comparison accepted any truncation or extension of a real name:
-        ``Code`` passed for ``Code Quality``, and ``MUSELOOP MCP Apps E2E`` passed for
-        ``MUSELOOP MCP Apps E2E (Playwright)`` -- both verified green before this
+        ``Code`` passed for ``Code Quality``, and ``museloop MCP Apps E2E`` passed for
+        ``museloop MCP Apps E2E (Playwright)`` -- both verified green before this
         change. A contributor searching the PR's checks for the documented name
         finds nothing in either case.
         """
@@ -770,7 +770,7 @@ BROKEN_RECIPE_SHAPES: dict[str, str] = {
         '( HOME="$TMPH" MUSELOOP_HOME_DIR="$TMPH/museloop" uv run pytest test/path/to/test_x.py )\n'
         'echo "exit=$?"\n'
     ),
-    "overriding HOME alone leaves MUSELOOP's state where it was": (
+    "overriding HOME alone leaves museloop's state where it was": (
         "TMPH=$(mktemp -d)\n"
         "( trap 'rm -rf \"$TMPH\"' EXIT\n"
         '  HOME="$TMPH" uv run pytest test/path/to/test_x.py )\n'
@@ -787,7 +787,7 @@ class TestTheIsolatedHomeRecipeReallyIsolates:
     worse than no recipe: it manufactures the confidence it was supposed to test
     for. Three ways it can, all three now EXECUTED rather than pattern-matched:
 
-    * Overriding ``HOME`` alone does not relocate MUSELOOP's state. ``constants.py``
+    * Overriding ``HOME`` alone does not relocate museloop's state. ``constants.py``
       prefers an exported ``MUSELOOP_HOME_DIR`` and derives ``DB_DIR`` and every other
       state path from it, so a contributor who already exports an absolute (or
       cwd-relative) value keeps using the initialised store the recipe is meant
@@ -824,7 +824,7 @@ class TestTheIsolatedHomeRecipeReallyIsolates:
         recipe = _isolated_home_recipe()
         assert re.search(r"MUSELOOP_HOME_DIR=\"?\$\{?TMPH\}?", recipe), (
             "The recipe must set MUSELOOP_HOME_DIR to a path under the mktemp directory, "
-            "or MUSELOOP's state stays outside the throwaway home. Recipe:\n" + recipe
+            "or museloop's state stays outside the throwaway home. Recipe:\n" + recipe
         )
 
     @pytest.mark.parametrize("stub_exit", [0, 1, 2])
@@ -876,7 +876,7 @@ class TestTheIsolatedHomeRecipeReallyIsolates:
             Path.home()
         ), f"The child ran with HOME={home!r}, which is not a throwaway directory."
         assert museloop and museloop != "<unset>", (
-            "The child saw no MUSELOOP_HOME_DIR, so MUSELOOP would resolve its state from "
+            "The child saw no MUSELOOP_HOME_DIR, so museloop would resolve its state from "
             f"the ambient environment.\n{result['stdout']}"
         )
         assert str(museloop).startswith(str(home)), (

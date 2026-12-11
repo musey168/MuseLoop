@@ -1047,7 +1047,7 @@ os.replace(sys.argv[1] + ".tmp", sys.argv[1])
 def private_tmux(kiro, monkeypatch):
     """A real TmuxBackend on a private tmux server, under a scratch HOME and TMUX_TMPDIR.
 
-    Its default socket, so MUSELOOP's plain ``tmux`` calls reach this server too;
+    Its default socket, so museloop's plain ``tmux`` calls reach this server too;
     /bin/sh panes, so no rc file of the user's runs. The server is killed by
     its own socket, and the scratch directory removed by its exact path.
     """
@@ -1135,7 +1135,7 @@ async def test_a_new_tmux_session_gives_later_windows_the_servers_own_home(
 ):
     """Real tmux: later windows keep the server's KIRO_HOME, never the helper's (#1167)."""
     # The tmux server starts without KIRO_HOME, as an operator's server started
-    # apart from MUSELOOP would; then the MUSELOOP process gets its own.
+    # apart from museloop would; then the museloop process gets its own.
     private_tmux.backend.create_session("keep", "w", "cccccccc", str(kiro.repo))
     global_env = private_tmux.tmux("show-environment", "-g").splitlines()
     assert not [line for line in global_env if line.lstrip("-").startswith("KIRO_HOME")]
@@ -1307,7 +1307,7 @@ async def test_the_launch_is_audited_and_delete_removes_the_home_after_its_owner
     assert removed["agent_modified"] is False and removed["settings_modified"] is False
     assert removed["secrets_store_changed"] is False and removed["global_home_changed"] is False
     assert database.get_ephemeral_agent(kiro.name)["gc_reason"] == "terminal_deleted"
-    # The launch cwd is untouched: the home lives under the MUSELOOP home only.
+    # The launch cwd is untouched: the home lives under the museloop home only.
     assert list(kiro.repo.iterdir()) == []
 
 

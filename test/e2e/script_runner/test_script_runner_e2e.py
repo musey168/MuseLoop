@@ -14,7 +14,7 @@ are the practical proofs the code-generation test plan calls for:
   bound and returns ``FAILED, kind=timeout`` within the bound + grace.
 
 Excluded from the default matrix (``-m 'not e2e'``). They do NOT require a
-running MUSELOOP server — the scripts here do not call back over run-step; they
+running museloop server — the scripts here do not call back over run-step; they
 exercise the spawn/drain/reap lifecycle only. A script that DID call run-step
 would need the server, which is why the M1 fan-out proof keeps its script
 self-contained. Run with: ``uv run pytest -m e2e test/e2e/test_script_runner_e2e.py``.

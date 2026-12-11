@@ -17,7 +17,7 @@
  @museloop-mcp-server/emit_ui                 mcp         Render a generative-UI component to the operator's AG-UI dashboard.
  @museloop-mcp-server/find_profiles           mcp         Find installed agent profiles by keyword, ranked by relevance.
  @museloop-mcp-server/get_handoff_result      mcp         Retrieve a durably persisted handoff result by job_id (issue #447).
- @museloop-mcp-server/handoff                 mcp         Hand off a task to another agent via MUSELOOP terminal and wait for completion.
+ @museloop-mcp-server/handoff                 mcp         Hand off a task to another agent via museloop terminal and wait for completion.
  @museloop-mcp-server/list_outcomes           mcp         List recorded workflow outcomes (retrospector read path).
  @museloop-mcp-server/list_siblings           mcp         Discover sibling terminals sharing a leading prefix of your own group.
  @museloop-mcp-server/load_skill              mcp         Retrieve the full Markdown body of an available skill from museloop-server.

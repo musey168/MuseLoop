@@ -1,6 +1,6 @@
 name: PR Review
 
-# AI-assisted review of one pull request by MUSELOOP agents. A maintainer starts it
+# AI-assisted review of one pull request by museloop agents. A maintainer starts it
 # by hand and chooses the PR, the agent CLI and the reviewers: `single` runs one
 # agent, `panel` runs two reviewers, two voters and an adjudicator, and `auto`
 # (the default) lets `prepare` choose from the previous review of the PR (see
@@ -8,7 +8,7 @@ name: PR Review
 # runs at a time in each slot, across all PRs; the others wait in order. The
 # repository variable PR_REVIEW_SLOTS sets the number of slots, and the default
 # is two (see the review job). The job log shows the
-# MUSELOOP and agent logs of the run. The result is one issue comment on the PR,
+# museloop and agent logs of the run. The result is one issue comment on the PR,
 # which later runs do not change, and one neutral check run on the reviewed
 # head. Then the workflow acts on the PR. If the review accepts a P1 or P2
 # finding, it requests changes. If a later complete review of the current head
@@ -177,16 +177,16 @@ jobs:
     concurrency:
       group: pr-review-agents-${{ inputs.engine }}-${{ needs.prepare.outputs.slot }}
       queue: max
-    # MUSELOOP stops the review script after 145 minutes (WORKFLOW_SCRIPT_TIMEOUT), and
+    # museloop stops the review script after 145 minutes (WORKFLOW_SCRIPT_TIMEOUT), and
     # `museloop workflow run` waits at most 147 minutes. In panel mode, up to five phases
     # run in sequence: stage 1 (the reviewers, then one voter if they do not agree),
     # then the reviewers, the voters and the adjudicator of the line review.
-    # pr_review.py gives each phase only the time that is left before the MUSELOOP limit
+    # pr_review.py gives each phase only the time that is left before the museloop limit
     # (RUN_BUDGET), and a phase with too little time does not run.
     # The review step has 150, and the other steps have the rest.
     timeout-minutes: 180
     permissions:
-      # Check out MUSELOOP and the PR head.
+      # Check out museloop and the PR head.
       contents: read
       # Only the copilot_cli engine uses this. The job token then pays for the
       # Copilot requests (when the organization policy allows it). The kiro_cli
@@ -228,7 +228,7 @@ jobs:
           { echo "a=$MODEL_A"; echo "b=$MODEL_B"; } >> "$GITHUB_OUTPUT"
 
       # A full checkout: the agents apply REVIEW.md at the root of this ref.
-      - name: Check out MUSELOOP and the review scripts from the dispatched ref
+      - name: Check out museloop and the review scripts from the dispatched ref
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: trusted
@@ -272,7 +272,7 @@ jobs:
           # change goes into a cache that other workflows restore.
           enable-cache: false
 
-      - name: Install MUSELOOP from the dispatched ref
+      - name: Install museloop from the dispatched ref
         working-directory: trusted
         run: |
           uv python install 3.12
@@ -314,7 +314,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           test -x node_modules/.bin/copilot
 
-      - name: Prepare the MUSELOOP home and agent working directories
+      - name: Prepare the museloop home and agent working directories
         env:
           ENGINE: ${{ inputs.engine }}
           REVIEWERS: ${{ needs.prepare.outputs.reviewers }}
@@ -522,10 +522,10 @@ jobs:
             state="$(jq -r '.state // empty' "$base/run.json" 2> /dev/null || true)"
           done
           if [ "$state" != "completed" ]; then
-            echo "::error::The MUSELOOP run did not complete (state: ${state:-unknown}). See the step \"Print the MUSELOOP and agent logs\"."
+            echo "::error::The museloop run did not complete (state: ${state:-unknown}). See the step \"Print the museloop and agent logs\"."
             exit 1
           fi
-          echo "The MUSELOOP run completed."
+          echo "The museloop run completed."
           # One line for each seat in each stage: its model and the status of its
           # report. pr_review.py writes the status from fixed text, schema paths and
           # checked error kinds only, never from agent text.
@@ -539,9 +539,9 @@ jobs:
           fi
 
       # always(): the run view (the state, error and last message of each
-      # step) for "Print the MUSELOOP and agent logs". Only museloop-server has it, so
+      # step) for "Print the museloop and agent logs". Only museloop-server has it, so
       # read it before the server stops. Never fails the job.
-      - name: Save the MUSELOOP run view
+      - name: Save the museloop run view
         if: always()
         timeout-minutes: 2
         run: |
@@ -551,7 +551,7 @@ jobs:
           export PATH="$GITHUB_WORKSPACE/trusted/.venv/bin:$PATH"
           if ! timeout 30 museloop workflow status "pr-review-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             --json > "$base/logs/run-view.json"; then
-            echo "Could not read the MUSELOOP run view (the run did not start, or the server stopped)."
+            echo "Could not read the museloop run view (the run did not start, or the server stopped)."
           fi
           exit 0
 
@@ -580,9 +580,9 @@ jobs:
       # this public repository is public. So print-logs shows only bounded
       # tails, withholds each part that holds a credential or a token pattern,
       # and turns workflow commands off around agent text. The agents stopped
-      # in the step above. See "Logs" in .github/pr-review/README.md. Never
+      # in the step above. See "日志" in .github/pr-review/README.md. Never
       # fails the job.
-      - name: Print the MUSELOOP and agent logs
+      - name: Print the museloop and agent logs
         if: always()
         timeout-minutes: 5
         env:
@@ -610,7 +610,7 @@ jobs:
             --env KIRO_API_KEY_4 --env KIRO_API_KEY_5 --env KIRO_API_KEY_6 --env KIRO_API_KEY_7 \
             --env KIRO_API_KEY_8 --env KIRO_API_KEY_9 --env KIRO_API_KEY_10 \
             --env COPILOT_GITHUB_TOKEN --env GITHUB_TOKEN; then
-            echo "::warning::print-logs failed, so this job log shows no MUSELOOP or agent log."
+            echo "::warning::print-logs failed, so this job log shows no museloop or agent log."
           fi
           exit 0
 
@@ -640,7 +640,7 @@ jobs:
             --env COPILOT_GITHUB_TOKEN --env GITHUB_TOKEN
           if ! jq -e '.publishable == true' "$review" > /dev/null; then
             reason="$(jq -r '.blocked_reason // "unknown" | @json' "$review")"
-            echo "::error::Blocked: the review is not publishable: $reason. See the step \"Print the MUSELOOP and agent logs\"."
+            echo "::error::Blocked: the review is not publishable: $reason. See the step \"Print the museloop and agent logs\"."
             exit 1
           fi
           jq -r '"Result: \(.result_states | join(", ")); accepted findings by severity: \(.severity_counts | tojson)"' "$review"

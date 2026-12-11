@@ -1,6 +1,6 @@
 """The pinned Kiro v3 engine schema and the kiro-cli version allow-list (#1167 Phase 1).
 
-Each allow-listed kiro-cli version maps to one pinned engine schema, MUSELOOP's
+Each allow-listed kiro-cli version maps to one pinned engine schema, museloop's
 reading of that engine's agent-file keys, rules, capabilities and tool tags.
 Any other version refuses v3. The six allow-list rows span two engines:
 2.35.1, 2.36.0, 2.37.0, 2.37.1 and 3.0.0 ship 0.66.70; 3.1.0 ships 0.66.91.

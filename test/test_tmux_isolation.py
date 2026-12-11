@@ -305,7 +305,7 @@ def test_a_session_that_keeps_the_real_home_leaves_the_tmux_env_alone(tmp_path):
     A child pytest runs with that flag and with ``TMUX``, ``TMUX_PANE`` and
     ``TMUX_TMPDIR`` set. Its probe reports that ``_ISOLATED_TMUX`` is empty and
     the three values are exactly as given. The values name no server, and the
-    probe starts no tmux. The child's "real" HOME and MUSELOOP home are throwaway dirs.
+    probe starts no tmux. The child's "real" HOME and museloop home are throwaway dirs.
     """
     scratch = tmp_path / "real-home-session"
     (scratch / "home").mkdir(parents=True)

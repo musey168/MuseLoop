@@ -521,7 +521,7 @@ class TestInputDeviations:
 
 
 def test_server_env_drops_blocked_keys(monkeypatch):
-    """MUSELOOP-started cores do not hand provider-session vars to agent terminals."""
+    """museloop-started cores do not hand provider-session vars to agent terminals."""
     from museloop.backends import herdr_app_backend as mod
 
     seen = {}
@@ -707,7 +707,7 @@ class TestInputConnectionLifetime:
 
     def test_terminal_that_ended_on_its_own_is_pruned(self, backend, hc, two_windows, conns):
         a, b = self._open(backend, hc, "t1"), self._open(backend, hc, "t2")
-        two_windows[1]["state"] = "finished"  # ended without MUSELOOP killing it
+        two_windows[1]["state"] = "finished"  # ended without museloop killing it
         backend.sync_layout_names()
         assert b.closed and not a.closed
         assert backend.input_connection_count() == 1
@@ -728,7 +728,7 @@ class TestInputConnectionLifetime:
 
 
 class TestServerIdentity:
-    """Two museloop-servers with different MUSELOOP homes can share one core."""
+    """Two museloop-servers with different museloop homes can share one core."""
 
     def test_home_label_hashes_the_resolved_home(self, monkeypatch, tmp_path):
         from museloop import constants
@@ -790,7 +790,7 @@ class TestServerIdentity:
         assert [t["name"] for t in after[1]["tabs"]] == ["sup", "my notes"]
 
     def test_names_the_space_before_the_app_places_the_tab(self, backend, hc, two_windows):
-        # The app has adopted the session's space but not yet the MUSELOOP tab: the
+        # The app has adopted the session's space but not yet the museloop tab: the
         # space is named now, the tab on the next pass (same rule as the inbox).
         sp = space_id_for("museloop-a")
         hc.set_doc("herdr-app", layout_with(sp, [("tbU", "mine", "t77")], ""))
@@ -808,7 +808,7 @@ class TestServerIdentity:
 
 
 class TestTabOrder:
-    """The app inserts an adopted tab after the selected one; MUSELOOP restores creation order."""
+    """The app inserts an adopted tab after the selected one; museloop restores creation order."""
 
     @pytest.fixture
     def three(self, backend, tmp_path, monkeypatch):
@@ -859,7 +859,7 @@ class TestTabOrder:
             ),
         )
         backend.sync_layout_names()
-        # the tab MUSELOOP does not own keeps its slot; MUSELOOP's tabs fill the others in order
+        # the tab museloop does not own keeps its slot; museloop's tabs fill the others in order
         assert self._tab_names(hc) == ["mine", "sup", "w1"]
 
         def boom(session):

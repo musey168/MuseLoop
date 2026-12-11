@@ -2,7 +2,7 @@
 
 ``security.mcp_tool_gate.caller_is_bound`` decides which of two populations is
 calling an MCP surface, and the two get opposite treatment: an operator context
-(a human's MCP host, ``museloop assign``) is never gated, while a bound MUSELOOP terminal
+(a human's MCP host, ``museloop assign``) is never gated, while a bound museloop terminal
 is gated on its recorded allowlist. Reading that distinction as
 ``bool(os.environ.get(...))`` collapsed a THIRD case into the operator one -- the
 variable present and empty -- and an empty value is reachable from a profile:

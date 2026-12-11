@@ -532,7 +532,7 @@ requirements = [
     def test_refuses_a_carried_location_that_is_gone(
         self, _which, receipt_path, mock_run, tmp_path, key
     ):
-        # uv would fail on the missing path, and the hint MUSELOOP prints after a uv
+        # uv would fail on the missing path, and the hint museloop prints after a uv
         # failure says to use another package manager. Name the entry instead. For
         # an editable entry this also stops a ready-made `--with-editable <path>`
         # from being printed for a checkout that has moved.
@@ -611,7 +611,7 @@ requirements = [
         result = CliRunner().invoke(update, [])
 
         assert result.exit_code != 0
-        assert "MUSELOOP's own requirement" in result.output
+        assert "museloop's own requirement" in result.output
         mock_run.assert_not_called()
 
     @pytest.mark.parametrize(
@@ -705,7 +705,7 @@ find-links = ["file:///opt/wheels"]
     def test_index_settings_with_nothing_carried_unpin_as_before(
         self, _which, receipt_path, mock_run, tmp_path
     ):
-        # MUSELOOP and its extras have public names, so with nothing else to carry the
+        # museloop and its extras have public names, so with nothing else to carry the
         # recorded index changes nothing.
         receipt_path.return_value = _write(
             tmp_path,
@@ -867,7 +867,7 @@ requirements = [
         assert result.exit_code != 0
         assert mock_run.call_args.args[0][-2:] == ["--with", f"museloop-decider-demo @ {location}"]
         assert (
-            "uv exited with code 1. If MUSELOOP was not installed via `uv tool install`, update "
+            "uv exited with code 1. If museloop was not installed via `uv tool install`, update "
             "it with the package manager you used instead, or a recorded package's source "
             "changed (see uv's message above)."
         ) in result.output

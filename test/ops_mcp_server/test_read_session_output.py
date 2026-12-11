@@ -86,7 +86,7 @@ class TestReadSessionOutputImpl:
         since sessions are stored with SESSION_PREFIX applied.
 
         The lookup addresses ``museloop-<name>`` only. The literal name is never
-        read: it cannot be a MUSELOOP session (both creation paths enforce the
+        read: it cannot be a museloop session (both creation paths enforce the
         prefix), so an unrelated native tmux session answering that GET would
         hand back the wrong session's terminals.
         """

@@ -1,4 +1,4 @@
-"""``museloop workflow`` from inside a MUSELOOP terminal names the terminal (Review B, finding 1).
+"""``museloop workflow`` from inside a museloop terminal names the terminal (Review B, finding 1).
 
 An agent may run the CLI from its shell instead of the MCP tool; with
 ``MUSELOOP_TERMINAL_ID`` set the run, resume and step-replay requests carry

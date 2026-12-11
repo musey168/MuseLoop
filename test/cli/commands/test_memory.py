@@ -95,7 +95,7 @@ def _real_vault_service(
         assert stored.source_kind == "vault"
 
     reconcile_module.reconcile(fixture.vault, apply=True, run_id="cli-clear-index")
-    note_paths = tuple(fixture.root / "MUSELOOP" / f"{key}.md" for key in keys)
+    note_paths = tuple(fixture.root / "museloop" / f"{key}.md" for key in keys)
     return service, {path: path.read_bytes() for path in note_paths}
 
 
@@ -335,7 +335,7 @@ class TestMemoryDeleteWithConfirmation:
     def test_memory_delete_reports_retained_vault_file_after_deindex(self, mock_get_svc):
         mock_svc = MagicMock()
         mock_svc.forget = AsyncMock(
-            return_value=ForgetResult("deindexed", "vault", "MUSELOOP/managed-topic.md")
+            return_value=ForgetResult("deindexed", "vault", "museloop/managed-topic.md")
         )
         mock_get_svc.return_value = mock_svc
 
@@ -343,7 +343,7 @@ class TestMemoryDeleteWithConfirmation:
 
         assert result.exit_code == 0
         assert "De-indexed 'managed-topic'" in result.output
-        assert "file is retained in your vault at MUSELOOP/managed-topic.md" in result.output
+        assert "file is retained in your vault at museloop/managed-topic.md" in result.output
         assert "Deleted memory" not in result.output
 
 
@@ -448,8 +448,8 @@ class TestMemoryClearRequiresScope:
         mock_svc.forget = AsyncMock(
             side_effect=[
                 ForgetResult("deleted", "native", "global/m0.md"),
-                ForgetResult("deindexed", "vault", "MUSELOOP/m1.md"),
-                ForgetResult("deleted_and_deindexed", "both", "MUSELOOP/m2.md"),
+                ForgetResult("deindexed", "vault", "museloop/m1.md"),
+                ForgetResult("deleted_and_deindexed", "both", "museloop/m2.md"),
                 ForgetResult("absent", "native", None),
                 RuntimeError("induced failure"),
             ]

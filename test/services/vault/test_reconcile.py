@@ -35,7 +35,7 @@ def test_rebuild_deletes_only_vault_rows_and_groups_same_code_findings(tmp_path,
     vault = _vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     mapped.mkdir(parents=True)
-    (tmp_path / "vault" / "MUSELOOP").mkdir()
+    (tmp_path / "vault" / "museloop").mkdir()
     (mapped / "Links.md").write_text("[[Missing]] [[Missing Again]]", encoding="utf-8")
     with Session() as db:
         db.add(
@@ -99,7 +99,7 @@ def test_reconcile_emits_completion_note_and_secret_audits(tmp_path, monkeypatch
     vault = _vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     mapped.mkdir(parents=True)
-    (tmp_path / "vault" / "MUSELOOP").mkdir()
+    (tmp_path / "vault" / "museloop").mkdir()
     (mapped / "Secret.md").write_text("password: hunter2sixteen", encoding="utf-8")
 
     reconcile(vault, apply=True, run_id="run-2")
@@ -130,7 +130,7 @@ def test_warn_mode_secret_still_emits_detection_audit(tmp_path, monkeypatch):
     vault.mappings[0] = vault.mappings[0].model_copy(update={"secret_gate": "warn"})
     mapped = tmp_path / "vault" / "Mapped"
     mapped.mkdir()
-    (tmp_path / "vault" / "MUSELOOP").mkdir()
+    (tmp_path / "vault" / "museloop").mkdir()
     (mapped / "Secret.md").write_text("password: hunter2sixteen", encoding="utf-8")
 
     report = reconcile(vault, apply=True, run_id="warn-secret")
@@ -156,7 +156,7 @@ def test_vault_edges_use_the_relationship_service_with_vault_endpoints(tmp_path,
     vault = _vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     mapped.mkdir()
-    (tmp_path / "vault" / "MUSELOOP").mkdir()
+    (tmp_path / "vault" / "museloop").mkdir()
     (mapped / "One.md").write_text("[[Two]]", encoding="utf-8")
     (mapped / "Two.md").write_text("two", encoding="utf-8")
 
@@ -3418,13 +3418,13 @@ def _vault(tmp_path) -> VaultSpec:
     return VaultSpec(
         id="reconcile-test",
         root=str(tmp_path / "vault"),
-        managed_folder="MUSELOOP",
+        managed_folder="museloop",
         max_note_bytes=4096,
         max_notes=100,
         max_frontmatter_bytes=1024,
         mappings=[
             FolderMapping(folder="Mapped", scope="project", scope_id="project"),
-            FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+            FolderMapping(folder="museloop", scope="global", writable=True),
         ],
     )
 
@@ -3433,7 +3433,7 @@ def _rename_vault(tmp_path) -> VaultSpec:
     root = tmp_path / "vault"
     root.mkdir()
     (root / "Mapped").mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     return _vault(tmp_path)
 
 

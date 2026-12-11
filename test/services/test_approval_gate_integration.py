@@ -207,7 +207,7 @@ def test_the_resume_endpoint_answers_403_and_not_400_or_409():
 
 
 def test_the_resume_endpoint_answers_503_when_the_manifest_carries_no_identity():
-    """Issue #583 Bolt 3: a MUSELOOP-side freeze failure is not the caller's fault.
+    """Issue #583 Bolt 3: a museloop-side freeze failure is not the caller's fault.
 
     Driven over HTTP rather than by asserting on the raise, because the status code is the whole
     deliverable here — the exception was already distinguishable in Python before this unit, and what

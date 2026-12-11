@@ -1,4 +1,4 @@
-"""Every first-party client of MUSELOOP's own scope-gated API attaches a bearer (#1005).
+"""Every first-party client of museloop's own scope-gated API attaches a bearer (#1005).
 
 The ROUTE side of the scope gate is centrally tested — ``test/security/test_authz_matrix.py``
 and ``test/api/test_auth_read_gating.py`` walk the route table, so adding a gated route is
@@ -88,7 +88,7 @@ Surfaces deliberately NOT covered, with reasons:
 * The terminal WebSocket (``api/main.py``, ``/terminals/{id}/ws``) needs a real listener
   (the ``museloop_server_with_auth`` fixture), not ``TestClient``; covering it here would cost a
   subprocess per case and break the "keep each test fast" budget.
-* ``services/install_service.py`` fetches from outside MUSELOOP.
+* ``services/install_service.py`` fetches from outside museloop.
 """
 
 from __future__ import annotations

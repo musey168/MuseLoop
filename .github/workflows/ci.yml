@@ -189,7 +189,7 @@ jobs:
       # independent (does hatchling's `[tool.hatch.build] artifacts` glob cover the whole
       # web_ui/ build output), so running it on 3.11/3.12 would assert the same thing
       # twice and build the web UI twice to do it. It also keeps the repo's
-      # primary test gate free of an npm-registry dependency. Follows the `MUSELOOP MCP Apps`
+      # primary test gate free of an npm-registry dependency. Follows the `museloop MCP Apps`
       # job's existing in-file pattern: a Node build plus setup-uv/uv sync plus targeted
       # pytest files.
       #

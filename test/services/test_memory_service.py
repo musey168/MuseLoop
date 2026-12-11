@@ -1440,11 +1440,11 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="scope-test",
                     root=str(vault_root),
-                    managed_folder="MUSELOOP",
+                    managed_folder="museloop",
                     mappings=[
                         FolderMapping(folder="Mapped", scope="global", index=False),
                         FolderMapping(
-                            folder="MUSELOOP", scope="agent", scope_id="writer", writable=True
+                            folder="museloop", scope="agent", scope_id="writer", writable=True
                         ),
                     ],
                 )
@@ -1480,11 +1480,11 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="scope-test",
                     root=str(vault_root),
-                    managed_folder="MUSELOOP",
+                    managed_folder="museloop",
                     mappings=[
                         FolderMapping(folder="Mapped", scope="global", index=False),
                         FolderMapping(
-                            folder="MUSELOOP", scope="agent", scope_id="writer", writable=True
+                            folder="museloop", scope="agent", scope_id="writer", writable=True
                         ),
                     ],
                 )
@@ -1508,11 +1508,11 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="scope-test",
                     root=str(vault_root),
-                    managed_folder="MUSELOOP",
+                    managed_folder="museloop",
                     mappings=[
                         FolderMapping(folder="Mapped", scope="global"),
                         FolderMapping(
-                            folder="MUSELOOP", scope="agent", scope_id="writer", writable=True
+                            folder="museloop", scope="agent", scope_id="writer", writable=True
                         ),
                     ],
                 )
@@ -1556,11 +1556,11 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="scope-test",
                     root=str(vault_root),
-                    managed_folder="MUSELOOP",
+                    managed_folder="museloop",
                     mappings=[
                         FolderMapping(folder="ProjectA", scope="project", scope_id="project-a"),
                         FolderMapping(folder="ProjectB", scope="project", scope_id="project-b"),
-                        FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+                        FolderMapping(folder="museloop", scope="global", writable=True),
                     ],
                 )
             ],
@@ -1643,7 +1643,7 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="context-test",
                     root=str(vault_root),
-                    managed_folder="MUSELOOP",
+                    managed_folder="museloop",
                     mappings=[
                         FolderMapping(
                             folder="ProjectA",
@@ -1651,7 +1651,7 @@ class TestVaultScopeAuthority:
                             scope_id="project-a",
                             inject=False,
                         ),
-                        FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+                        FolderMapping(folder="museloop", scope="global", writable=True),
                     ],
                 )
             ],
@@ -1714,14 +1714,14 @@ class TestVaultScopeAuthority:
                 VaultSpec(
                     id="scope-test",
                     root=str(vault_root),
-                    managed_folder="MUSELOOP",
+                    managed_folder="museloop",
                     mappings=[
                         FolderMapping(
                             folder="Project",
                             scope="project",
                             scope_id="project-a",
                         ),
-                        FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+                        FolderMapping(folder="museloop", scope="global", writable=True),
                     ],
                 )
             ],

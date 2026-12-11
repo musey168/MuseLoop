@@ -56,7 +56,7 @@ class TestPackagedServerSelection:
         """``museloop-mcp-server`` derives its identity from ``MUSELOOP_TERMINAL_ID``.
 
         A foreign client installing this package has no terminal identity — it
-        was not launched by MUSELOOP into a MUSELOOP-managed terminal — so packaging the
+        was not launched by museloop into a museloop-managed terminal — so packaging the
         in-session server would ship a manifest whose orchestration tools raise
         on first call rather than merely degrade.
         """
@@ -226,7 +226,7 @@ class TestSchemaVersionAgreement:
         assert [server.name for server in report.mcp_servers] == ["museloop-ops"]
 
     def test_the_contributor_package_ships_no_mcp_json_in_either_increment(self):
-        """Requirement 2.5 — authoring skills need no MUSELOOP runtime at all."""
+        """Requirement 2.5 — authoring skills need no museloop runtime at all."""
         assert not (CONTRIBUTOR_DIR / "mcp.json").exists()
         assert validate_plugin(CONTRIBUTOR_DIR).mcp_present is False
 
@@ -330,7 +330,7 @@ class TestApiServerAvailabilityContract:
 
         A plugin-launched subprocess spawning a long-lived HTTP server on a
         fixed local port would contradict the user-controlled-server posture the
-        package documents: the operator decides when MUSELOOP is listening.
+        package documents: the operator decides when museloop is listening.
         """
         import ast
 

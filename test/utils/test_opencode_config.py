@@ -167,7 +167,7 @@ class TestEnsureSkillsSymlink:
 
 
 class TestTranslateMcpServerConfig:
-    """translate_mcp_server_config converts MUSELOOP mcpServer dicts to OpenCode format."""
+    """translate_mcp_server_config converts museloop mcpServer dicts to OpenCode format."""
 
     def test_basic_stdio_command_and_args(self):
         result = translate_mcp_server_config(
@@ -379,7 +379,7 @@ class TestUpsertAgentTools:
     def test_a_users_own_tools_keys_are_merged_not_replaced(self, tmp_config: Path):
         """Reproduced by review 3 on #584: the whole ``tools`` map was replaced.
 
-        A user's hand-written policy on a MUSELOOP-installed agent — a denied builtin
+        A user's hand-written policy on a museloop-installed agent — a denied builtin
         and a grant for their own server — was destroyed on every install.
         """
         tmp_config.parent.mkdir(parents=True)
@@ -392,7 +392,7 @@ class TestUpsertAgentTools:
         assert tools == {"bash": False, "user-srv*": True, "museloop-mcp-server*": True}
 
     def test_a_grant_that_leaves_the_desired_set_is_withdrawn(self, tmp_config: Path):
-        """MUSELOOP's own stale grant is removed on the next install, via the sidecar."""
+        """museloop's own stale grant is removed on the next install, via the sidecar."""
         upsert_agent_tools("developer", ["museloop-mcp-server", "demo-tools"])
         upsert_agent_tools("developer", ["museloop-mcp-server"])
         tools = json.loads(tmp_config.read_text())["agent"]["developer"]["tools"]
@@ -401,7 +401,7 @@ class TestUpsertAgentTools:
     def test_an_unprovable_grant_is_left_alone_rather_than_deleted(self, tmp_config: Path):
         """No sidecar row and no plugin-store proof ⇒ conservative: keep the key.
 
-        ``other*`` looks exactly like a grant MUSELOOP might have written, but MUSELOOP has
+        ``other*`` looks exactly like a grant museloop might have written, but museloop has
         no record of writing it and nothing on disk proves it. Deleting on a guess
         is the failure mode review 3 reported; leaving it is the safe direction.
         """
@@ -485,7 +485,7 @@ class TestGrantRecord:
     def test_a_corrupt_sidecar_warns_and_degrades_instead_of_raising(
         self, tmp_config: Path, caplog
     ):
-        """A damaged record must not fail an install — only reduce what MUSELOOP can prove."""
+        """A damaged record must not fail an install — only reduce what museloop can prove."""
         tmp_config.parent.mkdir(parents=True)
         tmp_config.with_name("museloop-grants.json").write_text("{not json", encoding="utf-8")
         with caplog.at_level(logging.WARNING):
@@ -663,7 +663,7 @@ class TestGrantRecord:
         self, tmp_config: Path, caplog
     ):
         """#1285 review (fanhongy, P2): record_mcp_entry writes a fingerprint, not a grant. Its failure must say
-        what is lost: after a MUSELOOP_HOME_DIR move the fingerprint is the only proof the entry is MUSELOOP's.
+        what is lost: after a MUSELOOP_HOME_DIR move the fingerprint is the only proof the entry is museloop's.
         """
         write_config({})
         entry = {
@@ -728,7 +728,7 @@ class TestGrantRecord:
         self, tmp_config: Path, caplog
     ):
         """#1289 (haofeif's probe P5 on #1285, step 2): the profile drops z-server while the sidecar is read-only.
-        Taking the key out would leave the old row listing a key MUSELOOP had removed, so the key stays, and the warning
+        Taking the key out would leave the old row listing a key museloop had removed, so the key stays, and the warning
         says so."""
         write_config({})
         upsert_agent_tools("developer", ["z-server"])
@@ -744,13 +744,13 @@ class TestGrantRecord:
         assert "removed now" not in message and "go unrecorded" not in message
         assert "z-server*" in message, "the warning names the held-back key (#1294 P3-2)"
         assert self._tools() == {"z-server*": True}, "fail closed: the grant stays"
-        assert self._row() == ["z-server*"], "and the record still says it is MUSELOOP's"
+        assert self._row() == ["z-server*"], "and the record still says it is museloop's"
 
     def test_after_the_withdrawal_is_finally_recorded_a_key_the_user_adds_stays_alone(
         self, tmp_config: Path
     ):
         """#1289, the end of the issue's story (haofeif's P5). The literal step 3 ("the user adds the key") is a no-op now:
-        after the failed withdrawal the key is still there, so it is MUSELOOP's until the record can say otherwise. The next
+        after the failed withdrawal the key is still there, so it is museloop's until the record can say otherwise. The next
         install that can write the record withdraws it, in order, and only after that is recorded is a key the user adds theirs. This
         passes on main as well (its writable install rewrites the stale row); it guards the end state.
         """
@@ -776,7 +776,7 @@ class TestGrantRecord:
     ):
         """#1289, haofeif's probe A on #1290 (review 5851860126, P3-1): after a failed withdrawal and a hand-added key,
         EVERY following install removed it until one could write the record, so a second read-only install was
-        enough. Now the key is MUSELOOP's grant until the record can say otherwise: read-only installs keep it, and only
+        enough. Now the key is museloop's grant until the record can say otherwise: read-only installs keep it, and only
         the first install that can write the record withdraws it.
         """
         write_config({})
@@ -852,7 +852,7 @@ class TestGrantRecord:
     ):
         """The worst case of #1289, reached for real: the record was written, opencode.json then could not be, and the
         directory is no longer writable for the restore either. The grant stays without a row, and the warning says so
-        (that is the one state MUSELOOP cannot repair: delete the key by hand)."""
+        (that is the one state museloop cannot repair: delete the key by hand)."""
         if hasattr(os, "geteuid") and os.geteuid() == 0:
             pytest.skip("root writes into a read-only directory")
         write_config({})
@@ -937,7 +937,7 @@ class TestGrantRecord:
         self, tmp_config: Path, tmp_path: Path, caplog
     ):
         """#1294 P2-1, fanhongy's repro, step for step. Step 2 is read-only; the key must not be removed while the
-        row still lists it. Step 3 is the user's hand edit: the key is then, by the record's account, still MUSELOOP's
+        row still lists it. Step 3 is the user's hand edit: the key is then, by the record's account, still museloop's
         (a hand-edited value of a key the record lists is withdrawn at the first writable install, as documented),
         so step 4 withdraws it with its row. The bug was in step 2: the key went, the row stayed."""
         store_root = tmp_path / "plugins"
@@ -1107,8 +1107,8 @@ class TestRemoveAgentTools:
     def test_a_users_agent_configuration_survives_removal(self, tmp_config: Path):
         """Reproduced by review 3 on #584: the whole ``agent.<id>`` entry was popped.
 
-        Uninstalling a MUSELOOP agent discarded the user's ``model``, ``prompt`` and
-        tool policy for it. Only MUSELOOP's grant may be withdrawn.
+        Uninstalling a museloop agent discarded the user's ``model``, ``prompt`` and
+        tool policy for it. Only museloop's grant may be withdrawn.
         """
         upsert_agent_tools("developer", ["museloop-mcp-server"])
         data = json.loads(tmp_config.read_text())
@@ -1275,17 +1275,17 @@ class TestEntryWithinRoots:
 
 
 class TestIsMuseloopOwnedMcpEntry:
-    """``is_museloop_owned_mcp_entry`` decides whether MUSELOOP may overwrite an existing entry."""
+    """``is_museloop_owned_mcp_entry`` decides whether museloop may overwrite an existing entry."""
 
     def test_true_when_existing_is_byte_equal_to_the_candidate(self, tmp_path: Path):
-        """Idempotent replay: re-writing MUSELOOP's own entry is a safe no-op overwrite."""
+        """Idempotent replay: re-writing museloop's own entry is a safe no-op overwrite."""
         entry = {"type": "local", "command": ["demo-server"], "enabled": True}
         assert (
             is_museloop_owned_mcp_entry(dict(entry), dict(entry), plugin_store_roots=[tmp_path]) is True
         )
 
     def test_true_for_a_disabled_entry_whose_command_is_in_the_plugin_store(self, tmp_path: Path):
-        """Finding 1's post-removal state: a MUSELOOP-disabled plugin server, safe to re-enable."""
+        """Finding 1's post-removal state: a museloop-disabled plugin server, safe to re-enable."""
         root = tmp_path / "plugins"
         existing = {"type": "local", "command": [str(root / "demo" / "server")], "enabled": False}
         candidate = {"type": "local", "command": [str(root / "demo" / "server")], "enabled": True}
@@ -1309,7 +1309,7 @@ class TestIsMuseloopOwnedMcpEntry:
     def test_a_pre_fix_entry_lacking_cwd_is_still_owned_through_its_environment(
         self, tmp_path: Path
     ):
-        """Adding ``cwd`` must not turn MUSELOOP's own older entries into collisions.
+        """Adding ``cwd`` must not turn museloop's own older entries into collisions.
 
         An entry written before review 3's ``cwd`` fix has no ``cwd``, so the
         byte-equality clause now fails against the candidate. Ownership still holds
@@ -1331,13 +1331,13 @@ class TestIsMuseloopOwnedMcpEntry:
         assert is_museloop_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is True
 
     def test_true_for_an_enabled_store_entry_that_differs(self, tmp_path: Path):
-        """A force update to MUSELOOP's own entry must be recognised as MUSELOOP's.
+        """A force update to museloop's own entry must be recognised as museloop's.
 
         This assertion was inverted before review on #584. Treating an in-store
         *enabled* entry as user-owned meant a force update that changed the
         command, args or env left the stale command in ``opencode.json`` and
-        dropped the agent's tool grant, because MUSELOOP skipped what was in fact its
-        own entry. A command rooted in the MUSELOOP-managed plugin store cannot be
+        dropped the agent's tool grant, because museloop skipped what was in fact its
+        own entry. A command rooted in the museloop-managed plugin store cannot be
         user-authored.
         """
         root = tmp_path / "plugins"
@@ -1411,13 +1411,13 @@ class TestMcpEntryRecord:
             entry, candidate, plugin_store_roots=roots, name="demo-tools"
         )
 
-        # Home A is gone: now the record alone proves MUSELOOP wrote it.
+        # Home A is gone: now the record alone proves museloop wrote it.
         shutil.rmtree(tmp_path / "home-a")
         assert is_orphaned_recorded_mcp_entry("demo-tools", entry)
         assert is_museloop_owned_mcp_entry(entry, candidate, plugin_store_roots=roots, name="demo-tools")
         # Without the name, the record is not consulted at all.
         assert not is_museloop_owned_mcp_entry(entry, candidate, plugin_store_roots=roots)
-        # A MUSELOOP-disabled copy of the recorded entry is still MUSELOOP's.
+        # A museloop-disabled copy of the recorded entry is still museloop's.
         assert is_orphaned_recorded_mcp_entry("demo-tools", {**entry, "enabled": False})
 
     def test_an_unrecorded_entry_is_never_orphaned_even_when_its_root_is_gone(

@@ -6,8 +6,8 @@ See: ~/kb/museloop/bugs/inbox_delivers_during_permission_prompt.md
 Permission cases (P1-P8):
   P1: Empty prompt, unanswered
   P2: Trailing text ("What would you like to do next?"), unanswered
-  P3: MUSELOOP injection delivered during active prompt
-  P4: MUSELOOP injection delivered during active prompt (different text)
+  P3: museloop injection delivered during active prompt
+  P4: museloop injection delivered during active prompt (different text)
   P5: User answered y, agent continued
   P6: User typed long response instead of y/n/t
   P7: kiro-cli re-renders [y/n/t]: for each keystroke
@@ -58,7 +58,7 @@ class TestPermissionPromptActive:
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_p3_active_injection_delivered(self):
-        """P3: Permission prompt + MUSELOOP injection message delivered during prompt."""
+        """P3: Permission prompt + museloop injection message delivered during prompt."""
         output = load_fixture("kiro_cli_permission_active_injection.txt")
         provider = make_provider("museloop-code-explorer-expert")
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
@@ -258,7 +258,7 @@ class TestPermissionPromptEdgeCases:
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_real_ansi_active_injection(self):
-        """Real ANSI output: active prompt with MUSELOOP injection delivered.
+        """Real ANSI output: active prompt with museloop injection delivered.
 
         From 0895b67b.log: injection message delivered during permission prompt
         via \\r redraw on same line.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "MUSELOOP Agent Profile Frontmatter",
-  "description": "Validates the YAML frontmatter of a MUSELOOP agent profile .md file.",
+  "title": "museloop Agent Profile Frontmatter",
+  "description": "Validates the YAML frontmatter of a museloop agent profile .md file.",
   "type": "object",
   "required": ["name"],
   "properties": {
@@ -43,7 +43,7 @@
     "allowedTools": {
       "type": "array",
       "items": {"type": "string"},
-      "description": "MUSELOOP tool vocabulary allowlist."
+      "description": "museloop tool vocabulary allowlist."
     },
     "delegateTools": {
       "type": "array",
@@ -121,7 +121,7 @@
     "grokNativeWorkflows": {
       "type": "boolean",
       "default": false,
-      "description": "Grok Build only. Explicitly permits Grok-native subagents, workflows, and /goal in this MUSELOOP terminal."
+      "description": "Grok Build only. Explicitly permits Grok-native subagents, workflows, and /goal in this museloop terminal."
     },
     "skills": {
       "type": "array",
@@ -129,11 +129,11 @@
     },
     "container": {
       "type": "object",
-      "description": "MUSELOOP-native container settings. Consumed by the provider layer, not passed through to provider JSON.",
+      "description": "museloop-native container settings. Consumed by the provider layer, not passed through to provider JSON.",
       "properties": {
         "path_maps": {
           "type": "array",
-          "description": "Host-to-guest path translations for provider files used inside a container. MUSELOOP rewrites matching prefixes using the longest match; it does not create the container or its bind mounts.",
+          "description": "Host-to-guest path translations for provider files used inside a container. museloop rewrites matching prefixes using the longest match; it does not create the container or its bind mounts.",
           "items": {
             "type": "object",
             "properties": {
@@ -152,7 +152,7 @@
     },
     "params": {
       "type": "object",
-      "description": "MUSELOOP-native. The params a workflow step that uses this profile must fill, by name. Never passed to provider JSON. Step values are journaled in plaintext, so a param never holds a secret. The profile validator also checks that a default is one of the enum values, and that a string default or enum value has no {{...}} placeholder.",
+      "description": "museloop-native. The params a workflow step that uses this profile must fill, by name. Never passed to provider JSON. Step values are journaled in plaintext, so a param never holds a secret. The profile validator also checks that a default is one of the enum values, and that a string default or enum value has no {{...}} placeholder.",
       "maxProperties": 32,
       "propertyNames": {
         "type": "string",
@@ -271,7 +271,7 @@
     "x-museloop-source-stem": {
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,64}$",
-      "description": "MUSELOOP-generated context-copy provenance. Records the original profile source stem."
+      "description": "museloop-generated context-copy provenance. Records the original profile source stem."
     }
   },
   "additionalProperties": false

@@ -529,7 +529,7 @@ class TestHerdrAppInboxSubmitConfirmation:
     """herdr-app: herdr-core submits 200 ms after the paste, whatever the provider asks.
 
     herdr-core's terminal.send waits a fixed PASTE_GAP (200 ms; a template's
-    paste_gap_ms is the only override, input.rs) before Enter, and MUSELOOP cannot
+    paste_gap_ms is the only override, input.rs) before Enter, and museloop cannot
     ask for more per send. Claude Code asks for 2.0 s because a too-early
     Enter is swallowed. Inbox deliveries on herdr-app run off the event loop
     (HerdrAppInboxService uses asyncio.to_thread), so they run the submit

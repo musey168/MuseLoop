@@ -27,7 +27,7 @@ from museloop.backends.tmux_backend import TmuxBackend
 
 APP_LOGGER = "museloop.backends.herdr_app_backend"
 
-# The labels every MUSELOOP terminal carries today, before and after this change.
+# The labels every museloop terminal carries today, before and after this change.
 EXISTING_KEYS = {
     "herdr.space",
     "herdr.tab",
@@ -192,7 +192,7 @@ def test_label_values_reach_terminal_run_verbatim(backend, hc, tmp_path, value):
         # the match is literal and case-sensitive
         "HERDR.space",
         "Herdr.tab",
-        "MUSELOOP.managed",
+        "museloop.managed",
     ],
 )
 def test_keys_that_only_resemble_reserved_ones_are_kept(backend, hc, tmp_path, caplog, key):

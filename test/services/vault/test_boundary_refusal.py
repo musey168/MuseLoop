@@ -65,13 +65,13 @@ def _boundary_state(tmp_path, monkeypatch, *, enabled: bool = True) -> _Boundary
 
     root = tmp_path / "vault"
     root.mkdir()
-    managed = root / "MUSELOOP"
+    managed = root / "museloop"
     managed.mkdir()
     vault = VaultSpec(
         id="boundary-vault",
         root=str(root),
-        managed_folder="MUSELOOP",
-        mappings=[FolderMapping(folder="MUSELOOP", scope="global", writable=True)],
+        managed_folder="museloop",
+        mappings=[FolderMapping(folder="museloop", scope="global", writable=True)],
     )
     config = {
         "value": VaultConfig(
@@ -86,7 +86,7 @@ def _boundary_state(tmp_path, monkeypatch, *, enabled: bool = True) -> _Boundary
 
 
 def _write_refused_and_healthy(state: _BoundaryState) -> None:
-    managed = state.root / "MUSELOOP"
+    managed = state.root / "museloop"
     (managed / "\\refused.md").write_text("refused payload", encoding="utf-8")
     (managed / "healthy.md").write_text("healthy payload", encoding="utf-8")
 
@@ -99,8 +99,8 @@ def test_reconcile_refuses_bad_entry_without_projection_or_healthy_identity_chur
 
     first = reconcile_module.reconcile(state.vault, apply=True, run_id="boundary-first")
     with state.session() as db:
-        refused = db.query(VaultNoteModel).filter_by(vault_relpath="MUSELOOP/\\refused.md").one()
-        healthy = db.query(VaultNoteModel).filter_by(vault_relpath="MUSELOOP/healthy.md").one()
+        refused = db.query(VaultNoteModel).filter_by(vault_relpath="museloop/\\refused.md").one()
+        healthy = db.query(VaultNoteModel).filter_by(vault_relpath="museloop/healthy.md").one()
         healthy_identity = (healthy.note_uid, healthy.museloop_key)
         assert refused.status == "skipped"
         assert refused.content_sha256 is None
@@ -125,7 +125,7 @@ def test_reconcile_refuses_bad_entry_without_projection_or_healthy_identity_chur
             .count()
             == 0
         )
-        finding = db.query(VaultFindingModel).filter_by(vault_relpath="MUSELOOP/\\refused.md").one()
+        finding = db.query(VaultFindingModel).filter_by(vault_relpath="museloop/\\refused.md").one()
         assert finding.code == FindingCode.PATH_ESCAPES_ROOT.value
 
     recalled = asyncio.run(
@@ -151,7 +151,7 @@ def test_reconcile_refuses_bad_entry_without_projection_or_healthy_identity_chur
 
     second = reconcile_module.reconcile(state.vault, apply=True, run_id="boundary-second")
     with state.session() as db:
-        repeated_healthy = db.query(VaultNoteModel).filter_by(vault_relpath="MUSELOOP/healthy.md").one()
+        repeated_healthy = db.query(VaultNoteModel).filter_by(vault_relpath="museloop/healthy.md").one()
         assert (repeated_healthy.note_uid, repeated_healthy.museloop_key) == healthy_identity
         assert db.query(VaultNoteModel).count() == 2
         assert db.query(MemoryMetadataModel).filter_by(source_kind="vault").count() == 1
@@ -163,7 +163,7 @@ def test_reconcile_refuses_bad_entry_without_projection_or_healthy_identity_chur
 
 def test_public_store_refresh_succeeds_with_refused_entry_present(tmp_path, monkeypatch) -> None:
     state = _boundary_state(tmp_path, monkeypatch)
-    (state.root / "MUSELOOP" / "\\refused.md").write_text("refused", encoding="utf-8")
+    (state.root / "museloop" / "\\refused.md").write_text("refused", encoding="utf-8")
 
     stored = asyncio.run(
         state.service.store(
@@ -176,10 +176,10 @@ def test_public_store_refresh_succeeds_with_refused_entry_present(tmp_path, monk
 
     assert stored.action == "created"
     assert stored.source_kind == "vault"
-    assert (state.root / "MUSELOOP" / "stored.md").exists()
+    assert (state.root / "museloop" / "stored.md").exists()
     with state.session() as db:
         assert (
-            db.query(VaultNoteModel).filter_by(vault_relpath="MUSELOOP/\\refused.md").one().status
+            db.query(VaultNoteModel).filter_by(vault_relpath="museloop/\\refused.md").one().status
             == "skipped"
         )
         assert db.query(MemoryMetadataModel).filter_by(key="stored").one().source_kind == "vault"
@@ -198,7 +198,7 @@ def test_public_migration_refresh_succeeds_with_refused_entry_present(
             key="migrated",
         )
     )
-    (state.root / "MUSELOOP" / "\\refused.md").write_text("refused", encoding="utf-8")
+    (state.root / "museloop" / "\\refused.md").write_text("refused", encoding="utf-8")
     state.config["value"] = VaultConfig(enabled=True, vaults=[state.vault])
     binding = VaultBinding.from_spec(state.vault, state.vault.mappings[0], "global", None)
 
@@ -213,10 +213,10 @@ def test_public_migration_refresh_succeeds_with_refused_entry_present(
 
     assert report.migrated == 1
     assert report.failed == 0
-    assert (state.root / "MUSELOOP" / "migrated.md").exists()
+    assert (state.root / "museloop" / "migrated.md").exists()
     with state.session() as db:
         assert (
-            db.query(VaultNoteModel).filter_by(vault_relpath="MUSELOOP/\\refused.md").one().status
+            db.query(VaultNoteModel).filter_by(vault_relpath="museloop/\\refused.md").one().status
             == "skipped"
         )
         assert (
@@ -241,7 +241,7 @@ def test_unsupported_receipt_relpath_keeps_native_identity_dormant(tmp_path, mon
                 native_relpath="global/wiki/global/migrated.md",
                 native_snapshot_sha256="native-digest",
                 vault_id=state.vault.id,
-                managed_relpath="MUSELOOP/\\refused.md",
+                managed_relpath="museloop/\\refused.md",
                 vault_note_uid="receipt-note",
                 published_content_sha256="published-digest",
                 superseded_edges="[]",

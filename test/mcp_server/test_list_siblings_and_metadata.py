@@ -108,7 +108,7 @@ class TestListSiblingsImpl:
         )
 
     def test_no_terminal_id_returns_error_without_network_call(self):
-        """Outside a MUSELOOP terminal (no MUSELOOP_TERMINAL_ID) the tool must fail
+        """Outside a museloop terminal (no MUSELOOP_TERMINAL_ID) the tool must fail
         fast with a clear error, not attempt to call the API with no
         identity to scope the query to."""
         with patch("museloop.mcp_server.server.requests.get") as mock_get:

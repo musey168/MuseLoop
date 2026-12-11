@@ -1141,7 +1141,7 @@ class TestKiroToolsWrittenAtInstall:
     """``museloop install --provider kiro_cli`` writes the resolved policy into ``tools``.
 
     On Kiro ``tools`` is availability and ``allowedTools`` only suppresses
-    prompts (MUSELOOP launches --trust-all-tools), so ``tools`` is the only field
+    prompts (museloop launches --trust-all-tools), so ``tools`` is the only field
     that restricts anything. See ``kiro_agent_tools`` for the translation.
     """
 

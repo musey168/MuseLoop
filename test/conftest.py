@@ -106,11 +106,11 @@ pytest_plugins = (
 # real HOME, it used to: Antigravity tests merged the developer's installed agent
 # plugins (from the real ``~/.museloop/agent-plugins``) into a
 # profile and wrote the result into the real ``~/.gemini/config/mcp_config.json``;
-# memory tests left ``vault-projection-*.lock`` files in the real MUSELOOP home; and
+# memory tests left ``vault-projection-*.lock`` files in the real museloop home; and
 # about thirty tests failed because they saw the live fleet, installed plugins
 # and Kiro agents instead of an empty home.
 #
-# Most of MUSELOOP's home-derived paths are module constants evaluated at import
+# Most of museloop's home-derived paths are module constants evaluated at import
 # (``constants.MUSELOOP_HOME_DIR`` and everything built on it, ``KIRO_AGENTS_DIR``,
 # ``COPILOT_AGENTS_DIR``, ``OPENCODE_CONFIG_DIR``, ``settings_service._DEFAULTS``),
 # and the DB engine binds to ``MUSELOOP_HOME_DIR`` at import too. Monkeypatching each
@@ -139,7 +139,7 @@ pytest_plugins = (
 # The decision is made when this module is imported, which pytest does before
 # any other conftest and so before anything imports ``museloop``.
 
-#: Variables that relocate a provider's or MUSELOOP's config root. Removed so each
+#: Variables that relocate a provider's or museloop's config root. Removed so each
 #: root falls back to its default under the fake HOME.
 HOME_ROOT_ENV_VARS = (
     "MUSELOOP_HOME_DIR",
@@ -270,7 +270,7 @@ def _isolate_home() -> None:
             _PINNED_ROOT_ENV[name] = value
         else:
             os.environ.pop(name, None)
-    # The Rust toolchain is a build tool, not MUSELOOP or provider state: keep using
+    # The Rust toolchain is a build tool, not museloop or provider state: keep using
     # the developer's rustup toolchains and cargo cache, or test_no_ffi_guard's
     # ``cargo metadata`` finds no default toolchain and would otherwise have to
     # download the whole crate index into the fake home on every session. cargo
@@ -288,7 +288,7 @@ def _isolate_home() -> None:
 
 
 def _isolate_memory_home() -> None:
-    """Keep live-provider sessions' MUSELOOP memory outside the real HOME."""
+    """Keep live-provider sessions' museloop memory outside the real HOME."""
     import atexit
     import shutil
     import tempfile
@@ -357,7 +357,7 @@ def _adopt_controller_isolation() -> None:
 def _own_worker_home() -> str:
     """Give this xdist worker a fake home of its own, and point HOME at it.
 
-    Workers used to share the controller's fake home. Everything MUSELOOP keeps under
+    Workers used to share the controller's fake home. Everything museloop keeps under
     ``~/.museloop`` (the SQLite database, ``tmp/term-*.mcp.json``,
     the workflow and ephemeral stores) was then shared by every worker, so tests
     that are independent in a serial run collided across processes: one worker's
@@ -380,7 +380,7 @@ def _own_worker_home() -> str:
 # tmux isolation
 # --------------------------------------------------------------------------- #
 #
-# The suite must never reach a tmux server it did not start. MUSELOOP's own agents run
+# The suite must never reach a tmux server it did not start. museloop's own agents run
 # inside tmux, so a contributor's pytest is often started from a tmux pane, and
 # then ``TMUX`` names that pane's server. tmux gives ``TMUX`` priority over
 # ``TMUX_TMPDIR``, so a test that only sets ``TMUX_TMPDIR`` still talks to the
@@ -679,12 +679,12 @@ def pytest_sessionfinish(session, exitstatus):
         return
     lines = []
     if changed:
-        lines.append("Decision state changed under startup MUSELOOP home: " + ", ".join(changed))
+        lines.append("Decision state changed under startup museloop home: " + ", ".join(changed))
     stash = getattr(session.config, "stash", None)
     from_workers = stash.get(_DECISION_HOME_WORKER_CHANGES, []) if stash is not None else []
     for worker, names in from_workers:
         lines.append(
-            "Decision state changed under startup MUSELOOP home: "
+            "Decision state changed under startup museloop home: "
             + ", ".join(names)
             + f" (pytest-xdist worker {worker})"
         )
@@ -733,7 +733,7 @@ def ensure_museloop_home_schema() -> None:
     test on every losing worker, not just the database tests:
     ``pytest -n 4 test/services/vault`` on a fresh home reported 336-448 errors
     (haofeif, #1049 review at 10587987). ``DEVELOPMENT.md`` documents
-    ``uv run pytest -n auto``, and a machine that has never run MUSELOOP reaches the
+    ``uv run pytest -n auto``, and a machine that has never run museloop reaches the
     same state with the default home.
 
     ``flock`` rather than a marker file for the same reasons as
@@ -814,7 +814,7 @@ def _museloop_home_schema(_memory_home_guard) -> None:
 
     Conditional on the *whole* schema being absent, not on one table. An
     un-initialized home gets the full ``init_db()``; a home that already holds
-    any MUSELOOP table is left exactly as it is. Calling ``init_db()`` unconditionally
+    any museloop table is left exactly as it is. Calling ``init_db()`` unconditionally
     would re-run all of its migrators -- several of which rebuild tables -- over
     a developer's live home on every pytest invocation, and would silently
     repair a half-migrated home mid-session, masking the migration gaps that
@@ -1015,7 +1015,7 @@ def _restore_cors_origins():
 
 @pytest.fixture(autouse=True)
 def _hermetic_museloop_env(monkeypatch, tmp_path):
-    """Keep tests independent of MUSELOOP runtime identity and persisted settings.
+    """Keep tests independent of museloop runtime identity and persisted settings.
 
     Settings reads use a fresh per-test file while ``MUSELOOP_HOME_DIR`` stays
     unchanged, so tests see documented defaults without invalidating assertions
@@ -1109,7 +1109,7 @@ def hermetic_kiro_agent_store(_empty_home, tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _hermetic_ephemeral_store(monkeypatch, tmp_path_factory):
-    """Keep the ephemeral store and MUSELOOP's lock dir out of the startup MUSELOOP home.
+    """Keep the ephemeral store and museloop's lock dir out of the startup museloop home.
 
     Every in-process ``lifespan`` runs the ephemeral startup sweep (#1079), which
     deletes rowless live files and prunes aged records. Against a developer's real

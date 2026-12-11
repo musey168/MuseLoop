@@ -1,4 +1,4 @@
-"""Tests for MUSELOOP environment variable utilities."""
+"""Tests for museloop environment variable utilities."""
 
 import os
 

@@ -273,7 +273,7 @@ class TestMockApprovalMagicOnTheRealBinary:
         assert provider.get_status(buffer) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_an_empty_line_first_does_not_answer_it(self, provider, live_mock_cli, monkeypatch):
-        """MUSELOOP's bracketed paste can deliver an empty line before the answer."""
+        """museloop's bracketed paste can deliver an empty line before the answer."""
         monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "1")
         live_mock_cli.ask()
         live_mock_cli.send("")
@@ -294,7 +294,7 @@ class TestMockApprovalMagicOnTheRealBinary:
         assert provider.get_status(buffer) == TerminalStatus.COMPLETED
 
     def test_any_other_answer_is_reported_as_unexpected(self, live_mock_cli):
-        """Only y and n are accepted, so a change in MUSELOOP's decision translation shows."""
+        """Only y and n are accepted, so a change in museloop's decision translation shows."""
         live_mock_cli.ask()
         live_mock_cli.send("x")
         buffer = live_mock_cli.read_until("> MOCK: unexpected answer x")

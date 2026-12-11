@@ -1,6 +1,6 @@
 """Prototype cross-tenant conformance test for AG-UI (``/agui/v1``), issue #1160.
 
-MUSELOOP has **no tenant model yet** (#778 is open): no request carries a tenant, an owner
+museloop has **no tenant model yet** (#778 is open): no request carries a tenant, an owner
 or a membership, and nothing in ``/agui/v1`` filters by one. So this file cannot, and
 does not, prove a tenant boundary. It pins what the surface does **today**, for a
 server with one operator, so that the day a tenant model lands these are the tests

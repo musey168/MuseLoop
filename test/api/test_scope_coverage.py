@@ -99,7 +99,7 @@ def test_every_mutating_route_is_scope_gated():
 # --------------------------------------------------------------------------- #
 _OPEN_READS = {
     # Protocol/discovery surfaces that must answer before a caller can hold a
-    # token at all, and MUSELOOP's liveness probe.
+    # token at all, and museloop's liveness probe.
     "/.well-known/oauth-protected-resource",
     "/health",
     # Static profile schema/template metadata, identical on every install. The

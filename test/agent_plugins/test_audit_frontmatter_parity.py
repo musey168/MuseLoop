@@ -1,11 +1,11 @@
-"""The audit validator and the creator's snippet find frontmatter as MUSELOOP does.
+"""The audit validator and the creator's snippet find frontmatter as museloop does.
 
-MUSELOOP reads SKILL.md with python-frontmatter (``utils/skills.py``): the text is
+museloop reads SKILL.md with python-frontmatter (``utils/skills.py``): the text is
 stripped, then split on ``^-{3,}\\s*$`` in multiline mode. The audit validator
 (``museloop-agent-plugin-audit/scripts/validate_agent_plugin.py``) and the
 measurement snippet in ``museloop-agent-plugin-creator/SKILL.md`` port that rule
 rather than importing the library. Each shape below is run through all three, so
-a verdict that disagrees with MUSELOOP's own ``validate_skill_folder`` fails here.
+a verdict that disagrees with museloop's own ``validate_skill_folder`` fails here.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ AUDIT_SCRIPT = (
 CREATOR_SKILL = REPO_ROOT / "skills" / "museloop-agent-plugin-creator" / "SKILL.md"
 DESCRIPTION_MAX = 1024
 
-# An indented '---' inside a block scalar is part of the value for MUSELOOP. The
+# An indented '---' inside a block scalar is part of the value for museloop. The
 # filler takes the description past the limit only if the audit reads past it.
 _FILLER = "\n".join(f"  Line {n:03d} of a long description that keeps going." for n in range(24))
 SHAPES = {
@@ -89,7 +89,7 @@ def _run_creator(skill: Path) -> subprocess.CompletedProcess:
 
 
 def _museloop(skill: Path):
-    """MUSELOOP's verdict: the metadata it loads, plus its body line count."""
+    """museloop's verdict: the metadata it loads, plus its body line count."""
     metadata = validate_skill_folder(skill)
     _, content = _load_skill_folder(skill)
     return metadata, len(content.splitlines())
@@ -97,7 +97,7 @@ def _museloop(skill: Path):
 
 @pytest.mark.parametrize("name", sorted(SHAPES))
 def test_museloop_loads_every_shape(tmp_path, name):
-    """The premise: MUSELOOP's own loader accepts all four, so none may be SKIPPED."""
+    """The premise: museloop's own loader accepts all four, so none may be SKIPPED."""
     metadata, _ = _museloop(_skill_dir(tmp_path, name))
     assert metadata.name == name
 

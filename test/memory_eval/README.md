@@ -4,7 +4,7 @@ This hermetic corpus has 60 invented Atlas-project notes and gold questions. It
 measures keyword and natural-language precision at 1 and 3, multi-hop full and
 coverage, whether a current note ranks above a stale note, tokens per recall,
 and invisible notes. It runs the production `MemoryService` in-process against
-a new temporary home; it never reads a configured MUSELOOP memory home.
+a new temporary home; it never reads a configured museloop memory home.
 
 The 60-note P0 corpus currently records these legacy baselines (rounded to two
 decimal places):
@@ -39,7 +39,7 @@ owns visibility, P3 owns default ranking, and P4 owns relationship expansion.
 An operator-store evaluation runner is planned under #1329 but does not exist
 yet. When implemented, it must evaluate only a read-only copy in a newly
 created temporary directory and retain the same temporary-home refusal used by
-this harness. Never point an evaluation process at the live MUSELOOP home.
+this harness. Never point an evaluation process at the live museloop home.
 
 The synthetic fixture runner above is the CI baseline and does not seed or
 inspect operator data.

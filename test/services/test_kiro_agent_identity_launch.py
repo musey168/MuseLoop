@@ -1,4 +1,4 @@
-"""Kiro launches run the agent MUSELOOP asked for, or nothing (#1074).
+"""Kiro launches run the agent museloop asked for, or nothing (#1074).
 
 kiro-cli does not refuse an ``--agent`` it cannot load: it prints ``agent "<name>"
 not found, using "kiro_default"`` and starts its built-in default agent with every
@@ -747,7 +747,7 @@ class TestTheIdIsAllocatedBeforeItIsMarkedInFlight:
 
 class TestAKiroInitThatEndsBeforeItsCheckIsUntrusted:
     """A Kiro launch whose init ends before its header check passed is reclaimed
-    and refused input, whatever ended it (#1074): MUSELOOP never confirmed which agent
+    and refused input, whatever ended it (#1074): museloop never confirmed which agent
     that pane is running."""
 
     @pytest.mark.asyncio
@@ -869,7 +869,7 @@ class TestAKiroInitThatEndsBeforeItsCheckIsUntrusted:
 class TestRestartsAroundTheRecord:
     @pytest.mark.asyncio
     async def test_a_restart_during_delivery_after_verification_accepts_the_resend(self, pane):
-        """Verified before the restart: the pane is the agent MUSELOOP asked for, so the
+        """Verified before the restart: the pane is the agent museloop asked for, so the
         interrupted_init row keeps its runtime and accepts the re-send, and "re-send
         the task" stays true."""
         tid = _row(identity_verified=True, initial_delivery={"state": "pending"})
@@ -934,7 +934,7 @@ class TestRestartsAroundTheRecord:
 class TestInputBeforeOrWithoutTheRecord:
     @pytest.mark.asyncio
     async def test_input_during_init_waits_and_is_delivered_once_verified(self, kiro_create, pane):
-        """The race the inbox could hit: Kiro reaches its prompt before MUSELOOP reads
+        """The race the inbox could hit: Kiro reaches its prompt before museloop reads
         the header. Input is refused as pending, the inbox message stays pending,
         and it is delivered once the check is recorded."""
         reached, release = _blocking_header_read(pane.backend)

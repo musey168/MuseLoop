@@ -223,7 +223,7 @@ class TestExpansionTargets:
 
 
 class TestMuseloopSuppliedEnv:
-    """§9.1 — MUSELOOP supplies both placeholders itself, after the plugin's env."""
+    """§9.1 — museloop supplies both placeholders itself, after the plugin's env."""
 
     def test_plugin_root_and_data_are_injected(self, roots):
         root, data = roots
@@ -234,7 +234,7 @@ class TestMuseloopSuppliedEnv:
         assert env["PLUGIN_DATA"] == str(data)
 
     def test_a_plugin_declaring_a_reserved_key_invalidates_that_entry(self, roots):
-        """Requirement 18.5 — never let a plugin override MUSELOOP-supplied values."""
+        """Requirement 18.5 — never let a plugin override museloop-supplied values."""
         root, data = roots
         result = map_mcp_config(
             root,
@@ -450,7 +450,7 @@ class TestTransportMatrix:
         assert "mcp.server_name_unsupported" in codes(result)
 
     def test_that_name_is_accepted_by_a_provider_without_the_constraint(self, roots):
-        """The constraint is the provider's, not MUSELOOP's — nobody else is penalised."""
+        """The constraint is the provider's, not museloop's — nobody else is penalised."""
         root, data = roots
         result = map_mcp_config(
             root, data, config({"Acme": {"type": "stdio", "command": "x"}}), provider="kiro_cli"
@@ -547,7 +547,7 @@ class TestCredentialWarnings:
 
 
 class TestPreExpansionMarker:
-    """Requirement 18.4 — MUSELOOP's own interpolation must skip a mapped entry."""
+    """Requirement 18.4 — museloop's own interpolation must skip a mapped entry."""
 
     def test_every_mapped_entry_is_marked(self, roots):
         root, data = roots
@@ -567,7 +567,7 @@ class TestPreExpansionMarker:
         assert stripped["command"] == "x"
 
     def test_only_the_unmarked_entry_is_re_resolved(self, monkeypatch):
-        """MUSELOOP's ``${VAR}`` pass must skip a marked entry and process the rest.
+        """museloop's ``${VAR}`` pass must skip a marked entry and process the rest.
 
         Driven through the REAL comprehension, in the module that owns it. Two
         earlier versions of this test did not do that and so could not fail:
@@ -583,7 +583,7 @@ class TestPreExpansionMarker:
         The end-to-end assertions live in ``test_mcp_delivery.py``, which
         installs a plugin, runs ``install_agent``, and reads the provider config.
         What is left here is the unit-level fact ``mcp_delivery`` owns: given a
-        mixed ``mcpServers`` dict, MUSELOOP's resolution sees exactly the unmarked
+        mixed ``mcpServers`` dict, museloop's resolution sees exactly the unmarked
         entries, and the marked one keeps its unexpanded literal.
         """
         from museloop.agent_plugins import mcp_delivery
@@ -606,7 +606,7 @@ class TestPreExpansionMarker:
         # all that reach the comprehension, which is exactly what is under test.
         mcp_delivery.apply_plugin_mcp_servers(profile, persisted=True, normalize_existing=True)
 
-        assert seen == [ordinary], "MUSELOOP's resolution must see the unmarked entry and only it"
+        assert seen == [ordinary], "museloop's resolution must see the unmarked entry and only it"
         assert profile.mcpServers["marked"]["args"] == [
             "${FOO}"
         ], "the plugin's literal must survive unexpanded"

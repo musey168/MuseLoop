@@ -1,11 +1,11 @@
-"""``params`` is MUSELOOP-native: no provider's native agent file or agent JSON carries it.
+"""``params`` is museloop-native: no provider's native agent file or agent JSON carries it.
 
 Contract section 1. Each writer below builds its file from named profile fields, so a
 declared param never reaches a provider. One test per writer, each with a profile whose
 params use marker names and descriptions that appear nowhere else, and each asserting
 the markers are absent from everything the writer produced.
 
-Not covered here, by design: the context copy under ``agent-context``. It is MUSELOOP's own
+Not covered here, by design: the context copy under ``agent-context``. It is museloop's own
 copy of the profile file, stored as written, and every frontmatter key is in it.
 """
 

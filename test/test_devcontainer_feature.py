@@ -1,4 +1,4 @@
-"""Regression checks for the MUSELOOP devcontainer feature files."""
+"""Regression checks for the museloop devcontainer feature files."""
 
 from __future__ import annotations
 

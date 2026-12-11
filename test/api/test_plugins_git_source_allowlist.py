@@ -1,4 +1,4 @@
-"""``POST /plugins`` cannot reach ``git clone`` with a transport or host MUSELOOP refuses.
+"""``POST /plugins`` cannot reach ``git clone`` with a transport or host museloop refuses.
 
 The route builds the ``PluginSource`` itself and, with ``"kind": "git"`` in the
 body, skips the CLI's shape heuristic entirely, so the allowlist has to live in

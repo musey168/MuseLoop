@@ -92,7 +92,7 @@ test/
 ├── clients/                  # Client tests
 │   ├── test_database.py
 │   └── test_tmux_send_keys.py
-├── e2e/                      # End-to-end tests (require running MUSELOOP server)
+├── e2e/                      # End-to-end tests (require running museloop server)
 │   ├── conftest.py
 │   ├── test_assign.py
 │   ├── test_handoff.py

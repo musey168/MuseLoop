@@ -263,7 +263,7 @@ async def test_explicit_model_override_is_probed_even_when_profile_has_none():
 async def test_v2_launches_on_a_wrapper_that_does_not_advertise_legacy_ui():
     """A wrapper without --legacy-ui is fully usable and must not be rejected.
 
-    MUSELOOP no longer has a legacy-UI retry to fall back to, so the flag is not a
+    museloop no longer has a legacy-UI retry to fall back to, so the flag is not a
     requested capability. It cannot be one: --legacy-ui conflicts with
     --agent-engine=v2 and its bare form selects the v1 engine, which serves no
     MCP tools at all.

@@ -118,7 +118,7 @@ def tmux_socket(short_tmpdir):
     """A private tmux socket path, with the server killed on the way out.
 
     Private socket: these tests must never see — or reap — the developer's own
-    tmux sessions, and MUSELOOP's real sessions live on the default socket.
+    tmux sessions, and museloop's real sessions live on the default socket.
     """
     socket_path = short_tmpdir / f"s-{uuid.uuid4().hex[:6]}.sock"
     try:
@@ -254,7 +254,7 @@ class TestConfirmedAnswers:
         """Same, via the other message tmux uses ("no server running on ...").
 
         Reached when the socket FILE outlives its server, which is what a
-        ``kill-server`` leaves behind — the ordinary end state of a MUSELOOP session,
+        ``kill-server`` leaves behind — the ordinary end state of a museloop session,
         so this must not be an error either.
         """
         _start_session(tmux_socket, "museloop-alive")
@@ -399,7 +399,7 @@ class TestUnlinkedSocketUnderALiveServer:
         Pins the bottom tier for real (not with a stubbed probe): this server was
         started with an explicit ``-S``, so the socket path is in its argv. That
         is exactly the tier's blind spot too — a server started WITHOUT ``-S``
-        (every real MUSELOOP server) does not name its socket, which is why this tier
+        (every real museloop server) does not name its socket, which is why this tier
         can only ever answer ALIVE or UNKNOWN here, never ABSENT.
         """
         _hide_kernel_socket_table(monkeypatch)

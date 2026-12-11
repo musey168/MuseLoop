@@ -1,4 +1,4 @@
-"""#1099: provider.route through the decision engine, asked first and within MUSELOOP's options."""
+"""#1099: provider.route through the decision engine, asked first and within museloop's options."""
 
 import asyncio
 import logging
@@ -391,7 +391,7 @@ async def test_the_fixed_table_never_answers_an_ephemeral_provider_ask(route, ca
     assert not [r for r in caplog.records if "failing" in r.getMessage()]
 
 
-# The invariant: only decision_inputs asks provider.route, with MUSELOOP's own options.
+# The invariant: only decision_inputs asks provider.route, with museloop's own options.
 
 
 @pytest.mark.asyncio

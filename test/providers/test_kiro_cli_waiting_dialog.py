@@ -2,7 +2,7 @@
 
 The traces are scrubbed from two live captures of a Kiro 2.x TUI terminal whose "shell requires approval"
 dialog was open: ``GET /terminals/{id}/output?mode=full`` and ``tmux capture-pane -p -e`` of the viewport.
-MUSELOOP reported ``idle`` while the dialog was open. The full buffer held no OSC 7501 report and no idle prompt
+museloop reported ``idle`` while the dialog was open. The full buffer held no OSC 7501 report and no idle prompt
 below the working text: the agent's own transcript quoted the footer phrase "Kiro is working", and Check 2
 of ``get_status`` returned PROCESSING for it before it ever looked at the dialog. The status monitor's
 sticky latch then refused PROCESSING over the latched IDLE, so the terminal kept reading idle.

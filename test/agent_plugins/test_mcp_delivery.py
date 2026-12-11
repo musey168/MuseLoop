@@ -46,7 +46,7 @@ def stdio(command: str = "demo-server", **extra) -> dict:
 
 @pytest.fixture
 def agent_workspace(tmp_path, monkeypatch):
-    """A temp MUSELOOP home wired into ``install_service``, plus a plugin store.
+    """A temp museloop home wired into ``install_service``, plus a plugin store.
 
     Mirrors ``test/services/test_install_service.py::install_workspace`` — the
     established way to drive ``install_agent`` without touching a real home — and
@@ -117,7 +117,7 @@ def agent_workspace(tmp_path, monkeypatch):
 #: Required by every test below whose subject is the per-agent GRANT — OpenCode's
 #: ``agent.<id>.tools`` map is that provider's ``@<server>`` grant, and a
 #: plugin-provided server is no longer auto-granted to a profile that did not ask
-#: for it (issue #573 AC7, R1.1/R1.2). These tests are about whether MUSELOOP's grant
+#: for it (issue #573 AC7, R1.1/R1.2). These tests are about whether museloop's grant
 #: is merged rather than clobbering, and whether it is withdrawn again; naming the
 #: server is how they keep a grant to observe. The absence case is owned by
 #: ``test_no_auto_grant.py``.
@@ -198,7 +198,7 @@ class TestTheRealSeam:
     def test_an_unrelated_placeholder_stays_literal_in_the_provider_config(self, agent_workspace):
         """The reason the marker exists, asserted at the far end of the pipeline.
 
-        MUSELOOP's ``resolve_env_vars`` pass would happily expand ``${NOT_OURS}``; §9.2
+        museloop's ``resolve_env_vars`` pass would happily expand ``${NOT_OURS}``; §9.2
         forbids a client performing any expansion beyond the two placeholders. The
         marker is what makes that pass skip the entry, so this test failing means
         either the marker was dropped or the merge happened after the pass.
@@ -218,7 +218,7 @@ class TestTheRealSeam:
         assert args[-1] == "${NOT_OURS}", args
 
     def test_the_internal_marker_never_reaches_the_provider_config(self, agent_workspace):
-        """``x-museloop-pre-expanded`` is MUSELOOP bookkeeping and not part of any format."""
+        """``x-museloop-pre-expanded`` is museloop bookkeeping and not part of any format."""
         from museloop.services.install_service import install_agent
 
         install_plugin(agent_workspace, "demo", mcp=mcp_doc(**{"demo-tools": stdio()}))
@@ -552,10 +552,10 @@ class TestOpencodeConfigClobberGuard:
     """Finding 2 — a plugin server must never overwrite a user's opencode.json entry."""
 
     def _seed_user_entry(self, workspace, *, name: str) -> dict:
-        """Write a user-authored ``opencode.json`` entry MUSELOOP has no basis to claim.
+        """Write a user-authored ``opencode.json`` entry museloop has no basis to claim.
 
         Its command resolves *outside* the plugin store and it is enabled, so
-        ``is_museloop_owned_mcp_entry`` cannot treat it as MUSELOOP's on any of its rules.
+        ``is_museloop_owned_mcp_entry`` cannot treat it as museloop's on any of its rules.
         """
         entry = {"type": "local", "command": ["/usr/local/bin/user-thing"], "enabled": True}
         config = workspace["opencode_config"]
@@ -598,7 +598,7 @@ class TestOpencodeConfigClobberGuard:
         assert any(f.code == "mcp_delivery.opencode_config_collision" for f in captured), [
             f.code for f in captured
         ]
-        # (3) The agent is NOT granted a tool alias for a server MUSELOOP did not write.
+        # (3) The agent is NOT granted a tool alias for a server museloop did not write.
         agent_tools = data.get("agent", {}).get("worker", {}).get("tools", {})
         assert "shared-tools*" not in agent_tools
 
@@ -618,13 +618,13 @@ class TestOpencodeConfigIdempotentReplay:
         )
         opencode_workspace["write_profile"]("worker", frontmatter=NAMES_DEMO_TOOLS)
 
-        # First install writes the plugin server as MUSELOOP's own entry.
+        # First install writes the plugin server as museloop's own entry.
         assert install_service.install_agent("worker", "opencode_cli").success
         first = opencode_json(opencode_workspace)
         assert first["mcp"]["demo-tools"]["enabled"] is True
         assert first["agent"]["worker"]["tools"]["demo-tools*"] is True
 
-        # Second install: the entry MUSELOOP now finds is byte-equal to what it would
+        # Second install: the entry museloop now finds is byte-equal to what it would
         # write, so ``is_museloop_owned_mcp_entry`` must treat it as owned — no collision,
         # and the server stays delivered. Were replay misreported as a collision the
         # server could never be installed a second time.
@@ -643,7 +643,7 @@ class TestOpencodeRemovalIsDisableNotDelete:
     """Finding 1 — the asymmetry is the point.
 
     OpenCode's shared config is edited in place, so a withdrawn plugin server is
-    set ``enabled: false`` (deleting it risks a key MUSELOOP may not own; leaving it
+    set ``enabled: false`` (deleting it risks a key museloop may not own; leaving it
     ``true`` spawns a binary whose ``PLUGIN_ROOT`` removal just deleted). Kiro and
     Copilot rewrite their per-agent files wholesale, so the same withdrawal leaves
     the server simply absent. Both sides are asserted here.
@@ -703,7 +703,7 @@ class TestOpencodeRemovalIsDisableNotDelete:
 
 
 def _remove_store(store: InstalledPluginStore) -> None:
-    """Delete a plugin store from disk, as removing an old MUSELOOP home would."""
+    """Delete a plugin store from disk, as removing an old museloop home would."""
     for directory in (store.plugins_dir, store.data_dir):
         shutil.rmtree(directory, ignore_errors=True)
     assert not store.plugins_dir.exists()
@@ -713,7 +713,7 @@ def _move_plugin_store(workspace, monkeypatch, *, keep_old: bool = False) -> Ins
     """Point the plugin store at a fresh tree, as a changed ``MUSELOOP_HOME_DIR`` would.
 
     ``opencode.json`` and its sidecar live under ``~/.aws/opencode`` and do not
-    follow ``MUSELOOP_HOME_DIR``, so after a home move the entries MUSELOOP wrote earlier
+    follow ``MUSELOOP_HOME_DIR``, so after a home move the entries museloop wrote earlier
     still name the OLD store. That is the state plugin-store containment cannot
     explain and a recorded ownership row can.
 
@@ -745,10 +745,10 @@ class TestOpencodeMcpEntryOwnershipIsRecorded:
     """#1154 — ``mcp`` entry ownership is recorded, the way grant ownership is.
 
     Before this, ownership of an ``mcp`` entry was inferred only from plugin-store
-    containment (design.md §10a, "Residual limitation"), so an entry MUSELOOP wrote
+    containment (design.md §10a, "Residual limitation"), so an entry museloop wrote
     under a different ``MUSELOOP_HOME_DIR`` was indistinguishable from a user's: it was
     reported as a collision, never updated, and never disabled. The sidecar now
-    records a fingerprint of every plugin-derived entry MUSELOOP writes.
+    records a fingerprint of every plugin-derived entry museloop writes.
     """
 
     def test_the_sidecar_records_a_fingerprint_of_each_delivered_entry(self, opencode_workspace):
@@ -820,7 +820,7 @@ class TestOpencodeMcpEntryOwnershipIsRecorded:
     def test_a_recorded_entry_the_user_rewrote_is_not_overwritten(
         self, opencode_workspace, monkeypatch
     ):
-        """The record proves what MUSELOOP wrote, not that MUSELOOP owns the name forever."""
+        """The record proves what museloop wrote, not that museloop owns the name forever."""
         from museloop.services import install_service
 
         server = {"demo-tools": stdio(args=["--root", "${PLUGIN_ROOT}"])}
@@ -996,7 +996,7 @@ class TestOpencodeCwdIsEmitted:
     ):
         """The upgrade path: an entry written before this fix gains its ``cwd``.
 
-        Such an entry is not byte-equal to what MUSELOOP writes now, so ownership has to
+        Such an entry is not byte-equal to what museloop writes now, so ownership has to
         hold through the in-store ``environment`` clause of
         ``is_museloop_owned_mcp_entry``. If it did not, every pre-fix plugin entry would
         be reported as a user collision and never gain a ``cwd``.
@@ -1019,7 +1019,7 @@ class TestOpencodeCwdIsEmitted:
                             "type": "local",
                             "command": ["demo-server"],
                             "enabled": True,
-                            # In-store, which is what proves the entry is MUSELOOP's.
+                            # In-store, which is what proves the entry is museloop's.
                             "environment": {"PLUGIN_ROOT": str(plugin_root)},
                         }
                     },
@@ -1072,14 +1072,14 @@ class TestAProviderWithNoMcpPathSaysSo:
 
 
 class TestOpencodeAgentEntryIsNeverClobbered:
-    """Reproduced by review 3 on #584 — MUSELOOP destroyed user state in ``agent.<id>``.
+    """Reproduced by review 3 on #584 — museloop destroyed user state in ``agent.<id>``.
 
     ``upsert_agent_tools`` replaced the whole ``tools`` map and
     ``remove_agent_tools`` popped the whole ``agent.<id>`` entry, so a user's
-    ``model``, ``prompt`` or ``"bash": false`` on a MUSELOOP-installed agent was wiped
+    ``model``, ``prompt`` or ``"bash": false`` on a museloop-installed agent was wiped
     on every install, refresh and uninstall. OpenCode's config is shared and
-    hand-edited by design (unlike Kiro's and Copilot's per-agent files, which MUSELOOP
-    rewrites wholesale and legitimately owns), so the same "only touch what MUSELOOP
+    hand-edited by design (unlike Kiro's and Copilot's per-agent files, which museloop
+    rewrites wholesale and legitimately owns), so the same "only touch what museloop
     can prove it owns" rule that governs ``mcp`` entries has to govern the grant.
 
     Asserted end to end on the real ``opencode.json`` through ``install_agent``
@@ -1141,11 +1141,11 @@ class TestOpencodeAgentEntryIsNeverClobbered:
             mcp=mcp_doc(**{"demo-tools": stdio(args=["--root", "${PLUGIN_ROOT}"])}),
         )
 
-        # 1. First install — MUSELOOP writes its grant.
+        # 1. First install — museloop writes its grant.
         assert install_agent("worker", "opencode_cli").success
         assert opencode_json(opencode_workspace)["agent"]["worker"]["tools"]["demo-tools*"] is True
 
-        # 2. The user edits the entry MUSELOOP created, then reinstalls.
+        # 2. The user edits the entry museloop created, then reinstalls.
         data = opencode_json(opencode_workspace)
         data["agent"]["worker"]["model"] = "custom/model"
         data["agent"]["worker"]["tools"]["bash"] = False
@@ -1159,7 +1159,7 @@ class TestOpencodeAgentEntryIsNeverClobbered:
         assert entry["model"] == "custom/model"
         assert entry["tools"] == {"demo-tools*": True, "bash": False, "user*": True}
 
-        # 3. The plugin goes away — only MUSELOOP's own key is withdrawn.
+        # 3. The plugin goes away — only museloop's own key is withdrawn.
         uninstall(
             "demo",
             store=opencode_workspace["store"],
@@ -1198,7 +1198,7 @@ class TestOpencodeAgentEntryIsNeverClobbered:
     def test_a_server_the_profile_stopped_declaring_loses_only_its_grant(self, opencode_workspace):
         """A profile-declared server withdrawn by the user: grant goes, entry stays.
 
-        The `mcp` entry is not MUSELOOP's to delete (it is not in the plugin store), so
+        The `mcp` entry is not museloop's to delete (it is not in the plugin store), so
         only the per-agent grant is withdrawn -- and the user's own `tools` keys
         are not collateral.
         """
@@ -1224,7 +1224,7 @@ class TestOpencodeAgentEntryIsNeverClobbered:
         result = opencode_json(opencode_workspace)
         assert "profile-srv*" not in result["agent"]["worker"]["tools"]
         assert result["agent"]["worker"]["tools"]["user*"] is True
-        # Not a plugin-store entry, so MUSELOOP neither deletes nor disables it.
+        # Not a plugin-store entry, so museloop neither deletes nor disables it.
         assert result["mcp"]["profile-srv"]["enabled"] is True
 
     def test_a_profile_server_is_never_recorded_even_with_a_gone_plugin_root(
@@ -1234,7 +1234,7 @@ class TestOpencodeAgentEntryIsNeverClobbered:
 
         A profile server is one agent's. If it were recorded, one whose own env
         names an absolute ``PLUGIN_ROOT`` that does not exist would read as an
-        orphaned MUSELOOP entry, and the next install that no longer declares it would
+        orphaned museloop entry, and the next install that no longer declares it would
         disable a server the user owns.
         """
         from museloop.services.install_service import install_agent
@@ -1259,7 +1259,7 @@ class TestOpencodeAgentEntryIsNeverClobbered:
     def test_a_missing_sidecar_still_withdraws_provable_plugin_grants(self, opencode_workspace):
         """The upgrade path: an install predating the sidecar stays cleanable.
 
-        Containment is the second proof, so deleting `museloop-grants.json` costs MUSELOOP
+        Containment is the second proof, so deleting `museloop-grants.json` costs museloop
         the record but not the ability to withdraw a plugin server's grant.
         """
         from museloop.services.install_service import (
@@ -1305,7 +1305,7 @@ class TestOpencodeAgentEntryIsNeverClobbered:
         OpenCode agent config" -- was only met by composing two tests. This drives
         the actual production entry point (``install``/``uninstall`` with
         ``refresh_agents=True``, which is what the CLI does) against an entry the
-        user wrote *before* MUSELOOP ever touched it.
+        user wrote *before* museloop ever touched it.
         """
         from museloop.services.install_service import install_agent
 
@@ -1378,7 +1378,7 @@ class TestOpencodeAgentEntryIsNeverClobbered:
 
         Beside ``opencode.json`` rather than in it: OpenCode owns that file's
         schema and its ``mcp`` entries forbid extra properties, so there is no
-        consistent in-file place for MUSELOOP bookkeeping.
+        consistent in-file place for museloop bookkeeping.
         """
         from museloop.services.install_service import install_agent
 

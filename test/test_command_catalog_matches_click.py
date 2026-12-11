@@ -143,7 +143,7 @@ def test_every_click_command_has_a_catalog_row():
 
     missing = sorted(click_leaves - set(catalog))
     assert not missing, (
-        f"{len(missing)} MUSELOOP command(s) exist in the Click tree but have no row in "
+        f"{len(missing)} museloop command(s) exist in the Click tree but have no row in "
         f"tui/src/catalog.rs, so the TUI does not know they exist: {missing}\n"
         "Add a row for each, and classify it HIDE unless it has been deliberately reviewed as "
         "IN-APP or HANDOFF — an unclassified command defaults to HIDE so an unvetted command "

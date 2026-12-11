@@ -280,7 +280,7 @@ def test_older_tag_only_match_becomes_hook(tmp_path):
     service = MemoryService(base_dir=tmp_path / "memory")
     wiki_dir = service.base_dir / "global" / "wiki"
     (wiki_dir / "global").mkdir(parents=True)
-    entries = ["# MUSELOOP Memory Index", "## global"]
+    entries = ["# museloop Memory Index", "## global"]
     for index in range(30):
         key = "ops-note" if index == 0 else f"filler-{index}"
         tags = "Kubernetes,rollback" if index == 0 else ""
@@ -337,7 +337,7 @@ def test_v2_two_scopes_parse_exact_bound_and_batch_dormancy(tmp_path, monkeypatc
         scope_id = service.resolve_scope_id(scope, context)
         wiki_dir = service._get_project_dir(scope, scope_id) / "wiki"
         (wiki_dir / scope).mkdir(parents=True)
-        entries = ["# MUSELOOP Memory Index", f"## {scope}"]
+        entries = ["# museloop Memory Index", f"## {scope}"]
         for index in range(100):
             key = f"recent-{index}" if index < 24 else f"deploy-{index}"
             updated = "2025-01-01T00:00:00Z" if index < 24 else "2020-01-01T00:00:00Z"
@@ -485,7 +485,7 @@ def test_large_store_reads_are_bounded_and_older_key_match_wins(tmp_path, monkey
     wiki_dir.mkdir(parents=True)
     (wiki_dir / "global").mkdir()
     timestamp = "2025-01-01T00:00:00Z"
-    entries = ["# MUSELOOP Memory Index", "## global"]
+    entries = ["# museloop Memory Index", "## global"]
     for index in range(total):
         key = "kubernetes-rollback" if index == 0 else f"filler-{index}"
         updated = "2020-01-01T00:00:00Z" if index == 0 else timestamp
@@ -1198,7 +1198,7 @@ def test_v1_golden_bytes_for_default_explicit_and_malformed_modes(tmp_path):
             terminal_context=context,
         )
     )
-    expected = '<museloop-memory generated="2024-01-01T00:00:00Z">\n## Context from MUSELOOP Memory\n- [global] pipeline: Deploy synthetic pipeline.\n</museloop-memory>'
+    expected = '<museloop-memory generated="2024-01-01T00:00:00Z">\n## Context from museloop Memory\n- [global] pipeline: Deploy synthetic pipeline.\n</museloop-memory>'
     for raw_mode in (None, "v1", "invalid"):
         settings = {} if raw_mode is None else {"injection": {"mode": raw_mode}}
         with (

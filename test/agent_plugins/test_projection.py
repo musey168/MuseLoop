@@ -227,7 +227,7 @@ class TestCopyModeFallback:
         """A copied projection has no structural marker, so the records must carry it.
 
         Without this, the next rebuild would see a plain directory in the skill
-        store and mistake MUSELOOP's own copy for a pre-existing user skill.
+        store and mistake museloop's own copy for a pre-existing user skill.
         """
         monkeypatch.setattr(
             "museloop.services.settings_service.get_skill_projection_mode",

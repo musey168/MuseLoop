@@ -187,10 +187,10 @@ class TestRealWorldAttackScenarios:
 
 
 class TestLegitimateUseCases:
-    """Ensure legitimate MUSELOOP usage patterns still work."""
+    """Ensure legitimate museloop usage patterns still work."""
 
     def test_museloop_cli_can_connect(self):
-        """MUSELOOP CLI connecting to localhost should work."""
+        """museloop CLI connecting to localhost should work."""
         response = client.get("/health", headers={"Host": "localhost:9889"})
         assert response.status_code == 200
 

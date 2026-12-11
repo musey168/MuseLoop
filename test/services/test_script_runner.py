@@ -372,7 +372,7 @@ async def test_lint_fail_raises_before_any_spawn(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(
         "museloop.services.script_runner.asyncio.create_subprocess_exec", _boom
     )
-    # A MUSELOOP-internal import is a hard disallowed-import ERROR -> status "fail".
+    # A museloop-internal import is a hard disallowed-import ERROR -> status "fail".
     spec = _FakeScriptSpec(source="import museloop\n")
     with pytest.raises(ScriptLintError) as ei:
         await run_script_workflow(spec, {}, "run-lint-fail")

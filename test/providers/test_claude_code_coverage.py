@@ -86,7 +86,7 @@ class TestHandleStartupPromptsBranches:
         echoed_launch_cmd = (
             "user@host:/tmp/proj$ claude --dangerously-skip-permissions "
             "--append-system-prompt '## Memory\n"
-            "> `memory_store` and `memory_recall` are MUSELOOP's memory tools'"
+            "> `memory_store` and `memory_recall` are museloop's memory tools'"
         )
         trust_frame = (
             "Quick safety check: Is this a project you created or one you trust?\n"

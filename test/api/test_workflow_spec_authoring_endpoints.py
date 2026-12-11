@@ -252,7 +252,7 @@ def test_update_requires_an_expected_hash(client, spec_dir):
 
 
 def test_a_lint_error_refuses_the_write(client, spec_dir):
-    """MUSELOOP must never write a spec it would refuse to run (pass 3A's rule, enforced here).
+    """museloop must never write a spec it would refuse to run (pass 3A's rule, enforced here).
 
     Uses ``step()`` without ``recovery=``, which Bolt 1 made a lint **ERROR**
     (``missing-recovery-policy``). That rule is chosen deliberately over some other malformed source:

@@ -179,8 +179,8 @@ def _subprocess_env(
 
     Starts from a copy of the parent env, deletes any leaked Auth0 vars (so a
     developer's exported ``AUTH0_DOMAIN`` doesn't accidentally enable auth in
-    the no-auth variant) and any inherited MUSELOOP/HERDR runtime identity (so a
-    developer's MUSELOOP-managed shell -- exported ``MUSELOOP_HOME_DIR``, a live
+    the no-auth variant) and any inherited museloop/HERDR runtime identity (so a
+    developer's museloop-managed shell -- exported ``MUSELOOP_HOME_DIR``, a live
     ``MUSELOOP_TERMINAL_*``/``MUSELOOP_SESSION_NAME``, workflow spawn-env keys, or a herdr
     backend -- never reaches the subprocess), then applies the standard test
     overrides plus any ``extra`` knobs. ``base_env`` instead forwards an explicit
@@ -438,7 +438,7 @@ def _seed_omp_e2e_state(home_dir: Path) -> None:
 
     OMP stores a first-run completion marker under HOME. The managed server
     deliberately redirects HOME, so without this marker OMP opens its setup
-    wizard and cannot reach a MUSELOOP-ready terminal. Authentication remains in
+    wizard and cannot reach a museloop-ready terminal. Authentication remains in
     normal environment-based providers; this writes no credential material.
     """
     import shutil
@@ -463,7 +463,7 @@ def _kiro_cli_seed_paths() -> list[Path]:
     kiro-cli keeps its login and its state under ``$HOME``, so to the CLI the
     managed server spawns a fresh HOME is a logged-out kiro: it drops into the
     SSO device-login flow ("Opening browser...") and never reaches the agent
-    prompt, and MUSELOOP reports "Kiro CLI initialization timed out waiting for the
+    prompt, and museloop reports "Kiro CLI initialization timed out waiting for the
     agent prompt". Measured with an IAM Identity Center login on macOS
     (kiro-cli 2.25.0) and Linux (2.22.0): with these three present the same
     invocation answers in a few seconds.

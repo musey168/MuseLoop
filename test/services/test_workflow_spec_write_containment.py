@@ -275,7 +275,7 @@ def test_the_temp_name_cannot_match_the_index_glob(
 # Mode preservation (SR-3A2-6)
 # ---------------------------------------------------------------------------
 def test_preserves_an_existing_files_mode(tmp_path: Path) -> None:
-    """Without this, mkstemp's 0600 silently makes every MUSELOOP-written spec owner-only."""
+    """Without this, mkstemp's 0600 silently makes every museloop-written spec owner-only."""
     target = tmp_path / "wf.py"
     target.write_bytes(b"old\n")
     os.chmod(target, 0o640)

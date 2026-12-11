@@ -370,7 +370,7 @@ class TestInboxRowConversion:
 
 
 class TestSystemNoticeMark:
-    """A notice MUSELOOP wrote is marked in its row; text that only looks like one is not."""
+    """A notice museloop wrote is marked in its row; text that only looks like one is not."""
 
     def test_a_message_is_ordinary_unless_marked(self, db):
         create_terminal("sup", "museloop-s", "sup", "claude_code")

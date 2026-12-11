@@ -83,8 +83,8 @@ class TestCurrentPeerDeclaresProtocolVersionFixture:
 
     The fixture is written for a client: a current peer's stream declares
     ``protocolVersion`` on ``RUN_STARTED``, and the client's own request
-    declares it too. MUSELOOP is the peer on the other side, so the replay checks
-    that MUSELOOP accepts that request and produces that stream.
+    declares it too. museloop is the peer on the other side, so the replay checks
+    that museloop accepts that request and produces that stream.
     """
 
     def test_fixture_frames_are_valid_1_0_events(self, fixture: Dict[str, Any]) -> None:
@@ -103,7 +103,7 @@ class TestCurrentPeerDeclaresProtocolVersionFixture:
         assert [e["type"] for e in actual] == [e["type"] for e in expected]
         # RUN_STARTED must match the fixture frame exactly, declaration included.
         assert actual[0] == expected[0]
-        # RUN_FINISHED: every field the fixture carries matches. MUSELOOP also sends
+        # RUN_FINISHED: every field the fixture carries matches. museloop also sends
         # outcome {type: "success"}, which is the fixture's expected "completed".
         assert fixture["expect"]["outcome"] == "completed"
         assert {k: actual[-1][k] for k in expected[-1]} == expected[-1]

@@ -10,7 +10,7 @@ Requires:
 - ``ci_developer`` agent profile installed
   (``museloop install examples/headless-ci/ci_developer.md``)
 
-The MUSELOOP server itself is started automatically by the session-scoped
+The museloop server itself is started automatically by the session-scoped
 ``require_museloop_server`` fixture in ``test/e2e/conftest.py`` — no manual
 ``museloop-server`` is needed.
 

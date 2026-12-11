@@ -313,7 +313,7 @@ async def test_kiro_installed_policy_wider_than_the_row_is_refused(launch, kiro_
 
 @pytest.mark.asyncio
 async def test_kiro_installed_callback_tools_are_not_wider_than_the_row(launch, kiro_install):
-    """A Kiro install adds the MUSELOOP callback tools to ``tools``. The tool gate allows them
+    """A Kiro install adds the museloop callback tools to ``tools``. The tool gate allows them
     to every bound terminal, so a row that omits them is not exceeded."""
     from museloop.utils.tool_mapping import with_museloop_callback_tools
 
@@ -585,7 +585,7 @@ def test_installed_opencode_permission_reader(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Round 5: OpenCode Step 0d fails closed when MUSELOOP cannot read the installed
+# Round 5: OpenCode Step 0d fails closed when museloop cannot read the installed
 # policy, mirroring the Kiro fail-closed tests below. @haofeif re-review at
 # fc4af221, P2.
 # ---------------------------------------------------------------------------
@@ -789,7 +789,7 @@ async def test_opencode_bounded_launch_with_unparseable_front_matter_is_refused(
     assert excinfo.value.status_code == 403
 
 
-# The class behind that P3: "MUSELOOP cannot read the installed policy" is not one
+# The class behind that P3: "museloop cannot read the installed policy" is not one
 # exception type per reader but every way a file on disk can fail to yield a
 # policy. Both readers must answer None for all of them, because an exception
 # escaping either one turns the fail-closed refusal into a 500 with no remedy.

@@ -162,7 +162,7 @@ def write_skill(
     ``zzx``.
 
     The underlying hazard is real for plugin authors too — an unquoted
-    ``name: true`` in a hand-written ``SKILL.md`` is silently rejected by MUSELOOP's
+    ``name: true`` in a hand-written ``SKILL.md`` is silently rejected by museloop's
     existing skill loader — but it lives in that loader rather than in anything
     this feature introduces, so it is out of scope here beyond not tripping over
     it. See ``test_a_yaml_boolean_shaped_skill_name_survives_the_fixture``.

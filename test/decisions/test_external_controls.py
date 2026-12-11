@@ -274,7 +274,7 @@ class TestTheHaltLiftRuleLivesInTheMutation:
         assert self._recorded_state() is None
 
     def test_the_refusal_does_not_claim_the_caller_is_on_mcp(self):
-        """It said "not available over MCP to a bound MUSELOOP terminal" -- but since
+        """It said "not available over MCP to a bound museloop terminal" -- but since
         ``posture`` defaults to ``BOUND``, a plain in-process caller that states
         no posture receives it too, and would have gone looking for an MCP
         setting that has nothing to do with its problem. Reported by independent

@@ -845,7 +845,7 @@ class TestPR799AdversarialShellTransport:
     ``shlex.quote`` emits ``'\\''`` for an embedded apostrophe, which fish ends
     early when a backslash precedes it, and ``\\\\`` means one backslash in fish
     but two in POSIX sh. Every token typed at the pane is therefore drawn from
-    :data:`SHELL_SAFE_CHARS`, with POSIX text in a MUSELOOP-owned script.
+    :data:`SHELL_SAFE_CHARS`, with POSIX text in a museloop-owned script.
     """
 
     HOSTILE_NAMES = [

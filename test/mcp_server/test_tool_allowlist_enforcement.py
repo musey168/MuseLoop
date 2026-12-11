@@ -1,4 +1,4 @@
-"""Enforcement of the caller's effective allowed-tools policy for MUSELOOP's MCP tools (#671).
+"""Enforcement of the caller's effective allowed-tools policy for museloop's MCP tools (#671).
 
 Direct assignment, handoff, and workflow execution can mint a new agent identity under
 a caller-chosen profile. The provider-native restrictions built by ``utils/tool_mapping`` can
@@ -7,7 +7,7 @@ because MCP server references have no native tool names.
 
 Two things these tests pin down, both from review on #769:
 
-* The policy is the one MUSELOOP already has. The effective list is the terminal's
+* The policy is the one museloop already has. The effective list is the terminal's
   recorded ``allowed_tools``, or the profile resolution that ``None`` stands
   for, and the grant is the documented ``@museloop-mcp-server`` selector or ``*``.
 * The guard fails closed. ``None`` from ``_get_terminal_context_from_env`` is

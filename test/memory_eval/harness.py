@@ -1,7 +1,7 @@
 """Hermetic retrieval measurements for the synthetic memory fixture corpus.
 
 The harness deliberately uses the public MemoryService store/recall path.  It
-never reads a configured MUSELOOP home and accepts only a home below the platform
+never reads a configured museloop home and accepts only a home below the platform
 temporary directory.
 """
 

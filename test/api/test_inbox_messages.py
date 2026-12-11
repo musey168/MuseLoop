@@ -810,7 +810,7 @@ class TestInboxPostWaitSelection:
     """The POST keeps the 5 s wait of earlier versions unless the client asks for the outcome.
 
     Clients of this route time out after 8 to 30 s (the web UI, the shelf and
-    fleet examples, the cross-node notice, the EKS broker, older MUSELOOP MCP
+    fleet examples, the cross-node notice, the EKS broker, older museloop MCP
     clients). Only a client that sets ``wait_for_outcome`` and has an HTTP
     timeout past INBOX_DELIVERY_OUTCOME_WAIT gets the long wait.
     """

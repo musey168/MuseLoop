@@ -189,7 +189,7 @@ class TestWithdrawal:
     def test_written(self, granted: Path, caplog):
         with caplog.at_level(logging.WARNING):
             remove_agent_tools(AGENT)
-        assert _withdrawn(), "the entry held only MUSELOOP's grant, so it is pruned"
+        assert _withdrawn(), "the entry held only museloop's grant, so it is pruned"
         assert AGENT not in _agents(granted)
         assert _warnings(caplog) == []
 
@@ -235,7 +235,7 @@ class TestWithdrawal:
         assert KEY in failures[0], "the warning names the held-back key"
         assert GRANT_RECORD_REPAIR_HINT not in failures[0]
         assert _tools() == {KEY: True}, "fail closed: the grant stays"
-        assert _agents(granted) == {AGENT: [KEY]}, "and the record still says it is MUSELOOP's"
+        assert _agents(granted) == {AGENT: [KEY]}, "and the record still says it is museloop's"
 
         caplog.clear()
         with caplog.at_level(logging.WARNING):

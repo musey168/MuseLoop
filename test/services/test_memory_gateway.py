@@ -1,4 +1,4 @@
-"""Local-default and remote-client tests for distributed MUSELOOP memory."""
+"""Local-default and remote-client tests for distributed museloop memory."""
 
 from unittest.mock import Mock, patch
 
@@ -146,7 +146,7 @@ async def test_remote_forget_reconstructs_typed_result(monkeypatch):
     response = Mock(status_code=200)
     response.raise_for_status.return_value = None
     response.json.return_value = {
-        "deleted": ForgetResult("deindexed", "vault", "MUSELOOP/topic.md").__dict__
+        "deleted": ForgetResult("deindexed", "vault", "museloop/topic.md").__dict__
     }
     with patch.object(memory_gateway.requests, "post", return_value=response):
         result = await memory_gateway.forget_memory(
@@ -156,7 +156,7 @@ async def test_remote_forget_reconstructs_typed_result(monkeypatch):
         )
 
     assert result.action == "deindexed"
-    assert result.path == "MUSELOOP/topic.md"
+    assert result.path == "museloop/topic.md"
     assert bool(result) is True
 
 

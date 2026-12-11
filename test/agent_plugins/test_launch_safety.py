@@ -83,7 +83,7 @@ class TestCreateTerminalUnderConcurrentSweep:
 
     Creation now reads stale rows before persisting a new session incarnation.
     Use a per-test database for both operations, independent of the developer's
-    initialized MUSELOOP home, rather than mocking only the old bulk-delete boundary.
+    initialized museloop home, rather than mocking only the old bulk-delete boundary.
     """
 
     @pytest.mark.asyncio

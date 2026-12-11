@@ -1,7 +1,7 @@
 """`museloop --help` and `museloop --skill` must be self-contained.
 
-An agent that has never seen MUSELOOP runs these first, often on a machine where
-MUSELOOP is not set up. They must not import application code, create files, or
+An agent that has never seen museloop runs these first, often on a machine where
+museloop is not set up. They must not import application code, create files, or
 need museloop-server.
 """
 

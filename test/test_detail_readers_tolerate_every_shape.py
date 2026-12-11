@@ -188,7 +188,7 @@ def test_a_string_detail_still_works_and_this_is_not_a_legacy_path(reader_name):
 
     Most of this API returns a string ``detail``; only three routes carry an object, for one condition
     each. And the MCP server can be installed from a DIFFERENT REVISION than the running API server --
-    the published ``museloop-mcp-server`` package is how MUSELOOP wires into MCP hosts -- so a newer reader must
+    the published ``museloop-mcp-server`` package is how museloop wires into MCP hosts -- so a newer reader must
     keep working against an older server that has never heard of the object shape.
     """
     assert READERS[reader_name](_response({"detail": "unknown workflow 'x'"}), "FB") == (

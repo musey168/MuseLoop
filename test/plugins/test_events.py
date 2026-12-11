@@ -1,4 +1,4 @@
-"""Tests for MUSELOOP plugin event dataclasses."""
+"""Tests for museloop plugin event dataclasses."""
 
 from datetime import timedelta
 

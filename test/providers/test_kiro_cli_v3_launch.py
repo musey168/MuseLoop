@@ -1,7 +1,7 @@
 """The Kiro v3 provider launch against a scripted fake pane (#1167 Phase 1, G8, G10, G12).
 
 No Kiro runs. The fake pane shows the captured 2.35.1 screens in the order a
-real launch would draw them, driven by the keys MUSELOOP sends. Every refusal must
+real launch would draw them, driven by the keys museloop sends. Every refusal must
 leave ``identity_verified`` False and type no task text; the only keys ever
 sent are the launch command and the two slash commands with their Enter and
 Escape (``/mcp`` once per open), and Down while a ``/tools`` list longer
@@ -419,7 +419,7 @@ def test_the_snapshot_pane_never_changes_an_open_mcp_panel(cwd):
 @pytest.mark.asyncio
 async def test_a_server_loading_at_the_first_open_is_seen_running_on_a_reopen(cwd):
     """``/mcp`` is opened again until no server is loading, and only then ``/tools``,
-    so the tools panel MUSELOOP checks is the one with the server's tools on it."""
+    so the tools panel museloop checks is the one with the server's tools on it."""
     pane = SnapshotPane(str(cwd), states=("loading", "loading", "running"))
     provider = await _launch(pane)
     assert provider.identity_verified is True
@@ -435,7 +435,7 @@ async def test_a_server_loading_at_the_first_open_is_seen_running_on_a_reopen(cw
 
 @pytest.mark.asyncio
 async def test_regression_mcp_is_opened_again_not_read_again(cwd):
-    """The bug a live kiro-cli 3.0.0 run found: MUSELOOP opened ``/mcp`` before
+    """The bug a live kiro-cli 3.0.0 run found: museloop opened ``/mcp`` before
     museloop-mcp-server had connected, read that frozen panel 40 times, and refused
     every v3 helper with ``kiro_v3_mcp_not_ready: MCP servers still loading``.
     Here the server is up 2 s after the first open; opening the panel again
@@ -679,7 +679,7 @@ async def test_each_mcp_open_is_logged_at_debug(cwd, caplog):
     assert {r.levelno for r in opens} == {logging.DEBUG}
 
 
-#: Every message MUSELOOP may log while a v3 launch is attested in these tests. Any
+#: Every message museloop may log while a v3 launch is attested in these tests. Any
 #: other record, such as a panel row or title, could carry screen text.
 _ATTESTATION_LOG_SHAPES = (
     re.compile(r"Profile 'v3ro' not loadable by museloop; skipping --model resolution: no profile"),
@@ -724,7 +724,7 @@ _SCREEN_ONLY = (
     ids=["attests", "deadline", "failed", "new_servers", "dialog", "palette", "no_prompt"],
 )
 async def test_nothing_but_known_messages_is_logged_while_attesting(cwd, caplog, spec):
-    """No screen text reaches the log on any path: each record from MUSELOOP is one of
+    """No screen text reaches the log on any path: each record from museloop is one of
     the known messages, and none holds a panel's title, heading, columns or glyphs."""
     pane = SnapshotPane(str(cwd), **spec)
     with caplog.at_level(logging.DEBUG):
@@ -797,7 +797,7 @@ async def test_a_startup_dialog_refuses_and_no_key_is_sent(cwd, ready, code):
 
 
 def _unrecognised_selector() -> str:
-    """The captured approval block retitled as a dialog MUSELOOP has no pattern for
+    """The captured approval block retitled as a dialog museloop has no pattern for
     (shaped like v2's trust-all consent; v3's has not been captured)."""
     screen = (
         _screen("approval")
@@ -1285,7 +1285,7 @@ async def test_regression_a_tools_list_longer_than_the_pane_is_read_screen_by_sc
 ):
     """The live 3.0.0 refusal: a helper with ``fs_read`` and ``@museloop-mcp-server``
     has 36 tags, more than fit, and Kiro drew ``↓ more`` below the rows that
-    did. MUSELOOP refused it as ``unrecognized row '↓ more'``. Now it presses Down
+    did. museloop refused it as ``unrecognized row '↓ more'``. Now it presses Down
     until no row is left below, one key per screen read, and checks all 36.
     Kiro draws the scrolling panel taller than the pane, so the title is read
     from the pane's recent scrollback, on tmux as on herdr, on any pane of 12
@@ -1312,7 +1312,7 @@ async def test_a_pane_under_12_rows_refuses_after_one_down(cwd, backend, height)
     """Kiro's default redraw keeps the scrollback: below 12 rows the list's own
     rows sit above the pane, and the first Down's change (the ``↑ more`` row)
     is above it too, so Kiro repaints the pane only and the rows above keep
-    their old text. MUSELOOP reads one title over a mix of old and new rows, and the
+    their old text. museloop reads one title over a mix of old and new rows, and the
     one-row check refuses it after one Down; Escape is the last key."""
     pane = ScrollingToolsPane(str(cwd), backend=backend, height=height)
     with pytest.raises(KiroAttestationError) as excinfo:
@@ -1466,7 +1466,7 @@ async def test_a_tools_list_still_scrolling_at_provider_init_timeout_refuses(cwd
     ``/tools`` by one read (0.5 s), the panel's first frame its Enter by two
     (1 s) and each later screen its Down by one (0.5 s). On a 14-row pane 36
     tags need 31 Downs; with a 5 s timeout, counted from the first ``/tools``
-    key, MUSELOOP stops before the first Down after it and closes the panel. It is
+    key, museloop stops before the first Down after it and closes the panel. It is
     never more than one screen's render wait late."""
     from museloop.providers import kiro_cli
 
@@ -1563,7 +1563,7 @@ async def test_a_dialog_drawn_with_the_panel_stops_the_scroll_and_is_not_answere
 ):
     """The panel still reads cleanly. Below it, the panel is no longer the last
     thing drawn; above it (written into the read by a clearing redraw), only
-    the dialog check stops MUSELOOP. Either way no Down and no Escape is sent."""
+    the dialog check stops museloop. Either way no Down and no Escape is sent."""
     from museloop.providers.kiro_cli import kiro_v3_dialog
 
     pane = ScrollingToolsPane(str(cwd), **fault)

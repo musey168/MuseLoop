@@ -142,7 +142,7 @@ def test_without_a_terminal_lookup_an_unseen_terminal_stays_on_its_session() -> 
     """No ``terminal_known`` callback: a terminal the run has not seen is never announced.
 
     The event falls back to its session invocation, so no phantom subagent appears
-    when the caller cannot ask MUSELOOP which terminals exist.
+    when the caller cannot ask museloop which terminals exist.
     """
     run = _run({R.SESSION_LAUNCH["session_name"]: "inc-1"})
     ui = dict(R.GENERATIVE_UI, id="u-1", terminal_id="deadbeef")

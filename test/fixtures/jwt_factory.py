@@ -1,4 +1,4 @@
-"""JWTFactory — canonical JWT minting fixture for the MUSELOOP test suite.
+"""JWTFactory — canonical JWT minting fixture for the museloop test suite.
 
 Why this module exists
 ----------------------

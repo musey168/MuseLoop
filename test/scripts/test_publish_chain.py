@@ -305,7 +305,7 @@ class TestTheGatesAreUnchanged:
 
 
 # --------------------------------------------------------------------------------------
-# The MUSELOOP Dojo trace gate (#1116): only the release chain runs it, and release.yml runs
+# The museloop Dojo trace gate (#1116): only the release chain runs it, and release.yml runs
 # the same command before it tags, so a stale trace never becomes a tag and a Release
 # --------------------------------------------------------------------------------------
 

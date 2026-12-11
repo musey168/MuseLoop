@@ -2,7 +2,7 @@
 
 These tests are self-contained subprocess proofs — no server/tmux needed. They
 exercise the REAL ``asyncio.create_subprocess_exec`` path directly (spawn/drain/
-reap), never round-tripping over HTTP to a MUSELOOP server and never touching tmux.
+reap), never round-tripping over HTTP to a museloop server and never touching tmux.
 The parent ``test/e2e/conftest.py`` defines session-scoped ``autouse`` fixtures
 (``require_museloop_server``, ``require_tmux``) that skip the ENTIRE e2e session
 when no server/tmux is present — that gating is correct for the
@@ -17,7 +17,7 @@ import pytest
 
 @pytest.fixture(scope="session", autouse=True)
 def require_museloop_server():
-    """No-op override: these tests never call the MUSELOOP server."""
+    """No-op override: these tests never call the museloop server."""
     return
 
 

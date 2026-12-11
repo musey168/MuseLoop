@@ -1050,7 +1050,7 @@ class MemoryReconciliationService:
                 if index_path.exists():
                     lines = index_path.read_text(encoding="utf-8").splitlines()
                 else:
-                    lines = ["# MUSELOOP Memory Index", ""]
+                    lines = ["# museloop Memory Index", ""]
                 project_scope_id = next(
                     (
                         topic.identity.scope_id

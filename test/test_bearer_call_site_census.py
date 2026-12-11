@@ -42,7 +42,7 @@ VERBS = {"get", "post", "put", "patch", "delete", "head", "request"}
 #: so a hardcoded list would go stale the moment a fifth module appears.
 BEARER_HELPER_SEEDS = {"_inbox_headers"}
 
-#: Names a URL expression may be built on that denote a MUSELOOP node's API root.
+#: Names a URL expression may be built on that denote a museloop node's API root.
 BASE_URL_NAMES = {"API_BASE_URL", "base_url", "base", "target_base_url"}
 
 #: ``{"path:line": "reason"}`` for a local-API call that legitimately sends no

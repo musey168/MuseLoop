@@ -278,7 +278,7 @@ def test_removed_drops_mapping(env):
     svc, backend = env[0], env[1]
     run(svc, ev(1, "removed", "t1"))
     assert svc.mapped() == {}
-    # Removed outside MUSELOOP: its input connection (an `hc connect` child) is closed.
+    # Removed outside museloop: its input connection (an `hc connect` child) is closed.
     backend.release_input.assert_called_once_with("t1")
 
 
@@ -786,7 +786,7 @@ class TestTeardown:
         assert deleted == [("aaaa0001", {"end_reason": "terminal_lost"}, True)]
 
     def test_row_already_gone_is_left_alone(self, db):
-        # MUSELOOP deleted the terminal itself (its own kill produced the event).
+        # museloop deleted the terminal itself (its own kill produced the event).
         rows, _, deleted = db
         rows.clear()
         mod._teardown("aaaa0001", "terminal_finished")

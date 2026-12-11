@@ -394,7 +394,7 @@ def test_a_rebuilt_provider_removes_a_home_only_with_row_proof(
     monkeypatch.setattr(k, "stop_kiro_home_processes", lambda path: stopped.append(path) or True)
     monkeypatch.setattr(database, "is_ephemeral_terminal", lambda tid: ephemeral_row)
     rebuilt = KiroCliProvider(TID, "s", "w", AGENT, None, engine=KiroEngine.V3)
-    assert rebuilt.cleanup() is True  # nothing of MUSELOOP's is left to retry, either way
+    assert rebuilt.cleanup() is True  # nothing of museloop's is left to retry, either way
     if ephemeral_row:
         assert not os.path.lexists(home) and stopped == [home]
     else:

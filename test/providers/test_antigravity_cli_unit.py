@@ -39,7 +39,7 @@ def _skip_startup_dialog():
 
 
 def _museloop_entries(servers: dict, server_name: str) -> dict:
-    """The shared entries MUSELOOP registered for ``server_name`` (``{name}-{digest}``)."""
+    """The shared entries museloop registered for ``server_name`` (``{name}-{digest}``)."""
     pattern = re.compile(rf"{re.escape(server_name)}-[0-9a-f]{{8}}")
     return {
         key: entry
@@ -49,7 +49,7 @@ def _museloop_entries(servers: dict, server_name: str) -> dict:
 
 
 def _museloop_entry(servers: dict, server_name: str) -> tuple:
-    """The single shared entry MUSELOOP registered for ``server_name``, as ``(key, entry)``."""
+    """The single shared entry museloop registered for ``server_name``, as ``(key, entry)``."""
     entries = _museloop_entries(servers, server_name)
     assert len(entries) == 1, f"expected one shared {server_name} entry, got {sorted(servers)}"
     return next(iter(entries.items()))
@@ -280,7 +280,7 @@ def test_screen_resolves_stale_processing_footer_regression():
 # "? for shortcuts"), scrubbed of paths, account and host names: every word that
 # is not agy UI chrome is x'd at the same length, so the cursor geometry of the
 # redraw is unchanged. At 8bf6e8f0 both startups timed out in initialize():
-# - agy_init_stale_processing.txt: MUSELOOP's status stayed ``processing``.
+# - agy_init_stale_processing.txt: museloop's status stayed ``processing``.
 # - agy_init_stale_trust_picker.txt: it stayed ``waiting_user_answer`` after
 #   the trust picker had been accepted.
 # On screen agy was idle both times.
@@ -1020,7 +1020,7 @@ def test_unregister_handles_non_dict_config(tmp_path, payload):
 def test_unregister_releases_only_this_terminals_ownership(tmp_path):
     """_unregister_mcp_servers removes this terminal from each shared entry and
     deletes an entry only once no other terminal uses it, whatever order
-    teardowns run in. An entry that no longer carries MUSELOOP's owner field (the
+    teardowns run in. An entry that no longer carries museloop's owner field (the
     user replaced it) is left alone."""
     cfg = tmp_path / "mcp_config.json"
     user_replaced = {"command": "user-replaced-this", "args": []}
@@ -1102,7 +1102,7 @@ def test_concurrent_inits_share_one_identity_free_entry(tmp_path):
         p_b._build_agy_command()
 
         servers = json.loads(cfg.read_text())["mcpServers"]
-        # Exactly one MUSELOOP entry: each agy runs one museloop-mcp-server, its own.
+        # Exactly one museloop entry: each agy runs one museloop-mcp-server, its own.
         assert list(servers) == list(_museloop_entries(servers, "museloop-mcp-server"))
         key, entry = _museloop_entry(servers, "museloop-mcp-server")
         assert entry["museloopTerminalIds"] == ["terminal-A", "terminal-B"]
@@ -1375,14 +1375,14 @@ def test_prune_stale_mcp_entries_on_register(tmp_path):
                         "args": [],
                         "museloopTerminalIds": ["dead-tid"],
                     },
-                    # MUSELOOP-managed but with a mangled owner list -- nobody live, removed
+                    # museloop-managed but with a mangled owner list -- nobody live, removed
                     "demo-tools-cccccccc": {
                         "command": "demo-server",
                         "args": [],
                         "museloopTerminalIds": "not-a-list",
                     },
                     # Non-MUSELOOP entries -- survive, even one setting MUSELOOP_TERMINAL_ID
-                    # under a key that is not MUSELOOP's per-terminal shape
+                    # under a key that is not museloop's per-terminal shape
                     "user-custom-server": {
                         "command": "my-server",
                         "args": [],

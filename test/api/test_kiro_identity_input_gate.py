@@ -4,7 +4,7 @@
 a Kiro terminal whose row does not record a passed identity check, whether its
 init is still running here or has ended. ``/terminals/{id}/ws`` forwards output
 but drops input for such a terminal, re-checking each input frame, and refuses
-the attach before accept only when MUSELOOP already reclaimed that runtime. AG-UI
+the attach before accept only when museloop already reclaimed that runtime. AG-UI
 approve, deny and edit answers reach a pane only through the same gate.
 """
 

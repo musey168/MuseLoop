@@ -304,7 +304,7 @@ BARE_TIMEOUT_ALLOWLIST = {
         "museloop/services/flow_service.py",
         "to_thread(timeout=30)",
     ): "flow script cap; the comment above derives the off-loop hop from it",
-    # ---- HTTP calls to the MUSELOOP API from the CLI ----
+    # ---- HTTP calls to the museloop API from the CLI ----
     (
         "museloop/utils/terminal.py",
         "get(timeout=2)",

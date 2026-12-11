@@ -1,1 +1,1 @@
-"""Tests for the MUSELOOP operations MCP server package."""
+"""Tests for the museloop operations MCP server package."""

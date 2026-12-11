@@ -65,7 +65,7 @@ def test_store_appends_preserving_human_body_and_museloop_links(tmp_path, monkey
     first = _store(service, "first payload", occurred_at=FIRST)
     assert first.action == "created"
     assert first.created_at == FIRST
-    target = fixture.root / "MUSELOOP" / "append-history.md"
+    target = fixture.root / "museloop" / "append-history.md"
     initial = target.read_text(encoding="utf-8")
     initial_body = split_frontmatter(initial, fixture.vault.max_frontmatter_bytes).body
 
@@ -204,7 +204,7 @@ def test_same_key_concurrent_stores_append_both_sections(tmp_path, monkeypatch):
     assert errors == []
     assert len(results) == 2
     body = split_frontmatter(
-        (fixture.root / "MUSELOOP" / "append-history.md").read_text(encoding="utf-8"),
+        (fixture.root / "museloop" / "append-history.md").read_text(encoding="utf-8"),
         fixture.vault.max_frontmatter_bytes,
     ).body
     assert body.count("seed payload") == 1

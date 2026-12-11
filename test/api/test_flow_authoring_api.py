@@ -1,7 +1,7 @@
 """Authoring behaviour of the flow routes: validate, create and update (flow-authoring-api).
 
 These tests run the real ``flow_service`` and database (``isolated_memory_db``) against a scratch
-MUSELOOP home, so a route that writes the wrong file, or writes at all, shows up on disk.
+museloop home, so a route that writes the wrong file, or writes at all, shows up on disk.
 """
 
 import os
@@ -32,7 +32,7 @@ GOOD = {
 
 @pytest.fixture
 def flows_home(tmp_path, monkeypatch, isolated_memory_db):
-    """A scratch MUSELOOP home and an isolated database; the routes write only here."""
+    """A scratch museloop home and an isolated database; the routes write only here."""
     monkeypatch.setattr("museloop.api.main.MUSELOOP_HOME_DIR", tmp_path)
     return tmp_path
 
@@ -58,7 +58,7 @@ def flow_file(home, name="daily-report"):
 
 
 def files_under(home):
-    """Files the routes left in the MUSELOOP home (the per-test database sits there too)."""
+    """Files the routes left in the museloop home (the per-test database sits there too)."""
     return sorted(
         str(p.relative_to(home))
         for p in home.rglob("*")

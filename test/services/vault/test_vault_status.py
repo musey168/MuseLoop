@@ -25,7 +25,7 @@ def test_status_has_no_warn_inject_warning_and_keeps_redaction_counters(tmp_path
     monkeypatch.setattr(status, "SessionLocal", Session)
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     (root / "Mapped").mkdir()
     config = VaultConfig(
         enabled=True,
@@ -33,7 +33,7 @@ def test_status_has_no_warn_inject_warning_and_keeps_redaction_counters(tmp_path
             VaultSpec(
                 id="status-test",
                 root=str(root),
-                managed_folder="MUSELOOP",
+                managed_folder="museloop",
                 mappings=[
                     FolderMapping(
                         folder="Mapped",
@@ -42,7 +42,7 @@ def test_status_has_no_warn_inject_warning_and_keeps_redaction_counters(tmp_path
                         inject=True,
                         secret_gate="warn",
                     ),
-                    FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+                    FolderMapping(folder="museloop", scope="global", writable=True),
                 ],
             )
         ],
@@ -98,7 +98,7 @@ def test_status_surfaces_binding_warning_details(tmp_path, monkeypatch):
     )
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     (root / "Mapped").mkdir()
     config = VaultConfig(
         enabled=True,
@@ -106,10 +106,10 @@ def test_status_surfaces_binding_warning_details(tmp_path, monkeypatch):
             VaultSpec(
                 id="status-binding",
                 root=str(root),
-                managed_folder="MUSELOOP",
+                managed_folder="museloop",
                 mappings=[
                     FolderMapping(folder="Mapped", scope="agent", scope_id="agent"),
-                    FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+                    FolderMapping(folder="museloop", scope="global", writable=True),
                 ],
             )
         ],
@@ -132,15 +132,15 @@ def test_status_names_unmapped_writes_as_process_local(tmp_path, monkeypatch):
     monkeypatch.setattr(status, "secret_gate_write_refusal_count", lambda _vault_id: 5)
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     config = VaultConfig(
         enabled=True,
         vaults=[
             VaultSpec(
                 id="status-local",
                 root=str(root),
-                managed_folder="MUSELOOP",
-                mappings=[FolderMapping(folder="MUSELOOP", scope="global", writable=True)],
+                managed_folder="museloop",
+                mappings=[FolderMapping(folder="museloop", scope="global", writable=True)],
             )
         ],
     )
@@ -169,15 +169,15 @@ def test_status_reports_receipt_health_and_boundary_refusals(tmp_path, monkeypat
     monkeypatch.setattr(status, "MEMORY_BASE_DIR", native_base)
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "MUSELOOP").mkdir()
+    (root / "museloop").mkdir()
     config = VaultConfig(
         enabled=True,
         vaults=[
             VaultSpec(
                 id="receipt-vault",
                 root=str(root),
-                managed_folder="MUSELOOP",
-                mappings=[FolderMapping(folder="MUSELOOP", scope="global", writable=True)],
+                managed_folder="museloop",
+                mappings=[FolderMapping(folder="museloop", scope="global", writable=True)],
             )
         ],
     )
@@ -200,7 +200,7 @@ def test_status_reports_receipt_health_and_boundary_refusals(tmp_path, monkeypat
                     scope="global",
                     scope_id="",
                     museloop_key="migrated",
-                    vault_relpath="MUSELOOP/migrated.md",
+                    vault_relpath="museloop/migrated.md",
                     managed=True,
                     content_sha256="b" * 64,
                     status="indexed",
@@ -213,7 +213,7 @@ def test_status_reports_receipt_health_and_boundary_refusals(tmp_path, monkeypat
                     native_relpath="global/wiki/global/migrated.md",
                     native_snapshot_sha256=hashlib.sha256(native_bytes).hexdigest(),
                     vault_id="receipt-vault",
-                    managed_relpath="MUSELOOP/migrated.md",
+                    managed_relpath="museloop/migrated.md",
                     vault_note_uid="note",
                     published_content_sha256="a" * 64,
                     superseded_edges="[]",

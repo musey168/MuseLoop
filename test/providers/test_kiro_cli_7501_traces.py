@@ -114,7 +114,7 @@ class TestPromptOpen:
     def test_blocked_report_on_a_running_terminal(self, mock_backend):
         """Same buffer, but as a launched terminal: initialized, shell_baseline set, kiro in the pane.
 
-        This is the state of every real MUSELOOP terminal, so it exercises the exit-to-shell guard of the
+        This is the state of every real museloop terminal, so it exercises the exit-to-shell guard of the
         #1418 block.
         """
         p = provider(mock_backend, pane_command="kiro-cli")
@@ -200,7 +200,7 @@ class TestAfterTheEnd:
     def test_deny_turn_end(self, mock_backend):
         """state=done is the last report and the idle prompt is drawn after it.
 
-        The stale dialog text from the redraws is still in the buffer above. This is the buffer MUSELOOP
+        The stale dialog text from the redraws is still in the buffer above. This is the buffer museloop
         reported as waiting_user_answer.
         """
         output = buffer("deny", "a", "r", "p", "b")

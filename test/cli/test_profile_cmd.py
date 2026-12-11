@@ -85,7 +85,7 @@ def sample_profile_bad_tools(tmp_path: Path) -> Path:
     """Create a profile with unrecognized allowedTools vocabulary."""
     content = """---
 name: bad-tools
-description: Uses shell syntax that MUSELOOP doesnt recognize
+description: Uses shell syntax that museloop doesnt recognize
 allowedTools:
   - "shell:aws sqs*"
   - "shell:jq*"

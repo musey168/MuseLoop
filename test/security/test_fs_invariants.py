@@ -1,14 +1,14 @@
-"""Filesystem invariants at MUSELOOP's predictable paths.
+"""Filesystem invariants at museloop's predictable paths.
 
 Derived from the ``fs_invariants`` security harness written by Augusto Santos
-(@gutosantos82) while reviewing MUSELOOP's CI security gates. The probes it carried
+(@gutosantos82) while reviewing museloop's CI security gates. The probes it carried
 that are already pinned next to their fixes are not repeated here
 (``test/services/test_fifo_reader.py::TestFifoPathHardening`` for the FIFO path,
 ``test/utils/test_atomic_file.py`` for the umask rule). These are the two angles
 that were not:
 
 * a symlink planted at the per-terminal FIFO path that points at a *genuine* FIFO
-  outside MUSELOOP's directory is still refused by ``FifoManager.create_reader``: the
+  outside museloop's directory is still refused by ``FifoManager.create_reader``: the
   check must be on the link itself (``lstat``, not ``stat``), and the outside FIFO
   is left untouched (#823);
 * with two threads creating files through the atomic-file primitives under

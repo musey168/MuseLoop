@@ -20,7 +20,7 @@ covers, before being seen to pass — the mutation is named in each docstring.
 **Record readability is not part of the contract.**
 :class:`TestBranchUnreadableRecordRefusesRemoval` covers the case where the install
 record will not parse, so no claim is visible, while the on-disk entry still proves
-itself MUSELOOP's. These assert REFUSAL: a corrupt state file must not become a licence
+itself museloop's. These assert REFUSAL: a corrupt state file must not become a licence
 to delete a plugin's projection. That class previously pinned the opposite as a known
 defect (issue #797); the assertions were inverted when the defect was fixed, so a
 reader who remembers the old prose should re-read them rather than the memory.
@@ -137,7 +137,7 @@ class TestBranchNoClaim:
 
 
 class TestBranchClaimWithProof:
-    """Branch 2 — a record claims it AND the bytes are provably MUSELOOP's.
+    """Branch 2 — a record claims it AND the bytes are provably museloop's.
 
     THE UNDER-CLAIMING DIRECTION. These are the two tests that stand between a
     broken structural check and ``museloop skills remove`` deleting plugin content.
@@ -210,7 +210,7 @@ class TestBranchClaimWithoutProof:
         assert _owner(world) is None
 
     def test_a_regular_file_at_a_claimed_name_has_no_owner(self, world):
-        """MUSELOOP never projects a file, so a file at a claimed name is somebody else's."""
+        """museloop never projects a file, so a file at a claimed name is somebody else's."""
         projected = _install_donor(world)
         if projected.is_symlink():
             projected.unlink()

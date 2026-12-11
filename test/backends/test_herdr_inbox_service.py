@@ -521,7 +521,7 @@ class TestHerdrInboxServiceEventParsing:
 
     def test_event_loop_ignores_pane_updated_for_unmanaged_pane(self):
         """Broadcast now delivers events for ALL panes; the managed-pane filter
-        must drop events for panes MUSELOOP does not track."""
+        must drop events for panes museloop does not track."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         callback = MagicMock()
         service._delivery_callback = callback

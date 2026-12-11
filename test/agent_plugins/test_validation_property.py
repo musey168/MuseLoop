@@ -464,7 +464,7 @@ class TestFatalityLattice:
     def test_an_unimplemented_extension_namespace_is_never_validated(
         self, tmp_path: Path, namespace: str, payload: Any
     ) -> None:
-        """§8.1 — MUSELOOP implements no namespace, so no namespace's contents are checked.
+        """§8.1 — museloop implements no namespace, so no namespace's contents are checked.
 
         The property form matters here because the failure mode is *accidental
         validation*: the pinned schema would happily constrain these values, so the

@@ -24,7 +24,7 @@ POSIX_ZONES = ["AEST-10", "UTC0"]
 
 
 def run_python(code: str, tz: str, home: Path) -> subprocess.CompletedProcess:
-    """Run ``code`` in a fresh interpreter with ``TZ`` set and a private MUSELOOP home."""
+    """Run ``code`` in a fresh interpreter with ``TZ`` set and a private museloop home."""
     env = {**os.environ, "TZ": tz, "MUSELOOP_HOME_DIR": str(home)}
     return subprocess.run(
         [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=180

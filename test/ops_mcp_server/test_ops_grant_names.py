@@ -5,7 +5,7 @@ grant and allows a list with it. It hands the gate a list it wrote itself, so it
 cannot say which list a REAL profile ends up with. Two findings lived in that gap:
 
 * The gate reads the fixed selector, never the key a profile declares the server
-  under. MUSELOOP's own operator agent-plugin declares it as ``museloop-ops``, and the docs
+  under. museloop's own operator agent-plugin declares it as ``museloop-ops``, and the docs
   told an operator to grant ``@museloop-ops`` -- a list the gate refuses.
 * ``resolve_allowed_tools`` appends ``@<server>`` for every server a profile
   declares itself unless the profile pins an explicit list (#772). A role-default
@@ -60,7 +60,7 @@ FAIL_SAFE_TOOL = "decisions_off"
 
 
 def _plugin_server_key() -> str:
-    """The key MUSELOOP's own operator plugin declares the ops server under."""
+    """The key museloop's own operator plugin declares the ops server under."""
     servers = json.loads(PLUGIN_MCP_JSON.read_text())["mcpServers"]
     keys = [name for name, entry in servers.items() if OPS_SCRIPT in entry.get("args", [])]
     assert len(keys) == 1, f"expected one entry launching {OPS_SCRIPT}, found {keys}"
@@ -254,9 +254,9 @@ class TestTheOperatorPluginInsideMuseloop:
 
     @pytest.mark.parametrize("source", sorted(DOCUMENTED))
     def test_every_documented_opt_in_list_is_accepted_by_the_gate(self, source):
-        """A doc that names a grant the gate refuses breaks the "Through MUSELOOP" setup.
+        """A doc that names a grant the gate refuses breaks the "Through museloop" setup.
 
-        The agent ``museloop install`` produces runs in a MUSELOOP terminal, so its ops
+        The agent ``museloop install`` produces runs in a museloop terminal, so its ops
         server is bound and gated. Each documented list must both select the
         plugin's server at the provider layer AND satisfy the gate.
         """
@@ -268,7 +268,7 @@ class TestTheOperatorPluginInsideMuseloop:
         denial = _denial(recorded)
         assert denial is None, (
             f"{source} documents allowedTools {allowed}, which the operations gate "
-            f"refuses inside a MUSELOOP terminal: {denial}"
+            f"refuses inside a museloop terminal: {denial}"
         )
 
 

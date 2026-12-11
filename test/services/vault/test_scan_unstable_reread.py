@@ -26,7 +26,7 @@ from museloop.services.vault.scan import (
 
 def _mapped_note(tmp_path, text: str = "stable body"):
     root = tmp_path / "vault"
-    (root / "MUSELOOP").mkdir(parents=True)
+    (root / "museloop").mkdir(parents=True)
     mapped = root / "Mapped"
     mapped.mkdir()
     target = mapped / "Changing.md"

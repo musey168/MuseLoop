@@ -1,4 +1,4 @@
-"""Smoke tests for the public MUSELOOP plugin package API."""
+"""Smoke tests for the public museloop plugin package API."""
 
 from museloop.plugins import (
     MuseloopEvent,

@@ -131,7 +131,7 @@ def test_a_store_fault_is_unknown_not_absent(db_path, monkeypatch):
     """A database error must answer UNKNOWN, not ABSENT — the whole point of #696.
 
     ``is_approved`` still collapses the fault to False (fail-closed), but ``approval_state`` preserves
-    that MUSELOOP could not read the store, so the gate can refuse without calling it a missing approval.
+    that museloop could not read the store, so the gate can refuse without calling it a missing approval.
     """
 
     def unreadable_store(*_args, **_kwargs):

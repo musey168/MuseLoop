@@ -24,14 +24,14 @@ def _config(tmp_path) -> VaultConfig:
             VaultSpec(
                 id="primary",
                 root=str(root),
-                managed_folder="MUSELOOP",
+                managed_folder="museloop",
                 mappings=[
                     FolderMapping(
                         folder="Projects",
                         scope="project",
                         scope_id="canonical-project",
                     ),
-                    FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+                    FolderMapping(folder="museloop", scope="global", writable=True),
                 ],
             )
         ],
@@ -151,7 +151,7 @@ def test_collect_binding_warnings_are_complete_deterministic_and_content_free(
             VaultSpec(
                 id="primary",
                 root=str(root),
-                managed_folder="MUSELOOP",
+                managed_folder="museloop",
                 mappings=[
                     FolderMapping(
                         folder="Orphaned",
@@ -164,7 +164,7 @@ def test_collect_binding_warnings_are_complete_deterministic_and_content_free(
                         scope_id="deadbeefcafe",
                     ),
                     FolderMapping(folder="Agent", scope="agent", scope_id="fixture-agent"),
-                    FolderMapping(folder="MUSELOOP", scope="global", writable=True),
+                    FolderMapping(folder="museloop", scope="global", writable=True),
                 ],
             )
         ],

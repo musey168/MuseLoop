@@ -1,4 +1,4 @@
-"""Codex exits back to the shell while MUSELOOP is still initializing (#1018).
+"""Codex exits back to the shell while museloop is still initializing (#1018).
 
 The reporter's pane, verbatim apart from the user and host names::
 

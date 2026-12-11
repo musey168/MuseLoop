@@ -1,7 +1,7 @@
-"""``validate_plugin`` reports the Agent Skills limits MUSELOOP's loader does not enforce (#1154).
+"""``validate_plugin`` reports the Agent Skills limits museloop's loader does not enforce (#1154).
 
 A skill that breaks the name pattern, the 64-character name bound, the
-1024-character description bound or the 500-line body bound still loads in MUSELOOP,
+1024-character description bound or the 500-line body bound still loads in museloop,
 and may be rejected by another client. Each limit is reported as a WARNING with
 the same code the audit skill's validator uses, and the skill is still
 discovered. The boundary values are tested on both sides.
@@ -110,7 +110,7 @@ class TestEachLimit:
         assert [f.code for f in found] == ["skill.name_pattern"]
 
     def test_an_invalid_skill_reports_its_own_reason_not_a_limit(self, tmp_path):
-        """A skill MUSELOOP skips is not also measured against the limits."""
+        """A skill museloop skips is not also measured against the limits."""
         root = build_plugin(tmp_path / "p", "demo")
         (root / "skills" / "Bad_Name").mkdir(parents=True)
         (root / "skills" / "Bad_Name" / "SKILL.md").write_text(

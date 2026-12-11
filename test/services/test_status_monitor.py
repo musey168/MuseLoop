@@ -1146,7 +1146,7 @@ class TestScreenDetection:
         Kimi Code 2.1.x emits ``CSI ? 6 n`` during ordinary TUI redraws. The
         stock ``pyte.Screen.report_device_status(mode)`` rejects that keyword,
         which used to abort the output chunk before StatusMonitor could
-        schedule rendered-screen detection. MUSELOOP only needs a passive
+        schedule rendered-screen detection. museloop only needs a passive
         compositor, so the private query is ignored and the rest of the frame
         must still render.
         """

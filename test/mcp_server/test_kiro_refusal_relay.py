@@ -103,7 +103,7 @@ async def test_helper_probe_refusal_reaches_creator_and_archive(
         assert result["message"] == (
             "ephemeral policy: kiro_v3_unsupported_version "
             "Kiro engine 'v3' is not supported on kiro-cli 3.2.0. "
-            f"MUSELOOP supports v3 only on kiro-cli {supported}, "
+            f"museloop supports v3 only on kiro-cli {supported}, "
             "each with a pinned engine schema. Use a supported kiro-cli version: a Kiro helper runs only on engine 'v3'."
         )
     if refusal != "field":

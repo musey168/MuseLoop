@@ -5,14 +5,14 @@ Spec: ag-ui ``docs/spec/1.0/basic/patterns/interrupt-resume.mdx``.
 - "An unrecognised entry — one naming an interrupt the producer did not raise:
   the run SHOULD proceed without the entry, and the producer SHOULD surface a
   warning rather than fail a run over an answer it never asked for."
-- An interrupt MUSELOOP raised that has since expired can no longer be answered
+- An interrupt museloop raised that has since expired can no longer be answered
   (same page, "an interrupt the consumer judges expired can no longer be
   *answered*"), so an answer for it is skipped with a warning too. It can still
   be abandoned, which needs no warning.
 
 ag-ui ``docs/concepts/interrupts.mdx`` (guidance, outside ``spec/1.0``): the
 ``responseSchema`` carries ``"required": ["approved"]``, and the presence of
-``editedArgs`` is the capability signal that edit UI may be offered. For MUSELOOP,
+``editedArgs`` is the capability signal that edit UI may be offered. For museloop,
 ``editedArgs`` is the edited answer text typed into the agent's prompt, so it
 is a string.
 """

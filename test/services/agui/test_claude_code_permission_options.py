@@ -1,6 +1,6 @@
 """Claude Code permission prompts offer approve and deny only.
 
-Claude Code's permission dialog is a selector. MUSELOOP's ``edit`` answer types free
+Claude Code's permission dialog is a selector. museloop's ``edit`` answer types free
 text into the pane, and the dialog has no text field to receive it, so an edit
 cannot carry the operator's text to the agent. These tests pin that the option
 is not offered for ``claude-code:permission_request``, that an edit decision is

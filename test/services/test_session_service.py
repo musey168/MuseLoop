@@ -349,7 +349,7 @@ class TestListSessions:
     @patch("museloop.services.session_service.list_terminals_in_sessions")
     @patch("museloop.services.session_service.get_backend")
     def test_list_sessions_no_museloop_sessions(self, mock_get_backend, mock_list_in_sessions):
-        """Test listing sessions when no MUSELOOP sessions exist."""
+        """Test listing sessions when no museloop sessions exist."""
         mock_get_backend.return_value.list_sessions.return_value = [
             {"id": "other-session1", "name": "Other 1"},
             {"id": "other-session2", "name": "Other 2"},
@@ -666,7 +666,7 @@ class TestListSessions:
 
         list_sessions()
 
-        # Only the live MUSELOOP sessions -- not the foreign session, and crucially
+        # Only the live museloop sessions -- not the foreign session, and crucially
         # not an unbounded "everything in the table" read.
         assert requested == [["museloop-alpha", "museloop-beta"]]
 

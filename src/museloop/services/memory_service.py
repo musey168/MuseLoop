@@ -3248,7 +3248,7 @@ class MemoryService:
                 lines = index_path.read_text(encoding="utf-8").splitlines()
             else:
                 lines = [
-                    "# MUSELOOP Memory Index",
+                    "# museloop Memory Index",
                     f"<!-- Updated: {timestamp} -->",
                     "",
                 ]
@@ -6146,7 +6146,7 @@ class MemoryService:
         if not lines:
             return ""
 
-        context = "## Context from MUSELOOP Memory\n" + "\n".join(lines)
+        context = "## Context from museloop Memory\n" + "\n".join(lines)
         return render_memory_block(context)
 
     def get_memory_context_v2_for_terminal(self, terminal_id: str, task_description: str) -> str:

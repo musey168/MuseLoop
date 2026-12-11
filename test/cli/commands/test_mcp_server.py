@@ -15,5 +15,5 @@ def test_mcp_server_command():
         result = runner.invoke(mcp_server)
 
         assert result.exit_code == 0
-        assert "Starting MUSELOOP MCP server..." in result.output
+        assert "Starting museloop MCP server..." in result.output
         mock_run.assert_called_once()

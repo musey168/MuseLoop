@@ -1,7 +1,7 @@
 """Tests for cross-node placement + callback routing (one-agent-per-pod topology).
 
 Covers the ``target_host`` parameter on assign/handoff (worker created on a
-REMOTE MUSELOOP node via its REST API, with the remote HTTP calls mocked) and the
+REMOTE museloop node via its REST API, with the remote HTTP calls mocked) and the
 worker-side callback routing (``MUSELOOP_CALLBACK_URL`` / ``MUSELOOP_CALLBACK_TERMINAL_ID``
 env vars steering send_message deliveries to the supervisor's node).
 """
