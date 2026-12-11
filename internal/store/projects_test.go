@@ -104,6 +104,10 @@ func TestListProjectsAggregates(t *testing.T) {
 	}
 	seedProjectIssue(t, st, "1", "museloop", "running", "")
 	seedProjectIssue(t, st, "2", "musey-work", "todo", "")
+	// 在跑数在 runs 表存在后按运行统计（#91 预留接缝）：造一条在跑运行对应 running 票。
+	if _, err := st.StartRun(ctx, Run{IssueID: "file:1", ProjectID: "museloop", Status: RunRunning}); err != nil {
+		t.Fatalf("造在跑运行失败：%v", err)
+	}
 
 	sums, err := st.ListProjects(ctx, false)
 	if err != nil {

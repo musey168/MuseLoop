@@ -360,3 +360,85 @@ func (c *Client) DispatchIssue(ctx context.Context, id string, dryRun bool) (Dis
 	err := c.postWith(ctx, &http.Client{}, path, map[string]bool{"dry_run": dryRun}, &rep)
 	return rep, err
 }
+
+// Run 是运行历史的一条（与引擎 /api/v1/runs 的 JSON 对应）。
+type Run struct {
+	ID         string  `json:"id"`
+	IssueID    string  `json:"issue_id"`
+	ProjectID  string  `json:"project_id"`
+	Attempt    int     `json:"attempt"`
+	Role       string  `json:"role"`
+	ThreadID   string  `json:"thread_id"`
+	Status     string  `json:"status"`
+	StartedAt  string  `json:"started_at"`
+	FinishedAt string  `json:"finished_at"`
+	Model      string  `json:"model"`
+	Workspace  string  `json:"workspace"`
+	ExitReason string  `json:"exit_reason"`
+	CostUSD    float64 `json:"cost_usd"`
+	CostCNY    float64 `json:"cost_cny"`
+}
+
+// RunEvent 是一条运行事件（工具轨迹 / 文本输出 / 门禁结果）。
+type RunEvent struct {
+	ID        int64  `json:"id"`
+	IssueID   string `json:"issue_id"`
+	Kind      string `json:"kind"`
+	Message   string `json:"message"`
+	Data      string `json:"data"`
+	CreatedAt string `json:"created_at"`
+}
+
+// RunDetail 是一次运行的详情：运行 + 事件 + worker 日志行。
+type RunDetail struct {
+	Run
+	Events []RunEvent `json:"events"`
+	Logs   []string   `json:"logs"`
+}
+
+// ListRuns 调用 GET /api/v1/runs，可按 issue_id / status 过滤，limit>0 时截断。
+func (c *Client) ListRuns(ctx context.Context, issueID, status string, limit int) ([]Run, error) {
+	q := url.Values{}
+	if issueID != "" {
+		q.Set("issue_id", issueID)
+	}
+	if status != "" {
+		q.Set("status", status)
+	}
+	if limit > 0 {
+		q.Set("limit", fmt.Sprintf("%d", limit))
+	}
+	path := "/api/v1/runs"
+	if enc := q.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	var resp struct {
+		Runs []Run `json:"runs"`
+	}
+	if err := c.get(ctx, path, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Runs, nil
+}
+
+// GetRun 调用 GET /api/v1/runs/{id}，返回运行详情（含事件与日志）。
+func (c *Client) GetRun(ctx context.Context, id string) (RunDetail, error) {
+	var d RunDetail
+	err := c.get(ctx, "/api/v1/runs/"+url.PathEscape(id), &d)
+	return d, err
+}
+
+// GetRunEvents 调用 GET /api/v1/runs/{id}/events?since=，增量拉取某次运行的事件。
+func (c *Client) GetRunEvents(ctx context.Context, id string, since int64) ([]RunEvent, error) {
+	path := "/api/v1/runs/" + url.PathEscape(id) + "/events"
+	if since > 0 {
+		path += fmt.Sprintf("?since=%d", since)
+	}
+	var resp struct {
+		Events []RunEvent `json:"events"`
+	}
+	if err := c.get(ctx, path, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Events, nil
+}

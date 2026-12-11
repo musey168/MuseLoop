@@ -91,6 +91,8 @@ func (e *Engine) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/health", e.handleHealth)
 	mux.HandleFunc("/api/v1/issues", e.handleIssues)
 	mux.HandleFunc("/api/v1/issues/", e.handleIssueRoute)
+	mux.HandleFunc("/api/v1/runs", e.handleRunList)
+	mux.HandleFunc("/api/v1/runs/", e.handleRunRoute)
 	mux.HandleFunc("/api/v1/projects", e.handleProjectList)
 	mux.HandleFunc("/api/v1/projects/", e.handleProjectRoute)
 	mux.HandleFunc("/api/v1/workspaces", e.handleWorkspaceList)
