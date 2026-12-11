@@ -1,4 +1,4 @@
-// FleetWorkers — the `museloop worker list` / `museloop worker status` view of a MUSELOOP
+// FleetWorkers — the `museloop worker list` / `museloop worker status` view of a museloop
 // cluster, collapsed by default at the bottom of Home. Read-only: releasing a
 // worker or shutting the fleet down stays a CLI action. Fetches only while open
 // (polling every 10s), and renders a 503 as "no fleet reachable" since most

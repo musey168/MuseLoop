@@ -44,7 +44,7 @@ export function ClockSince({ since }: { since: number }) {
 
 /**
  * Put text on the clipboard. The Clipboard API needs a secure context, which a
- * MUSELOOP server reached over plain http on another host is not, so a hidden
+ * museloop server reached over plain http on another host is not, so a hidden
  * textarea and execCommand are tried next. Resolves to whether it worked.
  */
 export async function copyText(text: string): Promise<boolean> {

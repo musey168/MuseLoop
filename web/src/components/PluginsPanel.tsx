@@ -14,7 +14,7 @@ import { Puzzle, Trash2, Plus, ShieldAlert, RefreshCw, ChevronDown, ChevronRight
 /**
  * Installed Agent Plugins (Agent Plugins 1.0.0).
  *
- * Not MUSELOOP's event-plugin system — that is a separate subsystem with no web
+ * Not museloop's event-plugin system — that is a separate subsystem with no web
  * surface. See docs/agent-plugins.md versus docs/plugins.md.
  *
  * The remove flow here is a **second, independent enforcement point** for the

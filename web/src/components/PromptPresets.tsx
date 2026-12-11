@@ -3,7 +3,7 @@
 // retyping or pasting. Deliberately content-agnostic: user presets live in
 // localStorage, and a deployment may ship read-only ones in ui-presets.json
 // (api.getUiPresets — e.g. a team's standard prompts), so no deployment-specific
-// text ships in MUSELOOP. Inserting fills the message input (it does not auto-send)
+// text ships in museloop. Inserting fills the message input (it does not auto-send)
 // so the user can review before sending.
 
 import { useEffect, useState } from 'react'

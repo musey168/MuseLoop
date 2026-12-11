@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mirror the canonical repo-root ``skills/`` tree into the package skills tree.
 
-Single source of truth for MUSELOOP skills is the repo-root ``skills/<name>/``
+Single source of truth for museloop skills is the repo-root ``skills/<name>/``
 directory (the editing surface that docs, ``museloop skills add ./skills/X``, and
 doc paths all point to). The package copies under
 ``src/museloop/skills/<name>/`` are **generated mirrors** that must

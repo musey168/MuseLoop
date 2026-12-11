@@ -154,7 +154,7 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
       } else if (err.name === 'AbortError') {
         // The AbortController in api.ts fired after the 120s graph budget. The
         // wiki-lint projection is ~30s typical / up to ~148s under load, so a
-        // full timeout usually means the MUSELOOP server is stuck or down rather
+        // full timeout usually means the museloop server is stuck or down rather
         // than merely slow.
         setError(
           '图谱读取超时（已等 120 秒）。wiki-lint 投影通常约 30 秒，高负载下可达约 148 秒，因此完全超时通常意味着 museloop 服务器卡住或已停止。开发环境下界面代理到 :9889 的 museloop-server——请确认它在运行（uv run museloop-server），然后刷新。',

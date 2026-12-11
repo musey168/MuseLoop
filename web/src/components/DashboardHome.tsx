@@ -550,7 +550,7 @@ export function DashboardHome({ onNavigate, onOpenAgent, suspended = false }: Da
         </div>
       )}
 
-      {/* MUSELOOP cluster workers (read-only); collapsed, fetches only when opened. */}
+      {/* museloop cluster workers (read-only); collapsed, fetches only when opened. */}
       <FleetWorkers suspended={suspended} />
 
       {/* Modals */}

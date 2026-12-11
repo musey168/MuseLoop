@@ -1,4 +1,4 @@
-// One live xterm.js terminal bound to a MUSELOOP terminal's WebSocket.
+// One live xterm.js terminal bound to a museloop terminal's WebSocket.
 //
 // Shared by the full-screen TerminalView overlay and the Workspace panes so the
 // theme, clipboard handling, input forwarding and resize protocol live in one

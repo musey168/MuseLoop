@@ -28,7 +28,7 @@ const PLUGIN_WITH_SESSIONS = {
     {
       severity: 'skipped' as const,
       code: 'projection.preexisting_collision',
-      spec_ref: 'MUSELOOP policy',
+      spec_ref: 'museloop policy',
       message: "Skill 'beta' was not projected: a built-in skill of that name already exists",
       path: 'beta',
     },

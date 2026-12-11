@@ -1,6 +1,6 @@
 // Records which npm packages a build actually bundled, for the dependency gate (#1398).
 //
-// `scripts/dependency_security.py` blocks a pull request only on findings in code MUSELOOP
+// `scripts/dependency_security.py` blocks a pull request only on findings in code museloop
 // ships. The shipped set is measured from the build output (the modules the bundler
 // pulled in), not from the `dependencies` / `devDependencies` labels in package.json,
 // which are wrong in both directions.

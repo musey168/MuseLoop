@@ -1047,7 +1047,7 @@ export interface WorkflowArtifact {
 }
 
 // ── Agent Plugins (Agent Plugins 1.0.0) ──────────────────────────────────────
-// Distinct from MUSELOOP's event-plugin system, which has no web surface.
+// Distinct from museloop's event-plugin system, which has no web surface.
 
 export interface PluginFinding {
   severity: 'fatal' | 'skipped' | 'warning' | 'info'

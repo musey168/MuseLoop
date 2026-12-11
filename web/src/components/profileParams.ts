@@ -499,7 +499,7 @@ export function readParamsState(
 
 // Suggestions from the prompt.
 
-/** A placeholder MUSELOOP fills from .env. */
+/** A placeholder museloop fills from .env. */
 const ENV_PLACEHOLDER_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g
 /** A shell variable assignment: NAME= at the start of a line, or after whitespace or ";". */
 const SHELL_ASSIGNMENT_RE = /(?:^|[\s;])([A-Za-z_][A-Za-z0-9_]*)=/g

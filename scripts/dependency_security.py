@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan every tracked npm, Bun, uv and Cargo lockfile, and gate only what MUSELOOP ships (#1398).
+"""Scan every tracked npm, Bun, uv and Cargo lockfile, and gate only what museloop ships (#1398).
 
 INTERFACE (step 1 of #1398; the stubs below raise NotImplementedError until step 2).
 
@@ -76,7 +76,7 @@ Finding classification output (each element of ``report["findings"]``)::
 (count of toolchain findings of any severity), ``warnings`` (list of strings, e.g. a
 HIGH that exists only in a devDependency) and ``ignore_entries``.
 
-trivyignore.yaml (a ``vulnerabilities`` list shaped like Trivy's, plus the fields MUSELOOP requires)::
+trivyignore.yaml (a ``vulnerabilities`` list shaped like Trivy's, plus the fields museloop requires)::
 
     vulnerabilities:
       - id: CVE-2026-112366            # required, advisory ID
@@ -608,7 +608,7 @@ def scan(
 
 #: Lockfiles under these prefixes ship nothing and are always ``toolchain``.
 NO_SHIP_PREFIXES = ("examples/",)
-#: MUSELOOP does not ship this Copilot CLI, but the PR Review workflow runs it with a credential
+#: museloop does not ship this Copilot CLI, but the PR Review workflow runs it with a credential
 #: on untrusted PR text, so its runtime (non-dev) packages are gated like shipped ones.
 PR_REVIEW_TOOL_LOCKFILE = ".github/pr-review/copilot/package-lock.json"
 
@@ -1414,7 +1414,7 @@ def render_sarif(findings: list[dict]) -> dict:
         "runs": [
             {
                 "tool": {
-                    "driver": {"name": "MUSELOOP dependency gate", "rules": list(rules.values())}
+                    "driver": {"name": "museloop dependency gate", "rules": list(rules.values())}
                 },
                 "results": results,
             }

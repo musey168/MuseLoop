@@ -1,5 +1,5 @@
-// WorkflowFlow: the flow of a workflow as the MUSELOOP engine runs it. An
-// "Orchestrator (MUSELOOP engine)" node comes first, then one node per step, in
+// WorkflowFlow: the flow of a workflow as the museloop engine runs it. An
+// "Orchestrator (museloop engine)" node comes first, then one node per step, in
 // order. Each edge goes from the orchestrator to its step and is labelled with
 // the step number and the call type. A reserved call type (assign,
 // send_message) is drawn dashed and labelled "not built yet". A step that runs
