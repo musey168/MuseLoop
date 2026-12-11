@@ -341,7 +341,7 @@ These are explicit maintainer review checkpoints, not automated notifications.
 
 #### Guarded picomatch parser
 
-The docs, web UI, MCP Apps, and AG-UI operator dashboard use `cao-picomatch-guard@4.0.7-cao.3`
+The docs, web UI, MCP Apps, and AG-UI operator dashboard use `museloop-picomatch-guard@4.0.7-museloop.3`
 instead of upstream picomatch 2.x and 4.x. This is a private, MIT-licensed backport based
 on the **published 4.0.7 release**, not upstream `master` or an official security release.
 The [vendored archive and rebuild instructions](vendor/README.md#guarded-picomatch-backport)
@@ -365,7 +365,7 @@ Each npm lock pins the same local archive and SHA-512. Private project adapters 
 parser and constants bytes, and the compiled guard behavior through every installed consumer.
 
 The three projects with v2 consumers also apply
-[`cao-picomatch-guard+4.0.7-cao.3.patch`](patches/cao-picomatch-guard+4.0.7-cao.3.patch) to preserve Windows paths and
+[`museloop-picomatch-guard+4.0.7-museloop.3.patch`](patches/museloop-picomatch-guard+4.0.7-museloop.3.patch) to preserve Windows paths and
 captures in the old API. This changes only the platform option handling, not the parser.
 The dashboard uses only v4 consumers and still installs with scripts disabled.
 
