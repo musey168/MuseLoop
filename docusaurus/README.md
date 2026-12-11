@@ -179,7 +179,9 @@ npm run build-courses
 
 ## Brand Assets
 
-`static/img/` holds the logo, and `museloop-mark.svg` is the canonical geometry:
+`static/img/` holds the logo. The mark is a small dinosaur whose tail curls into
+a ring: the ring is the loop in the name, the head is the agent running inside
+it. `museloop-mark.svg` is the canonical geometry.
 
 | File | Used by |
 | --- | --- |
@@ -188,32 +190,35 @@ npm run build-courses
 | `favicon.svg` | source for `favicon.ico` |
 | `favicon.ico` | `favicon` in `docusaurus.config.ts`, and the web dashboard |
 | `museloop-social-card.svg` | source for the card below |
-| `museloop-social-card.png` | `themeConfig.image`, the GitHub repo social preview, and the banner at the top of both root READMEs |
+| `museloop-social-card.png` | `themeConfig.image` and the GitHub repo social preview |
 | `museloop-lockup.svg` | source for the light lockup PNG |
 | `museloop-lockup-dark.svg` | source for the dark lockup PNG |
 | `museloop-lockup.png` / `museloop-lockup-dark.png` | the homepage hero heading in `src/pages/index.tsx`, swapped by `ThemedImage` |
 
-Two variants exist because dark mode paints the navbar pure black (see the
-navbar background override in `src/css/custom.css`) and the mark's navy
-contrasts against that at roughly 2:1, under the 3:1 WCAG floor for graphical
-objects. The dark file lifts navy to a light tint and changes nothing else.
-`favicon.svg` is a third drawing: a solid hexagon with the graph knocked out in
-white, because the outlined mark turns to mush at 16px and a favicon gets no
-say in what background it lands on.
+Three copies of the geometry carry it: `museloop-mark.svg` (canonical),
+`museloop-mark-dark.svg`, and `web/src/components/MuseloopMark.tsx`. The last
+one is inlined rather than loaded as an asset because at 32px the icon is
+smaller than the HTTP request that would fetch it, and the dashboard build
+output is the only thing that goes into the Python wheel
+(`src/museloop/web_ui/**` in pyproject.toml) — keeping the logo out of the
+asset pipeline means one less packaged file to lose.
+
+The dark variant exists because dark mode paints the navbar pure black (see
+the navbar background override in `src/css/custom.css`) and the emerald of
+the light variant sits at 3.4:1 there, too close to the 3:1 WCAG floor for
+graphical objects to be comfortable at 32px. The dark file swaps in emerald
+400 (10.8:1 on black) and changes nothing else.
+
+`favicon.svg` reuses the same geometry as the mark, minus the nostril and the
+mouth: at 16px neither detail survives, and leaving them in would make the
+file look more complicated than what it actually renders.
 
 The card is committed as a PNG because neither GitHub's social preview nor
-`og:image` consumers accept SVG. The root READMEs use it as their banner, where
-it earns its keep by supplying its own background: the bare mark would need a
-per-theme swap, and it cannot have one, because README.md doubles as the PyPI
-long description and PyPI disallows `<picture>`.
-
-That same constraint applies to the card. It is light, which matches PyPI, the
-official artwork, and GitHub's light theme, and it shows as a bright panel on
-GitHub's dark theme. It carries the name and tagline only, not the repo URL: as
-a README banner the URL would sit on the page it points at, and in an unfurl the
-link is already the thing being unfurled. Regenerate the card after editing the
-source — the text baselines are measured against the mark's ink box, so re-check
-the centering if you change the type sizes or the mark's transform:
+`og:image` consumers accept SVG. It carries the name and tagline only, not the
+repo URL: as a preview the URL would sit on the page it points at, and in an
+unfurl the link is already the thing being unfurled. Regenerate the card after
+editing the source — the text baselines are measured against the mark's ink box,
+so re-check the centering if you change the type sizes or the mark's transform:
 
 ```bash
 cd static/img
@@ -234,9 +239,9 @@ The web dashboard needs its own copies because Vite publishes only what is under
 can point at the other's file. Run the script rather than editing either copy by
 hand, so the two cannot drift.
 
-The lockup pairs the mark with the two-line wordmark and is the only asset that
-shows the logo in full. It ships as a PNG for the same reason the card does, but
-for a sharper reason: the wordmark is live `<text>`, so an SVG on the page would
+The lockup pairs the mark with the wordmark and is the only asset that shows
+the logo in full. It ships as a PNG for the same reason the card does, but for
+a sharper reason: the wordmark is live `<text>`, so an SVG on the page would
 render in whatever font each *visitor* happens to have, and the logo would
 differ per machine. Rasterizing at author time pins it.
 
@@ -263,14 +268,13 @@ Then regenerate both lockup variants together:
 
 ```bash
 cd static/img
-rsvg-convert -w 1800 -h 480 museloop-lockup.svg -o museloop-lockup.png
-rsvg-convert -w 1800 -h 480 museloop-lockup-dark.svg -o museloop-lockup-dark.png
+rsvg-convert -w 1800 museloop-lockup.svg -o museloop-lockup.png
+rsvg-convert -w 1800 museloop-lockup-dark.svg -o museloop-lockup-dark.png
 ```
 
 1800px wide covers the 600px display width at 3x. The viewBox is trimmed to the
-artwork's ink box so the hero can center it without phantom margin.
-
-The typeface is now correct, but the artwork around it is still a redraw from a
-raster reference. The hexagon's interior graph and the exact brand hex values
-are the parts to check against the official vector file, and the whole set
-should be replaced by it rather than patched toward it.
+artwork's ink box so the hero can center it without phantom margin, and the
+height follows from the aspect ratio — 490px at this width. If you change the
+type sizes or the mark's scale, re-trim the viewBox rather than eyeballing it:
+render it, trim the result with ImageMagick, and convert the pixel box back
+into viewBox units.

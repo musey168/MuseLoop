@@ -1,36 +1,25 @@
 <!--
-  museloop 的站点图标。
+  favicon：和 museloop-mark.svg 同一套几何，只是去掉了鼻孔和嘴。
+  这两个细节在 16px 下画不出来，留着只会让文件看起来比实际更复杂。
+  几何：头是三个圆/椭圆叠出来的，边缘不会有折角；背棘是圆角三角，贴着颅骨
+  后缘往外长；尾巴等宽描边，卷成一个几乎合拢的环——环就是名字里的 loop，
+  头是跑在环里的 agent。整体向右偏 5 个单位，是为了让图形在 120 见方的画布里居中。
 
-  这是实心填充版本，而不是页面顶部的描边版本：描边版依赖 11 单位宽的环和
-  7 单位宽的连接线，缩到 16px 时每条线只占约一个物理像素，整个图形会糊成一团。
-  所以这里把图形反过来：六边形变成实心色块，承载蓝到青的渐变，智能体图谱用
-  白色挖空。
+  这份几何是全站唯一来源。深色版、锁字版、favicon、社交卡片、README 横幅、
+  web/src/components/MuseloopMark.tsx 都从这里派生，改形状必须同步全部。
 
-  实心填充同时解决了配色问题。站点图标没有跟随系统深浅色的钩子，同一个文件会
-  同时出现在 Chrome 的浅色标签栏、Safari 的深色标签栏和书签栏上；描边的深蓝标识
-  在深色界面里会消失，而饱和的填充色在三种背景上都能看清，因此不需要另做一版。
-
-  圆角来自用自身描边填充区域并配合圆角连接，circumradius 取 52 而不是 56 也是
-  因为这层 4 单位的描边光晕正好抵达 viewBox 边缘。
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img"
      aria-label="museloop">
-  <defs>
-    <linearGradient id="museloopFavicon" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0F73E0"/>
-      <stop offset="1" stop-color="#16A0B5"/>
-    </linearGradient>
-  </defs>
-  <path d="M60 8l45.03 26v52L60 112l-45.03-26V34z" fill="url(#museloopFavicon)"
-        stroke="url(#museloopFavicon)" stroke-width="8" stroke-linejoin="round"/>
-  <g fill="none" stroke="#FFF" stroke-width="7" stroke-linecap="round">
-    <path d="M67 42L32 79"/>
-    <path d="M72 79L41 50"/>
-    <path d="M41 50l26-8"/>
-  </g>
-  <g fill="#FFF">
-    <circle cx="41" cy="50" r="8"/>
-    <circle cx="72" cy="79" r="10"/>
-    <circle cx="67" cy="42" r="11"/>
+  <g transform="translate(5 0)">
+    <path d="M46 72C30 76 16 84 17 96c1 12 16 16 24 9" fill="none" stroke="#059669" stroke-width="13" stroke-linecap="round"/>
+    <ellipse cx="52" cy="68" rx="15" ry="13" fill="#059669"/>
+    <path d="M38.85 26.65 L28.09 26.05 L35.46 33.91 Z" fill="#059669" stroke="#059669" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M45.58 20.23 L37.26 16.96 L39.64 25.58 Z" fill="#059669" stroke="#059669" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M54.29 16.95 L48.56 12.58 L46.73 19.56 Z" fill="#059669" stroke="#059669" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="58" cy="40" r="23" fill="#059669"/>
+    <ellipse cx="84" cy="52" rx="16" ry="13" fill="#059669"/>
+    <circle cx="66" cy="32" r="8.5" fill="#FFFFFF"/>
+    <circle cx="68" cy="34" r="4.2" fill="#0F172A"/>
   </g>
 </svg>

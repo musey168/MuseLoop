@@ -85,7 +85,7 @@ function HeroSection() {
               dark: useBaseUrl('/img/museloop-lockup-dark.png'),
             }}
             width={1800}
-            height={480}
+            height={490}
           />
         </h1>
         <p className={styles.heroTagline}>
