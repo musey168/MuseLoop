@@ -221,14 +221,10 @@ func TestGetIssueDetailAggregates(t *testing.T) {
 		t.Fatalf("缺表时应为空/0，得到 %+v", d)
 	}
 
-	// leases 已由迁移 004 建好，这里只需补 runs / costs 这两张后续票才建的表。
-	for _, ddl := range []string{
-		`CREATE TABLE runs (id TEXT PRIMARY KEY, issue_id TEXT, status TEXT, cost_usd REAL, cost_cny REAL)`,
-		`CREATE TABLE costs (id TEXT PRIMARY KEY, run_id TEXT, issue_id TEXT, project_id TEXT, model TEXT, tokens_in INTEGER, tokens_out INTEGER, cost_usd REAL, cost_cny REAL, pricing_version TEXT, created_at TEXT)`,
-	} {
-		if _, err := st.db.ExecContext(ctx, ddl); err != nil {
-			t.Fatalf("建表失败：%v", err)
-		}
+	// leases / costs 已由迁移建好；runs 仍属 #91，这里只补它。
+	if _, err := st.db.ExecContext(ctx,
+		`CREATE TABLE runs (id TEXT PRIMARY KEY, issue_id TEXT, status TEXT, cost_usd REAL, cost_cny REAL)`); err != nil {
+		t.Fatalf("建表失败：%v", err)
 	}
 	if _, err := st.db.ExecContext(ctx,
 		`INSERT INTO leases (issue_id,holder,attempt,acquired_at,expires_at) VALUES (?,?,?,?,?)`,
@@ -240,7 +236,10 @@ func TestGetIssueDetailAggregates(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.db.ExecContext(ctx, `INSERT INTO costs (id,issue_id,cost_usd,cost_cny) VALUES ('c1',?,0.5,3.6),('c2',?,0.25,1.8)`, id, id); err != nil {
+	if _, err := st.db.ExecContext(ctx,
+		`INSERT INTO costs (id,issue_id,model,cost_usd,cost_cny,pricing_version,created_at)
+		 VALUES ('c1',?,'m',0.5,3.6,'v1','2026-01-01T00:00:00.000000000Z'),('c2',?,'m',0.25,1.8,'v1','2026-01-01T00:00:00.000000000Z')`,
+		id, id); err != nil {
 		t.Fatal(err)
 	}
 

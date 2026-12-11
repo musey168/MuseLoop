@@ -116,7 +116,7 @@ func TestListProjectsAggregates(t *testing.T) {
 	if p1.RunningCount != 1 || p1.IssueCount != 1 {
 		t.Errorf("museloop 在跑/工单数应为 1/1，得到 %d/%d", p1.RunningCount, p1.IssueCount)
 	}
-	// costs 表未建，今日成本为 0，日预算余量 = 10。
+	// costs 表已建但为空，今日成本为 0，日预算余量 = 10。
 	if p1.CostTodayUSD != 0 || p1.BudgetRemainingUSD != 10 {
 		t.Errorf("museloop 今日成本/预算余量应为 0/10，得到 %v/%v", p1.CostTodayUSD, p1.BudgetRemainingUSD)
 	}
