@@ -1,102 +1,102 @@
 ---
-title: "How museloop shipped 32 reviewed PRs, approved from my phone"
+title: "museloop 交付了 32 个经过评审的 PR，审批全在手机上"
 authors: [fanhongy]
 tags: [case-study]
-description: Twelve days, 32 PRs, at least 18 independent reviews, and a Telegram bot that asked me one question at a time.
+description: 12 天、32 个 PR、至少 18 次独立评审，外加一个每次只问我一个问题的 Telegram 机器人。
 ---
 
-I was on a family holiday in Bali, half watching the kid and half watching my phone, when it started buzzing: the museloop repo might need a look.
+我在巴厘岛陪家人度假，一半盯着孩子，一半盯着手机，这时手机开始嗡嗡响：museloop 仓库可能需要人看一眼。
 
-CI had gone red on two new HIGH-severity Dependabot alerts in the docs site's dependencies. Dependabot had already opened its own fix for each one, and both were red — each fix failed the scanner on the *other* alert.
+文档站的依赖里冒出两个新的 HIGH 级 Dependabot 告警，CI 变红了。Dependabot 已经为每个告警各提了一个修复，可两个 PR 都是红的——每个修复都在*另一个*告警上挂了扫描器。
 
-A combined fix landed in one pull request, and it still wasn't green. This time on two MEDIUM alerts, in a dependency called minimatch.
+两个告警合并成一个 PR 合了进去，还是没变绿。这次是两个 MEDIUM 告警，来自一个叫 minimatch 的依赖。
 
-museloop's architect — the agent whose job is to weigh security and policy calls, not just write code — looked into why a gate set for HIGH and CRITICAL severities was failing on a MEDIUM. In about 15 minutes, this agent found the root cause: the CI step that uploads the security report ignores its own severity filter once it switches to a certain output format. Then it proved both MEDIUM alerts were unreachable code in this repo — flagged, but never callable.
+museloop 的架构师智能体——它的职责是权衡安全与策略判断，而不只是写代码——去查一道只对 HIGH 和 CRITICAL 生效的检查，为什么会在 MEDIUM 上失败。大约 15 分钟后，它找到了根因：上传安全报告的那一步 CI，一旦切换到某种输出格式，就不再理会自己的严重级别过滤。接着它证明这两个 MEDIUM 告警在这个仓库里是走不到的死代码——被标出来了，但根本调不到。
 
-The fix was a scoped exemption: it named the exact advisory and the exact two files, and, lastly, it set an expiry date three months out so it can't be forgotten. That state was handed off to an independent reviewer, who checked it against the exact advisory and the live gate, with no shortcuts: no blocking issues, four minor nits to tidy up.
+修复方式是一处限定范围的豁免：写明具体是哪条公告、具体是哪两个文件，最后还给它设了三个月后的到期时间，免得被人忘掉。这份状态被交给一位独立评审，他拿具体公告和线上这道检查逐条核对，没有走捷径：没有阻塞性问题，只有四处小瑕疵需要收拾。
 
-![A Telegram message from the Herdr bot, asking whether to push a fast-forward update, with a one-tap "Push it" button](./approval.png)
-*The moment of the tap: the Herdr bot asking whether to push #1184's formatting fix as a fast-forward.*
+![Herdr 机器人发来的一条 Telegram 消息，询问是否推送一个 fast-forward 更新，附带一键「Push it」按钮](./approval.png)
+*点下去的那一刻：Herdr 机器人问要不要把 #1184 的格式修复以 fast-forward 方式推上去。*
 
-Three of those nits went out in the next push, folded into one short follow-up commit. About 10 minutes later, there was one more catch: the Code Quality check flagged a formatting slip in the new guard test. The same agent picked it up, fixed it, and pushed once I approved.
+其中三处小瑕疵在下次推送时一起带上，合并进一个简短的跟进提交。大约 10 分钟后又抓到一个问题：Code Quality 检查发现新加的守卫测试里有一处格式没对齐。还是那个智能体接手、修好，我批准后推上去。
 
-By the time I'm writing this, every check is green — Security Scan included — and, after another contributor's review and approval (thanks for reviewing my PR!), it's merged.
+写这篇的时候，所有检查都绿了——Security Scan 也在内——并且在另一位贡献者评审通过之后（谢谢你看我的 PR！），已经合入。
 
-That was one Saturday. Over twelve days, the same loop — [museloop](https://github.com/musey168/museloop), the open-source museloop, running a small team of agents against its own repo — shipped 32 pull requests on its own, asking me for approval before pushing a PR (or anything that reaches the remote, or touches something unexpected).
+那只是一个周六。十二天里，同一套循环——[museloop](https://github.com/musey168/museloop)，开源的 museloop，一小队智能体对着它自己的仓库干活——自己交付了 32 个 PR，每次推送 PR（以及任何会到远端、或碰到意料之外东西的操作）之前都会来问我一句。
 
 {/* truncate */}
 
-## The numbers
+## 数字
 
-Here are some stats:
+一些统计：
 
 | | |
 |---|---|
-| PRs opened | 32 (23 merged, 8 open, 1 closed) |
-| Commits in those PRs | 218 |
-| PRs merged in the window | 30 |
-| Issues filed | 29 (8 closed, 21 open) |
-| Window | 12 days, Oct 21 – Nov 1 |
+| 发起的 PR | 32（23 已合并、8 未关闭、1 已关闭） |
+| 这些 PR 里的提交数 | 218 |
+| 这段时间内合并的 PR | 30 |
+| 提交的 issue | 29（8 已关闭、21 未关闭） |
+| 时间窗口 | 12 天，10 月 21 日 – 11 月 1 日 |
 
-A few honest caveats. Commits per PR ranged from 1 to 38 — some PRs carry nothing but review-fix commits stacked on top of the first one. Eight of the 32 were still open when I pulled these numbers, waiting on review; by the time I'm writing this post, all of them have merged. The big Kiro-related ones also waited on an operator checklist I run myself. And none of this shipped unattended: a human approved every push, every PR, and every security call.
+几点要说清楚的保留意见。每个 PR 的提交数从 1 到 38 不等——有些 PR 除了首个提交之外只堆着修评审意见的提交。我拉这组数字的时候，32 个里有 8 个还开着等评审；写这篇的时候它们已经全部合并。和 Kiro 相关的几个大 PR 还要等我手上有的一份操作清单过一遍。而且这里面没有任何一步是无人值守完成的：每一次推送、每一个 PR、每一个安全判断，都有人签字。
 
-## The setup
+## 布置
 
-At home, my Mac runs museloop's server and one conductor agent, inside [herdr](https://herdr.dev), the terminal session manager museloop's agents run in. museloop plans, sizes, and delegates every task; herdr is just where the terminals live. For notifications and approvals away from the desk, [herdr-remote](https://github.com/dcolinmorgan/herdr-remote) — an open-source project, credited and linked here — adds a small relay on the same Mac. A herdr plugin called `herdr-push` streams agent events into it, and the relay runs a Telegram bot carrying notifications and one-tap approvals to my phone. Most importantly: no public IP, no SSH — just outbound internet to Telegram.
+在家的时候，我的 Mac 上跑着 museloop 的服务端和一个总管智能体，都装在 [herdr](https://herdr.dev) 里——那是 museloop 智能体运行所在的终端会话管理器。museloop 负责给每个任务做规划、定规格和派发；herdr 只是终端待着的地方。为了在离开工位时也能收到通知和审批，[herdr-remote](https://github.com/dcolinmorgan/herdr-remote)（一个开源项目，在这里署名并给出链接）在同一台 Mac 上加了一个小中继。一个叫 `herdr-push` 的 herdr 插件把智能体事件推进去，中继上跑着一个 Telegram 机器人，把通知和一键审批送到我手机上。最关键的是：不需要公网 IP，不需要 SSH，只有一条通往 Telegram 的出站网络。
 
-![museloop's conductor plans and delegates at home; herdr-remote and its Telegram bot carry approvals to the phone](./workflow.svg)
+![家里的 museloop 总管做规划和派发；herdr-remote 及其 Telegram 机器人把审批送到手机](./workflow.svg)
 
-The one rule that makes this work on a phone: the conductor asks **one question at a time**. A Telegram message with three questions in it gets truncated, so every approval is its own message, most urgent first. I learned that rule the slow way, by watching a multi-question prompt arrive on my phone as half a question. The question itself was never "what should we do" — the conductor had already decided that and handed it to a worker. It was more like "is it safe to do the thing we already agreed on."
+让这套东西在手机上能用的只有一条规则：总管每次只问**一个问题**。一条塞了三个问题的 Telegram 消息会被截断，所以每次审批都是独立一条消息，最急的排前面。这条规则我是用笨办法学到的：亲眼看着一条多问题提示发到手机上，只剩半个问题。问题本身从来不是「我们该怎么办」——总管早就定了，然后交给了干活的智能体。更像是「我们刚说好要做的那件事，现在动手安全吗」。
 
-Every task the conductor hands out is a file instead of a chat message: the exact git commit to start from, the exact steps, the gates that must pass, and the one line a worker sends back when it's done. Workers report back through museloop's own inbox, and a message only lands when the receiver is free to read it — so the conductor sends one consolidated question per check-in, instead of three half-finished ones stacking up.
+总管派下去的每个任务都是一个文件，不是一条聊天消息：从哪个 git commit 开始、具体步骤、必须通过的检查，以及干完活要回一行什么。干活方通过 museloop 自己的收件箱回话，而消息只有收件方有空读的时候才会送达——所以总管每次对上进度只发一条合并后的问题，而不是让三条半截消息堆起来。
 
-## Who does what
+## 分工
 
-This is museloop's own agent model at work. The conductor never writes code (otherwise it would flood my Telegram channel); everything else is delegated to a role museloop defines:
+这就是 museloop 自带的智能体模型在干活。总管从不自己写代码（否则我的 Telegram 频道会被刷爆），其余的活都派给 museloop 定义好的角色：
 
-| Role | Job |
+| 角色 | 职责 |
 |---|---|
-| Conductor | Plans, writes task briefs, delegates. No code of its own. |
-| Ephemeral helper | A one-shot agent, sized small, medium, or large to the task, then deleted when it's done |
-| Long-lived developer | Carries a multi-day track across several PRs |
-| Reviewer | An independent agent, run through a museloop workflow with mutation testing (more on that below) |
-| Architect | Weighs security and policy calls before anyone touches a file |
-| Publisher | Pushes and opens PRs against an exact, checksum-pinned brief, never on its own judgment |
-| PR watcher | Tracks every open PR, and auto-merges only our own approved, all-green ones |
+| 总管 | 做规划、写任务说明、派发。自己不写代码。 |
+| 临时帮手 | 干一次就完的智能体，按任务规格选小、中、大，干完删除 |
+| 长期开发者 | 跨多个 PR 承担一条要跑好几天的活 |
+| 评审 | 独立的智能体，通过带变异测试的 museloop 工作流跑（下面细说） |
+| 架构师 | 在任何人动文件之前权衡安全与策略判断 |
+| 发布 | 依据写死并校验和锁定的说明去推送和开 PR，从不自己判断 |
+| PR 观察员 | 跟踪每一个开着的 PR，只自动合并我们自己的、已批准且全绿的 PR |
 
-## How museloop keeps the quality up
+## museloop 怎么守住质量
 
-Before anything gets pushed, a fresh reviewer agent gets the exact commit range and the developer's own test evidence. With an isolated context, the reviewer looks at the code with a lot less bias, and it re-runs the tests itself. Findings come back ranked P1 (must fix), P2 (should fix), or P3 (nit), each with details (the file, the line, and a concrete way it could go wrong), and go back to the developer as one fix commit with its own short follow-up review.
+任何东西要推上去之前，一个全新的评审智能体会拿到确切的 commit 区间和开发者自己的测试证据。上下文是隔离的，评审看代码时偏见少得多，而且它会自己把测试重跑一遍。评审结论按 P1（必须修）、P2（应该修）、P3（小瑕疵）排序返回，每条都带细节（文件、行号，以及一个具体的出错方式），然后作为一个修复提交回到开发者那里，并附带一次简短的跟进评审。
 
-Part of every review is mutation testing: deliberately breaking the code in small, specific ways, then checking whether the tests notice — always against an unbroken "control" copy that has to pass cleanly first.
+每次评审都有一部分是变异测试：用小而具体的方式故意把代码弄坏，然后看测试能不能发现——对照的始终是一份没被破坏的「对照组」副本，它得先干净地跑通。
 
-A broken version the tests miss isn't a footnote. It becomes a new test.
+测试漏掉的坏版本不能只当脚注，它得变成一条新测试。
 
-After several rounds of back and forth, a change reaches the stage where it's ready for another maintainer (or agent) to review, with nearly all findings already fixed. On the Saturday exemption above, the review ended with four minor nits, and the Publisher pushed three of them in the very next push.
+来回几轮之后，改动就到了可以交给另一位维护者（或者智能体）评审的状态，评审意见基本都被修掉了。就上面那个周六的豁免来说，评审最后剩四处小瑕疵，发布方在下一次推送里带走了其中三处。
 
-One catch worth naming. On the work to support Kiro CLI's newest engine (the biggest PR I pushed from my phone), a reviewer found that a file path with a specific character would make a standard Unix tool misread it as a variable assignment and launch the wrong program. This problem was caught before any human saw the code, and got fixed with a test. Across that track's second phase, three review rounds also deliberately broke the isolation and launch code 111 separate ways.
+有一个问题值得单说。在支持 Kiro CLI 最新引擎的那批工作里（我从手机推的最大那个 PR），一位评审发现某个带特定字符的文件路径会让标准 Unix 工具把它误读成变量赋值，然后启动错误的程序。这个问题在任何人看到代码之前就被抓到了，并且补了一条测试。那条线第二个阶段里，三轮评审还一共用 111 种不同的方式故意破坏隔离与启动代码。
 
-## What I never hand over
+## 我从不下放的部分
 
-Four things stay gated by me, no matter how the rest is delegated: pushes, GitHub posts, security decisions, and live checks on my own machine. Everything else can be delegated and re-delegated.
+不管其余的活怎么派下去，有四件事始终由我把关：推送、在 GitHub 上发言、安全决策，以及我自己机器上的实机检查。其它事都可以一层层往下派。
 
-## What broke
+## 出过的岔子
 
-In no particular order: an agent hit a network issue mid-task; a review scratch directory filled the disk; a callback arrived twice and nearly got acted on twice; and a local security check passed while CI failed, because the local run used the documented flags, not the ones CI actually runs with.
+不分先后：有智能体做到一半撞上网络故障；有评审用的临时目录把磁盘写满了；有回调来了两次，差点被当成两次分别执行；还有本地安全检查通过而 CI 失败，因为本地跑的是文档里写的参数，不是 CI 实际用的那套。
 
-## Jev picked each helper's model size
+## Jev 挑了每个帮手的模型规格
 
-Partway through this, we ran a live test of museloop's decision platform: a feature that lets a small model decide how big a helper agent needs to be, instead of a human guessing every time. A third-party decider, Jev, sized three ephemeral helpers for three sample tasks — a docs typo, a bug fix, a security review. In shadow mode, where the platform watches but doesn't decide anything yet, Jev picked small, medium, and large, matching the answers those test cases expect — they're Jev's own routing cases, with expected sizes. Once switched on, museloop launched the three helpers on those tiers — haiku, sonnet, and opus — each decision landing in 200 to 500 milliseconds.
+这事做到一半，我们实测了一次 museloop 的决策平台：一个让小模型来定帮手智能体该用多大规格的功能，省得人每次靠猜。第三方决策器 Jev 给三个示例任务分了临时帮手的规格——一个文档错字、一个 bug 修复、一次安全评审。在影子模式下平台只观察、还不真做决定，Jev 选出的小、中、大跟这些测试用例预期的答案一致——这些本来就是 Jev 自己的路由用例，带着期望规格。真正打开之后，museloop 按这三个档位启动了三个帮手——haiku、sonnet、opus——每次决策都落在 200 到 500 毫秒之间。
 
-It's a small result, but the right shape: the tool we were building to size agents for other work, sizing agents for the work of building itself. The public record is in [issue #1068's results comment](https://github.com/musey168/museloop/issues/1068) and [issue #1182](https://github.com/musey168/museloop/issues/1182), which tracks what's left before anyone else can rely on it: a release, a guide, a published decider.
+结果不大，但形态是对的：我们正在做的这个用来给别的活挑智能体规格的工具，先用在了给自己挑规格这件事上。公开记录在 [issue #1068 的结果评论](https://github.com/musey168/museloop/issues/1068) 和 [issue #1182](https://github.com/musey168/museloop/issues/1182) 里，后者记录了别人要能放心用还差什么：一个正式发布、一份指南、一个对外发布的决策器。
 
-## Try museloop
+## 试试 museloop
 
-- [museloop on GitHub](https://github.com/musey168/museloop) — the orchestrator behind this entire workflow: the conductor, the cast of agent roles, and the workflow reviews.
-- [museloop's ephemeral-agents docs](https://github.com/musey168/museloop/blob/main/docs/ephemeral-agents.md) — size one-shot helpers to a task yourself.
-- [Issue #1182](https://github.com/musey168/museloop/issues/1182) — what's left before decider-sized helpers, like Jev above, ship in a release.
+- [GitHub 上的 museloop](https://github.com/musey168/museloop)——整套循环背后的编排器：总管、一组智能体角色，以及工作流评审。
+- [museloop 的 ephemeral-agents 文档](https://github.com/musey168/museloop/blob/main/docs/ephemeral-agents.md)——自己给一次性帮手定规格。
+- [Issue #1182](https://github.com/musey168/museloop/issues/1182)——像上面 Jev 那样由决策器定规格的帮手正式发布前还差什么。
 
-For the phone half: [herdr-remote](https://github.com/dcolinmorgan/herdr-remote), the open-source project that carries museloop's notifications and approvals over Telegram.
+手机那半边靠的是 [herdr-remote](https://github.com/dcolinmorgan/herdr-remote)，一个把 museloop 的通知和审批经 Telegram 送过来的开源项目。
 
 ## 关于作者
 

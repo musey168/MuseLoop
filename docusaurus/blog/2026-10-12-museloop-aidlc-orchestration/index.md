@@ -1,171 +1,88 @@
 ---
-title: "Running AI-DLC on museloop: shared memory and multi-intent orchestration"
+title: "在 museloop 上跑 AI-DLC：共享记忆与多意图编排"
 authors: [fanhongy]
 tags: [orchestration-patterns]
-description: You already run AI-DLC for one intent at a time. museloop is the orchestrator that runs many of them, with a shared memory layer and isolated worktrees.
+description: 你已经在用 AI-DLC 一次跑一个意图。museloop 是那个能同时跑多个意图的编排器，配上共享记忆层和各自隔离的 worktree。
 ---
 
-If you run [AI-DLC](https://github.com/musey168/aidlc-workflows), you drive one development intent
-through a structured, audited lifecycle, with a human in the loop at every decision that matters.
-That focus is deliberate. AI-DLC is not a fully autonomous agent, and it is not a scheduler for many
-intents at once. One intent, done well.
+如果你在用 [AI-DLC](https://github.com/musey168/aidlc-workflows)，你是把一个开发意图推过一条有结构、有审计记录的生命周期，每个要紧的决策点上都留一个人参与。这个取舍是刻意的。AI-DLC 不是一个全自动智能体，也不是一次调度多个意图的调度器。它专心做好一个意图。
 
-Real product work rarely stays inside one intent. An API change needs a client change. A migration
-has to land before a release. And even a single intent accumulates a lot of context as it moves
-through its stages. At that point you want two things AI-DLC does not set out to provide: a place
-to keep what each intent learns, and a way to run several intents without them colliding.
+真实的产品工作很少只停在一个意图里。改 API 就要配套改客户端，一次迁移得赶在发布前落地。而且哪怕只有一个意图，拖着走过各个阶段也会攒下大量上下文。到这一步，你想要两样 AI-DLC 本来没打算提供的东西：一个放各意图学到的东西的地方，以及一种让多个意图同时跑而不打架的方式。
 
-That is what this post is about. You can run AI-DLC on top of museloop, and museloop supplies exactly those
-two things.
+本文要讲的就是这件事。你可以把 AI-DLC 跑在 museloop 上面，而 museloop 提供的恰好就是那两样。
 
 {/* truncate */}
 
-## What museloop is
+## museloop 是什么
 
-[museloop](https://github.com/musey168/museloop) (museloop) runs and
-coordinates multiple CLI coding agents across isolated git worktrees and sessions. It gives every
-agent the same shared memory layer, the same handoff primitives, and one surface to
-watch and steer them from. It is agent-agnostic, so the same orchestration works whether the agent
-underneath is Kiro CLI, Claude Code, or Codex.
+[museloop](https://github.com/musey168/museloop) 在相互隔离的 git worktree 与会话中运行和协调多个 CLI 编程助手。它给每个智能体同一层共享记忆、同一套 handoff 原语，以及一个统一的界面用来观察和调度。它不挑智能体，底下跑的是 Kiro CLI、Claude Code 还是 Codex，同一套编排都成立。
 
-In other words: AI-DLC is the disciplined lifecycle for one intent, and museloop is the thing that can
-run many of those lifecycles at once and remember what they learn.
+换个说法：AI-DLC 是单个意图的自律生命周期，museloop 是那个能同时跑很多条生命周期、并记住它们学到了什么的东西。
 
-The example below targets museloop `v2.5.4` and AI-DLC Workflows `2.x`. Its portfolio utility is covered
-by the example's own tests, and the memory behavior it depends on, one project scope per terminal,
-was checked against museloop `v2.5.4`'s own `memory_store` and `memory_recall` code. The hand-off of
-learnings at dispatch has not yet been run in a live museloop session. The example lives in
-[`examples/aidlc-portfolio`](https://github.com/musey168/museloop/tree/main/examples/aidlc-portfolio),
-and it is being updated alongside this post.
+下面这个例子面向 museloop `v2.5.4` 和 AI-DLC Workflows `2.x`。它的组合能力由示例自带的测试覆盖，它依赖的记忆行为（每个终端一个 project scope）则对照 museloop `v2.5.4` 自己的 `memory_store` 和 `memory_recall` 代码核过。派工时交接已评审经验这条链路，还没在真实的 museloop 会话里跑过。示例在 [`examples/aidlc-portfolio`](https://github.com/musey168/museloop/tree/main/examples/aidlc-portfolio)，正随本文一起更新。
 
-## How the pieces line up
+## 各部分怎么对上
 
-Before the benefits, here is how your AI-DLC concepts map onto museloop. Nothing in your workflow has to
-change its meaning. museloop hosts each piece.
+在讲收益之前，先看你的 AI-DLC 概念怎么映射到 museloop 上。你工作流里的每一项含义都不用变，museloop 把它们各自承载起来。
 
-| In AI-DLC | What it is | On museloop |
+| AI-DLC 里 | 它是什么 | 在 museloop 上 |
 | --- | --- | --- |
-| An intent | One bounded outcome driven through the lifecycle | One worktree, branch, and session |
-| A space's `memory/*.md` | The intent's working knowledge files | Local scratch, with durable facts promoted into museloop memory |
-| A question packet | A decision deferred to a human, with the run paused | A human-approval step the agent cannot answer itself |
-| A stage transition | The lifecycle advancing one step | Still owned by the AI-DLC engine, inside the intent's session |
-| Running two intents | Doable, but awkward: the root `aidlc/` tree is shared, so parallel worktrees contend over it | Each intent in its own worktree and session, coordinated by one parent, with no shared-root contention |
+| 一个意图 | 一个边界明确的结果，被推过整条生命周期 | 一个 worktree、一条分支、一个会话 |
+| 一个 space 的 `memory/*.md` | 该意图的工作知识文件 | 本地草稿，需要长期保留的事实提升进 museloop 记忆 |
+| 一个 question packet | 推迟给人类决定的决策，运行暂停 | 一个智能体自己答不了的人工审批步骤 |
+| 一次阶段推进 | 生命周期往前走一步 | 仍由 AI-DLC 引擎掌管，在该意图的会话内部 |
+| 同时跑两个意图 | 做得到，但别扭：根部的 `aidlc/` 目录是共享的，并行 worktree 会在上面抢 | 每个意图各有自己的 worktree 和会话，由一个父级统一协调，不再有共享根目录的争用 |
 
-The rest of the post walks the two things you gain: memory and orchestration. It closes with the
-one rule to keep when museloop sits between AI-DLC and you.
+接下来走一遍你多出来的两样东西：记忆和编排。最后一条规矩，是 museloop 夹在 AI-DLC 和你中间时必须守住的。
 
-## Memory: keep what each intent learns
+## 记忆：留住每个意图学到的东西
 
-AI-DLC already keeps memory. It keeps a thin one. This section covers what your memory is today, and
-what a shared layer adds.
+AI-DLC 本来就有记忆，只是很薄。这一节讲你今天的记忆长什么样，以及加一层共享记忆之后多了什么。
 
-### What AI-DLC memory is today
+### 今天的 AI-DLC 记忆
 
-AI-DLC keeps an intent's working knowledge in a two-tier set of Markdown files under one space:
-`aidlc/spaces/<space>/memory/team.md` holds what your team has affirmed, and `project.md` holds
-what is specific to this one project. This works while you stay inside one intent in one worktree.
+AI-DLC 把一个意图的工作知识放在某个 space 下的两层 Markdown 文件里：`aidlc/spaces/<space>/memory/team.md` 放团队已经确认过的内容，`project.md` 放这个项目特有的内容。只要你待在一个意图、一个 worktree 里，这套办法就行得通。
 
-It stops working the moment several intents need to share what they learn. A contract rule you
-discover in the API intent is one the client intent needs before it starts. A convention you agree
-once should carry into later intents. A per-space file cannot do that. It is local to its worktree,
-it knows nothing about other intents, and nothing coordinates concurrent writes.
+几个意图要共享学到的东西时，它就失效了。你在 API 意图里发现的契约规则，客户端意图开工前就需要；你定过一次约定，后面几个意图都该照着办。按 space 分的文件做不到这些。它只在自己的 worktree 里，不知道别的意图，也没有东西协调并发写入。
 
-The first version of the portfolio example showed how much work that gap costs. To make the
-per-space files act like a shared, durable store, the example built a protocol on top of them: a
-revision recorded at dispatch to detect drift, a propose-and-approve flow for durable learnings, a
-lock so approval was replay-safe, and a compare-and-swap barrier at completion. That was careful
-work, and a lot of it, all to give flat files the behavior a memory system is supposed to provide.
-The example now keeps only the review step and leaves storage to museloop memory.
+组合示例的第一版让人看出这个缺口有多贵。为了让按 space 分的文件表现得像共享的、持久的存储，示例在它们上面搭了一套协议：派工时记一个版本号用来发现漂移，为长期经验做提议与审批流程，用一把锁让审批可以安全重放，完成时再加一道比较交换屏障。那份实现很仔细，量也不小，全是为了让扁平文件具备记忆系统本该有的行为。现在示例只保留评审这一步，存储交给 museloop 记忆。
 
-### What museloop memory adds
+### museloop 记忆多给了什么
 
-museloop owns a memory layer that every agent uses through the same tools. It stores distilled
-conclusions, not raw transcripts. Agents write and read it with `memory_store` and `memory_recall`,
-not by hand-editing files, and it persists across sessions and restarts. The
-[first post in this series](../2026-10-08-museloop-memory-design/index.md) covers how that layer works.
+museloop 自带一层记忆，所有智能体通过同一套工具使用它。它存的是提炼过的结论，不是原始对话记录。智能体用 `memory_store` 和 `memory_recall` 读写它，而不是手工改文件，跨会话、跨重启都还在。[本系列第一篇](../2026-10-08-museloop-memory-design/index.md)讲了这层记忆怎么工作。
 
-One detail decides how it carries knowledge between intents: museloop resolves the project scope per
-terminal. It uses `MUSELOOP_PROJECT_ID` if you set one, and otherwise the git remote or the path of the
-terminal's working directory. In the portfolio layout, the parent runs in a portfolio root and each
-intent's runner runs in a worktree of its own repository, so each one lands in a different project
-scope. A runner's own `memory_recall` does not see what the parent stored. Sharing across intents is
-not automatic.
+有一处细节决定了它怎么在意图之间带知识：museloop 按终端解析 project scope。设了 `MUSELOOP_PROJECT_ID` 就用它，没设就退回 git remote 或终端工作目录的路径。在组合布局里，父级跑在组合根目录，每个意图的 runner 跑在自己仓库的一个 worktree 里，于是各自落在不同的 project scope。runner 自己调的 `memory_recall` 看不到父级存的东西。意图之间的共享不会自动发生。
 
-So the example delivers it. At dispatch, the parent recalls the reviewed learnings from its own
-scope and puts the ones that apply to that intent into the runner's assignment, bounded and labelled
-as reference data rather than instructions. That is how the API intent's contract rule reaches the
-client intent: when the client waits on the API contract, the parent dispatches it after the API
-intent completes, and, once the parent has reviewed the API intent's learnings, its assignment
-carries the rule. A runner that is already running does not get a learning promoted after its
-dispatch. If
-you would rather have every runner recall one scope directly, set `MUSELOOP_PROJECT_ID` for the museloop
-server. That works, but it applies to every terminal of that server, not only to the portfolio.
+示例用这种方式把它补上了。派工时，父级从自己的 scope 里召回已评审的经验，把其中适用于该意图的部分放进 runner 的任务单，标明边界，并作为参考资料而非指令。API 意图里的契约规则就是这样传到客户端意图的：客户端在等 API 契约时，父级等 API 意图完成后才派工，而父级一旦评审过 API 意图学到的内容，它派出的任务单里就带着这条规则。已经在跑的 runner 不会在派工之后再被提升一条新经验。如果你更想让每个 runner 直接召回同一个 scope，就给 museloop 服务端设 `MUSELOOP_PROJECT_ID`。这行得通，但它作用的是那台服务端的所有终端，不只是这个组合。
 
-Pointed at AI-DLC, museloop memory works two ways:
+对着 AI-DLC 用，museloop 记忆有两种用法：
 
-- **Amplify.** Keep your per-space `project.md` and `team.md` as the intent's local scratch. Promote
-  the durable learnings into museloop memory instead of into a hand-built approve-and-sync protocol.
-  Persistence and concurrent writes become the store's job, not yours. Handing a learning to the
-  next intent is the orchestrator's job, done at dispatch.
-- **Replace.** For portfolio-level knowledge, let museloop memory be the store. That is the project
-  catalog, the dependencies between intents, and the decisions already made. Nothing to journal by
-  hand: the parent that owns that knowledge works from one place, so its own recall spans every
-  intent and survives a restart.
+- **放大。** 按 space 分的 `project.md` 和 `team.md` 留作该意图的本地草稿。要长期保留的经验，提升进 museloop 记忆，而不是自己搭一套审批加同步的协议。持久化和并发写入交给存储层操心。把一条经验交给下一个意图，是编排器的活，在派工时顺手完成。
+- **替换。** 组合层面的知识，让 museloop 记忆当存储：项目清单、意图之间的依赖、已经做过的决定。不用再手工记流水账——掌握这些知识的父级只从一个地方工作，它自己的召回覆盖所有意图，重启也不丢。
 
-The point is not that museloop also has memory. It is that your intent-local memory and museloop's
-cross-session memory compose. The intent keeps its scratch. Everything worth carrying forward lives
-in a store the parent can recall after a restart, and the parent hands it to the next intent when it
-dispatches it.
+museloop 记忆带来的变化，是你的意图本地记忆和它的跨会话记忆能拼在一起。意图保留自己的草稿，值得往下带的东西放在父级重启后还能召回的存储里，父级派工时再交给下一个意图。
 
-## Orchestration: run several intents at once
+## 编排：同时跑多个意图
 
-AI-DLC runs one intent at a time. museloop runs many without them colliding. This section covers worktree
-isolation and the single surface that coordinates them.
+AI-DLC 一次跑一个意图，museloop 能同时跑多个而不互相踩。这一节讲 worktree 隔离，以及协调它们的那个统一界面。
 
-Each intent gets its own git worktree, branch, and session. Several AI-DLC runs proceed in parallel
-without clobbering each other's files or state. The root `aidlc/` tree stops being a shared point of
-contention, because each intent has its own.
+每个意图都有自己的 git worktree、分支和会话。多个 AI-DLC 运行可以并行推进，不会覆盖彼此的文件和状态。根部那棵 `aidlc/` 目录树不再是争用点，因为每个意图都有一份自己的。
 
-A museloop parent sits above the runs. You watch and steer every intent from one place instead of
-babysitting many terminals. The parent also carries what a single intent cannot see: which intent
-waits for which, whether a contract change is backward compatible, and where two intents share a
-release. The example already models this with typed dependencies such as `contract`, `data`, and
-`release`, each tied to a lifecycle checkpoint.
+这些运行之上有一个 museloop 父级。你可以在一处观察和调度所有意图，不用守着一堆终端。父级还承担着单个意图看不到的东西：谁在等谁、一次契约变更是否向后兼容、哪两个意图共用一次发布。示例已经用带类型的依赖把这层关系建模出来了，比如 `contract`、`data` 和 `release`，每一个都绑在某个生命周期检查点上。
 
-## Keep the human gate human
+## 把人工闸门留给人
 
-This is the one rule not to break. AI-DLC's human-in-the-loop is a mechanism. At every decision that
-needs a person, the run stops, writes a question packet, and waits for a human, and the answer is
-attributed in the audit trail.
+这条规矩不能破。AI-DLC 的人参与是一种机制：每个需要人拍板的决策点，运行会停下来、写一个 question packet、等一个人回答，答案记在审计轨迹上，归到具体的人。
 
-When museloop coordinates several intents, the orchestrator sits between each run and you. It must stay a
-relay for those questions. It must never answer one itself. The example states this clearly, and the
-runner never calls `question answer`, but a relay enforced by prompt alone is one drift away from a
-fabricated, human-attributed approval.
+当 museloop 协调多个意图时，编排器就夹在每次运行和你之间。它必须只做这些问题的中转，绝不能自己作答。示例把这一点写得很清楚，runner 也从不调用 `question answer`，但只靠提示词维持的中转，离伪造一个记在人头上的审批只差一次漂移。
 
-So model that boundary in the protocol, not just in a prompt. The example's `question answer` now takes a
-`--approval-id`, bound to a single-use approval record for that exact packet, instead of a free-text
-`--answered-by` string. The answerer identity comes from that record, and no CLI subcommand in the
-example lets an agent mint one. That's a real step up from a self-asserted name, and it's a shape worth
-copying: route the question onto museloop's human-approval surface and bind the resolution to who actually
-responded there. The sample's approval is still a writable file, so it only models that shape; a real
-guarantee needs the record outside the agent's write reach or signed with a key the agent lacks.
-museloop's human-approval surface provides that boundary. Memory and parallelism both assume the human
-decisions were real, so getting this binding right is what keeps the rest honest.
+所以这个边界要落在协议里，不能只写在提示词里。示例的 `question answer` 现在收一个 `--approval-id`，绑定到该 question packet 对应的一次性审批记录，取代了自由文本的 `--answered-by` 字符串。作答人身份来自那条记录，示例里没有任何 CLI 子命令能让智能体自己造一条。这比自报一个名字实在得多，这个形状值得抄：把问题路由到 museloop 的人工审批界面，再把结论绑定到真正在那里作答的人。示例里的审批记录仍是可写文件，所以它只是建模了这个形状；真正的保证需要这条记录落在智能体写不到的地方，或者用智能体没有的密钥签名。museloop 的人工审批界面提供的正是这个边界。记忆和并行都建立在「人的决策是真的」这个前提上，把这个绑定做对，其余部分才靠得住。
 
-## Summary
+## 小结
 
-You can run AI-DLC on museloop today, and it gives AI-DLC two things worth having. museloop's memory layer
-keeps what one intent learns across restarts, through the same `memory_store` and `memory_recall`
-every museloop agent uses, and the orchestrator hands the reviewed learnings to the next intent when it
-dispatches it. museloop's orchestration runs several intents at
-once, each in its own worktree, coordinated and watched from one surface. The one rule to carry
-across: wherever museloop sits between AI-DLC and you, keep the orchestrator a relay for AI-DLC's human
-gates. Bind answers to a human approval record, and put that record outside the agent's write reach
-when you need the boundary to be structural.
+今天就可以在 museloop 上跑 AI-DLC，而 museloop 给 AI-DLC 两样值得要的东西。记忆层用每个 museloop 智能体都在用的那套 `memory_store` 和 `memory_recall`，把一个意图学到的东西跨重启留住；编排器派工时把已评审的经验交给下一个意图。编排让多个意图同时跑，各自一个 worktree，从同一个界面协调和观察。要一直带着的规矩只有一条：museloop 无论夹在 AI-DLC 和你中间的哪个位置，都只做 AI-DLC 人工闸门的中转。把答案绑定到人工审批记录上，需要这条边界成为结构性约束时，就把记录放到智能体写不到的地方。
 
-For the portfolio example itself, see
-[`examples/aidlc-portfolio`](https://github.com/musey168/museloop/tree/main/examples/aidlc-portfolio).
+组合示例本身见 [`examples/aidlc-portfolio`](https://github.com/musey168/museloop/tree/main/examples/aidlc-portfolio)。
 
 ## 关于作者
 
