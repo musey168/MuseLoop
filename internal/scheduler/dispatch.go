@@ -97,33 +97,21 @@ func Dispatch(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (Disp
 	if err != nil {
 		return report, err
 	}
-	res, err := runClaimed(ctx, cfg, issueID)
+	out, err := dispatchClaimed(ctx, cfg, issueID)
 	if err != nil {
 		return report, err
 	}
+	handoff, err := advanceHandoff(ctx, cfg.Store, issueID, out.Workspace.Path)
+	if err != nil {
+		return report, err
+	}
+	res := Result{IssueID: issueID, Workspace: out.Workspace, ThreadID: out.ThreadID, Handoff: handoff}
 	report.result = &res
 	report.Result = outcomeOf(res)
 	if d, derr := cfg.Store.GetIssue(ctx, res.IssueID); derr == nil {
 		report.Plan, _ = planDispatch(cfg, opts.Mode, d)
 	}
 	return report, nil
-}
-
-// validateRunOne 校验跑通一张票所需的输入（派工前先暴露缺项，不带着坏配置跑）。
-func validateRunOne(cfg RunOneConfig) error {
-	if cfg.Store == nil || cfg.Locator == nil {
-		return fmt.Errorf("派工缺少 Store 或 Locator")
-	}
-	if cfg.NewDriver == nil {
-		return fmt.Errorf("派工缺少 NewDriver（真 codex 可用 CodexFactory）")
-	}
-	if strings.TrimSpace(cfg.TasksDir) == "" {
-		return fmt.Errorf("文件型票目录不能为空")
-	}
-	if strings.TrimSpace(cfg.WorkspaceRoot) == "" {
-		return fmt.Errorf("工作区根目录不能为空")
-	}
-	return nil
 }
 
 // peekTarget 解析这次要派的票（不认领）：manual 取指定工单，auto 取下一张待办文件型票。

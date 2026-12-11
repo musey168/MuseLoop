@@ -126,7 +126,7 @@ func runServe() {
 		fmt.Fprintln(os.Stderr, "启动失败："+err.Error())
 		os.Exit(1)
 	}
-	// 调度器（#23）尚未接入：接口接缝先就位，接入后由它 Start 并驱动。
+	// 这里只校验 harness 配置；真正派工的 driver 由主循环按票用 CodexFactory 现造（每票私有 CODEX_HOME）。
 	defer func() { _ = drv.Close(context.Background()) }()
 
 	// 首次启动即建表并迁移；数据库路径默认在用户配置目录，可用 MUSELOOP_DB 覆盖。
@@ -152,10 +152,18 @@ func runServe() {
 
 	engine := server.NewEngine(version)
 	engine.SetStore(st)
+
+	// 自动派工主循环（#84）：配置齐全就起真循环，否则降级为仅心跳 + 过期回收（HTTP 照常可用）。
+	if started, err := startDispatchLoop(cfg, st, engine); err != nil {
+		fmt.Fprintln(os.Stderr, "启动自动派工主循环失败："+err.Error())
+		os.Exit(1)
+	} else if !started {
+		go server.TickEvery(engine, tickInterval())
+	}
+	// 手动派工（#79）：独立于自动循环，只要配置了 repos 就能派/演练；缺凭据只影响真跑。
 	if err := wireManualDispatcher(cfg, st, engine); err != nil {
 		fmt.Fprintln(os.Stderr, "提示：手动派工未启用（"+err.Error()+"）；musey dispatch 将返回不可用。")
 	}
-	go server.TickEvery(engine, 30*time.Second)
 
 	ln, err := net.Listen("tcp", server.ListenAddr)
 	if err != nil {
@@ -182,41 +190,65 @@ func selectHarness(cfg *config.Config) (harness.Driver, error) {
 	}
 }
 
-// wireManualDispatcher 把 scheduler.Dispatch 接到 HTTP 派工接口（manual 模式）。
-// 只依赖 repos 配置即可支撑 dry-run（不碰模型）；真派工还需 MINIMAX_API_KEY 才能起 codex。
-// 无 repos 或无 checkout 时返回错误，由调用方降级为「派工不可用」，不影响引擎其余接口。
-func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.Engine) error {
-	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
-	if err != nil {
-		return fmt.Errorf("加载本机 checkout 失败：%w", err)
+// tickInterval 读主循环每跳间隔：默认 30 秒，可用 MUSELOOP_TICK_INTERVAL 覆盖（如 10s、1m）。
+func tickInterval() time.Duration {
+	if v := strings.TrimSpace(os.Getenv("MUSELOOP_TICK_INTERVAL")); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			return d
+		}
+		fmt.Fprintf(os.Stderr, "MUSELOOP_TICK_INTERVAL=%q 不是合法时长（如 10s），改用默认 %s\n", v, scheduler.DefaultTickInterval)
 	}
-	if len(loc.Checkouts()) == 0 {
-		return fmt.Errorf("配置里没有本机 checkout（repos），无法定位仓库")
-	}
-	cwd, _ := os.Getwd()
-	provider, env := dispatchProviderFromEnv()
-	rc := scheduler.RunOneConfig{
-		Store:         st,
-		Locator:       loc,
-		TasksDir:      filepath.Join(cwd, "tasks"),
-		WorkspaceRoot: cfg.Workspace.Root,
-		Hooks:         dispatchHooks(cfg.Hooks),
-		Provider:      provider,
-		Holder:        "cli-dispatch:" + strconv.Itoa(os.Getpid()),
-		LeaseTTL:      store.DefaultLeaseTTL,
-		NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
-	}
-	engine.SetDispatcher(func(ctx context.Context, issueID string, dryRun bool) (scheduler.DispatchReport, error) {
-		return scheduler.Dispatch(ctx, rc, scheduler.DispatchOptions{
-			Mode: scheduler.DispatchManual, IssueID: issueID, DryRun: dryRun,
-		})
-	})
-	return nil
+	return scheduler.DefaultTickInterval
 }
 
-// dispatchProviderFromEnv 从环境变量组装私有 CODEX_HOME 的模型提供方（缺 key 时模型名仍用默认值，供 dry-run 展示）。
+// startDispatchLoop 起自动派工主循环（#84）：同步 → 认领 → 派工 → 回收。
+// 缺模型凭据或本机 checkout 时返回 started=false，由调用方降级为仅心跳（不派工也不退出）。
+func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engine) (bool, error) {
+	provider, env, ok := codexProviderFromEnv()
+	if !ok {
+		fmt.Fprintln(os.Stderr, "提示：未设置 MINIMAX_API_KEY，自动派工未启用（仅心跳与过期回收）。设好凭据后重启即自动开工。")
+		return false, nil
+	}
+	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
+	if err != nil {
+		return false, fmt.Errorf("加载本机 checkout 失败：%w", err)
+	}
+	if len(loc.Checkouts()) == 0 {
+		fmt.Fprintln(os.Stderr, "提示：配置里没有本机 checkout（repos），自动派工未启用。在 museloop.yaml 里声明 repos 后再重启。")
+		return false, nil
+	}
+	cwd, _ := os.Getwd()
+	interval := tickInterval()
+	loop, err := scheduler.NewLoop(scheduler.LoopConfig{
+		RunOne: scheduler.RunOneConfig{
+			Store:         st,
+			Locator:       loc,
+			TasksDir:      filepath.Join(cwd, "tasks"),
+			WorkspaceRoot: cfg.Workspace.Root,
+			Hooks:         hooksFromConfig(cfg.Hooks),
+			Provider:      provider,
+			Holder:        "engine:" + strconv.Itoa(os.Getpid()),
+			LeaseTTL:      store.DefaultLeaseTTL,
+			NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+		},
+		Interval: interval,
+		OnTick:   engine.MarkTick,
+	})
+	if err != nil {
+		return false, err
+	}
+	go loop.Run(context.Background())
+	fmt.Printf("自动派工主循环已启动：每 %s 一跳\n", interval)
+	return true, nil
+}
+
+// codexProviderFromEnv 从环境变量组装私有 CODEX_HOME 的模型提供方；缺密钥时 ok=false。
 // 凭据只走环境变量，不落库、不写日志（ADR 0012）。
-func dispatchProviderFromEnv() (workspace.CodexProvider, []string) {
+func codexProviderFromEnv() (workspace.CodexProvider, []string, bool) {
+	key := strings.TrimSpace(os.Getenv("MINIMAX_API_KEY"))
+	if key == "" {
+		return workspace.CodexProvider{}, nil, false
+	}
 	value := func(k, def string) string {
 		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
 			return v
@@ -230,15 +262,11 @@ func dispatchProviderFromEnv() (workspace.CodexProvider, []string) {
 		WireAPI: value("MINIMAX_WIRE_API", "responses"),
 		EnvKey:  "MINIMAX_API_KEY",
 	}
-	var env []string
-	if key := strings.TrimSpace(os.Getenv("MINIMAX_API_KEY")); key != "" {
-		env = []string{"MINIMAX_API_KEY=" + key}
-	}
-	return provider, env
+	return provider, []string{"MINIMAX_API_KEY=" + key}, true
 }
 
-// dispatchHooks 把配置里的四钩子脚本转成工作区钩子参数（含超时）。
-func dispatchHooks(h config.HooksConfig) workspace.Hooks {
+// hooksFromConfig 把配置里的四钩子脚本转成工作区钩子参数（含超时）。
+func hooksFromConfig(h config.HooksConfig) workspace.Hooks {
 	return workspace.Hooks{
 		AfterCreate:  h.AfterCreate,
 		BeforeRun:    h.BeforeRun,
@@ -246,6 +274,45 @@ func dispatchHooks(h config.HooksConfig) workspace.Hooks {
 		BeforeRemove: h.BeforeRemove,
 		Timeout:      time.Duration(h.TimeoutMS) * time.Millisecond,
 	}
+}
+
+// wireManualDispatcher 把 scheduler.Dispatch 接到 HTTP 派工接口（manual 模式）。
+// 只依赖 repos 配置即可支撑 dry-run（不碰模型）；真派工还需 MINIMAX_API_KEY 才能起 codex。
+// 无 repos 或无 checkout 时返回错误，由调用方降级为「派工不可用」，不影响引擎其余接口。
+func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.Engine) error {
+	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
+	if err != nil {
+		return fmt.Errorf("加载本机 checkout 失败：%w", err)
+	}
+	if len(loc.Checkouts()) == 0 {
+		return fmt.Errorf("配置里没有本机 checkout（repos），无法定位仓库")
+	}
+	provider, env, _ := codexProviderFromEnv()
+	if provider.Model == "" {
+		// 缺凭据时真跑起不来，但 dry-run 仍需展示默认模型：用与自动循环一致的默认值。
+		provider = workspace.CodexProvider{
+			Name: "minimax", BaseURL: "https://api.minimaxi.com/v1",
+			Model: "MiniMax-M2.7-highspeed", WireAPI: "responses", EnvKey: "MINIMAX_API_KEY",
+		}
+	}
+	cwd, _ := os.Getwd()
+	rc := scheduler.RunOneConfig{
+		Store:         st,
+		Locator:       loc,
+		TasksDir:      filepath.Join(cwd, "tasks"),
+		WorkspaceRoot: cfg.Workspace.Root,
+		Hooks:         hooksFromConfig(cfg.Hooks),
+		Provider:      provider,
+		Holder:        "cli-dispatch:" + strconv.Itoa(os.Getpid()),
+		LeaseTTL:      store.DefaultLeaseTTL,
+		NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+	}
+	engine.SetDispatcher(func(ctx context.Context, issueID string, dryRun bool) (scheduler.DispatchReport, error) {
+		return scheduler.Dispatch(ctx, rc, scheduler.DispatchOptions{
+			Mode: scheduler.DispatchManual, IssueID: issueID, DryRun: dryRun,
+		})
+	})
+	return nil
 }
 
 // runStatus 经 HTTP 读取引擎健康状态，是命令行走接口的最小示例。

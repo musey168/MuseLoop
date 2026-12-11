@@ -1,14 +1,16 @@
-// Package scheduler 是编排层：把一张票从认领推进到交接产出。
+// Package scheduler 是编排层：把一张票从认领推进到交接产出，并由主循环（loop.go）自动驱动。
 //
-// 本票（#76）只做最小 run-one 主干：认领一张文件型票 → 定位本机 checkout →
-// 建 worktree + 私有 CODEX_HOME → 起 codex 线程 → 发首回合 → 读 .museloop/handoff.json
-// → 票推进到待确认（waiting_human）。并发桶、成本刹车、四层验证归后续票。
-// 派工时序参考 Sortie internal/orchestrator/dispatch.go（只读形状，Apache-2.0 §4）。
+// #76 的最小 run-one 主干：认领一张文件型票 → 定位本机 checkout → 建 worktree + 私有
+// CODEX_HOME → 起 codex 线程 → 发首回合 → 读 .museloop/handoff.json → 票推进到待确认
+// （waiting_human）。#77 在回合后加命令门禁。#78 强校验交接字段。#84 把 run-one 升级成
+// 自动主循环：每跳 同步 → 认领 → 派工 → 回收。并发桶、成本刹车、独立评审/人工验收归后续票。
+// 派工时序参考 Sortie internal/orchestrator（主循环与回收，只读形状，Apache-2.0 §4）。
 package scheduler
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,7 +30,7 @@ import (
 const fileSource = "file"
 
 // Handoff 是代码票的交接字段：PR 号、仓库、分支。
-// 逐字段强校验见 validateHandoff（本票 #78）；research / ops 的按类型校验归 #176。
+// 逐字段强校验见 validateHandoff（#78）；research / ops 的按类型校验归 #176。
 type Handoff struct {
 	PRNumber any    `json:"pr_number"`
 	Repo     string `json:"repo"`
@@ -63,28 +65,65 @@ type Result struct {
 }
 
 // RunOne 同步文件型票、认领一张待办、跑通到待确认，返回产出。
-// 自动单跑就是 Dispatch 的 auto 模式——手动/自动、演练/真派共用同一个编排函数（见 dispatch.go）。
+// 内部拆成「派工」与「读交接推进」两段：主循环（loop.go）复用这两段分别作为派工阶段与
+// 回收阶段，RunOne 只是把它们串成一次性跑通。
 func RunOne(ctx context.Context, cfg RunOneConfig) (Result, error) {
-	report, err := Dispatch(ctx, cfg, DispatchOptions{Mode: DispatchAuto})
+	if err := validateRunOne(cfg); err != nil {
+		return Result{}, err
+	}
+	if err := syncFileTasks(ctx, cfg.Store, cfg.TasksDir); err != nil {
+		return Result{}, err
+	}
+	issueID, err := claimNextFileTodo(ctx, cfg.Store, cfg.Holder, cfg.LeaseTTL)
 	if err != nil {
 		return Result{}, err
 	}
-	return *report.result, nil
+	out, err := dispatchClaimed(ctx, cfg, issueID)
+	if err != nil {
+		return Result{}, err
+	}
+	handoff, err := advanceHandoff(ctx, cfg.Store, issueID, out.Workspace.Path)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{IssueID: issueID, Workspace: out.Workspace, ThreadID: out.ThreadID, Handoff: handoff}, nil
 }
 
-// runClaimed 对一张已认领的票建工作区、起线程、跑回合、过门禁、读交接并推进到待确认。
-// 这是手动派工与自动派工共用的「跑通一张票」核心：RunOne / Dispatch 都在认领后调它。
-func runClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (Result, error) {
+// validateRunOne 校验跑通一张票所需的输入。
+func validateRunOne(cfg RunOneConfig) error {
+	if cfg.Store == nil || cfg.Locator == nil {
+		return fmt.Errorf("缺少 Store 或 Locator")
+	}
+	if cfg.NewDriver == nil {
+		return fmt.Errorf("缺少 NewDriver（真 codex 可用 CodexFactory）")
+	}
+	if strings.TrimSpace(cfg.TasksDir) == "" {
+		return fmt.Errorf("文件型票目录不能为空")
+	}
+	if strings.TrimSpace(cfg.WorkspaceRoot) == "" {
+		return fmt.Errorf("工作区根目录不能为空")
+	}
+	return nil
+}
+
+// dispatchOutcome 是一张票派工阶段（回合跑完、门禁放行）的产出。
+type dispatchOutcome struct {
+	Workspace store.Workspace
+	ThreadID  string
+}
+
+// dispatchClaimed 对一张已认领的票建工作区、起线程、跑回合、跑门禁。
+// 只负责「把活干了、验过门禁」：不把票推进到待确认——推进留给回收阶段（advanceHandoff），
+// 让主循环的回收阶段去读交接落状态；门禁不过则当场把票标失败并返回错误。
+func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (dispatchOutcome, error) {
 	d, err := cfg.Store.GetIssue(ctx, issueID)
 	if err != nil {
-		return Result{}, fmt.Errorf("读工单 %s 失败：%w", issueID, err)
+		return dispatchOutcome{}, fmt.Errorf("读工单 %s 失败：%w", issueID, err)
 	}
-
 	located, err := cfg.Locator.Locate(d.RepoURL)
 	if err != nil {
-		return Result{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
 	}
-
 	params := workspace.Params{
 		Root:       cfg.WorkspaceRoot,
 		IssueID:    safeName(firstNonEmpty(d.Identifier, d.ID)),
@@ -97,56 +136,54 @@ func runClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (Result, 
 	}
 	ws, err := workspace.Create(ctx, cfg.Store, params)
 	if err != nil {
-		return Result{}, err
+		return dispatchOutcome{}, err
 	}
 	codexHome, err := workspace.CreateCodexHome(ws.Path, cfg.Provider)
 	if err != nil {
-		return Result{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
+	}
+	if err := workspace.BeforeRun(ctx, params); err != nil {
+		return dispatchOutcome{}, err
 	}
 
-	if err := workspace.BeforeRun(ctx, params); err != nil {
-		return Result{}, err
-	}
+	// 清掉上次尝试可能残留的交接文件：工作区在重试时复用，旧交接会让回收阶段误判为已完成。
+	_ = os.Remove(filepath.Join(ws.Path, ".museloop", "handoff.json"))
+
+	// 回合执行期持续续租：长回合也不会因租约过期被回收阶段当成卡死而重复认领。
+	stopRenew := cfg.Store.RunLeaseRenewal(ctx, issueID, cfg.Holder, 0, cfg.LeaseTTL)
+	defer stopRenew()
 
 	drv := cfg.NewDriver(codexHome, d.Attempt)
 	if err := drv.Start(ctx); err != nil {
-		return Result{}, fmt.Errorf("工单 %s：启动 harness 失败：%w", issueID, err)
+		return dispatchOutcome{}, fmt.Errorf("工单 %s：启动 harness 失败：%w", issueID, err)
 	}
 	defer drv.Close(context.Background()) //nolint:errcheck // 收尾关闭，错误不影响主流程
 
 	thread, err := drv.OpenThread(ctx, harness.OpenThreadParams{IssueID: d.ID, WorkspacePath: ws.Path})
 	if err != nil {
-		return Result{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
 	}
-
 	prompt := buildPrompt(d.Identifier, d.Title, d.RepoURL, ws.Branch)
 	turn, err := drv.RunTurn(ctx, thread, harness.RunTurnParams{Prompt: prompt, OnEvent: func(harness.Event) {}})
 	if err != nil {
-		return Result{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
 	}
 	if turn.ExitReason != harness.ExitCompleted {
-		return Result{}, fmt.Errorf("工单 %s：回合未正常完成（%s），不推进到待确认", issueID, turn.ExitReason)
+		return dispatchOutcome{}, fmt.Errorf("工单 %s：回合未正常完成（%s），不推进到待确认", issueID, turn.ExitReason)
 	}
-
 	if err := workspace.AfterRun(ctx, params); err != nil {
-		return Result{}, err
+		return dispatchOutcome{}, err
 	}
 
-	handoff, err := readHandoff(ws.Path)
-	if err == nil {
-		err = validateHandoff(d.WorkType, handoff)
-	}
-	if err != nil {
-		reason := "反馈接不上：" + err.Error()
-		if ferr := cfg.Store.MarkFailed(ctx, d.ID, reason); ferr != nil {
-			return Result{}, fmt.Errorf("工单 %s：%s（追记失败态也失败：%v）", issueID, reason, ferr)
-		}
-		return Result{}, fmt.Errorf("工单 %s：%s", issueID, reason)
+	// 先读并强校验交接（#78）：交接接不上当场标失败，不让它流到回收阶段。
+	if _, err := readAndValidateHandoff(ctx, cfg.Store, d.ID, d.WorkType, ws.Path); err != nil {
+		return dispatchOutcome{}, err
 	}
 
+	// 命令门禁（#77）：真实退出码判定是否放行；失败喂回续跑重试，超限标失败。
 	commands, err := resolveGateCommands(d, cfg.GateCommands)
 	if err != nil {
-		return Result{}, failIssue(ctx, cfg.Store, d.ID, "门禁配置有误："+err.Error())
+		return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, "门禁配置有误："+err.Error())
 	}
 	limit := cfg.GateRetryLimit
 	if limit <= 0 {
@@ -155,7 +192,7 @@ func runClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (Result, 
 	for attempt := 0; len(commands) > 0; attempt++ {
 		outcome, gerr := runGates(ctx, cfg.Store, d.ID, ws.Path, commands)
 		if gerr != nil {
-			return Result{}, fmt.Errorf("工单 %s：跑门禁失败：%w", issueID, gerr)
+			return dispatchOutcome{}, fmt.Errorf("工单 %s：跑门禁失败：%w", issueID, gerr)
 		}
 		if outcome.Passed {
 			break
@@ -163,38 +200,62 @@ func runClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (Result, 
 		if attempt >= limit {
 			reason := fmt.Sprintf("门禁失败，已重试 %d 次仍未通过（%s，退出码 %d）：%s",
 				attempt, outcome.FailCommand, outcome.FailExit, clip(outcome.FailOutput, 2000))
-			return Result{}, failIssue(ctx, cfg.Store, d.ID, reason)
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, reason)
 		}
 		retryThread, rerr := drv.Resume(ctx, thread.ID)
 		if rerr != nil {
-			return Result{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后无法续跑（上下文丢失）："+rerr.Error())
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后无法续跑（上下文丢失）："+rerr.Error())
 		}
 		retryTurn, rerr := drv.RunTurn(ctx, retryThread, harness.RunTurnParams{
 			Prompt:  buildGateRetryPrompt(outcome),
 			OnEvent: func(harness.Event) {},
 		})
 		if rerr != nil {
-			return Result{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
 		}
 		if retryTurn.ExitReason != harness.ExitCompleted {
-			return Result{}, failIssue(ctx, cfg.Store, d.ID,
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID,
 				fmt.Sprintf("门禁失败后续跑回合未正常完成（%s）", retryTurn.ExitReason))
 		}
 		// shortcut: 续跑回合后不重读交接，依赖 agent 只在同分支上改代码、不动交接与分支；要支持换分支再补校验。
 		if err := workspace.AfterRun(ctx, params); err != nil {
-			return Result{}, err
+			return dispatchOutcome{}, err
 		}
 	}
+	return dispatchOutcome{Workspace: ws, ThreadID: thread.ID}, nil
+}
 
-	if err := cfg.Store.MarkWaitingHuman(ctx, d.ID); err != nil {
-		return Result{}, fmt.Errorf("工单 %s：推进到待确认失败：%w", issueID, err)
+// advanceHandoff 读工作区里的交接文件、强校验并把票推进到待确认（复用 #76 的读取与推进）。
+// 交接不合格（缺失/坏 JSON/字段不全）则把票标失败并返回错误，不静默放过。
+func advanceHandoff(ctx context.Context, st *store.Store, issueID, wsPath string) (Handoff, error) {
+	d, err := st.GetIssue(ctx, issueID)
+	if err != nil {
+		return Handoff{}, fmt.Errorf("读工单 %s 失败：%w", issueID, err)
 	}
+	h, err := readAndValidateHandoff(ctx, st, d.ID, d.WorkType, wsPath)
+	if err != nil {
+		return Handoff{}, err
+	}
+	if err := st.MarkWaitingHuman(ctx, d.ID); err != nil {
+		return Handoff{}, fmt.Errorf("工单 %s：推进到待确认失败：%w", issueID, err)
+	}
+	return h, nil
+}
 
-	return Result{IssueID: d.ID, Workspace: ws, ThreadID: thread.ID, Handoff: handoff}, nil
+// readAndValidateHandoff 读交接并按交付类型强校验；不合格即标失败并返回错误（错误文案前缀「反馈接不上」）。
+func readAndValidateHandoff(ctx context.Context, st *store.Store, issueID, workType, wsPath string) (Handoff, error) {
+	h, err := readHandoff(wsPath)
+	if err == nil {
+		err = validateHandoff(workType, h)
+	}
+	if err != nil {
+		return Handoff{}, failIssue(ctx, st, issueID, "反馈接不上："+err.Error())
+	}
+	return h, nil
 }
 
 // syncFileTasks 把任务目录里的文件型票同步进库（source=file），落库用三向合并不覆盖本地改动。
-// 任务目录不存在视为「没有文件型票」，跳过而不是报错（手动派工可能不配 tasks/）。
+// 任务目录不存在视为「没有文件型票」，跳过而不是每跳报错。
 func syncFileTasks(ctx context.Context, st *store.Store, dir string) error {
 	if _, err := os.Stat(dir); err != nil {
 		if os.IsNotExist(err) {
@@ -214,14 +275,17 @@ func syncFileTasks(ctx context.Context, st *store.Store, dir string) error {
 	return nil
 }
 
-// claimNextFileTodo 认领一张待办的文件型票（按工单号稳定排序取第一张）；没有可做票则报错。
+// ErrNoTodoIssue 表示当前没有可做（todo）的文件型票；主循环把「无票可做」当作正常。
+var ErrNoTodoIssue = errors.New("没有可做（todo）的文件型票")
+
+// claimNextFileTodo 认领一张待办的文件型票（按工单号稳定排序取第一张）；没有可做票返回 ErrNoTodoIssue。
 func claimNextFileTodo(ctx context.Context, st *store.Store, holder string, ttl time.Duration) (string, error) {
 	issues, err := st.ListIssues(ctx, store.IssueFilter{Source: fileSource, Status: "todo"})
 	if err != nil {
 		return "", err
 	}
 	if len(issues) == 0 {
-		return "", fmt.Errorf("没有可做（todo）的文件型票")
+		return "", ErrNoTodoIssue
 	}
 	id := issues[0].ID
 	if _, err := st.ClaimIssue(ctx, id, holder, ttl); err != nil {
