@@ -1,6 +1,6 @@
 # 临时 agent（Ephemeral agents）
 
-> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
 ## 现有内容
 
@@ -32,7 +32,7 @@ museloop-server --port 19889
 在另一个使用相同 scratch `MUSELOOP_HOME_DIR` 和 `MUSELOOP_API_PORT` 的终端中，
 创建一个脚本工作流，其步骤调用该 MCP 工具（操作员必须在运行前批准
 该工作流计划；参见
-[workflow approval](../workflows.md#plan-approval-script-tier)）：
+[workflow 审批](../workflows.md#plan-审批脚本层)）：
 
 ```python
 from museloop_workflow import emit_output, run_step
@@ -89,9 +89,9 @@ uv run pytest --no-cov -q test/services/test_ephemeral_workflow_boundary.py test
   检查视为建议性的，而非授权边界，并保持该功能关闭，
   除非操作员接受所记录的局限性
   （`src/museloop/services/ephemeral_service.py:775`；
-  [操作员设置](../ephemeral-agents.md#operator-settings)）。
+  [操作员设置](../ephemeral-agents.md#操作员设置)）。
 - **症状：** 一个超时的 YAML 步骤 worker 可能在稍后一次重试期间创建。
   **原因：** 完成超时会让那个 worker 保持存活；下一次尝试会替换
   它记录的终端 ID（默认重试三次），因此较早的 worker 不再被匹配。
   **修复：** 单独拆除超时的 worker；把该拒绝视为建议性的
-  （[限制](../ephemeral-agents.md#operator-settings)）。
+  （[限制](../ephemeral-agents.md#操作员设置)）。

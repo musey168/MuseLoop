@@ -12,7 +12,7 @@ museloop 可以暴露一层**沙箱化的、由宿主渲染的 UI**（[MCP Apps]
 
 | 看板 | agent 详情 | 实时事件流 |
 |---|---|---|
-| ![dashboard](media/mcp-apps-dashboard.png) | ![agent](media/mcp-apps-agent.png) | ![event stream](media/mcp-apps-event-stream.png) |
+| ![看板](media/mcp-apps-dashboard.png) | ![智能体](media/mcp-apps-agent.png) | ![事件流](media/mcp-apps-event-stream.png) |
 
 完整的动态演示：[`media/mcp-apps-demo.webm`](media/mcp-apps-demo.webm)
 （看板 → agent 详情 → 由推送事件实时刷新的事件流）。

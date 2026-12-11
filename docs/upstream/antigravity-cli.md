@@ -1,6 +1,6 @@
 # Antigravity CLI provider
 
-> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
 ## 概述
 
@@ -74,7 +74,7 @@ IDLE 和 COMPLETED 的 TUI 页脚完全相同，因此两者通过一个内部�
 
 响应提取返回最后一行回显的 `> <query>` 与下一个全宽分隔符之间的文本，并过滤掉 TUI 外壳元素：横幅、分隔符、页脚、提示、spinner、工具调用行（`●  …`），以及折叠思考头部（`▸ Thought for …`）连同紧随其后的那一行自动生成的标题。
 
-## MCP Servers
+## MCP 服务器
 
 `agy` 从 `~/.gemini/config/mcp_config.json`（顶层 `mcpServers` 键）读取 MCP servers。没有针对单次调用的 MCP 配置标志，自定义 agent 的 `mcpServers` 也不是可行的替代方案，而为每个 worker 单独设置 `HOME` 则需要各自登录，因此每个 museloop worker 共享那一个文件——并且每个 `agy` 进程都会启动其中列出的**每一个** server。
 

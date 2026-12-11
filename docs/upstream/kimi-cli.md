@@ -6,14 +6,14 @@
 
 Kimi CLI provider 驱动 Moonshot AI 的编码助手 CLI。目前同一个 `kimi` 命令名下存在**两种互不兼容的 TUI**，museloop 用同一个 provider 同时支持两者：
 
-| | **Legacy** — `kimi-cli` (MoonshotAI) | **Kimi Code** — `agent-core-v2` |
+| | **旧版** — `kimi-cli`（MoonshotAI） | **Kimi Code** — `agent-core-v2` |
 |---|---|---|
 | 提示符 | `✨` / `💫` emoji，行内 | 带框输入区（`╭─ │ > │ ╰─`） |
 | 回复项目符号 | `•` (U+2022) | `●` (U+25CF，颜色 253) |
 | 推理样式 | 灰色 244 + 斜体 | 灰色 244 + 斜体 |
 | 工作指示器 | 单独的月相（`🌕`） | 盲文（`⠙ working…`） |
 | 空闲提示 | — | 轮播的 `🌕 · Tip: …` 行 |
-| Agent profile | YAML，`extend: default` | Markdown，`${base_prompt}` |
+| 智能体 profile | YAML，`extend: default` | Markdown，`${base_prompt}` |
 | MCP 配置 | `--mcp-config '<json>'` | **无该参数** — 只能用用户级 `mcp.json` |
 | 无人值守参数 | `--yolo`（自动批准所有确认） | `--auto`（Never Ask） |
 | 工作目录 | 每个 worker 的临时目录（`cd`） | 终端真实 cwd |

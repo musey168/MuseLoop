@@ -111,7 +111,7 @@
   assign 在 `utils/orchestration.py:2402` 处不带稳定 key 调用它。
   handoff 仅在 early/nowait 路径上传递 key（`utils/orchestration.py:1891`）。
   公开的 assign/handoff 不承诺丢失响应重放，也不承诺持久输出。
-  参见[恢复说明](../../ephemeral-agents.md#claim-launch-and-release)。
+  参见[恢复说明](../../ephemeral-agents.md#认领启动与释放)。
 - **释放，在 #898/#905 交付。** `services/ephemeral_service.py:659` 尽力删除
   两个精确的常规 live 文件，并保留归档。
   `services/ephemeral_service.py:1057` 保留 GC 行与终端标记。
@@ -327,7 +327,7 @@ assign 响应重试时会得到 already_claimed。查看终端列表（临时
 标记），删除不需要的子 agent，然后创建新名字。handoff 超时或
 worker 错误会保留已启动的子 agent 以供检查／删除。early 路径的
 内部 key 可能重新挂接，但不做任务投递去重；默认 handoff
-不传递此类 key。参见[已交付的恢复指南](../../ephemeral-agents.md#claim-launch-and-release)。
+不传递此类 key。参见[已交付的恢复指南](../../ephemeral-agents.md#认领启动与释放)。
 持久请求指纹与结果缓存需要单独提案。
 
 **As built：无 claim 的 owner 启动。** 裸 API 可以在没有 claim_id 的情况下把 pending 绑定为

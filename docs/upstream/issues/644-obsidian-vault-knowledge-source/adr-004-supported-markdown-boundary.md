@@ -1,11 +1,11 @@
 # ADR-004：受支持的 Markdown 与 Obsidian 边界
 
-> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
+> 本文为上游 issue 归档记录，仅供追溯参考；issue 编号与文件名保持原样。
 
 **Issue:** [#644](https://github.com/musey168/museloop/issues/644)
 **Status:** 提议中。**修订 3**——新增索引期的密钥行（裁决 R5 与 R14）。修订 2 新增了四行（硬链接、根逃逸、非 UTF-8、派生键冲突），并明确回答了字符集的问题。
 **Decision owner:** 该 issue 的开放问题"受支持的边界——别名、嵌入、标题链接、附件、重复标题与插件元数据——必须被文档化"
-**Related:** [design.md](design.md)、[adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md)、[adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md)
+**相关：** [design.md](design.md)、[adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md)、[adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md)
 
 ---
 

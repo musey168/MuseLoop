@@ -39,7 +39,7 @@ event 插件。
 若想改为从 Kiro Crew 仪表盘查看和操控会话，请用 [Kiro Crew 指南](kiro-crew.md)里
 介绍的 museloop Shelf 应用。
 
-## Shell CLI
+## Shell 命令行
 
 脚本、CI、cron，或任何能执行 shell 命令的调用方，用 `museloop session` 命令。
 `museloop launch` 创建会话，`museloop shutdown` 移除会话。
@@ -100,7 +100,7 @@ museloop fleet status
 [`examples/museloop-clusters/kubernetes/eks/`](../examples/museloop-clusters/kubernetes/eks/)
 了解 broker、清单与契约本身。
 
-## `museloop-ops-mcp` server
+## `museloop-ops-mcp` 服务器
 
 `museloop-ops-mcp` 把 profile 安装、会话启动、会话查看这类运维操作暴露为带类型的
 MCP 工具。当一个 museloop 之外的主智能体本来就会说 MCP、并且能从工具发现与结构化

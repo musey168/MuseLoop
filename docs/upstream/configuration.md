@@ -1,6 +1,6 @@
 # 配置
 
-> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
 museloop 把用户配置集中存放在单个文件 `~/.aws/museloop/settings.json` 中。这把原先分开的两个文件（`settings.json` 和 `config.json`）合并成了一套统一的 schema，并通过同一条优先级链解析：
 
@@ -503,7 +503,7 @@ CLI 都是如此）。否则它会把该窗格切入复制模式，在那里按�
 > 只把确实信任的客户端 IP 加入 `MUSELOOP_WS_ALLOWED_CLIENTS`，并且不要把该端点暴露给
 > 不受信任的网络。认证不能替代客户端 IP 或 Origin 检查，放宽任何一个白名单也不能绕过
 > 认证。相关配置、token 传递方式和拒绝结果，见 [认证设置](#认证auth仅环境变量)
-> 和 [PTY WebSocket 约定](api.md#pty-websocket)。
+> 和 [PTY WebSocket 约定](api.md#pty-websocket-连接)。
 >
 > 该端点还会强制执行 **Origin** 检查，以阻止跨站 WebSocket 劫持（CWE-1385）：与
 > museloop-server 主机不同源（且不在 `MUSELOOP_WS_ALLOWED_ORIGINS` 中）的浏览器页面会被

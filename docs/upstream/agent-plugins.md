@@ -1,6 +1,6 @@
 # Agent 插件
 
-> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
 > **与 [Event 插件](plugins.md) 不是一回事。** museloop 有两个互不相关的
 > 插件系统。**Agent 插件**是符合开放
@@ -284,7 +284,7 @@ schema pin 检查会把记录的来源 URL 以及每个 schema 的 URL/ID 与它
 比较，这与检查该 pin 的策略是否有文档记载是分开的。策略散文里提到的主机名不是一条
 URL 校验规则。
 
-## MCP server
+## MCP 服务器
 
 一个插件可以在其 `plugin.json` 旁边的 `mcp.json` 中声明 MCP server。museloop 会
 针对固定的 `mcp.schema.json` 校验它，把每个 server 映射进它内部的 MCP 配置，并把
@@ -732,7 +732,7 @@ advisory 是把清单的 description 列在将加载的技能旁边，审计器�
 （21 项），章节号取自
 [规范](https://agent-plugins.org/specification)。该清单是非规范性的，两者不一致时
 以规范为准。面向客户端作者的指南是
-[Implement an Agent Plugins client](https://agent-plugins.org/client-implementers/implement-an-agent-plugins-client)。
+[实现一个 Agent Plugins 客户端](https://agent-plugins.org/client-implementers/implement-an-agent-plugins-client)。
 当 museloop 在某一项的不同部分上状态不同时，该清单项会被拆成多行。
 
 Agent Plugins 项目的
@@ -832,4 +832,4 @@ Agent Plugins 项目的
 
 - [Skills](skills.md)——agent 插件所投递进的技能系统
 - [Event Plugins](plugins.md)——museloop 的*另一个*、互不相关的插件系统
-- [Agent Plugins 1.0.0 specification](https://agent-plugins.org/specification)
+- [Agent Plugins 1.0.0 规范](https://agent-plugins.org/specification)

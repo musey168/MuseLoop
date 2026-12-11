@@ -716,7 +716,7 @@ museloop 集群 worker 的只读视图，通过集群的 worker broker 访问
 参见[流程](flows.md)，包括
 [对现有调用方的变更](flows.md#对现有调用方的变更)。
 
-## PTY WebSocket
+## PTY WebSocket 连接
 
 连接到：
 

@@ -19,7 +19,7 @@ agent 对话，这些 agent 跑在 `kas` 或 `claude` 这样的 ACP 后端上；
   消息会送到该会话的主管，它的回复会回到聊天里，于是你可以从手机上引导会话。
 - **`museloop-ops-mcp`。** museloop 的运维 MCP server。中继聊天用到它的四个工具。
   任何 MCP client 都可以运行它来启动、查看、发消息和停止会话；见
-  [`museloop-ops-mcp` server](control-planes.md#museloop-ops-mcp-server)。
+  [`museloop-ops-mcp` 服务器](control-planes.md#museloop-ops-mcp-服务器)。
 
 museloop Shelf 不是 Kiro Crew 的内置功能，也不是 `museloop` 包的一部分。它的后端只
 通过 loopback 上的 [HTTP API](api.md) 与 museloop 通信，museloop 始终是事实来源。
@@ -114,11 +114,11 @@ Kiro Crew 用其 `agent.acp_backend` 设置里指定的后端跑聊天。要看�
   工具和 Kiro Crew 的 `wait` 工具，而且运行时不会征求你同意。你自己的 Claude Code 设置
   不起作用。你不需要加任何允许规则。
 - **`claude`。** 中继聊天用你自己的 Claude Code 设置运行，所以你的插件、用户级 MCP
-  server 及其他内置工具也会进入它。Kiro Crew 会拒绝在那里使用 shell 和 Claude Code 的
+  服务器及其他内置工具也会进入它。Kiro Crew 会拒绝在那里使用 shell 和 Claude Code 的
   文件编辑工具。在加入下面的允许规则之前，中继的五个工具每次调用都会征求你的许可。
 
 在两种后端上，装在 Kiro Crew 里的 plugin 都能给每个 agent（包括中继 agent）添加一个
-MCP server。
+MCP 服务器。
 
 ### 添加 Claude 允许规则（仅 claude 后端）
 

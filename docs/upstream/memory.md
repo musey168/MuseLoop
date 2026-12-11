@@ -1,6 +1,6 @@
 # 记忆系统
 
-> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
 museloop 的记忆系统为 agent 提供持久化、跨会话的存储能力。agent 在会话期间存储事实、决策与偏好；当 agent 开始下一个会话时，museloop 会把相关记忆作为上下文重新注入。
 
@@ -306,7 +306,7 @@ CLI list/show 以及 HTTP `GET /memory`、`GET /memory/{key}` 默认传入
 `museloop config set memory.non_accessing_inspection false` 或
 `MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION=false` 为这些操作员视图恢复访问计数。MCP `memory_recall` 仍然计数。`/internal/memory/recall` 接受一个可选的 `record_access` 布尔值，默认为 true，因此基准测试可以显式避免强化。CLI clear 与 HTTP DELETE 在此设置的适用范围之外。服务的仅关键字参数 `record_access` 也默认为 true；explain 独立于此开关地避免访问记账。
 
-### Fixture doctor
+### Fixture 诊断
 
 `museloop memory doctor --fixtures` 查找已知的合成测试残留，并报告匹配文件以及匹配审计事件的数量与字节量。它是只读干跑，除非带 `--apply`。
 

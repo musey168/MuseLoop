@@ -78,7 +78,7 @@ museloop 通过 `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'` 启动服务器�
 插件声明的 `cwd`。`exec` 会替换掉 shell，环境变量照常传递，参数边界也得以保留，因为
 每个参数仍是独立的 argv 元素。在没有 `/bin/sh` 的主机上，这类服务器会以
 `mcp.cwd_unsupported` 跳过，而不是在错误目录里启动。完整的各 provider 对照表见
-[Agent Plugins](agent-plugins.md)。
+[Agent 插件](agent-plugins.md)。
 
 ## 工具限制与审批
 

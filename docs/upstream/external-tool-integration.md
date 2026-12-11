@@ -1,6 +1,6 @@
 # 外部工具集成
 
-> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
+> 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
 museloop 技能遵循通用的 [SKILL.md](https://github.com/anthropics/skills) 格式。任何读取该格式的 LLM 运行环境都可以直接消费 museloop 技能——无需转换。
 
@@ -68,7 +68,7 @@ done
 
 如果外部工具的 agent 具备文件系统访问权限，直接告诉它安装该技能：
 
-> Install the skill from ~/.aws/museloop/skills/museloop-session-management into your skills directory
+> 从 ~/.aws/museloop/skills/museloop-session-management 把该技能安装到你的 skills 目录
 
 agent 会读取 SKILL.md，把该文件夹复制进自己的工作区，并使其在后续会话中可用。
 

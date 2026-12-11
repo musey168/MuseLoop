@@ -121,7 +121,7 @@ ERROR:    Application startup failed. Exiting.
 - **在 museloop 的 agent 面板里，`museloop-server` 和 `museloop` 指向的是父级 server。**
   museloop 会把自己的 `MUSELOOP_API_HOST`、`MUSELOOP_API_PORT` 和 `MUSELOOP_HOME_DIR`
   传给每个面板（`utils/mcp_resolution.py:43-59`），而 tmux 允许名单放行任何 `MUSELOOP_*`
-  变量（见 [tmux.md](../tmux.md#forwarding-env-vars-to-spawned-agents)）。所以从 agent
+  变量（见 [tmux.md](../tmux.md#向派生出来的智能体转发环境变量)）。所以从 agent
   面板里启动的测试或 scratch server 会用父级的 home，除非你自己设置这些变量。
 - **`museloop info` 不是健康检查。** 只有当当前 tmux 会话（或 `MUSELOOP_SESSION_NAME`）
   以 `museloop-` 开头时它才会去调 server；在任何其他地方，不管 server 有没有在跑，

@@ -90,7 +90,7 @@ hello herdr
 workspace 的 `label` 就是 museloop 的会话名。herdr 上的收件箱投递会记录它的触发方式
 （`trigger: herdr-event`、`herdr-settle`、`settled-sweep`、`reconcile-sweep`），所以
 `grep trigger: ~/.aws/museloop/logs/museloop_*.log` 能看出事件通路是否还活着
-（[herdr.md](../herdr.md#event-driven-inbox-delivery)）。
+（[herdr.md](../herdr.md#事件驱动的收件箱投递)）。
 
 **herdr-app**，配一个临时的 `HOME` 和 `MUSELOOP_HOME_DIR`，并让 `hc` 0.1.22 在 `PATH` 上：
 
@@ -119,8 +119,8 @@ hello app map
 ```
 
 只停掉那个临时的 core：`HC_SESSION=<scratch-session> hc server stop`。
-见 [herdr-app.md](../herdr-app.md#enable-it) 及其
-[专用 museloop 窗口](../herdr-app.md#a-dedicated-museloop-window)。
+见 [herdr-app.md](../herdr-app.md#启用它) 及其
+[专用 museloop 窗口](../herdr-app.md#一个专用的-museloop-窗口)。
 
 测试：`test/backends/`（例如 `test_herdr_backend.py`、
 `test_herdr_inbox_service.py`）。
@@ -128,7 +128,7 @@ hello app map
 ## 哪些地方会骗你
 
 - **临时的 `MUSELOOP_HOME_DIR` 并不能隔离 backend。** tmux 用的是你默认的 tmux
-  server（[tmux.md](../tmux.md#scrollback-depth-history-limit)）。herdr 则是根据 `HOME`
+  server（[tmux.md](../tmux.md#回滚深度history-limit)）。herdr 则是根据 `HOME`
   （或 `XDG_CONFIG_HOME`）和会话名去找自己的 socket，所以一个用默认 `museloop`
   会话名起的临时 server 会连到你真实的 herdr 会话
   （`backends/herdr_backend.py:1205-1216`）。要完全隔离开，还得设置 `HOME`
@@ -145,7 +145,7 @@ hello app map
 - **herdr.md 说必须在 `museloop-server` 启动之前先跑起 herdr。其实不必。**
   socket 不存在时 museloop 会自己启动 `herdr --session <name> server`，
   并最多等它 15 秒（`backends/herdr_backend.py:1218-1263`）。
-  [herdr.md](../herdr.md#socket-connection-errors-in-museloop-logs) 里的故障排查文字
+  [herdr.md](../herdr.md#museloop-日志中出现-socket-连接错误) 里的故障排查文字
   写在这之前。herdr.md 还把 `--terminal` 列成 `tmux` 或 `herdr`；`herdr-app` 同样被接受
   （`api/main.py:12737-12742`）。
 - **那个 herdr server 会比 `museloop-server` 活得久。** 它在自己的会话里启动
@@ -162,7 +162,7 @@ hello app map
 - **会话在 herdr 里可见，但在 museloop 里看不到。** `terminal.herdr_session` 和
   herdr 实际运行所在的会话名不一致。用
   `herdr --session <name> workspace list` 对比
-  （[herdr.md](../herdr.md#session-visible-in-herdr-but-not-in-museloop)）。
+  （[herdr.md](../herdr.md#在-herdr-中可见但在-museloop-中不可见)）。
 - **只有环境变量允许名单能到达 tmux 智能体。** 除了 `HOME`、`PATH`、`SHELL`、
   `USER`、`LANG`、`LC_ALL`、`LC_CTYPE`、`TERM`、`SSH_AUTH_SOCK`、`DISPLAY`、
   `XDG_RUNTIME_DIR`、`QWEN_HOME`、`QWEN_RUNTIME_DIR`、`DO_NOT_TRACK` 和六个
@@ -172,7 +172,7 @@ hello app map
   `AWS_SHARED_CREDENTIALS_FILE` 即使加了 `--env` 也会被拦截
   （`utils/forwarded_env.py:94-99`、`clients/tmux.py:1379-1400`）。
 - **museloop 会把全局的 tmux `history-limit` 提到 50000。** 同一个 server 上你自己的
-  tmux 窗口也会跟着变（[tmux.md](../tmux.md#scrollback-depth-history-limit)）。
+  tmux 窗口也会跟着变（[tmux.md](../tmux.md#回滚深度history-limit)）。
 - **在 herdr-app 上，原生的 `error` 状态会被忽略。** 收件箱投递在一次轮次结束后
   还要再等大约 10 秒，所以别指望「立刻送达」
-  （[herdr-app.md](../herdr-app.md#behavior-to-know-about)）。
+  （[herdr-app.md](../herdr-app.md#需要了解的行为)）。

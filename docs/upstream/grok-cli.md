@@ -195,7 +195,7 @@ museloop 通过 `/bin/sh -c 'cd -- "$1" && shift && exec "$@"'` 启动服务器�
 插件声明的 `cwd`。`exec` 会替换掉 shell，环境变量照常传递，参数边界也得以保留，因为
 每个参数仍是独立的 argv 元素。在没有 `/bin/sh` 的主机上，这类服务器会以
 `mcp.cwd_unsupported` 跳过，而不是在错误目录里启动。完整各 provider 对照表见
-[Agent Plugins](agent-plugins.md)。
+[Agent 插件](agent-plugins.md)。
 
 ## 工具限制
 
@@ -220,7 +220,7 @@ museloop 使用 `--permission-mode dontAsk`，并为映射后的原生工具与�
 在受限 profile 中，`@museloop-mcp-server` 会把 Grok 已配置的 museloop MCP 服务器
 作为一条「全有或全无」的服务器级规则授予。museloop 尚无法表达针对单个 MCP 工具
 （例如在没有 `assign` 的情况下单独限制 `send_message`）的规则，参见
-[Tool Restrictions](tool-restrictions.md)。
+[工具限制](tool-restrictions.md)。
 
 ## assign 与 handoff 示例
 

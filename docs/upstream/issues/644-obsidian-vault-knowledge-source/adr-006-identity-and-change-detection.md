@@ -4,7 +4,7 @@
 
 **Issue：** [#644](https://github.com/musey168/museloop/issues/644)
 **状态：** 提案中。**修订 3** —— 完整性断言现在必须是硬失败（裁决 R6）。修订 2 改了路径派生键和确定性证明。
-**决策 owner：** 该 issue 的 AC5（外部重命名可被反映）和 AC9（派生状态可确定性重建）
+**决策归属：** 该 issue 的 AC5（外部重命名可被反映）和 AC9（派生状态可确定性重建）
 **相关：** [design.md](design.md)、[adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md)、[adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md)、[test-strategy.md](test-strategy.md)
 
 ---

@@ -133,7 +133,7 @@ export MUSELOOP_MEMORY_LEARNING_ENABLED=true
    >     参与的智能体：transformer、improver。"把它的单行摘要记进运行日志。
 
 Worker 还会额外拿到一个 `## Memory` 段，告诉它们去查教训并存储新教训
-（[museloop-learning skill](#museloop-learning-skill)把这份指引打包好了）。
+（[museloop-learning 技能](#museloop-learning-技能)把这份指引打包好了）。
 
 ## 复盘器智能体
 
@@ -250,7 +250,7 @@ museloop memory promote transformer --apply
 museloop memory promote transformer --min-recalls 5 --profile-path ~/agents/transformer.md
 ```
 
-## museloop-learning skill
+## museloop-learning 技能
 
 `museloop-learning` skill（`skills/museloop-learning/SKILL.md`）把这些智能体习惯打包
 起来：supervisor 学会何时 `report_outcome`、如何派发复盘器；worker 学会回忆教训、

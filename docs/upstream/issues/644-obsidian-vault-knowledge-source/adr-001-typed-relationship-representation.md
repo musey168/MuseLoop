@@ -3,9 +3,9 @@
 > 本文为上游 issue 归档记录，仅供追溯参考；issue 编号与文件名保持原样。
 
 **Issue：** [#644](https://github.com/musey168/museloop/issues/644)
-**Status：** Proposed。**在第 3 次修订中未变**——没有任何裁定触及它。第 2 次修订加入了读写字符集的不对称，以及派生键与图暴露的耦合。
-**Decision owner：** 批准该 issue 开放问题「需要选定规范化的 museloop 命名空间表示」的人
-**Related：** [design.md](design.md)、[adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md)、[adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md)
+**状态：** Proposed。**在第 3 次修订中未变**——没有任何裁定触及它。第 2 次修订加入了读写字符集的不对称，以及派生键与图暴露的耦合。
+**决策归属：** 批准该 issue 开放问题「需要选定规范化的 museloop 命名空间表示」的人
+**相关：** [design.md](design.md)、[adr-003-read-and-write-surface.md](adr-003-read-and-write-surface.md)、[adr-006-identity-and-change-detection.md](adr-006-identity-and-change-detection.md)
 
 ---
 

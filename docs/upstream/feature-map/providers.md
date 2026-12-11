@@ -132,7 +132,7 @@ curl -s "http://localhost:9889/terminals/<terminal-id>/output?mode=last"
   生效。发一条合并后的消息（`services/inbox_service.py:244-248`）。
 - **安装版 museloop 里 `mock_cli` 不在 `PATH` 上。** 在仓库检出之外，
   `museloop launch --provider mock_cli` 会失败，除非你把 `test/providers/fixtures/bin`
-  加进去（[mock-cli-provider.md](../mock-cli-provider.md#design)）。它也不写任何 MCP
+  加进去（[mock-cli-provider.md](../mock-cli-provider.md#设计)）。它也不写任何 MCP
   配置，所以没法用来测 MCP 投递。mock-cli-provider.md 开头的清单列了 9 个 provider；
   实际有 13 个。
 
@@ -143,7 +143,7 @@ curl -s "http://localhost:9889/terminals/<terminal-id>/output?mode=last"
   于是回复无处可去。museloop 现在会从每个授权不是 `"*"` 的 agent 身上移除 `SendMessage`
   以及另外 13 个 Claude Code 协同工具
   （`utils/tool_mapping.py:170-186`；
-  [tool-restrictions.md](../tool-restrictions.md#claude-code-built-ins-museloop-always-removes)）。
+  [tool-restrictions.md](../tool-restrictions.md#museloop-总是移除的-claude-code-内置工具)）。
   授权是 `"*"` 的 agent，或者运行在比该改动更早的 museloop 上的 agent，仍然会有它。用
   `GET /terminals/<terminal-id>/output?mode=full` 读面板。
 - **临时 Claude Code helper 会被砍得更狠。** 无论授权是什么，`Agent`、`Task`、`Monitor`、
@@ -156,12 +156,12 @@ curl -s "http://localhost:9889/terminals/<terminal-id>/output?mode=last"
 - **`WAITING_USER_ANSWER` 表示有个对话框开着，收件箱会扣住消息直到它关闭。**
   往 Claude Code 的选项组件里粘贴内容就等于回答了该对话框，所以即便开启了急切投递
   （`MUSELOOP_EAGER_INBOX_DELIVERY=true`）也会跳过这个状态
-  （`services/inbox_service.py:370-384`；[claude-code.md](../claude-code.md#eager-inbox-delivery)）。
+  （`services/inbox_service.py:370-384`；[claude-code.md](../claude-code.md#主动收件箱投递)）。
 - **「超时」的慢启动可能其实还在跑。** museloop 会自动应答绕过（bypass）和目录信任
   对话框，并拒绝 Bedrock 模型升级的推销
   （`providers/claude_code.py:947-965`）。它不认识的对话框要等满
   `provider_init_timeout`（60 秒）。等待结束时已经在干活的主管仍然可以算作已启动
-  （[claude-code.md](../claude-code.md#how-museloop-knows-claude-code-has-started)）。
+  （[claude-code.md](../claude-code.md#museloop-如何知道-claude-code-已经启动)）。
 
 ## codex
 
@@ -169,7 +169,7 @@ curl -s "http://localhost:9889/terminals/<terminal-id>/output?mode=last"
   （composer）周围画出水平边框。较旧的 museloop 版本可能把这些边框误当成对话文本，
   从而漏掉完成页脚。museloop 现在能识别已知空闲占位符周围相匹配的边框，并把它们从
   响应提取中排除。未知占位符和格式错误的边框不会被当作带边框的空闲 composer。检测规则
-  与限制见 [codex-cli.md](../codex-cli.md#implementation-notes)。
+  与限制见 [codex-cli.md](../codex-cli.md#实现说明)。
 
 - **发完消息后紧接着出现 `UNKNOWN` 是正常的。** 当 Codex 显示了用户消息但下面还没有
   任何内容时，museloop 分不清这是重绘还是这一轮还没画出第一行，于是返回 `UNKNOWN`，
@@ -180,7 +180,7 @@ curl -s "http://localhost:9889/terminals/<terminal-id>/output?mode=last"
   （`--dangerously-bypass-approvals-and-sandbox`），所以 `~/.codex/config.toml` 里的
   `[sandbox_*]` 表（包括网络设置）都是无效的。`codexProfile` 会去掉 `--yolo`，但
   `allowedTools: ["*"]` 又会把它加回来
-  （`providers/codex.py:1718-1771`；[codex-cli.md](../codex-cli.md#launch-flags)）。
+  （`providers/codex.py:1718-1771`；[codex-cli.md](../codex-cli.md#启动参数)）。
 - **启动命令会显示 museloop 请求的推理强度。** museloop 把 `model_reasoning_effort` 作为
   `-c` 覆盖项传出去（`providers/codex.py:1988-1992`）。
 - **带新目录信任对话框的 Codex 版本会卡住启动。** museloop 认识该对话框的三个版本，
@@ -218,7 +218,7 @@ curl -s "http://localhost:9889/terminals/<terminal-id>/output?mode=last"
 暂时没有深入条目。目前已核实的事实：
 
 - `hermes`：museloop 不为它写 MCP 配置。请自己在 Hermes profile 里配置 museloop MCP
-  server（[hermes.md](../hermes.md#mcp-configuration)）。
+  server（[hermes.md](../hermes.md#mcp-配置)）。
 - `opencode_cli`：收件箱投递靠轮询，日志记作 `trigger: opencode-poll`
   （`services/inbox_service.py:1016-1027`）。
 - `cursor_cli`：二进制叫 `agent`（见上）。
