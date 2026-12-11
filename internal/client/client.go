@@ -142,6 +142,10 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 }
 
 func (c *Client) post(ctx context.Context, path string, in, out any) error {
+	return c.postWith(ctx, c.hc, path, in, out)
+}
+
+func (c *Client) postWith(ctx context.Context, hc *http.Client, path string, in, out any) error {
 	var body io.Reader
 	if in != nil {
 		b, err := json.Marshal(in)
@@ -157,11 +161,15 @@ func (c *Client) post(ctx context.Context, path string, in, out any) error {
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	return c.do(req, out)
+	return c.doWith(hc, req, out)
 }
 
 func (c *Client) do(req *http.Request, out any) error {
-	resp, err := c.hc.Do(req)
+	return c.doWith(c.hc, req, out)
+}
+
+func (c *Client) doWith(hc *http.Client, req *http.Request, out any) error {
+	resp, err := hc.Do(req)
 	if err != nil {
 		return fmt.Errorf("引擎不可用：连不上 %s（%v）", c.base, err)
 	}
@@ -264,4 +272,46 @@ func (c *Client) ArchiveProject(ctx context.Context, id string) (ProjectSummary,
 	var p ProjectSummary
 	err := c.post(ctx, "/api/v1/projects/"+url.PathEscape(id)+"/archive", nil, &p)
 	return p, err
+}
+
+// DispatchPlan 与引擎派工计划 JSON 对应：dry-run 时输出「将要做什么」。
+type DispatchPlan struct {
+	Mode          string   `json:"mode"`
+	IssueID       string   `json:"issue_id"`
+	Identifier    string   `json:"identifier"`
+	Title         string   `json:"title"`
+	RepoURL       string   `json:"repo_url"`
+	RepoPath      string   `json:"repo_path"`
+	WorkspacePath string   `json:"workspace_path"`
+	Branch        string   `json:"branch"`
+	Harness       string   `json:"harness"`
+	Model         string   `json:"model"`
+	GateCommands  []string `json:"gate_commands"`
+	Steps         []string `json:"steps"`
+}
+
+// DispatchOutcome 是真派工跑完一张票的产出摘要。
+type DispatchOutcome struct {
+	IssueID       string `json:"issue_id"`
+	WorkspacePath string `json:"workspace_path"`
+	Branch        string `json:"branch"`
+	ThreadID      string `json:"thread_id"`
+	PRNumber      any    `json:"pr_number"`
+}
+
+// DispatchReport 是派工响应体：计划 +（真派工时）产出。
+type DispatchReport struct {
+	Mode   string           `json:"mode"`
+	DryRun bool             `json:"dry_run"`
+	Plan   DispatchPlan     `json:"plan"`
+	Result *DispatchOutcome `json:"result,omitempty"`
+}
+
+// DispatchIssue 调用 POST /api/v1/issues/{id}/dispatch。
+// 真派工会同步跑到该票跑完（可能几分钟），这里不设客户端超时，由调用方 ctx 控制。
+func (c *Client) DispatchIssue(ctx context.Context, id string, dryRun bool) (DispatchReport, error) {
+	var rep DispatchReport
+	path := "/api/v1/issues/" + url.PathEscape(id) + "/dispatch"
+	err := c.postWith(ctx, &http.Client{}, path, map[string]bool{"dry_run": dryRun}, &rep)
+	return rep, err
 }

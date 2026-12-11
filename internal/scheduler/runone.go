@@ -63,28 +63,18 @@ type Result struct {
 }
 
 // RunOne 同步文件型票、认领一张待办、跑通到待确认，返回产出。
+// 自动单跑就是 Dispatch 的 auto 模式——手动/自动、演练/真派共用同一个编排函数（见 dispatch.go）。
 func RunOne(ctx context.Context, cfg RunOneConfig) (Result, error) {
-	if cfg.Store == nil || cfg.Locator == nil {
-		return Result{}, fmt.Errorf("RunOne 缺少 Store 或 Locator")
-	}
-	if cfg.NewDriver == nil {
-		return Result{}, fmt.Errorf("RunOne 缺少 NewDriver（真 codex 可用 CodexFactory）")
-	}
-	if strings.TrimSpace(cfg.TasksDir) == "" {
-		return Result{}, fmt.Errorf("文件型票目录不能为空")
-	}
-	if strings.TrimSpace(cfg.WorkspaceRoot) == "" {
-		return Result{}, fmt.Errorf("工作区根目录不能为空")
-	}
-
-	if err := syncFileTasks(ctx, cfg.Store, cfg.TasksDir); err != nil {
-		return Result{}, err
-	}
-
-	issueID, err := claimNextFileTodo(ctx, cfg.Store, cfg.Holder, cfg.LeaseTTL)
+	report, err := Dispatch(ctx, cfg, DispatchOptions{Mode: DispatchAuto})
 	if err != nil {
 		return Result{}, err
 	}
+	return *report.result, nil
+}
+
+// runClaimed 对一张已认领的票建工作区、起线程、跑回合、过门禁、读交接并推进到待确认。
+// 这是手动派工与自动派工共用的「跑通一张票」核心：RunOne / Dispatch 都在认领后调它。
+func runClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (Result, error) {
 	d, err := cfg.Store.GetIssue(ctx, issueID)
 	if err != nil {
 		return Result{}, fmt.Errorf("读工单 %s 失败：%w", issueID, err)
@@ -204,7 +194,14 @@ func RunOne(ctx context.Context, cfg RunOneConfig) (Result, error) {
 }
 
 // syncFileTasks 把任务目录里的文件型票同步进库（source=file），落库用三向合并不覆盖本地改动。
+// 任务目录不存在视为「没有文件型票」，跳过而不是报错（手动派工可能不配 tasks/）。
 func syncFileTasks(ctx context.Context, st *store.Store, dir string) error {
+	if _, err := os.Stat(dir); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
 	tickets, err := filetask.LoadDir(dir)
 	if err != nil {
 		return err
