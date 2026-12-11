@@ -357,6 +357,12 @@ func (a *AppServer) ThreadResume(ctx context.Context, threadID string) (int, err
 	}
 	res, err := p.conn.Call(ctx, "thread/resume", map[string]any{"threadId": threadID})
 	if err != nil {
+		// 实测 0.177.0：线程无 rollout（不存在 / 空历史）时返回 -32600 "no rollout found"，
+		// 语义即上下文已丢。按 ADR 0004 只认这个前缀，其它 -32600 直接失败不降级。
+		var rpcErr *rpcError
+		if errors.As(err, &rpcErr) && rpcErr.Code == -32600 && strings.HasPrefix(rpcErr.Message, "no rollout found") {
+			return 0, fmt.Errorf("%w：%s", ErrContextLost, rpcErr.Message)
+		}
 		return 0, fmt.Errorf("thread/resume 失败：%w", err)
 	}
 	var out struct {

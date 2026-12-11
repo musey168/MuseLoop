@@ -2,6 +2,8 @@ package codex_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -15,6 +17,7 @@ type fakeClient struct {
 	threadWorkspace string
 	threadID        string
 	resumeTurns     int
+	resumeErr       error
 	lastPrompt      string
 	turnResult      harness.TurnResult
 }
@@ -32,9 +35,11 @@ func (c *fakeClient) TurnStart(_ context.Context, threadID, prompt string, onEve
 	c.turnResult.ThreadID = threadID
 	return c.turnResult, nil
 }
-func (c *fakeClient) ThreadResume(context.Context, string) (int, error) { return c.resumeTurns, nil }
-func (c *fakeClient) Close(context.Context) error                       { return nil }
-func (c *fakeClient) Health(context.Context) error                      { return nil }
+func (c *fakeClient) ThreadResume(context.Context, string) (int, error) {
+	return c.resumeTurns, c.resumeErr
+}
+func (c *fakeClient) Close(context.Context) error  { return nil }
+func (c *fakeClient) Health(context.Context) error { return nil }
 
 func TestOpenThreadDelegatesWorkspace(t *testing.T) {
 	c := &fakeClient{threadID: "th-1"}
@@ -66,12 +71,40 @@ func TestRunTurnForwardsPromptAndEvents(t *testing.T) {
 
 func TestResumeRejectsLostContext(t *testing.T) {
 	lost := codex.NewWithClient(codex.Options{}, &fakeClient{resumeTurns: 0})
-	if _, err := lost.Resume(context.Background(), "th-3"); err == nil || !strings.Contains(err.Error(), "上下文丢失") {
+	if _, err := lost.Resume(context.Background(), "th-3"); err == nil || !errors.Is(err, codex.ErrContextLost) || !strings.Contains(err.Error(), "上下文丢失") {
 		t.Fatalf("历史回合为 0 应报上下文丢失，得到：%v", err)
 	}
 	ok := codex.NewWithClient(codex.Options{}, &fakeClient{resumeTurns: 2})
 	if _, err := ok.Resume(context.Background(), "th-3"); err != nil {
 		t.Fatalf("有历史回合应续跑成功，得到：%v", err)
+	}
+}
+
+// 真实 app-server 对「无 rollout」的线程返回 -32600，客户端包成 ErrContextLost；
+// driver 必须把它当上下文丢失处理：标 lost，返回可识别为丢失的错误（不静默开新线程）。
+func TestResumeMarksLostOnNoRollout(t *testing.T) {
+	store := &fakeSessionStore{}
+	c := &fakeClient{resumeErr: fmt.Errorf("%w：no rollout found for thread id th-norollout", codex.ErrContextLost)}
+	drv := codex.NewWithClient(codex.Options{Sessions: store}, c)
+	if _, err := drv.Resume(context.Background(), "th-norollout"); !errors.Is(err, codex.ErrContextLost) {
+		t.Fatalf("无 rollout 应判上下文丢失，得到：%v", err)
+	}
+	if len(store.lost) != 1 || store.lost[0] != "th-norollout" {
+		t.Fatalf("应把无 rollout 线程标 lost：%v", store.lost)
+	}
+}
+
+// 非上下文丢失的续跑错误（如磁盘/协议故障）直接失败，不得误判为 lost，也不标库。
+func TestResumeOtherErrorDoesNotMarkLost(t *testing.T) {
+	store := &fakeSessionStore{}
+	c := &fakeClient{resumeErr: errors.New("读取 rollout 磁盘失败")}
+	drv := codex.NewWithClient(codex.Options{Sessions: store}, c)
+	_, err := drv.Resume(context.Background(), "th-io")
+	if err == nil || errors.Is(err, codex.ErrContextLost) {
+		t.Fatalf("其它错误不应判为上下文丢失：%v", err)
+	}
+	if len(store.lost) != 0 {
+		t.Fatalf("其它错误不应标 lost：%v", store.lost)
 	}
 }
 
