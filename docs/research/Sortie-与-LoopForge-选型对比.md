@@ -224,7 +224,7 @@ Sortie 的 README 自己写了：「Sortie's architecture is informed by OpenAI 
 3. **常驻 app-server + 线程即会话身份**：不要每轮 fork 一个 Codex 进程，否则上下文和 token 都浪费。
 4. **凭据只走变量名**：不进命令行、不进配置明文。
 
-**三、还有个更省事的做法**：直接用 Sortie，把它的 `after_create` / `before_remove` 钩子改成调用你的 herdr 来开和收 worktree。这样「隔离」由 herdr 提供、「调度与反馈」由 Sortie 提供，两边都不重复造。
+**三、还有个更省事的做法**：直接用 Sortie，把它的 `after_create` / `before_remove` 钩子改成跑 `git worktree add` / `git worktree remove`（herdr 的 worktree 功能是 UI-only，引擎调不到，详见 ADR 0003）。这样「隔离」由 git 提供、「调度与反馈」由 Sortie 提供，两边都不重复造。
 
 ---
 
@@ -242,7 +242,7 @@ Sortie 的 README 自己写了：「Sortie's architecture is informed by OpenAI 
 
 1. `brew install --cask sortie-ai/tap/sortie`
 2. 仓库放 `WORKFLOW.md`：`tracker.kind: github`、`query_filter: "label:agent-ready"`、`agent.max_concurrent_agents: 2`、`max_cost_usd` 与 `max_daily_cost_usd` 写死上限（**别留 0，0 等于不限**）
-3. `after_create` 钩子改成调 herdr 开 worktree，`before_remove` 改成调 herdr 收 worktree
+3. `after_create` 钩子改成跑 `git worktree add`，`before_remove` 改成跑 `git worktree remove`（herdr 只负责把 checkout 显示成 space）
 4. `reactions` 先只开 `ci_failure` 和 `review_comments`（`max_continuation_turns` 默认 3），跑一周再加 `auto_merge`
 5. 要求 agent 每次开完 PR 写 `.sortie/scm.json`，否则反馈接不上
 6. 定期清 Codex 用户级配置里的可信项目残留（app-server 的已知副作用）
