@@ -19,6 +19,8 @@ import (
 	"github.com/musey168/museloop/internal/client"
 	"github.com/musey168/museloop/internal/config"
 	"github.com/musey168/museloop/internal/doctor"
+	"github.com/musey168/museloop/internal/harness"
+	"github.com/musey168/museloop/internal/harness/codex"
 	"github.com/musey168/museloop/internal/server"
 	"github.com/musey168/museloop/internal/store"
 )
@@ -102,11 +104,20 @@ func runDoctor() {
 
 func runServe() {
 	cwd, _ := os.Getwd()
-	if _, err := config.Load(config.UserConfigPath(), config.RepoConfigPath(cwd)); err != nil {
+	cfg, err := config.Load(config.UserConfigPath(), config.RepoConfigPath(cwd))
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "启动失败："+err.Error())
 		fmt.Fprintln(os.Stderr, "下一步：运行 musey doctor 查看配置问题，或按对应配置文件注释修正该键。")
 		os.Exit(1)
 	}
+	// 组合根：按配置 harness 选实现。P0 只有 codex；未知名字拒绝启动并列出可用值。
+	drv, err := selectHarness(cfg)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "启动失败："+err.Error())
+		os.Exit(1)
+	}
+	// 调度器（#23）尚未接入：接口接缝先就位，接入后由它 Start 并驱动。
+	defer func() { _ = drv.Close(context.Background()) }()
 
 	// 首次启动即建表并迁移；数据库路径默认在用户配置目录，可用 MUSELOOP_DB 覆盖。
 	dbPath := os.Getenv("MUSELOOP_DB")
@@ -140,6 +151,19 @@ func runServe() {
 	if err := http.Serve(ln, engine.Handler()); err != nil {
 		fmt.Fprintln(os.Stderr, "服务异常退出："+err.Error())
 		os.Exit(1)
+	}
+}
+
+// availableHarnesses 是组合根当前注册的 harness 实现；P0 只有 codex（ADR 0021）。
+var availableHarnesses = []string{"codex"}
+
+// selectHarness 按配置选择 harness 实现。未知名字拒绝启动，并列出可用值。
+func selectHarness(cfg *config.Config) (harness.Driver, error) {
+	switch cfg.Harness {
+	case "codex":
+		return codex.New(codex.Options{Path: cfg.Codex.Path}), nil
+	default:
+		return nil, fmt.Errorf("未知 harness %q；可用：%s", cfg.Harness, strings.Join(availableHarnesses, "、"))
 	}
 }
 
