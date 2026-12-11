@@ -4,7 +4,7 @@
 
 选型时记录了 Sortie 的四个缺点。搬进自研版时必须逐条给出解法，
 否则等于把坑一起抄过来。本 ADR 只写解法，证据在
-`docs/research/选型答疑.md` 与 Sortie 参考仓库的代码行。
+Sortie 参考仓库（`~/Desktop/museloop-ref/sortie`）的代码行。
 
 核查环境：Codex CLI `codex-cli 0.177.0`，协议 schema 由该二进制
 `codex app-server generate-json-schema` 生成；实验在 `/tmp` 私有 `CODEX_HOME` 下做，未碰 `~/.codex`。
@@ -112,7 +112,6 @@ fsnotify 监听、原子替换检测、失败保留 last-known-good）。
 
 ## 参考
 
-- `docs/research/选型答疑.md`
 - Sortie 参考仓库（`~/Desktop/museloop-ref/`）的 `internal/orchestrator/orchestrator.go`、
   `internal/config/config.go`、`internal/workflow/manager.go`、`internal/agent/codex/`
 - LoopForge 参考仓库的 `internal/runtime/provider_codex.go`、`internal/runner/daemon.go`

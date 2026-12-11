@@ -23,4 +23,3 @@ LoopForge 的角色定义里有 Skills 与 MCP 字段，选型时按「逐项取
 ## 参考
 
 - `docs/功能选型.md` —— 多 agent 模型一条（备注见该行）
-- `docs/research/选型答疑.md` —— matt skills 两类分工的核对
