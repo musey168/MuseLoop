@@ -1,8 +1,9 @@
-# museloop Plugin Template
+# museloop 插件模板
 
-Copy-paste-ready skeleton for a new museloop plugin. Replace every `my_museloop_plugin` / `MyPlugin` / `MY_*` token with your plugin's names.
+新 museloop 插件可直接复制使用的骨架。把每一处 `my_museloop_plugin` / `MyPlugin` /
+`MY_*` 换成你自己的名字。
 
-## Directory layout
+## 目录结构
 
 ```
 my-museloop-plugin/
@@ -126,11 +127,11 @@ class MyPlugin(MuseloopPlugin):
         ...
 ```
 
-Delete any `@hook` methods you don't need — there are no "required" events.
+用不到的 `@hook` 方法直接删掉 —— 没有哪个事件是"必须"的。
 
-## `env.template` (optional)
+## `env.template`（可选）
 
-Only ship this if your plugin reads environment variables. Document each one:
+只有在插件会读环境变量时才附上。把每个变量都写清楚：
 
 ```dotenv
 # my-museloop-plugin configuration
@@ -191,19 +192,19 @@ async def test_teardown_safe_after_failed_setup(monkeypatch):
     await plugin.teardown()
 ```
 
-## Install
+## 安装
 
-From the museloop development environment:
+在 museloop 开发环境里：
 
 ```bash
 uv pip install -e ./my-museloop-plugin
 ```
 
-If museloop was installed as a tool:
+如果 museloop 是以工具方式装的：
 
 ```bash
 uv tool install --reinstall museloop \
     --with-editable ./my-museloop-plugin
 ```
 
-Restart `museloop-server` and confirm `Loaded museloop plugin: my_plugin` appears in the startup log.
+重启 `museloop-server`，确认启动日志里出现 `Loaded museloop plugin: my_plugin`。

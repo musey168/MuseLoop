@@ -1,10 +1,9 @@
-# AG-UI L2 Construct Library Reference
+# AG-UI L2 构造库参考
 
-L2 constructs are higher-level projections that fold the raw AG-UI event stream
-into structured, queryable views. They live in `services/agui/` and all subclass
-`AguiConstruct`.
+L2 构造是把原始 AG-UI 事件流折叠成结构化、可查询视图的高层投影。它们位于
+`services/agui/`，都继承自 `AguiConstruct`。
 
-## Architecture
+## 架构
 
 ```
 Raw events (L1 stream) → L2 constructs (fold/project) → Dashboard views
@@ -12,81 +11,78 @@ Raw events (L1 stream) → L2 constructs (fold/project) → Dashboard views
                                                        → Interrupt lifecycle
 ```
 
-All constructs:
-- Use a single read/write seam (no direct I/O)
-- Follow apply-else-drop error isolation (a bad event never crashes the fold)
-- Dedup via `BoundedSeen` (cap 10k, oldest-half eviction)
-- Are privacy-preserving: metadata only, never message bodies
+所有构造都有这些性质：
+- 只用一条读/写接缝（不做直接 I/O）
+- 采用 apply-else-drop 的错误隔离（坏事件不会让折叠崩溃）
+- 通过 `BoundedSeen` 去重（上限 1 万，超出时淘汰最旧的一半）
+- 保护隐私：只带元数据，绝不带消息正文
 
 ## SupervisorDashboardStream
 
-**Purpose:** Folds `STATE_SNAPSHOT` and `STATE_DELTA` events into a live fleet
-hierarchy view with supervisor/worker relationships and rolling status.
+**用途：** 把 `STATE_SNAPSHOT` 和 `STATE_DELTA` 事件折叠成实时集群层级视图，
+包含监督者与 worker 的关系和滚动状态。
 
-**Events consumed:**
-- `STATE_SNAPSHOT` — full fleet state at a point in time
-- `STATE_DELTA` — incremental updates (terminal status changes, new terminals)
+**消费的事件：**
+- `STATE_SNAPSHOT`——某个时间点的完整集群状态
+- `STATE_DELTA`——增量更新（终态变更、新终端）
 
-**Agent interaction:** Your `agent_card` emits feed this construct. Emitting an
-`agent_card` with your name, provider, and status makes you visible in the
-dashboard hierarchy.
+**与 agent 的交互：** 你发出的 `agent_card` 会喂给这个构造。发出带自己 name、provider、
+status 的 `agent_card`，你就会出现在仪表盘的层级视图里。
 
-**Example:** `examples/ag-ui/ag-ui-supervisor-dashboard/`
+**示例：** `examples/ag-ui/ag-ui-supervisor-dashboard/`
 
 ## MultiAgentSessionTimeline
 
-**Purpose:** Reconstructs the delegation + message timeline from the complete
-`TOOL_CALL_START` → `TOOL_CALL_END` lifecycle.
+**用途：** 从完整的 `TOOL_CALL_START` → `TOOL_CALL_END` 生命周期重建委派与消息时间线。
 
-**Events consumed:**
-- `TOOL_CALL_START` — an orchestration tool was invoked (handoff, assign, send_message)
-- `TOOL_CALL_END` / `TOOL_CALL_RESULT` — the tool completed
+**消费的事件：**
+- `TOOL_CALL_START`——某个编排工具被调用（handoff、assign、send_message）
+- `TOOL_CALL_END` / `TOOL_CALL_RESULT`——该工具执行完毕
 
-**Agent interaction:** Every `handoff` or `assign` you perform generates timeline
-entries. The timeline shows delegation chains, parallel work, and message flow.
+**与 agent 的交互：** 你每次执行 `handoff` 或 `assign` 都会生成时间线条目。时间线展示
+委派链、并行工作和消息流向。
 
-**Example:** `examples/ag-ui/ag-ui-session-timeline/`
+**示例：** `examples/ag-ui/ag-ui-session-timeline/`
 
 ## AgentHandoffWithApproval
 
-**Purpose:** The full human-in-the-loop interrupt lifecycle for approval prompts.
+**用途：** 审批提示的完整人在环打断生命周期。
 
-**Flow:**
-1. Provider enters `WAITING_USER_ANSWER` state (trust prompt, permission dialog)
-2. `ApprovalBridge` detects the state and creates an interrupt
-3. Reason is classified (`claude-code:permission_request`, `kiro:trust_prompt`, etc.)
-4. An `approval_card` is emitted to the AG-UI stream
-5. Operator approves/denies/edits via REST or run-plane resume
-6. Decision is delivered to the terminal (keystroke via tmux)
+**流程：**
+1. Provider 进入 `WAITING_USER_ANSWER` 状态（信任提示、权限对话框）
+2. `ApprovalBridge` 检测到该状态并创建打断
+3. 原因被归类（`claude-code:permission_request`、`kiro:trust_prompt` 等）
+4. 一张 `approval_card` 被发到 AG-UI 流上
+5. 操作者通过 REST 或运行面恢复来批准/驳回/编辑
+6. 决定被投递到终端（通过 tmux 发送按键）
 
-**Resume surfaces:**
-- REST: `POST /agui/v1/interrupts/{id}/resume` with `{"decision": "approve"|"deny"|"edit", "edited_text": "..."}`
-- Run plane: `resume[]` mapping in the `POST /agui/v1/run` SSE stream
-- `claude-code:permission_request` offers only approve and deny; an `edit` decision on it is refused (422 on REST, `RUN_ERROR` on the run plane) before anything is typed, and the interrupt stays pending. If an approve or deny delivery for the same interrupt is already in flight, a later `edit` joins it instead and returns that decision's outcome, which names the delivered decision; nothing is typed for the edit.
+**恢复入口：**
+- REST：`POST /agui/v1/interrupts/{id}/resume`，请求体为 `{"decision": "approve"|"deny"|"edit", "edited_text": "..."}`
+- 运行面：`POST /agui/v1/run` 的 SSE 流里的 `resume[]` 映射
+- `claude-code:permission_request` 只提供批准和驳回；对它做 `edit` 决定会被拒绝（REST 上 422，运行面上 `RUN_ERROR`），而且发生在任何输入之前，打断仍保持待处理状态。如果同一个打断的批准或驳回投递已经在路上，后来的 `edit` 会并入那次投递并返回该决定的结果，其中会写明实际投递的决定；`edit` 本身不会被输入。
 
-**Concurrency model (PR #485 hardening):**
-- Per-interrupt delivery task (`_deliver_and_commit`), shielded from cancellation
-- Per-terminal lock prevents keystroke interleaving across interrupts
-- Delivery failure → `DeliveryError` → REST 502 `{retryable: true}` / run-plane `RUN_ERROR`
-- Idempotent re-resume joins the existing delivery task
+**并发模型（PR #485 加固）：**
+- 每个打断一个投递任务（`_deliver_and_commit`），屏蔽取消
+- 每终端一把锁，防止多个打断之间按键交错
+- 投递失败 → `DeliveryError` → REST 502 `{retryable: true}` / 运行面 `RUN_ERROR`
+- 幂等的重复恢复会并入已有的投递任务
 
-**Example:** `examples/ag-ui/ag-ui-handoff-approval/`
+**示例：** `examples/ag-ui/ag-ui-handoff-approval/`
 
 ## CrossProviderStateSync
 
-**Purpose:** Convergence proof: folding the snapshot+delta stream across multiple
-providers yields a state deep-equal to `build_dashboard_snapshot`.
+**用途：** 一致性证明：把跨多个 provider 的快照与增量流折叠起来，得到的状态与
+`build_dashboard_snapshot` 深度相等。
 
-**Validated across:** `kiro_cli`, `claude_code`, `codex`
+**已验证的 provider：** `kiro_cli`、`claude_code`、`codex`
 
-**Agent interaction:** Transparent — ensures your `emit_ui` intents render
-identically regardless of which provider you run on.
+**与 agent 的交互：** 透明——保证你的 `emit_ui` 意图无论跑在哪个 provider 上都渲染一致。
 
-**Example:** `examples/ag-ui/ag-ui-cross-provider-sync/`
+**示例：** `examples/ag-ui/ag-ui-cross-provider-sync/`
 
-## Common Patterns for Agents
+## agent 常用模式
 
-### Feeding the dashboard
+### 向仪表盘投送数据
 ```python
 # Make yourself visible in the fleet view
 emit_ui("agent_card", {"name": "reviewer", "provider": "kiro_cli", "status": "reviewing"})
@@ -95,13 +91,12 @@ emit_ui("agent_card", {"name": "reviewer", "provider": "kiro_cli", "status": "re
 emit_ui("agent_card", {"name": "reviewer", "provider": "kiro_cli", "status": "complete"})
 ```
 
-### Feeding the timeline
-Orchestration tool calls (`handoff`, `assign`, `send_message`) automatically
-generate timeline entries. No explicit `emit_ui` needed.
+### 向时间线投送数据
+编排工具调用（`handoff`、`assign`、`send_message`）会自动生成时间线条目，不需要显式调用
+`emit_ui`。
 
-### Working with approvals
-If your action triggers an approval prompt (e.g. a destructive operation), emit
-an `approval_card` to give the operator context:
+### 处理审批
+如果你的动作触发了审批提示（例如破坏性操作），发一张 `approval_card` 给操作者补充上下文：
 ```python
 emit_ui("approval_card", {
     "title": "Delete production table?",
@@ -109,5 +104,4 @@ emit_ui("approval_card", {
     "risk": "high"
 })
 ```
-The approval lifecycle is handled by `AgentHandoffWithApproval` — you just emit
-the card to provide context.
+审批生命周期由 `AgentHandoffWithApproval` 处理——你只管发卡片补充上下文。

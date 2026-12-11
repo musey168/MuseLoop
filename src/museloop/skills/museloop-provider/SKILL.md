@@ -1,40 +1,43 @@
 ---
 name: museloop-provider
-description: Create a new CLI agent provider for museloop. Use this skill whenever the user wants to add support for a new CLI-based AI agent (e.g., a new coding assistant CLI), integrate a new provider, or scaffold a provider implementation. Also use when the user asks about the provider architecture, what files to modify, or how providers work in museloop.
+description: 为 museloop 新建一个 CLI agent provider。用户想接入一个新的 CLI 类 AI agent
+  （例如某个新的编码助手 CLI）、集成新 provider，或者搭一个 provider 实现的骨架时使用。用户
+  询问 provider 架构、该改哪些文件、provider 在 museloop 里怎么工作的时候也用本技能。
 ---
 
-# museloop Provider Creator
+# museloop provider 编写指南
 
-Guide for creating a new CLI agent provider for museloop. A "provider" is an adapter that lets museloop interact with a specific CLI-based AI agent through tmux.
+这份指南说明怎样为 museloop 新建一个 CLI agent provider。"provider"是一个适配器，让 museloop
+能通过 tmux 与某个具体的 CLI 类 AI agent 交互。
 
-## What You're Building
+## 你要做的东西
 
-A provider translates between museloop's unified interface and a specific CLI tool's terminal output. It needs to:
+provider 在 museloop 的统一接口和某个具体 CLI 工具的终端输出之间做翻译。它需要：
 
-1. **Launch** the CLI tool in a tmux window with the right flags
-2. **Detect status** by parsing terminal output (IDLE, PROCESSING, COMPLETED, ERROR, WAITING_USER_ANSWER)
-3. **Extract responses** from the terminal buffer after the agent finishes
-4. **Clean up** when the terminal is deleted
+1. **启动**该 CLI 工具，用正确的参数放进 tmux 窗口
+2. **识别状态**，方式是解析终端输出（IDLE、PROCESSING、COMPLETED、ERROR、WAITING_USER_ANSWER）
+3. **提取回复**，从 agent 结束后终端缓冲区里取出内容
+4. **清理**，在终端被删除时收尾
 
-## Before You Start
+## 开始之前
 
-Gather this information about the target CLI:
+收集目标 CLI 的这些信息：
 
-- What command launches it? (e.g., `claude`, `kiro-cli chat`, `codex`)
-- What does the idle prompt look like? (e.g., `> `, `❯ `, `ask a question`)
-- What does the processing state look like? (e.g., spinner characters, "Thinking...")
-- How are responses formatted? (e.g., preceded by `⏺`, inside a box, plain text)
-- Does it support `--dangerously-skip-permissions` or similar flags?
-- Does it have a REPL mode or is it single-shot?
-- How does it handle MCP servers? (CLI flags, config file, agent JSON)
-- Does it use alt-screen (full-screen TUI) or scrollback (inline output)? This fundamentally changes status detection logic — see lesson #16
-- What's the exit command? (`/exit`, `/quit`, Ctrl+C)
+- 用什么命令启动它？（例如 `claude`、`kiro-cli chat`、`codex`）
+- 空闲提示长什么样？（例如 `> `、`❯ `、`ask a question`）
+- 处理中的状态长什么样？（例如转圈字符、"Thinking..."）
+- 回复怎么排版？（例如前面带 `⏺`、装在方框里、纯文本）
+- 它支持 `--dangerously-skip-permissions` 之类的参数吗？
+- 它有 REPL 模式，还是单次执行？
+- 它怎么接 MCP server？（CLI 参数、配置文件、agent JSON）
+- 它用 alt-screen（全屏 TUI）还是 scrollback（行内输出）？这会从根本上改变状态识别逻辑——见第 16 条经验
+- 退出命令是什么？（`/exit`、`/quit`、Ctrl+C）
 
-## Step-by-Step Implementation
+## 分步实现
 
-### Step 1: Add to ProviderType enum
+### 第 1 步：加入 ProviderType 枚举
 
-File: `src/museloop/models/provider.py`
+文件：`src/museloop/models/provider.py`
 
 ```python
 class ProviderType(str, Enum):
@@ -42,22 +45,23 @@ class ProviderType(str, Enum):
     NEW_CLI = "new_cli"
 ```
 
-The value string is used everywhere — in API requests, database, config. Use snake_case.
+这个值字符串到处都在用——API 请求、数据库、配置。都用 snake_case。
 
-### Step 2: Create the provider class
+### 第 2 步：写 provider 类
 
-File: `src/museloop/providers/new_cli.py`
+文件：`src/museloop/providers/new_cli.py`
 
-Read `references/provider-template.md` for the full annotated template. The key sections:
+完整带注释的模板见 `references/provider-template.md`。关键部分：
 
-**Regex patterns** — Define at module level, not inside methods. You need patterns for:
-- ANSI code stripping (reuse `r"\x1b\[[0-9;]*m"`)
-- Idle prompt detection (what the prompt looks like when waiting for input)
-- Processing detection (spinners, "Thinking...", progress indicators)
-- Response markers (how agent responses start — e.g., `⏺` for Claude Code)
-- Permission/confirmation prompts (if the CLI asks Y/n questions)
+**正则模式**——定义在模块层级，不要放在方法里。你需要这些模式：
+- 剥离 ANSI 码（复用 `r"\x1b\[[0-9;]*m"`）
+- 空闲提示识别（等待输入时的提示长什么样）
+- 处理中识别（转圈、"Thinking..."、进度指示）
+- 回复标记（agent 回复怎么开头——例如 Claude Code 的 `⏺`）
+- 权限/确认提示（如果 CLI 会问 Y/n）
 
-**Status detection priority** — The order in `get_status()` matters. Read `references/lessons-learnt.md` for the critical "stale buffer" lesson. The recommended pattern:
+**状态识别优先级**——`get_status()` 里的顺序很关键。重要的"缓冲区陈旧"经验见
+`references/lessons-learnt.md`。推荐写法：
 
 ```
 1. Strip ANSI codes from terminal output
@@ -68,13 +72,14 @@ Read `references/provider-template.md` for the full annotated template. The key 
 6. Default to ERROR
 ```
 
-**Message extraction** — Find the last response boundary in the terminal output and extract everything between it and the next prompt. Always strip ANSI codes from the final extracted text.
+**消息提取**——在终端输出里找到最后一个回复边界，提取它和下一个提示之间的全部内容。最终提取出的
+文本一定要剥掉 ANSI 码。
 
-### Step 3: Register in ProviderManager
+### 第 3 步：在 ProviderManager 里注册
 
-File: `src/museloop/providers/manager.py`
+文件：`src/museloop/providers/manager.py`
 
-Add the import and elif branch:
+加上 import 和 elif 分支：
 
 ```python
 from museloop.providers.new_cli import NewCliProvider
@@ -86,11 +91,11 @@ elif provider_type == ProviderType.NEW_CLI.value:
     )
 ```
 
-### Step 4: Add to PROVIDERS_REQUIRING_WORKSPACE_ACCESS
+### 第 4 步：加入 PROVIDERS_REQUIRING_WORKSPACE_ACCESS
 
-File: `src/museloop/cli/commands/launch.py`
+文件：`src/museloop/cli/commands/launch.py`
 
-If the provider executes code or accesses the filesystem, add it:
+如果该 provider 会执行代码或访问文件系统，把它加进去：
 
 ```python
 PROVIDERS_REQUIRING_WORKSPACE_ACCESS = {
@@ -99,45 +104,59 @@ PROVIDERS_REQUIRING_WORKSPACE_ACCESS = {
 }
 ```
 
-### Step 5: Tool restriction enforcement
+### 第 5 步：工具限制的落地
 
-Two separate questions, answered in two places. Read `docs/tool-restrictions.md` for full context.
+这是两个独立的问题，答案分两处记录。完整背景见 `docs/tool-restrictions.md`。
 
-**How museloop delivers the policy** (one of three mechanisms):
+**museloop 怎么下发策略**（三种机制之一）：
 
-- **CLI flags** (e.g., Claude Code `--disallowedTools`, Copilot CLI `--deny-tool`, Grok `--allow`/`--deny`): add the provider to `TOOL_MAPPING` in `src/museloop/utils/tool_mapping.py` to translate museloop vocabulary to native tool names.
-- **Agent file** (e.g., Kiro CLI, OpenCode CLI): museloop writes `allowedTools` into the agent file at install time in its own vocabulary or the CLI's permission schema. No `TOOL_MAPPING` entry needed.
-- **System prompt** (e.g., Kimi CLI, Codex): museloop prepends restriction instructions to the system prompt. No `TOOL_MAPPING` entry needed.
+- **CLI 参数**（例如 Claude Code 的 `--disallowedTools`、Copilot CLI 的 `--deny-tool`、Grok 的
+  `--allow`/`--deny`）：把 provider 加到 `src/museloop/utils/tool_mapping.py` 的
+  `TOOL_MAPPING` 里，把 museloop 的说法翻译成该 CLI 原生的工具名。
+- **agent 文件**（例如 Kiro CLI、OpenCode CLI）：museloop 在安装时把 `allowedTools` 按自己的说法
+  或该 CLI 的权限 schema 写进 agent 文件。不需要 `TOOL_MAPPING` 条目。
+- **系统提示**（例如 Kimi CLI、Codex）：museloop 把限制说明前置到系统提示里。不需要
+  `TOOL_MAPPING` 条目。
 
-**Whether the CLI then enforces it** is a separate fact, recorded per provider in `src/museloop/utils/enforcement.py` (`native`, `prompt`, `none`) and shown to the operator on the launch gate. The mechanism does not decide it: OpenCode enforces its agent-file permission block (`native`, at install time), while Kiro is launched `--trust-all-tools` with `tools: ["*"]` and its `allowedTools` only suppresses approval prompts (`none`). Adding a provider means adding BOTH its delivery code and its `PROVIDER_ENFORCEMENT` row; `test/test_enforcement_tables.py` fails until the docs tables agree.
+**CLI 之后是否真的执行**是另一回事，按 provider 记录在 `src/museloop/utils/enforcement.py`
+（`native`、`prompt`、`none`），并在启动闸门上展示给操作者。机制本身不决定结果：OpenCode 会
+执行 agent 文件里的权限块（`native`，在安装时生效）；而 Kiro 是以 `--trust-all-tools` 启动并配
+`tools: ["*"]`，它的 `allowedTools` 只是压掉审批提示（`none`）。新增一个 provider，意味着既要
+加它的下发代码，也要加它的 `PROVIDER_ENFORCEMENT` 行；在 `test/test_enforcement_tables.py`
+恢复绿之前，文档表格和代码对不上。
 
-Only add a `TOOL_MAPPING` entry if the CLI has its own native tool names that differ from museloop's vocabulary.
+只有当该 CLI 有自己的、且与 museloop 说法不同的原生工具名时，才需要加 `TOOL_MAPPING` 条目。
 
-### Step 6: Handle startup prompts
+### 第 6 步：处理启动提示
 
-Many CLIs show cascading prompts on first launch (workspace trust, permission bypass, terms acceptance). Handle these in `initialize()` or a dedicated `_handle_startup_prompts()` method using a polling loop — not a single check. See `references/lessons-learnt.md` #17 for the stabilization loop pattern. Also consider shell warm-up (#14) and TERM variable compatibility (#15).
+很多 CLI 首次启动时会连着弹几个提示（工作区信任、权限绕过、接受条款）。用轮询循环在
+`initialize()` 或专门的 `_handle_startup_prompts()` 方法里处理这些提示——不要只检查一次。
+稳定化循环的写法见 `references/lessons-learnt.md` #17。另外也要考虑 shell 预热（#14）和
+TERM 变量兼容性（#15）。
 
-### Step 7: Write unit tests
+### 第 7 步：写单元测试
 
-File: `test/providers/test_new_cli_unit.py`
+文件：`test/providers/test_new_cli_unit.py`
 
-Read `references/test-guide.md` for the full test structure. Minimum coverage:
+完整的测试结构见 `references/test-guide.md`。最低覆盖要求：
 
-1. **Initialization** — successful start, shell timeout, CLI timeout, agent profiles
-2. **Status detection** — IDLE, PROCESSING, COMPLETED, WAITING_USER_ANSWER, ERROR, empty output
-3. **Message extraction** — successful extraction, edge cases, error handling
-4. **Regex patterns** — verify each pattern matches expected terminal output
-5. **Edge cases** — ANSI codes, Unicode, long outputs, multiple responses
+1. **初始化**——成功启动、shell 超时、CLI 超时、agent profile
+2. **状态识别**——IDLE、PROCESSING、COMPLETED、WAITING_USER_ANSWER、ERROR、空输出
+3. **消息提取**——正常提取、边界情况、错误处理
+4. **正则模式**——验证每个模式都能匹配预期的终端输出
+5. **边界情况**——ANSI 码、Unicode、超长输出、多条回复
 
-Use `unittest.mock.patch` to mock `tmux_client`. Create fixture files in `test/providers/fixtures/`.
+用 `unittest.mock.patch` 把 `tmux_client` 打桩。夹具文件放在 `test/providers/fixtures/`。
 
-### Step 8: Write e2e tests
+### 第 8 步：写 e2e 测试
 
-Add test classes to existing e2e test files and a fixture in `test/e2e/conftest.py`. Read `references/test-guide.md` for the full list of e2e test classes to add.
+在已有的 e2e 测试文件里加测试类，并在 `test/e2e/conftest.py` 里加一个夹具。要加的 e2e 测试类
+完整清单见 `references/test-guide.md`。
 
-### Step 9: Validate with assign + handoff orchestration
+### 第 9 步：用 assign + handoff 编排做验证
 
-This is the canonical multi-agent e2e test. It exercises assign (non-blocking), handoff (blocking), send_message (async inbox), and status detection under concurrent load. Use the `examples/assign/` profiles:
+这是多 agent e2e 测试的标准做法。它同时覆盖 assign（非阻塞）、handoff（阻塞）、send_message
+（异步收件箱），以及并发负载下的状态识别。用 `examples/assign/` 下的 profile：
 
 ```bash
 museloop install examples/assign/data_analyst.md
@@ -146,33 +165,35 @@ museloop install examples/assign/analysis_supervisor.md
 museloop launch --agents analysis_supervisor --provider new_cli --auto-approve
 ```
 
-**Test flow:** Supervisor assigns 3x data_analyst workers in parallel + handoff 1x report_generator (blocking) → analysts send_message results back to supervisor → supervisor combines template + results into final report.
+**测试流程：** 监督者并行 assign 3 个 data_analyst worker，再 handoff 1 个 report_generator
+（阻塞）→ analyst 用 send_message 把结果发回监督者 → 监督者把模板和结果合成最终报告。
 
-If any step fails, investigate:
-- **Assign fails:** Status detection not recognizing IDLE after analyst finishes, or per-directory lock conflict (see lesson #19)
-- **Handoff times out:** COMPLETED not detected — check stale buffer (lesson #1) or alt-screen detection (lesson #16)
-- **send_message not delivered:** Supervisor not reaching IDLE state, blocking message delivery — check startup prompt loop (lesson #17)
-- **Concurrent failures:** Race conditions in shared config files (lesson #19) or TERM env issues (lesson #15)
+任何一步失败都这样排查：
+- **assign 失败：** 状态识别没在 analyst 结束后认出 IDLE，或者按目录的锁冲突（见第 19 条经验）
+- **handoff 超时：** 没认出 COMPLETED——查陈旧缓冲区（第 1 条）或 alt-screen 识别（第 16 条）
+- **send_message 没投递：** 监督者没进入 IDLE 状态，消息投递被阻塞——查启动提示循环（第 17 条）
+- **并发失败：** 共享配置文件里的竞态（第 19 条）或 TERM 环境变量问题（第 15 条）
 
-See `test/e2e/test_assign.py` for the automated version. Reference: https://github.com/musey168/museloop/tree/feature/kimi-cli/examples/assign
+自动化版本见 `test/e2e/test_assign.py`。参考：https://github.com/musey168/museloop/tree/feature/kimi-cli/examples/assign
 
-### Step 10: Documentation
+### 第 10 步：写文档
 
-Create `docs/new-cli.md` with prerequisites, launch examples, agent profile format, known limitations, and troubleshooting. Update `README.md` provider table and add a one-line `changelog.d/<PR>.Added.md` fragment.
+建 `docs/new-cli.md`，写清前置条件、启动示例、agent profile 格式、已知限制和排障方法。更新
+`README.md` 的 provider 表格，并加一条 `changelog.d/<PR>.Added.md` 记录。
 
-## File Checklist
+## 文件清单
 
-When your provider is complete, verify you've touched all these files:
+provider 完成后，确认下面这些文件都动过：
 
-- [ ] `src/museloop/models/provider.py` — ProviderType enum
-- [ ] `src/museloop/providers/new_cli.py` — Provider class
-- [ ] `src/museloop/providers/manager.py` — Import + elif branch
-- [ ] `src/museloop/cli/commands/launch.py` — PROVIDERS_REQUIRING_WORKSPACE_ACCESS
-- [ ] `src/museloop/utils/tool_mapping.py` — TOOL_MAPPING (only if CLI needs translation)
-- [ ] `test/providers/test_new_cli_unit.py` — Unit tests
-- [ ] `test/providers/fixtures/new_cli_*.txt` — Test fixtures
-- [ ] `test/e2e/conftest.py` — require_new_cli fixture
-- [ ] `test/e2e/test_*.py` — E2E test classes
-- [ ] `docs/new-cli.md` — Provider documentation
-- [ ] `README.md` — Provider table
-- [ ] `changelog.d/<PR>.Added.md` — One-line new provider entry
+- [ ] `src/museloop/models/provider.py`——ProviderType 枚举
+- [ ] `src/museloop/providers/new_cli.py`——provider 类
+- [ ] `src/museloop/providers/manager.py`——import 加 elif 分支
+- [ ] `src/museloop/cli/commands/launch.py`——PROVIDERS_REQUIRING_WORKSPACE_ACCESS
+- [ ] `src/museloop/utils/tool_mapping.py`——TOOL_MAPPING（只有 CLI 需要翻译时才加）
+- [ ] `test/providers/test_new_cli_unit.py`——单元测试
+- [ ] `test/providers/fixtures/new_cli_*.txt`——测试夹具
+- [ ] `test/e2e/conftest.py`——require_new_cli 夹具
+- [ ] `test/e2e/test_*.py`——E2E 测试类
+- [ ] `docs/new-cli.md`——provider 文档
+- [ ] `README.md`——provider 表格
+- [ ] `changelog.d/<PR>.Added.md`——一行的新 provider 条目

@@ -1,36 +1,38 @@
-# submit_command Kind Catalog
+# submit_command kind 目录
 
-Every state-changing UI gesture flows through the single `submit_command(kind, payload)` choke point. This reference documents each kind, its required/optional payload fields, scope requirements, and the Backplane endpoint it routes to.
+所有会改状态的 UI 手势都走同一个 `submit_command(kind, payload)` 卡点。本参考文档说明
+每个 kind、它必填/选填的载荷字段、权限要求，以及它最终路由到的 Backplane 端点。
 
-## Scope Requirements
+## 权限要求
 
-| Tier | Required Scope | Kinds |
+| 级别 | 所需权限 | kind |
 |------|---------------|-------|
-| Standard | `museloop:write` | `send_message`, `assign`, `create_session` |
-| Lifecycle | `museloop:write` | `interrupt`, `pause`, `resume` |
-| Destructive | `museloop:admin` | `shutdown_session` |
+| 标准 | `museloop:write` | `send_message`、`assign`、`create_session` |
+| 生命周期 | `museloop:write` | `interrupt`、`pause`、`resume` |
+| 破坏性 | `museloop:admin` | `shutdown_session` |
 
-When auth is disabled (default), all scopes are granted implicitly — every kind passes the pre-check.
+鉴权关闭时（默认），所有权限都隐式授予 —— 每个 kind 都能通过预检查。
 
-## Size Guard
+## 体积上限
 
-All payloads are subject to a 16,000-character cap (measured on JSON-serialized payload). Oversized payloads are rejected before routing with a structured error.
+所有载荷都受 16,000 字符上限约束（按 JSON 序列化后的载荷计算）。超限的载荷在路由之前
+就被拒绝，并返回结构化错误。
 
-## Standard Kinds
+## 标准 kind
 
 ### `create_session`
 
-Creates a new museloop session with a supervisor terminal.
+新建一个 museloop 会话，并带上一个 supervisor 终端。
 
-| Field | Required | Type | Description |
+| 字段 | 必填 | 类型 | 说明 |
 |-------|----------|------|-------------|
-| `agent_profile` | **yes** | string | Agent profile name (e.g. `"code_supervisor"`) |
-| `provider` | no | string | Provider override (e.g. `"claude_code"`) |
-| `session_name` | no | string | Custom session name |
-| `working_directory` | no | string | Working directory for the session |
-| `allowed_tools` | no | string | Tool restriction list |
+| `agent_profile` | **是** | string | agent profile 名（例如 `"code_supervisor"`） |
+| `provider` | 否 | string | 指定 provider（例如 `"claude_code"`） |
+| `session_name` | 否 | string | 自定义会话名 |
+| `working_directory` | 否 | string | 会话的工作目录 |
+| `allowed_tools` | 否 | string | 工具限制清单 |
 
-**Routes to:** `POST /sessions`
+**路由到：** `POST /sessions`
 
 ```json
 {
@@ -45,15 +47,15 @@ Creates a new museloop session with a supervisor terminal.
 
 ### `send_message`
 
-Delivers a message to an agent's inbox (queued; delivered when receiver is IDLE).
+把消息投递到某个 agent 的收件箱（排队，等接收方空闲时送达）。
 
-| Field | Required | Type | Description |
+| 字段 | 必填 | 类型 | 说明 |
 |-------|----------|------|-------------|
-| `terminal_id` or `receiver_id` | **yes** | string | Target terminal ID |
-| `message` | **yes** | string | Message content |
-| `sender_id` | no | string | Sender label (defaults to `"operator"`) |
+| `terminal_id` 或 `receiver_id` | **是** | string | 目标终端 ID |
+| `message` | **是** | string | 消息内容 |
+| `sender_id` | 否 | string | 发送方标签（默认 `"operator"`） |
 
-**Routes to:** `POST /terminals/{id}/inbox/messages`
+**路由到：** `POST /terminals/{id}/inbox/messages`
 
 ```json
 {
@@ -67,15 +69,15 @@ Delivers a message to an agent's inbox (queued; delivered when receiver is IDLE)
 
 ### `assign`
 
-Sends a direct input message to an existing terminal (assign semantics).
+给已有终端发一条直接输入消息（assign 语义）。
 
-| Field | Required | Type | Description |
+| 字段 | 必填 | 类型 | 说明 |
 |-------|----------|------|-------------|
-| `terminal_id` | **yes** | string | Target terminal ID |
-| `message` | **yes** | string | Task message |
-| `sender_id` | no | string | Sender label (defaults to `"operator"`) |
+| `terminal_id` | **是** | string | 目标终端 ID |
+| `message` | **是** | string | 任务消息 |
+| `sender_id` | 否 | string | 发送方标签（默认 `"operator"`） |
 
-**Routes to:** `POST /terminals/{id}/input` with `orchestration_type=assign`
+**路由到：** `POST /terminals/{id}/input`，带 `orchestration_type=assign`
 
 ```json
 {
@@ -87,17 +89,17 @@ Sends a direct input message to an existing terminal (assign semantics).
 }
 ```
 
-## Lifecycle Kinds
+## 生命周期 kind
 
 ### `interrupt`
 
-Sends SIGINT (Ctrl-C) to the terminal's foreground process.
+向前台进程发 SIGINT（Ctrl-C）。
 
-| Field | Required | Type | Description |
+| 字段 | 必填 | 类型 | 说明 |
 |-------|----------|------|-------------|
-| `terminal_id` | **yes** | string | Target terminal ID |
+| `terminal_id` | **是** | string | 目标终端 ID |
 
-**Routes to:** `POST /terminals/{id}/key` with `key="C-c"`
+**路由到：** `POST /terminals/{id}/key`，带 `key="C-c"`
 
 ```json
 {
@@ -108,19 +110,20 @@ Sends SIGINT (Ctrl-C) to the terminal's foreground process.
 
 ### `pause` / `resume`
 
-**Not yet supported.** These kinds are classified and scope-checked but have no corresponding Backplane routes. They return a structured `{"success": false, "error": "unsupported"}` response.
+**尚未支持。** 这两个 kind 会被分类、也会做权限检查，但还没有对应的 Backplane 路由。
+它们返回结构化的 `{"success": false, "error": "unsupported"}` 响应。
 
-## Destructive Kinds
+## 破坏性 kind
 
 ### `shutdown_session`
 
-Kills an entire museloop session and all its terminals.
+干掉整个 museloop 会话及其所有终端。
 
-| Field | Required | Type | Description |
+| 字段 | 必填 | 类型 | 说明 |
 |-------|----------|------|-------------|
-| `session_name` | **yes** | string | Session name to shut down |
+| `session_name` | **是** | string | 要关掉的会话名 |
 
-**Routes to:** `DELETE /sessions/{name}`
+**路由到：** `DELETE /sessions/{name}`
 
 ```json
 {
@@ -129,9 +132,9 @@ Kills an entire museloop session and all its terminals.
 }
 ```
 
-## Error Responses
+## 错误响应
 
-All kinds return a structured result. On failure:
+所有 kind 都返回结构化结果。失败时：
 
 ```json
 {
@@ -141,10 +144,10 @@ All kinds return a structured result. On failure:
 }
 ```
 
-Common error conditions:
-- Unknown kind → `"unknown command kind: X"`
-- Missing scope → `"scope museloop:admin required"`
-- Missing field → `"missing required field: X"`
-- Payload too large → `"payload too large: N characters exceeds the 16000 limit"`
-- Auth misconfiguration → actionable message about `MUSELOOP_AUTH_LOCAL_TOKEN`
-- HTTP error from Backplane → forwarded detail string
+常见的错误情形：
+- 未知 kind → `"unknown command kind: X"`
+- 缺权限 → `"scope museloop:admin required"`
+- 缺字段 → `"missing required field: X"`
+- 载荷过大 → `"payload too large: N characters exceeds the 16000 limit"`
+- 鉴权配置错误 → 关于 `MUSELOOP_AUTH_LOCAL_TOKEN` 的可执行提示
+- Backplane 返回 HTTP 错误 → 原文透传的详情字符串

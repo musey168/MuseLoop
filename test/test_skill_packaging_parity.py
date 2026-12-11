@@ -170,8 +170,8 @@ class TestMuseloopMcpAppsCrossReference:
 
     def test_extending_section_mentions_mcp_apps_builder(self):
         text = (PACKAGE_SKILLS_DIR / "museloop-mcp-apps" / "SKILL.md").read_text()
-        assert "## Extending the surface" in text
-        extending = text.split("## Extending the surface", 1)[1]
+        assert "## 扩展界面" in text
+        extending = text.split("## 扩展界面", 1)[1]
         assert (
             "mcp-apps-builder" in extending
-        ), "museloop-mcp-apps 'Extending the surface' section must mention mcp-apps-builder."
+        ), "museloop-mcp-apps '扩展界面' section must mention mcp-apps-builder."

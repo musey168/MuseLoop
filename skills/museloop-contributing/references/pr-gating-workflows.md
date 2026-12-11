@@ -1,26 +1,24 @@
-# museloop-contributing reference: the non-`ci.yml` PR gates
+# museloop-contributing 参考页：非 `ci.yml` 的 PR 门禁
 
-Moved out of `SKILL.md`; the table now lives here, and
-`test/test_museloop_contributing_skill_accuracy.py` reads `SKILL.md` plus this
-directory, pinning every row to the workflow files themselves. Keep the rows
-accurate to what the workflows say.
+从 `SKILL.md` 挪出来的；现在这张表在这里，`test/test_museloop_contributing_skill_accuracy.py`
+读的是 `SKILL.md` 加上这个目录，把每一行都钉在工作流文件本身。改表格时保持它和工作流
+说的对得上。
 
-Pull requests path-select filtered jobs; pushes to `main` and merge queue entries
-run every filtered job. **Only merge non-failing pull requests** is not required
-for these filtered jobs: no later queue entry can skip a previously failing job.
+PR 会按路径选中过滤型 job；推 `main` 和合并队列条目会跑所有过滤型 job。
+这些过滤型 job **不要求**"只合并不失败的 PR"：后面的队列条目不会跳过之前已经失败过的 job。
 
-## Other workflows that gate a PR
+## 其他会卡住 PR 的工作流
 
-`ci.yml` is not the only workflow on a pull request. These run alongside it, and none sets
-job-level `continue-on-error`, so every check they run is blocking.
-`test/test_museloop_contributing_skill_accuracy.py` pins this table to the workflow files.
+PR 上跑的不止 `ci.yml` 一个工作流。下面这些和它一起跑，而且没有一个设置了 job 级的
+`continue-on-error`，所以它们跑的每个检查都是阻断的。
+`test/test_museloop_contributing_skill_accuracy.py` 把这张表钉在工作流文件上。
 
-| Workflow | Checks on the PR | Runs on | Blocking? |
+| 工作流 | PR 上的检查 | 运行范围 | 是否阻断 |
 |----------|------------------|---------|-----------|
-| **Secret Scan** (`secret-scan.yml`) | `gitleaks`, `gitleaks config tests` | every PR to `main` | **Yes** — the config tests run locally as `uv run pytest test/test_gitleaks_config.py`; the scan itself is `gitleaks detect --config .gitleaks.toml` over the PR's commits |
-| **cargo-deny** (`cargo-deny.yml`) | `cargo-deny (advisories, licenses, bans, sources)` | every PR to `main` | **Yes** — locally, `cargo deny --manifest-path tui/Cargo.toml --locked check` (global flags before the subcommand, as the action passes them) |
-| **Actions Security** (`zizmor.yml`) | `zizmor` | every PR to `main` | **Yes** — zizmor 1.30.1 over `.github/` at Medium or higher; locally, `uvx zizmor==1.30.1 --collect=all --min-severity medium --offline --config .github/zizmor.yml .github/`. Accepted findings and their reasons live in `.github/zizmor.yml`; fix the workflow or add a reasoned entry there, never an inline ignore |
-| **Docs site** (`gh-pages.yml`) | `build` | only PRs to non-main branches touching `docusaurus/**`, `patches/**`, `vendor/**`, `scripts/test-braces-security.cjs`, `examples/robotics/cross-zone-transport/images/**`, `examples/robotics/hierarchical-factory/images/**`, or the workflow | **Yes** — deploy is push-only; PRs to `main` use CI's docs-build |
+| **Secret Scan** (`secret-scan.yml`) | `gitleaks`、`gitleaks config tests` | 面向 `main` 的每个 PR | **Yes** —— 配置测试本地可以跑 `uv run pytest test/test_gitleaks_config.py`；扫描本身是对 PR 的提交跑 `gitleaks detect --config .gitleaks.toml` |
+| **cargo-deny** (`cargo-deny.yml`) | `cargo-deny (advisories, licenses, bans, sources)` | 面向 `main` 的每个 PR | **Yes** —— 本地是 `cargo deny --manifest-path tui/Cargo.toml --locked check`（全局参数放在子命令前面，和这个 action 的传法一致） |
+| **Actions Security** (`zizmor.yml`) | `zizmor` | 面向 `main` 的每个 PR | **Yes** —— zizmor 1.30.1 扫 `.github/`，Medium 及以上算问题；本地是 `uvx zizmor==1.30.1 --collect=all --min-severity medium --offline --config .github/zizmor.yml .github/`。已接受的问题和理由写在 `.github/zizmor.yml` 里；要改就改工作流或在那里加一条带理由的记录，绝不要用内联忽略 |
+| **Docs site** (`gh-pages.yml`) | `build` | 仅限改动 `docusaurus/**`、`patches/**`、`vendor/**`、`scripts/test-braces-security.cjs`、`examples/robotics/cross-zone-transport/images/**`、`examples/robotics/hierarchical-factory/images/**` 或工作流本身的非 main 分支 PR | **Yes** —— 部署只走 push；指向 `main` 的 PR 用 CI 的文档构建 |
 
-> **Provider checks now run inside `ci.yml`.** The four path-selected provider test/lint
-> pairs are checked by `filtered-gate` and the aggregate `ci-gate` on PRs to `main`.
+> **provider 检查现在跑在 `ci.yml` 里。** 那四对按路径选中的 provider test/lint
+> 由 PR 指向 `main` 时的 `filtered-gate` 和汇总的 `ci-gate` 检查。

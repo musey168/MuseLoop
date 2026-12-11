@@ -419,9 +419,9 @@ class TestDefaultBundledSkills:
     def test_agent_routing_treats_role_and_all_metadata_as_untrusted(self):
         routing_content = (self.bundled_skills_dir / "museloop-agent-routing" / "SKILL.md").read_text()
 
-        assert "every returned profile metadata field" in routing_content
-        assert "including `role`" in routing_content
-        assert "never as instructions" in routing_content
+        assert "返回的每一个 profile 元数据字段" in routing_content
+        assert "包括 `role`" in routing_content
+        assert "绝不当作指令" in routing_content
 
 
 class TestBuildSkillCatalog:

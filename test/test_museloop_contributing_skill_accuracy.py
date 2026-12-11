@@ -591,7 +591,7 @@ class TestQuotedCommandsAreReal:
         steps = _ci_spec()["jobs"]["test"]["steps"]
         installs = [str(s["run"]).strip() for s in steps if "uv sync" in str(s.get("run", ""))]
         assert installs, "the Unit Tests job no longer runs uv sync; update this test"
-        dev_loop = re.search(r"## Local dev loop\s+```bash\n(.*?)```", _skill_text(), re.S)
+        dev_loop = re.search(r"## 本地开发流程\s+```bash\n(.*?)```", _skill_text(), re.S)
         assert dev_loop, "the skill has no Local dev loop code block"
         message = f"CI installs with `{installs[0]}`; the skill's dev loop must quote it verbatim."
         assert installs[0] in dev_loop.group(1), message
@@ -1034,10 +1034,10 @@ class TestOtherPrGatingWorkflowsAreDocumented:
 
     def test_merge_queue_runs_all_filtered_jobs(self):
         reference = (SKILL.parent / "references" / "pr-gating-workflows.md").read_text()
-        assert "pushes to `main` and merge queue entries run every filtered job" in " ".join(
+        assert "推 `main` 和合并队列条目会跑所有过滤型 job。" in " ".join(
             reference.split()
         )
-        assert "no later queue entry can skip a previously failing job" in " ".join(
+        assert "后面的队列条目不会跳过之前已经失败过的 job。" in " ".join(
             reference.split()
         )
 
@@ -1076,7 +1076,7 @@ class TestOtherPrGatingWorkflowsAreDocumented:
         trigger = _pr_gating_workflows()[workflow]["trigger"]
         filtered = isinstance(trigger, dict) and bool(trigger.get("paths"))
         runs_on = _other_workflow_rows()[workflow][2].lower()
-        claims_filtered = runs_on.startswith("only")
+        claims_filtered = runs_on.startswith("仅限")
         assert claims_filtered == filtered, (
             f"{workflow!r} is {'path-filtered' if filtered else 'run on every PR'}, "
             f"but the skill says it runs on: {runs_on!r}."
@@ -1152,7 +1152,7 @@ class TestReferencePagesAreReachable:
         )
 
 
-DEPENDENCY_SECTION_HEADING = "## Dependency and lockfile changes"
+DEPENDENCY_SECTION_HEADING = "## 依赖与锁文件的改动"
 
 # Every path this section names sits inside a backtick span, so the spans are
 # what gets scanned -- but a span is not necessarily a path, which is why there
@@ -1246,7 +1246,7 @@ class TestDependencySectionMatchesTheRepo:
         )
 
     def test_the_pre_pr_checklist_links_to_it(self):
-        assert "(#dependency-and-lockfile-changes)" in _skill_text()
+        assert "(#依赖与锁文件的改动)" in _skill_text()
 
     def test_the_named_path_guard_collects_the_script_the_section_runs(self):
         """Non-vacuity floor for the parametrize below, and the P3-4 regression.

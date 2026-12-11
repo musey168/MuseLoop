@@ -1,71 +1,65 @@
 ---
 name: museloop-memory
-description: Store, recall, and forget durable facts with museloop memory — user preferences,
-  project conventions, decisions, and corrections that should persist across sessions and
-  agents. Use proactively to check memory before asking the user, and to save anything
-  worth remembering. Distinct from any provider-native memory.
+description: 用 museloop 记忆存储、召回和遗忘需要长期保留的事实——用户偏好、项目约定、
+  已经定下的决定和纠正，它们应当跨会话、跨助手保留。主动使用：提问之前先查记忆，
+  并把任何值得记住的内容存下来。与 CLI 工具自带的原生记忆不是一回事。
 ---
 
-# museloop Memory
+# museloop 记忆
 
-museloop gives every agent a shared, persistent memory. A fact you store in one session is
-available to a brand-new agent in a later session — even on a different provider. Use it so
-the user never has to repeat themselves.
+museloop 给每个助手一份共享的持久记忆。你在一个会话里存下的事实，之后一个新助手在另一个
+会话里也能拿到——哪怕换了个 provider。用它，用户就不必重复交代。
 
-These are museloop's cross-provider memory tools (`memory_store`, `memory_recall`,
-`memory_related`, `memory_forget`), exposed by the museloop MCP server.
-`memory_restore` is exposed only when `memory.supersede.auto` is on at server startup.
-They are **distinct from any provider-native memory** the CLI tool may have.
+下面是 museloop 的跨 provider 记忆工具（`memory_store`、`memory_recall`、
+`memory_related`、`memory_forget`），由 museloop MCP server 提供。
+只有服务端启动时 `memory.supersede.auto` 打开，`memory_restore` 才会暴露。
+它们与 CLI 工具**自带的任何原生记忆**不是一回事。
 
-## Scopes and types
+## 作用域与类型
 
-Every memory has a **scope** (where it applies) and a **type** (what kind of fact it is).
+每条记忆都有一个**作用域**（在哪里生效）和一个**类型**（是什么性质的事实）。
 
-| Scope | Applies to | Use for |
-|-------|-----------|---------|
-| `project` (default) | This repo / working directory | Conventions, architecture, build rules |
-| `global` | Every project | User identity, durable cross-project preferences |
-| `federated` | Every project on this machine | Reusable, repo-independent lessons worth sharing across all your work (rejects credentials) |
-| `session` | This run only | Short-lived task context |
-| `agent` | This agent role | Role-specific working notes |
+| 作用域 | 生效范围 | 用来放 |
+|-------|---------|---------|
+| `project`（默认） | 本仓库 / 当前工作目录 | 约定、架构、构建规则 |
+| `global` | 所有项目 | 用户身份、跨项目的长期偏好 |
+| `federated` | 本机所有项目 | 与仓库无关、值得在所有工作里复用的经验（会拒绝凭据） |
+| `session` | 仅本次运行 | 短命的任务上下文 |
+| `agent` | 当前助手角色 | 角色相关的工作笔记 |
 
-**Types:** `project` (default), `user` (who the user is / preferences), `feedback`
-(corrections and how-to-work guidance), `reference` (pointers to docs, tickets, URLs).
+**类型：** `project`（默认）、`user`（用户是谁 / 偏好）、`feedback`
+（纠正和工作方式指引）、`reference`（文档、工单、URL 的指向）。
 
-## Recall — check memory BEFORE asking the user
+## 召回——问用户之前先查记忆
 
-At the start of a task, and whenever you're about to ask the user something they may have
-already told you, search memory first.
+任务开始时，以及每次你正要问用户一件他可能已经说过的事之前，先查记忆。
 
 ```
 memory_recall(query="database widgets endpoint testing")
 ```
 
-Omit `scope` to search all scopes (results follow precedence session → project → global → agent → federated).
-Filter with `scope=` or `memory_type=` when you know where to look. Recall is for searching
-*beyond* what was auto-injected (see below) — don't re-recall what's already in front of you.
+省略 `scope` 就是搜索全部作用域（结果按 session → project → global → agent → federated
+的优先级排序）。知道去哪儿找的时候，用 `scope=` 或 `memory_type=` 过滤。召回是用来搜索
+*自动注入内容之外*的信息（见下文）——已经摆在面前的内容不要重复召回。
 
-Use `memory_related(key=..., scope=...)` to follow a stored memory's active
-relationships without loading full memory bodies. It returns short hooks and edge
-metadata, follows at most two hops, and does not surface proposed relationships.
-It shows existing human, compiler, and authored content-link edges; the
-opt-in `memory.relationships.content_links` setting only controls future
-authored-link edge production.
+用 `memory_related(key=..., scope=...)` 顺着一条已存记忆的活跃关系走一遍，不必载入完整记忆正文。
+它返回简短的钩子和边缘元数据，最多跟两跳，也不会带出候选关系。
+它显示的是已有的 human、compiler 和 authored content-link 边；
+可选的 `memory.relationships.content_links` 设置只影响今后 authored-link 边的生成。
 
-A `memory_store` result may report same-key replacement in append mode when enabled.
-Use its version-pinned `memory_restore(key=..., scope=..., version=...)` hint.
+追加模式下，`memory_store` 的结果可能报告同 key 替换。用它给的那个带版本号的
+`memory_restore(key=..., scope=..., version=...)` 提示。
 
-## Store — save anything worth remembering, immediately
+## 存储——任何值得记住的东西，立刻存
 
-Store the moment you learn something durable. Don't wait until the end of the session.
-**Store conclusions, not transcript.** Keep each memory to 1–2 sentences.
+学到耐用的东西就马上存，不要等到会话结束。**存结论，不存对话记录。**
+每条记忆控制在 1–2 句。
 
-Store when you hit any of these:
-- **A correction** — "No, we use DynamoDB here, not SQL." → store it so no agent makes that
-  mistake again.
-- **A decided convention** — "Every endpoint must have a pytest test before merge."
-- **A user preference** — how they like work done, tools they prefer.
-- **A non-obvious project constraint** — something you couldn't infer from the code.
+碰到下面这些情况就存：
+- **纠正** ——「不对，我们这里用 DynamoDB，不用 SQL。」→ 存下来，免得别的助手再犯同样的错。
+- **定下的约定** ——「每个接口合并前必须有一个 pytest 测试。」
+- **用户偏好** ——喜欢怎么做事、偏好哪些工具。
+- **看不出来的项目约束** —— 从代码里推不出来的限制。
 
 ```
 memory_store(
@@ -76,13 +70,12 @@ memory_store(
 )
 ```
 
-Same `key` + `scope` upserts (updates in place) rather than duplicating.
+相同的 `key` + `scope` 是更新（就地覆盖），不是新增重复。
 
-### Share across all your projects — `scope="federated"`
+### 在所有项目间共享 —— `scope="federated"`
 
-When a lesson is durable **and not specific to this repo** — a reusable library gotcha, a
-debugging trick, a tooling preference that holds everywhere — store it with
-`scope="federated"` so it follows you into every project on this machine, not just this one.
+当一条经验既耐用**又不属于某个仓库**——某个库的坑、调试技巧、到处都成立的工具偏好——
+就用 `scope="federated"` 存，让它跟着你进本机的每一个项目，而不只是这一个。
 
 ```
 memory_store(
@@ -92,41 +85,37 @@ memory_store(
 )
 ```
 
-Federated memories sit at the **lowest recall precedence** — a project-local fact with the
-same key always wins — so federating is safe: it only adds a fallback, never overrides what's
-true here. To un-share, `memory_forget(key=..., scope="federated")`.
+federated 记忆的**召回优先级最低**——同 key 的项目级事实永远优先——所以联邦化是安全的：
+它只是加了一个兜底，不会覆盖这里的事实。要取消共享，用
+`memory_forget(key=..., scope="federated")`。
 
-- **Never federate secrets.** Tokens, keys, and passwords are **rejected automatically** on a
-  federated write — and they'd be exposed to every project anyway. Keep credentials out of
-  memory entirely.
-- **When in doubt, use `project`.** Federate only what you're confident is reusable everywhere.
+- **绝不要联邦化密钥。** token、key 和口令在 federated 写入时会被**自动拒绝**——
+  而且它们本来就会暴露给每个项目。凭据根本不该进记忆。
+- **拿不准就用 `project`。** 只有你确信到处都能复用的内容才联邦化。
 
-## Forget — remove what's wrong or superseded
+## 遗忘——删掉过时或被推翻的内容
 
 ```
 memory_forget(key="widgets-database", scope="project")
 ```
 
-Use this when a stored fact becomes outdated or was wrong. Prefer correcting (re-store with
-the same key) over leaving stale facts in memory.
+当一条存下的事实过时了或本来就是错的，就用它。优先纠正（用同一个 key 重新存），
+而不是把陈旧内容留在记忆里。
 
-For native memory, forgetting removes the museloop-managed topic file. For vault-backed memory,
-it removes museloop's derived index entry and leaves the vault note in place for the operator to
-edit or delete in Obsidian. The `memory_forget` result's `action` is authoritative; its
-legacy `deleted` boolean means museloop completed the forget operation, not that the vault file
-was removed. Inspect `path` when the action reports vault deindexing.
+对于原生记忆，遗忘会删掉 museloop 托管的 topic 文件。对于 vault 支撑的记忆，
+它删掉 museloop 生成的索引条目，vault 笔记本身留给操作者去 Obsidian 里改或删。
+`memory_forget` 结果里的 `action` 是准的；它那个旧版的 `deleted` 布尔值表示
+museloop 完成了遗忘操作，不代表 vault 文件被删除。`action` 报告 vault 取消索引时，看 `path`。
 
-## Auto-injection (already happening)
+## 自动注入（本来就在发生）
 
-On launch, museloop prepends a `<museloop-memory>` block to this terminal's first message. The
-deterministic injection path selects memories in scope precedence order (`session`, then
-`project`, then `global`), with per-scope entry and character caps; it is not a relevance
-search. Use `memory_recall` for anything else you need to find.
+启动时，museloop 会在本终端的第一条消息前面加一段 `<museloop-memory>`。
+这条确定性注入路径按作用域优先级挑选记忆（先 `session`，再 `project`，再 `global`），
+每个作用域有条数和字符数上限；它不是相关性搜索。别的需要用 `memory_recall`。
 
-## Habits
+## 习惯
 
-1. **Recall before asking.** The answer may already be stored.
-2. **Store the instant you learn something durable** — corrections, conventions,
-   preferences, constraints.
-3. **One fact per memory, 1–2 sentences.** Conclusions, not conversation.
-4. **Pick the right scope:** user-wide → `global`; this repo → `project`.
+1. **先召回再提问。** 答案可能已经存着了。
+2. **学到耐用的东西立刻存**——纠正、约定、偏好、约束。
+3. **一条记忆一件事，1–2 句。** 是结论，不是聊天记录。
+4. **选对作用域：** 全局通用 → `global`；本仓库 → `project`。

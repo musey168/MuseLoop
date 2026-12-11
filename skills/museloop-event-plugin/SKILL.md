@@ -1,39 +1,45 @@
 ---
 name: museloop-event-plugin
-description: Create a new museloop plugin. Use this skill whenever the user wants to add a plugin that reacts to museloop lifecycle or messaging events, scaffold a plugin package, understand plugin requirements, or integrate an external system (Discord, Slack, dashboards, logging, metrics) with museloop. Also use when the user asks what plugin events are available, how plugin discovery works, or how to install a plugin into a museloop environment.
+description: 新建一个 museloop 插件。当用户想加一个能响应 museloop 生命周期或消息事件的插件、想搭一个插件包结构、想了解插件有哪些要求、或者想把外部系统（Discord、Slack、仪表盘、日志、指标）接进 museloop 时，用这个技能。用户问有哪些插件事件可用、插件发现机制怎么工作、或者怎么把插件装进 museloop 环境时，也用这个技能。
 ---
 
-# museloop Plugin Creator
+# museloop 插件创建器
 
-Guide for creating a new museloop plugin. A "plugin" is a Python package installed alongside museloop that subscribes to museloop lifecycle and messaging events via typed async hooks.
+新建一个 museloop 插件的指南。"插件"指一个跟 museloop 一起安装的 Python 包，
+通过带类型的异步钩子订阅 museloop 的生命周期和消息事件。
 
-## What You're Building
+## 你要构建什么
 
-A museloop plugin is a standalone Python package that:
+一个 museloop 插件是一个独立的 Python 包，它要满足：
 
-1. **Subclasses `MuseloopPlugin`** from `museloop.plugins`
-2. **Registers async hook methods** with `@hook("<event_type>")` decorators
-3. **Is discovered via the `museloop.plugins` Python entry-point group** at `museloop-server` startup
-4. **Runs fire-and-forget** — plugin exceptions are caught and logged as warnings, never propagated back into museloop
+1. **继承 `museloop.plugins` 里的 `MuseloopPlugin`**
+2. **用 `@hook("<event_type>")` 装饰器注册异步钩子方法**
+3. **通过 `museloop.plugins` 这个 Python entry-point 组被发现**，在 `museloop-server`
+   启动时加载
+4. **以即发即忘的方式运行** —— 插件抛出的异常会被捕获并记成警告，绝不会回传给 museloop
 
-Typical uses: forwarding inter-agent messages to chat apps, logging/observability, external dashboards, metrics export, alerting on session or terminal lifecycle.
+常见用途：把 agent 之间的消息转发到聊天应用、日志/可观测性、外部仪表盘、指标导出、
+会话或终端生命周期告警。
 
-## Before You Start
+## 开始之前
 
-Gather this information:
+先把这些信息收集齐：
 
-- Which events do you need? See `references/hook-events.md` for the full catalog.
-- Does the plugin need persistent state across events? (HTTP client, DB connection, buffer) — if so, use `setup()` / `teardown()`.
-- How is it configured? v1 has no injected config API — read env vars in `setup()`, optionally via `python-dotenv`.
-- What are the failure semantics of your integration? Remember museloop swallows hook exceptions — you must decide whether to log, retry, or drop on your own.
+- 你需要哪些事件？完整目录见 `references/hook-events.md`。
+- 插件需要在事件之间保留状态吗？（HTTP 客户端、数据库连接、缓冲区）—— 需要的话用
+  `setup()` / `teardown()`。
+- 它怎么配置？v1 没有注入式配置 API —— 在 `setup()` 里读环境变量，也可以用
+  `python-dotenv`。
+- 你的集成失败语义是什么？记住 museloop 会吞掉钩子异常 —— 记日志、重试还是丢弃，
+  得你自己决定。
 
-## Hard Requirements
+## 硬性要求
 
-These are the non-negotiable contracts a plugin must satisfy to be loaded and dispatched to. Verify each one before calling your plugin complete.
+下面是插件要被加载和派发必须满足的约定，每一条都不能少。宣布插件完成之前逐条核对。
 
-### 1. Package layout
+### 1. 包结构
 
-Minimum viable layout:
+最小可用结构：
 
 ```
 my-museloop-plugin/
@@ -47,55 +53,61 @@ my-museloop-plugin/
 └── README.md               # Optional; install + config instructions for users
 ```
 
-See `examples/plugins/museloop-discord/` in this repo for a complete reference implementation.
+本仓库里的 `examples/plugins/museloop-discord/` 是一份完整的参考实现。
 
-### 2. Plugin class contract
+### 2. 插件类约定
 
-- Must subclass `MuseloopPlugin` from `museloop.plugins`.
-- Must be zero-arg constructible — the registry instantiates plugins with `cls()`. Do NOT define `__init__` with required parameters.
-- May override `async def setup(self) -> None` — called once at `museloop-server` startup after instantiation.
-- May override `async def teardown(self) -> None` — called once at `museloop-server` shutdown.
-- No other methods are required. Hooks are opt-in via the `@hook` decorator.
+- 必须继承 `museloop.plugins` 的 `MuseloopPlugin`。
+- 必须能无参构造 —— 注册表用 `cls()` 实例化插件。不要定义带必填参数的 `__init__`。
+- 可以覆盖 `async def setup(self) -> None` —— 在 `museloop-server` 启动后、实例化完成后
+  调用一次。
+- 可以覆盖 `async def teardown(self) -> None` —— 在 `museloop-server` 关闭时调用一次。
+- 其他方法都不是必需的。钩子通过 `@hook` 装饰器按需开启。
 
-A raising `setup()` disables that plugin for the lifetime of the server process (warning logged, other plugins continue to load). A raising `teardown()` is logged and does not stop other plugins from tearing down.
+`setup()` 抛异常会让该插件在服务端进程生命周期内被禁用（记一条警告，其他插件照常加载）。
+`teardown()` 抛异常会被记下来，但不会阻止其他插件拆卸。
 
-### 3. Hook method contract
+### 3. 钩子方法约定
 
-A hook method must:
+一个钩子方法必须：
 
-- Be `async def` — sync hooks are not supported in v1.
-- Be decorated with `@hook("<event_type>")` using the exact event-type string from `references/hook-events.md`.
-- Accept exactly one positional argument: the typed event dataclass matching that event type.
-- Return `None`.
-- Be a regular method on the plugin class (the registry discovers hooks via `inspect.getmembers` on the instance).
+- 是 `async def` —— v1 不支持同步钩子。
+- 用 `@hook("<event_type>")` 装饰，`event_type` 用 `references/hook-events.md` 里的准确字符串。
+- 只接受一个位置参数：与该事件类型匹配的类型化事件 dataclass。
+- 返回 `None`。
+- 是插件类上的普通方法（注册表通过在实例上调用 `inspect.getmembers` 来发现钩子）。
 
-Multiple hook methods on the same plugin may subscribe to the same event type — each is dispatched independently. Execution order across hooks is not guaranteed.
+同一个插件上的多个钩子方法可以订阅同一个事件类型 —— 每个都会被独立派发。钩子之间的
+执行顺序没有保证。
 
-Exceptions raised inside a hook are caught by the registry and logged as warnings. They do not affect museloop's primary operation and they do not stop other hooks for the same event from running.
+钩子里抛出的异常会被注册表捕获并记成警告。它们不影响 museloop 的主流程，也不会阻止同一
+事件的其他钩子继续执行。
 
-### 4. Entry-point registration
+### 4. Entry-point 注册
 
-Declare the plugin class under the `museloop.plugins` entry-point group in `pyproject.toml`:
+在 `pyproject.toml` 的 `museloop.plugins` entry-point 组下声明插件类：
 
 ```toml
 [project.entry-points."museloop.plugins"]
 my_plugin = "my_museloop_plugin.plugin:MyPlugin"
 ```
 
-- The key (`my_plugin`) is the plugin name used in museloop's startup log (`Loaded museloop plugin: my_plugin`). It has no other runtime effect.
-- The value must resolve to a class that is a subclass of `MuseloopPlugin`. Entry points whose target is not a `MuseloopPlugin` subclass are skipped with a warning.
-- A single package may declare multiple entry points under `museloop.plugins` if it ships multiple plugin classes.
+- 键（`my_plugin`）是插件名，会出现在 museloop 的启动日志里
+  （`Loaded museloop plugin: my_plugin`）。它没有别的运行时作用。
+- 值必须解析到一个 `MuseloopPlugin` 的子类。目标不是 `MuseloopPlugin` 子类的 entry point
+  会被跳过并给出警告。
+- 一个包可以在 `museloop.plugins` 下声明多个 entry point，只要它带多个插件类。
 
-No museloop-side configuration is required to enable a plugin — installation plus entry-point declaration is sufficient.
+启用插件不需要 museloop 侧做任何配置 —— 装上并声明 entry point 就够了。
 
-### 5. Build system
+### 5. 构建系统
 
-- Use `hatchling` as the build backend to match museloop's toolchain.
-- Target Python `>=3.11`.
-- Declare `museloop` as a runtime dependency so `MuseloopPlugin`, `hook`, and the event dataclasses are importable.
-- Declare any external libraries (e.g. `httpx`, `aiohttp`, `python-dotenv`) your plugin uses.
+- 用 `hatchling` 作为构建后端，跟 museloop 的工具链保持一致。
+- 目标 Python `>=3.11`。
+- 把 `museloop` 声明为运行时依赖，这样 `MuseloopPlugin`、`hook` 和事件 dataclass 都能导入。
+- 声明插件用到的所有外部库（例如 `httpx`、`aiohttp`、`python-dotenv`）。
 
-Minimal `pyproject.toml`:
+最小的 `pyproject.toml`：
 
 ```toml
 [build-system]
@@ -115,39 +127,45 @@ dependencies = [
 my_plugin = "my_museloop_plugin.plugin:MyPlugin"
 ```
 
-### 6. Configuration
+### 6. 配置
 
-museloop does not inject configuration into plugins in v1. Options:
+v1 里 museloop 不往插件注入配置。可选做法：
 
-- **Environment variables** — read inside `setup()` with `os.environ.get(...)`. Raise `RuntimeError` with a clear message if a required var is missing so the startup log points the user at the misconfiguration.
-- **`.env` files** — use `python-dotenv` (`load_dotenv(find_dotenv(usecwd=True))`) inside `setup()`. Process-level env vars override `.env` values, which is the expected precedence.
-- **Config files** — load any path you like inside `setup()`; you own the format.
+- **环境变量** —— 在 `setup()` 里用 `os.environ.get(...)` 读。必填变量缺失时抛
+  `RuntimeError` 并带上清楚的信息，这样启动日志能直接指向配置错误。
+- **`.env` 文件** —— 在 `setup()` 里用 `python-dotenv`
+  （`load_dotenv(find_dotenv(usecwd=True))`）。进程级环境变量会覆盖 `.env` 里的值，
+  这就是预期的优先级。
+- **配置文件** —— 在 `setup()` 里加载任意路径；格式由你自己定。
 
-Ship an `env.template` alongside the plugin if it reads env vars, documenting every variable, whether it's required, and its default.
+如果插件会读环境变量，就随插件附一个 `env.template`，把每个变量、是否必填、默认值都写清楚。
 
-### 7. Lifecycle guarantees
+### 7. 生命周期保证
 
-- `setup()` is awaited exactly once, after the plugin class is instantiated at server startup.
-- `teardown()` is awaited exactly once at server shutdown, only for plugins whose `setup()` succeeded.
-- There is no hot reload — changes to an installed plugin require restarting `museloop-server`.
-- Event dispatch only happens *after* the underlying museloop operation succeeds (e.g. `post_create_terminal` fires after the terminal is persisted, not before).
-- There are no `pre_*` hooks today — you cannot veto or mutate an operation from a plugin.
+- `setup()` 在服务端启动、插件类实例化之后，被 await 且仅 await 一次。
+- `teardown()` 在服务端关闭时被 await 且仅 await 一次，只对 `setup()` 成功的插件执行。
+- 没有热重载 —— 改了已安装的插件必须重启 `museloop-server`。
+- 事件派发只发生在底层 museloop 操作**成功之后**（例如 `post_create_terminal` 在终端持久化
+  之后才触发，不是在之前）。
+- 目前没有 `pre_*` 钩子 —— 你没法从插件里否决或改写一个操作。
 
-### 8. Dispatch semantics
+### 8. 派发语义
 
-- All dispatch is async — hooks are awaited sequentially per event but no ordering is guaranteed across plugins or within a plugin.
-- No filtering API — every hook registered for an event type receives every event of that type; filter inside the handler if you need to.
-- No delivery guarantees beyond "invoked once per successful dispatch" — plugins are responsible for their own retries, buffering, and error handling.
+- 所有派发都是异步的 —— 钩子按事件顺序 await，但跨插件、插件内部都不保证顺序。
+- 没有过滤 API —— 订阅某事件类型的所有钩子都会收到该类型的每个事件；需要过滤就在处理
+  函数里做。
+- 除了"每次成功派发调用一次"之外没有别的投递保证 —— 重试、缓冲和错误处理由插件自己负责。
 
-## Step-by-Step Implementation
+## 分步实现
 
-### Step 1: Scaffold the package
+### 第 1 步：搭出包结构
 
-Create the layout from §1. Populate `pyproject.toml` per §5. `references/plugin-template.md` has a copy-paste skeleton.
+按 §1 建目录。按 §5 填 `pyproject.toml`。`references/plugin-template.md` 里有可直接复制的
+骨架。
 
-### Step 2: Implement the plugin class
+### 第 2 步：实现插件类
 
-In `my_museloop_plugin/plugin.py`:
+在 `my_museloop_plugin/plugin.py` 里：
 
 ```python
 from museloop.plugins import MuseloopPlugin, PostSendMessageEvent, hook
@@ -167,19 +185,21 @@ class MyPlugin(MuseloopPlugin):
         ...
 ```
 
-Keep `teardown()` robust to partial `setup()` failures — guard any resource access with `hasattr` or an initialized flag. See `examples/plugins/museloop-discord/museloop_discord/plugin.py` for the pattern.
+`teardown()` 要能扛住 `setup()` 部分失败 —— 访问资源前用 `hasattr` 或一个初始化标记挡一下。
+参考 `examples/plugins/museloop-discord/museloop_discord/plugin.py` 里的写法。
 
-### Step 3: Pick events and write handlers
+### 第 3 步：挑事件、写处理函数
 
-Consult `references/hook-events.md` for the current event catalog, each event type's string, the matching dataclass, and available fields. Import event dataclasses from `museloop.plugins`.
+查 `references/hook-events.md` 拿到当前的事件目录、每个事件类型的字符串、对应的 dataclass
+和可用字段。事件 dataclass 从 `museloop.plugins` 导入。
 
-### Step 4: Register the entry point
+### 第 4 步：注册 entry point
 
-Add the `[project.entry-points."museloop.plugins"]` section to `pyproject.toml` per §4.
+按 §4 在 `pyproject.toml` 里加上 `[project.entry-points."museloop.plugins"]` 段。
 
-### Step 5: Install into the museloop environment
+### 第 5 步：装进 museloop 环境
 
-The plugin must be importable by the same Python environment that runs `museloop-server`.
+插件必须能被运行 `museloop-server` 的同一个 Python 环境导入。
 
 ```bash
 # Editable install into the museloop dev virtual environment
@@ -190,18 +210,20 @@ uv tool install --reinstall museloop \
     --with-editable ./my-museloop-plugin
 ```
 
-### Step 6: Verify the plugin loads
+### 第 6 步：验证插件能加载
 
-Restart `museloop-server` and check the startup log for one of:
+重启 `museloop-server`，在启动日志里找下面任意一条：
 
-- `Loaded museloop plugin: my_plugin` — success.
-- `Failed to load plugin 'my_plugin'` — `setup()` raised; check the traceback logged alongside.
-- `Plugin entry point 'my_plugin' is not a MuseloopPlugin subclass, skipping` — the entry-point target is wrong.
-- `No museloop plugins registered (museloop.plugins entry point group is empty)` — the entry point is not declared, or the package was not installed into the same environment as museloop.
+- `Loaded museloop plugin: my_plugin` —— 成功。
+- `Failed to load plugin 'my_plugin'` —— `setup()` 抛异常了；看同一条日志里的 traceback。
+- `Plugin entry point 'my_plugin' is not a MuseloopPlugin subclass, skipping` —— entry point
+  指错了。
+- `No museloop plugins registered (museloop.plugins entry point group is empty)` —— entry point
+  没声明，或者包没装进 museloop 所在的那个环境。
 
-### Step 7: Write unit tests
+### 第 7 步：写单元测试
 
-Unit tests for a plugin are straightforward because event dataclasses are zero-arg constructible:
+插件的单元测试很好写，因为事件 dataclass 都是零参可构造的：
 
 ```python
 import pytest
@@ -224,11 +246,14 @@ async def test_on_message_dispatches(monkeypatch):
     await plugin.teardown()
 ```
 
-For plugins that make HTTP calls, use `httpx.MockTransport` (see `examples/plugins/museloop-discord/tests/test_plugin.py`) rather than real network calls. Assert side-effects (requests sent, logs emitted) — do not assert museloop-side dispatch wiring, which is covered by museloop's own registry tests.
+会发 HTTP 请求的插件用 `httpx.MockTransport`（见
+`examples/plugins/museloop-discord/tests/test_plugin.py`），不要真连网络。断言副作用
+（发出了请求、写了日志）—— 不要断言 museloop 侧的派发接线，那部分由 museloop 自己的
+注册表测试覆盖。
 
-## Install & Verify
+## 安装与验证
 
-Reload the plugin after code changes:
+改完代码后重新加载插件：
 
 ```bash
 # Stop museloop-server, then reinstall if dependencies changed:
@@ -236,29 +261,32 @@ uv pip install -e ./my-museloop-plugin --force-reinstall --no-deps
 # Then restart museloop-server.
 ```
 
-Troubleshooting checklist if `Loaded museloop plugin:` does not appear:
+如果启动日志里没出现 `Loaded museloop plugin:`，按这个清单排查：
 
-- [ ] Is the package installed in the same venv that runs `museloop-server`? (`uv pip list | grep my-museloop-plugin`)
-- [ ] Does `pyproject.toml` contain `[project.entry-points."museloop.plugins"]`?
-- [ ] Does the entry-point value point to an actual `MuseloopPlugin` subclass? (`python -c "from my_museloop_plugin.plugin import MyPlugin; print(MyPlugin.__mro__)"`)
-- [ ] Did `setup()` raise? Check `museloop-server` logs for a `Failed to load plugin` warning.
-- [ ] If using `.env`, is it in the directory where `museloop-server` was launched (or a parent)?
+- [ ] 包是不是装在跑 `museloop-server` 的那个 venv 里？（`uv pip list | grep my-museloop-plugin`）
+- [ ] `pyproject.toml` 里有没有 `[project.entry-points."museloop.plugins"]`？
+- [ ] entry point 的值是不是指向一个真正的 `MuseloopPlugin` 子类？
+  （`python -c "from my_museloop_plugin.plugin import MyPlugin; print(MyPlugin.__mro__)"`）
+- [ ] `setup()` 抛异常了吗？看 `museloop-server` 日志里有没有 `Failed to load plugin` 警告。
+- [ ] 如果用了 `.env`，它是不是在启动 `museloop-server` 的目录（或其父目录）里？
 
-## File Checklist
+## 文件清单
 
-When your plugin is complete, verify:
+插件完成之后，逐项确认：
 
-- [ ] `pyproject.toml` — `hatchling` build backend, `museloop` dependency, `museloop.plugins` entry point
-- [ ] `my_museloop_plugin/__init__.py` — present (can be empty)
-- [ ] `my_museloop_plugin/plugin.py` — `MuseloopPlugin` subclass with zero-arg construction and at least one `@hook`-decorated async method
-- [ ] `env.template` — if any env vars are read
-- [ ] `tests/test_plugin.py` — setup/teardown happy and failure paths; at least one test per hook method
-- [ ] `README.md` — install commands, config vars, troubleshooting
-- [ ] Plugin installs and shows `Loaded museloop plugin:` in `museloop-server` startup logs
+- [ ] `pyproject.toml` —— `hatchling` 构建后端、`museloop` 依赖、`museloop.plugins` entry point
+- [ ] `my_museloop_plugin/__init__.py` —— 存在（可以为空）
+- [ ] `my_museloop_plugin/plugin.py` —— `MuseloopPlugin` 子类，能零参构造，至少有一个
+  `@hook` 装饰的异步方法
+- [ ] `env.template` —— 如果读了环境变量
+- [ ] `tests/test_plugin.py` —— setup/teardown 的正常路径和失败路径；每个钩子方法至少一个测试
+- [ ] `README.md` —— 安装命令、配置变量、排障
+- [ ] 插件能装上，并且在 `museloop-server` 启动日志里出现 `Loaded museloop plugin:`
 
-## References
+## 参考
 
-- `references/hook-events.md` — Full catalog of supported event types, their string identifiers, and event dataclass fields.
-- `references/plugin-template.md` — Annotated minimal plugin skeleton.
-- `examples/plugins/museloop-discord/` — Complete reference plugin (webhook forwarder with `.env` config, HTTP client lifecycle, unit tests).
-- `docs/feat-plugin-hooks-design.md` — Full design document for the plugin system.
+- `references/hook-events.md` —— 支持的事件类型全目录、它们的字符串标识和事件 dataclass 字段。
+- `references/plugin-template.md` —— 带注释的最小插件骨架。
+- `examples/plugins/museloop-discord/` —— 完整的参考插件（webhook 转发，带 `.env` 配置、
+  HTTP 客户端生命周期、单元测试）。
+- `docs/feat-plugin-hooks-design.md` —— 插件系统的完整设计文档。

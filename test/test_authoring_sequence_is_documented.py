@@ -108,7 +108,15 @@ def test_the_recovery_declaration_is_shown_as_a_judgement(skill):
 
 
 def test_the_sequence_names_all_seven_steps_in_order(skill):
-    steps = ["AUTHOR", "VALIDATE", "ASK", "PRESENT THE PLAN", "RUN", "RESUME", "OBSERVE"]
+    steps = [
+        "### a. 编写",
+        "### b. 校验",
+        "### c. 询问",
+        "### d. 提交计划",
+        "### e. 运行",
+        "### f. 恢复",
+        "### g. 观察",
+    ]
     positions = [skill.find(s) for s in steps]
     assert all(p > 0 for p in positions), dict(zip(steps, positions))
     assert positions == sorted(positions), f"out of order: {dict(zip(steps, positions))}"
@@ -122,22 +130,26 @@ def test_the_approve_pause_is_documented_as_correct_rather_than_left_to_be_read_
     requirement is unmet.
     """
     lowered = skill.lower()
-    assert "not a defect" in lowered
-    assert "choose a format" in lowered or "choosing a format" in lowered
+    assert "不是缺陷" in lowered
+    assert "选择格式" in lowered
 
 
 def test_the_approve_step_names_the_command_and_says_no_tool_can_do_it(skill):
     assert "museloop workflow approve" in skill
     lowered = skill.lower()
-    assert "deliberately isn't one" in lowered or "deliberately is not one" in lowered, (
+    assert "刻意没有" in lowered, (
         "the absence of a grant tool must be stated as deliberate; an agent that reads it as an "
         "omission will go looking for one"
     )
 
 
 def test_the_refusal_is_branched_on_a_field_not_a_message(skill):
-    run_refusal = skill.split("### d. PRESENT THE PLAN", 1)[1].split("### e. RUN", 1)[0]
-    observe = skill.split("### g. OBSERVE", 1)[1].split("\n## ", 1)[0]
+    run_refusal = skill.split("### d. 提交计划并取得批准", 1)[1].split(
+        "### e. 运行：使用明确且事先公布的 run-id", 1
+    )[0]
+    observe = skill.split("### g. 观察——根据字段而不是消息来决定恢复还是修复", 1)[1].split(
+        "\n## ", 1
+    )[0]
     assert "approval_required" in skill
     assert "plan_identity_unavailable" in skill, (
         "both kinds, because retrying a 403 is a bypass and presenting an approval after a 503 sends "
@@ -151,12 +163,12 @@ def test_the_refusal_is_branched_on_a_field_not_a_message(skill):
         "settings.json and resume"
     )
     assert "ShimHTTPError" in observe
-    assert "approval enforcement was turned on after this run started" in observe
+    assert "审批强制是在本次运行开始之后才打开的" in observe
 
 
 def test_the_first_run_being_refused_is_stated_as_by_design(skill):
     lowered = skill.lower()
-    assert "refused" in lowered and "by design" in lowered
+    assert "拒绝" in lowered and "设计使然" in lowered
 
 
 # ---------------------------------------------------------------------------
@@ -170,7 +182,7 @@ def test_author_routes_through_create_rather_than_a_raw_file_write(skill):
     then every ``get_workflow("<name>")`` raises."""
     assert "museloop workflow create" in skill
     assert "workflow_create(" in skill
-    assert "collision" in skill.lower()
+    assert "冲突" in skill.lower()
 
 
 def test_the_agent_is_told_python_is_the_format_and_never_to_ask(skill):
@@ -178,8 +190,8 @@ def test_the_agent_is_told_python_is_the_format_and_never_to_ask(skill):
 
     ASSERTED POSITIVELY, and the first attempt at this test got it wrong in a way worth recording: it
     checked that the phrase "choose between yaml and python" was ABSENT, and failed against correct
-    text -- because the skill states "You are never asked to choose between YAML and Python, and you
-    must never ask the user to". A substring absence cannot distinguish OFFERING a choice from
+    text -- because the skill states "你从来不需要在 YAML 和 Python 之间做选择，也绝不询问用户".
+    A substring absence cannot distinguish OFFERING a choice from
     FORBIDDING the offer, so it is the wrong shape for this property. What is checkable is that the
     skill declares the format and carries the prohibition.
     """
@@ -188,8 +200,8 @@ def test_the_agent_is_told_python_is_the_format_and_never_to_ask(skill):
     # substring. Any prose assertion against a wrapped Markdown file needs this, and a raw `in` check
     # fails against text that is perfectly correct.
     lowered = " ".join(skill.lower().split())
-    assert "python is the format" in lowered
-    assert "never ask the user to" in lowered, "the prohibition must be explicit, not implied"
+    assert "python 就是格式" in lowered
+    assert "绝不询问用户" in lowered, "the prohibition must be explicit, not implied"
     assert "yaml" in lowered, (
         "YAML must still be MENTIONED — existing YAML workflows run, and a skill silent on that "
         "reads as though they stopped working"
@@ -198,7 +210,9 @@ def test_the_agent_is_told_python_is_the_format_and_never_to_ask(skill):
 
 def test_observe_names_the_classification_field(skill):
     assert "failure_envelope.classification" in skill
-    observe = skill.split("### g. OBSERVE", 1)[1].split("\n## ", 1)[0]
+    observe = skill.split("### g. 观察——根据字段而不是消息来决定恢复还是修复", 1)[1].split(
+        "\n## ", 1
+    )[0]
     documented = set(re.findall(r"(?m)^\| `([^`]+)` \|", observe)) - {"classification"}
     emitted = {
         value for name, value in vars(api_main).items() if name.startswith("CLASSIFICATION_")
@@ -236,5 +250,5 @@ def test_no_surface_retries_an_approval_refusal():
 
 def test_the_skill_tells_the_agent_to_stop_rather_than_retry(skill):
     lowered = skill.lower()
-    assert "do not retry" in lowered
-    assert "stop and wait" in lowered or "and **stop**" in lowered
+    assert "不要重试" in lowered
+    assert "停止并等待" in lowered

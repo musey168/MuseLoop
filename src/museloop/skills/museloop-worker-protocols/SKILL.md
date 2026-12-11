@@ -1,58 +1,71 @@
 ---
 name: museloop-worker-protocols
-description: Follow the worker-side callback and completion rules for assigned and handed-off tasks in museloop. Use when acting as a museloop worker agent and finishing a task, deciding whether to call send_message (assign) or simply return the result (handoff), choosing the callback receiver_id, or reporting files and other deliverables back to the supervisor. Not for supervisor-side dispatch (use museloop-supervisor-protocols) or launching sessions.
+description: 遵守 museloop 里被 assign 和被 handoff 任务的 worker 侧回调与完成规则。作为
+  museloop worker agent 干活并收尾时使用：判断该调用 send_message（assign）还是直接返回结果
+  （handoff）、选回调的 receiver_id、把文件和其它交付物报告给监督者时。不适用于监督者侧的
+  派发（用 museloop-supervisor-protocols）或启动会话。
 ---
 
-# museloop Worker Protocols
+# museloop worker 协议
 
-Use this skill when acting as a worker agent inside museloop.
+在 museloop 里作为 worker agent 干活时使用本技能。
 
-This skill explains how workers should interpret assigned versus handed-off work, when to call `send_message`, and how to report results back cleanly.
+本技能说明 worker 该如何理解被 assign 和被 handoff 的工作、什么时候该调用 `send_message`，
+以及怎样干净地把结果报回去。
 
-## Understand the Dispatch Mode
+## 理解派发模式
 
-Workers receive tasks through one of two orchestration modes:
+worker 通过两种编排模式之一收到任务：
 
-- `handoff`: blocking work where the orchestrator captures your final output automatically
-- `assign`: non-blocking work where you must actively return results to the requesting terminal
+- `handoff`：阻塞式工作，编排器会自动捕获你的最终输出
+- `assign`：非阻塞式工作，你必须主动把结果返回给发任务的终端
 
-Depending on provider and museloop behavior, a handoff may be made explicit in the task text. For example, Codex workers currently receive a `[museloop Handoff]` prefix for blocking handoffs. Other providers may rely on the task wording and orchestration context instead.
+视 provider 和 museloop 的行为而定，handoff 可能在任务文本里被显式写明。例如，Codex worker
+目前会收到 `[museloop Handoff]` 前缀，表示这次 handoff 是阻塞式的。别的 provider 可能只依赖
+任务措辞和编排上下文。
 
-## Rules for Handoff Tasks
+## handoff 任务的规则
 
-When the task is a blocking handoff, complete the work and present the result in your normal response. The orchestrator captures that response automatically.
+任务是阻塞式 handoff 时，把活干完，在正常回复里给出结果就行。编排器会自动捕获那个回复。
 
-Do not call `send_message` for ordinary handoff completion unless the task explicitly asks for additional side-channel communication.
+普通 handoff 收尾不要调用 `send_message`，除非任务明确要求额外的旁路通信。
 
-## Rules for Assigned Tasks
+## assign 任务的规则
 
-When the task came through `assign`, send your results back after you finish the work:
+任务是通过 `assign` 来的时，干完活把结果发回去：
 
-1. Format the result clearly and concisely.
-2. Call `send_message(message=...)` — omitting `receiver_id` routes the result to the terminal that assigned the task (the recorded caller). This is the reliable default.
-3. If the task message names a different callback terminal (directly or in an appended suffix such as `[Assigned by terminal ...]`), pass that ID as `receiver_id` instead.
+1. 结果格式清楚、简洁。
+2. 调用 `send_message(message=...)`——省略 `receiver_id` 时结果会路由到派发任务的终端
+   （已记录的调用方）。这是可靠的默认做法。
+3. 如果任务消息里写了别的回调终端（直接写明，或以 `[Assigned by terminal ...]` 这样的追加
+   后缀出现），就把那个 ID 作为 `receiver_id` 传进去。
 
-Do not stop after writing a normal response if the assignment explicitly requires a callback. The requesting terminal depends on `send_message` to receive the result.
+如果任务明确要求回调，写完正常回复就停下来是不行的。发任务的终端靠 `send_message` 才收得到
+结果。
 
-Your own `MUSELOOP_TERMINAL_ID` identifies your terminal, not the callback target. Never pass it as `receiver_id`.
+你自己的 `MUSELOOP_TERMINAL_ID` 标识的是你的终端，不是回调目标。永远不要把它当作
+`receiver_id` 传出去。
 
-## Message Formatting
+## 消息格式
 
-Return results that are easy for the supervisor to merge into a larger workflow:
+返回的结果要方便监督者合并进更大的工作流：
 
-- Identify what task or dataset the result belongs to
-- Include the requested output or deliverable
-- Keep the message specific enough to act on without re-reading the whole task
+- 说明结果属于哪个任务或数据集
+- 带上对方要的输出或交付物
+- 消息要具体到对方不用重读整个任务就能动手
 
-If the task asks for progress updates, use `send_message` for those updates too. Otherwise prefer one final callback with the completed deliverable.
+任务要求汇报进度时，进度更新也用 `send_message`。否则优先只在最后回调一次，把完成的交付物
+一并给出。
 
-## Filesystem and Reporting Discipline
+## 文件与汇报纪律
 
-If the task asks you to create files, write them before reporting completion. When sending results back to a supervisor, include absolute file paths so the supervisor can continue the workflow without ambiguity.
+任务要求创建文件时，先写好文件再报告完成。向监督者发回结果时带上文件的绝对路径，监督者才
+能毫无歧义地接着往下走。
 
-## Reliability Guidelines
+## 可靠性准则
 
-- If the task names an explicit callback terminal, note its ID before you start expensive work; otherwise rely on the default routing (omit `receiver_id`).
-- If `send_message` is available and the task requires a callback, call it directly rather than ending with prose alone.
-- Keep callback messages structured so the supervisor can merge them into a larger workflow.
-- For handoff tasks, return the completed output directly and let the orchestrator handle delivery.
+- 任务里写了明确的回调终端时，先记下它的 ID 再开始干耗时的活；否则依赖默认路由（省略
+  `receiver_id`）。
+- `send_message` 可用且任务要求回调时，直接调用它，不要只以一段文字收尾。
+- 回调消息保持结构化，监督者才能把它合并进更大的工作流。
+- handoff 任务直接把完成的输出返回，让编排器负责投递。

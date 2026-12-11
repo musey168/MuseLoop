@@ -1,8 +1,8 @@
-# Provider Test Guide
+# Provider 测试指南
 
-How to write tests for a new museloop provider. Tests follow a consistent structure across all providers.
+怎样为新的 museloop provider 写测试。所有 provider 的测试结构都是一致的。
 
-## Directory Structure
+## 目录结构
 
 ```
 test/providers/
@@ -17,9 +17,9 @@ test/providers/
 └── README.md
 ```
 
-## Creating Fixtures
+## 造夹具
 
-Capture real terminal output from the CLI tool. Use tmux's capture-pane:
+从 CLI 工具抓真实的终端输出。用 tmux 的 capture-pane：
 
 ```bash
 # Start the CLI in tmux
@@ -38,12 +38,12 @@ tmux capture-pane -t test -p -S -200 > test/providers/fixtures/new_cli_processin
 tmux capture-pane -t test -p -S -200 > test/providers/fixtures/new_cli_completed.txt
 ```
 
-Include ANSI codes in fixtures (`-e` flag) for realistic testing:
+夹具里要带上 ANSI 码（`-e` 参数），测试才更接近真实情况：
 ```bash
 tmux capture-pane -t test -e -p -S -200 > test/providers/fixtures/new_cli_with_ansi.txt
 ```
 
-## Unit Test Structure
+## 单元测试结构
 
 ```python
 """Unit tests for New CLI provider."""
@@ -220,9 +220,9 @@ class TestEdgeCases:
         assert provider.paste_enter_count in (1, 2)
 ```
 
-## E2E Test Classes
+## E2E 测试类
 
-Add these test classes to the existing e2e test files. Each follows the same pattern as existing providers.
+把下面这些测试类加到已有的 e2e 测试文件里。每个类都照现有 provider 的写法来。
 
 ### test/e2e/conftest.py
 
@@ -251,9 +251,10 @@ class TestNewCliAllowedTools:
 
 ### test/e2e/test_assign.py, test_handoff.py, test_send_message.py, test_supervisor_orchestration.py
 
-Follow the same pattern — create a test class per provider, use the `require_new_cli` fixture, and call the shared `_run_*` helper functions with `provider="new_cli"`.
+照同样的写法——每个 provider 建一个测试类，用 `require_new_cli` 夹具，调用共享的 `_run_*` 辅助
+函数并传 `provider="new_cli"`。
 
-## Running Tests
+## 跑测试
 
 ```bash
 # Unit tests only (fast, no CLI needed)
@@ -266,10 +267,10 @@ uv run pytest test/e2e/ -v -k "NewCli" -o "addopts="
 uv run pytest test/providers/test_new_cli_unit.py --cov=src/museloop/providers/new_cli --cov-report=term-missing -o "addopts="
 ```
 
-## Coverage Target
+## 覆盖率目标
 
-Aim for 100% coverage of the provider class. The key areas:
-- Every branch in `get_status()` (each TerminalStatus return)
-- Every branch in `extract_last_message_from_script()` (success + all error paths)
-- `initialize()` (success + both timeout paths)
-- Edge cases (empty output, ANSI codes, Unicode)
+目标是 provider 类的 100% 覆盖率。重点覆盖：
+- `get_status()` 的每一条分支（每个 TerminalStatus 返回值）
+- `extract_last_message_from_script()` 的每一条分支（成功路径 + 所有错误路径）
+- `initialize()`（成功路径 + 两条超时路径）
+- 边界情况（空输出、ANSI 码、Unicode）
