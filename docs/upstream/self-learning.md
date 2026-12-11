@@ -54,7 +54,7 @@ operator ──museloop memory promote <agent> --apply──▶ "## Learned Patt
 # settings.json
 { "memory": { "learning_enabled": true } }
 
-# 或者按进程
+# or per-process
 export MUSELOOP_MEMORY_LEARNING_ENABLED=true
 ```
 
@@ -240,13 +240,13 @@ profile 本身的一部分——确定性地出现在**每个**会话里，不�
 ### CLI
 
 ```bash
-# 看看会被提升什么（dry run，始终允许）
+# Inspect what would be promoted (dry run, always allowed)
 museloop memory promote transformer
 
-# 应用（需要 instruction_promotion_enabled=true）
+# Apply (requires instruction_promotion_enabled=true)
 museloop memory promote transformer --apply
 
-# 选项
+# Options
 museloop memory promote transformer --min-recalls 5 --profile-path ~/agents/transformer.md
 ```
 

@@ -84,7 +84,7 @@ Kubernetes worker 集群，以及一个 `museloop-server` 能看到的会话与�
 全部配置就是两个环境变量：
 
 ```bash
-export MUSELOOP_ELASTIC_BROKER_URL=http://127.0.0.1:9890   # 一个端口转发就够了
+export MUSELOOP_ELASTIC_BROKER_URL=http://127.0.0.1:9890   # a port-forward is enough
 export MUSELOOP_ELASTIC_BROKER_TOKEN=...
 museloop fleet status
 ```

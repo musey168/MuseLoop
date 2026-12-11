@@ -7,22 +7,22 @@
 ## 常用命令
 
 ```bash
-# 列出所有会话
+# List all sessions
 tmux list-sessions
 
-# attach 到某个会话
+# Attach to a session
 tmux attach -t <session-name>
 
-# 从会话分离（在 tmux 内）
-Ctrl+b，然后按 d
+# Detach from session (inside tmux)
+Ctrl+b, then d
 
-# 在窗口间切换（在 tmux 内）
-Ctrl+b，然后按 n          # 下一个窗口
-Ctrl+b，然后按 p          # 上一个窗口
-Ctrl+b，然后按 <number>   # 跳到指定编号的窗口（0-9）
-Ctrl+b，然后按 w          # 列出所有窗口（交互式选择器）
+# Switch between windows (inside tmux)
+Ctrl+b, then n          # Next window
+Ctrl+b, then p          # Previous window
+Ctrl+b, then <number>   # Go to window number (0-9)
+Ctrl+b, then w          # List all windows (interactive selector)
 
-# 删除会话（走 museloop，清理干净）
+# Delete a session (cleanly, via museloop)
 museloop shutdown --session <session-name>
 ```
 

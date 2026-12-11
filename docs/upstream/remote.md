@@ -73,9 +73,9 @@ browser       --ssh -L 19889:9889---->  museloop-server.service  127.0.0.1:9889 
 ```bash
 aws --version                      # aws-cli/2.x
 session-manager-plugin --version
-herdr --version                    # 与机器上相同的版本
+herdr --version                    # the same version as on the box
 aws sso login --profile <profile>
-ssh-keygen -t ed25519 -f ~/.ssh/museloop-box_ed25519 -C museloop-box   # 如果你还没有密钥；只有 .pub 那一半会上机器
+ssh-keygen -t ed25519 -f ~/.ssh/museloop-box_ed25519 -C museloop-box   # if you have no key; only the .pub half goes to the box
 ```
 
 用 AWS SSO 或其他短期登录方式。不要把长期访问密钥放到机器上。你笔记本的凭据留在笔记本。
@@ -371,7 +371,7 @@ herdr machine add museloop-box --remote-session museloop-<instance-id> --label m
 
 ```bash
 herdr --remote museloop-box --session museloop-<instance-id>
-herdr machine status museloop-box       # 不接入也能查
+herdr machine status museloop-box       # check without attaching
 ```
 
 会话名在机器上的 `/etc/museloop-box/box.env` 里。

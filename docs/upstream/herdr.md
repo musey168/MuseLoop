@@ -29,8 +29,8 @@ museloop 的默认后端是 [tmux](tmux.md)。对于智能体负载，museloop �
    拒绝，而不是自行启动服务。要自己启动（或接入）它：
 
 ```bash
-herdr                        # 默认会话名
-herdr --session museloop          # 显式指定会话名（推荐）
+herdr                        # default session name
+herdr --session museloop          # explicit session name (recommended)
 ```
 
 ## 配置
@@ -77,13 +77,13 @@ museloop-server --terminal herdr
 ## 查看与接入
 
 ```bash
-# 列出活跃的 museloop 会话
+# List active museloop sessions
 museloop session list
 
-# 接入 herdr TUI（显示所有工作区与标签页）
+# Attach to the herdr TUI (shows all workspaces and tabs)
 herdr --session museloop
 
-# 接入某个具体的 museloop 会话
+# Attach to a specific museloop session
 museloop session attach <session-name>
 ```
 
@@ -143,9 +143,9 @@ Startup DB cleanup: removed N ghost terminal(s)
 museloop 服务器可能连到了错误的 herdr 会话。确认 `settings.json` 中的 `terminal.herdr_session` 与 herdr 实际运行的会话一致：
 
 ```bash
-# 查看 herdr 使用的是哪个会话
-herdr workspace list                        # 默认会话
-herdr --session museloop workspace list          # 具名会话
+# Check which session herdr is using
+herdr workspace list                        # default session
+herdr --session museloop workspace list          # named session
 ```
 
 ### museloop 日志中出现 socket 连接错误

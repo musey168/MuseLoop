@@ -64,10 +64,10 @@ museloop-worker-protocols        Worker-side callback and completion rules for a
 从本地目录把一个技能安装进技能库。
 
 ```bash
-# 安装一个新技能
+# Install a new skill
 museloop skills add ./python-testing
 
-# 覆盖已存在的技能
+# Overwrite an existing skill
 museloop skills add ./python-testing --force
 ```
 

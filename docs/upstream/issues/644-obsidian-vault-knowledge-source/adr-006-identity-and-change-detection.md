@@ -1,10 +1,10 @@
 # ADR-006：笔记身份、变更检测与重建确定性
 
-> 本文为上游 issue 归档记录，仅供追溯参考；issue 编号与文件名保持原样。
+> 本文为上游归档快照，仅供追溯参考；当前实现以 docs/规格-v1.md 与 docs/功能规格-P0.md 为准。
 
-**Issue：** [#644](https://github.com/musey168/museloop/issues/644)
+**议题：** [#644](https://github.com/musey168/museloop/issues/644)
 **状态：** 提案中。**修订 3** —— 完整性断言现在必须是硬失败（裁决 R6）。修订 2 改了路径派生键和确定性证明。
-**决策归属：** 该 issue 的 AC5（外部重命名可被反映）和 AC9（派生状态可确定性重建）
+**决策归属：** 该议题的 AC5（外部重命名可被反映）和 AC9（派生状态可确定性重建）
 **相关：** [design.md](design.md)、[adr-001-typed-relationship-representation.md](adr-001-typed-relationship-representation.md)、[adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md)、[test-strategy.md](test-strategy.md)
 
 ---
@@ -127,7 +127,7 @@ AC9：「museloop 派生的 SQLite/BM25/图状态可以被删除，并从库中�
 - **一个窗口内既重命名又编辑、且该笔记没有 `museloop.key`，就会丢失键。** 它的 `origin="vault"` 边会从当前正文的链接重新派生，因此正文撰写的 `relates_to` 边会回来；手工整理的 `museloop.links` 条目本来也会带有 `museloop.key`。这件事会被报告出来，不是悄无声息。要真正修好它，要么需要写入一篇不受管理的笔记，要么需要基于内容相似度的匹配，而相似度匹配恰好会重新引入
   [adr-004-supported-markdown-boundary.md](adr-004-supported-markdown-boundary.md)
   所拒绝的那种猜测。
-- **库中的行有派生 id，原生行有 `uuid4`。** 一张表里存在两套 id 规范是个瑕疵，接受它是因为 AC9 要求确定性，而把派生 id 改造到原生行上超出本 issue 范围。
+- **库中的行有派生 id，原生行有 `uuid4`。** 一张表里存在两套 id 规范是个瑕疵，接受它是因为 AC9 要求确定性，而把派生 id 改造到原生行上超出本议题范围。
 - **关系行的字节不确定性**，所以 AC9 的证明是两部分比较，而不是一条字节相等断言。这确实削弱了证明的强度，这里写明而不是掩盖。
 - **`rebuild` 会重置库中行的 `access_count` 和 `last_accessed_at`。** 原则上这是正确的——它们是派生状态——但依赖 `sort_by="usage"` 的用户会察觉到。
 - **不是 UTF-8 的笔记会被隔离**，而有损解码本会索引出某种东西。这是有意的：有损解码会让内容哈希成为解码器错误处理的函数，从而破坏确定性。

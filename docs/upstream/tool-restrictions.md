@@ -237,7 +237,7 @@ peer 层引入的 `group`/`list_siblings`/`update_metadata`，是两种不同的
 ---
 name: build_reviewer
 description: Reviews code and may run a build worker
-role: reviewer                       # 自身只读
+role: reviewer                       # read-only itself
 delegateTools: ["fs_read", "fs_list", "execute_bash", "@museloop-mcp-server"]
 ---
 ```
@@ -320,9 +320,9 @@ Proceed? [Y/n]
 | **适用场景** | 交互式启动 | 自动化流程、脚本、智能体之间 | 不受限访问 |
 
 ```bash
-museloop launch --agents my_agent                  # 交互式——显示提示
-museloop launch --agents my_agent --auto-approve   # 自动化——跳过提示，保留限制
-museloop launch --agents my_agent --yolo           # 不受限——跳过提示并移除限制
+museloop launch --agents my_agent                  # interactive — shows prompt
+museloop launch --agents my_agent --auto-approve   # automated — skips prompt, keeps restrictions
+museloop launch --agents my_agent --yolo           # unrestricted — skips prompt AND removes restrictions
 ```
 
 确认提示是一个**评审关卡**——它展示解析后的 role 与允许的工具，然后让你继续或取消。
@@ -418,16 +418,16 @@ Priority (highest to lowest):
 示例：
 
 ```bash
-# Profile 有 role: supervisor → 限制为 @museloop-mcp-server + fs_read + fs_list
+# Profile has role: supervisor → restricted to @museloop-mcp-server + fs_read + fs_list
 museloop launch --agents code_supervisor
 
-# 同上，但跳过确认提示（限制仍然生效）
+# Same, but skip the confirmation prompt (restrictions still enforced)
 museloop launch --agents code_supervisor --auto-approve
 
-# CLI 标志覆盖 role
+# CLI flag overrides the role
 museloop launch --agents code_supervisor --allowed-tools execute_bash --allowed-tools fs_read
 
-# --yolo 覆盖一切
+# --yolo overrides everything
 museloop launch --agents code_supervisor --yolo
 ```
 

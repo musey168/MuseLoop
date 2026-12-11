@@ -17,9 +17,9 @@ museloop 通过 Server-Sent Events 在 `POST` 与 `GET /agui/v1/stream` 上，�
 除非启用该表面，否则 `/agui/v1/stream` 与 `/agui/v1/emit_ui` 返回 `404`：
 
 ```sh
-export MUSELOOP_AGUI_ENABLED=true      # AG-UI 专用开关
-# （或者 MUSELOOP_MCP_APPS_ENABLED=true，它也会启用本表面——两个表面读取同一个
-#  进程内事件源，隐私边界也相同）
+export MUSELOOP_AGUI_ENABLED=true      # dedicated AG-UI flag
+# (or MUSELOOP_MCP_APPS_ENABLED=true, which also enables it — both surfaces read the
+#  same in-process event source with the same privacy boundary)
 ```
 
 两个开关都不设置时，这些端点不存在，服务器与不含该功能的构建逐字节相同。
@@ -252,7 +252,7 @@ curl -N http://localhost:9889/agui/v1/stream
 const es = new EventSource("http://localhost:9889/agui/v1/stream");
 es.onmessage = (ev) => {
   const event = JSON.parse(ev.data);
-  // event.type 是 RUN_STARTED、STATE_SNAPSHOT、SUBAGENT_STARTED、CUSTOM 等
+  // event.type is RUN_STARTED, STATE_SNAPSHOT, SUBAGENT_STARTED, CUSTOM, ...
 };
 ```
 
@@ -702,7 +702,7 @@ print(dashboard.supervisor_snapshot())
 
 ```sh
 cd examples/ag-ui/ag-ui-construct-demos/tools
-npm ci && npm run playwright:install && npm run record   # ONLY=<slug> 录制单个
+npm ci && npm run playwright:install && npm run record   # ONLY=<slug> for one
 ```
 
 GIF 提交在 [`docs/media/`](media/) 下，并在每次运行时重新生成并作为 CI 构件上传

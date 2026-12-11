@@ -281,13 +281,13 @@ Grok 明显已经结束但 museloop 没有报告完成，请在缺陷报告里�
 ## 验证
 
 ```bash
-# provider单元测试
+# Provider unit tests
 uv run pytest test/providers/test_grok_cli_unit.py -v -o "addopts="
 
-# 全部 Grok 生命周期、权限、skills 与编排 e2e 测试
+# All Grok lifecycle, permissions, skills, and orchestration e2e tests
 uv run pytest -m e2e test/e2e/ -k Grok -v -o "addopts="
 
-# 维护者要求的三分析师工作流
+# Maintainer-required three-analyst workflow
 uv run pytest -m e2e \
   test/e2e/test_supervisor_orchestration.py \
   -k GrokCliSupervisorOrchestration -v -o "addopts="

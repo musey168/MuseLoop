@@ -19,23 +19,23 @@ museloop install developer
 下面的示例流程每天早上 7:30 提一个简单的世界常识问题。
 
 ```bash
-# 1. 启动 museloop 服务
+# 1. Start the museloop server
 museloop-server
 
-# 2. 在另一个终端，添加一个流程
+# 2. In another terminal, add a flow
 museloop schedule add examples/flow/morning-trivia.md
 
-# 3. 列出流程，查看调度与状态
+# 3. List flows to see schedule and status
 museloop schedule list
 
-# 4. 手动运行一个流程（可选——用于测试）
+# 4. Manually run a flow (optional - for testing)
 museloop schedule run morning-trivia
 
-# 5. 查看流程执行（运行之后）
+# 5. View flow execution (after it runs)
 tmux list-sessions
 tmux attach -t <session-name>
 
-# 6. 完成后清理会话
+# 6. Cleanup session when done
 museloop shutdown --session <session-name>
 ```
 
@@ -50,10 +50,10 @@ museloop shutdown --session <session-name>
 ```yaml
 ---
 name: daily-standup
-schedule: "0 9 * * mon-fri"  # 工作日早上 9 点
+schedule: "0 9 * * mon-fri"  # 9am weekdays
 agent_profile: developer
-provider: kiro_cli  # 可选，默认 kiro_cli
-engine: v2          # 可选，Kiro 引擎；默认 v2，v3（别名 kas）暂不可启动
+provider: kiro_cli  # Optional, defaults to kiro_cli
+engine: v2          # Optional Kiro engine; v2 is the default, v3 (alias kas) is not launchable yet
 ---
 
 Review yesterday's commits and create a standup summary.
@@ -70,7 +70,7 @@ Review yesterday's commits and create a standup summary.
 ```yaml
 ---
 name: monitor-service
-schedule: "*/5 * * * *"  # 每 5 分钟
+schedule: "*/5 * * * *"  # Every 5 minutes
 agent_profile: developer
 script: ./health-check.sh
 ---
@@ -91,10 +91,10 @@ URL="https://api.example.com/health"
 STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$URL")
 
 if [ "$STATUS" != "200" ]; then
-  # 服务宕机——执行流程
+  # Service is down - execute flow
   echo "{\"execute\": true, \"output\": {\"url\": \"$URL\", \"status_code\": \"$STATUS\"}}"
 else
-  # 服务健康——跳过执行
+  # Service is healthy - skip execution
   echo "{\"execute\": false, \"output\": {}}"
 fi
 ```
@@ -102,20 +102,20 @@ fi
 ## 流程命令
 
 ```bash
-# 添加流程
+# Add a flow
 museloop schedule add daily-standup.md
 
-# 列出所有流程（显示调度、下次运行时间、启用状态）
+# List all flows (shows schedule, next run time, enabled status)
 museloop schedule list
 
-# 启用/禁用流程
+# Enable/disable a flow
 museloop schedule enable daily-standup
 museloop schedule disable daily-standup
 
-# 手动运行流程（忽略调度）
+# Manually run a flow (ignores schedule)
 museloop schedule run daily-standup
 
-# 移除流程
+# Remove a flow
 museloop schedule remove daily-standup
 ```
 

@@ -20,20 +20,20 @@ handoff、assign 和 send_message 编排流程的支持。
 3. **tmux**——终端管理需要它。
 
 ```bash
-# 安装 Cursor CLI（当前安装方式见 https://cursor.com/cli）
+# Install Cursor CLI (see https://cursor.com/cli for the current method)
 curl https://cursor.com/install -fsS | bash
 
-# 认证
+# Authenticate
 agent login
 ```
 
 ### 把 Cursor CLI Provider 与 museloop 一起用
 
 ```bash
-# 启动 museloop 服务器
+# Start the museloop server
 museloop-server
 
-# 启动一个由 Cursor 支撑的会话
+# Launch a Cursor-backed session
 museloop launch --agents developer --provider cursor_cli
 ```
 
@@ -243,13 +243,13 @@ supervisor 编排）在每个受支持 provider 上的表现。Cursor CLI 的 11
 pytest 默认的 `addopts` 会排除 `e2e` 标记，所以需要 `-o "addopts="` 覆盖才能启用：
 
 ```bash
-# 启动 museloop 服务器
+# Start museloop server
 uv run museloop-server
 
-# 所有 Cursor CLI e2e 测试
+# All Cursor CLI e2e tests
 uv run pytest -m e2e test/e2e/ -v -k cursor_cli -o "addopts="
 
-# 单个流程文件
+# Individual flow files
 uv run pytest -m e2e test/e2e/test_handoff.py -v -k cursor_cli -o "addopts="
 uv run pytest -m e2e test/e2e/test_assign.py -v -k cursor_cli -o "addopts="
 uv run pytest -m e2e test/e2e/test_send_message.py -v -k cursor_cli -o "addopts="

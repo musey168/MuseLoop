@@ -13,22 +13,23 @@
 ## 流水线概览
 
 ```
-release.yml（每周定时，或手动触发）
-  ├─► preflight      （scripts/release_preflight.py：位于 main 上、该确切提交处 ci.yml 全绿、
-  │                   上一次发布已完成、版本号由提交推导得出；
-  │                   定时运行会拒绝 major 版本，并把它交给人工处理）
-  └─► release        （bump pyproject.toml + uv.lock + devcontainer feature + changelog，
-                      运行与发布流程相同的版本检查，然后 commit + tag + 一次原子推送，
-                      最后创建 GitHub Release；运行摘要会说明如何发布它）
+release.yml (weekly schedule, or manual)
+  ├─► preflight      (scripts/release_preflight.py: on main, ci.yml green at the exact
+  │                   commit, previous release complete, bump derived from the commits;
+  │                   a scheduled run REFUSES a major and hands it to a person)
+  └─► release        (bump pyproject.toml + uv.lock + devcontainer feature + changelog,
+                      run the same version check publish runs, then commit + tag + ONE
+                      atomic push, then a GitHub Release; the run summary says how to
+                      publish it)
 
-publish-to-pypi.yml（维护者从 tag 触发 `release`，或发布一个 Release）
-              ├─► verify-release-version（数秒内完成：tag == pyproject.toml == uv.lock ==
-              │                           devcontainer feature，且该版本既不在 TestPyPI
-              │                           也不在 PyPI 上；在构建之前就失败）
-              ├─► build-wheels / build-sdist（各平台 wheel + 一个 sdist，打包 Web UI）
-              ├─► publish-testpypi（环境：testpypi，OIDC）
-              ├─► smoke-test       （从 TestPyPI 安装，验证入口点，运行 `museloop tui`）
-              └─► publish-pypi     （环境：pypi——需要维护者审批）
+publish-to-pypi.yml (a maintainer dispatches `release` from the tag, or publishes a Release)
+              ├─► verify-release-version (seconds: tag == pyproject.toml == uv.lock ==
+              │                           devcontainer feature, and the version is on
+              │                           neither TestPyPI nor PyPI; fails BEFORE the builds)
+              ├─► build-wheels / build-sdist (per-platform wheels + one sdist, Web UI bundled)
+              ├─► publish-testpypi (environment: testpypi, OIDC)
+              ├─► smoke-test       (install from TestPyPI, verify entry points, run `museloop tui`)
+              └─► publish-pypi     (environment: pypi — MAINTAINER APPROVAL GATE)
 ```
 
 之所以有 `verify-release-version`，是因为 v2.5.1、v2.5.2 和 v2.5.4 各自被打在一个

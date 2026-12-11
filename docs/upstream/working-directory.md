@@ -68,14 +68,14 @@ export MUSELOOP_ENABLE_WORKING_DIRECTORY=true
 在 `MUSELOOP_ENABLE_WORKING_DIRECTORY=true` 下：
 
 ```python
-# 交接给某个包目录下的智能体
+# Handoff to agent in specific package directory
 result = await handoff(
     agent_profile="developer",
     message="Fix the bug in UserService.java",
     working_directory="/workspace/src/MyPackage"
 )
 
-# 分配任务并指定工作目录
+# Assign task with specific working directory
 result = await assign(
     agent_profile="reviewer",
     message="Review the changes in the authentication module",

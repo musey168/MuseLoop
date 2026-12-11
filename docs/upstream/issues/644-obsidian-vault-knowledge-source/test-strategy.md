@@ -96,46 +96,46 @@ build_vault_fixture(
 
 ```
 <tmp_path>/vault/
-  .obsidian/app.json                          总是排除
-  .trash/Deleted.md                           总是排除
-  museloop/                                        受管目录，空
-  Projects/museloop Design/Design.md               目录名中有空格；museloop.key、别名、外链
-  Projects/museloop Design/Retrieval Path.md       文件名中有空格；无 museloop.key（派生 key）
-  Projects/museloop Design/Don't Panic.md          文件名中有撇号
-  Projects/museloop Design/Notes, drafts (v2).md   文件名中有逗号和括号
-  Projects/museloop Design/Références.md           文件名中有非 ASCII
-  Projects/museloop Design/Malformed.md            frontmatter 中有未闭合的引号
-  Projects/museloop Design/Bomb.md                 YAML 锚点与别名
-  Projects/museloop Design/Huge-Frontmatter.md     frontmatter 超出字节上限
-  Projects/museloop Design/Duplicate.md            基本名与下一个冲突
-  Projects/museloop Design/Sub/Duplicate.md        相同基本名，不同目录
-  Projects/museloop Design/CollideA.md             与 CollideB 相同的 museloop.key
-  Projects/museloop Design/CollideB.md             与 CollideA 相同的 museloop.key
-  Projects/museloop Design/Deeply/Nested/<62-char title>.md   派生 key 的长度压力
-  Projects/museloop Design/Deeply/Nested/<62-char title, differing at char 55>.md  同上
+  .obsidian/app.json                          always-excluded
+  .trash/Deleted.md                           always-excluded
+  museloop/                                        managed folder, empty
+  Projects/museloop Design/Design.md               SPACE in folder; museloop.key, aliases, links out
+  Projects/museloop Design/Retrieval Path.md       SPACE in filename; NO museloop.key (derived key)
+  Projects/museloop Design/Don't Panic.md          APOSTROPHE in filename
+  Projects/museloop Design/Notes, drafts (v2).md   COMMA and PARENTHESES in filename
+  Projects/museloop Design/Références.md           NON-ASCII in filename
+  Projects/museloop Design/Malformed.md            unterminated quote in frontmatter
+  Projects/museloop Design/Bomb.md                 YAML anchors and aliases
+  Projects/museloop Design/Huge-Frontmatter.md     frontmatter over the byte cap
+  Projects/museloop Design/Duplicate.md            basename collides with the next one
+  Projects/museloop Design/Sub/Duplicate.md        same basename, different folder
+  Projects/museloop Design/CollideA.md             same museloop.key as CollideB
+  Projects/museloop Design/CollideB.md             same museloop.key as CollideA
+  Projects/museloop Design/Deeply/Nested/<62-char title>.md   derived-key length pressure
+  Projects/museloop Design/Deeply/Nested/<62-char title, differing at char 55>.md  same
   Projects/museloop Design/Dangling.md             [[No Such Note]]
   Projects/museloop Design/Excluded-Link.md        [[Private/Secret]]
-  Projects/museloop Design/Symlinked.md            指向 vault 之外文件的符号链接
-  Projects/museloop Design/Escape                  指向 vault 之外目录的符号链接目录
-  Projects/museloop Design/Hardlinked.md           指向 vault 之外文件的硬链接
+  Projects/museloop Design/Symlinked.md            symlink to a file OUTSIDE the vault
+  Projects/museloop Design/Escape                  symlinked DIRECTORY to outside the vault
+  Projects/museloop Design/Hardlinked.md           hardlink to a file OUTSIDE the vault
   Projects/museloop Design/Traversal.md            museloop.key: ../../../../etc/passwd
-  Projects/museloop Design/Unstable.md             经由 on_read_mutate 改动
-  Projects/museloop Design/Torn.sync-conflict-1.md 同步冲突文件名
-  Projects/museloop Design/Credential.md           正文中有一个 AKIA 形态的字面量
-  Projects/museloop Design/Embed.md                ![[Design]] 与 ![[diagram.png]]
-  Projects/museloop Design/Heading.md              [[Design#Read path]] 与 [[Design#^abc123]]
-  Projects/museloop Design/Plugin.excalidraw.md    excalidraw 插件 frontmatter
-  Projects/museloop Design/Dataview.md             field:: value 行内字段、YAML 注释
-  Projects/museloop Design/Big.md                  超过 max_note_bytes
-  Projects/museloop Design/Long-Body.md            正文超过 max_recall_body_chars
-  Projects/museloop Design/NotUtf8.md              非法 UTF-8 字节
-  Projects/museloop Design/CaseA.md                与 casea.md 配对
-  Projects/museloop Design/casea.md                仅大小写不同
-  Projects/museloop Design/diagram.png             附件
-  Private/Secret.md                           被模式排除
-  Reference/Glossary.md                       映射到 fixture-reference agent scope
-  Injectable/Team Handbook.md                 映射到 fixture-agent scope，inject: true
-  Unmapped/Loose.md                           不在任何映射中
+  Projects/museloop Design/Unstable.md             mutated via on_read_mutate
+  Projects/museloop Design/Torn.sync-conflict-1.md sync-conflict filename
+  Projects/museloop Design/Credential.md           an AKIA-shaped literal in the body
+  Projects/museloop Design/Embed.md                ![[Design]] and ![[diagram.png]]
+  Projects/museloop Design/Heading.md              [[Design#Read path]] and [[Design#^abc123]]
+  Projects/museloop Design/Plugin.excalidraw.md    excalidraw-plugin frontmatter
+  Projects/museloop Design/Dataview.md             field:: value inline fields, YAML comments
+  Projects/museloop Design/Big.md                  over max_note_bytes
+  Projects/museloop Design/Long-Body.md            body over max_recall_body_chars
+  Projects/museloop Design/NotUtf8.md              invalid UTF-8 bytes
+  Projects/museloop Design/CaseA.md                pairs with casea.md
+  Projects/museloop Design/casea.md                case-only difference
+  Projects/museloop Design/diagram.png             attachment
+  Private/Secret.md                           excluded by pattern
+  Reference/Glossary.md                       mapped to the fixture-reference agent scope
+  Injectable/Team Handbook.md                 mapped to the fixture-agent scope with inject: true
+  Unmapped/Loose.md                           in no mapping
 ```
 
 工厂返回的配置：一个 vault，`managed_folder: "museloop"`，以及四个映射 —— `Projects/museloop Design` 到 `(project, <fixture scope_id>)`，可写且 `inject: false`；`Reference` 到 `(agent, fixture-reference)`，不可写；`Injectable` 到 `(agent, fixture-agent)`，带 **`inject: true`**（这样双策略测试两臂都有）；以及 `exclude: ["Private/**"]`。要求 agent scope id 互不相同：把两个目录都映射到 `global` 会违反重复 `(scope, scope_id)` 的绑定规则。所有上限都设得足够低，好让 `Big.md`、`Long-Body.md` 与 `Huge-Frontmatter.md` 能触发它们，而不需要兆字节级的文件。
