@@ -103,6 +103,9 @@ func List(ctx context.Context, st *store.Store) ([]View, error) {
 //     直接子目录（不跳出根、不经符号链接逃逸）；否则跳过。
 //
 // 另：工作区根下没有 workspaces 登记行的目录（无锚点）一律只在 Unanchored 里提示，不删。
+//
+// shortcut: 本票只扫当前 workspace.root 的直接子目录；历史 root 的清理属崩溃恢复（ADR 0004 启动 sweep），
+// 需要时再扩展为遍历 settings.workspace_roots 逐个跑同一套 sweep。
 func Clean(ctx context.Context, st *store.Store, root string, hooks Hooks) (CleanReport, error) {
 	rep := CleanReport{Root: root, Removed: []CleanItem{}, Skipped: []CleanItem{}, Unanchored: []string{}}
 	if strings.TrimSpace(root) == "" {
