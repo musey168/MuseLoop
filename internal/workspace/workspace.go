@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/musey168/museloop/internal/store"
 )
@@ -108,6 +109,33 @@ func BranchName(issueID, title string) string {
 		return "feat-" + issueID + "-" + s
 	}
 	return "feat-" + issueID
+}
+
+// WorkspaceKey 把工单号清洗成可用作目录名与 git 分支名的一段：只留字母数字与 ._-，
+// 其余折成单个 '-'，并去掉首尾的 . 与 -；清洗后为空时退回 task。
+// 因为 issue 主键形如 file:76 / github:o/r#3，含 ':' '/' 直接拿来做目录名与分支名会被文件系统与 git 拒绝。
+func WorkspaceKey(s string) string {
+	var b strings.Builder
+	prevDash := false
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '.' {
+			b.WriteRune(r)
+			prevDash = false
+		} else if !prevDash && b.Len() > 0 {
+			b.WriteByte('-')
+			prevDash = true
+		}
+	}
+	out := strings.Trim(b.String(), ".-")
+	if out == "" || strings.Trim(out, ".") == "" {
+		return "task"
+	}
+	for _, r := range out {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' && r != '.' && r != '-' {
+			return "task"
+		}
+	}
+	return out
 }
 
 // Slug 把标题压成小写连字符 slug：只留 a-z0-9，其余折成单个 '-'，最长 40。

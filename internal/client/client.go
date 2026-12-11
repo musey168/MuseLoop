@@ -274,6 +274,51 @@ func (c *Client) ArchiveProject(ctx context.Context, id string) (ProjectSummary,
 	return p, err
 }
 
+// Workspace 是工作区列表项，字段与引擎 JSON 对应。
+type Workspace struct {
+	IssueID     string `json:"issue_id"`
+	Identifier  string `json:"identifier"`
+	Title       string `json:"title"`
+	Path        string `json:"path"`
+	Branch      string `json:"branch"`
+	State       string `json:"state"`
+	IssueStatus string `json:"issue_status"`
+	Exists      bool   `json:"exists"`
+}
+
+// ListWorkspaces 调用 GET /api/v1/workspaces。
+func (c *Client) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
+	var resp struct {
+		Workspaces []Workspace `json:"workspaces"`
+	}
+	if err := c.get(ctx, "/api/v1/workspaces", &resp); err != nil {
+		return nil, err
+	}
+	return resp.Workspaces, nil
+}
+
+// CleanItem 是一条清理动作（已删或跳过）。
+type CleanItem struct {
+	IssueID string `json:"issue_id,omitempty"`
+	Path    string `json:"path"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// CleanReport 是一次清理的结果。
+type CleanReport struct {
+	Root       string      `json:"root"`
+	Removed    []CleanItem `json:"removed"`
+	Skipped    []CleanItem `json:"skipped"`
+	Unanchored []string    `json:"unanchored"`
+}
+
+// CleanWorkspaces 调用 POST /api/v1/workspaces/clean，清理终态工单的工作区。
+func (c *Client) CleanWorkspaces(ctx context.Context) (CleanReport, error) {
+	var rep CleanReport
+	err := c.post(ctx, "/api/v1/workspaces/clean", nil, &rep)
+	return rep, err
+}
+
 // DispatchPlan 与引擎派工计划 JSON 对应：dry-run 时输出「将要做什么」。
 type DispatchPlan struct {
 	Mode          string   `json:"mode"`

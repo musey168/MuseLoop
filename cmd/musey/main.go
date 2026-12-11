@@ -56,6 +56,8 @@ func main() {
 		runProject(os.Args[2:])
 	case "run":
 		runRun(os.Args[2:])
+	case "workspace":
+		runWorkspace(os.Args[2:])
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -77,6 +79,7 @@ func usage() {
   dispatch 手动派一张票（musey dispatch <工单号> [--dry-run]），与自动派工同流程
   project  项目列表、详情与归档（project list / show / archive）
   run      运行历史：列表、详情与实时跟随（run list / show / watch）
+  workspace 工作区列表与清理（workspace list / clean，清前先跑 before_remove 钩子）
   version  打印版本`)
 }
 
@@ -155,6 +158,10 @@ func runServe() {
 
 	engine := server.NewEngine(version)
 	engine.SetStore(st)
+	// 工作区清理：独立于派工，按配置的工作区根与钩子注入，HTTP 清理接口照常可用。
+	engine.SetWorkspaceCleaner(func(ctx context.Context) (workspace.CleanReport, error) {
+		return workspace.Clean(ctx, st, cfg.Workspace.Root, hooksFromConfig(cfg.Hooks))
+	})
 
 	// 自动派工主循环（#84）：配置齐全就起真循环，否则降级为仅心跳 + 过期回收（HTTP 照常可用）。
 	if started, err := startDispatchLoop(cfg, st, engine); err != nil {
@@ -1021,4 +1028,102 @@ func runDuration(r client.Run) string {
 		return "—"
 	}
 	return end.Sub(start).Round(time.Millisecond).String()
+}
+
+// runWorkspace 分派 workspace 子命令：list / clean。
+func runWorkspace(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "用法：musey workspace list [--json] | musey workspace clean [--json]")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "list":
+		runWorkspaceList(args[1:])
+	case "clean":
+		runWorkspaceClean(args[1:])
+	default:
+		fmt.Fprintf(os.Stderr, "未知子命令：musey workspace %s（可用 list / clean）\n", args[0])
+		os.Exit(1)
+	}
+}
+
+// parseAddrJSON 解析「[--addr host:port] [--json]」公共参数，返回地址与是否 JSON 输出。
+func parseAddrJSON(args []string) (addr string, asJSON bool) {
+	addr = server.ListenAddr
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		default:
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
+			os.Exit(1)
+		}
+	}
+	return addr, asJSON
+}
+
+// runWorkspaceList 经 HTTP 读取工作区列表，展示路径、工单、分支与状态。
+func runWorkspaceList(args []string) {
+	addr, asJSON := parseAddrJSON(args)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ws, err := client.New(addr).ListWorkspaces(ctx)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(ws, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if len(ws) == 0 {
+		fmt.Println("没有工作区")
+		return
+	}
+	for _, w := range ws {
+		issue := orDash(w.Identifier)
+		if w.Title != "" {
+			issue += " " + w.Title
+		}
+		exists := "在"
+		if !w.Exists {
+			exists = "缺失"
+		}
+		fmt.Printf("%s\t%s\t工单：%s\t状态：%s／%s\t目录：%s\n",
+			w.Path, orDash(w.Branch), issue, w.State, orDash(w.IssueStatus), exists)
+	}
+}
+
+// runWorkspaceClean 经 HTTP 清理终态工单的工作区（引擎删前先跑 before_remove 钩子）。
+func runWorkspaceClean(args []string) {
+	addr, asJSON := parseAddrJSON(args)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	rep, err := client.New(addr).CleanWorkspaces(ctx)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(rep, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	fmt.Printf("清理工作区（根：%s）\n", rep.Root)
+	fmt.Printf("已删除 %d 个：\n", len(rep.Removed))
+	for _, it := range rep.Removed {
+		fmt.Printf("  - %s（工单 %s）\n", it.Path, orDash(it.IssueID))
+	}
+	fmt.Printf("跳过 %d 个：\n", len(rep.Skipped))
+	for _, it := range rep.Skipped {
+		fmt.Printf("  - %s：%s\n", it.Path, it.Reason)
+	}
+	fmt.Printf("无锚点目录 %d 个（只提示，未清理）：\n", len(rep.Unanchored))
+	for _, p := range rep.Unanchored {
+		fmt.Printf("  - %s\n", p)
+	}
 }
