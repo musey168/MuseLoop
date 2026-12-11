@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -24,8 +25,9 @@ const (
 	DefaultHookTimeoutMS       = 60000
 )
 
-// 支持的用户层/仓库层顶层键，用于报错时列出期望值。
-var topLevelKeys = []string{"workspace", "max_concurrent_agents", "harness", "codex", "repos", "projects", "hooks"}
+// 支持的用户层/仓库层/项目层顶层键，用于报错时列出期望值。
+var topLevelKeys = []string{"workspace", "max_concurrent_agents", "harness", "codex", "repos", "projects", "hooks",
+	"name", "description", "default_repo", "workflow", "budget", "max_concurrent", "workspace_root"}
 
 // WorkspaceConfig 是工作区相关设置。
 type WorkspaceConfig struct {
@@ -46,6 +48,16 @@ type HooksConfig struct {
 	TimeoutMS    int    // 单个钩子超时（毫秒）
 }
 
+// BudgetConfig 是项目级预算（日/月 token 与成本上限、警告百分比）。
+// 成本/运行表（#89/#91）未就绪前只做配置加载与校验。
+type BudgetConfig struct {
+	DailyUSD      float64
+	MonthlyUSD    float64
+	DailyTokens   int
+	MonthlyTokens int
+	WarnPercent   int
+}
+
 // Config 是两层配置合并后的结果。
 type Config struct {
 	Workspace           WorkspaceConfig
@@ -55,6 +67,29 @@ type Config struct {
 	Hooks               HooksConfig
 	Repos               []repo.Spec
 	Projects            map[string]string
+
+	// 项目层字段：用户层可给默认值，项目配置文件同名键覆盖。
+	ProjectName          string
+	ProjectDescription   string
+	DefaultRepo          string
+	Workflow             string
+	Budget               BudgetConfig
+	ProjectMaxConcurrent int
+	ProjectWorkspaceRoot string
+}
+
+// ProjectConfig 是单个项目解析后的有效配置（用户层叠加该项目配置层）。
+type ProjectConfig struct {
+	ID                  string
+	Name                string
+	Description         string
+	DefaultRepo         string
+	Workflow            string
+	Budget              BudgetConfig
+	MaxConcurrent       int
+	MaxConcurrentAgents int
+	WorkspaceRoot       string
+	Repos               []repo.Spec
 }
 
 // ConfigError 描述单个配置键的错误：哪一层的哪个键、期望什么。
@@ -240,6 +275,79 @@ func applyMap(cfg *Config, raw map[string]any) error {
 				}
 				cfg.Projects[id] = s
 			}
+		case "name":
+			s, ok := val.(string)
+			if !ok {
+				return &ConfigError{Key: key, Expect: "字符串形式的项目显示名"}
+			}
+			cfg.ProjectName = s
+		case "description":
+			s, ok := val.(string)
+			if !ok {
+				return &ConfigError{Key: key, Expect: "字符串形式的项目说明"}
+			}
+			cfg.ProjectDescription = s
+		case "default_repo":
+			s, ok := val.(string)
+			if !ok {
+				return &ConfigError{Key: key, Expect: "字符串形式的本机 checkout 路径"}
+			}
+			cfg.DefaultRepo = expandHome(s)
+		case "workflow":
+			s, ok := val.(string)
+			if !ok {
+				return &ConfigError{Key: key, Expect: "字符串形式的流程模板名"}
+			}
+			cfg.Workflow = s
+		case "workspace_root":
+			s, ok := val.(string)
+			if !ok {
+				return &ConfigError{Key: key, Expect: "字符串形式的目录路径"}
+			}
+			cfg.ProjectWorkspaceRoot = expandHome(s)
+		case "max_concurrent":
+			n, ok := val.(int)
+			if !ok {
+				return &ConfigError{Key: key, Expect: "整数（0 表示只受全局与资源约束）"}
+			}
+			if n < 0 {
+				return &ConfigError{Key: key, Expect: "不小于 0 的整数"}
+			}
+			cfg.ProjectMaxConcurrent = n
+		case "budget":
+			m, err := asMap(key, val)
+			if err != nil {
+				return err
+			}
+			for k, v := range m {
+				switch k {
+				case "daily_usd", "monthly_usd":
+					f, ok := asFloat(v)
+					if !ok || f < 0 {
+						return &ConfigError{Key: "budget." + k, Expect: "不小于 0 的金额（美元）"}
+					}
+					if k == "daily_usd" {
+						cfg.Budget.DailyUSD = f
+					} else {
+						cfg.Budget.MonthlyUSD = f
+					}
+				case "daily_tokens", "monthly_tokens", "warn_percent":
+					n, ok := v.(int)
+					if !ok || n < 0 {
+						return &ConfigError{Key: "budget." + k, Expect: "不小于 0 的整数"}
+					}
+					switch k {
+					case "daily_tokens":
+						cfg.Budget.DailyTokens = n
+					case "monthly_tokens":
+						cfg.Budget.MonthlyTokens = n
+					case "warn_percent":
+						cfg.Budget.WarnPercent = n
+					}
+				default:
+					return &ConfigError{Key: "budget." + k, Expect: "无法识别的键；budget 下支持：daily_usd、monthly_usd、daily_tokens、monthly_tokens、warn_percent"}
+				}
+			}
 		default:
 			return &ConfigError{Key: key, Expect: "无法识别的键；支持的顶层键：" + strings.Join(topLevelKeys, "、")}
 		}
@@ -308,4 +416,89 @@ func expandHome(p string) string {
 		}
 	}
 	return p
+}
+
+// asFloat 兼容 YAML 把数字解成 int 或 float64 两种情况。
+func asFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case float64:
+		return n, true
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	}
+	return 0, false
+}
+
+// LoadProjects 以用户层为基线，逐个加载 projects: 注册的项目配置层，同名键项目层覆盖用户层。
+// 任一项目配置写错键，返回 *ConfigError 并指明错的键，拒绝启动（不静默降级）。
+func LoadProjects(userPath string) ([]ProjectConfig, error) {
+	base, err := Load(userPath, "")
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(base.Projects))
+	for id := range base.Projects {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	out := make([]ProjectConfig, 0, len(ids))
+	for _, id := range ids {
+		pc, err := loadOneProject(base, id, base.Projects[id])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, pc)
+	}
+	return out, nil
+}
+
+// loadOneProject 在用户层基线上叠加一个项目配置层，产出该项目的有效配置。
+// 项目配置路径可以是文件，也可以是一个仓库目录（此时读该仓库根的 museloop.yaml，
+// 即「单仓库项目默认读该仓库的配置」）。
+func loadOneProject(base *Config, id, path string) (ProjectConfig, error) {
+	eff := cloneConfig(base)
+	if err := applyFile(eff, resolveProjectFile(path)); err != nil {
+		return ProjectConfig{}, err
+	}
+	name := strings.TrimSpace(eff.ProjectName)
+	if name == "" {
+		name = id
+	}
+	wsRoot := eff.ProjectWorkspaceRoot
+	if wsRoot == "" {
+		wsRoot = eff.Workspace.Root
+	}
+	return ProjectConfig{
+		ID:                  id,
+		Name:                name,
+		Description:         eff.ProjectDescription,
+		DefaultRepo:         eff.DefaultRepo,
+		Workflow:            eff.Workflow,
+		Budget:              eff.Budget,
+		MaxConcurrent:       eff.ProjectMaxConcurrent,
+		MaxConcurrentAgents: eff.MaxConcurrentAgents,
+		WorkspaceRoot:       wsRoot,
+		Repos:               eff.Repos,
+	}, nil
+}
+
+// resolveProjectFile 把项目配置路径归一成具体文件：传目录则指向其中的 museloop.yaml。
+func resolveProjectFile(path string) string {
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		return filepath.Join(path, "museloop.yaml")
+	}
+	return path
+}
+
+// cloneConfig 深拷贝一份配置，供每个项目在独立基线上叠加，互不污染。
+func cloneConfig(c *Config) *Config {
+	out := *c
+	out.Repos = append([]repo.Spec(nil), c.Repos...)
+	out.Projects = make(map[string]string, len(c.Projects))
+	for k, v := range c.Projects {
+		out.Projects[k] = v
+	}
+	return &out
 }

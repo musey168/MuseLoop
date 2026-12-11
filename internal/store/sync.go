@@ -72,10 +72,14 @@ func (s *Store) SyncIssue(ctx context.Context, in IssueInput) (string, error) {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 
 	err = s.Write(ctx, func(tx *sql.Tx) error {
+		projectID, err := resolveIncomingProject(ctx, tx, in.ProjectID, remote.RepoURL)
+		if err != nil {
+			return err
+		}
 		row := tx.QueryRowContext(ctx, "SELECT "+issueColumns+" FROM issues WHERE id = ?", id)
 		cur, scanErr := scanIssue(row)
 		if errors.Is(scanErr, sql.ErrNoRows) {
-			return insertSynced(ctx, tx, id, source, in, remote, string(baselineJSON), now)
+			return insertSynced(ctx, tx, id, source, in, remote, projectID, string(baselineJSON), now)
 		}
 		if scanErr != nil {
 			return scanErr
@@ -87,7 +91,6 @@ func (s *Store) SyncIssue(ctx context.Context, in IssueInput) (string, error) {
 		}
 		merged := mergeTicket(cur, oldBaseline, remote)
 
-		projectID := strings.TrimSpace(in.ProjectID)
 		if projectID == "" && cur.ProjectID != nil {
 			projectID = *cur.ProjectID
 		}
@@ -130,8 +133,8 @@ func (s *Store) SyncIssue(ctx context.Context, in IssueInput) (string, error) {
 	return id, nil
 }
 
-// insertSynced 首次落库：直接取远端全部字段。
-func insertSynced(ctx context.Context, tx *sql.Tx, id, source string, in IssueInput, remote model.Ticket, baseline, now string) error {
+// insertSynced 首次落库：直接取远端全部字段。projectID 已在调用方按仓库地址归好。
+func insertSynced(ctx context.Context, tx *sql.Tx, id, source string, in IssueInput, remote model.Ticket, projectID, baseline, now string) error {
 	workType := strings.TrimSpace(in.WorkType)
 	if workType == "" {
 		workType = "code"
@@ -156,7 +159,7 @@ func insertSynced(ctx context.Context, tx *sql.Tx, id, source string, in IssueIn
 		(id, source, project_id, work_type, repo_url, identifier, title, body, status,
 		 labels, priority, assignee, url, extra, created_at, updated_at, first_seen_at, last_seen_at, sync_baseline)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		id, source, nullableString(in.ProjectID), workType, remote.RepoURL, remote.ID, remote.Title, remote.Body,
+		id, source, nullableString(projectID), workType, remote.RepoURL, remote.ID, remote.Title, remote.Body,
 		status, string(labels), nullableInt(remote.Priority), remote.Assignee, remote.URL, string(extraJSON),
 		remote.CreatedAt, remote.UpdatedAt, now, now, baseline,
 	); err != nil {

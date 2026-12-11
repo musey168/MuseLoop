@@ -81,6 +81,8 @@ func (e *Engine) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/health", e.handleHealth)
 	mux.HandleFunc("/api/v1/issues", e.handleIssues)
 	mux.HandleFunc("/api/v1/issues/", e.handleIssueRoute)
+	mux.HandleFunc("/api/v1/projects", e.handleProjectList)
+	mux.HandleFunc("/api/v1/projects/", e.handleProjectRoute)
 	// 兜底：未命中的路径统一走 404 错误体，而不是 Go 默认的纯文本。
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, NewAPIError(CatNotFound, "not_found",
