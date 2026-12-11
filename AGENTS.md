@@ -6,15 +6,22 @@ worktree 里执行 → 自己验证、自己提 PR、自己接反馈 → 接着�
 
 当前仓库里只有文档：
 
+- `docs/` —— 规格（定稿后照着写代码）
 - `docs/research/` —— 调研与选型
 - `docs/agents/` —— 工程技能的仓库级配置
 
-需求和规格尚未定。定之前不动代码。
+规格已定，代码尚未开始。动代码前先读 `docs/规格-总览.md`。
 
 ## 规格在哪
 
 | 文件 | 内容 |
 |---|---|
+| `docs/规格-总览.md` | 边界、组成、五段交付、硬约束、不做清单 |
+| `docs/功能规格.md` | 逐条功能与验收标准 |
+| `docs/规格-架构.md` | 组件、目录结构、关键时序、并发模型 |
+| `docs/规格-数据表.md` | SQLite 表清单与索引 |
+| `docs/规格-接口.md` | CLI 命令表、HTTP 接口表、Prometheus 指标、OpenAPI |
+| `docs/规格-界面.md` | dashboard 页面清单 |
 | `docs/功能选型.md` | 逐项功能选型，标注每条取自 Sortie 还是 LoopForge |
 | `docs/research/选型答疑.md` | 待决项的证据与理由 |
 | `docs/research/Sortie-与-LoopForge-选型对比.md` | 两个项目的完整功能对照 |
