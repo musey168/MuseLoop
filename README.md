@@ -51,11 +51,13 @@ scripts/serve-local.sh  # 起后端和 Web 界面，不用 Docker
 派第一个工：
 
 ```bash
-museloop launch --agents codex --session-name 派工    # 起一个会话
+museloop launch --agents codex --session-name dispatch   # 起一个会话
 museloop session list                                # 看有哪些会话
 museloop session status museloop-1a2b3c4d --workers  # 看节点状态
 museloop session send museloop-1a2b3c4d "把后端测试跑完并汇总结果" --timeout 600
 ```
+
+会话名只能用字母、数字、下划线和连字符，首字符不能是连字符。
 
 ## 它能做什么
 
