@@ -25,7 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 CI_WORKFLOW = REPO_ROOT / ".github/workflows/ci.yml"
 BASELINE = REPO_ROOT / ".coverage-baseline.json"
-RATCHET = REPO_ROOT / "cao_mcp_apps/scripts/coverage-ratchet.mjs"
+RATCHET = REPO_ROOT / "museloop_mcp_apps/scripts/coverage-ratchet.mjs"
 
 
 def _addopts() -> str:
@@ -39,7 +39,7 @@ def _ci_coverage_invocations() -> list[str]:
     """The package-wide coverage run, excluding provider-only coverage targets."""
     text = CI_WORKFLOW.read_text()
     blocks = re.findall(r"uv run pytest(?:[^\n]*\\\n)*[^\n]*", text)
-    return [b for b in blocks if re.search(r"--cov=src/cli_agent_orchestrator(?:\s|\\)", b)]
+    return [b for b in blocks if re.search(r"--cov=src/museloop(?:\s|\\)", b)]
 
 
 class TestBranchCoverageIsCollected:

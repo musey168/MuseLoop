@@ -1,9 +1,9 @@
 """Regression test for issue #610: the built wheel must ship the web UI.
 
-cli-agent-orchestrator v2.4.1 published a wheel with no ``web_ui/`` directory, so
+museloop v2.4.1 published a wheel with no ``web_ui/`` directory, so
 ``GET /`` 404'd for every operator instead of serving the dashboard. The root cause:
 ``[tool.hatch.build] artifacts`` in pyproject.toml force-includes the gitignored
-``src/cli_agent_orchestrator/web_ui/**`` build output, and hatchling treats a glob that
+``src/museloop/web_ui/**`` build output, and hatchling treats a glob that
 matches nothing as a silent no-op — no error, no warning — when the ``npm run build``
 step that populates it was skipped or failed.
 
@@ -17,7 +17,7 @@ succeeded.
 
 WHY IT ASSERTS A FILE SET AND NOT ``index.html`` (issue #705)
 -------------------------------------------------------------
-Asserting only ``cli_agent_orchestrator/web_ui/index.html`` cannot tell "the web UI
+Asserting only ``museloop/web_ui/index.html`` cannot tell "the web UI
 shipped" apart from "only its entry point shipped". Measured on this branch: narrowing
 the artifacts glob from ``web_ui/**`` to ``web_ui/index.html`` produced a wheel whose
 only web UI member was ``index.html``, and an index.html-only assertion passed against
@@ -32,7 +32,7 @@ and CSS 404 — issue #610's operator-visible symptom, reached with the check gr
 narrowed or typo'd glob is precisely the failure this test's docstring claims it exists
 to catch, so the assertions below are:
 
-1. Every file Vite wrote under ``src/cli_agent_orchestrator/web_ui/`` is a wheel member.
+1. Every file Vite wrote under ``src/museloop/web_ui/`` is a wheel member.
    Vite emits five (``index.html``, two favicons, one hashed CSS bundle, one hashed JS
    bundle); the set is read from the tree rather than hardcoded because the bundle names
    carry a content hash that changes on every web change.
@@ -58,13 +58,13 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-WEB_UI_DIR = REPO_ROOT / "src" / "cli_agent_orchestrator" / "web_ui"
+WEB_UI_DIR = REPO_ROOT / "src" / "museloop" / "web_ui"
 WEB_UI_INDEX = WEB_UI_DIR / "index.html"
 
 # The directory hatchling stores the web UI under INSIDE the wheel:
-# `packages = ["src/cli_agent_orchestrator", ...]` strips the `src/` prefix, matching how
+# `packages = ["src/museloop", ...]` strips the `src/` prefix, matching how
 # `scripts/build_tui.py` derives the same mapping for the TUI binary.
-WHEEL_WEB_UI_PREFIX = "cli_agent_orchestrator/web_ui/"
+WHEEL_WEB_UI_PREFIX = "museloop/web_ui/"
 WHEEL_MEMBER = WHEEL_WEB_UI_PREFIX + "index.html"
 
 # `src="/assets/index-<hash>.js"` / `href="/assets/index-<hash>.css"` / `href="/favicon.svg"`.
@@ -168,7 +168,7 @@ def _build_wheel_members(tmp_path: Path, project_root: Path = REPO_ROOT) -> set[
     # building one wheel here does not also trigger an unrelated `cargo build` (issue #610
     # is unrelated to the Rust binary, and a cargo compile would make this test slow and
     # dependent on a toolchain/network it does not need).
-    env["CAO_TUI_AUTOBUILD"] = "0"
+    env["MUSELOOP_TUI_AUTOBUILD"] = "0"
 
     result = subprocess.run(
         ["uv", "build", "--wheel", "--out-dir", str(tmp_path)],
@@ -216,7 +216,7 @@ def web_ui_build_is_complete(web_ui_dir: Path = WEB_UI_DIR) -> bool:
 @pytest.mark.skipif(
     not WEB_UI_INDEX.is_file(),
     reason=(
-        f"src/cli_agent_orchestrator/web_ui/index.html does not exist — the web UI has "
+        f"src/museloop/web_ui/index.html does not exist — the web UI has "
         "not been built in this environment. Run `cd web && npm ci && npm run build` "
         "first. This is exactly the precondition a broken/skipped release build violates "
         "(issue #610); skipping rather than failing here keeps this test from firing in "
@@ -281,7 +281,7 @@ def test_wheel_ships_the_web_ui(tmp_path):
 
 @pytest.mark.skipif(
     not (WEB_UI_DIR / "favicon.svg").is_file(),
-    reason="src/cli_agent_orchestrator/web_ui/favicon.svg does not exist — build the web UI first.",
+    reason="src/museloop/web_ui/favicon.svg does not exist — build the web UI first.",
 )
 def test_wheel_omitting_a_referenced_favicon_is_caught(tmp_path):
     """Negative control for issue #705's favicon gap.
@@ -298,7 +298,7 @@ def test_wheel_omitting_a_referenced_favicon_is_caught(tmp_path):
     `pytest -n auto`.
     """
     project_root = _copy_project_tree(tmp_path / "src-copy")
-    web_ui_copy = project_root / "src" / "cli_agent_orchestrator" / "web_ui"
+    web_ui_copy = project_root / "src" / "museloop" / "web_ui"
     (web_ui_copy / "favicon.svg").unlink()
 
     assert not web_ui_build_is_complete(web_ui_dir=web_ui_copy), (

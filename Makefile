@@ -21,7 +21,7 @@ check-ext-apps-skills:
 	uv run python scripts/vendor_ext_apps_skills.py --check
 
 # --- Agent Plugins 1.0.0 pinned schemas -------------------------------------
-# Agent Plugins §5.2 forbids retrieving a schema while loading a plugin, so CAO
+# Agent Plugins §5.2 forbids retrieving a schema while loading a plugin, so MUSELOOP
 # validates against bytes committed to this repo. See docs/agent-plugins.md.
 
 # Re-fetch the canonical 1.0.0 schemas and rewrite PIN.json. Requires network.
@@ -33,12 +33,12 @@ refresh-agent-plugins-schemas:
 check-agent-plugins-schemas:
 	uv run python scripts/vendor_agent_plugins_schemas.py --check
 
-# --- CAO's own Agent Plugins packages ---------------------------------------
-# CAO's own packages (`cao`, `cao-contributor`, `cao-agent-plugin-lifecycle`,
-# `cao-ag-ui-builder`), generated from the canonical skills/ tree and committed.
+# --- MUSELOOP's own Agent Plugins packages ---------------------------------------
+# MUSELOOP's own packages (`museloop`, `museloop-contributor`, `museloop-agent-plugin-lifecycle`,
+# `museloop-ag-ui-builder`), generated from the canonical skills/ tree and committed.
 # See docs/agent-plugins.md.
 
-# Regenerate every package from its allowlist at CAO's package version. This
+# Regenerate every package from its allowlist at MUSELOOP's package version. This
 # moves the pin; the release workflow's regenerate-agent-plugin job runs it.
 agent-plugin:
 	uv run python scripts/build_agent_plugin.py
@@ -61,10 +61,10 @@ check-agent-plugin:
 check-agent-plugin-links:
 	uv run python scripts/build_agent_plugin.py --check-links
 
-# --- CAO Dojo AG-UI trace (#1116) --------------------------------------------
-# See examples/ag-ui/cao-dojo/README.md, "Recorded trace and drift checks".
-AGUI_TOOLS := examples/ag-ui/cao-dojo/tools
-AGUI_TRACE := examples/ag-ui/cao-dojo/trace/cao-dojo-trace.ndjson
+# --- MUSELOOP Dojo AG-UI trace (#1116) --------------------------------------------
+# See examples/ag-ui/museloop-dojo/README.md, "Recorded trace and drift checks".
+AGUI_TOOLS := examples/ag-ui/museloop-dojo/tools
+AGUI_TRACE := examples/ag-ui/museloop-dojo/trace/museloop-dojo-trace.ndjson
 AGUI_NODE_DIR := examples/ag-ui/ag-ui-stock-client-live
 RECORD_PORT ?= 19899
 # The release-path check is stdlib-only, so the publish workflow runs it with a
@@ -74,7 +74,7 @@ AGUI_PY ?= uv run python
 # Record the published trace from a real Claude Code run. LOCAL ONLY: needs a
 # logged-in `claude` on PATH and a clean checkout, and runs two short haiku
 # sessions (see trace/README.md for the measured spend). Runs an isolated
-# cao-server on RECORD_PORT (never 9889).
+# museloop-server on RECORD_PORT (never 9889).
 record-agui-trace:
 	uv run python $(AGUI_TOOLS)/record_trace.py --live --port $(RECORD_PORT) --out $(AGUI_TRACE)
 
@@ -82,7 +82,7 @@ record-agui-trace:
 # node (upstream enforceEvents + verifyEvents over an offline capture and, once
 # recorded, the published trace), then the re-record debt as a warning.
 check-agui-trace:
-	uv run pytest test/examples/test_cao_dojo_trace_leaks.py test/examples/test_cao_dojo_trace_replay.py test/examples/test_cao_dojo_trace_recorder.py -q --no-cov
+	uv run pytest test/examples/test_museloop_dojo_trace_leaks.py test/examples/test_museloop_dojo_trace_replay.py test/examples/test_museloop_dojo_trace_recorder.py -q --no-cov
 	@if [ ! -d $(AGUI_NODE_DIR)/node_modules ]; then \
 		echo "check-agui-trace: run 'npm ci' in $(AGUI_NODE_DIR) first (the node lane needs the pinned @ag-ui/client)" >&2; \
 		exit 1; \

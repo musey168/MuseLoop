@@ -10,9 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.6.0] - 2026-12-07
 
 - **Kiro CLI: a failed response stream reads as ERROR**. When the response stream of a turn
-  fails, Kiro CLI 3.5.0 shows an error text and then its idle prompt. CAO read that turn as
+  fails, Kiro CLI 3.5.0 shows an error text and then its idle prompt. MUSELOOP read that turn as
   completed, so a workflow step or a handoff ended as if the agent had answered. A PR review seat
-  then showed "the agent did not call workflow_return" as the cause. CAO now finds the two Kiro
+  then showed "the agent did not call workflow_return" as the cause. MUSELOOP now finds the two Kiro
   texts for this failure, an unexpected error and a network failure, and the terminal reads as
   ERROR.
 - **Approve & run no longer comes back after a run starts**. In the Workflows tab, a started run
@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `FleetClient.terminal_status` now reads with a 5s timeout (the same ceiling the local
   status poll in `wait_until_terminal_status` uses) instead of the module-wide 60s read
   timeout. Each status read stops after 5s to connect and 5s without data, so a stalled
-  broker can overrun `cao worker send --timeout` by about 6s instead of about 60s.
+  broker can overrun `museloop worker send --timeout` by about 6s instead of about 60s.
 - **Workspace split panes fill themselves**. Picking 2 or 4 panes in the Workspace tab now
   shows the session's other agents in the empty panes, in tab order, instead of leaving them
   blank. Panes already showing an agent keep it, and clicking the current layout again refills
@@ -42,12 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Python syntax colouring, line numbers and lint findings in a near-window-size dialog,
   with line wrapping, real browser full screen, and clear Exit/Esc controls.
 
-- **Kiro CLI installs keep the CAO callback tools**. A profile that declares
-  `cao-mcp-server` and pins `allowedTools` without `@cao-mcp-server` used to install with a
+- **Kiro CLI installs keep the MUSELOOP callback tools**. A profile that declares
+  `museloop-mcp-server` and pins `allowedTools` without `@museloop-mcp-server` used to install with a
   `tools` list that hid `send_message`, `complete_assignment`, `workflow_return` and
-  `answer_user_prompt`, though the CAO tool gate always allows them. An assigned worker could
-  not report back, and a structured workflow step could not return its answer. `cao install`
-  now adds `@cao-mcp-server/<tool>` for each of the four the grant does not cover, and the
+  `answer_user_prompt`, though the MUSELOOP tool gate always allows them. An assigned worker could
+  not report back, and a structured workflow step could not return its answer. `museloop install`
+  now adds `@museloop-mcp-server/<tool>` for each of the four the grant does not cover, and the
   delegation ceiling treats them as granting nothing new. Reinstall such profiles to pick
   this up.
 
@@ -62,7 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "/" command menu footer is no longer read as a blocking selector. v3 status is unchanged. Tests
   replay real 7501 traces (approve, deny, esc, ctrl-c, exit, queue-mode footer).
 
-- **`cao memory show` finds an existing key when recall ranks by BM25** (#1329).
+- **`museloop memory show` finds an existing key when recall ranks by BM25** (#1329).
 - **herdr backend: event-driven inbox delivery works again on herdr 0.9.x (protocol 22)**.
   herdr ≥0.9 acks a broadcast `pane.updated` subscription but no longer emits it on
   agent-status transitions, so every inbox delivery silently fell back to the 30s
@@ -79,18 +79,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   provider's post-turn flush-wait, offloaded off the event loop and stopping as soon as the
   message lands.
 
-- Add experimental `cao remote` local box registry and read-only prerequisite checks.
+- Add experimental `museloop remote` local box registry and read-only prerequisite checks.
 - **Workflow scripts with an f-string `step_id` whose own text breaks the step id rule are refused** (#1396).
   A `step_id` must be 1-64 characters from `[A-Za-z0-9_-]`. `step_id=f"review:{name}"` used to pass
   validation and then get a 422 from `POST /terminals/run-step` on every call, since no value of
   `name` can remove the colon. The lint gate now flags it, so `workflow validate`, workflow create and
-  update, and `cao workflow run` all refuse such a script before any step starts. A stored workflow
-  written that way needs its ids changed. The fan-out example in the `cao-workflow` skill and in
+  update, and `museloop workflow run` all refuse such a script before any step starts. A stored workflow
+  written that way needs its ids changed. The fan-out example in the `museloop-workflow` skill and in
   `docs/workflows.md` used this shape and now builds a valid id from each file name.
-- **`cao update` keeps CAO's extras and its `--with` packages when it unpins a version-pinned install** (#1260).
-  `uv tool install cli-agent-orchestrator@latest --upgrade` rewrote the receipt with only a bare CAO in it,
-  so CAO's own extras (`[agui]`, `[otel]`) and extra packages such as a decider were uninstalled. Both are
-  now passed back. If the receipt holds something `cao update` can't pass back (a git, URL, editable or
+- **`museloop update` keeps MUSELOOP's extras and its `--with` packages when it unpins a version-pinned install** (#1260).
+  `uv tool install cli-agent-orchestrator@latest --upgrade` rewrote the receipt with only a bare MUSELOOP in it,
+  so MUSELOOP's own extras (`[agui]`, `[otel]`) and extra packages such as a decider were uninstalled. Both are
+  now passed back. If the receipt holds something `museloop update` can't pass back (a git, URL, editable or
   marker entry, or index settings under `[tool.options]` alongside any carried package, whose dependencies
   would be resolved without them), it stops before uv runs and prints the receipt path and a command to
   finish by hand.
@@ -101,7 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   benchmarks. Lesson promotion reads `access_count`, so inspection can no
   longer make a lesson promotion-eligible. Long key truncation is visible in
   `memory_store` results and long links resolve through the same sanitiser.
-  `cao memory doctor --fixtures` inventories synthetic residue and audit volume
+  `museloop memory doctor --fixtures` inventories synthetic residue and audit volume
   as a dry-run; `--apply` requires a backup and moves fixture topic files to
   quarantine without deleting them. Audit-log day files are report-only and
   remain in place because they can also hold real events. The test harness now
@@ -111,24 +111,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Memory topics without a canonical entry heading are visible again** (#1329). The
   default-on `memory.parser.lenient` parser accepts a valid topic header with body content,
   including minute-precision timestamps; set it to `false` for the legacy behavior. LLM
-  compiles now carry exactly one CAO-owned heading dated by the newest entry, so compilation
-  does not refresh a fact's recency. `cao memory repair` indexes fallback-dated topics instead
+  compiles now carry exactly one MUSELOOP-owned heading dated by the newest entry, so compilation
+  does not refresh a fact's recency. `museloop memory repair` indexes fallback-dated topics instead
   of skipping them, while `--apply --add-headings` first writes a `.md.bak` copy and then adds
   the heading. Recency-ranked keyword results can shift because previously invisible notes now
   participate; a later phase adds the BM25 default.
-- **Synthetic memory-evaluation arms run with their own CAO settings homes**, so
+- **Synthetic memory-evaluation arms run with their own MUSELOOP settings homes**, so
   future memory phases can measure their setting without changing the legacy baseline (#1329).
 - **Synthetic memory retrieval evaluation fixtures and baseline harness** measure
   current-first strictly in every arm: a current note counts only when it
   ranks first in both fixed wiki-listing orders. Tokens per recall can still vary
   slightly by filesystem (#1329).
-- **Provider memory file writes now default off** (#1335). CAO delivers each terminal's
+- **Provider memory file writes now default off** (#1335). MUSELOOP delivers each terminal's
   memory without writing it into project files that can be committed. Interactive
-  `cao launch` sessions using a runtime start-prompt provider — Claude Code, Codex,
+  `museloop launch` sessions using a runtime start-prompt provider — Claude Code, Codex,
   Kimi CLI, Antigravity CLI, OMP, Grok CLI, MiniMax Code, or Qwen Code — receive it in that
   prompt; orchestrated terminals retain task-aware first-message delivery. Set
   `memory.injection.write_project_files=true` to opt back into the legacy provider-file
-  behavior. With `memory.enabled=false`, CAO does not inspect or clean up those files.
+  behavior. With `memory.enabled=false`, MUSELOOP does not inspect or clean up those files.
 
 - **Memory injection no longer leaves stale provider context or drops a scope behind one
   long note** (#1329). Claude Code, Codex and Kiro provider files receive UTC-stamped
@@ -139,14 +139,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cwd_hash` aliases. `memory.injection.clear_on_empty` and
   `memory.injection.v1_fixes` both default to `true`; setting either to `false` restores
   its legacy behavior.
-- **Docs: the retrospector profile, the `store_lesson` description, the self-learning guides and the `cao-learning` skill no longer say lessons reach future sessions or can be recalled by a curator or supervisor, or that they are injected into new sessions** (#1335, #1329).
+- **Docs: the retrospector profile, the `store_lesson` description, the self-learning guides and the `museloop-learning` skill no longer say lessons reach future sessions or can be recalled by a curator or supervisor, or that they are injected into new sessions** (#1335, #1329).
   A lesson is found only by the owning agent's `memory_recall` or a promoted `## Learned Patterns` block.
   A supervisor's recall returns only lessons under its own profile, so it tells the worker to recall.
-  Lessons live in agent scope, which the session-start `<cao-memory>` block does not include, so an agent
+  Lessons live in agent scope, which the session-start `<museloop-memory>` block does not include, so an agent
   finds them through `memory_recall` or a promoted `## Learned Patterns` block. Promotion happens only when
-  an operator runs `cao memory promote --apply`, and lessons filed under an ephemeral agent's generated name
+  an operator runs `museloop memory promote --apply`, and lessons filed under an ephemeral agent's generated name
   are not found by a later one.
-- **Approval effect:** This release edits the bundled `retrospector` profile, and bundled profiles are part of every script-tier plan identity, so after upgrading every `plan_id` changes and the first new run of each script-tier plan is refused until you re-approve it with `cao workflow approve <plan_id>`. A run admitted before the upgrade resumes on its frozen `plan_id`, but its next `retrospector` step is refused with "changed after this run was approved", and you start a new run. YAML workflows and runs with approval enforcement off are unaffected. If you ran `cao install retrospector` for a provider, that install saved a local copy of the profile. That copy takes precedence over the bundled profile, so this upgrade and `cao install retrospector` do not change the prompt, and this edit does not change your `plan_id`s. To use the new prompt, install the bundled file by its path for each provider that you installed it for, for example `cao install <CAO package dir>/agent_store/retrospector.md --provider copilot_cli`. Then re-approve, because the new copy changes every `plan_id`.
+- **Approval effect:** This release edits the bundled `retrospector` profile, and bundled profiles are part of every script-tier plan identity, so after upgrading every `plan_id` changes and the first new run of each script-tier plan is refused until you re-approve it with `museloop workflow approve <plan_id>`. A run admitted before the upgrade resumes on its frozen `plan_id`, but its next `retrospector` step is refused with "changed after this run was approved", and you start a new run. YAML workflows and runs with approval enforcement off are unaffected. If you ran `museloop install retrospector` for a provider, that install saved a local copy of the profile. That copy takes precedence over the bundled profile, so this upgrade and `museloop install retrospector` do not change the prompt, and this edit does not change your `plan_id`s. To use the new prompt, install the bundled file by its path for each provider that you installed it for, for example `museloop install <MUSELOOP package dir>/agent_store/retrospector.md --provider copilot_cli`. Then re-approve, because the new copy changes every `plan_id`.
 - **Memory recall can opt into BM25-first query ranking** with
   `memory.ranking.default_sort="bm25"` (#1329). The default remains `recency`;
   explicit `search_mode` and `sort_by` arguments keep precedence, and no-query listings
@@ -162,24 +162,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   already writes: `false` until the check passes, `true` after it, and `null` for other
   providers and for Kiro rows older than the column, never coerced to `false`. A client that
   picks terminals by `status` can now skip a Kiro terminal that reads `idle` but whose input
-  CAO refuses. `GET /sessions/{name}` and `GET /sessions/{name}/terminals` carry it too, read
+  MUSELOOP refuses. `GET /sessions/{name}` and `GET /sessions/{name}/terminals` carry it too, read
   from the rows they already fetch, and so do the create responses (`POST /sessions` and both
   `POST /sessions/{name}/terminals` routes): `true` for a synchronous Kiro create, which returns
   only after the check passed, and `false` for a deferred one, still being checked. Read-only:
   the gate itself is unchanged.
-- **CAO terminals running bash, or zsh set up without its own `HISTFILE`, no longer write
+- **MUSELOOP terminals running bash, or zsh set up without its own `HISTFILE`, no longer write
   agent launch commands to your shell history.** Every tmux session, window and pane and every
-  herdr pane that CAO creates now gets `HISTFILE=/dev/null` in its environment, set after
-  operator-forwarded `--env` values, as `CAO_TERMINAL_ID` is. Your shell config is not changed,
+  herdr pane that MUSELOOP creates now gets `HISTFILE=/dev/null` in its environment, set after
+  operator-forwarded `--env` values, as `MUSELOOP_TERMINAL_ID` is. Your shell config is not changed,
   so a shell that sets `HISTFILE` at startup still records the launch line: stock macOS zsh
   (its `/etc/zshrc` sets `HISTFILE`) and any rc file that assigns `HISTFILE`. The value is set
-  on the tmux session CAO creates, so a window you open yourself in that session later also
+  on the tmux session MUSELOOP creates, so a window you open yourself in that session later also
   inherits `HISTFILE=/dev/null` and keeps no history.
 - **`assign` again tells every worker to send its results back with `send_message`** (#1247).
   Since #1247, `assign` left the "send results back to terminal X using send_message" instruction
   out of the task, and returned a note that the worker could not reply, whenever the worker's
-  profile named a `provider` and its `mcpServers` did not list `cao-mcp-server`. Providers such as
-  `claude_code` load `cao-mcp-server` from the user's own MCP config instead, so a custom profile
+  profile named a `provider` and its `mcpServers` did not list `museloop-mcp-server`. Providers such as
+  `claude_code` load `museloop-mcp-server` from the user's own MCP config instead, so a custom profile
   that pins `provider:` lost the instruction for a worker that had the tool. The instruction is
   appended whenever sender-ID injection is on, as before #1247, and the auto-forward fallback
   still covers a worker that does not reply. The `worker_can_reply` query parameter on terminal
@@ -188,7 +188,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Kiro v3 helpers can admit unlisted kiro-cli versions with an operator opt-in.**
   `kiro.v3_admission: "observed"` borrows the newest same-major schema row
   at or below the probed version, for versions from 2.35.1 to below 4.0.0. The existing
-  pending-version opt-in is required when that newest row is pending; CAO never falls
+  pending-version opt-in is required when that newest row is pending; MUSELOOP never falls
   back to an older verified row. Versions must use canonical ASCII parts of at most six digits.
   The v3 capability probe and every live check remain required before task input;
   each admission logs a WARNING and reports both versions in `launch_notes`. Strict admission stays the default
@@ -209,34 +209,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   already ended, or one made after the completion, is not announced. If the call's record has left
   the 500-record, 24-hour event log, its end is still not recoverable. Wire-visible: the
   `TOOL_CALL_START` for an `assign` or `handoff` carried `toolCallName: "OrchestrationType.ASSIGN"`
-  (the enum's `str()`); it is now `"assign"` or `"handoff"`, as `metadata.cao.orchestrationType`
-  already was. The `cao-legacy` framing is unchanged: JSON already wrote the enum as `"assign"`
+  (the enum's `str()`); it is now `"assign"` or `"handoff"`, as `metadata.museloop.orchestrationType`
+  already was. The `museloop-legacy` framing is unchanged: JSON already wrote the enum as `"assign"`
   there.
 - **An off-list `emit_ui` call now shows as refused on the AG-UI stream** (#1158). The caller
   still gets the same 400, and the component still never renders. The server also publishes a
   metadata-only refusal record: the requested name with every unsafe character replaced and a
   short hash always appended (at most 33 bytes, never equal to an allow-listed name), and the
-  terminal only if CAO knows it. The props are never read. Repeats are deduped and
+  terminal only if MUSELOOP knows it. The props are never read. Repeats are deduped and
   rate-limited per terminal and per server, and folded into a `more_refused` count. Refusals
   hold at most a tenth of the event log, so real events keep their replay horizon; only refusals inside the 24 h window count, and a server warning is logged when that share fills. The visible part of the name is caller text, cut to 24 characters. The record
   goes into the event log, so a reconnect resumes after it, and onto the bus with a new
   `publish_lossy`: it is queued only below half a subscriber's queue, and a real event that
   meets a full queue displaces the newest one, so refusals never cause an overflow
-  (`RUN_ERROR cao.stream_overflow`) that the real events alone would not. The operator
+  (`RUN_ERROR museloop.stream_overflow`) that the real events alone would not. The operator
   dashboard caps refused entries at 20, apart from real ones. `docs/agui.md` describes the
   record.
 
 - **`assign` and `handoff` now work when the caller can't read the agent store.** A CLI that
   sandboxes its MCP servers (for example kiro-cli with `"sandbox": true`, which hides `~/.aws`)
-  made every profile read in `cao-mcp-server` fail with `Permission denied`, so `assign` failed.
-  On an OS-level read error the client now fetches the parsed profile from cao-server
+  made every profile read in `museloop-mcp-server` fail with `Permission denied`, so `assign` failed.
+  On an OS-level read error the client now fetches the parsed profile from museloop-server
   (`GET /agents/profiles/{name}`). The child's allowed tools and its pinned `provider` are worked
   out from that copy exactly as from a local read. Before, a pinned provider could silently fall
   back to the supervisor's. Not-found and parse errors behave as before. The profile reader also
   now treats a permission error as an error on every Python version: Python 3.14's
   `Path.exists()` reports it as "absent", which skipped the fallback.
 - **A failed supervisor launch no longer kills the workers in its session** (#1277). While
-  `cao launch` waits for its supervisor to start, the pane is already live, so the supervisor
+  `museloop launch` waits for its supervisor to start, the pane is already live, so the supervisor
   can assign workers into its own session. When the start then timed out, the rollback killed
   the whole session, workers included, and their launch records said `pane_closed`. Now, if
   other terminals have joined the session, only the failed terminal's window and record are
@@ -245,53 +245,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session ends with the new `end_reason` `creator_rollback`. On Claude Code, a resumed launch
   (`--resume-session-id`) is ready as soon as its input box shows, instead of always waiting the
   full `provider_init_timeout`. A supervisor that is processing at the deadline counts as started
-  when it was seen ready first or has already made a recorded CAO call.
+  when it was seen ready first or has already made a recorded MUSELOOP call.
 - **`assign` guarantees a callback by default.** If a worker goes idle without calling
   `send_message`, the server forwards its last response to the caller, labelled as auto-forwarded;
   if the worker is deleted or errors first, the caller is told, and if a message or the task cannot
   be delivered (including a restart before the task was delivered), the caller gets a
-  `[CAO delivery failed]` notice. Opt out per call with
+  `[MUSELOOP delivery failed]` notice. Opt out per call with
   `expect_callback=False`. `send_message` gains `expect_reply` for terminals you did not assign.
   Local assigns only; `target_host` and elastic workers are not covered (#1246). A forward waits
   until the worker has started on the last message delivered to it; a worker that shows no sign of
-  work for `CAO_DELEGATION_PICKUP_TIMEOUT_SECONDS` (default 300) after a delivery is forwarded with
-  a header saying the message may not have been picked up. With `CAO_EAGER_INBOX_DELIVERY=true`, a
+  work for `MUSELOOP_DELEGATION_PICKUP_TIMEOUT_SECONDS` (default 300) after a delivery is forwarded with
+  a header saying the message may not have been picked up. With `MUSELOOP_EAGER_INBOX_DELIVERY=true`, a
   message can reach a worker in the middle of a turn, and the forward can then send the answer of
   that turn.
 
 - **A hung FIFO-writer test fails in 10 seconds instead of holding CI** (#1251 follow-up).
   `test_stdin_closing_before_any_reader_ends_the_writer` called the writer in-process, so a
   regression to a blocking `open()` would have hung the pytest worker; it now runs the writer in
-  a daemon thread joined with a timeout. The Unit Tests job and the CAO MCP Apps job, whose backend
+  a daemon thread joined with a timeout. The Unit Tests job and the MUSELOOP MCP Apps job, whose backend
   coverage step runs the same suite, also gain `timeout-minutes: 60`, so any hung test ends the
   job within an hour instead of GitHub's default of six.
-- **A failed write of `cao-grants.json` no longer lets a later install remove a key you added**
-  (#1289). When a profile dropped an MCP server, `cao install --provider opencode_cli` removed
+- **A failed write of `museloop-grants.json` no longer lets a later install remove a key you added**
+  (#1289). When a profile dropped an MCP server, `museloop install --provider opencode_cli` removed
   the grant from `opencode.json` and then updated the record; if the record could not be
   written (a read-only directory, a full disk) it still listed the removed key, and every later
-  install removed a key of that name, even one you had added by hand. CAO now writes the record
+  install removed a key of that name, even one you had added by hand. MUSELOOP now writes the record
   first. If it cannot, the grant is left in `opencode.json` with a warning and withdrawn by the
   next install that can write the record; if `opencode.json` then cannot be written, the old
   record row is put back. A grant that the record does not list, but that plugin-store
-  containment proves is CAO's, is still withdrawn at once. If CAO is killed between the two writes, the grant stays in
+  containment proves is MUSELOOP's, is still withdrawn at once. If MUSELOOP is killed between the two writes, the grant stays in
   `opencode.json` without a record row; delete it by hand.
-- **The OpenCode grant writer no longer replaces a damaged `cao-grants.json`** (#1271). When
-  the sidecar beside `opencode.json` could not be read as a grant record, `cao install
+- **The OpenCode grant writer no longer replaces a damaged `museloop-grants.json`** (#1271). When
+  the sidecar beside `opencode.json` could not be read as a grant record, `museloop install
   --provider opencode_cli` started from an empty record and wrote it back, dropping every other
   agent's recorded grants. It now leaves the file as it is, logs a warning that names it and
   says to repair it by hand (deleting it drops every agent's recorded grants), and does not
   record this agent's grants. The install still completes. A plugin server's grant
   is still withdrawn by plugin-store containment. A reinstall after the sidecar is repaired
-  records the servers the profile then names; a profile server's grant (`cao-mcp-server*`,
+  records the servers the profile then names; a profile server's grant (`museloop-mcp-server*`,
   say) that was added while the sidecar was damaged, and that the profile no longer names,
   stays until you remove it by hand.
-- **`cao install` exits 1 when the install fails** (#1270). It printed `Error: <message>` and
+- **`museloop install` exits 1 when the install fails** (#1270). It printed `Error: <message>` and
   exited 0, so a script or CI step could not tell a failed install from a successful one. It
   now exits 1 with the same message on stderr, like the rest of the CLI. A script that relied
   on exit 0 after a failed install must change.
 - **Keep finished child agents open, for workshops and debugging** (#1225 phase 1). A new
   machine-wide setting, `terminal.keep_finished`, off by default
-  (`cao config set terminal.keep_finished.enabled true`). While it is on, a successful
+  (`museloop config set terminal.keep_finished.enabled true`). While it is on, a successful
   `handoff` leaves its worker open instead of sending the exit command and deleting it (the
   result says "kept until …" where it would say "was torn down", with `torn_down: false`), and
   an agent's `delete_terminal` on an idle worker whose pane is live keeps it and says so. A
@@ -302,15 +302,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   while it is working. `max_per_session` (default 5) caps how many a session keeps; `on_cap`
   chooses between tearing down the oldest idle one (`teardown_oldest`, the default;
   `kept_evicted`) and not keeping the new one (`dont_keep`). Operator deletes
-  (`cao agent cancel --delete`, `cao shutdown`, the web UI, the API) still delete at once.
-  Only the agent side asks for a keep: the `delete_terminal` tool and `cao agent handoff`'s
+  (`museloop agent cancel --delete`, `museloop shutdown`, the web UI, the API) still delete at once.
+  Only the agent side asks for a keep: the `delete_terminal` tool and `museloop agent handoff`'s
   own post-success delete send the new `DELETE /terminals/{id}` query flag `keep_if_enabled`
   (always; the server ignores it while the setting is off), and the `handoff` tool asks
   through its run-step request. Workflows, flows, remote workers and the timeout/error paths
   are unchanged. Terminal bodies gain two additive fields, `kept` and `kept_until`, and session
   terminal rows gain `kept_until`; handoff and agent-delete responses can include `keep_note`
   explaining the keep or eviction outcome. The kept fields are `false`/`null` unless a terminal
-  is kept, also while the setting is off. `cao session status --workers` shows a `KEPT UNTIL` column only when
+  is kept, also while the setting is off. `museloop session status --workers` shows a `KEPT UNTIL` column only when
   something is kept. With the setting off, every path behaves as before, and only those
   additive fields and the ignored flag differ on the wire. See
   `docs/terminal-lifecycle.md`, which also now says retention is 14 days (it said 7), lists
@@ -331,10 +331,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only because no help capture is available.
 
 - **The ambient stream attributes events only to real terminals** (#1232 review). A sender that
-  is not a terminal (`operator`, `supervisor`), an `emit_ui` `terminal_id` CAO does not know, or a
+  is not a terminal (`operator`, `supervisor`), an `emit_ui` `terminal_id` MUSELOOP does not know, or a
   terminal whose invocation already finished no longer becomes a subagent or reuses a finished
   `subagentRunId`; the event stays on the record's session invocation, or is untagged, and keeps
-  the sender in `metadata.cao.sender`. `clients.database.terminal_exists` is added for the check.
+  the sender in `metadata.museloop.sender`. `clients.database.terminal_exists` is added for the check.
 - **Direct SQLite connections are now closed when their block ends.** `with sqlite3.connect(...) as conn:`
   only commits or rolls back; it does not close, and the connection is in a reference cycle with its
   statement cache, so each such block held a file descriptor on the database until a full garbage
@@ -351,10 +351,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writer exits as soon as tmux closes its stdin. Output written before a late reader attaches is
   still delivered.
 
-- **The CAO Dojo has a recorded, scrubbed AG-UI trace with leak and drift guards** (#1116).
-  `examples/ag-ui/cao-dojo/trace/cao-dojo-trace.ndjson` holds three captures (`none`, `approve`,
+- **The MUSELOOP Dojo has a recorded, scrubbed AG-UI trace with leak and drift guards** (#1116).
+  `examples/ag-ui/museloop-dojo/trace/museloop-dojo-trace.ndjson` holds three captures (`none`, `approve`,
   `reject`) from a real Claude Code permission prompt, recorded by
-  `examples/ag-ui/cao-dojo/tools/record_trace.py` against an isolated `cao-server`. A typed leak
+  `examples/ag-ui/museloop-dojo/tools/record_trace.py` against an isolated `museloop-server`. A typed leak
   rule (L1-L14, each mutation-tested) runs at pre-commit; an offline replay (tier 1: the pinned SDK
   models plus upstream `enforceEvents`/`verifyEvents`) runs at pre-push (Python) and in CI (Python
   and node); a keyless `mock_cli` approve/reject/none e2e checks a live recording against the
@@ -362,7 +362,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   trace. `mock_cli`'s scripted mode gains `__mock_approval__`, which holds a prompt until it is
   answered. New `make` targets: `record-agui-trace`, `check-agui-trace`,
   `check-agui-trace-release`.
-- **A fourth agent-plugin package, `cao-ag-ui-builder`** (#1116; the name is provisional). It
+- **A fourth agent-plugin package, `museloop-ag-ui-builder`** (#1116; the name is provisional). It
   ships the `agui-author` skill and no `mcp.json`.
 - **A keyed create no longer reveals whether its `idempotency_key` is in use (#944).** The key is
   now stored scoped by the request fingerprint, so a request that reuses a key another, different
@@ -376,7 +376,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   submission/trust and coloured-panel layouts, and recover Kimi execution evidence
   after long prompt redraws. Kimi turns that finish without a final text answer
   complete after a short, stable ready interval; fetching their answer still reports
-  an extraction error. **Behaviour change:** synchronous `cao session send` exits 1
+  an extraction error. **Behaviour change:** synchronous `museloop session send` exits 1
   when fetching the answer fails, instead of silently exiting 0. Ctrl-C still exits 130.
   Cursor reports an extraction error instead of returning the raw terminal transcript
   when neither the panel nor the legacy separator layout identifies the answer.
@@ -385,20 +385,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `POST /agui/v1/stream` is added** (#1193). Each connection is one run: `RUN_STARTED` first,
   `data:`-only frames with `type` in the JSON (no `event:` lines), schema field names, integer
   epoch-millisecond timestamps, and a `RUN_FINISHED` `{type: "cancelled"}` close (with
-  `metadata.cao.endReason` `max_seconds`, `server_stop` or `source_ended`) or a `RUN_ERROR` close
-  (`cao.stream_overflow`, `cao.stream_error`). Sessions and terminals are `SUBAGENT_*` invocations
+  `metadata.museloop.endReason` `max_seconds`, `server_stop` or `source_ended`) or a `RUN_ERROR` close
+  (`museloop.stream_overflow`, `museloop.stream_error`). Sessions and terminals are `SUBAGENT_*` invocations
   (`terminal:<id>`, and `session:` plus a hash of the session incarnation); handoff, assign and
   `a2a_delegation` are attributed `TOOL_CALL_START`/`END` pairs with no `TOOL_CALL_RESULT`;
-  `send_message` is `CUSTOM` `cao.message_dispatched`; an error with a terminal is
-  `SUBAGENT_ERROR`, one without is `CUSTOM` `cao.error`; a killed terminal or session is
-  `SUBAGENT_FINISHED` with `metadata.cao.endReason: "killed"`. The CAO envelope moves under
-  `metadata.cao`. The POST takes a `RunAgentInput`, echoes `threadId`/`runId`, refuses another
-  protocol major and a non-empty `resume` with `400`, and reads `forwardedProps.cao.since` and
-  `maxSeconds`; the GET takes `threadId` and `maxSeconds`. `?framing=cao-legacy` keeps the old
+  `send_message` is `CUSTOM` `museloop.message_dispatched`; an error with a terminal is
+  `SUBAGENT_ERROR`, one without is `CUSTOM` `museloop.error`; a killed terminal or session is
+  `SUBAGENT_FINISHED` with `metadata.museloop.endReason: "killed"`. The MUSELOOP envelope moves under
+  `metadata.museloop`. The POST takes a `RunAgentInput`, echoes `threadId`/`runId`, refuses another
+  protocol major and a non-empty `resume` with `400`, and reads `forwardedProps.museloop.since` and
+  `maxSeconds`; the GET takes `threadId` and `maxSeconds`. `?framing=museloop-legacy` keeps the old
   wire byte-for-byte, with `Deprecation` and `Link` headers; `AguiStreamReader` now requests it.
   A client that listened for named events must switch to `onmessage` and read `type`; the in-tree
-  consumers (the EventSource viewer, the CAO Dojo page and its e2e driver, `showcase.sh` and
-  `record-demo.mjs`) are updated. On SIGINT/SIGTERM `cao-server` now closes open streams with
+  consumers (the EventSource viewer, the MUSELOOP Dojo page and its e2e driver, `showcase.sh` and
+  `record-demo.mjs`) are updated. On SIGINT/SIGTERM `museloop-server` now closes open streams with
   their cancelled close before it waits on connections. A `Last-Event-ID` that names a frame
   synthesized before its record's own frame replays that record whole instead of the whole
   buffer. `verify-ambient.mjs` checks the stream with the pinned `@ag-ui/client` `verifyEvents`
@@ -409,14 +409,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Run-plane interrupts name the terminal subagent that raised them** (#1193). Each `Interrupt` in
   `RUN_FINISHED`'s interrupt outcome carries `subagentRunId: "terminal:<id>"`, the id the ambient
   stream gives that terminal; it is omitted, never null, when an interrupt has no terminal.
-- **The CAO Dojo page follows the AG-UI 1.0 consumer rules.** Every `RunAgentInput` it sends
+- **The MUSELOOP Dojo page follows the AG-UI 1.0 consumer rules.** Every `RunAgentInput` it sends
   declares `protocolVersion: "1.0"`. Its resume list covers every interrupt of the run it continues:
   when that run listed several approvals, a decided card is held until each has an answer, and then
   one resume answers them all, on that run's `threadId`. A run that only collects starts a fresh
   thread, so it never continues past an interrupt it does not answer. The page never abandons a
-  prompt on the operator's behalf, because on CAO an abandoned (`cancelled`) entry is a deny.
+  prompt on the operator's behalf, because on MUSELOOP an abandoned (`cancelled`) entry is a deny.
 - **The run plane passes `Interrupt.expiresAt` through when set.** The AG-UI 1.0 field mirrors
-  CAO's `Interrupt.expires_at` and is omitted when that is unset. Nothing in CAO sets it today: an
+  MUSELOOP's `Interrupt.expires_at` and is omitted when that is unset. Nothing in MUSELOOP sets it today: an
   interrupt expires when its terminal leaves the waiting state, with no deadline known in advance, so
   the key is absent on every current provider. Anything that sets it must use ISO 8601, the schema's
   documented convention.
@@ -424,41 +424,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer puts `threadId`/`runId` on `STATE_SNAPSHOT`, `STATE_DELTA`, `STEP_*`, `TOOL_CALL_*`,
   `CUSTOM` and `RUN_ERROR`; only `RUN_STARTED` and `RUN_FINISHED` carry them, as the schema says. The
   undescribed `stepId` on `STEP_STARTED`/`STEP_FINISHED` is gone too: the terminal id now travels as
-  `metadata.cao.terminalId` (one nested `cao` object, the shape the ambient stream uses). A client that read `threadId` or `runId` from those events should take
+  `metadata.museloop.terminalId` (one nested `museloop` object, the shape the ambient stream uses). A client that read `threadId` or `runId` from those events should take
   them from the enclosing `RUN_STARTED`.
 - **`GET /agui/v1/capabilities` declares the run plane's AG-UI 1.0 capabilities (#1192).** The body
   is one `AgentCapabilities` object in the 1.0 schema shape: identity, `transport.streaming`,
   `tools.clientProvided: false`, `state.snapshots`, and `humanInTheLoop` with `approvals` and
   `interrupts`. `approveWithEdits` is omitted, because each interrupt's `responseSchema` says whether
   edit is accepted, and `transport.resumable` is never declared. The route sits behind
-  `CAO_AGUI_ENABLED` at the `cao:read` floor, like `POST /agui/v1/run`.
-- **The ambient AG-UI stream sends generative UI as `CUSTOM` `cao.generative_ui`, not
+  `MUSELOOP_AGUI_ENABLED` at the `museloop:read` floor, like `POST /agui/v1/run`.
+- **The ambient AG-UI stream sends generative UI as `CUSTOM` `museloop.generative_ui`, not
   `GENERATIVE_UI`.** AG-UI 1.0 has no `GENERATIVE_UI` event type, and its processing rules say a
   producer "MUST NOT emit an event type the protocol does not describe" (`CUSTOM` and `RAW` exist
-  for that). `GET /agui/v1/stream` with `?framing=cao-legacy` (the pre-1.0 wire; see the AG-UI 1.0
+  for that). `GET /agui/v1/stream` with `?framing=museloop-legacy` (the pre-1.0 wire; see the AG-UI 1.0
   entry above for the default) now sends an allow-listed `emit_ui` component as `event: CUSTOM`
-  with a spec `CustomEvent` body, `{"type": "CUSTOM", "name": "cao.generative_ui", "value":
+  with a spec `CustomEvent` body, `{"type": "CUSTOM", "name": "museloop.generative_ui", "value":
   {component, props, event_id, terminal_id, session_name, timestamp, traceparent}}`, the same name
   and value the run plane already used. There is no compatibility flag. A client that listened for
-  `GENERATIVE_UI` must listen for `CUSTOM` and read `value` when `name` is `cao.generative_ui`; the
-  in-tree consumers (the EventSource viewer, the CAO Dojo page and its e2e driver, and the dashboard
+  `GENERATIVE_UI` must listen for `CUSTOM` and read `value` when `name` is `museloop.generative_ui`; the
+  in-tree consumers (the EventSource viewer, the MUSELOOP Dojo page and its e2e driver, and the dashboard
   `showcase.sh` gate) are updated. Off-list components are still refused as `RAW` with
   `rejected_component`. `docs/agui.md` no longer claims that any AG-UI client renders these frames.
 - **The `[agui]` extra now needs `ag-ui-protocol>=1.0.0`** (was `>=0.1.19`), because the run plane
   declares `protocolVersion` on `RUN_STARTED` from the SDK's 1.0 constant. An install that pins an
   older SDK now gets a resolver conflict, or HTTP 501 from `POST /agui/v1/run`.
 - **A `resume[]` entry for an unknown interrupt id now ends `RUN_FINISHED` instead of `RUN_ERROR`.**
-  As AG-UI 1.0 asks, the run proceeds without the entry and CAO logs a server-side warning; an answer
+  As AG-UI 1.0 asks, the run proceeds without the entry and MUSELOOP logs a server-side warning; an answer
   to an expired interrupt is skipped the same way. A client that used `RUN_ERROR` to detect a bad id
   no longer gets one; it reads `RUN_FINISHED.result.skippedResume` instead, which lists each skipped
   entry as `{interruptId, reason}` with `reason` `unknown` (also used for an evicted id) or
   `expired`. The key is absent when nothing was skipped.
 - **`agui_stream.AGUI_GENERATIVE_UI` is removed from `__all__`**, and the constant itself is gone,
   because the `GENERATIVE_UI` event type it named is no longer sent. Use `AGUI_CUSTOM` and
-  `CAO_GENERATIVE_UI_EVENT_NAME`.
-- **Fix: a Kiro v3 launch no longer refuses every time while `cao-mcp-server` is still
+  `MUSELOOP_GENERATIVE_UI_EVENT_NAME`.
+- **Fix: a Kiro v3 launch no longer refuses every time while `museloop-mcp-server` is still
   connecting** (#1167, #1218). Kiro v3's `/mcp` panel is a snapshot taken when it opens, so
-  reading an already-open panel again could never show a server that connects after that. CAO
+  reading an already-open panel again could never show a server that connects after that. MUSELOOP
   now closes and reopens `/mcp` while a server is still loading, until every server is running or
   `provider_init_timeout` has passed since the first open.
 
@@ -467,11 +467,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default stays `claude_code`), and a create reports `enforcement: "hard"`. A Kiro helper is not yet
   a `provider.route` target: a set naming `kiro_cli` refuses with
   `policy_config_error:provider_route`. Helpers run on the v3
-  engine only (`engine=v2` refuses), each from its own CAO-owned `KIRO_HOME` under
-  `$CAO_HOME_DIR/ephemeral/kiro/<terminal_id>/`, created after the bind and before the window. The
-  agent file is the same universal file `cao install --engine v3` writes, for the helper's tools plus
-  `@cao-mcp-server`, with a tool-less universal `cao-null` default; both pass CAO's v3 validator and
-  are sealed read-only. CAO never changes `~/.kiro`: it only checks whether Kiro's two legacy-copy
+  engine only (`engine=v2` refuses), each from its own MUSELOOP-owned `KIRO_HOME` under
+  `$MUSELOOP_HOME_DIR/ephemeral/kiro/<terminal_id>/`, created after the bind and before the window. The
+  agent file is the same universal file `museloop install --engine v3` writes, for the helper's tools plus
+  `@museloop-mcp-server`, with a tool-less universal `museloop-null` default; both pass MUSELOOP's v3 validator and
+  are sealed read-only. MUSELOOP never changes `~/.kiro`: it only checks whether Kiro's two legacy-copy
   sources and their markers exist. An unlistable empty `powers/` placeholder stops Kiro's powers copy,
   and a helper is refused when Kiro would copy an unmigrated secret store. After the header, a changed
   placeholder or a new marker refuses before any task, and so does a workspace check that now also
@@ -490,43 +490,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Ephemeral helpers can be matched to your models from task features** (#1199, off by default,
   provisional). A decider can size a helper but can't tell which of your models suits the task.
-  With the new `task.features` switch on, CAO asks a decider that declares them four fixed yes/no
+  With the new `task.features` switch on, MUSELOOP asks a decider that declares them four fixed yes/no
   questions about the task (`task.long_context`, `task.deep_reasoning`, `task.read_only` and the
   advisory `task.needs_network`), in one request beside `model.route`'s, with the same task text
-  and nothing new. CAO then matches the answers locally to the models you declare under
+  and nothing new. MUSELOOP then matches the answers locally to the models you declare under
   `decisions.match` in `settings.json`, which is never sent anywhere. The match may raise a
   helper's tier up to `ephemeral.max_tier`, never below the decider's size answer, and, with
   `provider.route` bound to the built-in `match` answerer, pick the CLI within your declared
   equivalence set. It never widens the options, never takes a model outside `model_tiers`, and
   never touches tools. #810's rule is amended for this, for the tier only: a decider still can't
-  raise a tier, providers or tools, and CAO's own match may raise only the tier, to a declared
+  raise a tier, providers or tools, and MUSELOOP's own match may raise only the tier, to a declared
   model and up to `ephemeral.max_tier`. `needs_network` only adds a hint to the delegation note. Any
   doubt runs today's choice. Shadow records the would-be match. Records gain eight nullable
   `match_*` and `catalog_*` columns (an additive migration), and the new
-  `cao decisions match show`, `check` and `explain` explain every pick. With today's capability
+  `museloop decisions match show`, `check` and `explain` explain every pick. With today's capability
   table no equivalence set validates, so only the tier half routes until a second `hard` or
   `sandboxed` CLI is available. See
   [Matching helpers to models](docs/decisions.md#matching-helpers-to-models).
 
-- **Kiro v3 engine, opt-in preview** (#1167). `--engine v3` (alias `kas`) on `cao launch`, the
-  API, profiles, flows and workflow steps, and `cao install … --engine v3`, which writes one
+- **Kiro v3 engine, opt-in preview** (#1167). `--engine v3` (alias `kas`) on `museloop launch`, the
+  API, profiles, flows and workflow steps, and `museloop install … --engine v3`, which writes one
   universal agent file with v3 tool exclusions and deny rules. A v3 launch is refused before
-  anything is allocated unless the kiro-cli version is supported, the agent file on disk is CAO's
-  own render for its grant, `KIRO_HOME` is the default, `CAO_AGENTS_DIR` (if set) is
-  `~/.kiro/agents`, and the workspace's `.kiro/` holds no configuration; after the header, CAO
+  anything is allocated unless the kiro-cli version is supported, the agent file on disk is MUSELOOP's
+  own render for its grant, `KIRO_HOME` is the default, `MUSELOOP_AGENTS_DIR` (if set) is
+  `~/.kiro/agents`, and the workspace's `.kiro/` holds no configuration; after the header, MUSELOOP
   reads `/mcp` until no server is loading, then `/tools`, before any task. **Not yet a
   supported configuration:** v3 support is claimed only once the live operator checklist has passed.
   A kiro-cli version still pending operator verification (2.36.0, 2.37.0, 2.37.1, 3.0.0 on
   `@kiro/agent` 0.66.70; 3.1.0 on 0.66.91) refuses unless the operator sets
   `kiro.v3_allow_unverified_versions: true` (provisional, for running the checklist on it); such a
   launch logs a warning and its response carries `launch_notes`.
-  Also: `cao launch` now shows the server's refusal reason instead of "Failed to connect", and the
+  Also: `museloop launch` now shows the server's refusal reason instead of "Failed to connect", and the
   memory wiki compiler's Kiro call pins `--agent-engine v2`.
 
 - **Kiro v3 reads a `/tools` list longer than the pane** (#1167). Kiro shows as many rows as fit,
   the pane's height minus nine (at least five), with `↓ more` below them. A helper with `fs_read`
-  and `@cao-mcp-server` already has 36 tags, so on a pane under 45 rows tall every v3 launch of it
-  was refused with `kiro_v3_tools_mismatch: unrecognized row '↓ more'`. CAO now presses Down, the
+  and `@museloop-mcp-server` already has 36 tags, so on a pane under 45 rows tall every v3 launch of it
+  was refused with `kiro_v3_tools_mismatch: unrecognized row '↓ more'`. MUSELOOP now presses Down, the
   only key it sends into the panel, once per screen. Each new screen must be the last one moved by
   exactly one row, and the joined rows must hold every row the title declares, each once, before
   the grant check. Kiro draws a scrolling panel taller than the pane, so its title sits in the
@@ -534,20 +534,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pane and 100 lines above it, on herdr the last 100 lines). The read must hold exactly one
   `/tools` title, with nothing but blank rows below the panel. Nothing is loosened: a skipped,
   changed or hidden row, a duplicate, a wrong count, a second title, text below the panel or a
-  dialog refuses (no key is ever sent into a dialog). After Escape, CAO now checks on the pane that
+  dialog refuses (no key is ever sent into a dialog). After Escape, MUSELOOP now checks on the pane that
   the empty prompt is back, as after `/mcp`. The read is bounded by `provider_init_timeout`, which
   it shares with the final prompt wait, so a successful v3 init stays within about 4T+19.5s of
   waits, plus about 60 backend calls (`utils/init_allowance.py`). Each call is several tmux or herdr
   processes, about 0.1s idle (estimated) and 0.2s under load (measured), so the proof prices them
   at 0.25s: the client's
   wait covers a worst-case successful v3 start only up to a `provider_init_timeout` of about 90s,
-  and above that, on a heavily loaded machine, `cao launch` can report a failure while the server
+  and above that, on a heavily loaded machine, `museloop launch` can report a failure while the server
   goes on to start the agent (a documented gap; the default 60s has about two minutes spare). A
   scrolling panel refuses in a herdr
   pane over about 97 rows, and in a pane under 12 rows: Kiro keeps the old rows above the pane by
   default, so after one Down the read no longer follows the last screen. The
   layout, scroll rows and keys are taken from kiro-cli 3.0.0's bundled terminal UI, the same as
-  2.37.0's, and no scrolled panel has been read end to end live yet. See "How CAO reads a long
+  2.37.0's, and no scrolled panel has been read end to end live yet. See "How MUSELOOP reads a long
   tool list" in `docs/kiro-cli.md`.
 
 - **Kiro's identity check reads headers with effort and thinking columns, and refuses the v3
@@ -566,13 +566,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an unknown `--agent`. It prints `agent "<name>" not found, using "kiro_default"` and starts its
   built-in default agent, which has every built-in tool, so launching a profile that was not
   installed for Kiro, or whose agent file did not load, ran unrestricted. If a Kiro launch is now
-  refused, the remedy is `cao install <name> --provider kiro_cli`, then retry. Every `kiro_cli`
-  launch refuses an agent that none of the agent directories CAO searches defines, before any
+  refused, the remedy is `museloop install <name> --provider kiro_cli`, then retry. Every `kiro_cli`
+  launch refuses an agent that none of the agent directories MUSELOOP searches defines, before any
   terminal exists (`400`; the directories searched go to the server log, not the response). It also
   refuses a pane whose TUI header rows do not all name the requested agent, before any task is
   typed; an elided or wrapped header name, or a pane left in plan mode, never counts as the agent. A
-  Kiro terminal now takes typed input (`/input`, `/key`, `/exit`, `cao session send`, inbox delivery,
-  MCP `answer_user_prompt` and AG-UI) only once CAO has recorded that its header check passed. While
+  Kiro terminal now takes typed input (`/input`, `/key`, `/exit`, `museloop session send`, inbox delivery,
+  MCP `answer_user_prompt` and AG-UI) only once MUSELOOP has recorded that its header check passed. While
   it is still starting, input is refused and queued inbox messages wait; `/terminals/run-step` on
   such a reused terminal answers `409` `identity_pending`, retryable. A Kiro launch whose startup
   ended without that record -- a refused identity, a timeout before the header was read, a server
@@ -582,10 +582,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Kiro terminals launched before this change are not re-verified and keep their windows: they keep
   accepting input unless they carry a startup failure. A correctly installed profile launches
   exactly as before. **Behaviour change:** Kiro launches of a profile not installed for `kiro_cli`,
-  or of a Kiro built-in agent, are now refused; `cao launch --memory` on Kiro reports the
-  `memory_manager` sidecar as `refused` unless it is installed for Kiro; and with `CAO_AGENTS_DIR`
+  or of a Kiro built-in agent, are now refused; `museloop launch --memory` on Kiro reports the
+  `memory_manager` sidecar as `refused` unless it is installed for Kiro; and with `MUSELOOP_AGENTS_DIR`
   set in the server's environment outside `~/.kiro/agents` and `$KIRO_HOME/agents`, a launch now
-  fails at the header check, after kiro-cli has started (`cao-server --agents-dir` instead fails
+  fails at the header check, after kiro-cli has started (`museloop-server --agents-dir` instead fails
   early, as `agent_not_found`). **Not closed by this change:** the `/ws` web terminal drops the
   attached pane's own keystrokes the same way, and refuses attaching to a pane whose runtime was
   already reclaimed, but `/ws` is a full tmux (or herdr) client of the whole session, so its prefix
@@ -593,16 +593,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unverified one. That gap predates this change and is tracked as a follow-up. See
   `docs/kiro-cli.md`, troubleshooting item 7.
 - **Hierarchical robot factory example** (`examples/robotics/hierarchical-factory/`): a
-  simulation-only factory floor in MuJoCo, run by four CAO agents in two layers. A supervisor assigns
+  simulation-only factory floor in MuJoCo, run by four MUSELOOP agents in two layers. A supervisor assigns
   three team managers with `assign`; each manager runs its own team of Open Duck Mini robots (a serial
   queue of 3, two parallel assembly lines, and a 4-robot formation that spins, turns, and runs to the
   dock) through scoped MCP tools and reports with `send_message`; the supervisor balances the line when
-  a team blocks. Per-team credentials; managers hold only `@cao-mcp-server/send_message`, so CAO
+  a team blocks. Per-team credentials; managers hold only `@museloop-mcp-server/send_message`, so MUSELOOP
   refuses them `assign` and `handoff`. A loopback-only controller with a read-only live view, operator
   stop, recorded frames and a GIF, a pinned and hash-checked download of the Open Duck Mini model, and
-  a `Robotics factory example` CI workflow. No CAO core change.
+  a `Robotics factory example` CI workflow. No MUSELOOP core change.
 
-- **Breaking: CAO now requires Python 3.11 or later** (CVE-2026-114605). dnspython, which CAO pulls in
+- **Breaking: MUSELOOP now requires Python 3.11 or later** (CVE-2026-114605). dnspython, which MUSELOOP pulls in
   through fastmcp, pydantic and email-validator, fixes CVE-2026-114605 (HIGH) only in 2.9.0, and 2.9.0
   requires Python 3.11. Python 3.10 reached end-of-life on 2026-10-01. `requires-python` is now `>=3.11`,
   release wheels build on `cp311`, and CI no longer tests 3.10. On Python 3.10, keep using the current
@@ -647,7 +647,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A Git root's `plan_id` is deliberately unchanged, because its
   identity is the commit plus the worktree digest, so two checkouts in the same state still share one
   approval. Where the filesystem supplies no usable inode (some network mounts, container overlays,
-  Windows volumes with no file index), CAO falls back to the previous path-only identity rather than
+  Windows volumes with no file index), MUSELOOP falls back to the previous path-only identity rather than
   refusing the run, and records the fallback instead of skipping it: the manifest carries
   `repo_baseline.root_identity.bound: false` with a closed reason, the server logs that reason with no
   path, and the unbound marker is part of the `plan_id`, so the weaker binding is visible in the
@@ -694,13 +694,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `error`, `invalid_answer`, `no_answer` or `decider_unavailable`), at most once a minute for
   each decider, point and reason, and one line when it answers again. These lines name only
   the decider, point and reason. The server also logs its resolved threshold, timeouts, point
-  states and deciders at startup and when they change. `cao decisions status` adds
+  states and deciders at startup and when they change. `museloop decisions status` adds
   `decider_status`: each decider's last outcome, reason and time, and its counts by reason over
   the last 24 hours, read from the database read-only. `decision_records` gains a nullable
   `target_kind` column (`installed`, `ephemeral` or `workflow`); existing rows stay null.
 
 - **Ephemeral agents: startup and periodic sweeps, a live-name cap and retention** (#1079).
-  cao-server now collects expired and abandoned ephemeral names. It sweeps once at startup,
+  museloop-server now collects expired and abandoned ephemeral names. It sweeps once at startup,
   before serving requests, then every `ephemeral.sweep_interval_seconds` (default 300).
   A sweep collects pending names past their TTL or whose creator terminal is gone, lapsed
   claims past their TTL, and launched names with no terminal row. For those, periodic sweeps
@@ -726,7 +726,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   re-sends in full only when the composer is known to be empty and the provider has a direct
   probe, and otherwise logs the drop. A dropped delivery holds that one terminal's inbox for up
   to 24s; other terminals, the sweeps and the inbox POST are not held. New env var
-  `CAO_INBOX_SUBMIT_CONFIRMATION` (default `true`) turns the confirmation off.
+  `MUSELOOP_INBOX_SUBMIT_CONFIRMATION` (default `true`) turns the confirmation off.
 
 - **The MCP server sent no bearer on 14 of its calls to the local API** (#990). Ten
   `requests` calls in `mcp_server/server.py` reached scope-guarded routes with no
@@ -738,7 +738,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking / migration:** workflow approval enforcement now defaults ON for script-tier runs
   (#583 Bolt 3) (#699). The first run of each script plan is refused until
-  an operator runs `cao workflow approve <plan_id>`; operators choosing the previous behaviour set
+  an operator runs `museloop workflow approve <plan_id>`; operators choosing the previous behaviour set
   `workflow.require_approval: false` in `settings.json`. Script runs journaled before this upgrade
   cannot launch further agent steps while approval enforcement is on; start a new run. With
   approval enforcement off, those runs continue. Plan identifiers used the `plan-v1:` scheme; see the
@@ -757,13 +757,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   directory's state (the Git commit and worktree, or the canonical path of a non-Git directory) and,
   since `plan-v2`, the installed agent profile set. It does not bind memory content (#828), the
   managed `.env` values a profile references, installed skills, agent-plugin MCP servers for the
-  providers that receive them at launch (`with_plugin_mcp`; for Kiro and OpenCode `cao install`
+  providers that receive them at launch (`with_plugin_mcp`; for Kiro and OpenCode `museloop install`
   writes them into files that are bound, so an agent-plugin change moves `plan_id` there), the Kiro
   `resources` files and global `mcp.json`, or a same-name profile shadowed in a lower-priority
   directory: a later run of an approved plan uses their current content.
 - **Breaking / migration:** script-run plan identifiers move from `plan-v1:` to `plan-v2:` and now
   bind the installed agent profile set — every installed profile's source text plus the files
-  `cao install` wrote for it (the Kiro agent JSON, the Copilot and OpenCode agent files, the shared
+  `museloop install` wrote for it (the Kiro agent JSON, the Copilot and OpenCode agent files, the shared
   OpenCode `opencode.json`, the installed context copy) — because a step's system prompt and tool
   policy come from those files, not from the script (#827, first acceptance criterion). Every stored
   `plan-v1` approval stops matching: the first new run of each plan is refused with its `plan-v2`
@@ -771,18 +771,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   resumes on its stored `plan-v1` identifier, and its launch guard record (which has no scheme
   marker) keeps checking each agent launch under the rule it was admitted with, the profile text
   alone; new runs record `launch-guard-v2`.
-  Editing or installing any profile, and a CAO upgrade that changes a bundled profile, moves every
+  Editing or installing any profile, and a MUSELOOP upgrade that changes a bundled profile, moves every
   `plan_id`. An entry the launch path cannot serve (a symlink leaving the store, a `..` name) is
-  digested by name only; a profile store CAO cannot read refuses the run as `profiles_unreadable`.
+  digested by name only; a profile store MUSELOOP cannot read refuses the run as `profiles_unreadable`.
   Binding the project root by device and inode (#827, second criterion) is not part of this change.
 
 ### Added
 
-- Ephemeral agents accept `provider: "auto"` (#1099, provisional). Create resolves it to the creator's provider, the fallback that the response, the registry row, the live profile and the archive keep. At launch, after the claim and before the bind, `assign` and both `handoff` paths ask `provider.route` first, within the options CAO computes from the fallback's `ephemeral.provider_route` set, then ask the other `auto` fields for the provider it chose. On, a confident answer among the options runs the launch on that provider through its launch plan only: its own tier table maps the model and the plan carries the effort; nothing shared names it, and the decision record, the terminal, the archive's `bound` event and the launch record name the provider that ran. A pre-bind recheck refuses a decided provider the policy no longer allows with `policy_changed_since_create:<rule>`, including the new `provider_not_equivalent`, and collects the name; no other provider is ever tried, and a launch that fails before the bind for any other reason (the node cap, the delegation ceiling, the owner's own 400, a lapsed lease, a crash) leaves the name pending with its stored values. `claim_lease_seconds` counts one more wait. The claim response gains `provider_auto`, and for an `auto` claim the MCP helpers shape text the same way whichever CLI runs: the default `handoff` always adds the `[CAO Handoff]` banner, `assign` drops the sender suffix from an `@`-leading task, and the `handoff` success message names no provider. With today's providers nothing is routed, since no set validates.
+- Ephemeral agents accept `provider: "auto"` (#1099, provisional). Create resolves it to the creator's provider, the fallback that the response, the registry row, the live profile and the archive keep. At launch, after the claim and before the bind, `assign` and both `handoff` paths ask `provider.route` first, within the options MUSELOOP computes from the fallback's `ephemeral.provider_route` set, then ask the other `auto` fields for the provider it chose. On, a confident answer among the options runs the launch on that provider through its launch plan only: its own tier table maps the model and the plan carries the effort; nothing shared names it, and the decision record, the terminal, the archive's `bound` event and the launch record name the provider that ran. A pre-bind recheck refuses a decided provider the policy no longer allows with `policy_changed_since_create:<rule>`, including the new `provider_not_equivalent`, and collects the name; no other provider is ever tried, and a launch that fails before the bind for any other reason (the node cap, the delegation ceiling, the owner's own 400, a lapsed lease, a crash) leaves the name pending with its stored values. `claim_lease_seconds` counts one more wait. The claim response gains `provider_auto`, and for an `auto` claim the MCP helpers shape text the same way whichever CLI runs: the default `handoff` always adds the `[MUSELOOP Handoff]` banner, `assign` drops the sender suffix from an `@`-leading task, and the `handoff` success message names no provider. With today's providers nothing is routed, since no set validates.
 
 - Ephemeral settings accept `ephemeral.provider_route.equivalent` (#1099, provisional): disjoint sets of providers a decider may choose between for a `provider: "auto"` spec, empty by default. A set names two or more supported providers that `provider.route` can route to (not `kiro_cli` yet) and never mixes an `advisory` provider with a `hard` or `sandboxed` one; any other block, including an unknown key inside it, refuses every create and claim with `policy_config_error:provider_route`. With today's providers no set validates. The create response's `enforcement` now comes from one label helper that the validation reads too.
 
-- Decision points gain `provider.route`, "Which CLI should run this task?" (#1099). It is off by default. CAO computes its options for each launch and sends them as `DecisionRequest.options`, which is null on every other point's request; `CONTRACT_VERSION` is unchanged, but a decider that sends the whole request now sends one more `"options": null` key. An answer outside the options falls back as `invalid_answer`, and a launch with one option asks nothing and records the new reason `single_option`. The fallback source `creator` names the creator's provider. Records gain three nullable columns, `options`, `fallback_enforcement` and `applied_enforcement`, written only on `provider.route` records; the upgrade adds them without a backfill. The launch plan carries a decided provider that differs from the fallback. A decider that declares every point is asked `provider.route` once it is on.
+- Decision points gain `provider.route`, "Which CLI should run this task?" (#1099). It is off by default. MUSELOOP computes its options for each launch and sends them as `DecisionRequest.options`, which is null on every other point's request; `CONTRACT_VERSION` is unchanged, but a decider that sends the whole request now sends one more `"options": null` key. An answer outside the options falls back as `invalid_answer`, and a launch with one option asks nothing and records the new reason `single_option`. The fallback source `creator` names the creator's provider. Records gain three nullable columns, `options`, `fallback_enforcement` and `applied_enforcement`, written only on `provider.route` records; the upgrade adds them without a backfill. The launch plan carries a decided provider that differs from the fallback. A decider that declares every point is asked `provider.route` once it is on.
 
 - Ephemeral agents accept `effort: "auto"` (#1083). At launch, after the claim and before the bind, `assign` and both `handoff` paths ask `effort.route` for that name only; explicit and omitted efforts never ask. Off and shadow launch on `ephemeral.default_effort`; on passes a confident answer, capped into `[min_effort, max_effort]`, to the provider for that launch only, as for the decided model, and falls back on any unusable answer; the live profile keeps the stored effort. `auto` needs both `ephemeral.min_effort` and `ephemeral.max_effort` (`auto_requires_bounds`). With both fields `auto`, `model.route` and `effort.route` are asked in turn, and `claim_lease_seconds` must be at least `2 * decisions.on_timeout_ms / 1000 + 30`. The `auto_requires_decision_platform` refusal is retired.
 
@@ -811,38 +811,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   On AWS, a CDK stack creates a single GPU instance with no IAM resources. Its services
   bind to loopback and are reached by SSH tunnel, and it stops itself when idle. The CDK
   tests pin those properties (#952)
-- Conversational workflow authoring: `cao workflow create` / `update` and the `workflow_create`,
+- Conversational workflow authoring: `museloop workflow create` / `update` and the `workflow_create`,
   `workflow_update`, `workflow_get` and `workflow_validate` MCP tools (#583 Bolt 3) (#699). Spec writes
   are atomic and serialized per workflow, so two concurrent creates cannot both succeed and an update
   with a stale `--expected-hash` is rejected at commit time. Lint warnings are shown on the default CLI
-  output. Every `cao workflow` HTTP verb and every workflow MCP tool forward
-  `CAO_AUTH_LOCAL_TOKEN` when API authentication is enabled. The Python workflow SDK's
+  output. Every `museloop workflow` HTTP verb and every workflow MCP tool forward
+  `MUSELOOP_AUTH_LOCAL_TOKEN` when API authentication is enabled. The Python workflow SDK's
   run-step transport does not yet receive that credential; subprocess credential delivery
   remains a separate security-boundary decision.
-- Launch records (#1082): CAO writes one content-free record per terminal launch to a new
+- Launch records (#1082): MUSELOOP writes one content-free record per terminal launch to a new
   `launch_records` table (labels, timings, ids and the reported outcome, never prompts or output)
   and keeps it after teardown, with the reason the launch ended. `launch_status_events` records
   status changes for a provisional busy-time figure. `report_outcome` takes an optional
   `terminal_id` and returns `launch_linked`, and `POST /outcomes` takes `launch_terminal_id`: only a
   self-report or the launch's direct creator may link, and the route answers `403`, writing
   nothing, when records exist for that id and none is bound to the reporter. **Behaviour change:**
-  a fresh Claude Code launch now always gets a CAO-generated `--session-id` (never together with
+  a fresh Claude Code launch now always gets a MUSELOOP-generated `--session-id` (never together with
   `--resume`), so a Claude Code CLI too old to know the flag fails every fresh launch.
 
 - Opt-in authored memory links create same-scope relationships on store or repair; lint reports missing and cross-scope targets, and `memory_related` explores active inbound or outbound relationships to depth two with recall visibility, hooks and metadata but no memory bodies. (#1449)
 - Add deterministic CI and exploratory nightly Hypothesis profiles, with core property tests for provider status, memory isolation and workflow settlement. (#1496)
-- Add flow authoring routes (`POST /flows/validate`, `PUT /flows/{name}`, and a validated `POST /flows` with an optional `enabled`), and give herdr-app terminals the `cao.profile`, `cao.caller` and `cao.waiting` labels. (#1504)
-- Add the CAO window example for the Herdr app (`examples/herdr-app-cao-window`): a second Herdr window that shows only CAO sessions, schedules and workflows, with an installer and uninstaller for macOS. (#1505)
-- `CAO_INSTANCE_LABEL` names a server: `GET /health` reports it as `instance_label`, and the web UI shows it beside the title and in the browser tab, so a local server and a cluster supervisor can be told apart. (#1511)
+- Add flow authoring routes (`POST /flows/validate`, `PUT /flows/{name}`, and a validated `POST /flows` with an optional `enabled`), and give herdr-app terminals the `museloop.profile`, `museloop.caller` and `museloop.waiting` labels. (#1504)
+- Add the MUSELOOP window example for the Herdr app (`examples/herdr-app-museloop-window`): a second Herdr window that shows only MUSELOOP sessions, schedules and workflows, with an installer and uninstaller for macOS. (#1505)
+- `MUSELOOP_INSTANCE_LABEL` names a server: `GET /health` reports it as `instance_label`, and the web UI shows it beside the title and in the browser tab, so a local server and a cluster supervisor can be told apart. (#1511)
 
 ### Changed
 
 - `examples/aidlc-portfolio`: `question answer` now requires a packet-bound, single-use
   `--approval-id` instead of `--answered-by`; removed `learning approve` / `learning reconcile`
   and `memory refresh` / `inspect` / `clean` in favor of `learning propose` / `list` /
-  `promote` / `reject`, with promotion recorded against a CAO memory entry. `dispatch check`
+  `promote` / `reject`, with promotion recorded against a MUSELOOP memory entry. `dispatch check`
   no longer returns memory baseline revisions, and learning proposals now record promotion
-  metadata instead of `baseRevision`. CAO resolves project memory per terminal, so runners
+  metadata instead of `baseRevision`. MUSELOOP resolves project memory per terminal, so runners
   cannot recall the supervisor's scope: the new `dispatch message` renders the runner
   assignment with the promoted learnings that apply to it, from the supervisor's own
   `memory_recall`, and `learning promote` now requires the `--memory-key` that `memory_store`
@@ -863,13 +863,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disabled by default; ordinary explicit recall remains unfiltered.
   Part of #861. Refs #867.
 
-- On-demand `cao memory list --query Q --explain` compares default/relevance
+- On-demand `museloop memory list --query Q --explain` compares default/relevance
   ranks without recording access or exposing memory content, tags or paths.
   Both pools share one supersedes snapshot for consistent ranks and labels;
   source failures are visible and errors omit paths and keys. `lexical_degenerate`
   reports all-zero lexical batches without changing ranking.
   Table/JSON output is bounded; `memory.explain_enabled` defaults to true and
-  supports `CAO_MEMORY_EXPLAIN_ENABLED`. Part of #861.
+  supports `MUSELOOP_MEMORY_EXPLAIN_ENABLED`. Part of #861.
 
 - Opt-in memory recall `sort_by="relevance"` over the widened candidate pool,
   with all-term tiers and bounded age influence for native project rows.
@@ -880,7 +880,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ephemeral agents (#801) can now be claimed and launched by their creator through the HTTP API, under a short lease, with the policy re-checked at claim and release on delete or retention cleanup. `ephemeral.enabled` stays off by default.
 - Persistent agent descriptions with creation-time CLI/MCP labels and editable
   descriptions in Web UI Home and Agents (#942).
-- `cao agent assign`, `handoff` and `send-message` accept `--message-file PATH` (`-` for
+- `museloop agent assign`, `handoff` and `send-message` accept `--message-file PATH` (`-` for
   stdin) in place of the positional MESSAGE, the file/stdin input #616 asked for: read as UTF-8,
   one trailing newline dropped, mutually exclusive with MESSAGE, and refused when empty.
 
@@ -892,14 +892,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answered `400 File already exists`, because the tag sat on a commit that had not
   been bumped. The failure text names the remedy for the situation it found.
 - Security regression tests derived from the review harnesses Augusto Santos
-  (@gutosantos82) wrote while assessing CAO's CI security gates: a route-by-scope
+  (@gutosantos82) wrote while assessing MUSELOOP's CI security gates: a route-by-scope
   authorization matrix with auth enabled (every HTTP route x no/read/write/admin
   token, handlers stubbed, admin-only and read-tier routes pinned as literals), a
   browser-boundary matrix for the Host (#124), WebSocket Origin (#533), CSRF
   (#605), malformed-Origin (#656) and scheme-aware same-origin (#658) guards, and
   filesystem invariants for the per-terminal FIFO path (#823) and atomic-file
   modes under a concurrent writer (#821). `test/security/`. (#938)
-- Simulation-only cross-zone robot transport example (#845): existing CAO CLI
+- Simulation-only cross-zone robot transport example (#845): existing MUSELOOP CLI
   supervisor, zone-operation, and checker agents share a persistent MuJoCo
   kinematic world through scoped MCP tools. Includes measured custody handoffs,
   operator stopping, refusal/interruption cases, alternative robot setup, and
@@ -907,12 +907,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The generated launch command carries an explicit, nonblank operator request.
 - Security groundwork for ephemeral agents (#801): installed profiles whose
   names match the reserved pattern can no longer be launched or listed;
-  installed-profile APIs and CLI lookups refuse those names, and cao-server
+  installed-profile APIs and CLI lookups refuse those names, and museloop-server
   warns about them at startup. Terminal responses include a registry-derived
   `ephemeral` boolean. Ephemeral callers cannot delegate or start workflows
   unless the operator sets `ephemeral.child_may_delegate` to `true` in
   `settings.json`. Workflow `run`/`resume`/`start` now refuse when
-  `CAO_TERMINAL_ID` is set but the calling terminal cannot be resolved.
+  `MUSELOOP_TERMINAL_ID` is set but the calling terminal cannot be resolved.
 - Ephemeral profile creation (#801): `create_ephemeral_agent` and
   `POST /ephemeral-agents` are available behind `ephemeral.enabled`, off by
   default. Creation stores a pending row, two live files and an archive.
@@ -933,42 +933,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `False`, so a provider that has not declared it is never reported as having
   run a model. Both columns are nullable and added by migration, and rows from
   before it read as unknown. Terminal and session responses,
-  `cao session status`, and the ops MCP `get_terminal_status` and
+  `museloop session status`, and the ops MCP `get_terminal_status` and
   `get_session_info` return both fields; `list_siblings` and the delegation
   tool results are unchanged (#810)
 - launch-decision platform: `model.route` (`small`/`medium`/
   `large`) and `effort.route` (`low`/`medium`/`high`), each `off`, `shadow` or
-  `on`, all off by default. Deciders register under the `cao.deciders`
+  `on`, all off by default. Deciders register under the `museloop.deciders`
   entry-point group; the built-in `fixed_table` looks a tier up by profile,
   then role. The top-level `model_tiers` setting maps each provider's tiers to
   model IDs. Shadow and on write content-free rows to a new `decision_records`
   table (a keyed message hash, never the task text), kept 90 days. Operators
-  control it through `cao decisions`, `cao-server --decision`, the
-  `CAO_DECISION_*` variables and the ops MCP decision tools; the agent-facing
+  control it through `museloop decisions`, `museloop-server --decision`, the
+  `MUSELOOP_DECISION_*` variables and the ops MCP decision tools; the agent-facing
   MCP server has none. Assign, handoff, elastic assign and CLI handoff that
   omit a model ask `model.route`; an explicit model always wins. In on mode
   their result notes the model that ran, carried in the optional
-  `X-CAO-Decision` response header, and agent tool definitions are unchanged.
+  `X-MUSELOOP-Decision` response header, and agent tool definitions are unchanged.
   With every point off, launches are unchanged. See `docs/decisions.md` (#810)
-- `cao decisions off` turns every decision point off, including a running
+- `museloop decisions off` turns every decision point off, including a running
   server's environment and startup-flag overrides, and waits up to the shadow
   timeout plus five seconds for in-flight external decider requests to finish;
   if they don't, it exits non-zero and the halt stays. An installed external
   decider must send only while holding `decisions.egress.egress_permit`, which
-  refuses during the halt. `cao decisions enable|disable|show <name>` run the
-  decider package's own consent, revoke and status commands, and `cao
+  refuses during the halt. `museloop decisions enable|disable|show <name>` run the
+  decider package's own consent, revoke and status commands, and `museloop
   decisions status` shows the halt and each installed decider's version and
   kind without importing it. Ops MCP gains `decisions_off` and cannot grant
   consent. Core still bundles only `fixed_table` and makes no external call.
   See `docs/decisions.md` (#810)
 - pane-mode windows caption each pane with the terminal running in it.
   `pane_window` gets `pane-border-status` and a border format reading the
-  `@cao_terminal` mark, so the caption survives an agent whose TUI sets its own
+  `@museloop_terminal` mark, so the caption survives an agent whose TUI sets its own
   pane title. Set on that window only, and skipped for a window that carries a
   `pane-border-status` of its own, so an arrangement by hand is left alone. A
   tmux that refuses the options costs a warning rather than the spawn (#74)
 - built-in `workflow_scout` role (`@builtin`, `fs_read`, `execute_bash`,
-  `@cao-mcp-server`). The shipped scout profile previously resolved through
+  `@museloop-mcp-server`). The shipped scout profile previously resolved through
   the unknown-role fallback to unrestricted `["*"]`. It now resolves to this
   allowlist. `execute_bash` is still a full shell, so withholding `fs_write`
   and `web_fetch` is a category restriction, not a sandbox. (#746)
@@ -982,11 +982,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `terminal.spawn_mode: "pane"` puts every terminal `assign` / `handoff` creates
   into one tmux window as a pane, re-tiled after each spawn, so a supervisor
   watches the whole fleet at once instead of cycling through a window per agent.
-  The window is named by `terminal.pane_window` (default `cao-agents`) and the
+  The window is named by `terminal.pane_window` (default `museloop-agents`) and the
   first pane terminal in a session creates it; when tmux has no room for another
   pane, that terminal falls back to a window of its own. Default is unchanged
   (`window`), and window mode addresses terminals exactly as before (#74, #73)
-- **`CAO_AUTH_LOCAL_TOKEN` now works on its own** (#706). Setting it with no IdP
+- **`MUSELOOP_AUTH_LOCAL_TOKEN` now works on its own** (#706). Setting it with no IdP
   configured switches the auth layer on in a local-token mode: every scope-gated
   route, the PTY WebSocket handshake and the AG-UI stream must present exactly that
   value as a bearer, compared in constant time, and anything else is refused with
@@ -995,7 +995,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   described it as a working local bearer token. Opt-in: with none of the three auth
   variables set, behavior is unchanged. The default-unauthenticated posture is now
   spelled out in `docs/configuration.md`, along with two consequences of turning
-  the mode on: the `cao` CLI and the bundled Web UI send no bearer yet, and the
+  the mode on: the `museloop` CLI and the bundled Web UI send no bearer yet, and the
   token is inherited by every agent pane's environment.
 
 - Operator ergonomics on the HTTP API: `working_directory` on `POST /sessions`,
@@ -1029,9 +1029,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A plain (non-Git) directory is now an approvable plan, keyed by its canonical path.
 
 - Script runs execute in, and fingerprint, one project root (#699): the run request's optional
-  `working_directory`, defaulting to cao-server's working directory. The CLI sends its current
+  `working_directory`, defaulting to museloop-server's working directory. The CLI sends its current
   directory (or `--working-directory`) and the MCP tools send the calling terminal's directory, so
-  script runs started from those clients now run in the caller's directory instead of cao-server's.
+  script runs started from those clients now run in the caller's directory instead of museloop-server's.
   Agent steps that name neither a working directory nor a caller default to the run's root. A project
   root outside Git is now an approvable plan instead of `plan_identity_unavailable`. Approvals granted
   for a plan fingerprinted against a different directory must be granted again.
@@ -1040,8 +1040,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `kind: plan_inputs_changed`) when an agent profile or the memory-enabled setting changes after
   the admission snapshot. That snapshot is captured before the approval check (#699).
 
-- `cao workflow get` / `update` / `delete` validate and percent-encode workflow names;
-  `cao workflow validate --json` returns the `{ok: false, ...}` envelope on failure; `cao workflow
+- `museloop workflow get` / `update` / `delete` validate and percent-encode workflow names;
+  `museloop workflow validate --json` returns the `{ok: false, ...}` envelope on failure; `museloop workflow
   delete` gains `--json` (#699).
 
 - SECURITY.md now states the supported release line as 2.x (it said 1.x while
@@ -1060,15 +1060,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The MCP server now requires fastmcp 3.2.0 or newer (was 2.14.0), the
   version CI tests. fastmcp 2.x does not export `ToolResult` from
-  `fastmcp.tools`, so `cao-mcp-server` would not start on it. Upgrading
-  CAO upgrades fastmcp (#801).
+  `fastmcp.tools`, so `museloop-mcp-server` would not start on it. Upgrading
+  MUSELOOP upgrades fastmcp (#801).
 
 - record the originating install handle in each shared context copy's frontmatter
-  (`x-cao-source-stem`), so a reinstall can tell its own prior copy apart from a
+  (`x-museloop-source-stem`), so a reinstall can tell its own prior copy apart from a
   different profile that resolves to the same OpenCode agent id. The key is
-  CAO-written: a source profile that declares it at the top level of its
-  frontmatter has that line replaced by CAO's own at install, and the install is
-  refused when the result does not read back as the marker CAO wrote. Only the
+  MUSELOOP-written: a source profile that declares it at the top level of its
+  frontmatter has that line replaced by MUSELOOP's own at install, and the install is
+  refused when the result does not read back as the marker MUSELOOP wrote. Only the
   top-level entry is touched — a literal scalar whose text mentions the key, or
   a nested mapping key spelled the same way, is left as written — and
   frontmatter written as a single flow mapping (`{name: x, ...}`) receives the
@@ -1106,12 +1106,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Antigravity CLI workers no longer report under another worker's terminal id.
   Every `agy` process starts every server in the shared
   `~/.gemini/config/mcp_config.json`, and each worker's entry pinned its
-  `CAO_TERMINAL_ID`. So a reviewer assigned while its developer was alive also
-  ran the developer's `cao-mcp-server`, and its `send_message` could reach the
+  `MUSELOOP_TERMINAL_ID`. So a reviewer assigned while its developer was alive also
+  ran the developer's `museloop-mcp-server`, and its `send_message` could reach the
   supervisor labelled with the developer's id. Entries now carry no identity:
-  `cao-mcp-server` takes `CAO_TERMINAL_ID` from the `agy` process environment,
+  `museloop-mcp-server` takes `MUSELOOP_TERMINAL_ID` from the `agy` process environment,
   workers with the same server config share one entry (owners listed under
-  `caoTerminalIds`), and leftover per-terminal entries are removed at the next
+  `museloopTerminalIds`), and leftover per-terminal entries are removed at the next
   launch (#940).
 - Script-run frozen memory now uses the memory gateway, so a configured remote memory owner
   supplies the same context as live terminals instead of freezing stale local memory. A journal
@@ -1129,21 +1129,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (the first-message path, the frozen-replay path, and the three provider plugins) go
   through, so the owner is no longer called at all for context injection when the switch is
   off; it is unreachable, not merely unused (#1071).
-- Every client call that creates a session or terminal synchronously (`cao launch` without
-  `--headless`, `cao agent handoff`, the `launch_agent` app gesture and the `cao-ops`
+- Every client call that creates a session or terminal synchronously (`museloop launch` without
+  `--headless`, `museloop agent handoff`, the `launch_agent` app gesture and the `museloop-ops`
   `launch_session` tool without a message) now sizes its wait from `provider_init_timeout`
   and the profile's override of it, through one shared derivation, instead of from
   `mcp_request_timeout` or a per-site literal (30s, 150s, 300s). A successful but slow
-  provider init was being reported to the caller as a transport failure while cao-server went
+  provider init was being reported to the caller as a transport failure while museloop-server went
   on building the worker, so a retry collided with a session that already existed. Only the
   read half of the request timeout widens; an unreachable server still reports in 5s. A guard
   test enumerates every create call site and fails on one that neither defers init nor derives
   its budget. `GET /health` now reports the server's `provider_init_timeout` so an operator can
   check that a client on another host sees the same value (#710).
-- `cao agent handoff` no longer loses the worker when provider startup
+- `museloop agent handoff` no longer loses the worker when provider startup
   outlasts the client's create timeout. The create is retried under one
   idempotency key with the full timeout each time (sized per profile by #710),
-  and cao-server holds a replay until the original initialization finishes, so
+  and museloop-server holds a replay until the original initialization finishes, so
   input is sent only to a ready worker. If startup outlasts every attempt, the
   handoff fails but reports the worker's terminal ID and sends it no input; if
   the original startup failed, that cause is reported and no second worker is
@@ -1151,7 +1151,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the cause, and a keyed replay no longer publishes `post_create_session`
   again (#773).
 - Inbox delivery no longer types a queued message into an open user-answer dialog (#896). With
-  `CAO_EAGER_INBOX_DELIVERY=true`, a message for a Claude Code terminal sitting in
+  `MUSELOOP_EAGER_INBOX_DELIVERY=true`, a message for a Claude Code terminal sitting in
   WAITING_USER_ANSWER was pasted into the AskUserQuestion dialog, marked DELIVERED, and the
   trailing Enter answered the question. Eager delivery now holds the message while a provider
   that declares `blocks_orchestrated_input_while_waiting_user_answer` shows a dialog, and
@@ -1165,7 +1165,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session, run a flow on demand) now size their budget from the server's `provider_init_timeout`
   as well, instead of the fixed 90s they carried. 90s is below a successful Antigravity init at
   stock settings, which the same change sizes at 430s, so the browser gave up and showed a
-  failure while cao-server went on building the worker. The budget comes from one exported
+  failure while museloop-server went on building the worker. The budget comes from one exported
   `createBudgetMs()` helper, which reads `provider_init_timeout` from `GET /health` once per page
   load and applies the same arithmetic as the Python helper, so both clients derive the same
   number. An unreachable server, or one old enough not to report the field, falls back to the
@@ -1187,13 +1187,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   note still changing after the bound is recorded as `unstable_skipped` with the attempt count in
   the finding detail and its prior row is left intact (#644).
 - Vault configuration validation no longer queries the database. `VaultConfig` validators are
-  pure, so a `memory.vault` document with a project mapping validates on a fresh `CAO_HOME_DIR`
-  that has never run `init_db()`, and `cao config list` shows it without a database. Project
+  pure, so a `memory.vault` document with a project mapping validates on a fresh `MUSELOOP_HOME_DIR`
+  that has never run `init_db()`, and `museloop config list` shows it without a database. Project
   aliases are still canonicalised, and alias-equivalent mappings still refused, on the loading
   path (`get_vault_config`) that owns a database; a guard test keeps every vault validator free
   of `clients.database` (#644).
-- `cao-server` now refuses to start when another `cao-server` already owns the
-  same `CAO_HOME_DIR`, whatever port either uses. The server takes an exclusive
+- `museloop-server` now refuses to start when another `museloop-server` already owns the
+  same `MUSELOOP_HOME_DIR`, whatever port either uses. The server takes an exclusive
   `flock` on `server.lock` in the data directory before the database, recovery
   sweeps, terminal registry, status monitor or port bind, holds it for the
   process lifetime, and the second instance exits non-zero naming the owning
@@ -1201,7 +1201,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   second server on another port silently marked the first server's in-flight
   launches as interrupted, double-delivered inbox messages on the herdr
   backend, and could tear down the first server's tmux panes. Two servers on
-  one data directory are unsupported; use a separate `CAO_HOME_DIR` and
+  one data directory are unsupported; use a separate `MUSELOOP_HOME_DIR` and
   `--port` per server (#406, #709).
 - Concurrent blocking script starts with the same run id now return a conflict
   for the loser without changing the winning run's journal or live record.
@@ -1209,15 +1209,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cannot be recorded. A known script run with a missing row supplies no memory
   and logs a warning, whether enforcement is on or off. Its launch guard also
   refuses fresh agent launches while approval is enforced.
-- Kiro CLI agent specs installed by CAO now carry `includeMcpJson`, the name Kiro CLI documents, instead of the retired `useLegacyMcpJson` alias, which Kiro rejected as a duplicate field whenever another writer added the canonical key (#1026). The profile field keeps its `useLegacyMcpJson` spelling and is now actually forwarded into the spec; previously it was accepted and ignored.
-- `cao session send` no longer prints the previous turn's answer, and no longer
+- Kiro CLI agent specs installed by MUSELOOP now carry `includeMcpJson`, the name Kiro CLI documents, instead of the retired `useLegacyMcpJson` alias, which Kiro rejected as a duplicate field whenever another writer added the canonical key (#1026). The profile field keeps its `useLegacyMcpJson` spelling and is now actually forwarded into the spec; previously it was accepted and ignored.
+- `museloop session send` no longer prints the previous turn's answer, and no longer
   waits out its timeout on a turn that finished (#735). `POST /terminals/{id}/input`
   now returns the `dispatch_boundary` of the turn it started, and
   `GET /terminals/{id}` reports `status_generation` (the output generation the
   status was earned at) and `output_generation` (the current counter). The CLI
   refuses a status earned at or before the boundary; once output has landed
   without the status being re-earned it gives the stamp 8 s to move, then warns
-  on stderr and finishes on the frame as before. A cao-server restart during the
+  on stderr and finishes on the frame as before. A museloop-server restart during the
   wait is detected and warned about instead of waiting out the timeout. Both
   fields are additive: `success` is unchanged, and an older server gets the
   previous behaviour.
@@ -1261,15 +1261,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   SQLite inside the agent's process. It writes through a new `POST /lessons`
   route, finishing the boundary move #734 started for `report_outcome` and
   `list_outcomes`: an unreadable `settings.json` now surfaces as a plain error
-  (503) instead of `disabled: true`, which `skills/cao-learning` tells agents to
+  (503) instead of `disabled: true`, which `skills/museloop-learning` tells agents to
   skip silently — so a filesystem fault used to swallow the lesson with no trace.
   A missing route or unreachable server is likewise an explicit failure, never
-  `disabled`: only a 404 carrying `cao.learning_disabled` reads as the gate. The
+  `disabled`: only a 404 carrying `museloop.learning_disabled` reads as the gate. The
   caller's profile and its `store_lesson` capability are now resolved on the
   server from the terminal record and profile frontmatter, so the check no longer
   depends on the agent process being able to read the profile store (#744).
 - Kiro profile installation now preserves profile-defined `resources` alongside
-  CAO's default context and skill resources. Reinstall existing profiles to
+  MUSELOOP's default context and skill resources. Reinstall existing profiles to
   include their configured resources in the generated Kiro agent configuration
   (#904).
 - Copilot CLI readiness detection recognizes the downloaded-update notice prepended
@@ -1282,15 +1282,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The pipes now get the reap grace to drain, and a warning names the case (#894).
   Timeout and cancel likewise settle once the script itself is gone, instead of
   waiting for that process, and a timed-out run closes the pipes too.
-- `cao launch` with an initial message no longer gives up on the first failed
+- `museloop launch` with an initial message no longer gives up on the first failed
   poll of the delivery state (#882). A failed poll that is not a 4xx (a
   connection error, a read timeout, a 5xx, or a reply that is not JSON) is
   retried until the init allowance runs out, so `--async` no longer exits
   non-zero for a task the server goes on to deliver. A 4xx still fails at once,
   and a timeout after failed polls says the message may already have been
   delivered.
-- `cao session send`, the headless `cao launch` run, `cao worker send` and
-  `cao worker attach` no longer lose the agent's reply when one status poll
+- `museloop session send`, the headless `museloop launch` run, `museloop worker send` and
+  `museloop worker attach` no longer lose the agent's reply when one status poll
   fails while they wait (#1016). The same rule as #882 applies: a connection
   error, a read timeout, a 5xx or a reply that is not JSON is retried until the
   send timeout, a 4xx fails at once, and a timeout after failed polls names the
@@ -1339,7 +1339,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   indistinguishable fails toward one resubmission rather than a false
   confirmation (#566 follow-up)
 
-- **`cao launch` could drop the initial task, or tear down a worker that had
+- **`museloop launch` could drop the initial task, or tear down a worker that had
   already done it.** The initial message is now delivered by the server as
   part of `POST /sessions` instead of a second request that raced provider
   startup, and the terminal reads as not-yet-completable until that delivery
@@ -1357,7 +1357,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   delivery is now durable: `GET /terminals/{id}` carries `initial_delivery`
   (`pending` -> `delivered`, or `failed` with a `kind` and `message`,
   including `waiting_user_answer` when the worker parked on a prompt and
-  `interrupted` when cao-server restarted before confirming), and `cao launch
+  `interrupted` when museloop-server restarted before confirming), and `museloop launch
   --async` exits 0 only once it reads `delivered`, non-zero with the reason
   otherwise, instead of reporting success the moment the session row existed.
   The synchronous headless run waits for that verdict with an allowance
@@ -1429,21 +1429,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that does not read back, an unwritable context directory) accept it, so a
   refused import leaves the previously stored profile of that stem
   byte-identical; `--env` values are likewise persisted only after that point.
-  Plugin install and uninstall, which replay `cao install` for every installed
+  Plugin install and uninstall, which replay `museloop install` for every installed
   agent to re-materialise MCP servers, now enumerate the configured
-  `agents.dirs.cao_installed` directory (and the default) instead of only the
+  `agents.dirs.museloop_installed` directory (and the default) instead of only the
   default, and replay each agent from the stem its provenance marker records
   rather than from its resolved name, so agents whose `name:` differs from
   their filename are refreshed instead of refused by the new check.
 
 - the shared context copy is written to the configured installed-profile
-  directory (`agents.dirs.cao_installed`), the directory profile discovery, the
+  directory (`agents.dirs.museloop_installed`), the directory profile discovery, the
   collision guard and the Copilot skill-injection probe read, instead of always
   the default path; a `~`, trailing-slash or symlinked spelling of the default
   still counts as the default, and with the default setting nothing moves. A
-  blank or relative value under `agents.dirs` — for `cao_installed` or any
-  other key — is ignored with a warning wherever CAO opens directories (profile
-  discovery, the lookup behind `cao install <name>`, memory promotion's profile
+  blank or relative value under `agents.dirs` — for `museloop_installed` or any
+  other key — is ignored with a warning wherever MUSELOOP opens directories (profile
+  discovery, the lookup behind `museloop install <name>`, memory promotion's profile
   lookup, the context-copy writer),
   rather than making the server's working directory a profile source or the
   write root; the Settings API still reports the value as saved. With an
@@ -1477,13 +1477,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the bullet-prefixed assistant row, so the startup banner, echoed prompt and
   `Trust All Tools` footer are no longer returned as the answer (#832, #837)
 
-- **The `cao` CLI and the bundled Web UI can now talk to an auth-enabled
+- **The `museloop` CLI and the bundled Web UI can now talk to an auth-enabled
   server.** Neither presented a bearer, so with an IdP or a standalone
-  `CAO_AUTH_LOCAL_TOKEN` configured every `cao launch`/`session`/`terminal`/
+  `MUSELOOP_AUTH_LOCAL_TOKEN` configured every `museloop launch`/`session`/`terminal`/
   `workflow`/`info`/`shutdown` call and every Web UI request got a bare `401`.
   The CLI's HTTP calls (36 sites across the six commands and the polling
   helpers in `utils/terminal`) now go through `utils/api_http`, which attaches
-  `CAO_AUTH_LOCAL_TOKEN` from the CLI's environment to requests aimed at this
+  `MUSELOOP_AUTH_LOCAL_TOKEN` from the CLI's environment to requests aimed at this
   node's API and to nothing else, and turns a `401` with no token configured
   into an error naming the variable. The Web UI takes a token from the URL
   fragment (`/#token=…`, moved into `sessionStorage` and stripped from the
@@ -1502,7 +1502,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#806, #816)
 
 - **a custom role in `settings.json` now outranks the built-in role of the same
-  name.** The resolver consulted the built-ins first, so when CAO shipped a
+  name.** The resolver consulted the built-ins first, so when MUSELOOP shipped a
   built-in `workflow_scout` an operator's saved `workflow_scout` policy was
   silently replaced by the built-in's list: resolution and delegated child policy
   gained `execute_bash` and lost the listing or web-fetch tools the saved policy
@@ -1525,12 +1525,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the WebSocket handshake line (`"WebSocket /terminals/<id>/ws?token=…"
   [accepted]`, and the `403` variant) on `uvicorn.error`, which a filter on a
   sibling logger never sees. With authentication enabled every web-viewer
-  attach therefore wrote the `cao:write`-scoped JWT to stderr. `token` is now
+  attach therefore wrote the `museloop:write`-scoped JWT to stderr. `token` is now
   redacted and the filter is attached to both loggers. The filter also decodes
   percent-encoded parameter names before deciding: the server accepts
   `?%61ccess_token=<JWT>` exactly like `?access_token=`, and uvicorn logs the
   raw bytes.
-- **Six read routes lacked the `cao:read` gate their siblings carry:**
+- **Six read routes lacked the `museloop:read` gate their siblings carry:**
   `GET /agents/profiles/search`, `GET /agents/providers` (which provider
   binaries exist on the host), `GET /sessions/{name}/terminals`,
   `GET /terminals/{id}/working-directory`, `GET /settings/skill-dirs` and
@@ -1545,7 +1545,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   four standard categories, while `utils/tool_mapping.py` treats every
   `@`-prefixed entry as a non-grant for the providers it translates. The shipped
   `reviewer` role lists `@builtin`, so an OpenCode reviewer was not read-only.
-  The selector now grants nothing on OpenCode either; run `cao install` again
+  The selector now grants nothing on OpenCode either; run `museloop install` again
   for existing OpenCode agents, since the `permission:` block is written at
   install time. A profile whose `allowedTools` listed **only** `@builtin`
   previously got `read`/`grep`/`glob` (and the write and bash tools) on
@@ -1606,12 +1606,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that existed but did not parse loaded as `{}`, and the write then persisted
   that empty fallback with only the section being written. The `settings_service`
   writers (`POST /settings/*`, the session label endpoint) and the
-  `config_service` writers behind `cao config set` now share one locked,
+  `config_service` writers behind `museloop config set` now share one locked,
   atomically published read-modify-write that refuses to run when the file is
   present but cannot be read or parsed (`500` over HTTP, file untouched); two
   concurrent writers can no longer lose each other's update either.
 
-- **enabling `CAO_MEMORY_API_URL` rejected memory keys that work without it.**
+- **enabling `MUSELOOP_MEMORY_API_URL` rejected memory keys that work without it.**
   The `/internal/memory/store` and `/forget` routes validated the wire `key` as
   the strict `MemoryKey` (`^[a-z0-9-]{1,60}$`), while the MCP tools have always
   let `MemoryService._sanitize_key` normalise it — so `memory_store(key="Prefer
@@ -1624,11 +1624,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a configuration message. Learning still fails closed, but `/outcomes` now
   answers 503 when the file cannot be read, `GET /settings/memory` reports
   `settings_readable`, and the tools surface it as a plain `error` rather than a
-  `disabled` payload that `skills/cao-learning` instructs agents to skip silently.
+  `disabled` payload that `skills/museloop-learning` instructs agents to skip silently.
 
 - **`report_outcome` and `list_outcomes` opened SQLite in the agent's own
   process**, so they failed for any agent that does not share a filesystem with
-  cao-server — and unlike the memory tools they have no `CAO_MEMORY_API_URL` path,
+  museloop-server — and unlike the memory tools they have no `MUSELOOP_MEMORY_API_URL` path,
   so configuration could not work around it. Both now call the existing
   `POST`/`GET /outcomes` routes.
 
@@ -1639,7 +1639,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a missing terminal identity.
 
 - **built-in memory plugins created the server's database directory inside every
-  agent process.** They are discovered through `cao.plugins` entry points and that
+  agent process.** They are discovered through `museloop.plugins` entry points and that
   discovery runs at MCP-server import, so their module-level `clients.database`
   import executed its import-time `DB_DIR.mkdir()` in agents — and failed outright
   wherever the data dir is unreadable. The import is now lazy.
@@ -1656,7 +1656,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   flags precede it (#824)
 
 - **The launch confirmation showed a Blocked list on providers that cannot
-  enforce one.** `cao launch` printed `Allowed:`/`Blocked:` for every provider
+  enforce one.** `museloop launch` printed `Allowed:`/`Blocked:` for every provider
   and `--auto-approve` said restrictions were "still enforced", while Hermes
   (`--yolo --accept-hooks`) and Cursor CLI (`--force`) apply no restriction at
   all and were missing from the server's soft-enforcement set, so a restricted
@@ -1668,20 +1668,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Cursor, and a test keeps the SECURITY.md and docs tables equal to the code
   (SECURITY.md gains the seven missing rows, the docs table gains OMP). Kiro
   CLI, the default provider, moves from "Hard" to "None": it is launched with
-  `--trust-all-tools` on every profile, and the `allowedTools` CAO writes into
+  `--trust-all-tools` on every profile, and the `allowedTools` MUSELOOP writes into
   the agent JSON only suppresses approval prompts in Kiro; `tools` decides
-  availability and is `["*"]` unless the profile sets it. Applying the CAO
+  availability and is `["*"]` unless the profile sets it. Applying the MUSELOOP
   policy to Kiro at launch, and refusing restricted roles on providers that
   cannot enforce them, are separate decisions. OpenCode is the one native provider whose policy is the INSTALLED agent's: the gate now says `native at install time` and that launch overrides do not change it, instead of `Blocked: (none)` beside a native promise; the third copy of the "providers with native tool denial" list (docs/cursor-cli.md) and the prompt-only provider prose in docs/tool-restrictions.md now agree with the table, and the Kiro e2e case that asserted blocking now asserts the opposite directly (a restricted Kiro supervisor can run bash), so an environmental failure cannot pass as the expected result; on the author's machine the case has not yet produced a result (kiro-cli 2.24.1 timed out waiting for its agent prompt), so the classification rests on the launch flags and Kiro's documentation, not on an observed run (#824)
 - **The local API bearer was sent to other nodes.** `handoff`/`assign` with a
   `target_host`, `delete_terminal` with a `target_host`, `get_handoff_result`
   with a `target_host`, and a remote worker's `send_message` back to its
-  supervisor's `CAO_CALLBACK_URL` all attached
-  `CAO_AUTH_LOCAL_TOKEN` to requests aimed at another host. The token now goes
+  supervisor's `MUSELOOP_CALLBACK_URL` all attached
+  `MUSELOOP_AUTH_LOCAL_TOKEN` to requests aimed at another host. The token now goes
   only to this node's own `API_BASE_URL`; cross-node requests carry no
   `Authorization` header (the elastic worker gateway headers are unaffected).
   No change when authentication is off. Behaviour change when it is on: a
-  multi-node deployment that gave every node the same `CAO_AUTH_LOCAL_TOKEN`
+  multi-node deployment that gave every node the same `MUSELOOP_AUTH_LOCAL_TOKEN`
   was authenticating these cross-node calls by accident, and they now fail
   with 401 on the remote node; the token is documented as this node's
   loopback credential only (#822)
@@ -1716,7 +1716,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writer behind profile and archive updates (`utils/atomic_file`) and the
   vault writer behind federated memory notes (`services/vault/writer`) both
   derived a new file's mode with `os.umask(0)` followed by a restore. The
-  umask is process-wide and cao-server is threaded, so a file created with
+  umask is process-wide and museloop-server is threaded, so a file created with
   the default mode by any other thread inside that window could be born
   world-writable. A new file's temp is now created with `O_EXCL` and mode
   0666 so the kernel applies the umask itself; an existing file's mode is
@@ -1732,7 +1732,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/private/etc` on macOS; the `/usr/lib*` entries are what makes the `/lib`
   rule hold on usr-merged Linux, where `/lib` resolves to `/usr/lib`) are now refused at any
   depth, with `/dev/shm` carved out. `/tmp`, `/var`, `/home`-style roots stay
-  exact-only because projects legitimately live beneath them; a cao-server
+  exact-only because projects legitimately live beneath them; a museloop-server
   that runs as root must keep its projects outside `/root` (#821)
 - **CI referenced GitHub Actions by mutable tag**, including in the jobs that
   hold `RELEASE_DEPLOY_KEY`, `CODECOV_TOKEN` and the Pages OIDC token; five
@@ -1766,7 +1766,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The per-terminal output FIFO accepted whatever sat at its path.** The
   reader checked `exists()` then called `mkfifo`, and opened the path following
   symlinks, so a same-user process that planted a symlink or regular file at
-  the predictable `<CAO_HOME_DIR>/fifos/<terminal>.fifo` (by default under
+  the predictable `<MUSELOOP_HOME_DIR>/fifos/<terminal>.fifo` (by default under
   `~/.aws/cli-agent-orchestrator`) could redirect the output stream. The FIFO is now created exclusively with mode 0600, an existing
   non-FIFO at the path fails terminal creation instead of being used, and both
   opens use `O_NOFOLLOW` and verify the descriptor is a FIFO. The write end
@@ -1777,22 +1777,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of `cat`, which opens with `O_NOFOLLOW`, checks the descriptor is a
   FIFO, and only then copies the pane's output into it (#823)
 
-- **Session teardown could reach tmux sessions CAO did not create.** CAO
+- **Session teardown could reach tmux sessions MUSELOOP did not create.** MUSELOOP
   shares the operator's default tmux server and names every session it creates
-  `cao-<name>`, but `DELETE /sessions/{name}` (and so `cao shutdown --session`
+  `museloop-<name>`, but `DELETE /sessions/{name}` (and so `museloop shutdown --session`
   and the ops `shutdown_session` tool) passed any valid name straight to the
   kill, so a request for `dev` destroyed a personal session called `dev`. A
-  bare name is now canonicalised to `cao-<name>` on the route, the same rule
+  bare name is now canonicalised to `museloop-<name>` on the route, the same rule
   `POST /sessions` applies, and `session_service.delete_session`,
   `TmuxClient.kill_session` and `TmuxClient.kill_window` refuse any name
   without the prefix. Behaviour change: a shutdown request for an unprefixed
-  name now targets the CAO session of that name and can no longer remove a
+  name now targets the MUSELOOP session of that name and can no longer remove a
   personal one. A dedicated tmux socket is tracked separately (#823)
 
 - **A failed herdr command put its raw stderr into the error returned to API
   clients.** herdr's stderr can name local paths, socket locations and flags.
   The exception now carries the redacted command and exit status only; stderr
-  goes to the cao-server log (#823)
+  goes to the museloop-server log (#823)
 
 - **A failed terminal create could kill a newer session of the same name.**
   When provider initialisation failed after the session and its registry row
@@ -1818,31 +1818,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of spinning on a cancelled task and never exiting (#823)
 
 - Inbox delivery now claims a message with a compare-and-set (`UPDATE ... WHERE id = ? AND status = 'pending'`) before sending it, so two deliveries that do not share a lock cannot both send the same row; this is defence in depth, since no supported setup is known to do so (#406, #709). (#1497)
-- Release wheels and the sdist ship the `ui://cao/*` MCP App views again, and the demo recorder uses a free port instead of the cao-server port (#1509).
+- Release wheels and the sdist ship the `ui://museloop/*` MCP App views again, and the demo recorder uses a free port instead of the museloop-server port (#1509).
 - AG-UI reports `claude-code:permission_request` instead of `claude-code:unknown_prompt` for Claude Code permission prompts read from the raw output stream, where Ink draws word gaps as cursor moves (#1512). (#1515)
-- Correct the telemetry setup guidance, clarify the proposed remote commands, and show the Git upgrade command in the docs site's `cao update` example. (#1518)
-- When `cao update` stops on a version-pinned install, the command it prints now uses the form uv needs for editable and git packages, and a recorded wheel or directory that is gone is named instead of failing inside uv (#1260). (#1534)
+- Correct the telemetry setup guidance, clarify the proposed remote commands, and show the Git upgrade command in the docs site's `museloop update` example. (#1518)
+- When `museloop update` stops on a version-pinned install, the command it prints now uses the form uv needs for editable and git packages, and a recorded wheel or directory that is gone is named instead of failing inside uv (#1260). (#1534)
 - Fix Codex elastic workers failing to report results and release their leases because the bundled MCP server missed the worker environment. (#1542)
 - Recover swallowed inbox submits in Antigravity CLI sessions when the draft is still visible. (#1546)
 - A script workflow step now records its terminal on its journal row, so `GET /workflows/runs/{run_id}` and the step's `/screen` and `/transcript` routes find it. When the orphan sweep finds no live run record, it closes such a terminal only if the backend proves that the terminal's own object is still live. On herdr this proof does not work yet (#1565), so the sweep closes nothing there. A `skip` decision now replays a failed step whose attempt failed before its terminal existed: the run-step response gives `terminal_id: null` and `StepHandle.terminal_id` is `None`. Before, the route returned 500. (#1558)
 - Apply trailing-slash vault exclusions to matching directories and their contents while preserving literal directory names. (#1568)
-- The CAO window example installs on Herdr app 0.1.20, whose new `main` layout made `install.sh` stop with exit 5, and its launcher rebuilds `CAO.app` when Herdr's updater has replaced the copy with a stock Herdr bundle. (#1595)
+- The MUSELOOP window example installs on Herdr app 0.1.20, whose new `main` layout made `install.sh` stop with exit 5, and its launcher rebuilds `MUSELOOP.app` when Herdr's updater has replaced the copy with a stock Herdr bundle. (#1595)
 
 ### Security
 
-- **`cao-ops-mcp-server` is gated on the caller's `tools:` allowlist** (#1062). #972 gated every
-  `cao-mcp-server` tool on that allowlist and recorded the operations control plane as knowingly
-  ungated. The gap: `CAO_TERMINAL_ID` is forwarded into **every** server in a profile's
-  `mcpServers` map, so a bound terminal whose profile listed `cao-ops-mcp-server` reached all
+- **`museloop-ops-mcp-server` is gated on the caller's `tools:` allowlist** (#1062). #972 gated every
+  `museloop-mcp-server` tool on that allowlist and recorded the operations control plane as knowingly
+  ungated. The gap: `MUSELOOP_TERMINAL_ID` is forwarded into **every** server in a profile's
+  `mcpServers` map, so a bound terminal whose profile listed `museloop-ops-mcp-server` reached all
   18 ops tools — `launch_session`, `install_profile`, `shutdown_session`, `send_session_message`,
   the session/terminal readers and the seven `decisions_*` controls — with its allowlist
-  unconsulted, and could lift an operator's `cao decisions off` by setting a point back to `shadow`
-  or `on`. Every ops tool now requires the new `@cao-ops-mcp-server` grant (or `*`, or a glob
-  covering it), which `@cao-mcp-server` does **not** imply. Two deliberate carve-outs:
+  unconsulted, and could lift an operator's `museloop decisions off` by setting a point back to `shadow`
+  or `on`. Every ops tool now requires the new `@museloop-ops-mcp-server` grant (or `*`, or a glob
+  covering it), which `@museloop-mcp-server` does **not** imply. Two deliberate carve-outs:
   `decisions_off` stays reachable without the grant, because an argument-free off-only kill switch
   that needs a grant is not a fail-safe; and lifting a halt is refused for any bound terminal even
-  *with* the grant, so it takes an operator context — `cao decisions set` on the CLI, or an MCP host
-  running the operations server with no `CAO_TERMINAL_ID`. That refusal is enforced inside the
+  *with* the grant, so it takes an operator context — `museloop decisions set` on the CLI, or an MCP host
+  running the operations server with no `MUSELOOP_TERMINAL_ID`. That refusal is enforced inside the
   mutation: `set_point` takes the exclusive egress lock, re-reads the halt marker under it, refuses a
   bound caller before writing anything, and removes the marker only if it observed it under that
   lock — so a halt an operator publishes beside a call in flight survives. `decisions_off` does
@@ -1852,28 +1852,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finds the lock busy proceeds with a logged warning, because the CLI must not lose the only way to
   lift a halt; a bound caller is refused instead. The middleware refuses early
   only to say so sooner. An operator MCP host, with
-  no `CAO_TERMINAL_ID`, is unchanged on both counts. A caller that claims an identity CAO cannot
-  resolve — including an explicitly empty `CAO_TERMINAL_ID` — is refused rather than treated as an
-  operator, and a `CAO_TERMINAL_ID` that a profile or an agent plugin declares in a server's `env`
+  no `MUSELOOP_TERMINAL_ID`, is unchanged on both counts. A caller that claims an identity MUSELOOP cannot
+  resolve — including an explicitly empty `MUSELOOP_TERMINAL_ID` — is refused rather than treated as an
+  operator, and a `MUSELOOP_TERMINAL_ID` that a profile or an agent plugin declares in a server's `env`
   is no longer written into a provider's MCP configuration. The providers that write it at launch
   inject the launching terminal's own id, overriding (and logging) a pinned one. Three have no id
   to inject and drop
   (and log) a pinned one instead, so the server takes the id of the terminal that launches it:
   antigravity, because its config file is shared across that terminal's siblings (#940), and Kiro
-  CLI and OpenCode, because `cao install` writes theirs (`~/.kiro/agents/<agent>.json`,
+  CLI and OpenCode, because `museloop install` writes theirs (`~/.kiro/agents/<agent>.json`,
   `opencode.json`) before any terminal exists. Those two carried a pinned value verbatim until
-  review of this change; a file installed earlier keeps it until the next `cao install` of that
+  review of this change; a file installed earlier keeps it until the next `museloop install` of that
   agent. A bound terminal that pulls the `decisions_off` kill switch is now named in a WARNING on
   the operations server's log, since the call needs no grant and only an operator can undo it. The
-  launching CAO's coordinates (`CAO_API_HOST`/`CAO_API_PORT`/`CAO_HOME_DIR`, #1075/#1089) are now
+  launching MUSELOOP's coordinates (`MUSELOOP_API_HOST`/`MUSELOOP_API_PORT`/`MUSELOOP_HOME_DIR`, #1075/#1089) are now
   gated on the same shape predicate as the identity: both are injected only into an entry that
   launches the bundled server (bare script, absolute path, `.exe`, module entrypoint, or the script
   named in a `uvx` entry's args), the entry's name in `mcpServers` is no longer trusted for either,
-  and an entry merely named `cao-mcp-server` that launches something else gains nothing and is
+  and an entry merely named `museloop-mcp-server` that launches something else gains nothing and is
   logged. The gate is #972's own middleware, moved to `security/mcp_tool_gate.py` and installed on
   both surfaces, and the `@server` spelling rule is now
   `tool_mapping.mcp_reference_covers` — the same matcher the provider layer uses — so a documented
-  glob grant such as `@cao-*` authorizes here what it already authorized there.
+  glob grant such as `@museloop-*` authorizes here what it already authorized there.
   **How this slipped through:** the surface was recorded as ungated on purpose. #972's own guard
   declared it in `UNGATED_SURFACES` with the reason and the shape of the risk written out, and the
   suite stayed green because the declaration was the assertion. The follow-up had no owner and no
@@ -1883,22 +1883,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   **Who holds the grant.** The #772 rule is unchanged: a profile with no explicit `allowedTools:`
   (and no `--allowed-tools` at launch) still gets `@<server>` appended for each server it declares,
   so a role-default profile (developer, `supervisor`, `reviewer`) that declares the server under the
-  key `cao-ops-mcp-server` holds the grant and reaches every ops tool, short of lifting a halt. Only
+  key `museloop-ops-mcp-server` holds the grant and reaches every ops tool, short of lifting a halt. Only
   an explicit `allowedTools:` withholds it (the Kiro `tools:` field does not); to declare the server
   and withhold the control plane, pin `allowedTools:` without the grant. The gate reads the fixed
   selector, not the key the server is declared under.
-  **Migration:** inside a CAO terminal, (1) a profile that lists `cao-ops-mcp-server` in
-  `mcpServers` and pins an explicit `allowedTools:` must add `@cao-ops-mcp-server` to it; (2) a
-  profile that reaches the server under **another key** must name `@cao-ops-mcp-server` as well.
-  This includes the operator agent-plugin delivered through `cao install`, whose server key is
-  `cao-ops`: `allowedTools: [..., "@cao-ops"]` becomes `[..., "@cao-ops", "@cao-ops-mcp-server"]`,
-  and `@cao-ops` alone is now refused on every tool except `decisions_off`
+  **Migration:** inside a MUSELOOP terminal, (1) a profile that lists `museloop-ops-mcp-server` in
+  `mcpServers` and pins an explicit `allowedTools:` must add `@museloop-ops-mcp-server` to it; (2) a
+  profile that reaches the server under **another key** must name `@museloop-ops-mcp-server` as well.
+  This includes the operator agent-plugin delivered through `museloop install`, whose server key is
+  `museloop-ops`: `allowedTools: [..., "@museloop-ops"]` becomes `[..., "@museloop-ops", "@museloop-ops-mcp-server"]`,
+  and `@museloop-ops` alone is now refused on every tool except `decisions_off`
   (`docs/agent-plugins.md`). A role-default profile that declares the server itself under another
   key is refused the same way, because the entry appended for it is `@<that key>`. (3) Review
-  any profile that lists both servers and already grants a glob: `@cao-*` and `@*` cover
-  `@cao-ops-mcp-server`, so such a profile holds the control plane as well as delegation, not
-  delegation alone. Name `@cao-mcp-server` instead of the glob to withhold it. Profiles
-  granting `*`, and operator MCP hosts outside CAO (no `CAO_TERMINAL_ID`, which is how a client runs
+  any profile that lists both servers and already grants a glob: `@museloop-*` and `@*` cover
+  `@museloop-ops-mcp-server`, so such a profile holds the control plane as well as delegation, not
+  delegation alone. Name `@museloop-mcp-server` instead of the glob to withhold it. Profiles
+  granting `*`, and operator MCP hosts outside MUSELOOP (no `MUSELOOP_TERMINAL_ID`, which is how a client runs
   the agent plugin itself), need no change.
 
 - **Vault `secret_gate: "warn"` no longer forwards raw secret matches to a model** (#644 AC10).
@@ -1906,9 +1906,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `[REDACTED:<pattern_name>]` at the single vault read chokepoint, so automatic injection, explicit
   recall, related-key expansion and BM25 ranking all see the marker, never the bytes. Raw bytes pass
   only when the note's frontmatter carries a per-finding acceptance bound to the pattern name and the
-  SHA-256 of the matched span (`cao.secret_ok: [{pattern, sha256}]`); a boolean or pattern-only entry
-  quarantines the note. `cao memory vault scan --fingerprints` prints the values an acceptance needs;
-  `cao memory vault status` reports honoured acceptances (`secret_acceptances`, `secret_accepted`) and
+  SHA-256 of the matched span (`museloop.secret_ok: [{pattern, sha256}]`); a boolean or pattern-only entry
+  quarantines the note. `museloop memory vault scan --fingerprints` prints the values an acceptance needs;
+  `museloop memory vault status` reports honoured acceptances (`secret_acceptances`, `secret_accepted`) and
   inert ones (`secret_acceptance_unmatched`). Fingerprints come from one acceptance-free pass, so
   they never change with what is accepted; a credential two patterns match, such as
   `NAME_TOKEN=value`, prints two fingerprints and needs both accepted before the value is served
@@ -1939,7 +1939,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     with a client `allowed_tools` string (403), `/terminals/run-step`, workflow
     steps on both tiers (YAML steps and the run-step calls a `.py` script
     dispatches), which inherit the ceiling of the terminal that started or
-    resumed the run (the MCP workflow tools and `cao workflow` from inside a
+    resumed the run (the MCP workflow tools and `museloop workflow` from inside a
     terminal send `caller_id`), the `memory_manager` sidecar (bounded by its
     primary's recorded ceiling) and remote placement (`caller_ceiling`). A
     refused step settles FAILED with the refusal text instead of escaping the
@@ -1947,7 +1947,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Declaring a ceiling.** Profiles declare it with `delegateTools`; the
     built-in `supervisor` role defaults to `*` and every other role to its own
     list, so the documented supervisor → developer pattern and every shipped
-    example keep working. `cao launch` prints the ceiling as `Delegates:`;
+    example keep working. `museloop launch` prints the ceiling as `Delegates:`;
     `Terminal` responses carry `delegate_tools`; `/health` advertises
     `features: ["delegation_ceiling"]`.
   - **Install-time providers.** A delegated Kiro CLI or OpenCode CLI launch
@@ -1976,10 +1976,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     answers 400 when the request also names a caller (`caller_id`,
     `caller_ceiling`, `delegating_terminal_id` or a callback environment).
   - **Memory sidecar visibility.** Under a primary whose ceiling does not cover
-    the sidecar's `@cao-mcp-server, fs_read, fs_list` (for example
+    the sidecar's `@museloop-mcp-server, fs_read, fs_list` (for example
     `workflow_scout`), `POST /sessions?memory_manager=true` reports
     `memory_manager: {"state": "refused", "detail"}` on the response and
-    `cao launch --memory` prints the refusal as a warning; before, the launch
+    `museloop launch --memory` prints the refusal as a warning; before, the launch
     reported success and the sidecar silently never existed.
   - **Guards against the class recurring.** `test/test_launch_path_invariant.py`
     enumerates every terminal-launch path from the source and fails on one whose
@@ -2004,7 +2004,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
        the feature, and the receiving node refuses a remote-shaped create
        (callback env present) that omits the ceiling, so mixed-version fleets
        must upgrade the worker nodes first.
-    4. Workflow steps started from inside a CAO terminal inherit that terminal's
+    4. Workflow steps started from inside a MUSELOOP terminal inherit that terminal's
        ceiling rather than running unbounded.
     5. `POST /sessions/{name}/terminals` requires `caller_id`; operators use
        `POST /sessions` for a new session or `POST
@@ -2016,14 +2016,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     provider enforces (soft-enforcement providers such as Codex and Antigravity
     CLI restrict by prompt only). Binding caller identity to an authenticated
     terminal is tracked in #965.
-- A profile's `tools:` allowlist is now enforced for every CAO MCP tool, not
+- A profile's `tools:` allowlist is now enforced for every MUSELOOP MCP tool, not
   just the delegation tools (`assign`, `handoff`, `assign_elastic`,
   `create_ephemeral_agent`, `workflow_run`/`resume`/`start`) that #769/#811
   already checked. Provider-native tool restrictions can't name an MCP tool
   (`get_disallowed_tools` skips every `@`-prefixed entry), so a bound terminal
-  whose allowlist omitted `@cao-mcp-server` could still reach `memory_store`,
+  whose allowlist omitted `@museloop-mcp-server` could still reach `memory_store`,
   `memory_forget`, `delete_terminal`, `workflow_cancel`, and the rest of the
-  surface. One `on_call_tool` middleware now gates every `cao-mcp-server` tool
+  surface. One `on_call_tool` middleware now gates every `museloop-mcp-server` tool
   on the caller's allowlist, deferring to the same policy function #769 added,
   so a tool registered later is covered by default. The callback protocol
   (`send_message`, `complete_assignment`, `workflow_return`,
@@ -2031,7 +2031,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`list_siblings`, `update_metadata`) are carved out, matching documented
   behavior. Denied calls now surface as an MCP `ToolError` rather than a
   `{"success": false, "error": ...}` result for the previously-gated seven.
-  `cao-ops-mcp-server` is unaffected — it is a separate, operator-granted
+  `museloop-ops-mcp-server` is unaffected — it is a separate, operator-granted
   control plane. (#671)
 - New `Actions Security` CI job runs zizmor 1.30.1 over `.github/` on every PR
   and push to `main`, failing on Medium-or-higher findings. Accepted findings
@@ -2042,7 +2042,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `settings.json` is now written atomically at mode 0600 through the shared
   locked atomic writer by both of its writers (the settings service and
-  `cao config set`), so a symlink planted at that path is replaced rather than
+  `museloop config set`), so a symlink planted at that path is replaced rather than
   followed, the file is private like `.env` and the database, and the two
   writers serialize on one lock. Under `logs/terminal/`, the per-terminal
   `.log` is created 0600 and opened with `O_NOFOLLOW`, so a symlinked log path
@@ -2065,13 +2065,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   profile grants `discovery`, `send_message` also accepts a sibling that
   `list_siblings` returns for the caller, checked by exact membership at send
   time. `GET /terminals/{id}` gains `callback_terminal_id`, the cross-node
-  creator read from the `CAO_CALLBACK_TERMINAL_ID` the supervisor injected,
+  creator read from the `MUSELOOP_CALLBACK_TERMINAL_ID` the supervisor injected,
   which is how a remote node recognises the supervisor deleting its worker
   (`caller_id` is `null` on such rows); a remote node that does not report
   the field, or has restarted since the worker was created, refuses the
-  delete. Operators and external MCP clients without `CAO_TERMINAL_ID` are
-  unchanged. The `cao` CLI commands that reach these paths are bound the same
-  way when run from a shell inside a CAO pane: `cao agent cancel <id>` (both
+  delete. Operators and external MCP clients without `MUSELOOP_TERMINAL_ID` are
+  unchanged. The `museloop` CLI commands that reach these paths are bound the same
+  way when run from a shell inside a MUSELOOP pane: `museloop agent cancel <id>` (both
   the interrupt and `--delete`). Supersedes #607 (shpalac), whose
   own-terminal-only rule would have blocked in-terminal supervisors.
 
@@ -2080,19 +2080,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   No runtime agent dependency or security-gate policy changes.
 
 - Workflow execution and resumption through MCP now enforce the calling
-  terminal's existing `@cao-mcp-server` or `*` grant, including installed
+  terminal's existing `@museloop-mcp-server` or `*` grant, including installed
   profiles. Restricted callers can no longer bypass direct-delegation checks
   through `workflow_run`, `workflow_resume`, or `workflow_start`. Operator
   calls remain unchanged, and ephemeral delegation still requires its separate
   opt-in (#892).
 
-- **Kiro CLI, the default provider, now applies the CAO tool policy.** `cao
+- **Kiro CLI, the default provider, now applies the MUSELOOP tool policy.** `museloop
   install --provider kiro_cli` writes the resolved `allowedTools` into the agent
   JSON's `tools` field, which is what Kiro lets the agent *have* (`allowedTools`
-  only names what runs without a prompt, and CAO launches `--trust-all-tools`),
+  only names what runs without a prompt, and MUSELOOP launches `--trust-all-tools`),
   so a restricted role has no shell, write or network tool to call: on kiro-cli
   2.25.0 a `code_supervisor` gets `read`/`glob`/`grep`/`knowledge` plus
-  `@cao-mcp-server`, and `@builtin` becomes the harmless chrome
+  `@museloop-mcp-server`, and `@builtin` becomes the harmless chrome
   (`goal`/`introspect`/`todo_list`) rather than every built-in, shell included,
   which is what a bare `@builtin` means in Kiro. `subagent` and `use_aws` gate
   with `execute_bash`, `code` (it can rewrite files) with `fs_write`,
@@ -2103,7 +2103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   **Hard (install time)** in SECURITY.md and docs/tool-restrictions.md, next to
   OpenCode: the policy is the installed agent's, and `--allowed-tools` or a
   role override at launch does not change it. **Reinstall your Kiro profiles**:
-  one installed before this change still carries `tools: ["*"]`; `cao launch`
+  one installed before this change still carries `tools: ["*"]`; `museloop launch`
   and the server warn when they find one and keep treating that terminal as
   unrestricted. The Kiro e2e restricted case asserts bash is refused again
   (#836, follow-up to #824)
@@ -2114,16 +2114,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   user could, `git://` opened a TCP connection from the server to any host and
   port it could reach, and the `ext::` helper runs a command wherever git's
   protocol policy allows it; `--` on the argv guards against option injection
-  only. The surface is default-off (`CAO_AGENT_PLUGINS_ENABLED`) and, with auth
-  on, needs `cao:write`, but with auth off any local caller of `POST /plugins`
+  only. The surface is default-off (`MUSELOOP_AGENT_PLUGINS_ENABLED`) and, with auth
+  on, needs `museloop:write`, but with auth off any local caller of `POST /plugins`
   could reach it, and `"kind": "git"` skipped the CLI's shape check. A plugin is
   now cloned only over `https://` or `ssh://` (URL or scp-style) from an allowed
-  host (`github.com` by default; `CAO_PLUGIN_ALLOWED_HOSTS` replaces the list),
+  host (`github.com` by default; `MUSELOOP_PLUGIN_ALLOWED_HOSTS` replaces the list),
   with no query, fragment or embedded credential, the clone target is rebuilt
-  from the validated parts, and every `git` CAO runs is pinned with
+  from the validated parts, and every `git` MUSELOOP runs is pinned with
   `GIT_ALLOW_PROTOCOL=https:ssh` and `http.followRedirects=false` so the rule
   holds inside git as well. Same posture as the profile downloader's
-  `CAO_PROFILE_ALLOWED_HOSTS` guard. Reported by Chowdhury Faizal Ahammed
+  `MUSELOOP_PROFILE_ALLOWED_HOSTS` guard. Reported by Chowdhury Faizal Ahammed
   through the AWS Vulnerability Reporting Program; thank you. (#847)
 
 - **an unknown `role` no longer falls open to unrestricted `["*"]`.** Omitting
@@ -2148,7 +2148,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   multi-turn TUI support, orchestration e2e coverage, and provider docs.
 - async run submit, discovery, and live event following (#505) (#525)
 
-- rewrite the cao tui front door in Rust (#547)
+- rewrite the museloop tui front door in Rust (#547)
 
 - worktree_service.py + use_worktree on handoff/assign (Phase 1 of #100) (#495)
 
@@ -2164,7 +2164,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - add tool-restrictions example demonstrating per-role access (#635)
 
-- add cao-session-liveness for verifying session state (#646)
+- add museloop-session-liveness for verifying session state (#646)
 
 - deterministic Python workflow replay (#583 Bolt 1) (#628)
 
@@ -2180,13 +2180,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - resume a prior Claude Code conversation in the supervisor (#666)
 
-- apply the new CAO logo across the docs site, READMEs, and dashboard (#686)
+- apply the new MUSELOOP logo across the docs site, READMEs, and dashboard (#686)
 
 - frozen execution manifest, plan approval, and frozen run memory (#583 Bolt 2) (#650)
 
-- Add `cao agent assign|handoff|send-message|status|result|cancel` CLI
+- Add `museloop agent assign|handoff|send-message|status|result|cancel` CLI
   commands as a fallback for in-session MCP orchestration when a terminal's
-  `cao-mcp-server` connection is unavailable. Same behavior as the
+  `museloop-mcp-server` connection is unavailable. Same behavior as the
   `assign`/`handoff`/`send_message`/`delete_terminal` MCP tools, backed by a
   shared `utils/orchestration` implementation module so neither entry point
   can drift from the other (#616)
@@ -2206,10 +2206,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `list_sessions` no longer issues one terminal query per tmux session, and both terminal reads now state their oldest-first order instead of inheriting it. The per-session `list_terminals_by_session` call inside ownership enrichment cost a query per session on a path that `GET /sessions` and the fleet snapshot both poll; it is now a single read bounded to the live sessions, so the cost scales with the sessions being listed rather than with the whole terminals table (rows for sessions tmux no longer reports accumulate, because `cleanup_service.cleanup_old_data` only runs at server startup). The ordering half matters because **a session's first terminal is normally its conductor** (index 0 is its oldest surviving row; if the conductor's own terminal is deleted, the oldest remaining worker takes that slot) and five consumers depend on it: `list_sessions` reports the earliest terminal carrying an `agent_profile` or `working_directory` as the session's owner (#497), `cao session status` and `cao session list` label it the Conductor over HTTP, flow recycling decides whether to kill a session by whether it is busy, and the fleet-panel example sends messages to it. That order was previously implicit in SQLite's row layout, so adding an index — the obvious reaction to a slow per-session lookup — could have silently changed which terminal a session advertised as its owner, and ordering by the terminal `id` (a `uuid4` prefix) would have made it a random one outright. Both reads now order by insertion, which is creation order. Swallowed-exception logs on this path also keep their tracebacks, so a database or pane failure is diagnosable from the log instead of only by reproducing it (#629)
+- `list_sessions` no longer issues one terminal query per tmux session, and both terminal reads now state their oldest-first order instead of inheriting it. The per-session `list_terminals_by_session` call inside ownership enrichment cost a query per session on a path that `GET /sessions` and the fleet snapshot both poll; it is now a single read bounded to the live sessions, so the cost scales with the sessions being listed rather than with the whole terminals table (rows for sessions tmux no longer reports accumulate, because `cleanup_service.cleanup_old_data` only runs at server startup). The ordering half matters because **a session's first terminal is normally its conductor** (index 0 is its oldest surviving row; if the conductor's own terminal is deleted, the oldest remaining worker takes that slot) and five consumers depend on it: `list_sessions` reports the earliest terminal carrying an `agent_profile` or `working_directory` as the session's owner (#497), `museloop session status` and `museloop session list` label it the Conductor over HTTP, flow recycling decides whether to kill a session by whether it is busy, and the fleet-panel example sends messages to it. That order was previously implicit in SQLite's row layout, so adding an index — the obvious reaction to a slow per-session lookup — could have silently changed which terminal a session advertised as its owner, and ordering by the terminal `id` (a `uuid4` prefix) would have made it a random one outright. Both reads now order by insertion, which is creation order. Swallowed-exception logs on this path also keep their tracebacks, so a database or pane failure is diagnosable from the log instead of only by reproducing it (#629)
 
-- kiro_cli no longer passes `--legacy-ui`, which silently disabled every MCP tool. The flag is mutually exclusive with the `--agent-engine=v2` CAO pins (kiro-cli exits with `Conflicting options: --legacy-ui cannot be used with --agent-engine=v2`), and on its own it implicitly selects the **v1 agent engine, which exposes no MCP tools to the model**. Since CAO's whole orchestration surface (`assign`, `handoff`, `report_outcome`, `list_outcomes`, `store_lesson`) is delivered over MCP, affected agents started cleanly — the MCP server still booted and logged `✓ cao-mcp-server loaded` — and then reported "no such tool" for everything CAO gave them. Observed as a silent 7-day self-learning outage before the flag combination began erroring outright. The startup consent dialog `--legacy-ui` used to suppress is auto-answered after launch instead (#557), so nothing is lost by dropping it. Also removes the `--legacy-ui` retry on startup timeout: a "successful" retry would land on the MCP-less engine, turning a loud timeout into an agent that looks healthy and cannot orchestrate, so initialization now raises. `--legacy-ui` is correspondingly no longer a probed wrapper capability, which additionally unblocks wrappers that do not advertise it
-- tmux listing parse failures are retried once and reported as a distinct condition instead of surfacing as a bare `ValueError` that reads like "session not found" one layer up. libtmux 0.53.1+ zips `parse_output`'s fields with `strict=True`, so any short row (a pane or session vanishing mid-listing, or trailing fields tmux omits) raised `ValueError: zip() argument 2 is shorter than argument 1` — which propagated through `server.sessions`/`window.panes`, blocked launches outright, and left the pipe-liveness watchdog unable to tell a genuinely-gone session from a transient parse failure. Adds `TmuxLookupError` and routes the listing reads in `clients/tmux.py` through a single retry-and-classify wrapper; a failed `create_session` no longer leaves an orphaned tmux session that blocks relaunching the same name. Also caps `libtmux<0.53.1`, the last release that zips non-strict (caom-anv)
+- kiro_cli no longer passes `--legacy-ui`, which silently disabled every MCP tool. The flag is mutually exclusive with the `--agent-engine=v2` MUSELOOP pins (kiro-cli exits with `Conflicting options: --legacy-ui cannot be used with --agent-engine=v2`), and on its own it implicitly selects the **v1 agent engine, which exposes no MCP tools to the model**. Since MUSELOOP's whole orchestration surface (`assign`, `handoff`, `report_outcome`, `list_outcomes`, `store_lesson`) is delivered over MCP, affected agents started cleanly — the MCP server still booted and logged `✓ museloop-mcp-server loaded` — and then reported "no such tool" for everything MUSELOOP gave them. Observed as a silent 7-day self-learning outage before the flag combination began erroring outright. The startup consent dialog `--legacy-ui` used to suppress is auto-answered after launch instead (#557), so nothing is lost by dropping it. Also removes the `--legacy-ui` retry on startup timeout: a "successful" retry would land on the MCP-less engine, turning a loud timeout into an agent that looks healthy and cannot orchestrate, so initialization now raises. `--legacy-ui` is correspondingly no longer a probed wrapper capability, which additionally unblocks wrappers that do not advertise it
+- tmux listing parse failures are retried once and reported as a distinct condition instead of surfacing as a bare `ValueError` that reads like "session not found" one layer up. libtmux 0.53.1+ zips `parse_output`'s fields with `strict=True`, so any short row (a pane or session vanishing mid-listing, or trailing fields tmux omits) raised `ValueError: zip() argument 2 is shorter than argument 1` — which propagated through `server.sessions`/`window.panes`, blocked launches outright, and left the pipe-liveness watchdog unable to tell a genuinely-gone session from a transient parse failure. Adds `TmuxLookupError` and routes the listing reads in `clients/tmux.py` through a single retry-and-classify wrapper; a failed `create_session` no longer leaves an orphaned tmux session that blocks relaunching the same name. Also caps `libtmux<0.53.1`, the last release that zips non-strict (museloopm-anv)
 - Codex handoff extraction now skips native TUI activity cells without relying on an English verb allowlist, including when the model's reply starts with prose (#545)
 - `list_sessions` ownership metadata now persists the effective canonical launch directory, stays stable after pane `cd`, and purges stale terminal rows before same-name session relaunches so reused sessions report the new directory/profile (#497)
 - make session teardown atomic so tmux and the terminal registry can no longer diverge (#498). `delete_session` previously trusted a pre-loop liveness reading and an unverified `kill_session` result, so a session could survive while its registry rows were deleted (orphaned tmux session) or vice versa (ghost rows that later misattributed a reused session name). Now: session creation and session teardown are mutually exclusive per session *name* (a concurrent launch can no longer interleave with a teardown of the same name), `kill_session` returns True only once the session is confirmed gone, and registry rows are deleted only *after* that confirmation. **Error-contract change:** a teardown whose tmux kill cannot be confirmed now raises (surfaced as HTTP 500 on `DELETE /sessions/{name}`) instead of reporting success — the registry rows are left intact and the operation is safe to re-run, which reconciles the survivor. Backend authors: `TerminalBackend.kill_session` must not return True for a merely-dispatched kill
@@ -2269,7 +2269,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - route Hermes and status through backend (#678)
 
-- isolate suite from persisted CAO settings (#684)
+- isolate suite from persisted MUSELOOP settings (#684)
 
 - enable mouse scrolling and cancel copy mode before orchestrated input (#676)
 
@@ -2288,10 +2288,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sdist fallback installed but could not import
 
 - stop building and requiring a macOS x86_64 (Intel) wheel: `cryptography` ships no
-  Intel-macOS wheel at 49.0.0 or above, and CAO floors at `cryptography>=50.0.0` for two HIGH
+  Intel-macOS wheel at 49.0.0 or above, and MUSELOOP floors at `cryptography>=50.0.0` for two HIGH
   CVEs, so an Intel Mac cannot resolve its dependencies from wheels at all. Intel Macs now get
   a clean "no matching distribution" from pip rather than a wheel that installs and then fails.
-  Every wheel CAO publishes is now both built and executed by CI.
+  Every wheel MUSELOOP publishes is now both built and executed by CI.
 
 
 ### Other
@@ -2333,13 +2333,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - script-tier run surface + author shim — U5+U6 (#312) (#399)
 
-- runtime inputs + cao-workflow authoring skill (#420) (#450)
+- runtime inputs + museloop-workflow authoring skill (#420) (#450)
 
 - AG-UI protocol adapter + generative UI — PR #387 Phase-A (reconciled) (#436)
 
-- add source-aware `cao update` command (#26) (#445)
+- add source-aware `museloop update` command (#26) (#445)
 
-- add profile discovery via cao profile find + find_prof… (#438)
+- add profile discovery via museloop profile find + find_prof… (#438)
 
 - validate Markdown links repository-wide (#474)
 
@@ -2353,7 +2353,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - add an explicit model override to handoff/assign (#501)
 
-- make CAO_HOME_DIR env-overridable (#467)
+- make MUSELOOP_HOME_DIR env-overridable (#467)
 
 - pass model and initial message when launching sessions (#513)
 
@@ -2450,11 +2450,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - suppress and dismiss startup update-available dialog (#488)
 
-- add autouse fixture to strip leaked CAO env vars (#489)
+- add autouse fixture to strip leaked MUSELOOP env vars (#489)
 
 - suppress pytest warnings summary in pre-push hook to avoid BlockingIOError (#491)
 
-- validate CAO terminal ID before API requests (#475)
+- validate MUSELOOP terminal ID before API requests (#475)
 
 - use paste-buffer -p instead of hand-crafted bracketed-paste markers (fixes #413) (#430)
 
@@ -2474,7 +2474,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - reset backend registry singleton between tests (#522) (#528)
 
-- inter-process-safe atomic read-modify-write for memory/skill files (caom-47e) (#492)
+- inter-process-safe atomic read-modify-write for memory/skill files (museloopm-47e) (#492)
 
 - upgrade postcss to >=8.5.18 in web (#535)
 
@@ -2487,7 +2487,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - bump mcp from 1.26.0 to 1.28.1 (#455)
 
-- bump postcss from 8.5.16 to 8.5.25 in /cao_mcp_apps (#530)
+- bump postcss from 8.5.16 to 8.5.25 in /museloop_mcp_apps (#530)
 
 - pin paste submission overrides (#544)
 
@@ -2529,7 +2529,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - add Antigravity CLI (agy) provider (#323)
 
-- wiki self-healing — `cao memory heal` (Phase 4 U1) (#306)
+- wiki self-healing — `museloop memory heal` (Phase 4 U1) (#306)
 
 - sandboxed host-rendered fleet UI (SEP-1865) + capabil… (#332)
 
@@ -2539,7 +2539,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - orchestration run engine (#312 Bolt 3 / N5) (#329)
 
-- rename cao flow → cao schedule with deprecated alias (#380)
+- rename museloop flow → museloop schedule with deprecated alias (#380)
 
 - cross-node fleet coordinator (bootstrap + AI conductor) (#365)
 
@@ -2617,7 +2617,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - validate user-derived path components to close CodeQL path-injection alerts (#401)
 
-- launch bundled cao-mcp-server without a per-launch network fetch (#403)
+- launch bundled museloop-mcp-server without a per-launch network fetch (#403)
 
 
 ### Other
@@ -2644,17 +2644,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - fix kiro/q integration tests (mock_db signature + event-loop starvation) (#333)
 
-- bump happy-dom from 15.11.7 to 20.10.6 in /cao_mcp_apps (#341)
+- bump happy-dom from 15.11.7 to 20.10.6 in /museloop_mcp_apps (#341)
 
 - Remove Amazon Q CLI and Gemini CLI providers (#353)
 
 - quickly remove some comments (#370)
 
-- Unify CAO configuration into a single source of truth (#357) (#381)
+- Unify MUSELOOP configuration into a single source of truth (#357) (#381)
 
 - bump ws from 8.20.0 to 8.21.0 in /web (#398)
 
-- [Feat] cao profile — profile lifecycle management (#395)
+- [Feat] museloop profile — profile lifecycle management (#395)
 
 - release v2.3.0
 
@@ -2666,7 +2666,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - add install with pypi in README.md (#214)
 
-- Build an MCP server for cao operations (#166)
+- Build an MCP server for museloop operations (#166)
 
 - shell command tracking, flow recycling fixes, and inbox delivery reliability (#230)
 
@@ -2680,9 +2680,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - SQLite metadata, BM25 fallback, context-manager injection (#254)
 
-- auto-derive CORS origins from cao-server --host/--port (#261)
+- auto-derive CORS origins from museloop-server --host/--port (#261)
 
-- Official devcontainer feature for CAO (#260)
+- Official devcontainer feature for MUSELOOP (#260)
 
 - eager inbox delivery for providers that buffer input during processing (#251)
 
@@ -2691,7 +2691,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
-- add external tool integration guide for CAO skills (#241)
+- add external tool integration guide for MUSELOOP skills (#241)
 
 - fix web UI build instructions and add 404 troubleshooting (#252)
 
@@ -2779,7 +2779,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Other
 
-- Feat/publish cao to pypi (#209)
+- Feat/publish museloop to pypi (#209)
 
 - bump postcss from 8.5.8 to 8.5.12 in /web (#208)
 
@@ -2795,7 +2795,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Build support for external plugins (#172)
 
-- add cao session command, HTTP API refactor, and kiro-cli fixes (#187)
+- add museloop session command, HTTP API refactor, and kiro-cli fixes (#187)
 
 
 ### Documentation
@@ -2817,7 +2817,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - read GEMINI.md for Gemini skill catalog injection assertion (#180)
 
-- gracefully handle missing agent profiles in CAO store (#186)
+- gracefully handle missing agent profiles in MUSELOOP store (#186)
 
 - handle Kiro CLI 2.0 Credits-before-separator layout (#188)
 
@@ -2846,7 +2846,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Support agent-profile environment variable injection and loading (#156)
 
-- add cao-provider skill for new CLI agent providers (#154)
+- add museloop-provider skill for new CLI agent providers (#154)
 
 - add full TUI mode support with --legacy-ui fallback (#159) (#163)
 

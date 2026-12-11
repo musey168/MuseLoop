@@ -1,5 +1,5 @@
 cd '/tmp/agy_onb/work' && agy --dangerously-skip-permissions
-user@host cli-agent-orchestrator % cd '/tmp/agy_onb/work' && agy --dangerously-skip-permissions
+user@host museloop % cd '/tmp/agy_onb/work' && agy --dangerously-skip-permissions
 
       ▄▀▀▄        Antigravity CLI 1.0.10
      ▀▀▀▀▀▀       user@example.com (Antigravity Starter Quota)

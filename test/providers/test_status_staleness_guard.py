@@ -18,14 +18,14 @@ sliding -S -200 window), so the guard uses content hashing, not length.
 
 from unittest.mock import patch
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.claude_code import ClaudeCodeProvider
 
 
 class TestContentBasedStalenessGuard:
     """Test the content-based staleness check on the buffer path."""
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_stale_buffer_after_send_input_returns_processing(self, mock_backend):
         """Right after mark_input_received, unchanged buffer → PROCESSING."""
         mock_backend.get_native_status.return_value = None
@@ -41,7 +41,7 @@ class TestContentBasedStalenessGuard:
 
         assert provider.get_status(stale_buffer) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_shorter_buffer_after_input_still_processing(self, mock_backend):
         """Buffer SHRINKS after input (Ink composer-collapse) → still PROCESSING
         while tail content unchanged. This is the key regression the length-based
@@ -60,7 +60,7 @@ class TestContentBasedStalenessGuard:
         shorter_buffer = "⏺ Previous response\n────────────────────────\n❯ "
         assert provider.get_status(shorter_buffer) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_new_response_completes_even_with_shorter_buffer(self, mock_backend):
         """New turn produces SHORTER total buffer than snapshot but with different
         content → must reach COMPLETED (the hang case from the review)."""
@@ -81,7 +81,7 @@ class TestContentBasedStalenessGuard:
         new_buffer = "⏺ Short new reply\n────────────────────────\n❯ "
         assert provider.get_status(new_buffer) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_identical_response_text_across_turns_still_completes(self, mock_backend):
         """New turn produces IDENTICAL response text to previous turn → must
         reach COMPLETED because the tail hash differs (echo of new input)."""
@@ -101,7 +101,7 @@ class TestContentBasedStalenessGuard:
         )
         assert provider.get_status(new_buffer) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_paste_echo_with_old_response_not_completed(self, mock_backend):
         """Immediately after paste, buffer shows paste echo but old response
         still visible → NOT COMPLETED (the original stale-COMPLETED bug).
@@ -130,7 +130,7 @@ class TestContentBasedStalenessGuard:
         # "Old answer" with same response count → PROCESSING
         assert provider.get_status(paste_echo_buffer) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_buffer_grows_after_input_resumes_normal_detection(self, mock_backend):
         """Once buffer shows new content with different response, normal derivation resumes."""
         mock_backend.get_native_status.return_value = None
@@ -149,7 +149,7 @@ class TestContentBasedStalenessGuard:
         )
         assert provider.get_status(done_buffer) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_staleness_guard_inactive_before_first_input(self, mock_backend):
         """Before any mark_input_received, guard is inactive (generation=0)."""
         mock_backend.get_native_status.return_value = None
@@ -159,7 +159,7 @@ class TestContentBasedStalenessGuard:
         assert provider._input_generation == 0
         assert provider.get_status("⏺ Response\n❯ ") == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_two_turns_staleness_guard_resets(self, mock_backend):
         """Second mark_input_received resets the snapshot for the new turn."""
         mock_backend.get_native_status.return_value = None
@@ -186,7 +186,7 @@ class TestContentBasedStalenessGuard:
         turn2_done = turn1_done + "\n❯ task2\n⏺ Done task 2\n────────────────────────\n❯ "
         assert provider.get_status(turn2_done) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_path_unaffected_by_staleness_guard(self, mock_backend):
         """Native path (herdr) bypasses the staleness guard entirely."""
         mock_backend.get_history.return_value = "⏺ Previous\n❯ "
@@ -200,7 +200,7 @@ class TestContentBasedStalenessGuard:
         result = provider.get_status("")
         assert result == TerminalStatus.PROCESSING  # flush wait, not staleness guard
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_mark_input_received_increments_generation(self, mock_backend):
         """Each mark_input_received call increments _input_generation."""
         mock_backend.get_native_status.return_value = None
@@ -216,7 +216,7 @@ class TestContentBasedStalenessGuard:
         provider.mark_input_received()
         assert provider._input_generation == 2
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_no_snapshot_response_allows_any_completed(self, mock_backend):
         """When snapshot had no response (e.g. first turn from IDLE), any
         COMPLETED with a response is accepted immediately."""
@@ -233,7 +233,7 @@ class TestContentBasedStalenessGuard:
         response_buffer = "────────────────────────\n❯ task\n⏺ Here is the answer\n❯ "
         assert provider.get_status(response_buffer) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_marker_count_decrease_via_eviction_reaches_completed(self, mock_backend):
         """Sliding window evicts old markers → count DECREASES below snapshot.
         Identical response text but fewer markers means the window slid (new
@@ -262,7 +262,7 @@ class TestContentBasedStalenessGuard:
         # current_count=1 < snapshot_count=2 → must be COMPLETED (not stuck)
         assert provider.get_status(evicted_buffer) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_paste_echo_same_count_still_processing(self, mock_backend):
         """Paste-echo case: text matches AND count unchanged → PROCESSING.
         This is the legitimate hold case the guard protects against."""
@@ -280,7 +280,7 @@ class TestContentBasedStalenessGuard:
         # count=1 == snapshot_count=1, text matches → PROCESSING
         assert provider.get_status(paste_buffer) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_identical_response_count_increased_reaches_completed(self, mock_backend):
         """New turn produces identical response text with MORE markers →
         COMPLETED (a new response was emitted, count proves it)."""
@@ -302,7 +302,7 @@ class TestContentBasedStalenessGuard:
         # current_count=2 > snapshot_count=1 → COMPLETED
         assert provider.get_status(new_buffer) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_effort_footer_does_not_perturb_marker_count(self, mock_backend):
         """Own-line effort footer ("● high · /effort", GH #459) appearing after
         the snapshot must not increment the marker count or hijack last-response
@@ -323,7 +323,7 @@ class TestContentBasedStalenessGuard:
         footer_buffer = "⏺ Old answer\n────────────────────────\n" "● high · /effort\n" "❯ "
         assert provider.get_status(footer_buffer) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_effort_footer_present_at_snapshot_and_poll_holds(self, mock_backend):
         """Footer visible at both snapshot and poll: counts match with the
         footer excluded on both sides — guard holds PROCESSING."""

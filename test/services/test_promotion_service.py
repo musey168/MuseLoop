@@ -19,10 +19,10 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services.learned_patterns import read_lessons
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.promotion_service import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services.learned_patterns import read_lessons
+from museloop.services.memory_service import MemoryService
+from museloop.services.promotion_service import (
     PromotionDisabledError,
     PromotionService,
 )
@@ -78,7 +78,7 @@ def _store_lesson(
 ) -> None:
     """Store an agent-scope lesson and set its access_count directly."""
     with patch(
-        "cli_agent_orchestrator.services.memory_service._is_memory_enabled",
+        "museloop.services.memory_service._is_memory_enabled",
         return_value=True,
     ):
         asyncio.run(
@@ -96,7 +96,7 @@ def _store_lesson(
         db.commit()
 
 
-ENABLED_TARGET = "cli_agent_orchestrator.services.promotion_service._is_promotion_enabled"
+ENABLED_TARGET = "museloop.services.promotion_service._is_promotion_enabled"
 
 
 # ---------------------------------------------------------------------------
@@ -205,7 +205,7 @@ class TestApply:
         whitelist, so every apply()'s audit entry was rejected as
         unknown_event.
         """
-        from cli_agent_orchestrator.services.audit_log import (
+        from museloop.services.audit_log import (
             AUDIT_EVENT_WHITELIST,
             NOWAIT_AUDIT_EVENTS,
         )
@@ -245,19 +245,19 @@ class TestLessonText:
 
 class TestGuardFallback:
     def test_is_promotion_enabled_fails_closed_on_import_error(self) -> None:
-        from cli_agent_orchestrator.services import promotion_service
+        from museloop.services import promotion_service
 
         with patch(
-            "cli_agent_orchestrator.services.settings_service.is_instruction_promotion_enabled",
+            "museloop.services.settings_service.is_instruction_promotion_enabled",
             side_effect=RuntimeError("settings unreadable"),
         ):
             assert promotion_service._is_promotion_enabled() is False
 
     def test_is_promotion_enabled_reads_settings(self) -> None:
-        from cli_agent_orchestrator.services import promotion_service
+        from museloop.services import promotion_service
 
         with patch(
-            "cli_agent_orchestrator.services.settings_service.is_instruction_promotion_enabled",
+            "museloop.services.settings_service.is_instruction_promotion_enabled",
             return_value=True,
         ):
             assert promotion_service._is_promotion_enabled() is True
@@ -265,7 +265,7 @@ class TestGuardFallback:
 
 class TestPlanSkips:
     def test_oversized_lesson_skipped_in_plan(self, stack: Any) -> None:
-        from cli_agent_orchestrator.services.learned_patterns import MAX_LESSON_CHARS
+        from museloop.services.learned_patterns import MAX_LESSON_CHARS
 
         mem, promo, profile, engine = stack
         _store_lesson(mem, "too-long", "y" * (MAX_LESSON_CHARS + 50))
@@ -285,8 +285,8 @@ class TestPlanSkips:
 
 class TestApplyAbort:
     def test_apply_wraps_learned_patterns_error(self, stack: Any) -> None:
-        from cli_agent_orchestrator.services.learned_patterns import LearnedPatternsError
-        from cli_agent_orchestrator.services.promotion_service import PromotionCandidate
+        from museloop.services.learned_patterns import LearnedPatternsError
+        from museloop.services.promotion_service import PromotionCandidate
 
         mem, promo, profile, engine = stack
         plan = promo.plan(agent_profile="transformer", profile_path=profile)
@@ -306,7 +306,7 @@ class TestApplyAbort:
         with (
             patch(ENABLED_TARGET, return_value=True),
             patch(
-                "cli_agent_orchestrator.services.audit_log.write_audit_nowait",
+                "museloop.services.audit_log.write_audit_nowait",
                 side_effect=RuntimeError("audit down"),
             ),
         ):
@@ -319,7 +319,7 @@ class TestApplyAbort:
         plan = promo.plan(agent_profile="transformer", profile_path=profile)
         with (
             patch(ENABLED_TARGET, return_value=True),
-            patch("cli_agent_orchestrator.services.audit_log.write_audit_nowait") as mock_audit,
+            patch("museloop.services.audit_log.write_audit_nowait") as mock_audit,
         ):
             promo.apply(plan)
         assert mock_audit.call_count == 1

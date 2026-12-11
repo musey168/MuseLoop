@@ -36,9 +36,9 @@ from typing import Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.models.workflow import WorkflowSpec, WorkflowStep
-from cli_agent_orchestrator.services import workflow_journal, workflow_service
+from museloop.api.main import app
+from museloop.models.workflow import WorkflowSpec, WorkflowStep
+from museloop.services import workflow_journal, workflow_service
 
 _SPEC = WorkflowSpec(
     version=2,
@@ -66,7 +66,7 @@ _MAIN_THREAD_NAME = threading.main_thread().name
 def _isolated_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Fresh temp journal DB + empty registry, mirroring the U6 endpoint tests."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     workflow_journal._event_migrated_paths.clear()
     monkeypatch.setattr(workflow_service, "run_registry", {})
     yield db_path

@@ -1,0 +1,288 @@
+"""Select local or remote MUSELOOP memory without changing local defaults."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from typing import Any, Optional
+
+import requests
+
+from museloop.constants import MCP_REQUEST_TIMEOUT
+from museloop.models.memory import SupersededMemory
+from museloop.security.auth import get_local_bearer
+from museloop.services.elastic_worker_gateway import (
+    elastic_worker_gateway_headers,
+)
+from museloop.services.memory_service import (
+    ForgetResult,
+    MemoryPartialWriteError,
+    MemoryService,
+)
+
+
+def remote_memory_url() -> Optional[str]:
+    value = os.environ.get("MUSELOOP_MEMORY_API_URL", "").strip()
+    return value.rstrip("/") if value else None
+
+
+def _headers() -> dict[str, str]:
+    headers = elastic_worker_gateway_headers()
+    token = get_local_bearer()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+def _timeout() -> float:
+    return float(MCP_REQUEST_TIMEOUT)
+
+
+def _post(path: str, body: dict[str, Any]) -> dict[str, Any]:
+    base_url = remote_memory_url()
+    if not base_url:
+        raise RuntimeError("MUSELOOP_MEMORY_API_URL is not configured")
+    response = requests.post(
+        f"{base_url}{path}",
+        json=body,
+        headers=_headers() or None,
+        timeout=_timeout(),
+    )
+    if response.status_code >= 400:
+        try:
+            raw_error = response.json()
+        except (TypeError, ValueError):
+            raw_error = {}
+        error: dict[str, Any] = raw_error if isinstance(raw_error, dict) else {}
+        if error.get("error_kind") == MemoryPartialWriteError.error_kind:
+            partial = error.get("partial_write")
+            if isinstance(partial, dict):
+                required = ("key", "scope", "file_path")
+                if all(isinstance(partial.get(field), str) for field in required):
+                    scope_id = partial.get("scope_id")
+                    if scope_id is None or isinstance(scope_id, str):
+                        partial_error = MemoryPartialWriteError(
+                            key=partial["key"],
+                            scope=partial["scope"],
+                            scope_id=scope_id,
+                            file_path=partial["file_path"],
+                            completed_phases=(
+                                partial["completed_phases"]
+                                if isinstance(partial.get("completed_phases"), list)
+                                and all(
+                                    isinstance(phase, str) for phase in partial["completed_phases"]
+                                )
+                                else None
+                            ),
+                        )
+                        if isinstance(partial.get("reverse_undo"), str):
+                            partial_error.reverse_undo = partial["reverse_undo"]
+                        if isinstance(partial.get("superseded"), list):
+                            partial_error.superseded = [
+                                SupersededMemory.model_validate(item)
+                                for item in partial["superseded"]
+                            ]
+                        raise partial_error
+        if path == "/internal/memory/related" and error.get("error_kind") in {
+            "not_found",
+            "ambiguous_scope",
+            "invalid_argument",
+        }:
+            return error
+    response.raise_for_status()
+    result: dict[str, Any] = response.json()
+    return result
+
+
+async def store_memory(
+    *,
+    content: str,
+    scope: str,
+    memory_type: str,
+    key: Optional[str],
+    tags: str,
+    terminal_context: Optional[dict[str, Any]],
+):
+    if not remote_memory_url():
+        return await MemoryService().store(
+            content=content,
+            scope=scope,
+            memory_type=memory_type,
+            key=key,
+            tags=tags,
+            terminal_context=terminal_context,
+        )
+    payload = await asyncio.to_thread(
+        _post,
+        "/internal/memory/store",
+        {
+            "content": content,
+            "scope": scope,
+            "memory_type": memory_type,
+            "key": key,
+            "tags": tags,
+            "terminal_context": terminal_context,
+        },
+    )
+    from museloop.models.memory import Memory, SupersededMemory
+
+    memory = Memory.model_validate(payload["memory"])
+    memory.action = payload.get("action")
+    if isinstance(payload.get("superseded"), list):
+        memory.superseded = [
+            SupersededMemory.model_validate(item) for item in payload["superseded"]
+        ]
+    return memory
+
+
+async def recall_memory(
+    *,
+    query: Optional[str],
+    scope: Optional[str],
+    memory_type: Optional[str],
+    limit: int,
+    terminal_context: Optional[dict[str, Any]],
+    search_mode: Optional[str],
+    sort_by: Optional[str],
+    include_related: bool,
+):
+    if not remote_memory_url():
+        return await MemoryService().recall(
+            query=query,
+            scope=scope,
+            memory_type=memory_type,
+            limit=limit,
+            terminal_context=terminal_context,
+            search_mode=search_mode,
+            sort_by=sort_by,
+            include_related=include_related,
+        )
+    body = {
+        key: value
+        for key, value in {
+            "query": query,
+            "scope": scope,
+            "memory_type": memory_type,
+            "limit": limit,
+            "terminal_context": terminal_context,
+            "search_mode": search_mode,
+            "sort_by": sort_by,
+            "include_related": include_related,
+        }.items()
+        if value is not None
+    }
+    payload = await asyncio.to_thread(
+        _post,
+        "/internal/memory/recall",
+        body,
+    )
+    from museloop.models.memory import Memory
+
+    return [Memory.model_validate(item) for item in payload["memories"]]
+
+
+async def related_memory(
+    *,
+    key: str,
+    scope: Optional[str],
+    depth: int,
+    types: Optional[list[str]],
+    direction: str,
+    limit: int,
+    terminal_context: Optional[dict[str, Any]],
+) -> dict[str, Any]:
+    if not remote_memory_url():
+        return await MemoryService().related(
+            key,
+            scope=scope,
+            depth=depth,
+            types=types,
+            direction=direction,
+            limit=limit,
+            terminal_context=terminal_context,
+        )
+    body = {
+        name: value
+        for name, value in {
+            "key": key,
+            "scope": scope,
+            "depth": depth,
+            "types": types,
+            "direction": direction,
+            "limit": limit,
+            "terminal_context": terminal_context,
+        }.items()
+        if value is not None
+    }
+    return await asyncio.to_thread(_post, "/internal/memory/related", body)
+
+
+async def restore_memory(
+    *,
+    key: str,
+    scope: str,
+    terminal_context: Optional[dict[str, Any]],
+    version: Optional[str] = None,
+) -> dict[str, Any]:
+    if not remote_memory_url():
+        return await MemoryService().restore(
+            key, scope=scope, terminal_context=terminal_context, version=version
+        )
+    body: dict[str, Any] = {"key": key, "scope": scope}
+    if version is not None:
+        body["version"] = version
+    if terminal_context is not None:
+        body["terminal_context"] = terminal_context
+    return await asyncio.to_thread(_post, "/internal/memory/restore", body)
+
+
+async def forget_memory(
+    *,
+    key: str,
+    scope: str,
+    terminal_context: Optional[dict[str, Any]],
+) -> ForgetResult:
+    if not remote_memory_url():
+        return await MemoryService().forget(
+            key=key,
+            scope=scope,
+            terminal_context=terminal_context,
+        )
+    payload = await asyncio.to_thread(
+        _post,
+        "/internal/memory/forget",
+        {"key": key, "scope": scope, "terminal_context": terminal_context},
+    )
+    return ForgetResult(**payload["deleted"])
+
+
+def memory_context_for_terminal(terminal_id: str, task_description: str = "") -> str:
+    service = MemoryService()
+    from museloop.services.settings_service import get_memory_injection_v2_settings
+
+    v2 = get_memory_injection_v2_settings()["mode"] == "v2"
+    if not remote_memory_url():
+        if v2:
+            return service.get_memory_context_v2_for_terminal(terminal_id, task_description[:1000])
+        return service.get_curated_memory_context(
+            terminal_id,
+            task_description=task_description,
+        )
+    # The operator's local kill switch binds the remote owner too (#1071). This
+    # is the single choke point for all five callers of this function
+    # (terminal_service.inject_memory_context, frozen_run_memory._resolve_live,
+    # and the claude_code/codex/kiro_cli memory plugins' post_create_terminal
+    # hooks), so checking here rather than in each caller closes the gap for
+    # all of them at once instead of relying on every caller to remember to.
+    from museloop.services.settings_service import is_memory_enabled
+
+    if not is_memory_enabled():
+        return ""
+    terminal_context = service._get_terminal_context(terminal_id)
+    if not terminal_context:
+        return ""
+    request = {"terminal_context": terminal_context, "budget_chars": 3000}
+    if v2:
+        request.update({"mode": "v2", "task_description": task_description[:1000]})
+    payload = _post("/internal/memory/context", request)
+    return str(payload.get("context", ""))

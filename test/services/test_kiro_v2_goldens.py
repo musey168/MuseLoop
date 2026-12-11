@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.kiro_agent import KiroAgentConfig
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.kiro_agent import KiroAgentConfig
+from museloop.models.kiro_engine import KiroEngine
 
 
 @pytest.mark.parametrize(
@@ -19,14 +19,14 @@ from cli_agent_orchestrator.models.kiro_engine import KiroEngine
             {
                 "role": "supervisor",
                 "tools": ["*"],
-                "allowedTools": ["@cao-mcp-server"],
-                "toolsSettings": {"cao-mcp-server": {"enabled": True}},
-                "mcpServers": {"cao-mcp-server": {"command": "fixture-cao-mcp", "args": ["serve"]}},
+                "allowedTools": ["@museloop-mcp-server"],
+                "toolsSettings": {"museloop-mcp-server": {"enabled": True}},
+                "mcpServers": {"museloop-mcp-server": {"command": "fixture-museloop-mcp", "args": ["serve"]}},
             },
             {
-                "allowedTools": ["@cao-mcp-server"],
-                "toolsSettings": {"cao-mcp-server": {"enabled": True}},
-                "mcpServers": {"cao-mcp-server": {"command": "fixture-cao-mcp", "args": ["serve"]}},
+                "allowedTools": ["@museloop-mcp-server"],
+                "toolsSettings": {"museloop-mcp-server": {"enabled": True}},
+                "mcpServers": {"museloop-mcp-server": {"command": "fixture-museloop-mcp", "args": ["serve"]}},
             },
         ),
         (

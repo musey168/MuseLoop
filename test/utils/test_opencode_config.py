@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-import cli_agent_orchestrator.utils.opencode_config as cfg_module
-from cli_agent_orchestrator.utils.opencode_config import (
+import museloop.utils.opencode_config as cfg_module
+from museloop.utils.opencode_config import (
     OpenCodeAgentIdCollisionError,
     disable_mcp_server,
     ensure_skills_symlink,
     entry_within_roots,
-    is_cao_owned_mcp_entry,
+    is_museloop_owned_mcp_entry,
     is_orphaned_recorded_mcp_entry,
     is_recorded_mcp_entry,
     mcp_entry_fingerprint,
@@ -93,7 +93,7 @@ class TestEnsureSkillsSymlink:
     def symlink_env(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         """Redirect OPENCODE_CONFIG_DIR and SKILLS_DIR to isolated tmp locations."""
         config_dir = tmp_path / "opencode_cli"
-        skills_dir = tmp_path / "cao_skills"
+        skills_dir = tmp_path / "museloop_skills"
         skills_dir.mkdir()  # SKILLS_DIR must exist for resolve() to work consistently
 
         monkeypatch.setattr(cfg_module, "OPENCODE_CONFIG_DIR", config_dir)
@@ -135,7 +135,7 @@ class TestEnsureSkillsSymlink:
         import logging
 
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.utils.opencode_config"
+            logging.WARNING, logger="museloop.utils.opencode_config"
         ):
             ensure_skills_symlink()
 
@@ -156,7 +156,7 @@ class TestEnsureSkillsSymlink:
         import logging
 
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.utils.opencode_config"
+            logging.WARNING, logger="museloop.utils.opencode_config"
         ):
             ensure_skills_symlink()
 
@@ -167,14 +167,14 @@ class TestEnsureSkillsSymlink:
 
 
 class TestTranslateMcpServerConfig:
-    """translate_mcp_server_config converts CAO mcpServer dicts to OpenCode format."""
+    """translate_mcp_server_config converts MUSELOOP mcpServer dicts to OpenCode format."""
 
     def test_basic_stdio_command_and_args(self):
         result = translate_mcp_server_config(
-            {"type": "stdio", "command": "uvx", "args": ["--from", "pkg", "cao-mcp-server"]}
+            {"type": "stdio", "command": "uvx", "args": ["--from", "pkg", "museloop-mcp-server"]}
         )
         assert result["type"] == "local"
-        assert result["command"] == ["uvx", "--from", "pkg", "cao-mcp-server"]
+        assert result["command"] == ["uvx", "--from", "pkg", "museloop-mcp-server"]
         assert result["enabled"] is True
 
     def test_command_only_no_args(self):
@@ -217,37 +217,37 @@ class TestTranslateMcpServerConfig:
     def test_custom_uvx_entry_passes_through(self):
         """A user-defined uvx-based MCP server is translated verbatim.
 
-        Only the bundled ``cao-mcp-server`` command is rewritten (see
-        test_bundled_cao_mcp_server_command_is_resolved); any other command —
+        Only the bundled ``museloop-mcp-server`` command is rewritten (see
+        test_bundled_museloop_mcp_server_command_is_resolved); any other command —
         including a user's own ``uvx --from ...`` server — flattens unchanged.
         """
-        cao_cfg = {
+        museloop_cfg = {
             "type": "stdio",
             "command": "uvx",
             "args": ["--from", "some-pkg", "my-mcp-server"],
         }
-        result = translate_mcp_server_config(cao_cfg)
+        result = translate_mcp_server_config(museloop_cfg)
         assert result == {
             "type": "local",
             "command": ["uvx", "--from", "some-pkg", "my-mcp-server"],
             "enabled": True,
         }
 
-    def test_bundled_cao_mcp_server_command_is_resolved(self):
-        """The bare cao-mcp-server command is resolved to a PATH-independent form.
+    def test_bundled_museloop_mcp_server_command_is_resolved(self):
+        """The bare museloop-mcp-server command is resolved to a PATH-independent form.
 
-        The bundled profiles declare ``command: cao-mcp-server``; the translator
+        The bundled profiles declare ``command: museloop-mcp-server``; the translator
         resolves it so OpenCode launches it without depending on
         the script being on the agent subprocess's PATH.
         """
         result = translate_mcp_server_config(
-            {"type": "stdio", "command": "cao-mcp-server", "args": []}
+            {"type": "stdio", "command": "museloop-mcp-server", "args": []}
         )
         assert result["type"] == "local"
         assert result["enabled"] is True
         # Resolved away from the bare console-script name into a concrete
         # invocation (abs path to the script, or `<python> -m ...`).
-        assert result["command"][0] != "cao-mcp-server"
+        assert result["command"][0] != "museloop-mcp-server"
         assert result["command"]  # non-empty
 
 
@@ -285,19 +285,19 @@ class TestWriteConfig:
 class TestUpsertMcpServer:
     def test_fresh_file_creation(self, tmp_config: Path):
         assert not tmp_config.exists()
-        upsert_mcp_server("cao-mcp-server", {"type": "local", "command": ["cao-mcp-server"]})
+        upsert_mcp_server("museloop-mcp-server", {"type": "local", "command": ["museloop-mcp-server"]})
         data = json.loads(tmp_config.read_text())
-        assert data["mcp"]["cao-mcp-server"]["type"] == "local"
-        assert data["tools"]["cao-mcp-server*"] is False
+        assert data["mcp"]["museloop-mcp-server"]["type"] == "local"
+        assert data["tools"]["museloop-mcp-server*"] is False
 
     def test_idempotent_re_upsert(self, tmp_config: Path):
-        server_cfg = {"type": "local", "command": ["cao-mcp-server"]}
-        upsert_mcp_server("cao-mcp-server", server_cfg)
-        upsert_mcp_server("cao-mcp-server", server_cfg)
+        server_cfg = {"type": "local", "command": ["museloop-mcp-server"]}
+        upsert_mcp_server("museloop-mcp-server", server_cfg)
+        upsert_mcp_server("museloop-mcp-server", server_cfg)
         data = json.loads(tmp_config.read_text())
         # Only one entry in mcp
-        assert list(data["mcp"].keys()) == ["cao-mcp-server"]
-        assert data["tools"]["cao-mcp-server*"] is False
+        assert list(data["mcp"].keys()) == ["museloop-mcp-server"]
+        assert data["tools"]["museloop-mcp-server*"] is False
 
     def test_default_deny_added_to_tools(self, tmp_config: Path):
         upsert_mcp_server("my-server", {"type": "local", "command": ["my-server"]})
@@ -326,26 +326,26 @@ class TestUpsertMcpServer:
 
 class TestUpsertAgentTools:
     def test_creates_agent_tools_section(self, tmp_config: Path):
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         data = json.loads(tmp_config.read_text())
-        assert data["agent"]["developer"]["tools"] == {"cao-mcp-server*": True}
+        assert data["agent"]["developer"]["tools"] == {"museloop-mcp-server*": True}
 
     def test_idempotent_re_upsert(self, tmp_config: Path):
-        upsert_agent_tools("developer", ["cao-mcp-server"])
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         data = json.loads(tmp_config.read_text())
-        assert data["agent"]["developer"]["tools"] == {"cao-mcp-server*": True}
+        assert data["agent"]["developer"]["tools"] == {"museloop-mcp-server*": True}
 
     def test_multiple_mcp_servers(self, tmp_config: Path):
-        upsert_agent_tools("supervisor", ["cao-mcp-server", "other-server"])
+        upsert_agent_tools("supervisor", ["museloop-mcp-server", "other-server"])
         data = json.loads(tmp_config.read_text())
         tools = data["agent"]["supervisor"]["tools"]
-        assert tools["cao-mcp-server*"] is True
+        assert tools["museloop-mcp-server*"] is True
         assert tools["other-server*"] is True
 
     def test_missing_parent_dir_auto_created(self, tmp_config: Path):
         assert not tmp_config.parent.exists()
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         assert tmp_config.exists()
 
     def test_existing_agent_keys_preserved(self, tmp_config: Path):
@@ -364,14 +364,14 @@ class TestUpsertAgentTools:
             ),
             encoding="utf-8",
         )
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         data = json.loads(tmp_config.read_text())
         assert data["agent"]["developer"]["model"] == "anthropic/claude-sonnet-4-6"
-        assert data["agent"]["developer"]["tools"] == {"cao-mcp-server*": True}
+        assert data["agent"]["developer"]["tools"] == {"museloop-mcp-server*": True}
 
     def test_other_agents_preserved(self, tmp_config: Path):
-        upsert_agent_tools("developer", ["cao-mcp-server"])
-        upsert_agent_tools("supervisor", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
+        upsert_agent_tools("supervisor", ["museloop-mcp-server"])
         data = json.loads(tmp_config.read_text())
         assert "developer" in data["agent"]
         assert "supervisor" in data["agent"]
@@ -379,7 +379,7 @@ class TestUpsertAgentTools:
     def test_a_users_own_tools_keys_are_merged_not_replaced(self, tmp_config: Path):
         """Reproduced by review 3 on #584: the whole ``tools`` map was replaced.
 
-        A user's hand-written policy on a CAO-installed agent — a denied builtin
+        A user's hand-written policy on a MUSELOOP-installed agent — a denied builtin
         and a grant for their own server — was destroyed on every install.
         """
         tmp_config.parent.mkdir(parents=True)
@@ -387,21 +387,21 @@ class TestUpsertAgentTools:
             json.dumps({"agent": {"developer": {"tools": {"bash": False, "user-srv*": True}}}}),
             encoding="utf-8",
         )
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         tools = json.loads(tmp_config.read_text())["agent"]["developer"]["tools"]
-        assert tools == {"bash": False, "user-srv*": True, "cao-mcp-server*": True}
+        assert tools == {"bash": False, "user-srv*": True, "museloop-mcp-server*": True}
 
     def test_a_grant_that_leaves_the_desired_set_is_withdrawn(self, tmp_config: Path):
-        """CAO's own stale grant is removed on the next install, via the sidecar."""
-        upsert_agent_tools("developer", ["cao-mcp-server", "demo-tools"])
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        """MUSELOOP's own stale grant is removed on the next install, via the sidecar."""
+        upsert_agent_tools("developer", ["museloop-mcp-server", "demo-tools"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         tools = json.loads(tmp_config.read_text())["agent"]["developer"]["tools"]
-        assert tools == {"cao-mcp-server*": True}
+        assert tools == {"museloop-mcp-server*": True}
 
     def test_an_unprovable_grant_is_left_alone_rather_than_deleted(self, tmp_config: Path):
         """No sidecar row and no plugin-store proof ⇒ conservative: keep the key.
 
-        ``other*`` looks exactly like a grant CAO might have written, but CAO has
+        ``other*`` looks exactly like a grant MUSELOOP might have written, but MUSELOOP has
         no record of writing it and nothing on disk proves it. Deleting on a guess
         is the failure mode review 3 reported; leaving it is the safe direction.
         """
@@ -410,9 +410,9 @@ class TestUpsertAgentTools:
             json.dumps({"agent": {"developer": {"tools": {"other*": True}}}}),
             encoding="utf-8",
         )
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         tools = json.loads(tmp_config.read_text())["agent"]["developer"]["tools"]
-        assert tools == {"other*": True, "cao-mcp-server*": True}
+        assert tools == {"other*": True, "museloop-mcp-server*": True}
 
     def test_other_agent_fields_survive_an_upsert(self, tmp_config: Path):
         """A regression fence, not a reproduction — the base already preserved these.
@@ -438,12 +438,12 @@ class TestUpsertAgentTools:
             ),
             encoding="utf-8",
         )
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         entry = json.loads(tmp_config.read_text())["agent"]["developer"]
         assert entry["model"] == "custom/model"
         assert entry["prompt"] == "stay terse"
         assert entry["permission"] == {"bash": "deny"}
-        assert entry["tools"] == {"cao-mcp-server*": True}
+        assert entry["tools"] == {"museloop-mcp-server*": True}
 
     def test_a_plugin_store_server_is_withdrawable_without_a_sidecar_row(
         self, tmp_config: Path, tmp_path: Path
@@ -466,33 +466,33 @@ class TestUpsertAgentTools:
             ),
             encoding="utf-8",
         )
-        upsert_agent_tools("developer", ["cao-mcp-server"], plugin_store_roots=[store_root])
+        upsert_agent_tools("developer", ["museloop-mcp-server"], plugin_store_roots=[store_root])
         tools = json.loads(tmp_config.read_text())["agent"]["developer"]["tools"]
-        assert tools == {"bash": False, "cao-mcp-server*": True}
+        assert tools == {"bash": False, "museloop-mcp-server*": True}
 
 
 class TestGrantRecord:
-    """The ``cao-grants.json`` sidecar is what makes withdrawal provable."""
+    """The ``museloop-grants.json`` sidecar is what makes withdrawal provable."""
 
     def test_the_sidecar_records_the_granted_keys_beside_the_config(self, tmp_config: Path):
-        upsert_agent_tools("developer", ["cao-mcp-server", "demo-tools"])
-        sidecar = tmp_config.with_name("cao-grants.json")
+        upsert_agent_tools("developer", ["museloop-mcp-server", "demo-tools"])
+        sidecar = tmp_config.with_name("museloop-grants.json")
         assert sidecar.exists()
         record = json.loads(sidecar.read_text())
         assert record["version"] == 1
-        assert record["agents"]["developer"] == ["cao-mcp-server*", "demo-tools*"]
+        assert record["agents"]["developer"] == ["museloop-mcp-server*", "demo-tools*"]
 
     def test_a_corrupt_sidecar_warns_and_degrades_instead_of_raising(
         self, tmp_config: Path, caplog
     ):
-        """A damaged record must not fail an install — only reduce what CAO can prove."""
+        """A damaged record must not fail an install — only reduce what MUSELOOP can prove."""
         tmp_config.parent.mkdir(parents=True)
-        tmp_config.with_name("cao-grants.json").write_text("{not json", encoding="utf-8")
+        tmp_config.with_name("museloop-grants.json").write_text("{not json", encoding="utf-8")
         with caplog.at_level(logging.WARNING):
-            upsert_agent_tools("developer", ["cao-mcp-server"])
+            upsert_agent_tools("developer", ["museloop-mcp-server"])
         assert any("grant record" in r.getMessage() for r in caplog.records)
         tools = json.loads(tmp_config.read_text())["agent"]["developer"]["tools"]
-        assert tools == {"cao-mcp-server*": True}
+        assert tools == {"museloop-mcp-server*": True}
 
     @pytest.mark.parametrize(
         "content",
@@ -516,12 +516,12 @@ class TestGrantRecord:
         """
         tmp_config.parent.mkdir(parents=True)
         if call == "remove":
-            upsert_agent_tools("developer", ["cao-mcp-server"])
-        sidecar = tmp_config.with_name("cao-grants.json")
+            upsert_agent_tools("developer", ["museloop-mcp-server"])
+        sidecar = tmp_config.with_name("museloop-grants.json")
         sidecar.write_bytes(content)
         with caplog.at_level(logging.WARNING):
             if call == "upsert":
-                upsert_agent_tools("developer", ["cao-mcp-server"])
+                upsert_agent_tools("developer", ["museloop-mcp-server"])
             else:
                 remove_agent_tools("developer")
         assert sidecar.read_bytes() == content
@@ -533,7 +533,7 @@ class TestGrantRecord:
             json.loads(tmp_config.read_text()).get("agent", {}).get("developer", {}).get("tools")
         )
         if call == "upsert":
-            assert tools == {"cao-mcp-server*": True}
+            assert tools == {"museloop-mcp-server*": True}
 
     @pytest.mark.parametrize("damaged_first", [True, False], ids=["damaged", "intact"])
     def test_a_profile_grant_added_while_damaged_outlives_the_repair(
@@ -546,27 +546,27 @@ class TestGrantRecord:
         profile keeps is unaffected either way, and its row is pinned too.
         """
         tmp_config.parent.mkdir(parents=True)
-        sidecar = tmp_config.with_name("cao-grants.json")
+        sidecar = tmp_config.with_name("museloop-grants.json")
         if damaged_first:
             sidecar.write_text("{not json", encoding="utf-8")
         # An install while damaged (or not) adds two profile servers' grants.
         with caplog.at_level(logging.WARNING):
-            upsert_agent_tools("developer", ["cao-mcp-server", "x-server"])
+            upsert_agent_tools("developer", ["museloop-mcp-server", "x-server"])
         if damaged_first:
             assert any("stays until removed by hand" in r.getMessage() for r in caplog.records), [
                 r.getMessage() for r in caplog.records
             ]
             # Repaired by hand: the operator restores the row they know about.
             sidecar.write_text(
-                '{"version": 1, "agents": {"developer": ["cao-mcp-server*"]}}', encoding="utf-8"
+                '{"version": 1, "agents": {"developer": ["museloop-mcp-server*"]}}', encoding="utf-8"
             )
-        # The profile drops x-server, keeps cao-mcp-server, and is reinstalled twice.
-        upsert_agent_tools("developer", ["cao-mcp-server"])
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        # The profile drops x-server, keeps museloop-mcp-server, and is reinstalled twice.
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         tools = json.loads(tmp_config.read_text())["agent"]["developer"]["tools"]
         assert ("x-server*" in tools) is damaged_first, tools
-        assert tools["cao-mcp-server*"] is True
-        assert json.loads(sidecar.read_text())["agents"] == {"developer": ["cao-mcp-server*"]}
+        assert tools["museloop-mcp-server*"] is True
+        assert json.loads(sidecar.read_text())["agents"] == {"developer": ["museloop-mcp-server*"]}
 
     @pytest.mark.parametrize(
         "writer, content",
@@ -579,10 +579,10 @@ class TestGrantRecord:
         """#1273 review: deleting the file is the easy fix, and it drops every
         agent's recorded grants, so each warning says to repair it by hand."""
         tmp_config.parent.mkdir(parents=True)
-        tmp_config.with_name("cao-grants.json").write_text(content, encoding="utf-8")
+        tmp_config.with_name("museloop-grants.json").write_text(content, encoding="utf-8")
         with caplog.at_level(logging.WARNING):
             if writer == "grants":
-                upsert_agent_tools("developer", ["cao-mcp-server"])
+                upsert_agent_tools("developer", ["museloop-mcp-server"])
             else:
                 record_mcp_entry("demo-tools", {"type": "local", "command": ["/x"]})
         messages = [r.getMessage() for r in caplog.records if "grant record" in r.getMessage()]
@@ -593,7 +593,7 @@ class TestGrantRecord:
 
     @staticmethod
     def _read_only_dir(config_file: Path):
-        """Make the directory that holds ``opencode.json`` and ``cao-grants.json`` read-only (mode 0500).
+        """Make the directory that holds ``opencode.json`` and ``museloop-grants.json`` read-only (mode 0500).
 
         ``opencode.json`` is written first, because the directory is read-only afterwards: the file itself
         stays writable in place, which is what lets an install update it while the sidecar cannot be created.
@@ -650,20 +650,20 @@ class TestGrantRecord:
         """#1285 review (haofeif): through the install step, so it shows which caller gets the text."""
         write_config({})
         with self._read_only_dir(tmp_config), caplog.at_level(logging.WARNING):
-            upsert_agent_tools("developer", ["cao-mcp-server"])
+            upsert_agent_tools("developer", ["museloop-mcp-server"])
         messages = self._write_failures(caplog)
         assert len(messages) == 1, [r.getMessage() for r in caplog.records]
         assert "Agent developer's recorded grants keep their old value:" in messages[0]
-        assert "cao-grants.json" in messages[0] and "Permission denied" in messages[0]
+        assert "museloop-grants.json" in messages[0] and "Permission denied" in messages[0]
         assert "fingerprint" not in messages[0] and "mcp." not in messages[0]
         # The install itself still completed: the grant is in opencode.json.
-        assert read_config()["agent"]["developer"]["tools"]["cao-mcp-server*"] is True
+        assert read_config()["agent"]["developer"]["tools"]["museloop-mcp-server*"] is True
 
     def test_an_unwritable_sidecar_warning_through_record_mcp_entry_names_the_entry(
         self, tmp_config: Path, caplog
     ):
         """#1285 review (fanhongy, P2): record_mcp_entry writes a fingerprint, not a grant. Its failure must say
-        what is lost: after a CAO_HOME_DIR move the fingerprint is the only proof the entry is CAO's.
+        what is lost: after a MUSELOOP_HOME_DIR move the fingerprint is the only proof the entry is MUSELOOP's.
         """
         write_config({})
         entry = {
@@ -677,10 +677,10 @@ class TestGrantRecord:
         assert len(messages) == 1, [r.getMessage() for r in caplog.records]
         message = messages[0]
         assert (
-            "mcp.plug-srv goes unrecorded, so CAO falls back to the containment proof for it;"
-            " after a CAO_HOME_DIR move CAO cannot prove the entry is its own." in message
+            "mcp.plug-srv goes unrecorded, so MUSELOOP falls back to the containment proof for it;"
+            " after a MUSELOOP_HOME_DIR move MUSELOOP cannot prove the entry is its own." in message
         )
-        assert "cao-grants.json" in message and "Permission denied" in message
+        assert "museloop-grants.json" in message and "Permission denied" in message
         for wrong in ("recorded grants", "profile server's grant", "withdrawn by plugin-store"):
             assert (
                 wrong not in message
@@ -695,23 +695,23 @@ class TestGrantRecord:
         the OLD record already has. A failed write keeps the old record; only what this install adds is unproven.
         """
         write_config({})
-        upsert_agent_tools("developer", ["cao-mcp-server"])  # recorded: cao-mcp-server*
-        assert cfg_module.read_grant_record()["agents"] == {"developer": ["cao-mcp-server*"]}
+        upsert_agent_tools("developer", ["museloop-mcp-server"])  # recorded: museloop-mcp-server*
+        assert cfg_module.read_grant_record()["agents"] == {"developer": ["museloop-mcp-server*"]}
         with self._read_only_dir(tmp_config), caplog.at_level(logging.WARNING):
             upsert_agent_tools(
-                "developer", ["cao-mcp-server", "y-server"]
+                "developer", ["museloop-mcp-server", "y-server"]
             )  # adds y-server*, cannot record it
         messages = self._write_failures(caplog)
         assert len(messages) == 1
         assert "a profile server's grant added now stays" in messages[0]
         assert "written now" not in messages[0] and "no proof left" not in messages[0]
         # The failed write kept the old record exactly...
-        assert cfg_module.read_grant_record()["agents"] == {"developer": ["cao-mcp-server*"]}
+        assert cfg_module.read_grant_record()["agents"] == {"developer": ["museloop-mcp-server*"]}
         # ...so when the profile drops both servers, the old grant is withdrawn (it is still proven) and only the
         # grant the failed install added stays.
         upsert_agent_tools("developer", [])
         tools = read_config()["agent"]["developer"]["tools"]
-        assert "cao-mcp-server*" not in tools
+        assert "museloop-mcp-server*" not in tools
         assert tools["y-server*"] is True
 
     # -- #1289: a withdrawal is recorded BEFORE the key is removed -----------------------------------------------
@@ -728,7 +728,7 @@ class TestGrantRecord:
         self, tmp_config: Path, caplog
     ):
         """#1289 (haofeif's probe P5 on #1285, step 2): the profile drops z-server while the sidecar is read-only.
-        Taking the key out would leave the old row listing a key CAO had removed, so the key stays, and the warning
+        Taking the key out would leave the old row listing a key MUSELOOP had removed, so the key stays, and the warning
         says so."""
         write_config({})
         upsert_agent_tools("developer", ["z-server"])
@@ -744,13 +744,13 @@ class TestGrantRecord:
         assert "removed now" not in message and "go unrecorded" not in message
         assert "z-server*" in message, "the warning names the held-back key (#1294 P3-2)"
         assert self._tools() == {"z-server*": True}, "fail closed: the grant stays"
-        assert self._row() == ["z-server*"], "and the record still says it is CAO's"
+        assert self._row() == ["z-server*"], "and the record still says it is MUSELOOP's"
 
     def test_after_the_withdrawal_is_finally_recorded_a_key_the_user_adds_stays_alone(
         self, tmp_config: Path
     ):
         """#1289, the end of the issue's story (haofeif's P5). The literal step 3 ("the user adds the key") is a no-op now:
-        after the failed withdrawal the key is still there, so it is CAO's until the record can say otherwise. The next
+        after the failed withdrawal the key is still there, so it is MUSELOOP's until the record can say otherwise. The next
         install that can write the record withdraws it, in order, and only after that is recorded is a key the user adds theirs. This
         passes on main as well (its writable install rewrites the stale row); it guards the end state.
         """
@@ -776,7 +776,7 @@ class TestGrantRecord:
     ):
         """#1289, haofeif's probe A on #1290 (review 5851860126, P3-1): after a failed withdrawal and a hand-added key,
         EVERY following install removed it until one could write the record, so a second read-only install was
-        enough. Now the key is CAO's grant until the record can say otherwise: read-only installs keep it, and only
+        enough. Now the key is MUSELOOP's grant until the record can say otherwise: read-only installs keep it, and only
         the first install that can write the record withdraws it.
         """
         write_config({})
@@ -852,7 +852,7 @@ class TestGrantRecord:
     ):
         """The worst case of #1289, reached for real: the record was written, opencode.json then could not be, and the
         directory is no longer writable for the restore either. The grant stays without a row, and the warning says so
-        (that is the one state CAO cannot repair: delete the key by hand)."""
+        (that is the one state MUSELOOP cannot repair: delete the key by hand)."""
         if hasattr(os, "geteuid") and os.geteuid() == 0:
             pytest.skip("root writes into a read-only directory")
         write_config({})
@@ -906,8 +906,8 @@ class TestGrantRecord:
             }
         )
         with self._read_only_dir(tmp_config), caplog.at_level(logging.WARNING):
-            upsert_agent_tools("developer", ["cao-mcp-server"], plugin_store_roots=[store_root])
-        assert self._tools() == {"bash": False, "cao-mcp-server*": True}
+            upsert_agent_tools("developer", ["museloop-mcp-server"], plugin_store_roots=[store_root])
+        assert self._tools() == {"bash": False, "museloop-mcp-server*": True}
         messages = self._write_failures(caplog)
         assert len(messages) == 1 and "added now stays" in messages[0]
 
@@ -937,7 +937,7 @@ class TestGrantRecord:
         self, tmp_config: Path, tmp_path: Path, caplog
     ):
         """#1294 P2-1, fanhongy's repro, step for step. Step 2 is read-only; the key must not be removed while the
-        row still lists it. Step 3 is the user's hand edit: the key is then, by the record's account, still CAO's
+        row still lists it. Step 3 is the user's hand edit: the key is then, by the record's account, still MUSELOOP's
         (a hand-edited value of a key the record lists is withdrawn at the first writable install, as documented),
         so step 4 withdraws it with its row. The bug was in step 2: the key went, the row stayed."""
         store_root = tmp_path / "plugins"
@@ -985,7 +985,7 @@ class TestGrantRecord:
         left byte-for-byte as it was."""
         write_config({})
         upsert_agent_tools("developer", ["z-server"])
-        sidecar = tmp_config.with_name("cao-grants.json")
+        sidecar = tmp_config.with_name("museloop-grants.json")
         sidecar.write_text("{not json", encoding="utf-8")
         before = sidecar.read_bytes()
         with caplog.at_level(logging.WARNING):
@@ -1009,7 +1009,7 @@ class TestGrantRecord:
         assert record("developer", [], lost="l") is True  # nothing to clear
         with self._read_only_dir(tmp_config):
             assert record("developer", ["y*"], lost="l") is False  # cannot write
-        tmp_config.with_name("cao-grants.json").write_text("{not json", encoding="utf-8")
+        tmp_config.with_name("museloop-grants.json").write_text("{not json", encoding="utf-8")
         assert record("developer", ["y*"], lost="l") is False  # unreadable
 
     def test_one_plugin_servers_install_logs_two_different_warnings_and_one_names_the_entry(
@@ -1036,7 +1036,7 @@ class TestGrantRecord:
         if damage == "mode-000" and hasattr(os, "geteuid") and os.geteuid() == 0:
             pytest.skip("root reads a mode-000 file")
         tmp_config.parent.mkdir(parents=True)
-        sidecar = tmp_config.with_name("cao-grants.json")
+        sidecar = tmp_config.with_name("museloop-grants.json")
         if damage == "directory":
             sidecar.mkdir()
         else:
@@ -1044,7 +1044,7 @@ class TestGrantRecord:
             sidecar.chmod(0)
         try:
             with caplog.at_level(logging.WARNING):
-                upsert_agent_tools("developer", ["cao-mcp-server"])
+                upsert_agent_tools("developer", ["museloop-mcp-server"])
         finally:
             if not sidecar.is_dir():
                 sidecar.chmod(0o600)
@@ -1060,7 +1060,7 @@ class TestGrantRecord:
 
 class TestRemoveAgentTools:
     def test_removes_existing_agent(self, tmp_config: Path):
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         remove_agent_tools("developer")
         data = json.loads(tmp_config.read_text())
         assert "developer" not in data.get("agent", {})
@@ -1097,8 +1097,8 @@ class TestRemoveAgentTools:
             assert "anything" not in data.get("agent", {})
 
     def test_other_agents_preserved(self, tmp_config: Path):
-        upsert_agent_tools("developer", ["cao-mcp-server"])
-        upsert_agent_tools("supervisor", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
+        upsert_agent_tools("supervisor", ["museloop-mcp-server"])
         remove_agent_tools("developer")
         data = json.loads(tmp_config.read_text())
         assert "supervisor" in data["agent"]
@@ -1107,10 +1107,10 @@ class TestRemoveAgentTools:
     def test_a_users_agent_configuration_survives_removal(self, tmp_config: Path):
         """Reproduced by review 3 on #584: the whole ``agent.<id>`` entry was popped.
 
-        Uninstalling a CAO agent discarded the user's ``model``, ``prompt`` and
-        tool policy for it. Only CAO's grant may be withdrawn.
+        Uninstalling a MUSELOOP agent discarded the user's ``model``, ``prompt`` and
+        tool policy for it. Only MUSELOOP's grant may be withdrawn.
         """
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         data = json.loads(tmp_config.read_text())
         data["agent"]["developer"]["model"] = "custom/model"
         data["agent"]["developer"]["tools"]["bash"] = False
@@ -1121,14 +1121,14 @@ class TestRemoveAgentTools:
         assert entry["model"] == "custom/model"
         assert entry["tools"] == {"bash": False}
 
-    def test_an_entry_holding_nothing_but_caos_grant_is_dropped_entirely(self, tmp_config: Path):
+    def test_an_entry_holding_nothing_but_museloops_grant_is_dropped_entirely(self, tmp_config: Path):
         """No user state to preserve ⇒ restore the pre-install shape, no litter."""
-        upsert_agent_tools("developer", ["cao-mcp-server"])
+        upsert_agent_tools("developer", ["museloop-mcp-server"])
         remove_agent_tools("developer")
         data = json.loads(tmp_config.read_text())
         assert "developer" not in data.get("agent", {})
         # The sidecar row goes with it, so a later install starts from a clean slate.
-        record = json.loads(tmp_config.with_name("cao-grants.json").read_text())
+        record = json.loads(tmp_config.with_name("museloop-grants.json").read_text())
         assert "developer" not in record["agents"]
 
 
@@ -1274,42 +1274,42 @@ class TestEntryWithinRoots:
         assert entry_within_roots(cfg, [root]) is True  # unchanged — purely lexical
 
 
-class TestIsCaoOwnedMcpEntry:
-    """``is_cao_owned_mcp_entry`` decides whether CAO may overwrite an existing entry."""
+class TestIsMuseloopOwnedMcpEntry:
+    """``is_museloop_owned_mcp_entry`` decides whether MUSELOOP may overwrite an existing entry."""
 
     def test_true_when_existing_is_byte_equal_to_the_candidate(self, tmp_path: Path):
-        """Idempotent replay: re-writing CAO's own entry is a safe no-op overwrite."""
+        """Idempotent replay: re-writing MUSELOOP's own entry is a safe no-op overwrite."""
         entry = {"type": "local", "command": ["demo-server"], "enabled": True}
         assert (
-            is_cao_owned_mcp_entry(dict(entry), dict(entry), plugin_store_roots=[tmp_path]) is True
+            is_museloop_owned_mcp_entry(dict(entry), dict(entry), plugin_store_roots=[tmp_path]) is True
         )
 
     def test_true_for_a_disabled_entry_whose_command_is_in_the_plugin_store(self, tmp_path: Path):
-        """Finding 1's post-removal state: a CAO-disabled plugin server, safe to re-enable."""
+        """Finding 1's post-removal state: a MUSELOOP-disabled plugin server, safe to re-enable."""
         root = tmp_path / "plugins"
         existing = {"type": "local", "command": [str(root / "demo" / "server")], "enabled": False}
         candidate = {"type": "local", "command": [str(root / "demo" / "server")], "enabled": True}
-        assert is_cao_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is True
+        assert is_museloop_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is True
 
     def test_false_for_a_users_differing_entry(self, tmp_path: Path):
         """The load-bearing negative: a foreign entry must never be overwritten."""
         existing = {"type": "local", "command": ["/usr/local/bin/user-thing"], "enabled": True}
         candidate = {"type": "local", "command": ["demo-server"], "enabled": True}
-        assert is_cao_owned_mcp_entry(existing, candidate, plugin_store_roots=[tmp_path]) is False
+        assert is_museloop_owned_mcp_entry(existing, candidate, plugin_store_roots=[tmp_path]) is False
 
     def test_false_for_a_disabled_entry_outside_the_plugin_store(self, tmp_path: Path):
         """Disabled is not enough — a user may have disabled their own server."""
         existing = {"type": "local", "command": ["/opt/user/server"], "enabled": False}
         candidate = {"type": "local", "command": ["demo-server"], "enabled": True}
         assert (
-            is_cao_owned_mcp_entry(existing, candidate, plugin_store_roots=[tmp_path / "plugins"])
+            is_museloop_owned_mcp_entry(existing, candidate, plugin_store_roots=[tmp_path / "plugins"])
             is False
         )
 
     def test_a_pre_fix_entry_lacking_cwd_is_still_owned_through_its_environment(
         self, tmp_path: Path
     ):
-        """Adding ``cwd`` must not turn CAO's own older entries into collisions.
+        """Adding ``cwd`` must not turn MUSELOOP's own older entries into collisions.
 
         An entry written before review 3's ``cwd`` fix has no ``cwd``, so the
         byte-equality clause now fails against the candidate. Ownership still holds
@@ -1328,22 +1328,22 @@ class TestIsCaoOwnedMcpEntry:
         }
         candidate = {**existing, "cwd": str(plugin_root)}
         assert existing != candidate  # the byte-equality clause cannot fire
-        assert is_cao_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is True
+        assert is_museloop_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is True
 
     def test_true_for_an_enabled_store_entry_that_differs(self, tmp_path: Path):
-        """A force update to CAO's own entry must be recognised as CAO's.
+        """A force update to MUSELOOP's own entry must be recognised as MUSELOOP's.
 
         This assertion was inverted before review on #584. Treating an in-store
         *enabled* entry as user-owned meant a force update that changed the
         command, args or env left the stale command in ``opencode.json`` and
-        dropped the agent's tool grant, because CAO skipped what was in fact its
-        own entry. A command rooted in the CAO-managed plugin store cannot be
+        dropped the agent's tool grant, because MUSELOOP skipped what was in fact its
+        own entry. A command rooted in the MUSELOOP-managed plugin store cannot be
         user-authored.
         """
         root = tmp_path / "plugins"
         existing = {"type": "local", "command": [str(root / "demo" / "server")], "enabled": True}
         candidate = {"type": "local", "command": [str(root / "demo" / "other")], "enabled": True}
-        assert is_cao_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is True
+        assert is_museloop_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is True
 
     def test_a_v1_to_v2_force_update_is_owned_across_command_args_and_env(self, tmp_path: Path):
         """The reviewer's reproduction, with all three fields changing at once."""
@@ -1360,14 +1360,14 @@ class TestIsCaoOwnedMcpEntry:
             "environment": {"VERSION": "2"},
             "enabled": True,
         }
-        assert is_cao_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is True
+        assert is_museloop_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is True
 
     def test_a_user_entry_is_still_never_overwritten(self, tmp_path: Path):
         """The guard must not have been weakened for genuinely foreign entries."""
         root = tmp_path / "plugins"
         existing = {"type": "local", "command": ["/home/someone/bin/their-server"], "enabled": True}
         candidate = {"type": "local", "command": [str(root / "demo" / "server")], "enabled": True}
-        assert is_cao_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is False
+        assert is_museloop_owned_mcp_entry(existing, candidate, plugin_store_roots=[root]) is False
 
 
 class TestMcpEntryRecord:
@@ -1407,17 +1407,17 @@ class TestMcpEntryRecord:
         # Home A is live: its plugin root exists, so home B may not take the entry.
         assert is_recorded_mcp_entry("demo-tools", entry)
         assert not is_orphaned_recorded_mcp_entry("demo-tools", entry)
-        assert not is_cao_owned_mcp_entry(
+        assert not is_museloop_owned_mcp_entry(
             entry, candidate, plugin_store_roots=roots, name="demo-tools"
         )
 
-        # Home A is gone: now the record alone proves CAO wrote it.
+        # Home A is gone: now the record alone proves MUSELOOP wrote it.
         shutil.rmtree(tmp_path / "home-a")
         assert is_orphaned_recorded_mcp_entry("demo-tools", entry)
-        assert is_cao_owned_mcp_entry(entry, candidate, plugin_store_roots=roots, name="demo-tools")
+        assert is_museloop_owned_mcp_entry(entry, candidate, plugin_store_roots=roots, name="demo-tools")
         # Without the name, the record is not consulted at all.
-        assert not is_cao_owned_mcp_entry(entry, candidate, plugin_store_roots=roots)
-        # A CAO-disabled copy of the recorded entry is still CAO's.
+        assert not is_museloop_owned_mcp_entry(entry, candidate, plugin_store_roots=roots)
+        # A MUSELOOP-disabled copy of the recorded entry is still MUSELOOP's.
         assert is_orphaned_recorded_mcp_entry("demo-tools", {**entry, "enabled": False})
 
     def test_an_unrecorded_entry_is_never_orphaned_even_when_its_root_is_gone(
@@ -1459,14 +1459,14 @@ class TestMcpEntryRecord:
         record_mcp_entry("demo-tools", self.ENTRY)
         upsert_agent_tools("developer", ["demo-tools"])
         record_mcp_entry("more-tools", {**self.ENTRY, "command": ["/x"]})
-        record = json.loads(tmp_config.with_name("cao-grants.json").read_text())
+        record = json.loads(tmp_config.with_name("museloop-grants.json").read_text())
         assert record["version"] == 1
         assert record["agents"] == {"developer": ["demo-tools*"]}
         assert set(record["mcp"]) == {"demo-tools", "more-tools"}
 
     def test_a_malformed_mcp_row_is_ignored_not_raised(self, tmp_config: Path):
         tmp_config.parent.mkdir(parents=True)
-        tmp_config.with_name("cao-grants.json").write_text(
+        tmp_config.with_name("museloop-grants.json").write_text(
             json.dumps({"version": 1, "agents": {}, "mcp": ["demo-tools"]}), encoding="utf-8"
         )
         assert not is_recorded_mcp_entry("demo-tools", self.ENTRY)
@@ -1476,7 +1476,7 @@ class TestMcpEntryRecord:
     def test_a_corrupt_sidecar_is_left_intact_not_rewritten(self, tmp_config: Path, caplog):
         """Fail closed (GH #737): recording must not replace an unreadable sidecar."""
         tmp_config.parent.mkdir(parents=True)
-        sidecar = tmp_config.with_name("cao-grants.json")
+        sidecar = tmp_config.with_name("museloop-grants.json")
         sidecar.write_text("{not json", encoding="utf-8")
         with caplog.at_level(logging.WARNING):
             record_mcp_entry("demo-tools", self.ENTRY)
@@ -1491,7 +1491,7 @@ class TestMcpEntryRecord:
         if damage == "mode-000" and hasattr(os, "geteuid") and os.geteuid() == 0:
             pytest.skip("root reads a mode-000 file")
         tmp_config.parent.mkdir(parents=True)
-        sidecar = tmp_config.with_name("cao-grants.json")
+        sidecar = tmp_config.with_name("museloop-grants.json")
         content = b'{"version": 1, "agents": {"other": ["x*"]}, "n": "\xff"}'
         if damage == "directory":
             sidecar.mkdir()
@@ -1526,7 +1526,7 @@ class TestMcpEntryRecord:
     ):
         """Valid JSON that is not a grant record is refused the same way as invalid JSON."""
         tmp_config.parent.mkdir(parents=True)
-        sidecar = tmp_config.with_name("cao-grants.json")
+        sidecar = tmp_config.with_name("museloop-grants.json")
         sidecar.write_text(content, encoding="utf-8")
         with caplog.at_level(logging.WARNING):
             record_mcp_entry("demo-tools", self.ENTRY)

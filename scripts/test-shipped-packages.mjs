@@ -19,7 +19,7 @@ import {
 const REPO = fileURLToPath(new URL("..", import.meta.url));
 
 function project(packages) {
-  const root = mkdtempSync(join(tmpdir(), "cao-shipped-"));
+  const root = mkdtempSync(join(tmpdir(), "museloop-shipped-"));
   for (const [name, version] of Object.entries(packages)) {
     const dir = join(root, "node_modules", name);
     mkdirSync(dir, { recursive: true });
@@ -63,7 +63,7 @@ test("an external that cannot be enumerated fails", () => {
 });
 
 test("the plugin writes packages and the emitted file names", () => {
-  const repo = mkdtempSync(join(tmpdir(), "cao-repo-"));
+  const repo = mkdtempSync(join(tmpdir(), "museloop-repo-"));
   const root = join(repo, "web");
   mkdirSync(join(root, "node_modules", "react"), { recursive: true });
   writeFileSync(join(root, "node_modules", "react", "package.json"), '{"version":"19.0.0"}');
@@ -92,7 +92,7 @@ test("the plugin refuses to record an empty bundle", () => {
 });
 
 test("both Vite configs register the plugin for worker bundles too", () => {
-  for (const config of ["web/vite.config.ts", "cao_mcp_apps/vite.config.ts"]) {
+  for (const config of ["web/vite.config.ts", "museloop_mcp_apps/vite.config.ts"]) {
     const text = readFileSync(join(REPO, config), "utf8");
     assert.match(text, /worker:\s*{[\s\S]*?bundledPackagesPlugin\(/, config);
   }
@@ -101,7 +101,7 @@ test("both Vite configs register the plugin for worker bundles too", () => {
 test("an npm alias is recorded under its folder name AND its real package name", () => {
   // docusaurus installs @slorber/react-helmet-async in node_modules/react-helmet-async;
   // Trivy reports the real name, so the record must carry it too.
-  const root = mkdtempSync(join(tmpdir(), "cao-alias-"));
+  const root = mkdtempSync(join(tmpdir(), "museloop-alias-"));
   const dir = join(root, "node_modules", "react-helmet-async");
   mkdirSync(dir, { recursive: true });
   writeFileSync(

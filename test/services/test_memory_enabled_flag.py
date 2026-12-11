@@ -31,8 +31,8 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services.memory_service import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services.memory_service import (
     MemoryDisabledError,
     MemoryService,
 )
@@ -71,11 +71,11 @@ def settings_file(tmp_path: Path) -> Any:
     fake_settings = tmp_path / "settings.json"
     with (
         patch(
-            "cli_agent_orchestrator.services.settings_service.SETTINGS_FILE",
+            "museloop.services.settings_service.SETTINGS_FILE",
             fake_settings,
         ),
         patch(
-            "cli_agent_orchestrator.services.settings_service.CAO_HOME_DIR",
+            "museloop.services.settings_service.MUSELOOP_HOME_DIR",
             tmp_path,
         ),
     ):
@@ -89,25 +89,25 @@ def settings_file(tmp_path: Path) -> Any:
 
 class TestIsMemoryEnabledFlag:
     def test_defaults_to_true_when_absent(self, settings_file: Path) -> None:
-        from cli_agent_orchestrator.services.settings_service import is_memory_enabled
+        from museloop.services.settings_service import is_memory_enabled
 
         assert not settings_file.exists()
         assert is_memory_enabled() is True
 
     def test_returns_false_when_explicitly_disabled(self, settings_file: Path) -> None:
-        from cli_agent_orchestrator.services.settings_service import is_memory_enabled
+        from museloop.services.settings_service import is_memory_enabled
 
         settings_file.write_text(json.dumps({"memory": {"enabled": False}}))
         assert is_memory_enabled() is False
 
     def test_returns_true_when_explicitly_enabled(self, settings_file: Path) -> None:
-        from cli_agent_orchestrator.services.settings_service import is_memory_enabled
+        from museloop.services.settings_service import is_memory_enabled
 
         settings_file.write_text(json.dumps({"memory": {"enabled": True}}))
         assert is_memory_enabled() is True
 
     def test_set_memory_setting_enabled_roundtrip(self, settings_file: Path) -> None:
-        from cli_agent_orchestrator.services.settings_service import (
+        from museloop.services.settings_service import (
             get_memory_settings,
             is_memory_enabled,
             set_memory_setting,
@@ -123,7 +123,7 @@ class TestIsMemoryEnabledFlag:
         assert is_memory_enabled() is True
 
     def test_set_memory_setting_rejects_non_bool(self, settings_file: Path) -> None:
-        from cli_agent_orchestrator.services.settings_service import set_memory_setting
+        from museloop.services.settings_service import set_memory_setting
 
         with pytest.raises(ValueError, match="enabled must be a bool"):
             set_memory_setting("enabled", "yes")  # type: ignore[arg-type]
@@ -137,7 +137,7 @@ class TestIsMemoryEnabledFlag:
 class TestMemoryServiceShortCircuits:
     def _disable(self) -> Any:
         return patch(
-            "cli_agent_orchestrator.services.memory_service._is_memory_enabled",
+            "museloop.services.memory_service._is_memory_enabled",
             return_value=False,
         )
 
@@ -206,7 +206,7 @@ def test_disabled_store_writes_nothing_to_filesystem_or_sqlite(tmp_path: Path) -
     assert before_fs == [], f"base_dir should start empty, got {before_fs}"
 
     with patch(
-        "cli_agent_orchestrator.services.memory_service._is_memory_enabled",
+        "museloop.services.memory_service._is_memory_enabled",
         return_value=False,
     ):
         with pytest.raises(MemoryDisabledError):
@@ -242,7 +242,7 @@ def test_disabled_store_writes_nothing_to_filesystem_or_sqlite(tmp_path: Path) -
 def test_enabled_default_preserves_round_trip(tmp_path: Path) -> None:
     svc = _make_svc(tmp_path / "mem", tmp_path / "u5-on.db")
     with patch(
-        "cli_agent_orchestrator.services.memory_service._is_memory_enabled",
+        "museloop.services.memory_service._is_memory_enabled",
         return_value=True,
     ):
         memory = _run(
@@ -288,7 +288,7 @@ def test_disabled_store_short_circuits_before_validation(tmp_path: Path) -> None
     """
     svc = _make_svc(tmp_path / "mem", tmp_path / "u5-guard.db")
     with patch(
-        "cli_agent_orchestrator.services.memory_service._is_memory_enabled",
+        "museloop.services.memory_service._is_memory_enabled",
         return_value=False,
     ):
         with pytest.raises(MemoryDisabledError):
@@ -310,23 +310,23 @@ def test_disabled_store_short_circuits_before_validation(tmp_path: Path) -> None
 
 class TestMcpToolsDisabledSurface:
     def test_memory_disabled_message_is_actionable(self) -> None:
-        from cli_agent_orchestrator.mcp_server.server import MEMORY_DISABLED_MESSAGE
+        from museloop.mcp_server.server import MEMORY_DISABLED_MESSAGE
 
         assert "memory.enabled" in MEMORY_DISABLED_MESSAGE
         assert "settings.json" in MEMORY_DISABLED_MESSAGE
 
     def test_memory_store_returns_disabled_payload(self, tmp_path: Path) -> None:
-        from cli_agent_orchestrator.mcp_server import server as srv
-        from cli_agent_orchestrator.mcp_server.server import memory_store
+        from museloop.mcp_server import server as srv
+        from museloop.mcp_server.server import memory_store
 
         with (
             patch(
-                "cli_agent_orchestrator.services.memory_service._is_memory_enabled",
+                "museloop.services.memory_service._is_memory_enabled",
                 return_value=False,
             ),
             patch.object(srv, "_get_terminal_context_from_env", return_value=_ctx()),
             patch(
-                "cli_agent_orchestrator.services.memory_service.MemoryService",
+                "museloop.services.memory_service.MemoryService",
                 lambda: _make_svc(tmp_path / "mem", tmp_path / "u5-mcp.db"),
             ),
         ):
@@ -345,11 +345,11 @@ class TestMcpToolsDisabledSurface:
         assert result["error"] == srv.MEMORY_DISABLED_MESSAGE
 
     def test_memory_recall_returns_disabled_payload(self, tmp_path: Path) -> None:
-        from cli_agent_orchestrator.mcp_server import server as srv
-        from cli_agent_orchestrator.mcp_server.server import memory_recall
+        from museloop.mcp_server import server as srv
+        from museloop.mcp_server.server import memory_recall
 
         with patch(
-            "cli_agent_orchestrator.services.settings_service.is_memory_enabled",
+            "museloop.services.settings_service.is_memory_enabled",
             return_value=False,
         ):
             result = _run(
@@ -368,17 +368,17 @@ class TestMcpToolsDisabledSurface:
         assert result["memories"] == []
 
     def test_memory_forget_returns_disabled_payload(self, tmp_path: Path) -> None:
-        from cli_agent_orchestrator.mcp_server import server as srv
-        from cli_agent_orchestrator.mcp_server.server import memory_forget
+        from museloop.mcp_server import server as srv
+        from museloop.mcp_server.server import memory_forget
 
         with (
             patch(
-                "cli_agent_orchestrator.services.memory_service._is_memory_enabled",
+                "museloop.services.memory_service._is_memory_enabled",
                 return_value=False,
             ),
             patch.object(srv, "_get_terminal_context_from_env", return_value=_ctx()),
             patch(
-                "cli_agent_orchestrator.services.memory_service.MemoryService",
+                "museloop.services.memory_service.MemoryService",
                 lambda: _make_svc(tmp_path / "mem", tmp_path / "u5-forget.db"),
             ),
         ):
@@ -410,12 +410,12 @@ class TestMcpWriteToolsRemoteOwner:
         from datetime import datetime, timezone
         from unittest.mock import Mock
 
-        from cli_agent_orchestrator.mcp_server import server as srv
-        from cli_agent_orchestrator.models.memory import Memory
-        from cli_agent_orchestrator.services import memory_gateway
-        from cli_agent_orchestrator.services.memory_service import ForgetResult
+        from museloop.mcp_server import server as srv
+        from museloop.models.memory import Memory
+        from museloop.services import memory_gateway
+        from museloop.services.memory_service import ForgetResult
 
-        monkeypatch.setenv("CAO_MEMORY_API_URL", self.OWNER)
+        monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", self.OWNER)
         monkeypatch.setattr(srv, "_get_terminal_context_from_env", lambda: _ctx())
 
         async def run_inline(function: Any, *args: Any) -> Any:
@@ -445,7 +445,7 @@ class TestMcpWriteToolsRemoteOwner:
 
     @staticmethod
     def _call(tool: str) -> Any:
-        from cli_agent_orchestrator.mcp_server.server import memory_forget, memory_store
+        from museloop.mcp_server.server import memory_forget, memory_store
 
         if tool == "store":
             return _run(
@@ -457,9 +457,9 @@ class TestMcpWriteToolsRemoteOwner:
     def test_switch_off_never_reaches_the_owner(
         self, tool: str, owner_post: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from cli_agent_orchestrator.mcp_server import server as srv
+        from museloop.mcp_server import server as srv
 
-        monkeypatch.setenv("CAO_MEMORY_ENABLED", "false")
+        monkeypatch.setenv("MUSELOOP_MEMORY_ENABLED", "false")
 
         result = self._call(tool)
 
@@ -474,7 +474,7 @@ class TestMcpWriteToolsRemoteOwner:
     def test_switch_on_still_reaches_the_owner(
         self, tool: str, owner_post: Any, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("CAO_MEMORY_ENABLED", "true")
+        monkeypatch.setenv("MUSELOOP_MEMORY_ENABLED", "true")
 
         result = self._call(tool)
 

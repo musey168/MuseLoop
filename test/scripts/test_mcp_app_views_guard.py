@@ -1,7 +1,7 @@
 """Release-workflow shape and guard tests for the MCP App views (#1487).
 
-The wheels shipped without the ``ui://cao/*`` views because ``publish-to-pypi.yml`` built the
-Web UI but never ran ``npm run build:all`` in ``cao_mcp_apps``, and hatchling silently drops an
+The wheels shipped without the ``ui://museloop/*`` views because ``publish-to-pypi.yml`` built the
+Web UI but never ran ``npm run build:all`` in ``museloop_mcp_apps``, and hatchling silently drops an
 ``artifacts`` glob that matches nothing.
 """
 
@@ -40,7 +40,7 @@ def _index(steps, pred):
 
 def _builds_views(step):
     return (
-        "build:all" in (step.get("run") or "") and step.get("working-directory") == "cao_mcp_apps"
+        "build:all" in (step.get("run") or "") and step.get("working-directory") == "museloop_mcp_apps"
     )
 
 
@@ -50,7 +50,7 @@ def _builds_views(step):
 def test_views_are_built_before_the_artifact_and_guarded_after(job, builder):
     steps = _jobs()[job]["steps"]
     built = _index(steps, _builds_views)
-    assert built is not None, f"{job} never runs `npm run build:all` in cao_mcp_apps"
+    assert built is not None, f"{job} never runs `npm run build:all` in museloop_mcp_apps"
     if builder:
         artifact = _index(steps, lambda s: (s.get("uses") or "").startswith(builder))
     else:
@@ -69,16 +69,16 @@ def test_smoke_test_checks_the_installed_views():
 
 
 def test_guard_names_match_the_server_resource_map():
-    from cli_agent_orchestrator.ext_apps.apps import _RESOURCE_FILES
+    from museloop.ext_apps.apps import _RESOURCE_FILES
 
     assert set(_guard().VIEW_FILES) == set(_RESOURCE_FILES.values())
 
 
 def _wheel(path, names):
     with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr("cli_agent_orchestrator/__init__.py", "")
+        zf.writestr("museloop/__init__.py", "")
         for n in names:
-            zf.writestr(f"cli_agent_orchestrator/ext_apps/apps_static/{n}", "<html></html>")
+            zf.writestr(f"museloop/ext_apps/apps_static/{n}", "<html></html>")
 
 
 def test_guard_passes_with_all_views(tmp_path):
@@ -99,7 +99,7 @@ def test_guard_fails_on_empty_dir_and_empty_view(tmp_path):
     assert g.main(["--dist", str(tmp_path)]) == 1
     with zipfile.ZipFile(tmp_path / "a-1-py3-none-any.whl", "w") as zf:
         for n in g.VIEW_FILES:
-            zf.writestr(f"cli_agent_orchestrator/ext_apps/apps_static/{n}", "")
+            zf.writestr(f"museloop/ext_apps/apps_static/{n}", "")
     assert g.main(["--dist", str(tmp_path)]) == 1
 
 
@@ -107,7 +107,7 @@ def test_guard_reads_an_sdist(tmp_path):
     g = _guard()
     src = tmp_path / "src"
     for n in g.VIEW_FILES:
-        f = src / "pkg-1" / "src" / "cli_agent_orchestrator" / "ext_apps" / "apps_static" / n
+        f = src / "pkg-1" / "src" / "museloop" / "ext_apps" / "apps_static" / n
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text("<html></html>")
     out = tmp_path / "dist"
@@ -118,7 +118,7 @@ def test_guard_reads_an_sdist(tmp_path):
 
 
 # --- sdist size and node_modules (#1509 review, P1-1) -------------------------------
-# `build-sdist` runs `npm ci` in web/ and cao_mcp_apps/, and the published 2.5.5 sdist
+# `build-sdist` runs `npm ci` in web/ and museloop_mcp_apps/, and the published 2.5.5 sdist
 # already carried web/node_modules (74 MB). With both trees the sdist passed PyPI's
 # 100 MB per-file limit, so the TestPyPI upload would fail.
 
@@ -128,7 +128,7 @@ def _sdist(tmp_path, extra=(), views=None):
     src = tmp_path / "src"
     root = src / "pkg-1"
     for n in g.VIEW_FILES if views is None else views:
-        f = root / "src" / "cli_agent_orchestrator" / "ext_apps" / "apps_static" / n
+        f = root / "src" / "museloop" / "ext_apps" / "apps_static" / n
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text("<html></html>")
     for rel in extra:
@@ -143,7 +143,7 @@ def _sdist(tmp_path, extra=(), views=None):
 
 
 def test_guard_fails_when_the_sdist_carries_node_modules(tmp_path, capsys):
-    g, out = _sdist(tmp_path, extra=["cao_mcp_apps/node_modules/left-pad/index.js"])
+    g, out = _sdist(tmp_path, extra=["museloop_mcp_apps/node_modules/left-pad/index.js"])
     assert g.main(["--dist", str(out)]) == 1
     assert "node_modules" in capsys.readouterr().out
 
@@ -175,10 +175,10 @@ def test_guard_fails_when_the_sdist_lacks_one_view(tmp_path, capsys):
 
 
 def test_guard_does_not_count_the_tracked_view_sources_in_an_sdist(tmp_path, capsys):
-    """cao_mcp_apps/src/<view>/<view>.html is tracked source, not a built view."""
+    """museloop_mcp_apps/src/<view>/<view>.html is tracked source, not a built view."""
 
     g = _guard()
-    sources = [f"cao_mcp_apps/src/{n[:-5]}/{n}" for n in g.VIEW_FILES]
+    sources = [f"museloop_mcp_apps/src/{n[:-5]}/{n}" for n in g.VIEW_FILES]
     _, out = _sdist(tmp_path, extra=sources, views=())
     assert g.main(["--dist", str(out)]) == 1
     printed = capsys.readouterr().out

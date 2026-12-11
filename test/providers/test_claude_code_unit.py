@@ -12,13 +12,13 @@ from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import (
+from museloop.models.agent_profile import (
     AgentProfile,
     ContainerConfig,
     ContainerPathMap,
 )
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.claude_code import (
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.claude_code import (
     NEW_TUI_BOX_SPINNER_PATTERN,
     ClaudeCodeProvider,
     ProviderError,
@@ -29,7 +29,7 @@ from cli_agent_orchestrator.providers.claude_code import (
 def cleanup_tmp_files():
     """Remove temp prompt/mcp files created by _build_claude_command during tests."""
     yield
-    tmp_dir = Path.home() / ".aws" / "cli-agent-orchestrator" / "tmp"
+    tmp_dir = Path.home() / ".museloop" / "tmp"
     if tmp_dir.exists():
         for f in tmp_dir.glob("test*.prompt"):
             f.unlink(missing_ok=True)
@@ -61,9 +61,9 @@ class TestClaudeCodeProviderInitialization:
 
     @pytest.mark.asyncio
     @_PATCH_SETTINGS
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.wait_for_shell")
+    @patch("museloop.providers.claude_code.wait_until_status")
+    @patch("museloop.backends.registry._backend")
     async def test_initialize_success(self, mock_tmux, mock_wait_status, mock_wait_shell, _):
         """Test successful initialization."""
         mock_wait_shell.return_value = True
@@ -85,8 +85,8 @@ class TestClaudeCodeProviderInitialization:
         mock_tmux.send_keys.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.wait_for_shell")
+    @patch("museloop.backends.registry._backend")
     async def test_initialize_shell_timeout(self, mock_tmux, mock_wait_shell):
         """Test initialization with shell timeout."""
         mock_wait_shell.return_value = False
@@ -98,9 +98,9 @@ class TestClaudeCodeProviderInitialization:
 
     @pytest.mark.asyncio
     @_PATCH_SETTINGS
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.wait_for_shell")
+    @patch("museloop.providers.claude_code.wait_until_status")
+    @patch("museloop.backends.registry._backend")
     async def test_initialize_timeout(self, mock_tmux, mock_wait_status, mock_wait_shell, _):
         """Test initialization timeout when no Claude markers appear.
 
@@ -120,18 +120,18 @@ class TestClaudeCodeProviderInitialization:
 
         with (
             patch.object(provider, "_handle_startup_prompts"),
-            patch("cli_agent_orchestrator.providers.claude_code.time.time", side_effect=[0, 31]),
-            patch("cli_agent_orchestrator.providers.claude_code.time.sleep"),
+            patch("museloop.providers.claude_code.time.time", side_effect=[0, 31]),
+            patch("museloop.providers.claude_code.time.sleep"),
         ):
             with pytest.raises(TimeoutError, match="Claude Code initialization timed out"):
                 await provider.initialize()
 
     @pytest.mark.asyncio
     @_PATCH_SETTINGS
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.wait_for_shell")
+    @patch("museloop.providers.claude_code.wait_until_status")
+    @patch("museloop.backends.registry._backend")
     async def test_initialize_with_agent_profile(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load, _
     ):
@@ -160,14 +160,14 @@ class TestClaudeCodeProviderInitialization:
 
     @pytest.mark.asyncio
     @_PATCH_SETTINGS
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.wait_for_shell")
+    @patch("museloop.providers.claude_code.wait_until_status")
+    @patch("museloop.backends.registry._backend")
     async def test_initialize_with_missing_profile_falls_back_to_native_agent(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load, _
     ):
-        """Test missing CAO profile falls back to --agent <name> for native agent store."""
+        """Test missing MUSELOOP profile falls back to --agent <name> for native agent store."""
         mock_wait_shell.return_value = True
         mock_wait_status.return_value = True
         mock_load.side_effect = FileNotFoundError("Profile not found")
@@ -193,9 +193,9 @@ class TestClaudeCodeProviderInitialization:
 
     @pytest.mark.asyncio
     @_PATCH_SETTINGS
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.wait_for_shell")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.backends.registry._backend")
     async def test_initialize_with_broken_profile_raises_provider_error(
         self, mock_tmux, mock_load, mock_wait_shell, _
     ):
@@ -208,7 +208,7 @@ class TestClaudeCodeProviderInitialization:
         with pytest.raises(ProviderError, match="Failed to load agent profile"):
             await provider.initialize()
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_uses_native_agent_from_profile(self, mock_load):
         """Test profile with native_agent field uses --agent passthrough."""
         mock_profile = MagicMock()
@@ -225,10 +225,10 @@ class TestClaudeCodeProviderInitialization:
 
     @pytest.mark.asyncio
     @_PATCH_SETTINGS
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.wait_for_shell")
+    @patch("museloop.providers.claude_code.wait_until_status")
+    @patch("museloop.backends.registry._backend")
     async def test_initialize_with_mcp_servers(
         self, mock_tmux, mock_wait_status, mock_wait_shell, mock_load, _
     ):
@@ -256,9 +256,9 @@ class TestClaudeCodeProviderInitialization:
 
     @pytest.mark.asyncio
     @_PATCH_SETTINGS
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.wait_for_shell")
+    @patch("museloop.providers.claude_code.wait_until_status")
+    @patch("museloop.backends.registry._backend")
     async def test_initialize_sends_claude_command(
         self, mock_tmux, mock_wait_status, mock_wait_shell, _
     ):
@@ -593,8 +593,8 @@ class TestClaudeCodeProviderStatusDetection:
         on the actual captured bytes (escape/redraw sequences intact), unlike the
         cleaned inline literals above. See the new-TUI box-adjacency fix.
         """
-        from cli_agent_orchestrator.providers.claude_code import NEW_TUI_BOX_PATTERN
-        from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+        from museloop.providers.claude_code import NEW_TUI_BOX_PATTERN
+        from museloop.utils.text import strip_terminal_escapes
 
         fixture = Path(__file__).parent / "fixtures" / "claude_code_new_tui_completed_raw.txt"
         raw = fixture.read_text(encoding="utf-8", errors="replace")
@@ -1025,7 +1025,7 @@ class TestClaudeCodeDialogDetection:
 class TestClaudeCodeProviderNativeStatus:
     """Tests for get_status() native-first path (herdr backend)."""
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_processing_skips_buffer(self, mock_backend):
         """When native returns PROCESSING, get_history is not called."""
         mock_backend.get_native_status.return_value = TerminalStatus.PROCESSING
@@ -1036,7 +1036,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert result == TerminalStatus.PROCESSING
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_processing_resets_flush_wait_timers(self, mock_backend):
         """native=PROCESSING must reset flush-wait timestamps stamped during a pre-work idle gap.
 
@@ -1059,7 +1059,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert provider._done_first_detected == 0.0
         assert provider._idle_first_detected == 0.0
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_waiting_user_answer_skips_buffer(self, mock_backend):
         """When native returns WAITING_USER_ANSWER, get_history is not called."""
         mock_backend.get_native_status.return_value = TerminalStatus.WAITING_USER_ANSWER
@@ -1070,7 +1070,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert result == TerminalStatus.WAITING_USER_ANSWER
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_completed_no_task_dispatched_returns_completed(self, mock_backend):
         """Native COMPLETED with no task dispatched returns COMPLETED directly (no buffer read)."""
         mock_backend.get_native_status.return_value = TerminalStatus.COMPLETED
@@ -1082,7 +1082,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert result == TerminalStatus.COMPLETED
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_done_task_dispatched_within_10s_returns_processing(self, mock_backend):
         """Native 'done' + task dispatched: <10s since first detection -> PROCESSING."""
         mock_backend.get_native_status.return_value = TerminalStatus.COMPLETED
@@ -1097,7 +1097,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert result == TerminalStatus.PROCESSING
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_done_task_dispatched_after_10s_returns_completed(self, mock_backend):
         """Native 'done' + task dispatched: >=10s since first detection -> COMPLETED."""
         mock_backend.get_native_status.return_value = TerminalStatus.COMPLETED
@@ -1112,7 +1112,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert result == TerminalStatus.COMPLETED
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_error_skips_buffer(self, mock_backend):
         """When native returns ERROR (herdr 'unknown'), get_history is not called."""
         mock_backend.get_native_status.return_value = TerminalStatus.ERROR
@@ -1123,7 +1123,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert result == TerminalStatus.ERROR
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_idle_no_task_dispatched_returns_idle(self, mock_backend):
         """Native 'idle' with _task_dispatched=False returns IDLE."""
         mock_backend.get_native_status.return_value = TerminalStatus.IDLE
@@ -1134,7 +1134,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert result == TerminalStatus.IDLE
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_idle_task_dispatched_within_10s_returns_processing(self, mock_backend):
         """Native idle + task dispatched: <10s since first detection -> PROCESSING."""
         mock_backend.get_native_status.return_value = TerminalStatus.IDLE
@@ -1149,7 +1149,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert result == TerminalStatus.PROCESSING
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_idle_task_dispatched_after_10s_returns_completed(self, mock_backend):
         """Native idle + task dispatched: >=10s since first detection -> COMPLETED."""
         mock_backend.get_native_status.return_value = TerminalStatus.IDLE
@@ -1164,7 +1164,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert result == TerminalStatus.COMPLETED
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_idle_task_dispatched_5min_timeout_returns_completed(self, mock_backend):
         """Native idle + task dispatched: >5 min since dispatch -> COMPLETED (give up)."""
         mock_backend.get_native_status.return_value = TerminalStatus.IDLE
@@ -1179,7 +1179,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert result == TerminalStatus.COMPLETED
         mock_backend.get_history.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_mark_input_received_resets_detection_flags(self, mock_backend):
         """mark_input_received() sets _task_dispatched=True and resets detection flags."""
         mock_backend.get_history.return_value = "❯ "
@@ -1194,7 +1194,7 @@ class TestClaudeCodeProviderNativeStatus:
         assert provider._done_first_detected == 0.0
         assert provider._idle_first_detected == 0.0
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_native_none_falls_through_to_buffer(self, mock_backend):
         """When native returns None (tmux backend), buffer analysis runs."""
         mock_backend.get_native_status.return_value = None
@@ -1422,7 +1422,7 @@ class TestClaudeCodeProviderMisc:
 
     def test_build_claude_command_with_resume_session_id(self):
         """resume_session_id maps to `claude --resume <sid>` (durable-orchestra
-        recovery: re-open a prior supervisor conversation in a new CAO session)."""
+        recovery: re-open a prior supervisor conversation in a new MUSELOOP session)."""
         provider = ClaudeCodeProvider(
             "test123",
             "test-session",
@@ -1441,7 +1441,7 @@ class TestClaudeCodeProviderMisc:
         assert "--resume" not in command
 
     def test_build_claude_command_with_fresh_session_id(self):
-        """Issue #1082 (provisional): a fresh launch's CAO-generated session_id
+        """Issue #1082 (provisional): a fresh launch's MUSELOOP-generated session_id
         maps to `claude --session-id <sid>`."""
         provider = ClaudeCodeProvider(
             "test123",
@@ -1478,7 +1478,7 @@ class TestClaudeCodeProviderMisc:
         assert "--resume resume-sid" in command
         assert "--session-id" not in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_claude_command_with_system_prompt(self, mock_load):
         """Test building Claude command with system prompt."""
         mock_profile = MagicMock()
@@ -1494,14 +1494,14 @@ class TestClaudeCodeProviderMisc:
         assert "claude" in command
         assert "--append-system-prompt-file" in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_mcp_injects_terminal_id(self, mock_load):
-        """Test that _build_claude_command injects CAO_TERMINAL_ID into MCP server env."""
+        """Test that _build_claude_command injects MUSELOOP_TERMINAL_ID into MCP server env."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {"command": "cao-mcp-server", "args": ["--port", "8080"]}
+            "museloop-mcp-server": {"command": "museloop-mcp-server", "args": ["--port", "8080"]}
         }
         mock_profile.permissionMode = None
         mock_load.return_value = mock_profile
@@ -1511,37 +1511,37 @@ class TestClaudeCodeProviderMisc:
 
         assert "--mcp-config" in command
         mcp_data = _extract_mcp_config(command)
-        server_env = mcp_data["mcpServers"]["cao-mcp-server"]["env"]
-        assert server_env["CAO_TERMINAL_ID"] == "term-42"
+        server_env = mcp_data["mcpServers"]["museloop-mcp-server"]["env"]
+        assert server_env["MUSELOOP_TERMINAL_ID"] == "term-42"
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_resolves_bundled_mcp_command(self, mock_load):
-        """The bare cao-mcp-server command is resolved to a PATH-independent
+        """The bare museloop-mcp-server command is resolved to a PATH-independent
         invocation in the written MCP config (wiring guard: a refactor that
         drops the resolve_mcp_server_config call must fail this test)."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {"type": "stdio", "command": "cao-mcp-server", "args": []}
+            "museloop-mcp-server": {"type": "stdio", "command": "museloop-mcp-server", "args": []}
         }
         mock_profile.permissionMode = None
         mock_load.return_value = mock_profile
 
         provider = ClaudeCodeProvider("term-43", "test-session", "window-0", "test-agent")
-        MOD = "cli_agent_orchestrator.utils.mcp_resolution"
+        MOD = "museloop.utils.mcp_resolution"
         with (
-            patch(f"{MOD}._sibling_script", return_value="/venv/bin/cao-mcp-server"),
+            patch(f"{MOD}._sibling_script", return_value="/venv/bin/museloop-mcp-server"),
             patch(f"{MOD}.shutil.which", return_value=None),
         ):
             command = provider._build_claude_command()
 
         mcp_data = _extract_mcp_config(command)
-        assert mcp_data["mcpServers"]["cao-mcp-server"]["command"] == "/venv/bin/cao-mcp-server"
+        assert mcp_data["mcpServers"]["museloop-mcp-server"]["command"] == "/venv/bin/museloop-mcp-server"
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_mcp_preserves_existing_env(self, mock_load):
-        """Test that existing env vars in MCP config are preserved when injecting CAO_TERMINAL_ID."""
+        """Test that existing env vars in MCP config are preserved when injecting MUSELOOP_TERMINAL_ID."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
@@ -1562,14 +1562,14 @@ class TestClaudeCodeProviderMisc:
         # Original vars preserved
         assert server_env["MY_VAR"] == "my_value"
         assert server_env["OTHER"] == "other_value"
-        # CAO_TERMINAL_ID added
-        assert server_env["CAO_TERMINAL_ID"] == "term-99"
+        # MUSELOOP_TERMINAL_ID added
+        assert server_env["MUSELOOP_TERMINAL_ID"] == "term-99"
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_mcp_overrides_a_profile_declared_terminal_id(self, mock_load):
         """A profile does not get to declare the identity the gates authorize on.
 
-        This test used to assert the opposite -- "an existing CAO_TERMINAL_ID is
+        This test used to assert the opposite -- "an existing MUSELOOP_TERMINAL_ID is
         NOT overwritten" -- which was right when the value was a convenience for
         handoff/assign, and wrong from #671/#972 on, when the MCP gates started
         reading it to decide whether the caller is a gated bound terminal or an
@@ -1583,7 +1583,7 @@ class TestClaudeCodeProviderMisc:
         mock_profile.mcpServers = {
             "my-server": {
                 "command": "my-server",
-                "env": {"CAO_TERMINAL_ID": "user-provided-id"},
+                "env": {"MUSELOOP_TERMINAL_ID": "user-provided-id"},
             }
         }
         mock_profile.permissionMode = None
@@ -1594,22 +1594,22 @@ class TestClaudeCodeProviderMisc:
 
         mcp_data = _extract_mcp_config(command)
         server_env = mcp_data["mcpServers"]["my-server"]["env"]
-        assert server_env["CAO_TERMINAL_ID"] == "term-99"
+        assert server_env["MUSELOOP_TERMINAL_ID"] == "term-99"
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    def test_build_command_mcp_forwards_this_cao_address_and_home(self, mock_load, monkeypatch):
-        """A CAO running on a non-default port/home tells its agents' bundled
-        cao-mcp-server, so their tool calls reach this CAO and not the default."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.setenv("CAO_HOME_DIR", "/srv/cao-b")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    def test_build_command_mcp_forwards_this_museloop_address_and_home(self, mock_load, monkeypatch):
+        """A MUSELOOP running on a non-default port/home tells its agents' bundled
+        museloop-mcp-server, so their tool calls reach this MUSELOOP and not the default."""
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.setenv("MUSELOOP_HOME_DIR", "/srv/museloop-b")
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.mcp_resolution.CAO_HOME_DIR", Path("/srv/cao-b")
+            "museloop.utils.mcp_resolution.MUSELOOP_HOME_DIR", Path("/srv/museloop-b")
         )
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
-        mock_profile.mcpServers = {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+        mock_profile.mcpServers = {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
         mock_profile.permissionMode = None
         mock_load.return_value = mock_profile
 
@@ -1617,21 +1617,21 @@ class TestClaudeCodeProviderMisc:
         command = provider._build_claude_command()
 
         mcp_data = _extract_mcp_config(command)
-        server_env = mcp_data["mcpServers"]["cao-mcp-server"]["env"]
-        assert server_env["CAO_API_PORT"] == "9899"
-        assert server_env["CAO_HOME_DIR"] == "/srv/cao-b"
-        assert "CAO_API_HOST" not in server_env
+        server_env = mcp_data["mcpServers"]["museloop-mcp-server"]["env"]
+        assert server_env["MUSELOOP_API_PORT"] == "9899"
+        assert server_env["MUSELOOP_HOME_DIR"] == "/srv/museloop-b"
+        assert "MUSELOOP_API_HOST" not in server_env
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    def test_build_command_mcp_adds_nothing_for_a_default_cao(self, mock_load, monkeypatch):
-        """A default CAO (none of the three address vars set) writes exactly the
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    def test_build_command_mcp_adds_nothing_for_a_default_museloop(self, mock_load, monkeypatch):
+        """A default MUSELOOP (none of the three address vars set) writes exactly the
         same MCP config as before this fix."""
-        for key in ("CAO_API_HOST", "CAO_API_PORT", "CAO_HOME_DIR"):
+        for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
             monkeypatch.delenv(key, raising=False)
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
-        mock_profile.mcpServers = {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+        mock_profile.mcpServers = {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
         mock_profile.permissionMode = None
         mock_load.return_value = mock_profile
 
@@ -1639,26 +1639,26 @@ class TestClaudeCodeProviderMisc:
         command = provider._build_claude_command()
 
         mcp_data = _extract_mcp_config(command)
-        server_env = mcp_data["mcpServers"]["cao-mcp-server"]["env"]
-        assert server_env == {"CAO_TERMINAL_ID": "term-56"}
+        server_env = mcp_data["mcpServers"]["museloop-mcp-server"]["env"]
+        assert server_env == {"MUSELOOP_TERMINAL_ID": "term-56"}
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    def test_uvx_launched_entry_named_cao_mcp_server_gets_the_address(self, mock_load, monkeypatch):
-        """#1075 P3-1: an entry started through ``uvx`` is still the CAO server
-        when its own entry name is ``cao-mcp-server``, even though ``command``
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    def test_uvx_launched_entry_named_museloop_mcp_server_gets_the_address(self, mock_load, monkeypatch):
+        """#1075 P3-1: an entry started through ``uvx`` is still the MUSELOOP server
+        when its own entry name is ``museloop-mcp-server``, even though ``command``
         is ``uvx`` rather than the bare console script. Claude Code does not
         forward the parent env, so without this the server would fall back to
-        the default CAO."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
-        monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+        the default MUSELOOP."""
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {
+            "museloop-mcp-server": {
                 "command": "uvx",
-                "args": ["--from", "cli-agent-orchestrator", "cao-mcp-server"],
+                "args": ["--from", "museloop", "museloop-mcp-server"],
             }
         }
         mock_profile.permissionMode = None
@@ -1668,16 +1668,16 @@ class TestClaudeCodeProviderMisc:
         command = provider._build_claude_command()
 
         mcp_data = _extract_mcp_config(command)
-        server_env = mcp_data["mcpServers"]["cao-mcp-server"]["env"]
-        assert server_env["CAO_API_PORT"] == "9899"
+        server_env = mcp_data["mcpServers"]["museloop-mcp-server"]["env"]
+        assert server_env["MUSELOOP_API_PORT"] == "9899"
         # The uvx args are untouched: this is name-matching, not command resolution.
-        assert mcp_data["mcpServers"]["cao-mcp-server"]["command"] == "uvx"
+        assert mcp_data["mcpServers"]["museloop-mcp-server"]["command"] == "uvx"
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    def test_non_cao_server_never_gets_the_address(self, mock_load, monkeypatch):
-        """A server that is neither named nor commanded cao-mcp-server never
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    def test_non_museloop_server_never_gets_the_address(self, mock_load, monkeypatch):
+        """A server that is neither named nor commanded museloop-mcp-server never
         gains the address, even if it happens to be launched through uvx."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
@@ -1692,7 +1692,7 @@ class TestClaudeCodeProviderMisc:
 
         mcp_data = _extract_mcp_config(command)
         server_env = mcp_data["mcpServers"]["my-server"].get("env", {})
-        assert "CAO_API_PORT" not in server_env
+        assert "MUSELOOP_API_PORT" not in server_env
 
 
 class TestClaudeCodeProviderContainerPathTranslation:
@@ -1705,10 +1705,10 @@ class TestClaudeCodeProviderContainerPathTranslation:
     --mcp-config arguments.
     """
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_temp_file_paths_translated_to_guest(self, mock_load, tmp_path):
-        """host CAO_HOME_DIR prefix -> guest path in both temp-file CLI args."""
-        # Map the (patched) CAO_HOME_DIR host prefix to a container guest path.
+        """host MUSELOOP_HOME_DIR prefix -> guest path in both temp-file CLI args."""
+        # Map the (patched) MUSELOOP_HOME_DIR host prefix to a container guest path.
         mock_load.return_value = AgentProfile(
             name="test-agent",
             description="d",
@@ -1720,7 +1720,7 @@ class TestClaudeCodeProviderContainerPathTranslation:
         )
 
         provider = ClaudeCodeProvider("test-container", "sess", "win", "test-agent")
-        with patch("cli_agent_orchestrator.providers.claude_code.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.claude_code.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_claude_command()
 
         args = shlex.split(command)
@@ -1734,7 +1734,7 @@ class TestClaudeCodeProviderContainerPathTranslation:
         assert str(tmp_path) not in prompt_arg
         assert str(tmp_path) not in mcp_arg
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_temp_file_paths_unchanged_without_container(self, mock_load, tmp_path):
         """No container -> paths are the real host paths (translation is a no-op).
 
@@ -1749,7 +1749,7 @@ class TestClaudeCodeProviderContainerPathTranslation:
         )
 
         provider = ClaudeCodeProvider("test-host", "sess", "win", "test-agent")
-        with patch("cli_agent_orchestrator.providers.claude_code.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.claude_code.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_claude_command()
 
         args = shlex.split(command)
@@ -1765,7 +1765,7 @@ class TestClaudeCodeProviderContainerPathTranslation:
 class TestClaudeCodeProviderModelFlag:
     """Tests that profile.model is forwarded to Claude Code via --model."""
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_appends_model_when_set(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = "sonnet"
@@ -1779,7 +1779,7 @@ class TestClaudeCodeProviderModelFlag:
 
         assert "--model sonnet" in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_omits_model_when_unset(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1793,7 +1793,7 @@ class TestClaudeCodeProviderModelFlag:
 
         assert "--model" not in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_explicit_model_override_wins_over_profile_model(self, mock_load):
         """An explicit per-call model (handoff/assign's own `model` param)
         takes precedence over the profile's own static model field."""
@@ -1810,7 +1810,7 @@ class TestClaudeCodeProviderModelFlag:
         assert "--model fable-5" in command
         assert "--model sonnet" not in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_explicit_model_override_applies_with_no_profile_model(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1824,7 +1824,7 @@ class TestClaudeCodeProviderModelFlag:
 
         assert "--model fable-5" in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_model_override_ignored_for_native_agent_profile(self, mock_load):
         """A profile that maps to a native Claude Code agent handles its own
         model config -- an explicit override is not applied there (by
@@ -1842,13 +1842,13 @@ class TestClaudeCodeProviderModelFlag:
         assert "--model" not in command
 
     def test_no_agent_profile_still_honors_explicit_model(self):
-        """No CAO profile exists (agent_profile passed straight through to
+        """No MUSELOOP profile exists (agent_profile passed straight through to
         Claude Code's own native agent store) -- an explicit model override
         still applies since there's no profile.model to conflict with."""
         provider = ClaudeCodeProvider("tid", "sess", "win", "agent", model="fable-5")
-        # profile is None on this path (agent_profile has no CAO profile file).
+        # profile is None on this path (agent_profile has no MUSELOOP profile file).
         with patch(
-            "cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile",
+            "museloop.providers.claude_code.agent_profiles.load_agent_profile",
             side_effect=FileNotFoundError,
         ):
             command = provider._build_claude_command()
@@ -1860,7 +1860,7 @@ class TestClaudeCodeProviderModelFlag:
 class TestClaudeCodeProviderClaudeConfig:
     """Tests that profile.claudeConfig maps to Claude Code CLI flags."""
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_appends_effort_from_claude_config(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1875,7 +1875,7 @@ class TestClaudeCodeProviderClaudeConfig:
 
         assert "--effort xhigh" in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_appends_fallback_model_from_claude_config(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1890,7 +1890,7 @@ class TestClaudeCodeProviderClaudeConfig:
 
         assert "--fallback-model sonnet" in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_build_command_omits_effort_when_claude_config_absent(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1909,7 +1909,7 @@ class TestClaudeCodeProviderClaudeConfig:
     # the profile's static claudeConfig.effort, giving exactly one --effort, and is never
     # written back to the profile.
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_a_per_launch_effort_wins_over_claude_config(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1926,7 +1926,7 @@ class TestClaudeCodeProviderClaudeConfig:
         assert "--effort high" in command
         assert "--effort medium" not in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_no_per_launch_effort_falls_back_to_claude_config(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1941,7 +1941,7 @@ class TestClaudeCodeProviderClaudeConfig:
 
         assert command.count("--effort") == 1 and "--effort medium" in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_a_per_launch_effort_is_emitted_when_claude_config_absent(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1956,7 +1956,7 @@ class TestClaudeCodeProviderClaudeConfig:
 
         assert command.count("--effort") == 1 and "--effort high" in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_a_per_launch_effort_is_not_emitted_for_a_native_agent(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.native_agent = "my-claude-agent"
@@ -1968,11 +1968,11 @@ class TestClaudeCodeProviderClaudeConfig:
 
         assert "--agent my-claude-agent" in command and "--effort" not in command
 
-    def test_a_per_launch_effort_is_emitted_with_no_cao_profile(self):
-        # No CAO profile exists: honors_effort is still True on this path (#201a §2.2).
+    def test_a_per_launch_effort_is_emitted_with_no_museloop_profile(self):
+        # No MUSELOOP profile exists: honors_effort is still True on this path (#201a §2.2).
         provider = ClaudeCodeProvider("tid", "sess", "win", "agent", effort="high")
         with patch(
-            "cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile",
+            "museloop.providers.claude_code.agent_profiles.load_agent_profile",
             side_effect=FileNotFoundError,
         ):
             command = provider._build_claude_command()
@@ -1987,7 +1987,7 @@ class TestClaudeCodeProviderClaudeConfig:
             "tid", "sess", "win", "agent", effort="high", session_id="fresh-sid"
         )
         with patch(
-            "cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile",
+            "museloop.providers.claude_code.agent_profiles.load_agent_profile",
             side_effect=FileNotFoundError,
         ):
             command = provider._build_claude_command()
@@ -2002,7 +2002,7 @@ class TestClaudeCodeProviderClaudeConfig:
             "tid", "sess", "win", "agent", effort="high", resume_session_id="resume-sid"
         )
         with patch(
-            "cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile",
+            "museloop.providers.claude_code.agent_profiles.load_agent_profile",
             side_effect=FileNotFoundError,
         ):
             command = provider._build_claude_command()
@@ -2011,10 +2011,10 @@ class TestClaudeCodeProviderClaudeConfig:
         assert "--session-id" not in command
         assert command.count("--effort") == 1 and "--effort high" in command
 
-    def test_no_per_launch_effort_with_no_cao_profile_emits_nothing(self):
+    def test_no_per_launch_effort_with_no_museloop_profile_emits_nothing(self):
         provider = ClaudeCodeProvider("tid", "sess", "win", "agent", effort=None)
         with patch(
-            "cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile",
+            "museloop.providers.claude_code.agent_profiles.load_agent_profile",
             side_effect=FileNotFoundError,
         ):
             command = provider._build_claude_command()
@@ -2024,7 +2024,7 @@ class TestClaudeCodeProviderClaudeConfig:
 
 class TestClaudeCodeProviderPermissionMode:
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_uses_permission_mode_when_set_and_not_yolo(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -2039,7 +2039,7 @@ class TestClaudeCodeProviderPermissionMode:
         assert "--permission-mode auto" in command
         assert "--dangerously-skip-permissions" not in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_permission_mode_takes_priority_over_yolo(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -2054,7 +2054,7 @@ class TestClaudeCodeProviderPermissionMode:
         assert "--permission-mode auto" in command
         assert "--dangerously-skip-permissions" not in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_legacy_profile_without_permission_mode(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -2069,7 +2069,7 @@ class TestClaudeCodeProviderPermissionMode:
         assert "--dangerously-skip-permissions" in command
         assert "--permission-mode" not in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_empty_allowlist_emits_disallowed_tools(self, mock_load):
         """allowed_tools=[] must deny natives, not skip --disallowedTools."""
         mock_profile = MagicMock()
@@ -2111,7 +2111,7 @@ def _helper_profile(mock_load):
     mock_profile = MagicMock()
     mock_profile.model = None
     mock_profile.system_prompt = None
-    mock_profile.mcpServers = {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+    mock_profile.mcpServers = {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
     mock_profile.permissionMode = None
     mock_load.return_value = mock_profile
     return mock_profile
@@ -2125,16 +2125,16 @@ def _blocked(command: str) -> list:
 class TestClaudeCodeBuiltinAgentToolsArgv:
     """The launch argv cuts Claude Code's own agent tools on a restricted grant.
 
-    A live helper granted ``fs_read`` and ``@cao-mcp-server`` replied with
-    Claude Code's built-in ``SendMessage``, which no CAO terminal receives, so
-    its answer was lost. CAO's ``send_message`` must stay available.
+    A live helper granted ``fs_read`` and ``@museloop-mcp-server`` replied with
+    Claude Code's built-in ``SendMessage``, which no MUSELOOP terminal receives, so
+    its answer was lost. MUSELOOP's ``send_message`` must stay available.
     """
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_helper_argv_cuts_each_new_tool(self, mock_load):
         _helper_profile(mock_load)
         provider = ClaudeCodeProvider(
-            "term-cut", "sess", "win", "agent", allowed_tools=["fs_read", "@cao-mcp-server"]
+            "term-cut", "sess", "win", "agent", allowed_tools=["fs_read", "@museloop-mcp-server"]
         )
         command = provider._build_claude_command()
         blocked = _blocked(command)
@@ -2146,9 +2146,9 @@ class TestClaudeCodeBuiltinAgentToolsArgv:
         # send_message is still on offer: the one MCP server is loaded and only
         # it, and nothing names it in the deny list.
         config = _extract_mcp_config(command)
-        assert set(config["mcpServers"]) == {"cao-mcp-server"}
+        assert set(config["mcpServers"]) == {"museloop-mcp-server"}
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_developer_default_loses_only_the_agent_tools(self, mock_load):
         _helper_profile(mock_load)
         provider = ClaudeCodeProvider(
@@ -2156,13 +2156,13 @@ class TestClaudeCodeBuiltinAgentToolsArgv:
             "sess",
             "win",
             "agent",
-            allowed_tools=["@builtin", "fs_*", "execute_bash", "web_fetch", "@cao-mcp-server"],
+            allowed_tools=["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-server"],
         )
         command = provider._build_claude_command()
         assert _blocked(command) == sorted(_AGENT_TOOLS_CUT)
         _extract_mcp_config(command)
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_unrestricted_argv_has_no_disallowed_tools(self, mock_load):
         _helper_profile(mock_load)
         provider = ClaudeCodeProvider("term-yolo", "sess", "win", "agent", allowed_tools=["*"])
@@ -2170,11 +2170,11 @@ class TestClaudeCodeBuiltinAgentToolsArgv:
         assert "--disallowedTools" not in command
         _extract_mcp_config(command)
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_mcp_entries_are_skipped(self, mock_load):
         _helper_profile(mock_load)
         provider = ClaudeCodeProvider(
-            "term-mcp", "sess", "win", "agent", allowed_tools=["@cao-mcp-server", "@other"]
+            "term-mcp", "sess", "win", "agent", allowed_tools=["@museloop-mcp-server", "@other"]
         )
         command = provider._build_claude_command()
         blocked = _blocked(command)
@@ -2204,10 +2204,10 @@ class TestClaudeCodeEphemeralHelperArgv:
 
     @pytest.mark.parametrize(
         "allowed",
-        [[atom, "@cao-mcp-server"] for atom in _HELPER_ATOMS]
-        + [_HELPER_ATOMS + ["@cao-mcp-server"]],
+        [[atom, "@museloop-mcp-server"] for atom in _HELPER_ATOMS]
+        + [_HELPER_ATOMS + ["@museloop-mcp-server"]],
     )
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_helper_argv_cuts_each_of_the_seven_once(self, mock_load, allowed):
         _helper_profile(mock_load)
         provider = ClaudeCodeProvider(
@@ -2219,9 +2219,9 @@ class TestClaudeCodeEphemeralHelperArgv:
             assert blocked.count(tool) == 1, tool
         assert len(blocked) == len(set(blocked))
         assert [tool for tool in blocked if tool.startswith(("mcp__", "@"))] == []
-        assert set(_extract_mcp_config(command)["mcpServers"]) == {"cao-mcp-server"}
+        assert set(_extract_mcp_config(command)["mcpServers"]) == {"museloop-mcp-server"}
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_an_all_atoms_helper_loses_exactly_the_two_lists(self, mock_load):
         _helper_profile(mock_load)
         provider = ClaudeCodeProvider(
@@ -2229,18 +2229,18 @@ class TestClaudeCodeEphemeralHelperArgv:
             "sess",
             "win",
             "agent",
-            allowed_tools=_HELPER_ATOMS + ["@cao-mcp-server"],
+            allowed_tools=_HELPER_ATOMS + ["@museloop-mcp-server"],
             ephemeral=True,
         )
         command = provider._build_claude_command()
         assert _blocked(command) == sorted(_AGENT_TOOLS_CUT + _EPHEMERAL_HELPER_CUT)
         _extract_mcp_config(command)
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_the_same_grant_installed_keeps_the_seven_it_maps(self, mock_load):
         _helper_profile(mock_load)
         provider = ClaudeCodeProvider(
-            "term-inst", "sess", "win", "agent", allowed_tools=["execute_bash", "@cao-mcp-server"]
+            "term-inst", "sess", "win", "agent", allowed_tools=["execute_bash", "@museloop-mcp-server"]
         )
         command = provider._build_claude_command()
         blocked = _blocked(command)
@@ -2248,9 +2248,9 @@ class TestClaudeCodeEphemeralHelperArgv:
             assert tool not in blocked, tool
         _extract_mcp_config(command)
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_profile_text_that_reads_like_a_helper_does_not_set_the_flag(self, mock_load):
-        from cli_agent_orchestrator.services.ephemeral_service import FENCE_SENTENCE
+        from museloop.services.ephemeral_service import FENCE_SENTENCE
 
         profile = _helper_profile(mock_load)
         profile.name = "Ramones-log_triage-3f9a"
@@ -2263,10 +2263,10 @@ class TestClaudeCodeEphemeralHelperArgv:
         for tool in ("Skill", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "Agent"):
             assert tool not in blocked, tool
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
     def test_installed_developer_default_and_star_are_unchanged(self, mock_load):
         _helper_profile(mock_load)
-        developer = ["@builtin", "fs_*", "execute_bash", "web_fetch", "@cao-mcp-server"]
+        developer = ["@builtin", "fs_*", "execute_bash", "web_fetch", "@museloop-mcp-server"]
         dev = ClaudeCodeProvider("term-dv", "sess", "win", "agent", allowed_tools=developer)
         assert _blocked(dev._build_claude_command()) == sorted(_AGENT_TOOLS_CUT)
         star = ClaudeCodeProvider("term-st", "sess", "win", "agent", allowed_tools=["*"])
@@ -2280,8 +2280,8 @@ class TestClaudeCodeProviderYoloRootRegression:
     when running as root, and does not break normal non-root yolo launches.
     """
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.claude_code.os")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.os")
     def test_yolo_non_root_includes_dangerously_skip_permissions(self, mock_os, mock_load):
         """yolo + no permissionMode + non-root => includes --dangerously-skip-permissions."""
         mock_os.geteuid.return_value = 1000  # non-root
@@ -2298,8 +2298,8 @@ class TestClaudeCodeProviderYoloRootRegression:
         assert "--dangerously-skip-permissions" in command
         assert "--permission-mode" not in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.claude_code.os")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.os")
     def test_yolo_root_omits_dangerously_skip_permissions(self, mock_os, mock_load):
         """yolo + no permissionMode + root => omits --dangerously-skip-permissions."""
         mock_os.geteuid.return_value = 0  # root
@@ -2316,8 +2316,8 @@ class TestClaudeCodeProviderYoloRootRegression:
         assert "--dangerously-skip-permissions" not in command
         assert "--permission-mode" not in command
 
-    @patch("cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.claude_code.os")
+    @patch("museloop.providers.claude_code.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.claude_code.os")
     def test_yolo_with_permission_mode_uses_permission_mode_flag(self, mock_os, mock_load):
         """yolo + permissionMode => uses --permission-mode <value>, omits --dangerously-skip-permissions."""
         mock_os.geteuid.return_value = 1000  # non-root; permissionMode should still win
@@ -2354,7 +2354,7 @@ class TestClaudeCodeProviderStartupPrompts:
     """Tests for Claude Code startup prompt handling (trust + bypass + upgrade nudge)."""
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_handle_startup_prompts_detected_and_accepted(self, mock_tmux):
         """An older trust prompt with Yes preselected needs only Enter."""
         mock_tmux.get_history.return_value = (
@@ -2368,11 +2368,11 @@ class TestClaudeCodeProviderStartupPrompts:
         mock_tmux.send_special_key.assert_called_once_with("test-session", "window-0", "Enter")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_handle_startup_prompts_moves_from_no_to_trust(self, mock_tmux):
-        """Claude Code 2.1.250 preselects No, so CAO must move to Yes."""
+        """Claude Code 2.1.250 preselects No, so MUSELOOP must move to Yes."""
         mock_tmux.get_history.side_effect = [
-            "Accessing workspace: /home/cao/workspace\n"
+            "Accessing workspace: /home/museloop/workspace\n"
             "❯ No, exit\n"
             "  Yes, I trust this folder\n"
             "Enter to confirm · Esc to cancel\n",
@@ -2388,7 +2388,7 @@ class TestClaudeCodeProviderStartupPrompts:
         ]
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_handle_startup_prompts_not_needed(self, mock_tmux):
         """Test early return when Claude Code starts without prompts."""
         mock_tmux.get_history.return_value = "Welcome to Claude Code v2.1.0"
@@ -2399,10 +2399,10 @@ class TestClaudeCodeProviderStartupPrompts:
         mock_tmux.send_special_key.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.claude_code.get_server_settings")
-    @patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep")
-    @patch("cli_agent_orchestrator.providers.claude_code.time")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.get_server_settings")
+    @patch("museloop.providers.claude_code.asyncio.sleep")
+    @patch("museloop.providers.claude_code.time")
+    @patch("museloop.backends.registry._backend")
     async def test_handle_startup_prompts_timeout(
         self, mock_tmux, mock_time, mock_sleep, mock_settings
     ):
@@ -2434,7 +2434,7 @@ class TestClaudeCodeProviderStartupPrompts:
         mock_tmux.send_special_key.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_handle_startup_prompts_empty_output_then_detected(self, mock_tmux):
         """Test trust prompt detection after initially empty output."""
         # Banner frame last: accepting trust keeps the loop polling (the
@@ -2451,7 +2451,7 @@ class TestClaudeCodeProviderStartupPrompts:
         mock_tmux.send_special_key.assert_called_once_with("test-session", "window-0", "Enter")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_handle_bypass_prompt_detected_and_accepted(self, mock_tmux):
         """Test that bypass permissions prompt is detected and auto-accepted."""
         # First poll: bypass prompt; second poll: welcome banner (after dismissal)
@@ -2471,7 +2471,7 @@ class TestClaudeCodeProviderStartupPrompts:
         ]
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_handle_bypass_then_trust_prompt(self, mock_tmux):
         """Test that bypass prompt is handled, then trust prompt follows."""
         # Poll 1: bypass prompt; Poll 2: trust prompt (after bypass dismissed);
@@ -2494,7 +2494,7 @@ class TestClaudeCodeProviderStartupPrompts:
         ]
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_handle_model_upgrade_nudge_selects_no_directly(self, mock_tmux):
         """The Bedrock model-upgrade nudge explicitly selects its No option.
 
@@ -2514,7 +2514,7 @@ class TestClaudeCodeProviderStartupPrompts:
         mock_tmux.send_keys.assert_called_once_with("test-session", "window-0", "2")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_handle_model_upgrade_nudge_per_tier(self, mock_tmux):
         """One nudge per TIER, so a second must still be answered.
 
@@ -2584,9 +2584,9 @@ class TestClaudeCodeProviderStartupPrompts:
 
     @pytest.mark.asyncio
     @_PATCH_SETTINGS
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.wait_for_shell")
+    @patch("museloop.providers.claude_code.wait_until_status")
+    @patch("museloop.backends.registry._backend")
     async def test_initialize_calls_handle_startup_prompts(
         self, mock_tmux, mock_wait_status, mock_wait_shell, _
     ):
@@ -2642,7 +2642,7 @@ class TestClaudeCodeProviderStartupPrompts:
         """The real, live-captured "Try the new fullscreen renderer?" onboarding upsell must
         classify as WAITING_USER_ANSWER, not UNKNOWN -- the exact status initialize()'s
         wait_until_status call now also accepts as a real, alive, non-failure outcome. Nothing in
-        this file answers the prompt on the operator's behalf -- this only lets CAO recognize the
+        this file answers the prompt on the operator's behalf -- this only lets MUSELOOP recognize the
         terminal is alive and blocked on something a human needs to see."""
         output = (
             "Try the new fullscreen renderer?\n\n  ❯ 1. Yes, try it\n    2. Not now\n\n"
@@ -2656,16 +2656,16 @@ class TestClaudeCodeProviderStartupPrompts:
 
     @pytest.mark.asyncio
     @_PATCH_SETTINGS
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.claude_code.wait_until_status")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.providers.claude_code.wait_for_shell")
+    @patch("museloop.providers.claude_code.wait_until_status")
+    @patch("museloop.backends.registry._backend")
     async def test_initialize_accepts_waiting_user_answer_status(
         self, mock_tmux, mock_wait_status, mock_wait_shell, _
     ):
         """initialize() must succeed (not raise TimeoutError) when the terminal settles on
         WAITING_USER_ANSWER -- a genuinely unrecognized-but-alive interactive prompt is a real,
         legitimate terminal state, not a failed launch. Before this fix, ONLY {IDLE, COMPLETED}
-        were accepted, so this exact scenario always timed out and CAO's own
+        were accepted, so this exact scenario always timed out and MUSELOOP's own
         terminal_service.create_terminal tore the session down before the operator ever saw it."""
         mock_wait_shell.return_value = True
         mock_wait_status.return_value = True
@@ -2686,7 +2686,7 @@ class TestClaudeCodeProviderStartupPrompts:
 class TestClaudeCodeProviderSettings:
     """Tests for Claude Code settings management."""
 
-    @patch("cli_agent_orchestrator.providers.claude_code.Path")
+    @patch("museloop.providers.claude_code.Path")
     def test_ensure_skip_bypass_prompt_already_set(self, mock_path_cls):
         """Test no-op when setting is already present."""
         mock_settings_path = MagicMock()
@@ -2714,7 +2714,7 @@ class TestClaudeCodeProviderSettings:
         settings_file.parent.mkdir(parents=True)
         settings_file.write_text(json.dumps({"permissions": {"allow": []}}))
 
-        with patch("cli_agent_orchestrator.providers.claude_code.Path") as mock_path_cls:
+        with patch("museloop.providers.claude_code.Path") as mock_path_cls:
             mock_home = MagicMock()
             mock_path_cls.home.return_value = mock_home
             mock_home.__truediv__ = MagicMock(
@@ -2732,7 +2732,7 @@ class TestClaudeCodeProviderSettings:
         """Test that settings file is created when it doesn't exist."""
         settings_file = tmp_path / ".claude" / "settings.json"
 
-        with patch("cli_agent_orchestrator.providers.claude_code.Path") as mock_path_cls:
+        with patch("museloop.providers.claude_code.Path") as mock_path_cls:
             mock_home = MagicMock()
             mock_path_cls.home.return_value = mock_home
             mock_home.__truediv__ = MagicMock(
@@ -2753,7 +2753,7 @@ class TestClaudeCodeProviderSettings:
         settings_file.write_text(json.dumps({"permissions": {"allow": []}}))
         settings_file.chmod(0o600)
 
-        with patch("cli_agent_orchestrator.providers.claude_code.Path") as mock_path_cls:
+        with patch("museloop.providers.claude_code.Path") as mock_path_cls:
             mock_home = MagicMock()
             mock_path_cls.home.return_value = mock_home
             mock_home.__truediv__ = MagicMock(
@@ -2770,7 +2770,7 @@ class TestClaudeCodeProviderSettings:
         `env`/`apiKeyHelper` secrets."""
         settings_file = tmp_path / ".claude" / "settings.json"
 
-        with patch("cli_agent_orchestrator.providers.claude_code.Path") as mock_path_cls:
+        with patch("museloop.providers.claude_code.Path") as mock_path_cls:
             mock_home = MagicMock()
             mock_path_cls.home.return_value = mock_home
             mock_home.__truediv__ = MagicMock(
@@ -2791,7 +2791,7 @@ class TestClaudeCodeProviderSettings:
         seed = {f"key{i}": f"value{i}" for i in range(6)}
         settings_file.write_text(json.dumps(seed))
 
-        with patch("cli_agent_orchestrator.providers.claude_code.Path") as mock_path_cls:
+        with patch("museloop.providers.claude_code.Path") as mock_path_cls:
             mock_home = MagicMock()
             mock_path_cls.home.return_value = mock_home
             mock_home.__truediv__ = MagicMock(
@@ -2821,9 +2821,9 @@ class TestClaudeCodeProviderSettings:
         settings_file = tmp_path / ".claude" / "settings.json"
 
         with (
-            patch("cli_agent_orchestrator.providers.claude_code.Path") as mock_path_cls,
+            patch("museloop.providers.claude_code.Path") as mock_path_cls,
             patch(
-                "cli_agent_orchestrator.providers.claude_code.os.replace", wraps=os.replace
+                "museloop.providers.claude_code.os.replace", wraps=os.replace
             ) as mock_replace,
         ):
             mock_home = MagicMock()
@@ -2846,7 +2846,7 @@ class TestClaudeCodeMcpCallNotCompleted:
 
     Real failure (supervisor handoff e2e): the supervisor shows an interim
     completion summary from an earlier thinking phase, then keeps working —
-    "● Calling cao-mcp-server… (ctrl+o to expand)" with a live
+    "● Calling museloop-mcp-server… (ctrl+o to expand)" with a live
     "✢ Misting… (33s · ↑ 332 tokens)" spinner and a "⎿ Tip: …" hint line
     between the spinner and the input box. get_status() returned COMPLETED
     mid-call; with the StatusMonitor ready-latch that false COMPLETED is
@@ -2858,7 +2858,7 @@ class TestClaudeCodeMcpCallNotCompleted:
         box = "─" * 30
         output = (
             "✻ Pondered for 8s\n"
-            "● Calling cao-mcp-server… (ctrl+o to expand)\n"
+            "● Calling museloop-mcp-server… (ctrl+o to expand)\n"
             "✢ Misting… (33s · ↑ 332 tokens)\n"
             "⎿  Tip: Use /btw to ask a quick side question\n"
             + box
@@ -2941,8 +2941,8 @@ class TestClaudeCodeScreenDetection:
         the first task hit a not-ready agent."""
         screen = [
             "rkram@host:/tmp$ claude --append-system-prompt '...",
-            "> `memory_store` and `memory_recall` are CAO tools",
-            "- **cao-session-management**: ...",
+            "> `memory_store` and `memory_recall` are MUSELOOP tools",
+            "- **museloop-session-management**: ...",
         ]
         assert self._p().get_status_from_screen(screen) == TerminalStatus.UNKNOWN
 
@@ -2954,8 +2954,8 @@ class TestClaudeCodeScreenDetection:
         screen = [
             "rkram@host:/tmp$ claude --append-system-prompt '...",
             "─" * 40,
-            "> `memory_store` and `memory_recall` are CAO tools",
-            "- **cao-session-management**: ...",
+            "> `memory_store` and `memory_recall` are MUSELOOP tools",
+            "- **museloop-session-management**: ...",
         ]
         assert self._p().get_status_from_screen(screen) == TerminalStatus.UNKNOWN
 
@@ -3190,7 +3190,7 @@ class TestWaitUntilInputReady:
     BOX = "─" * 40 + "\n> \n" + "─" * 40
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_ready_when_pane_stable_with_box(self, mock_tmux):
         mock_tmux.get_history.side_effect = [self.BOX, self.BOX]
         provider = ClaudeCodeProvider("t1", "sess", "win")
@@ -3198,7 +3198,7 @@ class TestWaitUntilInputReady:
         assert mock_tmux.get_history.call_count == 2
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_waits_out_still_painting_pane(self, mock_tmux):
         # Startup content still changing between captures (banner, tips, MCP
         # status lines) — exactly the window where Ink drops keystrokes. The
@@ -3214,7 +3214,7 @@ class TestWaitUntilInputReady:
         assert mock_tmux.get_history.call_count == 4
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_stable_pane_without_box_does_not_pass(self, mock_tmux):
         # A stable pane that never shows the input box (e.g. stuck on an
         # error screen) must time out with False, not report ready.
@@ -3223,7 +3223,7 @@ class TestWaitUntilInputReady:
         assert await provider.wait_until_input_ready(timeout=1.2) is False
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     async def test_capture_failure_returns_false_not_raise(self, mock_tmux):
         # Backend hiccups must never fail initialization via the gate.
         mock_tmux.get_history.side_effect = RuntimeError("pane gone")
@@ -3233,7 +3233,7 @@ class TestWaitUntilInputReady:
     @pytest.mark.asyncio
     async def test_base_provider_default_is_immediate_true(self):
         # Non-TUI providers keep the old behavior: no extra gate.
-        from cli_agent_orchestrator.providers.base import BaseProvider
+        from museloop.providers.base import BaseProvider
 
         provider = ClaudeCodeProvider("t5", "sess", "win")
         assert await BaseProvider.wait_until_input_ready(provider) is True
@@ -3298,7 +3298,7 @@ class TestClaudeCodeTurnEndGate:
 
     # --- real frames -------------------------------------------------------
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_streaming_with_markers_on_screen_is_processing(self, mock_backend):
         """Mid-answer, ⏺ BEGIN and the PREVIOUS turn's summary still on screen,
         no spinner. Read COMPLETED before the fix. The old summary sits above the
@@ -3307,7 +3307,7 @@ class TestClaudeCodeTurnEndGate:
         frame = self._frame("streaming_markers_visible")
         assert self._both(provider, frame) == (TerminalStatus.PROCESSING, TerminalStatus.PROCESSING)
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_streaming_with_markers_scrolled_off_is_processing(self, mock_backend):
         """Mid-answer, every ⏺ scrolled off the top: only list text above the box.
         Read IDLE before the fix, which ``_wait_for_completion`` accepts as done
@@ -3316,21 +3316,21 @@ class TestClaudeCodeTurnEndGate:
         frame = self._frame("streaming_markers_scrolled_off")
         assert self._both(provider, frame) == (TerminalStatus.PROCESSING, TerminalStatus.PROCESSING)
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_stop_hooks_spinner_is_processing(self, mock_backend):
         """The spinner returns for the Stop hooks at the end of the answer."""
         provider = self._dispatched(mock_backend)
         frame = self._frame("stop_hooks_spinner")
         assert self._both(provider, frame) == (TerminalStatus.PROCESSING, TerminalStatus.PROCESSING)
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_turn_ended_summary_above_box_is_completed(self, mock_backend):
         """'✻ Baked for 12s · done 12:27 PM' painted directly above the box."""
         provider = self._dispatched(mock_backend)
         frame = self._frame("turn_ended")
         assert self._both(provider, frame) == (TerminalStatus.COMPLETED, TerminalStatus.COMPLETED)
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_short_turn_summary_above_blank_rows_is_completed(self, mock_backend):
         """A one-word reply: the TUI pins the box to the bottom and leaves ~30
         empty rows between the summary and the box. The walk must skip them."""
@@ -3338,7 +3338,7 @@ class TestClaudeCodeTurnEndGate:
         frame = self._frame("short_turn_ended")
         assert self._both(provider, frame) == (TerminalStatus.COMPLETED, TerminalStatus.COMPLETED)
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_api_retry_notice_above_box_is_processing(self, mock_backend):
         """'✻ Connection refused … · Retrying in 14s · attempt 6/10' above the box,
         no spinner, no summary: the turn is still running. Read IDLE before the fix."""
@@ -3367,15 +3367,15 @@ class TestClaudeCodeTurnEndGate:
         rail = "─" * 40
         return "\n".join(above) + "\n" + rail + "\n❯ \n" + rail + "\n"
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_interim_summary_followed_by_new_marker_is_processing(self, mock_backend):
         """Claude prints interim summaries mid-turn ('✻ Pondered for 8s') and keeps
         working; the newer ● line below it means the turn has not ended."""
         provider = self._dispatched(mock_backend)
-        output = self._boxed("● Looking into it", "✻ Pondered for 8s", "● Calling cao-mcp-server")
+        output = self._boxed("● Looking into it", "✻ Pondered for 8s", "● Calling museloop-mcp-server")
         assert provider.get_status(output) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_markdown_bullet_with_for_is_not_a_summary(self, mock_backend):
         """A streamed '* … for …' bullet directly above the box must not count:
         the · and * glyphs only qualify with a full 'for Ns' duration."""
@@ -3383,14 +3383,14 @@ class TestClaudeCodeTurnEndGate:
         output = self._boxed("● Options:", "* Use Redis for caching")
         assert provider.get_status(output) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_summary_on_dot_glyph_with_duration_is_completed(self, mock_backend):
         """The TUI cycles the glyph; a summary that lands on · still ends the turn."""
         provider = self._dispatched(mock_backend)
         output = self._boxed("● def greet(name):", "· Worked for 3s")
         assert provider.get_status(output) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_summary_above_tip_and_effort_footer_is_completed(self, mock_backend):
         """Chrome between the summary and the box (⎿ tip, own-line effort footer,
         tmux hint) is skipped by the walk."""
@@ -3406,12 +3406,12 @@ class TestClaudeCodeTurnEndGate:
 
     # --- grace valve --------------------------------------------------------
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_unchanged_frame_without_summary_falls_back_after_grace(self, mock_backend):
         """An end state the gate does not know (here an operator's '/compact', which
         paints no summary) is PROCESSING while the frame keeps changing and for
         TURN_END_GRACE_S after it stops, then falls back to the legacy verdict."""
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         provider = self._dispatched(mock_backend)
         clock = {"now": 1000.0}
@@ -3429,11 +3429,11 @@ class TestClaudeCodeTurnEndGate:
         clock["now"] += 0.2
         assert self._both(provider, frame) == (TerminalStatus.COMPLETED, TerminalStatus.COMPLETED)
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_frame_change_restarts_grace(self, mock_backend):
         """A streaming answer repaints sub-second; each repaint is a new frame with
         a fresh clock, so the valve never fires while output is still arriving."""
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         provider = self._dispatched(mock_backend)
         clock = {"now": 1000.0}
@@ -3443,10 +3443,10 @@ class TestClaudeCodeTurnEndGate:
             assert provider.get_status_from_screen(frame) == TerminalStatus.PROCESSING
             clock["now"] += TURN_END_GRACE_S - 1.0
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_new_dispatch_resets_grace(self, mock_backend):
         """A new send starts a new turn: the previous gated frame's clock is dropped."""
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         provider = self._dispatched(mock_backend)
         clock = {"now": 1000.0}
@@ -3458,7 +3458,7 @@ class TestClaudeCodeTurnEndGate:
         clock["now"] += 2.0
         assert provider.get_status_from_screen(frame) == TerminalStatus.PROCESSING
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_alternating_composite_and_capture_views_fall_back_after_grace(self, mock_backend):
         """With pyte on, the "screen" detector is fed by two views of the same pane:
         the 400x200 composite (the per-poll re-check) and the 50-row capture-pane
@@ -3467,7 +3467,7 @@ class TestClaudeCodeTurnEndGate:
         in the short view than in the tall one. With a single last-frame clock
         keyed on more rows than the short view holds, each alternation restarts
         the clock and the valve never fires."""
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         provider = self._dispatched(mock_backend)
         clock = {"now": 1000.0}
@@ -3497,7 +3497,7 @@ class TestClaudeCodeTurnEndGate:
         assert fell_back_at is not None, "valve never fired: the two views reset each other's clock"
         assert TURN_END_GRACE_S <= fell_back_at <= TURN_END_GRACE_S + 3
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_views_that_disagree_on_a_stale_row_still_fall_back(self, mock_backend):
         """The composite can keep a row the real pane has cleared (recorded live:
         the slash-command hint and the hook spinner of a `/compact` sent through
@@ -3505,7 +3505,7 @@ class TestClaudeCodeTurnEndGate:
         many they hold. Each view's frame is stable, so each must age on its own
         clock; a single last-frame clock that the views restart in turn never
         reaches the grace period while a waiter polls every second."""
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         provider = self._dispatched(mock_backend)
         clock = {"now": 1000.0}
@@ -3530,13 +3530,13 @@ class TestClaudeCodeTurnEndGate:
         assert fell_back_at is not None, "valve never fired: the two views reset each other's clock"
         assert TURN_END_GRACE_S <= fell_back_at <= TURN_END_GRACE_S + 3
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_streaming_frames_never_age(self, mock_backend):
         """A streaming answer produces a new frame on every repaint. Frames are
         remembered per path, so an old one must be evicted before it can come
         back and read as aged; here every frame is new for well over the grace
         period and the valve never fires."""
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         provider = self._dispatched(mock_backend)
         clock = {"now": 1000.0}
@@ -3609,7 +3609,7 @@ class TestClaudeCodeReducedMotionSpinner:
             # A response that opens with a gerund and an ellipsis, no "(".
             "● Analyzing… the diff is fine, approved.",
             # The MCP tool-call line: its parentheses hold no spinner status.
-            "● Calling cao-mcp-server… (ctrl+o to expand)",
+            "● Calling museloop-mcp-server… (ctrl+o to expand)",
             "● Fixed the flaky test… (see the notes below)",
             "● Done. Approved.",
         ],
@@ -3637,14 +3637,14 @@ class TestClaudeCodeReducedMotionSpinner:
             "● Dilly-dallying… (12s · ↓ 300 tokens)",
         ],
     )
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_static_reduced_motion_spinner_outlasts_turn_end_grace(self, mock_backend, line):
         """After a dispatch, the turn-end gate holds a frame with no summary at
         PROCESSING for TURN_END_GRACE_S and then gives the legacy verdict. A hook
         spinner does not repaint, so without its own match the "●" frame read
         COMPLETED once the grace ran out, while the same frame with "✻" stays
         PROCESSING."""
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         mock_backend.get_native_status.return_value = None
         mock_backend.supports_event_inbox.return_value = False
@@ -3772,13 +3772,13 @@ class TestClaudeCodeReducedMotionFinishedResponse:
         assert self._p().get_status("\n".join(screen)) == TerminalStatus.PROCESSING
 
     @pytest.mark.parametrize("line", NON_GERUND_SPINNER_LINES)
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_non_gerund_spinner_message_outlasts_turn_end_grace(self, mock_backend, line):
         """Same setup as test_static_reduced_motion_spinner_outlasts_turn_end_grace:
         a static "●" row does not repaint, so once the grace runs out only this
         pattern keeps the frame at PROCESSING. With a first-word rule the custom
         verb fell through and read COMPLETED, and handoff tore the worker down."""
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         mock_backend.get_native_status.return_value = None
         mock_backend.supports_event_inbox.return_value = False
@@ -3980,9 +3980,9 @@ class TestClaudeCodeStatusAreaRows:
                 *self.QUEUED_3,
             )
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_ticking_spinner_above_eight_status_rows_outlasts_the_grace(self, mock_backend):
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         provider = self._dispatched(mock_backend)
         clock = {"now": 1000.0}
@@ -3992,11 +3992,11 @@ class TestClaudeCodeStatusAreaRows:
             assert provider.get_status("\n".join(screen)) == TerminalStatus.PROCESSING
             clock["now"] += TURN_END_GRACE_S + 1
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_ticking_reduced_motion_spinner_above_eight_status_rows_outlasts_the_grace(
         self, mock_backend
     ):
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         provider = self._dispatched(mock_backend)
         clock = {"now": 1000.0}
@@ -4047,7 +4047,7 @@ class TestClaudeCodeStatusAreaRows:
     # Same control with a dispatch recorded: the turn gate must not hold a
     # finished turn open either (the summary is the newest conversation row, so
     # the gate clears instead of waiting out TURN_END_GRACE_S).
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_finished_turn_with_stale_task_rows_stays_completed_after_dispatch(self, mock_backend):
         provider = self._dispatched(mock_backend)
         screen = self._screen(
@@ -4157,7 +4157,7 @@ class TestWrappedChromeContinuationRows:
     # code block, which IS conversation — it stays the newest conversation row,
     # so the summary further up does NOT end the turn. (Unchanged by the fix.)
     def test_indented_row_under_a_response_is_conversation(self):
-        from cli_agent_orchestrator.providers.claude_code import TURN_END_GRACE_S
+        from museloop.providers.claude_code import TURN_END_GRACE_S
 
         rows = [
             "✻ Worked for 1m 4s",
@@ -4169,7 +4169,7 @@ class TestWrappedChromeContinuationRows:
         ]
         assert ClaudeCodeProvider._newest_conversation_row(rows) == "          return fn()"
         # Not the summary ⇒ a dispatched turn is still in flight until the grace.
-        with patch("cli_agent_orchestrator.backends.registry._backend") as mock_backend:
+        with patch("museloop.backends.registry._backend") as mock_backend:
             mock_backend.get_native_status.return_value = None
             mock_backend.supports_event_inbox.return_value = False
             mock_backend.get_history.return_value = ""
@@ -4241,7 +4241,7 @@ class TestLiveCaptureFixtures:
     # skipped so the gap is recorded; accepting the placeholder is a follow-up
     # (PR #975 review, Notes).
     @pytest.mark.parametrize("name", ["queued_rows_mid_turn", "tool_row_queued_spinner"])
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_mid_turn_capture_is_processing_on_the_screen_path(self, mock_backend, name):
         frame = self._frame(name)
         assert (
@@ -4257,7 +4257,7 @@ class TestLiveCaptureFixtures:
     # PROCESSING (the spinner's elapsed time is inside the gate frame), and it
     # must keep doing so.
     @pytest.mark.parametrize("name", ["queued_rows_mid_turn", "tool_row_queued_spinner"])
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_mid_turn_capture_is_processing_after_a_dispatch(self, mock_backend, name):
         frame = self._frame(name)
         assert (
@@ -4269,7 +4269,7 @@ class TestLiveCaptureFixtures:
     # above the now-empty box, so both paths read COMPLETED either way. This is
     # the control that the P2-2 skipping does not resurrect a done turn.
     @pytest.mark.parametrize("dispatched", [False, True])
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_turn_ended_capture_is_completed(self, mock_backend, dispatched):
         frame = self._frame("turn_ended_queued_in_transcript")
         assert (
@@ -4310,7 +4310,7 @@ class TestClaudeCode310PermissionFooterFixtures:
 
     @pytest.mark.parametrize("name", ["bash_permission_prompt", "write_permission_prompt"])
     @pytest.mark.parametrize("dispatched", [False, True])
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_permission_prompt_is_waiting_user_answer_on_raw_path(
         self, mock_backend, name, dispatched
     ):
@@ -4322,7 +4322,7 @@ class TestClaudeCode310PermissionFooterFixtures:
 
     @pytest.mark.parametrize("name", ["bash_permission_prompt", "write_permission_prompt"])
     @pytest.mark.parametrize("dispatched", [False, True])
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_permission_prompt_is_waiting_user_answer_on_screen_path(
         self, mock_backend, name, dispatched
     ):
@@ -4332,14 +4332,14 @@ class TestClaudeCode310PermissionFooterFixtures:
             == TerminalStatus.WAITING_USER_ANSWER
         )
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_permission_idle_after_is_completed(self, mock_backend):
         frame = self._frame("permission_idle_after")
         provider = self._provider(mock_backend, dispatched=False)
         assert provider.get_status("\n".join(frame)) == TerminalStatus.COMPLETED
         assert provider.get_status_from_screen(frame) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_prose_containing_permission_words_does_not_false_match(self, mock_backend):
         """Completed agent prose mentioning the prompt question or individual
         footer phrases without the ``·`` chrome separator must not false-match
@@ -4359,7 +4359,7 @@ class TestClaudeCode310PermissionFooterFixtures:
         assert provider.get_status("\n".join(prose_frame)) == TerminalStatus.COMPLETED
         assert provider.get_status_from_screen(prose_frame) == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.backends.registry._backend")
     def test_footer_phrases_split_across_lines_do_not_false_match(self, mock_backend):
         """Prose that wraps between ``Esc to cancel`` and ``· Tab to amend`` must
         not match: the real footer is one line, so the arm allows only ``[ \\t]``
@@ -4379,7 +4379,7 @@ class TestClaudeCode310PermissionFooterFixtures:
 
     @pytest.mark.parametrize("name", ["bash_permission_prompt", "write_permission_prompt"])
     def test_handoff_approval_classifies_310_permission_prompts(self, name):
-        from cli_agent_orchestrator.services.agui.handoff_approval import classify_reason
+        from museloop.services.agui.handoff_approval import classify_reason
 
         raw_prompt = "\n".join(self._frame(name))
         assert classify_reason("claude_code", raw_prompt) == "claude-code:permission_request"

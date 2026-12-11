@@ -1,4 +1,4 @@
-"""create_terminal hands the backend cao.profile and, with a caller, cao.caller.
+"""create_terminal hands the backend museloop.profile and, with a caller, museloop.caller.
 
 Spec ``herdr-app-role-labels``, "Terminals carry their profile and caller as
 labels": the root, worker and added-window scenarios. The tests observe the
@@ -14,14 +14,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.backends import registry
-from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.services.terminal_service import create_terminal
+from museloop.backends import registry
+from museloop.backends.herdr_app_backend import HerdrAppBackend
+from museloop.models.agent_profile import AgentProfile
+from museloop.services.terminal_service import create_terminal
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db", "kiro_agent_store_not_under_test")
 
-_TS = "cli_agent_orchestrator.services.terminal_service"
+_TS = "museloop.services.terminal_service"
 
 # A caller row whose delegation ceiling is unrestricted keeps these tests about
 # labels; test_delegation_ceiling.py covers the ceiling rule itself.
@@ -50,7 +50,7 @@ def launch(monkeypatch):
             return stack.enter_context(patch(f"{_TS}.{target}", **kwargs))
 
         enter("generate_terminal_id", return_value="test1234")
-        enter("generate_session_name", return_value="cao-session")
+        enter("generate_session_name", return_value="museloop-session")
         enter("generate_window_name", return_value="developer-abcd")
         enter(
             "agent_profiles.load_agent_profile",
@@ -79,27 +79,27 @@ class TestNewSession:
     @pytest.mark.asyncio
     async def test_root_terminal_gets_its_profile_and_no_caller(self, launch):
         await create_terminal("kiro_cli", "developer", new_session=True)
-        assert _new_session_labels(launch) == {"cao.profile": "developer"}
+        assert _new_session_labels(launch) == {"museloop.profile": "developer"}
 
     @pytest.mark.asyncio
     async def test_worker_gets_profile_and_caller(self, launch):
         await create_terminal("kiro_cli", "reviewer", new_session=True, caller_id="abcd1234")
         assert _new_session_labels(launch) == {
-            "cao.profile": "reviewer",
-            "cao.caller": "abcd1234",
+            "museloop.profile": "reviewer",
+            "museloop.caller": "abcd1234",
         }
 
     @pytest.mark.asyncio
     async def test_empty_caller_is_a_root(self, launch):
         await create_terminal("kiro_cli", "developer", new_session=True, caller_id="")
-        assert _new_session_labels(launch) == {"cao.profile": "developer"}
+        assert _new_session_labels(launch) == {"museloop.profile": "developer"}
 
     @pytest.mark.asyncio
     async def test_empty_profile_writes_no_profile_label(self, launch):
-        """Assumed: no profile name means no cao.profile key, and no empty value either.
+        """Assumed: no profile name means no museloop.profile key, and no empty value either.
 
         Passes before the change (no labels at all); it guards the helper against
-        writing ``{"cao.profile": ""}``. A ``None`` profile never gets this far:
+        writing ``{"museloop.profile": ""}``. A ``None`` profile never gets this far:
         create_terminal rejects it first.
         """
         await create_terminal("kiro_cli", "", new_session=True)
@@ -120,13 +120,13 @@ class TestNewSession:
     )
     async def test_profile_name_is_passed_verbatim(self, launch, profile):
         await create_terminal("kiro_cli", profile, new_session=True)
-        assert _new_session_labels(launch) == {"cao.profile": profile}
+        assert _new_session_labels(launch) == {"museloop.profile": profile}
 
     @pytest.mark.asyncio
     async def test_the_other_arguments_of_the_backend_call_are_unchanged(self, launch):
         await create_terminal("kiro_cli", "developer", new_session=True)
         args = launch.backend.create_session.call_args.args
-        assert args[:3] == ("cao-session", "developer-abcd", "test1234")
+        assert args[:3] == ("museloop-session", "developer-abcd", "test1234")
         launch.backend.create_window.assert_not_called()
 
 
@@ -134,32 +134,32 @@ class TestAddWindow:
     @pytest.mark.asyncio
     async def test_root_window_gets_its_profile_and_no_caller(self, launch):
         launch.backend.session_exists.return_value = True
-        await create_terminal("kiro_cli", "developer", session_name="cao-existing")
-        assert _add_window_labels(launch) == {"cao.profile": "developer"}
+        await create_terminal("kiro_cli", "developer", session_name="museloop-existing")
+        assert _add_window_labels(launch) == {"museloop.profile": "developer"}
 
     @pytest.mark.asyncio
     async def test_worker_window_gets_profile_and_caller(self, launch):
         launch.backend.session_exists.return_value = True
         await create_terminal(
-            "kiro_cli", "reviewer", session_name="cao-existing", caller_id="abcd1234"
+            "kiro_cli", "reviewer", session_name="museloop-existing", caller_id="abcd1234"
         )
         assert _add_window_labels(launch) == {
-            "cao.profile": "reviewer",
-            "cao.caller": "abcd1234",
+            "museloop.profile": "reviewer",
+            "museloop.caller": "abcd1234",
         }
 
     @pytest.mark.asyncio
     async def test_empty_caller_is_a_root(self, launch):
         launch.backend.session_exists.return_value = True
-        await create_terminal("kiro_cli", "developer", session_name="cao-existing", caller_id="")
-        assert _add_window_labels(launch) == {"cao.profile": "developer"}
+        await create_terminal("kiro_cli", "developer", session_name="museloop-existing", caller_id="")
+        assert _add_window_labels(launch) == {"museloop.profile": "developer"}
 
     @pytest.mark.asyncio
     async def test_the_other_arguments_of_the_backend_call_are_unchanged(self, launch):
         launch.backend.session_exists.return_value = True
-        await create_terminal("kiro_cli", "developer", session_name="cao-existing")
+        await create_terminal("kiro_cli", "developer", session_name="museloop-existing")
         args = launch.backend.create_window.call_args.args
-        assert args[:3] == ("cao-existing", "developer-abcd", "test1234")
+        assert args[:3] == ("museloop-existing", "developer-abcd", "test1234")
         launch.backend.create_session.assert_not_called()
 
 
@@ -169,12 +169,12 @@ class TestLabelsReachTerminalRun:
     @pytest.fixture
     def core(self, launch, monkeypatch, tmp_path):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.mcp_resolution.cao_server_env",
-            lambda: {"CAO_API": "http://x"},
+            "museloop.utils.mcp_resolution.museloop_server_env",
+            lambda: {"MUSELOOP_API": "http://x"},
         )
         hc = FakeHc()
         monkeypatch.setattr(
-            registry, "_backend", HerdrAppBackend(herdr_app_session="cao", client=hc)
+            registry, "_backend", HerdrAppBackend(herdr_app_session="museloop", client=hc)
         )
         return SimpleNamespace(hc=hc, cwd=str(tmp_path))
 
@@ -187,33 +187,33 @@ class TestLabelsReachTerminalRun:
         """Spec: POST /sessions with agent_profile=conductor and no caller."""
         await create_terminal("kiro_cli", "conductor", new_session=True, working_directory=core.cwd)
         labels = self._labels(core)
-        assert labels["cao.profile"] == "conductor"
-        assert "cao.caller" not in labels
-        assert {k: v for k, v in labels.items() if k.startswith("cao.")} == {
-            "cao.managed": "1",
-            "cao.home": labels["cao.home"],
-            "cao.terminal_id": "test1234",
-            "cao.session": "cao-session",
-            "cao.window": "developer-abcd",
-            "cao.profile": "conductor",
+        assert labels["museloop.profile"] == "conductor"
+        assert "museloop.caller" not in labels
+        assert {k: v for k, v in labels.items() if k.startswith("museloop.")} == {
+            "museloop.managed": "1",
+            "museloop.home": labels["museloop.home"],
+            "museloop.terminal_id": "test1234",
+            "museloop.session": "museloop-session",
+            "museloop.window": "developer-abcd",
+            "museloop.profile": "conductor",
         }
         assert set(labels) >= {"herdr.space", "herdr.tab"}
 
     @pytest.mark.asyncio
     async def test_added_window_of_a_worker(self, core):
         """Spec: caller_id=abcd1234 and agent_profile=reviewer."""
-        registry._backend.create_session("cao-existing", "root", "root0001", core.cwd)
+        registry._backend.create_session("museloop-existing", "root", "root0001", core.cwd)
         await create_terminal(
             "kiro_cli",
             "reviewer",
-            session_name="cao-existing",
+            session_name="museloop-existing",
             caller_id="abcd1234",
             working_directory=core.cwd,
         )
         labels = self._labels(core)
-        assert labels["cao.profile"] == "reviewer"
-        assert labels["cao.caller"] == "abcd1234"
-        assert labels["cao.session"] == "cao-existing"
-        assert labels["cao.terminal_id"] == "test1234"
+        assert labels["museloop.profile"] == "reviewer"
+        assert labels["museloop.caller"] == "abcd1234"
+        assert labels["museloop.session"] == "museloop-existing"
+        assert labels["museloop.terminal_id"] == "test1234"
         root = core.hc.calls_to("terminal.run")[0]["labels"]
         assert labels["herdr.space"] == root["herdr.space"]

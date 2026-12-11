@@ -24,17 +24,17 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services import audit_log, wiki_healer
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.wiki_healer import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services import audit_log, wiki_healer
+from museloop.services.memory_service import MemoryService
+from museloop.services.wiki_healer import (
     STALE_CLAIM_PRESTRIP_PARAGRAPH_MAX_BYTES,
     HealConflictError,
     _parse_stale_identifier,
     _strip_stale_paragraph,
     heal,
 )
-from cli_agent_orchestrator.services.wiki_lint import _make_issue
+from museloop.services.wiki_lint import _make_issue
 
 
 def _run(coro):

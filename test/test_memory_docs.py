@@ -15,11 +15,11 @@ def test_context_injection_discloses_process_local_restart_limit():
 
     normalized = context_injection.lower().replace("`", "")
     assert "exactly-once tracking is in-process" in normalized
-    assert "cao-server restarts" in normalized
+    assert "museloop-server restarts" in normalized
 
 
 def test_start_prompt_provider_and_kill_switch_docs_match_runtime():
-    from cli_agent_orchestrator.services.terminal_service import (
+    from museloop.services.terminal_service import (
         RUNTIME_SKILL_PROMPT_PROVIDERS,
     )
 
@@ -50,7 +50,7 @@ def test_start_prompt_provider_and_kill_switch_docs_match_runtime():
 
     normalized_memory = " ".join(memory_text.split())
     kill_switch = normalized_memory.split(
-        "The operator's local `memory.enabled` / `CAO_MEMORY_ENABLED` switch", maxsplit=1
+        "The operator's local `memory.enabled` / `MUSELOOP_MEMORY_ENABLED` switch", maxsplit=1
     )[1]
     assert "first-message and provider start-prompt context injection" in kill_switch
 

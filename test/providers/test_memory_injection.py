@@ -1,6 +1,6 @@
 """Tests for memory injection into provider first messages (U3 + U8.4).
 
-Tests verify that <cao-memory> block is correctly injected into the first user
+Tests verify that <museloop-memory> block is correctly injected into the first user
 message sent to each terminal, and that no provider-specific files are mutated.
 """
 
@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.terminal_service import (
+from museloop.services.memory_service import MemoryService
+from museloop.services.terminal_service import (
     _memory_injected_terminals,
     _memory_start_prompt,
     inject_memory_context,
@@ -24,11 +24,11 @@ pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 # ---------------------------------------------------------------------------
 
 SAMPLE_MEMORY_CONTEXT = (
-    "<cao-memory>\n"
-    "## Context from CAO Memory\n"
+    "<museloop-memory>\n"
+    "## Context from MUSELOOP Memory\n"
     "- [project] deploy-pipeline: Uses GitHub Actions with OIDC auth\n"
     "- [global] prefer-pytest: Always use pytest\n"
-    "</cao-memory>"
+    "</museloop-memory>"
 )
 
 ORIGINAL_MESSAGE = "Implement the login endpoint using OAuth2."
@@ -46,19 +46,19 @@ class TestInjectMemoryContextFunction:
         """Clear injection tracking set before each test."""
         _memory_injected_terminals.clear()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.MemoryService")
     def test_first_message_gets_memory_injected(self, mock_svc_cls):
-        """First message should have <cao-memory> block prepended."""
+        """First message should have <museloop-memory> block prepended."""
         mock_svc_cls.return_value.get_curated_memory_context.return_value = SAMPLE_MEMORY_CONTEXT
 
         result = inject_memory_context(ORIGINAL_MESSAGE, "term-001")
 
-        assert "<cao-memory>" in result
-        assert "</cao-memory>" in result
+        assert "<museloop-memory>" in result
+        assert "</museloop-memory>" in result
         assert ORIGINAL_MESSAGE in result
-        assert result.index("<cao-memory>") < result.index(ORIGINAL_MESSAGE)
+        assert result.index("<museloop-memory>") < result.index(ORIGINAL_MESSAGE)
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.MemoryService")
     def test_second_message_not_injected(self, mock_svc_cls):
         """Second message to same terminal should NOT get memory injection."""
         mock_svc_cls.return_value.get_curated_memory_context.return_value = SAMPLE_MEMORY_CONTEXT
@@ -68,17 +68,17 @@ class TestInjectMemoryContextFunction:
         # Second call — should return original message unchanged
         result = inject_memory_context("Second message", "term-002")
 
-        assert "<cao-memory>" not in result
+        assert "<museloop-memory>" not in result
         assert result == "Second message"
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.MemoryService")
     def test_no_injection_when_no_memories(self, mock_svc_cls):
         """When no memories exist, message should be returned unchanged."""
         mock_svc_cls.return_value.get_curated_memory_context.return_value = ""
 
         result = inject_memory_context(ORIGINAL_MESSAGE, "term-003")
 
-        assert "<cao-memory>" not in result
+        assert "<museloop-memory>" not in result
         assert result == ORIGINAL_MESSAGE
 
     def test_already_injected_returns_original(self):
@@ -88,9 +88,9 @@ class TestInjectMemoryContextFunction:
         result = inject_memory_context(ORIGINAL_MESSAGE, "term-already")
 
         assert result == ORIGINAL_MESSAGE
-        assert "<cao-memory>" not in result
+        assert "<museloop-memory>" not in result
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.MemoryService")
     def test_injection_failure_returns_original(self, mock_svc_cls):
         """If MemoryService raises, original message should be returned."""
         mock_svc_cls.return_value.get_curated_memory_context.side_effect = RuntimeError("DB error")
@@ -101,7 +101,7 @@ class TestInjectMemoryContextFunction:
         # Terminal is still marked as injected (won't retry)
         assert "term-004" in _memory_injected_terminals
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.MemoryService")
     def test_different_terminals_both_get_injection(self, mock_svc_cls):
         """Different terminals should each get their own injection."""
         mock_svc_cls.return_value.get_curated_memory_context.return_value = SAMPLE_MEMORY_CONTEXT
@@ -109,8 +109,8 @@ class TestInjectMemoryContextFunction:
         r1 = inject_memory_context("Message A", "term-A")
         r2 = inject_memory_context("Message B", "term-B")
 
-        assert "<cao-memory>" in r1
-        assert "<cao-memory>" in r2
+        assert "<museloop-memory>" in r1
+        assert "<museloop-memory>" in r2
 
     def test_cleanup_removes_terminal_from_tracking(self):
         """After cleanup, terminal should be eligible for injection again."""
@@ -128,22 +128,22 @@ class TestInteractiveStartPrompt:
         _memory_injected_terminals.clear()
 
     @patch(
-        "cli_agent_orchestrator.services.settings_service.is_memory_enabled",
+        "museloop.services.settings_service.is_memory_enabled",
         return_value=False,
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.memory_context_for_terminal")
+    @patch("museloop.services.terminal_service.memory_context_for_terminal")
     def test_kill_switch_skips_start_memory(self, mock_context, _mock_enabled):
         assert _memory_start_prompt("skills", "term-off") == "skills"
         mock_context.assert_not_called()
         assert "term-off" not in _memory_injected_terminals
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
-    @patch("cli_agent_orchestrator.services.terminal_service.memory_context_for_terminal")
+    @patch("museloop.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.memory_context_for_terminal")
     def test_context_manager_preserves_task_aware_first_message(
         self, mock_context, mock_service_cls
     ):
         mock_service = mock_service_cls.return_value
-        mock_service._get_terminal_context.return_value = {"session_name": "cao-session"}
+        mock_service._get_terminal_context.return_value = {"session_name": "museloop-session"}
         mock_service._find_context_manager_terminal.return_value = {"id": "manager"}
 
         assert _memory_start_prompt("skills", "term-curated") == "skills"
@@ -152,76 +152,76 @@ class TestInteractiveStartPrompt:
 
 
 class TestClaudeCodeInjection:
-    """U8.4: Claude Code first message contains <cao-memory> block."""
+    """U8.4: Claude Code first message contains <museloop-memory> block."""
 
     def setup_method(self):
         _memory_injected_terminals.clear()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.MemoryService")
     def test_claude_code_injection(self, mock_svc_cls):
-        """First message to Claude Code terminal should include <cao-memory> block."""
+        """First message to Claude Code terminal should include <museloop-memory> block."""
         mock_svc_cls.return_value.get_curated_memory_context.return_value = SAMPLE_MEMORY_CONTEXT
 
         injected = inject_memory_context(ORIGINAL_MESSAGE, "term-claude-001")
 
-        assert "<cao-memory>" in injected
-        assert "</cao-memory>" in injected
+        assert "<museloop-memory>" in injected
+        assert "</museloop-memory>" in injected
         assert ORIGINAL_MESSAGE in injected
-        assert injected.index("<cao-memory>") < injected.index(ORIGINAL_MESSAGE)
+        assert injected.index("<museloop-memory>") < injected.index(ORIGINAL_MESSAGE)
 
 
 class TestCodexInjection:
-    """U8.4: Codex first message contains <cao-memory> block."""
+    """U8.4: Codex first message contains <museloop-memory> block."""
 
     def setup_method(self):
         _memory_injected_terminals.clear()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.MemoryService")
     def test_codex_injection(self, mock_svc_cls):
-        """First message to Codex terminal should include <cao-memory> block."""
+        """First message to Codex terminal should include <museloop-memory> block."""
         mock_svc_cls.return_value.get_curated_memory_context.return_value = SAMPLE_MEMORY_CONTEXT
 
         injected = inject_memory_context(ORIGINAL_MESSAGE, "term-codex-001")
 
-        assert "<cao-memory>" in injected
-        assert "</cao-memory>" in injected
+        assert "<museloop-memory>" in injected
+        assert "</museloop-memory>" in injected
         assert ORIGINAL_MESSAGE in injected
-        assert injected.index("<cao-memory>") < injected.index(ORIGINAL_MESSAGE)
+        assert injected.index("<museloop-memory>") < injected.index(ORIGINAL_MESSAGE)
 
 
 class TestKiroInjection:
-    """U8.4: Kiro CLI first message contains <cao-memory> block."""
+    """U8.4: Kiro CLI first message contains <museloop-memory> block."""
 
     def setup_method(self):
         _memory_injected_terminals.clear()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.MemoryService")
     def test_kiro_injection(self, mock_svc_cls):
-        """First message to Kiro CLI terminal should include <cao-memory> block."""
+        """First message to Kiro CLI terminal should include <museloop-memory> block."""
         mock_svc_cls.return_value.get_curated_memory_context.return_value = SAMPLE_MEMORY_CONTEXT
 
         injected = inject_memory_context(ORIGINAL_MESSAGE, "term-kiro-001")
 
-        assert "<cao-memory>" in injected
-        assert "</cao-memory>" in injected
+        assert "<museloop-memory>" in injected
+        assert "</museloop-memory>" in injected
         assert ORIGINAL_MESSAGE in injected
-        assert injected.index("<cao-memory>") < injected.index(ORIGINAL_MESSAGE)
+        assert injected.index("<museloop-memory>") < injected.index(ORIGINAL_MESSAGE)
 
 
 class TestNoInjectionWhenEmpty:
-    """U8.4: no memories → no <cao-memory> block."""
+    """U8.4: no memories → no <museloop-memory> block."""
 
     def setup_method(self):
         _memory_injected_terminals.clear()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.MemoryService")
     def test_no_injection_when_empty(self, mock_svc_cls):
-        """When no memories exist, no <cao-memory> block should be injected."""
+        """When no memories exist, no <museloop-memory> block should be injected."""
         mock_svc_cls.return_value.get_curated_memory_context.return_value = ""
 
         injected = inject_memory_context(ORIGINAL_MESSAGE, "term-001")
 
-        assert "<cao-memory>" not in injected
+        assert "<museloop-memory>" not in injected
         assert injected == ORIGINAL_MESSAGE
 
 
@@ -261,7 +261,7 @@ class TestConfigFilesNotMutated:
 
         context = self._store_and_get_context(tmp_path)
 
-        assert "<cao-memory " in context
+        assert "<museloop-memory " in context
         assert claude_md.read_text() == original
 
     def test_agents_md_not_mutated(self, tmp_path: Path):
@@ -273,7 +273,7 @@ class TestConfigFilesNotMutated:
 
         context = self._store_and_get_context(tmp_path)
 
-        assert "<cao-memory " in context
+        assert "<museloop-memory " in context
         assert agents_md.read_text() == original
 
     def test_kiro_steering_not_mutated(self, tmp_path: Path):
@@ -286,15 +286,15 @@ class TestConfigFilesNotMutated:
 
         context = self._store_and_get_context(tmp_path)
 
-        assert "<cao-memory " in context
+        assert "<museloop-memory " in context
         assert steering_md.read_text() == original
 
 
 class TestMemoryContextGeneration:
     """Test the memory context block generation directly."""
 
-    def test_context_includes_cao_memory_tags(self, tmp_path: Path):
-        """Generated context should be wrapped in <cao-memory> tags."""
+    def test_context_includes_museloop_memory_tags(self, tmp_path: Path):
+        """Generated context should be wrapped in <museloop-memory> tags."""
         svc = MemoryService(base_dir=tmp_path)
         ctx = {
             "terminal_id": "term-001",
@@ -317,8 +317,8 @@ class TestMemoryContextGeneration:
         svc._get_terminal_context = lambda terminal_id: ctx
         context = svc.get_memory_context_for_terminal("term-001")
 
-        assert "<cao-memory " in context
-        assert "</cao-memory>" in context
+        assert "<museloop-memory " in context
+        assert "</museloop-memory>" in context
         assert "type-hints" in context
 
     def test_empty_context_when_no_memories(self, tmp_path: Path):

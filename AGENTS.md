@@ -5,7 +5,7 @@
 本地优先的 Agent 控制面：把任务派给跑在独立终端里的编程助手，收回结果，
 汇总成可验收的证据，人工放行后才算数。
 
-基于上游 CLI Agent Orchestrator（CAO，Apache-2.0）修改而来，见 `NOTICE`。
+基于上游 CLI Agent Orchestrator（MUSELOOP，Apache-2.0）修改而来，见 `NOTICE`。
 
 ## 硬规则
 
@@ -24,7 +24,7 @@
 
 本仓库源自上游，下列路径已裁剪或改造，改动时注意：
 
-- `tui/`、`agent-plugin/`、`cao_mcp_apps/`、`examples/` 已删除（不要 TUI 与桌面生态）
+- `tui/`、`agent-plugin/`、`museloop_mcp_apps/`、`examples/` 已删除（不要 TUI 与桌面生态）
 - `docs/upstream/` 是上游英文文档，中文化后归入此处
 - `docs/` 顶层是 museloop 自己的中文规格书
 - `features/` 是 171 条功能规格的机器可读清单，验收对照用

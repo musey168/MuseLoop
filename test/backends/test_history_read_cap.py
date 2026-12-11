@@ -23,12 +23,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import cli_agent_orchestrator.backends as backends_pkg
-from cli_agent_orchestrator.backends.base import TerminalBackend
-from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
-from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
-from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
-from cli_agent_orchestrator.constants import HERDR_PANE_READ_MAX_LINES, TMUX_HISTORY_LIMIT
+import museloop.backends as backends_pkg
+from museloop.backends.base import TerminalBackend
+from museloop.backends.herdr_app_backend import HerdrAppBackend
+from museloop.backends.herdr_backend import HerdrBackend
+from museloop.backends.tmux_backend import TmuxBackend
+from museloop.constants import HERDR_PANE_READ_MAX_LINES, TMUX_HISTORY_LIMIT
 
 # The shallowest rung of get_output's ladder. A ceiling below it would clip
 # the ladder to nothing.
@@ -56,7 +56,7 @@ def _concrete_backends() -> list[type[TerminalBackend]]:
 
 def _instantiate(cls: type[TerminalBackend]) -> TerminalBackend:
     if cls is TmuxBackend:
-        with patch("cli_agent_orchestrator.backends.tmux_backend.TmuxClient"):
+        with patch("museloop.backends.tmux_backend.TmuxClient"):
             return TmuxBackend(client=MagicMock())
     if cls is HerdrBackend:
         with patch.object(HerdrBackend, "_ensure_session_running"):
@@ -91,7 +91,7 @@ class TestEveryBackendDeclaresAReadCeiling:
 
 
 class TestShippedCeilings:
-    def test_tmux_ceiling_is_the_floor_cao_raises_history_limit_to(self) -> None:
+    def test_tmux_ceiling_is_the_floor_museloop_raises_history_limit_to(self) -> None:
         assert _instantiate(TmuxBackend).max_history_lines == TMUX_HISTORY_LIMIT
 
     def test_herdr_ceiling_is_herdrs_read_clamp(self) -> None:

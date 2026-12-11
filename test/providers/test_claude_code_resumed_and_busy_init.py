@@ -1,6 +1,6 @@
 """Claude Code launch init on a resumed or already-busy supervisor (#1277).
 
-Two provider-side causes made a resumed supervisor's ``cao launch`` fail while
+Two provider-side causes made a resumed supervisor's ``museloop launch`` fail while
 the pane was visibly up and working:
 
 * **Fix 3, the resumed ready screen.** Claude Code 2.1.322 draws a resumed
@@ -8,7 +8,7 @@ the pane was visibly up and working:
   conversation is longer than one screen the ``Claude Code v…`` banner has
   scrolled off it, so ``_handle_startup_prompts`` never matched and always ran to
   its ``provider_init_timeout`` outer cap. The fixtures are sanitised captures of
-  a sandboxed live ``cao launch --resume-session-id`` on 2.1.322 (tmux backend):
+  a sandboxed live ``museloop launch --resume-session-id`` on 2.1.322 (tmux backend):
   ``claude_code_1277_resumed_ready_long.txt`` (no banner, empty composer box at
   the bottom), ``claude_code_1277_resumed_ready_short.txt`` (banner still on
   screen) and ``claude_code_1277_resume_trust_dialog.txt`` (the trust dialog a
@@ -21,7 +21,7 @@ the pane was visibly up and working:
   only IDLE/COMPLETED/WAITING_USER_ANSWER, so init "timed out" and the rollback
   tore the session down. PROCESSING is now accepted at the (unchanged) deadline
   only with evidence that real work started: the REPL was seen ready during this
-  init, or the terminal made a CAO call recorded in the database.
+  init, or the terminal made a MUSELOOP call recorded in the database.
 """
 
 import logging
@@ -32,9 +32,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+from museloop.clients import database
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.claude_code import ClaudeCodeProvider
 
 FIXTURES = Path(__file__).parent / "fixtures"
 RESUMED_LONG = (FIXTURES / "claude_code_1277_resumed_ready_long.txt").read_text()
@@ -82,9 +82,9 @@ async def _run_handler(provider, frames, *, outer_timeout=60.0):
         return frames.pop(0) if len(frames) > 1 else frames[0]
 
     with (
-        patch("cli_agent_orchestrator.backends.registry._backend") as backend,
-        patch("cli_agent_orchestrator.providers.claude_code.time.monotonic", clock),
-        patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep", AsyncMock()),
+        patch("museloop.backends.registry._backend") as backend,
+        patch("museloop.providers.claude_code.time.monotonic", clock),
+        patch("museloop.providers.claude_code.asyncio.sleep", AsyncMock()),
     ):
         backend.get_history.side_effect = _history
         await provider._handle_startup_prompts(idle_gap=20.0, outer_timeout=outer_timeout)
@@ -99,7 +99,7 @@ async def _run_handler(provider, frames, *, outer_timeout=60.0):
 async def test_resumed_ready_screen_without_banner_returns_without_the_outer_cap(caplog, screen):
     """Acceptance 4: a resumed REPL that is ready ends the handler at once."""
     provider = _provider()
-    with caplog.at_level(logging.INFO, logger="cli_agent_orchestrator.providers.claude_code"):
+    with caplog.at_level(logging.INFO, logger="museloop.providers.claude_code"):
         backend, clock = await _run_handler(provider, [screen])
 
     assert "outer cap" not in caplog.text
@@ -194,7 +194,7 @@ async def _initialize(
     """Run ``initialize()`` with the readiness wait timing out.
 
     ``frames`` feeds the real startup handler. ``during_init`` runs inside the
-    readiness wait (the window in which a live pane makes its CAO calls). The
+    readiness wait (the window in which a live pane makes its MUSELOOP calls). The
     status read after the wait returns ``status_at_deadline``. ``pane_commands``
     are the pane's foreground process names, read in order (the last one
     repeats): before the launch (the shell), then at the deadline.
@@ -218,21 +218,21 @@ async def _initialize(
         patch.object(ClaudeCodeProvider, "_ensure_skip_bypass_prompt_setting"),
         patch.object(ClaudeCodeProvider, "_build_claude_command", return_value="claude"),
         patch(
-            "cli_agent_orchestrator.providers.claude_code.wait_for_shell",
+            "museloop.providers.claude_code.wait_for_shell",
             AsyncMock(return_value=True),
         ),
         patch(
-            "cli_agent_orchestrator.providers.claude_code.wait_until_status",
+            "museloop.providers.claude_code.wait_until_status",
             AsyncMock(side_effect=_wait),
         ),
         patch(
-            "cli_agent_orchestrator.services.status_monitor.status_monitor.get_status",
+            "museloop.services.status_monitor.status_monitor.get_status",
             return_value=status_at_deadline,
         ),
         patch.object(provider, "wait_until_input_ready", AsyncMock(return_value=True)),
-        patch("cli_agent_orchestrator.backends.registry._backend") as backend,
-        patch("cli_agent_orchestrator.providers.claude_code.time.monotonic", clock),
-        patch("cli_agent_orchestrator.providers.claude_code.asyncio.sleep", AsyncMock()),
+        patch("museloop.backends.registry._backend") as backend,
+        patch("museloop.providers.claude_code.time.monotonic", clock),
+        patch("museloop.providers.claude_code.asyncio.sleep", AsyncMock()),
     ):
         backend.get_history.side_effect = _history
         backend.get_pane_current_command.side_effect = _pane_command
@@ -280,7 +280,7 @@ def _own_ephemeral_profile(owner_id, owner_kind="terminal"):
 async def test_busy_after_ready_screen_is_accepted_at_the_deadline(real_db, caplog):
     """Acceptance 3: input typed into a REPL seen ready is real work, not an init failure."""
     provider = _provider()
-    with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.providers.claude_code"):
+    with caplog.at_level(logging.WARNING, logger="museloop.providers.claude_code"):
         result = await _initialize(
             provider, status_at_deadline=TerminalStatus.PROCESSING, frames=[RESUMED_LONG]
         )
@@ -291,7 +291,7 @@ async def test_busy_after_ready_screen_is_accepted_at_the_deadline(real_db, capl
 
 
 @pytest.mark.asyncio
-async def test_busy_with_a_recorded_cao_call_is_accepted_at_the_deadline(real_db):
+async def test_busy_with_a_recorded_museloop_call_is_accepted_at_the_deadline(real_db):
     """Acceptance 3: a terminal that already assigned a worker is up, whatever the screen."""
     provider = _provider()
     result = await _initialize(
@@ -331,7 +331,7 @@ async def test_busy_with_an_owned_ephemeral_profile_is_accepted_at_the_deadline(
 
 @pytest.mark.asyncio
 async def test_busy_without_evidence_still_times_out(real_db):
-    """PROCESSING alone is not evidence: CAO's own launch keystrokes can latch it."""
+    """PROCESSING alone is not evidence: MUSELOOP's own launch keystrokes can latch it."""
     provider = _provider()
     with pytest.raises(TimeoutError, match="Claude Code initialization timed out"):
         await _initialize(
@@ -413,7 +413,7 @@ async def test_busy_screen_over_a_bare_shell_is_not_accepted(real_db):
 
 @pytest.mark.asyncio
 async def test_busy_with_no_pre_launch_shell_reading_is_not_accepted(real_db):
-    """No baseline means CAO cannot tell claude from the shell, so it does not accept."""
+    """No baseline means MUSELOOP cannot tell claude from the shell, so it does not accept."""
     provider = _provider()
     with pytest.raises(TimeoutError, match="Claude Code initialization timed out"):
         await _initialize(

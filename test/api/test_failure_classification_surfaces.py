@@ -17,19 +17,19 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services import workflow_journal
+from museloop.api.main import app
+from museloop.services import workflow_journal
 
 
 @pytest.fixture(autouse=True)
 def journal_db(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     return db_path
@@ -131,7 +131,7 @@ def test_the_cli_and_the_mcp_tool_agree(client, monkeypatch):
     """
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands import workflow as cli_workflow
+    from museloop.cli.commands import workflow as cli_workflow
 
     _failed_run("run-agree", "timeout")
     server_value = _envelope(client, "run-agree")["classification"]
@@ -162,7 +162,7 @@ def test_an_unknown_classification_degrades_to_silence_in_the_human_view():
     """
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands import workflow as cli_workflow
+    from museloop.cli.commands import workflow as cli_workflow
 
     runner = CliRunner()
     with runner.isolation() as outstreams:
@@ -173,7 +173,7 @@ def test_an_unknown_classification_degrades_to_silence_in_the_human_view():
                 "attempt": 1,
                 "error_kind": "error",
                 "terminal_reference": "r",
-                "next_command": "cao workflow result r",
+                "next_command": "museloop workflow result r",
             }
         )
         out = outstreams[0].getvalue().decode()
@@ -215,7 +215,7 @@ def test_the_classification_adds_no_journal_query(client, monkeypatch):
 
 def test_provider_error_is_artifact_defect_over_http_without_warning(client, caplog):
     _failed_run("run-provider-error", "provider_error")
-    with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.api.main"):
+    with caplog.at_level(logging.WARNING, logger="museloop.api.main"):
         result = _envelope(client, "run-provider-error")
     assert result["classification"] == "artifact_defect"
     assert result["error_kind"] == "provider_error"

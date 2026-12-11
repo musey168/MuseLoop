@@ -1,11 +1,11 @@
-"""CLI tests for ``cao memory repair``."""
+"""CLI tests for ``museloop memory repair``."""
 
 from unittest.mock import MagicMock, call, patch
 
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.memory import repair_cmd
-from cli_agent_orchestrator.services.memory_reconciliation import (
+from museloop.cli.commands.memory import repair_cmd
+from museloop.services.memory_reconciliation import (
     MemoryIdentity,
     MemoryReconciliationError,
     RepairAction,
@@ -29,7 +29,7 @@ def test_repair_is_dry_run_by_default() -> None:
         applied=False,
     )
     with patch(
-        "cli_agent_orchestrator.services.memory_reconciliation.MemoryReconciliationService",
+        "museloop.services.memory_reconciliation.MemoryReconciliationService",
         return_value=service,
     ):
         result = CliRunner().invoke(repair_cmd)
@@ -55,7 +55,7 @@ def test_repair_apply_and_unresolved_exit_codes() -> None:
         applied=True,
     )
     with patch(
-        "cli_agent_orchestrator.services.memory_reconciliation.MemoryReconciliationService",
+        "museloop.services.memory_reconciliation.MemoryReconciliationService",
         return_value=service,
     ):
         result = CliRunner().invoke(repair_cmd, ["--apply"])
@@ -89,7 +89,7 @@ def test_repair_failure_also_renders_skipped_actionable_findings() -> None:
     )
     service.reconcile.side_effect = MemoryReconciliationError(report)
     with patch(
-        "cli_agent_orchestrator.services.memory_reconciliation.MemoryReconciliationService",
+        "museloop.services.memory_reconciliation.MemoryReconciliationService",
         return_value=service,
     ):
         result = CliRunner().invoke(repair_cmd, ["--apply"])
@@ -103,7 +103,7 @@ def test_repair_forwards_exact_receipt_in_dry_run_and_apply() -> None:
     service = MagicMock()
     service.reconcile.return_value = RepairReport(records=(), applied=False)
     with patch(
-        "cli_agent_orchestrator.services.memory_reconciliation.MemoryReconciliationService",
+        "museloop.services.memory_reconciliation.MemoryReconciliationService",
         return_value=service,
     ):
         dry_run = CliRunner().invoke(repair_cmd, ["--receipt", "receipt-123"])

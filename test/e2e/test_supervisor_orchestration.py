@@ -15,10 +15,10 @@ validate provider lifecycle (can receive input, produce output) but do NOT
 test the MCP tool delegation flow.
 
 Requires:
-- Running CAO server
+- Running MUSELOOP server
 - Authenticated CLI tools
 - Agent profiles installed: analysis_supervisor, data_analyst, report_generator
-  (install with: cao install examples/assign/analysis_supervisor.md)
+  (install with: museloop install examples/assign/analysis_supervisor.md)
 
 Run:
     uv run pytest -m e2e test/e2e/test_supervisor_orchestration.py -v -o "addopts="
@@ -40,8 +40,8 @@ from test.e2e.conftest import (
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import API_BASE_URL
-from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+from museloop.constants import API_BASE_URL
+from museloop.utils.text import strip_terminal_escapes
 
 
 def _get_full_output(terminal_id: str) -> str:
@@ -828,16 +828,16 @@ class TestCursorCliSupervisorOrchestration:
     """E2E supervisor orchestration tests for the Cursor CLI provider.
 
     Validates that a Cursor CLI supervisor agent can autonomously drive
-    the assign + handoff + send_message flow via the cao-mcp-server
+    the assign + handoff + send_message flow via the museloop-mcp-server
     tools — the canonical multi-agent e2e test from the
     ``examples/assign/`` scenario.
 
     Requires the ``agent`` (or legacy ``cursor-agent``) binary on PATH
     and the agent profiles installed for cursor_cli::
 
-        cao install examples/assign/analysis_supervisor.md --provider cursor_cli
-        cao install examples/assign/data_analyst.md --provider cursor_cli
-        cao install examples/assign/report_generator.md --provider cursor_cli
+        museloop install examples/assign/analysis_supervisor.md --provider cursor_cli
+        museloop install examples/assign/data_analyst.md --provider cursor_cli
+        museloop install examples/assign/report_generator.md --provider cursor_cli
     """
 
     def test_supervisor_handoff(self, require_cursor):
@@ -879,7 +879,7 @@ class TestAntigravityCliSupervisorOrchestration:
 
 @pytest.mark.e2e
 class TestOmpSupervisorOrchestration:
-    """OMP supervisor delegates through CAO's extension-provided MCP tools."""
+    """OMP supervisor delegates through MUSELOOP's extension-provided MCP tools."""
 
     def test_supervisor_handoff(self, require_omp):
         _run_supervisor_handoff_test(provider="omp")
@@ -941,7 +941,7 @@ class TestQwenCliSupervisorOrchestration:
         """Supervisor uses assign + handoff to orchestrate multi-agent workflow."""
         _run_supervisor_assign_test(provider="qwen_cli")
 
-    def test_supervisor_assign_three_analysts(self, require_qwen_cli, require_cao_server):
+    def test_supervisor_assign_three_analysts(self, require_qwen_cli, require_museloop_server):
         """Five real Qwen agents delegate, deliver three callbacks, and report.
 
         Audit native tool events before terminal cleanup removes the journals.
@@ -957,8 +957,8 @@ class TestQwenCliSupervisorOrchestration:
 
             digest = hashlib.sha256(supervisor_id.encode()).hexdigest()
             journal = (
-                require_cao_server.home_dir
-                / ".aws/cli-agent-orchestrator/tmp/qwen"
+                require_museloop_server.home_dir
+                / ".museloop/tmp/qwen"
                 / digest
                 / "events.jsonl"
             )
@@ -982,8 +982,8 @@ class TestQwenCliSupervisorOrchestration:
                     call = {"name": call["input"]["name"], "input": call["input"]["arguments"]}
                 calls.append(call)
             # A prompt-only role is not a sandbox: prove that this supervisor
-            # used CAO delegation, without native execution or native subagents.
-            assert calls and all(c["name"].startswith("mcp__cao-mcp-server__") for c in calls)
+            # used MUSELOOP delegation, without native execution or native subagents.
+            assert calls and all(c["name"].startswith("mcp__museloop-mcp-server__") for c in calls)
             assigns = [c for c in calls if c["name"].endswith("__assign")]
             handoffs = [c for c in calls if c["name"].endswith("__handoff")]
             assert len(assigns) == 3 and len(handoffs) == 1

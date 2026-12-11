@@ -3,14 +3,14 @@ from test.services.vault.test_scan_exclusions import _vault
 
 import pytest
 
-from cli_agent_orchestrator.services.vault.findings import FindingCode
-from cli_agent_orchestrator.services.vault.scan import scan_vault
+from museloop.services.vault.findings import FindingCode
+from museloop.services.vault.scan import scan_vault
 
 
 def test_symlinked_file_and_directory_are_refused(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     outside = tmp_path / "outside"
@@ -32,7 +32,7 @@ def test_symlinked_file_and_directory_are_refused(tmp_path):
 def test_hardlinks_are_refused_unless_mapping_allows_them(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     outside = tmp_path / "outside.md"

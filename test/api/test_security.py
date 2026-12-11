@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
+from museloop.api.main import app
 
 client = TestClient(app)
 
@@ -129,7 +129,7 @@ class TestCriticalEndpointProtection:
 class TestRealWorldAttackScenarios:
     """Test scenarios from the actual CVE report."""
 
-    def test_cao_terminal_injection_poc_blocked(self):
+    def test_museloop_terminal_injection_poc_blocked(self):
         """
         Simulate the exact attack from the security report PoC.
 
@@ -147,7 +147,7 @@ class TestRealWorldAttackScenarios:
 
         # Step 2: List terminals (should be blocked)
         response = client.get(
-            "/sessions/cao-fake-session/terminals", headers={"Host": "attack.poc"}
+            "/sessions/museloop-fake-session/terminals", headers={"Host": "attack.poc"}
         )
         assert response.status_code == 400
 
@@ -187,10 +187,10 @@ class TestRealWorldAttackScenarios:
 
 
 class TestLegitimateUseCases:
-    """Ensure legitimate CAO usage patterns still work."""
+    """Ensure legitimate MUSELOOP usage patterns still work."""
 
-    def test_cao_cli_can_connect(self):
-        """CAO CLI connecting to localhost should work."""
+    def test_museloop_cli_can_connect(self):
+        """MUSELOOP CLI connecting to localhost should work."""
         response = client.get("/health", headers={"Host": "localhost:9889"})
         assert response.status_code == 200
 

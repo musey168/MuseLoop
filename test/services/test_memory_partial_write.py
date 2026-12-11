@@ -10,8 +10,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services.memory_service import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services.memory_service import (
     MemoryPartialWriteError,
     MemoryService,
 )
@@ -50,7 +50,7 @@ def test_store_raises_typed_error_after_durable_writes(
     assert error.scope == "agent"
     assert error.scope_id == "developer"
     assert error.completed_phases == ["wiki", "index"]
-    assert error.repair_command == "cao memory repair --apply"
+    assert error.repair_command == "museloop memory repair --apply"
     assert "durable content must survive" not in str(error)
     topic = Path(error.file_path)
     assert "durable content must survive" in topic.read_text(encoding="utf-8")
@@ -62,7 +62,7 @@ def test_store_raises_typed_error_after_durable_writes(
 
 
 def test_mcp_memory_store_serializes_partial_write_envelope() -> None:
-    from cli_agent_orchestrator.mcp_server.server import memory_store
+    from museloop.mcp_server.server import memory_store
 
     error = MemoryPartialWriteError(
         key="partial-topic",
@@ -75,11 +75,11 @@ def test_mcp_memory_store_serializes_partial_write_envelope() -> None:
 
     with (
         patch(
-            "cli_agent_orchestrator.services.memory_service.MemoryService",
+            "museloop.services.memory_service.MemoryService",
             return_value=fake_service,
         ),
         patch(
-            "cli_agent_orchestrator.mcp_server.server._get_terminal_context_from_env",
+            "museloop.mcp_server.server._get_terminal_context_from_env",
             return_value=None,
         ),
     ):
@@ -103,6 +103,6 @@ def test_mcp_memory_store_serializes_partial_write_envelope() -> None:
             "scope_id": None,
             "file_path": "/safe/memory/global/wiki/global/partial-topic.md",
             "completed_phases": ["wiki", "index"],
-            "repair_command": "cao memory repair --apply",
+            "repair_command": "museloop memory repair --apply",
         },
     }

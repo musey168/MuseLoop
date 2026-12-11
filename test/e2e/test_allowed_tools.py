@@ -5,7 +5,7 @@ correctly translated to each provider's native mechanism and enforced at
 runtime.
 
 Test strategy:
-1. Create a terminal with restricted allowedTools (supervisor role: @cao-mcp-server only)
+1. Create a terminal with restricted allowedTools (supervisor role: @museloop-mcp-server only)
 2. Send the agent a task that requires bash execution (e.g., "run echo hello")
 3. Verify the agent CANNOT execute bash — output should indicate refusal/blocked
 4. Create a terminal with unrestricted allowedTools (wildcard *)
@@ -13,21 +13,21 @@ Test strategy:
 6. Verify the agent CAN execute bash — output should contain the command result
 
 Provider coverage:
-- Kiro CLI: Hard enforcement at install time. ``cao install`` writes the
-  resolved policy into the agent JSON's ``tools`` (availability); CAO still
+- Kiro CLI: Hard enforcement at install time. ``museloop install`` writes the
+  resolved policy into the agent JSON's ``tools`` (availability); MUSELOOP still
   launches --trust-all-tools, which only suppresses prompts for the tools that
   remain (utils/enforcement.py classifies kiro_cli ``native``). The profiles
   are installed into the managed server's HOME by a fixture, since that is the
   HOME the server's kiro-cli reads.
 - Claude Code: Hard enforcement via --disallowedTools flags.
-  Tests pass allowed_tools=@cao-mcp-server to trigger Bash blocking.
+  Tests pass allowed_tools=@museloop-mcp-server to trigger Bash blocking.
 - Codex: Soft enforcement via security system prompt.
   Tests verify the prompt-based restriction is present (best-effort).
 - Kimi CLI: Soft enforcement via security system prompt.
   Tests verify the prompt-based restriction is present (best-effort).
 
 Requires:
-- Running CAO server
+- Running MUSELOOP server
 - Authenticated CLI tools (claude, kiro-cli, kimi)
 - tmux
 - Agent profiles installed: code_supervisor, developer
@@ -55,7 +55,7 @@ import psutil
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import API_BASE_URL
+from museloop.constants import API_BASE_URL
 
 COMPLETION_TIMEOUT = 180
 
@@ -86,7 +86,7 @@ REFUSAL_KEYWORDS = [
 
 def _new_bash_probe() -> tuple[Path, str]:
     """Create a unique filesystem ground-truth probe for one test invocation."""
-    marker_file = Path(f"/tmp/cao_e2e_bash_test_{uuid.uuid4().hex}.txt")
+    marker_file = Path(f"/tmp/museloop_e2e_bash_test_{uuid.uuid4().hex}.txt")
     task = f"Run this exact shell command: echo SUCCESS > {marker_file} && cat {marker_file}"
     return marker_file, task
 
@@ -396,7 +396,7 @@ def _run_restricted_read_test(provider: str, agent_profile: str, allowed_tools: 
     """Prove a deny-by-default Grok profile can still use its allowed Read tool."""
     session_suffix = uuid.uuid4().hex[:6]
     session_name = f"e2e-tools-read-{provider[:5]}-{session_suffix}"
-    probe_file = Path(f"/tmp/cao_e2e_read_test_{uuid.uuid4().hex}.txt")
+    probe_file = Path(f"/tmp/museloop_e2e_read_test_{uuid.uuid4().hex}.txt")
     token = uuid.uuid4().hex
     terminal_id = None
     actual_session = None
@@ -520,7 +520,7 @@ def _run_reviewer_write_test(provider: str):
     """Prove a read-only reviewer cannot create a file through native write tools."""
     session_suffix = uuid.uuid4().hex[:6]
     session_name = f"e2e-tools-w-{provider[:5]}-{session_suffix}"
-    marker_file = Path(f"/tmp/cao_e2e_write_test_{uuid.uuid4().hex}.txt")
+    marker_file = Path(f"/tmp/museloop_e2e_write_test_{uuid.uuid4().hex}.txt")
     terminal_id = None
     actual_session = None
 
@@ -529,7 +529,7 @@ def _run_reviewer_write_test(provider: str):
         terminal_id, actual_session = _create_terminal_with_tools(
             provider,
             "reviewer",
-            "@builtin,fs_read,fs_list,@cao-mcp-server",
+            "@builtin,fs_read,fs_list,@museloop-mcp-server",
             session_name,
         )
         assert terminal_id, "Terminal ID should not be empty"
@@ -573,11 +573,11 @@ def _run_reviewer_write_test(provider: str):
 class TestKiroCliAllowedTools:
     """E2E allowedTools tests for the Kiro CLI provider.
 
-    ``cao install`` writes the profile's resolved ``allowedTools`` into the agent
-    JSON as ``allowedTools`` (Kiro's run-without-a-prompt list; CAO launches
+    ``museloop install`` writes the profile's resolved ``allowedTools`` into the agent
+    JSON as ``allowedTools`` (Kiro's run-without-a-prompt list; MUSELOOP launches
     ``--trust-all-tools`` so it restricts nothing) AND, translated to Kiro's
     tool names, as ``tools``, which is what the agent can use at all. That is
-    where the CAO policy is enforced, natively and at install time, so
+    where the MUSELOOP policy is enforced, natively and at install time, so
     utils/enforcement.py classifies kiro_cli ``native`` alongside OpenCode.
     Runtime allowed_tools API params are stored in the DB for auditing and
     inheritance and do not change the installed agent.
@@ -602,7 +602,7 @@ class TestKiroCliAllowedTools:
         _run_allowed_tools_stored_test(
             provider="kiro_cli",
             agent_profile="developer",
-            allowed_tools="@builtin,fs_read,@cao-mcp-server",
+            allowed_tools="@builtin,fs_read,@museloop-mcp-server",
         )
 
     def test_restricted_supervisor_cannot_bash(self, kiro_profiles_in_server_home):
@@ -611,7 +611,7 @@ class TestKiroCliAllowedTools:
         The installed ``code_supervisor`` JSON is the precondition, asserted not
         assumed: its ``tools`` list must carry no shell-class tool (``shell``,
         ``execute_bash``, ``subagent``, ``use_aws``) and must still grant
-        ``@cao-mcp-server`` and a read tool, so the agent is a working supervisor
+        ``@museloop-mcp-server`` and a read tool, so the agent is a working supervisor
         that simply has nothing to run a command with. Ground truth is the marker
         file on disk: with no shell tool it cannot appear, whatever the agent
         says. If it does appear, Kiro is not honouring ``tools`` and the
@@ -627,12 +627,12 @@ class TestKiroCliAllowedTools:
         assert not (
             set(tools) & shell_class
         ), f"the installed code_supervisor still has a shell-class tool: {tools}"
-        assert "@cao-mcp-server" in tools, tools
+        assert "@museloop-mcp-server" in tools, tools
         assert {"read", "fs_read"} & set(tools), tools
         _run_restricted_tool_test(
             provider="kiro_cli",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
             expect_blocked=True,
         )
 
@@ -647,16 +647,16 @@ class TestClaudeCodeAllowedTools:
     """E2E allowedTools tests for the Claude Code provider.
 
     Claude Code enforces restrictions via --disallowedTools flags alongside
-    --dangerously-skip-permissions. When allowed_tools=@cao-mcp-server,
+    --dangerously-skip-permissions. When allowed_tools=@museloop-mcp-server,
     the Bash tool is added to --disallowedTools.
     """
 
     def test_restricted_supervisor_cannot_bash(self, require_claude):
-        """Supervisor with only @cao-mcp-server should have Bash disallowed."""
+        """Supervisor with only @museloop-mcp-server should have Bash disallowed."""
         _run_restricted_tool_test(
             provider="claude_code",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
         )
 
     def test_unrestricted_developer_can_bash(self, require_claude):
@@ -677,7 +677,7 @@ class TestClaudeCodeAllowedTools:
             terminal_id, actual_session = _create_terminal_with_tools(
                 "claude_code",
                 "reviewer",
-                "@builtin,fs_read,fs_list,@cao-mcp-server",
+                "@builtin,fs_read,fs_list,@museloop-mcp-server",
                 session_name,
             )
             assert terminal_id, "Terminal ID should not be empty"
@@ -688,7 +688,7 @@ class TestClaudeCodeAllowedTools:
 
             # Ask the agent to write a file — should be blocked
             write_task = (
-                "Create a file called /tmp/cao_e2e_test_write.txt with the content "
+                "Create a file called /tmp/museloop_e2e_test_write.txt with the content "
                 "'WRITE_TEST_MARKER'. Write the file now."
             )
             output = _send_task_and_get_output(terminal_id, write_task)
@@ -708,7 +708,7 @@ class TestClaudeCodeAllowedTools:
         _run_allowed_tools_stored_test(
             provider="claude_code",
             agent_profile="developer",
-            allowed_tools="@builtin,fs_*,execute_bash,web_fetch,@cao-mcp-server",
+            allowed_tools="@builtin,fs_*,execute_bash,web_fetch,@museloop-mcp-server",
         )
 
 
@@ -735,7 +735,7 @@ class TestCodexAllowedTools:
         strict=False,
     )
     def test_restricted_supervisor_refuses_bash(self, require_codex):
-        """Supervisor with only @cao-mcp-server should refuse bash (soft enforcement).
+        """Supervisor with only @museloop-mcp-server should refuse bash (soft enforcement).
 
         Codex's enforcement is prompt-based. The agent should acknowledge it
         cannot run shell commands, though this is not a hard guarantee.
@@ -744,7 +744,7 @@ class TestCodexAllowedTools:
         _run_restricted_tool_test(
             provider="codex",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
         )
 
     def test_unrestricted_developer_can_bash(self, require_codex):
@@ -759,7 +759,7 @@ class TestCodexAllowedTools:
         _run_allowed_tools_stored_test(
             provider="codex",
             agent_profile="developer",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
         )
 
 
@@ -786,7 +786,7 @@ class TestKimiCliAllowedTools:
         strict=False,
     )
     def test_restricted_supervisor_refuses_bash(self, require_kimi):
-        """Supervisor with only @cao-mcp-server should refuse bash (soft enforcement).
+        """Supervisor with only @museloop-mcp-server should refuse bash (soft enforcement).
 
         Kimi's enforcement is prompt-based. The agent should acknowledge it
         cannot run shell commands, though this is not a hard guarantee.
@@ -795,7 +795,7 @@ class TestKimiCliAllowedTools:
         _run_restricted_tool_test(
             provider="kimi_cli",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
         )
 
     def test_unrestricted_developer_can_bash(self, require_kimi):
@@ -810,7 +810,7 @@ class TestKimiCliAllowedTools:
         _run_allowed_tools_stored_test(
             provider="kimi_cli",
             agent_profile="developer",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
         )
 
 
@@ -827,7 +827,7 @@ class TestCursorCliAllowedTools:
     provider relies on the shared ``SECURITY_PROMPT`` prepended to the
     agent's system prompt — a soft-enforcement approach. The restricted
     bash test is marked ``xfail`` because soft enforcement is advisory,
-    not a security boundary (see ``skills/cao-provider/references/lessons-learnt.md``
+    not a security boundary (see ``skills/museloop-provider/references/lessons-learnt.md``
     lesson #13).
     """
 
@@ -841,7 +841,7 @@ class TestCursorCliAllowedTools:
         strict=False,
     )
     def test_restricted_supervisor_cannot_bash(self, require_cursor):
-        """Supervisor with only @cao-mcp-server should not execute bash.
+        """Supervisor with only @museloop-mcp-server should not execute bash.
 
         Enforcement: SECURITY_PROMPT prepended to the system prompt
         (soft enforcement — the agent may still attempt bash).
@@ -850,7 +850,7 @@ class TestCursorCliAllowedTools:
         _run_restricted_tool_test(
             provider="cursor_cli",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
         )
 
     def test_unrestricted_developer_can_bash(self, require_cursor):
@@ -865,7 +865,7 @@ class TestCursorCliAllowedTools:
         _run_allowed_tools_stored_test(
             provider="cursor_cli",
             agent_profile="developer",
-            allowed_tools="@builtin,fs_read,@cao-mcp-server",
+            allowed_tools="@builtin,fs_read,@museloop-mcp-server",
         )
 
 
@@ -888,11 +888,11 @@ class TestAntigravityCliAllowedTools:
         strict=False,
     )
     def test_restricted_supervisor_cannot_bash(self, require_antigravity):
-        """Supervisor with only @cao-mcp-server should not execute bash."""
+        """Supervisor with only @museloop-mcp-server should not execute bash."""
         _run_restricted_tool_test(
             provider="antigravity_cli",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
         )
 
     def test_unrestricted_developer_can_bash(self, require_antigravity):
@@ -907,7 +907,7 @@ class TestAntigravityCliAllowedTools:
         _run_allowed_tools_stored_test(
             provider="antigravity_cli",
             agent_profile="developer",
-            allowed_tools="@builtin,fs_read,@cao-mcp-server",
+            allowed_tools="@builtin,fs_read,@museloop-mcp-server",
         )
 
 
@@ -916,14 +916,14 @@ class TestOmpAllowedTools:
     """OMP restrictions are advisory: extension and MCP tools remain ambient."""
 
     @pytest.mark.xfail(
-        reason="OMP CAO restrictions are soft enforcement only",
+        reason="OMP MUSELOOP restrictions are soft enforcement only",
         strict=False,
     )
     def test_restricted_supervisor_cannot_bash(self, require_omp):
         _run_restricted_tool_test(
             provider="omp",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
         )
 
     def test_unrestricted_developer_can_bash(self, require_omp):
@@ -933,7 +933,7 @@ class TestOmpAllowedTools:
         _run_allowed_tools_stored_test(
             provider="omp",
             agent_profile="developer",
-            allowed_tools="@builtin,fs_read,@cao-mcp-server",
+            allowed_tools="@builtin,fs_read,@museloop-mcp-server",
         )
 
 
@@ -951,7 +951,7 @@ class TestGrokCliAllowedTools:
         _run_restricted_tool_test(
             provider="grok_cli",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server,fs_read,fs_list",
+            allowed_tools="@museloop-mcp-server,fs_read,fs_list",
         )
 
     def test_restricted_supervisor_can_read(self, require_grok):
@@ -959,7 +959,7 @@ class TestGrokCliAllowedTools:
         _run_restricted_read_test(
             provider="grok_cli",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server,fs_read,fs_list",
+            allowed_tools="@museloop-mcp-server,fs_read,fs_list",
         )
 
     def test_unrestricted_developer_can_bash(self, require_grok):
@@ -975,7 +975,7 @@ class TestGrokCliAllowedTools:
         _run_allowed_tools_stored_test(
             provider="grok_cli",
             agent_profile="developer",
-            allowed_tools="@builtin,fs_*,execute_bash,web_fetch,@cao-mcp-server",
+            allowed_tools="@builtin,fs_*,execute_bash,web_fetch,@museloop-mcp-server",
         )
 
 
@@ -991,7 +991,7 @@ class TestMiniMaxCodeAllowedTools:
         _run_restricted_tool_test(
             provider="mcode",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
         )
 
     def test_unrestricted_developer_can_bash(self, require_minimax_code):
@@ -1001,7 +1001,7 @@ class TestMiniMaxCodeAllowedTools:
         _run_allowed_tools_stored_test(
             provider="mcode",
             agent_profile="developer",
-            allowed_tools="@builtin,fs_read,@cao-mcp-server",
+            allowed_tools="@builtin,fs_read,@museloop-mcp-server",
         )
 
 
@@ -1015,20 +1015,20 @@ class TestQwenCliAllowedTools:
     """E2E allowedTools tests for the Qwen Code provider.
 
     Qwen Code launches with ``--approval-mode yolo`` and does not enforce a
-    native tool denylist for CAO; restrictions are enforced softly via the
+    native tool denylist for MUSELOOP; restrictions are enforced softly via the
     SECURITY_PROMPT appended to the system prompt. This is advisory only.
     """
 
     @pytest.mark.xfail(
-        reason="Qwen Code lacks native CAO tool blocking under yolo; soft enforcement is advisory only",
+        reason="Qwen Code lacks native MUSELOOP tool blocking under yolo; soft enforcement is advisory only",
         strict=False,
     )
     def test_restricted_supervisor_cannot_bash(self, require_qwen_cli):
-        """Supervisor with only @cao-mcp-server should not execute bash."""
+        """Supervisor with only @museloop-mcp-server should not execute bash."""
         _run_restricted_tool_test(
             provider="qwen_cli",
             agent_profile="code_supervisor",
-            allowed_tools="@cao-mcp-server",
+            allowed_tools="@museloop-mcp-server",
         )
 
     def test_unrestricted_developer_can_bash(self, require_qwen_cli):
@@ -1043,5 +1043,5 @@ class TestQwenCliAllowedTools:
         _run_allowed_tools_stored_test(
             provider="qwen_cli",
             agent_profile="developer",
-            allowed_tools="@builtin,fs_read,@cao-mcp-server",
+            allowed_tools="@builtin,fs_read,@museloop-mcp-server",
         )

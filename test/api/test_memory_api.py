@@ -16,23 +16,23 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.models.memory import Memory
-from cli_agent_orchestrator.services import memory_service, settings_service
-from cli_agent_orchestrator.services.memory_service import (
+from museloop.clients.database import Base
+from museloop.models.memory import Memory
+from museloop.services import memory_service, settings_service
+from museloop.services.memory_service import (
     ForgetResult,
     MemoryPartialWriteError,
     MemoryService,
 )
-from cli_agent_orchestrator.services.vault import reader
-from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
-from cli_agent_orchestrator.services.vault.config import VaultConfig
-from cli_agent_orchestrator.services.vault.status import VaultStatus
+from museloop.services.vault import reader
+from museloop.services.vault import reconcile as reconcile_module
+from museloop.services.vault.config import VaultConfig
+from museloop.services.vault.status import VaultStatus
 
-MEMORY_BASE = Path("/home/user/.aws/cli-agent-orchestrator/memory")
+MEMORY_BASE = Path("/home/user/.museloop/memory")
 
-FACTORY_TARGET = "cli_agent_orchestrator.api.main._get_memory_service"
-ENABLED_TARGET = "cli_agent_orchestrator.services.settings_service.is_memory_enabled"
+FACTORY_TARGET = "museloop.api.main._get_memory_service"
+ENABLED_TARGET = "museloop.services.settings_service.is_memory_enabled"
 
 
 def _walk_values(value):
@@ -106,7 +106,7 @@ def _real_vault_service(tmp_path: Path, monkeypatch, keys: tuple[str, ...]):
         assert stored.source_kind == "vault"
 
     reconcile_module.reconcile(fixture.vault, apply=True, run_id="api-clear-index")
-    note_paths = tuple(fixture.root / "CAO" / f"{key}.md" for key in keys)
+    note_paths = tuple(fixture.root / "MUSELOOP" / f"{key}.md" for key in keys)
     return service, {path: path.read_bytes() for path in note_paths}
 
 
@@ -162,11 +162,11 @@ class TestVaultStatusEndpoint:
         config = MagicMock(enabled=True)
         with (
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_vault_config",
+                "museloop.services.settings_service.get_vault_config",
                 return_value=config,
             ),
             patch(
-                "cli_agent_orchestrator.services.vault.status.get_vault_status",
+                "museloop.services.vault.status.get_vault_status",
                 return_value=(statuses[0],),
             ) as get_status,
         ):
@@ -184,7 +184,7 @@ class TestVaultStatusEndpoint:
 
     def test_unavailable_config_degrades_to_not_configured(self, client):
         with patch(
-            "cli_agent_orchestrator.services.settings_service.get_vault_config",
+            "museloop.services.settings_service.get_vault_config",
             side_effect=ValueError("unavailable"),
         ):
             response = client.get("/memory/vault/status")
@@ -195,7 +195,7 @@ class TestVaultStatusEndpoint:
 
 class TestInternalMemoryStore:
     def test_partial_write_returns_typed_recovery_envelope(self, mock_service):
-        from cli_agent_orchestrator.api import main
+        from museloop.api import main
 
         error = MemoryPartialWriteError(
             key="partial-topic",
@@ -228,7 +228,7 @@ class TestInternalMemoryStore:
                 "scope_id": None,
                 "file_path": "/safe/memory/global/wiki/global/partial-topic.md",
                 "completed_phases": ["wiki", "index"],
-                "repair_command": "cao memory repair --apply",
+                "repair_command": "museloop memory repair --apply",
             },
         }
 
@@ -383,7 +383,7 @@ class TestGetMemory:
         )
 
     def test_get_project_alias_reads_listed_native_folder(self, client, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.clients.database import record_project_alias
+        from museloop.clients.database import record_project_alias
 
         alias = "legacy-project"
         service = MemoryService(base_dir=tmp_path / "native")
@@ -485,7 +485,7 @@ class TestDeleteMemory:
 
     def test_delete_vault_deindex_returns_retained_file_action(self, client, mock_service):
         mock_service.forget.return_value = ForgetResult(
-            "deindexed", "vault", "CAO/managed-topic.md"
+            "deindexed", "vault", "MUSELOOP/managed-topic.md"
         )
 
         response = client.delete("/memory/managed-topic?scope=global")
@@ -494,7 +494,7 @@ class TestDeleteMemory:
         assert response.json() == {
             "success": True,
             "action": "deindexed",
-            "path": "CAO/managed-topic.md",
+            "path": "MUSELOOP/managed-topic.md",
             "source_kind": "vault",
         }
 
@@ -555,8 +555,8 @@ class TestClearMemories:
         mock_service.recall.return_value = [_make_memory(key=f"m{index}") for index in range(5)]
         mock_service.forget.side_effect = [
             ForgetResult("deleted", "native", "global/m0.md"),
-            ForgetResult("deindexed", "vault", "CAO/m1.md"),
-            ForgetResult("deleted_and_deindexed", "both", "CAO/m2.md"),
+            ForgetResult("deindexed", "vault", "MUSELOOP/m1.md"),
+            ForgetResult("deleted_and_deindexed", "both", "MUSELOOP/m2.md"),
             ForgetResult("absent", "native", None),
             RuntimeError("induced failure"),
         ]

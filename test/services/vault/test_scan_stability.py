@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.services.vault.findings import FindingCode
-from cli_agent_orchestrator.services.vault.scan import (
+from museloop.services.vault.findings import FindingCode
+from museloop.services.vault.scan import (
     _Candidate,
     _read_stable_utf8,
     _stat_identity,
@@ -17,13 +17,13 @@ def test_same_size_mutation_during_the_first_read_is_recovered_by_a_reread(tmp_p
     """ADR-006: a torn first read window is retried; the clean second window is indexed."""
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     target = mapped / "Changing.md"
     target.write_text("before", encoding="utf-8")
 
-    from cli_agent_orchestrator.services.vault import scan
+    from museloop.services.vault import scan
 
     original_fstat = scan.os.fstat
     calls = 0
@@ -64,7 +64,7 @@ def test_same_size_mutation_during_the_first_read_is_recovered_by_a_reread(tmp_p
 def test_discovery_inode_mismatch_is_refused_on_the_open_descriptor(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     target = mapped / "Changing.md"
@@ -85,12 +85,12 @@ def test_discovery_inode_mismatch_is_refused_on_the_open_descriptor(tmp_path):
 def test_nonblocking_scan_open_refuses_fifo_swapped_after_discovery(tmp_path, monkeypatch):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     target = mapped / "Changing.md"
     target.write_text("before", encoding="utf-8")
-    from cli_agent_orchestrator.services.vault import scan
+    from museloop.services.vault import scan
 
     original_open = scan.os.open
     swapped = False
@@ -114,12 +114,12 @@ def test_nonblocking_scan_open_refuses_fifo_swapped_after_discovery(tmp_path, mo
 def test_realpath_outside_root_is_refused_before_open(tmp_path, monkeypatch):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     outside = tmp_path / "outside.md"
     outside.write_text("outside", encoding="utf-8")
     vault = _vault(root)
     candidate = _Candidate(str(outside), "Mapped/Outside.md", vault.mappings[0], os.lstat(outside))
-    from cli_agent_orchestrator.services.vault import scan
+    from museloop.services.vault import scan
 
     monkeypatch.setattr(scan.os, "open", lambda *_args: pytest.fail("opened outside root"))
 
@@ -150,17 +150,17 @@ def test_stat_identity_individually_includes_inode_and_ctime():
 def test_utf8_normalization_parser_and_secret_gate_are_scanned(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
-    (mapped / "Windows.md").write_bytes(b"---\r\ncao:\r\n  key: windows\r\n---\r\nline\r\n")
+    (mapped / "Windows.md").write_bytes(b"---\r\nmuseloop:\r\n  key: windows\r\n---\r\nline\r\n")
     (mapped / "NotUtf8.md").write_bytes(b"\xff")
     (mapped / "Credential.md").write_text("password: hunter2", encoding="utf-8")
 
     report = scan_vault(_vault(root))
     by_path = {note.vault_relpath: note for note in report.notes}
 
-    assert by_path["Mapped/Windows.md"].text == "---\ncao:\n  key: windows\n---\nline\n"
+    assert by_path["Mapped/Windows.md"].text == "---\nmuseloop:\n  key: windows\n---\nline\n"
     assert by_path["Mapped/NotUtf8.md"].findings[0].code == FindingCode.NOTE_NOT_UTF8
     assert by_path["Mapped/Credential.md"].status == "quarantined"
     assert by_path["Mapped/Credential.md"].findings[0].code == FindingCode.SECRET_DETECTED
@@ -169,7 +169,7 @@ def test_utf8_normalization_parser_and_secret_gate_are_scanned(tmp_path):
 def test_secret_gate_leaves_user_frontmatter_outside_body_scan(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "FrontmatterCredential.md").write_text(
@@ -187,7 +187,7 @@ def test_secret_gate_leaves_user_frontmatter_outside_body_scan(tmp_path):
 def test_case_collisions_are_refused_before_projection(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "Case.md").write_text("one", encoding="utf-8")
@@ -205,7 +205,7 @@ def test_case_collisions_are_refused_before_projection(tmp_path):
 def test_excalidraw_is_refused_before_projection(tmp_path):
     root = tmp_path / "vault"
     root.mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     mapped = root / "Mapped"
     mapped.mkdir()
     (mapped / "Plugin.excalidraw.md").write_text("plugin", encoding="utf-8")

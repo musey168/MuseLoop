@@ -1,8 +1,8 @@
-▪ oc mini v2.2.3 · ~/dev/cli-agent-orchestrator
+▪ oc mini v2.2.3 · ~/dev/museloop
 
-› Reply with exactly CAO_V2_PROBE_OK. Do not use tools.
+› Reply with exactly MUSELOOP_V2_PROBE_OK. Do not use tools.
 
-CAO_V2_PROBE_OK
+MUSELOOP_V2_PROBE_OK
 
 developer · Big Pickle · 2.2s
 

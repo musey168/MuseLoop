@@ -1,1 +1,1 @@
-"""Tests for CAO plugin primitives."""
+"""Tests for MUSELOOP plugin primitives."""

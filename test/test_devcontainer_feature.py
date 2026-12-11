@@ -1,4 +1,4 @@
-"""Regression checks for the CAO devcontainer feature files."""
+"""Regression checks for the MUSELOOP devcontainer feature files."""
 
 from __future__ import annotations
 
@@ -12,14 +12,14 @@ except ModuleNotFoundError:
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-FEATURE_DIR = REPO_ROOT / ".devcontainer" / "features" / "cao"
+FEATURE_DIR = REPO_ROOT / ".devcontainer" / "features" / "museloop"
 
 
 def test_install_script_uses_official_repo_default() -> None:
     """Ensure the feature installer defaults to the official upstream repository."""
     install_script = (FEATURE_DIR / "install.sh").read_text(encoding="utf-8")
 
-    assert "https://github.com/awslabs/cli-agent-orchestrator.git" in install_script
+    assert "https://github.com/musey168/museloop.git" in install_script
 
 
 def test_feature_manifest_version_matches_project_version() -> None:

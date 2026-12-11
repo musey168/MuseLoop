@@ -5,9 +5,9 @@ from unittest.mock import MagicMock
 import pytest
 from libtmux.exc import LibTmuxException
 
-from cli_agent_orchestrator.backends.base import TerminalBackendError
-from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
-from cli_agent_orchestrator.clients.tmux import PaneSpawnUnavailable, TmuxLookupError
+from museloop.backends.base import TerminalBackendError
+from museloop.backends.tmux_backend import TmuxBackend
+from museloop.clients.tmux import PaneSpawnUnavailable, TmuxLookupError
 
 
 @pytest.fixture

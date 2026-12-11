@@ -22,7 +22,7 @@ identifies the rule it broke:
 - BR-8/SR-4 ``test_journal_mode_unchanged_and_no_wal_sidecar``
 
 Every test repoints ``DATABASE_FILE`` at a per-test temporary database with the
-established repo idiom (``monkeypatch.setattr("cli_agent_orchestrator.constants.
+established repo idiom (``monkeypatch.setattr("museloop.constants.
 DATABASE_FILE", ...)``, as in ``test/clients/test_workflow_run_migration.py``), so no
 test touches the developer's real database. Because ``tmp_path`` is unique per test,
 each test's path starts absent from the module-level ``_MIGRATED_PATHS`` set without
@@ -37,11 +37,11 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator import constants
-from cli_agent_orchestrator.clients import database as database_client
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services.workflow_journal import _MIGRATED_PATHS, _connect
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop import constants
+from museloop.clients import database as database_client
+from museloop.services import workflow_journal
+from museloop.services.workflow_journal import _MIGRATED_PATHS, _connect
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 @pytest.fixture
@@ -52,7 +52,7 @@ def db_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     migrate-once-per-path behaviour, so pre-migrating would hide it.
     """
     path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path, raising=True)
     assert str(path) not in _MIGRATED_PATHS, "fresh tmp_path must not be pre-cached"
     return path
 
@@ -151,7 +151,7 @@ def test_timeout_comes_from_the_constant(db_path: Path, monkeypatch: pytest.Monk
     assert constants.WORKFLOW_JOURNAL_BUSY_TIMEOUT_MS == 5000
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.constants.WORKFLOW_JOURNAL_BUSY_TIMEOUT_MS", 1234, raising=True
+        "museloop.constants.WORKFLOW_JOURNAL_BUSY_TIMEOUT_MS", 1234, raising=True
     )
     conn = _connect()
     try:
@@ -216,10 +216,10 @@ def test_migrators_run_once_per_path(db_path: Path, monkeypatch: pytest.MonkeyPa
         real_step()
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database._migrate_workflow_run", _count_run, raising=True
+        "museloop.clients.database._migrate_workflow_run", _count_run, raising=True
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database._migrate_workflow_run_step",
+        "museloop.clients.database._migrate_workflow_run_step",
         _count_step,
         raising=True,
     )
@@ -254,7 +254,7 @@ def test_new_path_migrates_mid_process(
 
     path_b = tmp_path / "other" / "wf-b.db"
     path_b.parent.mkdir()
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path_b, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path_b, raising=True)
 
     _connect().close()
 
@@ -308,12 +308,12 @@ def test_failed_migration_is_not_cached(db_path: Path, monkeypatch: pytest.Monke
         real_migrate_step()
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database._migrate_workflow_run",
+        "museloop.clients.database._migrate_workflow_run",
         _raise_once_then_delegate,
         raising=True,
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database._migrate_workflow_run_step",
+        "museloop.clients.database._migrate_workflow_run_step",
         _count_step,
         raising=True,
     )
@@ -359,12 +359,12 @@ class TestASilentMigrationFailureIsNotCached:
             calls["step"] += 1
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.clients.database._migrate_workflow_run",
+            "museloop.clients.database._migrate_workflow_run",
             _noop_run,
             raising=True,
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.clients.database._migrate_workflow_run_step",
+            "museloop.clients.database._migrate_workflow_run_step",
             _noop_step,
             raising=True,
         )
@@ -398,7 +398,7 @@ class TestASilentMigrationFailureIsNotCached:
         # call skips them. Without the caching half, this test would also pass against an
         # implementation that never caches anything at all.
         monkeypatch.undo()
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
         _connect().close()
         assert str(db_path) in _MIGRATED_PATHS
         assert {"workflow_run", "workflow_run_step"} <= _table_names(db_path)
@@ -418,7 +418,7 @@ class TestASilentMigrationFailureIsNotCached:
             return
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.clients.database._migrate_workflow_run_step",
+            "museloop.clients.database._migrate_workflow_run_step",
             _skip_step,
             raising=True,
         )
@@ -498,12 +498,12 @@ class TestASilentMigrationFailureIsNotCached:
             real_step()
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.clients.database._migrate_workflow_run",
+            "museloop.clients.database._migrate_workflow_run",
             _count_run,
             raising=True,
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.clients.database._migrate_workflow_run_step",
+            "museloop.clients.database._migrate_workflow_run_step",
             _count_step,
             raising=True,
         )
@@ -554,7 +554,7 @@ def test_connect_signature_unchanged(db_path: Path):
     # ``from __future__ import annotations`` is active in the module, so the
     # annotation arrives as a string; accept either form.
     assert signature.return_annotation in ("sqlite3.Connection", sqlite3.Connection)
-    assert _connect.__module__ == "cli_agent_orchestrator.services.workflow_journal"
+    assert _connect.__module__ == "museloop.services.workflow_journal"
 
     conn = _connect()
     try:
@@ -584,7 +584,7 @@ def test_connect_signature_unchanged(db_path: Path):
 def test_journal_mode_unchanged_and_no_wal_sidecar(db_path: Path):
     """This unit sets no database-level property (BR-8, SR-4).
 
-    ``journal_mode`` is a property of the FILE, shared with every other CAO
+    ``journal_mode`` is a property of the FILE, shared with every other MUSELOOP
     subsystem that opens it (terminals, sessions, the spec index), which is why WAL
     is out of scope here and ``busy_timeout`` is not.
     """

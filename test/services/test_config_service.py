@@ -11,27 +11,27 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.services import config_service as cs
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.services.config_service import ConfigService
-from cli_agent_orchestrator.services.settings_service import SettingsUnreadableError
-from cli_agent_orchestrator.utils import atomic_file
+from museloop.services import config_service as cs
+from museloop.services import settings_service
+from museloop.services.config_service import ConfigService
+from museloop.services.settings_service import SettingsUnreadableError
+from museloop.utils import atomic_file
 
 
 @pytest.fixture(autouse=True)
 def _isolated_settings(tmp_path, monkeypatch):
     """Redirect both the unified file and the legacy config.json to temp paths.
 
-    Prevents a real dev/CI machine's ``~/.aws/cli-agent-orchestrator/{settings,config}.json``
+    Prevents a real dev/CI machine's ``~/.museloop/{settings,config}.json``
     from leaking into these tests, and clears every env var this module reads
     so each test starts from a clean slate.
     """
     fake_settings = tmp_path / "settings.json"
     fake_legacy = tmp_path / "config.json"
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.SETTINGS_FILE", fake_settings
+        "museloop.services.settings_service.SETTINGS_FILE", fake_settings
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.settings_service.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.services.settings_service.MUSELOOP_HOME_DIR", tmp_path)
     monkeypatch.setattr(cs, "LEGACY_CONFIG_FILE", fake_legacy)
     for env_name in cs.ENV_REGISTRY:
         monkeypatch.delenv(env_name, raising=False)
@@ -39,24 +39,24 @@ def _isolated_settings(tmp_path, monkeypatch):
 
 
 class TestPrecedence:
-    """CLI override > CAO_* env var > settings.json > built-in default."""
+    """CLI override > MUSELOOP_* env var > settings.json > built-in default."""
 
     def test_returns_builtin_default_when_nothing_set(self, _isolated_settings):
         assert ConfigService.get("terminal.backend") == "tmux"
 
     def test_supersede_registry_round_trip_and_empty_env(self, monkeypatch):
-        assert cs.ENV_REGISTRY["CAO_MEMORY_SUPERSEDE_AUTO"][0] == "memory.supersede.auto"
+        assert cs.ENV_REGISTRY["MUSELOOP_MEMORY_SUPERSEDE_AUTO"][0] == "memory.supersede.auto"
         ConfigService.set("memory.supersede.auto", True)
         assert ConfigService.get("memory.supersede.auto") is True
-        monkeypatch.setenv("CAO_MEMORY_SUPERSEDE_AUTO", "")
+        monkeypatch.setenv("MUSELOOP_MEMORY_SUPERSEDE_AUTO", "")
         assert ConfigService.get("memory.supersede.auto") is True
 
     def test_supersede_env_matches_runtime_for_on_and_whitespace(
         self, _isolated_settings, monkeypatch
     ):
-        monkeypatch.setenv("CAO_MEMORY_SUPERSEDE_AUTO", "on")
+        monkeypatch.setenv("MUSELOOP_MEMORY_SUPERSEDE_AUTO", "on")
         assert ConfigService.get("memory.supersede.auto") is True
-        monkeypatch.setenv("CAO_MEMORY_SUPERSEDE_AUTO", "   ")
+        monkeypatch.setenv("MUSELOOP_MEMORY_SUPERSEDE_AUTO", "   ")
         _isolated_settings["settings"].write_text(
             json.dumps({"memory": {"supersede": {"auto": True}}})
         )
@@ -68,25 +68,25 @@ class TestPrecedence:
 
     def test_env_var_beats_file_value(self, _isolated_settings, monkeypatch):
         _isolated_settings["settings"].write_text(json.dumps({"terminal": {"backend": "herdr"}}))
-        monkeypatch.setenv("CAO_TERMINAL_BACKEND", "tmux")
+        monkeypatch.setenv("MUSELOOP_TERMINAL_BACKEND", "tmux")
         assert ConfigService.get("terminal.backend") == "tmux"
 
     def test_herdr_auto_start_env_var_beats_file_value(self, _isolated_settings, monkeypatch):
         _isolated_settings["settings"].write_text(
             json.dumps({"terminal": {"herdr_auto_start": True}})
         )
-        monkeypatch.setenv("CAO_HERDR_AUTO_START", "false")
+        monkeypatch.setenv("MUSELOOP_HERDR_AUTO_START", "false")
         assert ConfigService.get("terminal.herdr_auto_start") is False
 
     def test_herdr_auto_start_defaults_to_true(self):
         assert ConfigService.get("terminal.herdr_auto_start") is True
 
     def test_cli_override_beats_env_var(self, _isolated_settings, monkeypatch):
-        monkeypatch.setenv("CAO_TERMINAL_BACKEND", "herdr")
+        monkeypatch.setenv("MUSELOOP_TERMINAL_BACKEND", "herdr")
         assert ConfigService.get("terminal.backend", override="tmux") == "tmux"
 
     def test_env_var_beats_default_when_no_file(self, _isolated_settings, monkeypatch):
-        monkeypatch.setenv("CAO_MCP_APPS_ENABLED", "true")
+        monkeypatch.setenv("MUSELOOP_MCP_APPS_ENABLED", "true")
         assert ConfigService.get("apps.enabled") is True
 
     def test_invalid_env_value_falls_back_to_file(self, _isolated_settings, monkeypatch):
@@ -94,7 +94,7 @@ class TestPrecedence:
         _isolated_settings["settings"].write_text(
             json.dumps({"server": {"mcp_request_timeout": 45}})
         )
-        monkeypatch.setenv("CAO_MCP_REQUEST_TIMEOUT", "not-a-number")
+        monkeypatch.setenv("MUSELOOP_MCP_REQUEST_TIMEOUT", "not-a-number")
         assert ConfigService.get("server.mcp_request_timeout") == 45
 
 
@@ -129,11 +129,11 @@ class TestLegacyMigration:
 
 
 class TestMemoryCompileModeConflict:
-    """CAO_MEMORY_COMPILE_MODE must win over a conflicting settings.json value."""
+    """MUSELOOP_MEMORY_COMPILE_MODE must win over a conflicting settings.json value."""
 
     def test_env_var_wins_over_file_value(self, _isolated_settings, monkeypatch):
         _isolated_settings["settings"].write_text(json.dumps({"memory": {"compile_mode": "llm"}}))
-        monkeypatch.setenv("CAO_MEMORY_COMPILE_MODE", "append")
+        monkeypatch.setenv("MUSELOOP_MEMORY_COMPILE_MODE", "append")
         assert ConfigService.get("memory.compile_mode") == "append"
 
     def test_file_value_used_when_no_env_var(self, _isolated_settings):
@@ -147,7 +147,7 @@ class TestMemoryCompileModeConflict:
 
 
 class TestGetConfig:
-    """ConfigService.get_config() assembles a validated CAOConfig."""
+    """ConfigService.get_config() assembles a validated MUSELOOPConfig."""
 
     def test_assembles_full_typed_config(self, _isolated_settings, monkeypatch):
         _isolated_settings["settings"].write_text(
@@ -158,7 +158,7 @@ class TestGetConfig:
                 }
             )
         )
-        monkeypatch.setenv("CAO_MEMORY_COMPILE_MODE", "append")
+        monkeypatch.setenv("MUSELOOP_MEMORY_COMPILE_MODE", "append")
         cfg = ConfigService.get_config()
         assert cfg.terminal.backend == "herdr"
         assert cfg.terminal.herdr_session == "s1"
@@ -173,7 +173,7 @@ class TestGetConfig:
         _isolated_settings["settings"].write_text(
             json.dumps({"terminal": {"spawn_mode": "pane", "pane_window": "fleet"}})
         )
-        monkeypatch.setenv("CAO_TERMINAL_PANE_LAYOUT", "even-vertical")
+        monkeypatch.setenv("MUSELOOP_TERMINAL_PANE_LAYOUT", "even-vertical")
 
         cfg = ConfigService.get_config()
 
@@ -190,10 +190,10 @@ class TestGetConfig:
                 {
                     "id": "primary",
                     "root": str(tmp_path),
-                    "managed_folder": "CAO",
+                    "managed_folder": "MUSELOOP",
                     "mappings": [
                         {
-                            "folder": "CAO",
+                            "folder": "MUSELOOP",
                             "scope": "agent",
                             "scope_id": "writer",
                             "writable": True,
@@ -204,12 +204,12 @@ class TestGetConfig:
         }
         _isolated_settings["settings"].write_text(json.dumps({"memory": {"vault": vault}}))
 
-        monkeypatch.setenv("CAO_MEMORY_VAULT_ENABLED", "true")
+        monkeypatch.setenv("MUSELOOP_MEMORY_VAULT_ENABLED", "true")
         assert ConfigService.get("memory.vault.enabled") is False
 
         vault["enabled"] = True
         _isolated_settings["settings"].write_text(json.dumps({"memory": {"vault": vault}}))
-        monkeypatch.setenv("CAO_MEMORY_VAULT_ENABLED", "false")
+        monkeypatch.setenv("MUSELOOP_MEMORY_VAULT_ENABLED", "false")
         assert ConfigService.get("memory.vault.enabled") is False
         assert ConfigService.get("memory.vault")["enabled"] is False
 
@@ -309,7 +309,7 @@ class TestSetAndPath:
         linked_home = tmp_path / "linked-home"
         linked_home.symlink_to(real_home, target_is_directory=True)
         settings_file = linked_home / "settings.json"
-        monkeypatch.setattr(settings_service, "CAO_HOME_DIR", linked_home)
+        monkeypatch.setattr(settings_service, "MUSELOOP_HOME_DIR", linked_home)
         monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings_file)
         monkeypatch.setattr(atomic_file, "LOCK_DIR", tmp_path / "locks")
         lock_paths = []
@@ -378,7 +378,7 @@ class TestListAll:
 
 
 class TestSavePrivateAndSymlinkSafe:
-    """``cao config set`` is the second writer of settings.json and must match the
+    """``museloop config set`` is the second writer of settings.json and must match the
     first: 0600, atomic, never through a symlink. ``ConfigService.set`` reaches
     ``_save_raw`` for every key settings_service does not own (``terminal.backend``
     here), so this pins that path rather than the settings_service one."""
@@ -440,7 +440,7 @@ _SET_PATHS = [
 
 
 class TestSetFailsClosedOverAnUnreadableFile:
-    """GH #737: ``cao config set`` over a settings.json that exists but cannot
+    """GH #737: ``museloop config set`` over a settings.json that exists but cannot
     be read loaded it as ``{}``, added its own key, and published the result —
     deleting every other section while exiting 0. Every setter now refuses and
     leaves the file byte-identical.
@@ -456,7 +456,7 @@ class TestSetFailsClosedOverAnUnreadableFile:
         # The reporter's file: valid settings plus one trailing comma.
         settings.write_text(
             "{\n"
-            '  "terminal": {"backend": "tmux", "herdr_session": "cao"},\n'
+            '  "terminal": {"backend": "tmux", "herdr_session": "museloop"},\n'
             '  "logging": {"level": "DEBUG"},\n'
             '  "agents": {"extra_dirs": ["/important-agent-store"]},\n'
             '  "memory": {"enabled": true, "flush_threshold": 0.5,}\n'
@@ -514,7 +514,7 @@ class TestSetFailsClosedOverAnUnreadableFile:
         trace was a logger.warning invisible at the default level."""
         from click.testing import CliRunner
 
-        from cli_agent_orchestrator.cli.commands.config import config as config_group
+        from museloop.cli.commands.config import config as config_group
 
         settings = _isolated_settings["settings"]
         settings.write_text('{"logging": {"level": "DEBUG"},}')
@@ -581,8 +581,8 @@ class TestSetFailsClosedOverAnUnreadableFile:
 def test_config_set_get_explain_enabled(_isolated_settings, monkeypatch):
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands.config import config
-    from cli_agent_orchestrator.services.config_service import MemoryConfig
+    from museloop.cli.commands.config import config
+    from museloop.services.config_service import MemoryConfig
 
     runner = CliRunner()
     assert MemoryConfig().explain_enabled is True
@@ -594,16 +594,16 @@ def test_config_set_get_explain_enabled(_isolated_settings, monkeypatch):
         json.loads(_isolated_settings["settings"].read_text())["memory"]["explain_enabled"] is False
     )
     assert ConfigService.list_all()["memory.explain_enabled"] is False
-    monkeypatch.setenv("CAO_MEMORY_EXPLAIN_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_EXPLAIN_ENABLED", "true")
     assert ConfigService.get("memory.explain_enabled") is True
 
 
 def test_content_links_setting_defaults_off_and_round_trips(_isolated_settings):
-    from cli_agent_orchestrator.services.config_service import ENV_REGISTRY, MemoryConfig
+    from museloop.services.config_service import ENV_REGISTRY, MemoryConfig
 
     assert MemoryConfig().relationships.content_links is False
     assert ConfigService.get("memory.relationships.content_links") is False
-    assert ENV_REGISTRY["CAO_MEMORY_RELATIONSHIPS_CONTENT_LINKS"] == (
+    assert ENV_REGISTRY["MUSELOOP_MEMORY_RELATIONSHIPS_CONTENT_LINKS"] == (
         "memory.relationships.content_links",
         "bool",
         False,
@@ -615,10 +615,10 @@ def test_content_links_setting_defaults_off_and_round_trips(_isolated_settings):
 
 
 def test_content_links_env_override_has_precedence(_isolated_settings, monkeypatch):
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     ConfigService.set("memory.relationships.content_links", True)
-    monkeypatch.setenv("CAO_MEMORY_RELATIONSHIPS_CONTENT_LINKS", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_RELATIONSHIPS_CONTENT_LINKS", "false")
 
     assert settings_service.is_memory_content_links_enabled() is False
     assert ConfigService.get("memory.relationships.content_links") is False
@@ -643,7 +643,7 @@ def test_content_links_env_override_has_precedence(_isolated_settings, monkeypat
                 "non_accessing_inspection": False,
                 "lifecycle": {"enabled": True},
             },
-            {"CAO_MEMORY_EXPLAIN_ENABLED": "false", "CAO_MEMORY_NON_ACCESSING_INSPECTION": "true"},
+            {"MUSELOOP_MEMORY_EXPLAIN_ENABLED": "false", "MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION": "true"},
             (False, True, True),
         ),
         (
@@ -653,24 +653,24 @@ def test_content_links_env_override_has_precedence(_isolated_settings, monkeypat
                 "lifecycle": {"enabled": True},
             },
             {
-                "CAO_MEMORY_EXPLAIN_ENABLED": "true",
-                "CAO_MEMORY_NON_ACCESSING_INSPECTION": "false",
-                "CAO_MEMORY_LIFECYCLE_ENABLED": "false",
+                "MUSELOOP_MEMORY_EXPLAIN_ENABLED": "true",
+                "MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION": "false",
+                "MUSELOOP_MEMORY_LIFECYCLE_ENABLED": "false",
             },
             (True, False, False),
         ),
         (
             {},
             {
-                "CAO_MEMORY_EXPLAIN_ENABLED": "false",
-                "CAO_MEMORY_NON_ACCESSING_INSPECTION": "true",
-                "CAO_MEMORY_LIFECYCLE_ENABLED": "true",
+                "MUSELOOP_MEMORY_EXPLAIN_ENABLED": "false",
+                "MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION": "true",
+                "MUSELOOP_MEMORY_LIFECYCLE_ENABLED": "true",
             },
             (False, True, True),
         ),
         (
             {"lifecycle": {"enabled": False}},
-            {"CAO_MEMORY_LIFECYCLE_ENABLED": "yes"},
+            {"MUSELOOP_MEMORY_LIFECYCLE_ENABLED": "yes"},
             (True, True, True),
         ),
         (
@@ -680,9 +680,9 @@ def test_content_links_env_override_has_precedence(_isolated_settings, monkeypat
                 "lifecycle": {"enabled": True},
             },
             {
-                "CAO_MEMORY_EXPLAIN_ENABLED": "",
-                "CAO_MEMORY_NON_ACCESSING_INSPECTION": "",
-                "CAO_MEMORY_LIFECYCLE_ENABLED": "",
+                "MUSELOOP_MEMORY_EXPLAIN_ENABLED": "",
+                "MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION": "",
+                "MUSELOOP_MEMORY_LIFECYCLE_ENABLED": "",
             },
             (False, True, True),
         ),
@@ -694,9 +694,9 @@ def test_content_links_env_override_has_precedence(_isolated_settings, monkeypat
                 "non_accessing_inspection": True,
             },
             {
-                "CAO_MEMORY_LIFECYCLE_ENABLED": "  ",
-                "CAO_MEMORY_EXPLAIN_ENABLED": "  ",
-                "CAO_MEMORY_NON_ACCESSING_INSPECTION": "  ",
+                "MUSELOOP_MEMORY_LIFECYCLE_ENABLED": "  ",
+                "MUSELOOP_MEMORY_EXPLAIN_ENABLED": "  ",
+                "MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION": "  ",
             },
             (False, True, True),
         ),
@@ -741,7 +741,7 @@ def test_memory_flag_cli_set_refuses_unreadable_settings(_isolated_settings, pat
     """All #861 flags must use #997's fail-closed settings mutation."""
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands.config import config
+    from museloop.cli.commands.config import config
 
     settings = _isolated_settings["settings"]
     settings.write_bytes(content)
@@ -765,10 +765,10 @@ def test_lifecycle_set_keeps_nested_and_top_level_siblings(_isolated_settings):
 
 
 def test_herdr_app_session_default_and_env(_isolated_settings, monkeypatch):
-    from cli_agent_orchestrator.services.config_service import ENV_REGISTRY
+    from museloop.services.config_service import ENV_REGISTRY
 
-    assert ConfigService.get("terminal.herdr_app_session") == "cao"
-    assert ENV_REGISTRY["CAO_HERDR_APP_SESSION"] == ("terminal.herdr_app_session", "str", "cao")
-    monkeypatch.setenv("CAO_HERDR_APP_SESSION", "x")
+    assert ConfigService.get("terminal.herdr_app_session") == "museloop"
+    assert ENV_REGISTRY["MUSELOOP_HERDR_APP_SESSION"] == ("terminal.herdr_app_session", "str", "museloop")
+    monkeypatch.setenv("MUSELOOP_HERDR_APP_SESSION", "x")
     assert ConfigService.get("terminal.herdr_app_session") == "x"
     assert ConfigService.get_config().terminal.herdr_app_session == "x"

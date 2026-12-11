@@ -1,13 +1,13 @@
 """Unit tests for permission prompt detection fix.
 
 Tests all cases from real terminal logs (605 logs analyzed).
-See: ~/kb/cao/bugs/inbox_delivers_during_permission_prompt.md
+See: ~/kb/museloop/bugs/inbox_delivers_during_permission_prompt.md
 
 Permission cases (P1-P8):
   P1: Empty prompt, unanswered
   P2: Trailing text ("What would you like to do next?"), unanswered
-  P3: CAO injection delivered during active prompt
-  P4: CAO injection delivered during active prompt (different text)
+  P3: MUSELOOP injection delivered during active prompt
+  P4: MUSELOOP injection delivered during active prompt (different text)
   P5: User answered y, agent continued
   P6: User typed long response instead of y/n/t
   P7: kiro-cli re-renders [y/n/t]: for each keystroke
@@ -27,8 +27,8 @@ Non-permission cases (N1-N9):
 
 from pathlib import Path
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.kiro_cli import KiroCliProvider
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -48,19 +48,19 @@ class TestPermissionPromptActive:
     def test_p1_active_empty_prompt(self):
         """P1: Permission prompt shown, empty idle prompt on next line, unanswered."""
         output = load_fixture("kiro_cli_permission_active_empty.txt")
-        provider = make_provider("cao-internal-docs-expert")
+        provider = make_provider("museloop-internal-docs-expert")
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_p2_active_trailing_text(self):
         """P2: Permission prompt + idle prompt with trailing text, unanswered."""
         output = load_fixture("kiro_cli_permission_active_trailing_text.txt")
-        provider = make_provider("cao-jira-expert")
+        provider = make_provider("museloop-jira-expert")
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_p3_active_injection_delivered(self):
-        """P3: Permission prompt + CAO injection message delivered during prompt."""
+        """P3: Permission prompt + MUSELOOP injection message delivered during prompt."""
         output = load_fixture("kiro_cli_permission_active_injection.txt")
-        provider = make_provider("cao-code-explorer-expert")
+        provider = make_provider("museloop-code-explorer-expert")
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_p4_active_different_injection_text(self):
@@ -68,15 +68,15 @@ class TestPermissionPromptActive:
         output = (
             "Allow this action? Use 't' to trust (always allow) this tool "
             "for the session. [y/n/t]:\n\n"
-            "[cao-workspace-expert] 22% λ > don't you have the internal search?"
+            "[museloop-workspace-expert] 22% λ > don't you have the internal search?"
         )
-        provider = make_provider("cao-workspace-expert")
+        provider = make_provider("museloop-workspace-expert")
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_p8_active_partial_typing(self):
         """P8: User typing partial text during permission prompt, no enter."""
         output = load_fixture("kiro_cli_permission_active_partial_typing.txt")
-        provider = make_provider("cao-internal-docs-expert")
+        provider = make_provider("museloop-internal-docs-expert")
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_p1_active_zero_idle_prompts_after(self):
@@ -96,14 +96,14 @@ class TestPermissionPromptStale:
     def test_p5_answered_y_agent_idle(self):
         """P5: User answered y, agent ran tool, now idle again."""
         output = load_fixture("kiro_cli_permission_stale_answered.txt")
-        provider = make_provider("cao-workspace-expert")
+        provider = make_provider("museloop-workspace-expert")
         status = provider.get_status(output)
         assert status != TerminalStatus.WAITING_USER_ANSWER
 
     def test_p6_long_response_instead_of_ynt(self):
         """P6: User typed long response instead of y/n/t, agent continued."""
         output = load_fixture("kiro_cli_permission_stale_long_response.txt")
-        provider = make_provider("cao-query-decomposer-supervisor")
+        provider = make_provider("museloop-query-decomposer-supervisor")
         status = provider.get_status(output)
         assert status != TerminalStatus.WAITING_USER_ANSWER
 
@@ -248,17 +248,17 @@ class TestPermissionPromptEdgeCases:
             "\x1b[38;5;13mt\x1b[38;5;244m]:\r\n"
             "\r\n"
             "\x1b[0m\x1b[0m\x1b[0m\x1b[?2004h\r\x1b[K"
-            "\x1b[38;5;6m[cao-jira-expert] \x1b[0m\x1b[32m16% \x1b[0m"
+            "\x1b[38;5;6m[museloop-jira-expert] \x1b[0m\x1b[32m16% \x1b[0m"
             "\x1b[38;5;93m> \x1b[0m\x1b[38;5;240mWhat would you like to do next?"
             "\r\x1b[24C\r\x1b[K"
-            "\x1b[38;5;6m[cao-jira-expert] \x1b[0m\x1b[32m16% \x1b[0m"
+            "\x1b[38;5;6m[museloop-jira-expert] \x1b[0m\x1b[32m16% \x1b[0m"
             "\x1b[38;5;93m> \x1b[0m"
         )
-        provider = make_provider("cao-jira-expert")
+        provider = make_provider("museloop-jira-expert")
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_real_ansi_active_injection(self):
-        """Real ANSI output: active prompt with CAO injection delivered.
+        """Real ANSI output: active prompt with MUSELOOP injection delivered.
 
         From 0895b67b.log: injection message delivered during permission prompt
         via \\r redraw on same line.
@@ -270,16 +270,16 @@ class TestPermissionPromptEdgeCases:
             "\x1b[38;5;13mt\x1b[38;5;244m]:\r\n"
             "\r\n"
             "\x1b[0m\x1b[0m\x1b[0m\x1b[?2004h\r\x1b[K"
-            "\x1b[38;5;6m[cao-code-explorer-expert] \x1b[0m\x1b[32m15% \x1b[0m"
+            "\x1b[38;5;6m[museloop-code-explorer-expert] \x1b[0m\x1b[32m15% \x1b[0m"
             "\x1b[38;5;39m\u03bb \x1b[0m\x1b[38;5;93m> \x1b[0m"
             "\x1b[38;5;240mWhat would you like to do next?"
             "\r\x1b[35C\r\x1b[K"
-            "\x1b[38;5;6m[cao-code-explorer-expert] \x1b[0m\x1b[32m15% \x1b[0m"
+            "\x1b[38;5;6m[museloop-code-explorer-expert] \x1b[0m\x1b[32m15% \x1b[0m"
             "\x1b[38;5;39m\u03bb \x1b[0m\x1b[38;5;93m> \x1b[0m"
             "[Assigned by terminal 63878fc7. When done, send results back to "
             "terminal 63878fc7 using send_message]"
         )
-        provider = make_provider("cao-code-explorer-expert")
+        provider = make_provider("museloop-code-explorer-expert")
         assert provider.get_status(output) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_real_ansi_stale_answered_y(self):
@@ -295,7 +295,7 @@ class TestPermissionPromptEdgeCases:
             "\x1b[38;5;13mt\x1b[38;5;244m]:\r\n"
             "\r\n"
             "\x1b[0m\x1b[0m\x1b[0m\x1b[?2004h\r\x1b[K"
-            "\x1b[38;5;6m[cao-workspace-expert] \x1b[0m\x1b[32m20% \x1b[0m"
+            "\x1b[38;5;6m[museloop-workspace-expert] \x1b[0m\x1b[32m20% \x1b[0m"
             "\x1b[38;5;39m\u03bb \x1b[0m\x1b[38;5;93m> \x1b[0m"
             "\r\x1b[28Cy\x1b[?2004l\r\n"
             "\r\n"
@@ -304,9 +304,9 @@ class TestPermissionPromptEdgeCases:
             "\r\n"
             "> Done!\r\n"
             "\r\n"
-            "\x1b[38;5;6m[cao-workspace-expert] \x1b[0m\x1b[32m22% \x1b[0m"
+            "\x1b[38;5;6m[museloop-workspace-expert] \x1b[0m\x1b[32m22% \x1b[0m"
             "\x1b[38;5;39m\u03bb \x1b[0m\x1b[38;5;93m> \x1b[0m"
         )
-        provider = make_provider("cao-workspace-expert")
+        provider = make_provider("museloop-workspace-expert")
         status = provider.get_status(output)
         assert status != TerminalStatus.WAITING_USER_ANSWER

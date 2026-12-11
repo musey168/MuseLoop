@@ -12,16 +12,16 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.services.agent_step import (
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.services.agent_step import (
     StepExecutionError,
     _best_effort_teardown,
     run_agent_step,
 )
-from cli_agent_orchestrator.services.terminal_service import OutputMode
+from museloop.services.terminal_service import OutputMode
 
-_MODULE = "cli_agent_orchestrator.services.agent_step"
+_MODULE = "museloop.services.agent_step"
 
 
 def _fake_terminal(terminal_id="abc12345"):
@@ -87,7 +87,7 @@ class TestHappyPath:
                     "kiro_cli",
                     "dev",
                     "x",
-                    env_vars={"CAO_WORKFLOW_RUN_ID": "run-frozen"},
+                    env_vars={"MUSELOOP_WORKFLOW_RUN_ID": "run-frozen"},
                 )
             )
 
@@ -95,7 +95,7 @@ class TestHappyPath:
 
     def test_frozen_memory_resolution_is_offloaded_from_the_event_loop(self):
         """A polling frozen-memory resolver must leave the server loop schedulable."""
-        block = "<cao-memory>frozen</cao-memory>"
+        block = "<museloop-memory>frozen</museloop-memory>"
         resolution_started = threading.Event()
         resolution_finished = threading.Event()
         release_resolution = threading.Event()
@@ -136,7 +136,7 @@ class TestHappyPath:
                         "kiro_cli",
                         "dev",
                         "x",
-                        env_vars={"CAO_WORKFLOW_RUN_ID": "run-frozen"},
+                        env_vars={"MUSELOOP_WORKFLOW_RUN_ID": "run-frozen"},
                     )
                 )
                 await asyncio.to_thread(resolution_started.wait)
@@ -399,9 +399,9 @@ class TestHappyPath:
         (new_session=False) — the handoff same-session path."""
         create, send, delete, get_output, exit_cli, get_wd, wait, status = _patch_terminal_layer()
         with create as m_create, send, delete, get_output, exit_cli, wait, status:
-            asyncio.run(run_agent_step("kiro_cli", "dev", "x", session_name="cao-sup"))
+            asyncio.run(run_agent_step("kiro_cli", "dev", "x", session_name="museloop-sup"))
         assert m_create.await_args.kwargs["new_session"] is False
-        assert m_create.await_args.kwargs["session_name"] == "cao-sup"
+        assert m_create.await_args.kwargs["session_name"] == "museloop-sup"
 
     def test_caller_id_and_allowed_tools_forwarded_to_create(self):
         """caller_id (#284 callback routing) and inherited allowed_tools must
@@ -422,7 +422,7 @@ class TestHappyPath:
                     "kiro_cli",
                     "dev",
                     "x",
-                    session_name="cao-sup",
+                    session_name="museloop-sup",
                     caller_id="sup-123",
                     allowed_tools=["fs_read", "fs_write"],
                 )
@@ -433,7 +433,7 @@ class TestHappyPath:
     def test_registry_threaded_to_delete_on_teardown(self):
         """The plugin registry passed to run_agent_step must reach delete_terminal
         so post_kill_terminal hooks dispatch (parity with the DELETE endpoint)."""
-        from cli_agent_orchestrator.plugins import PluginRegistry
+        from museloop.plugins import PluginRegistry
 
         sentinel = PluginRegistry()
         create, send, delete, get_output, exit_cli, get_wd, wait, status = _patch_terminal_layer()
@@ -920,7 +920,7 @@ class TestIdleCompletionSignal:
             status,
             patch(f"{_MODULE}.asyncio.to_thread", wraps=asyncio.to_thread) as mock_to_thread,
         ):
-            from cli_agent_orchestrator.services.agent_step import status_monitor
+            from museloop.services.agent_step import status_monitor
 
             asyncio.run(run_agent_step("kiro_cli", "dev", "x"))
 
@@ -991,7 +991,7 @@ class TestPromptDeliveryVerification:
         StepExecutionError(kind="timeout"), never the raw exception."""
 
         def _raise_blocked(_terminal_id, _message, _attempt, **_kwargs):
-            from cli_agent_orchestrator.models.terminal import TerminalInputBlockedError
+            from museloop.models.terminal import TerminalInputBlockedError
 
             raise TerminalInputBlockedError("worker is blocked on a prompt")
 
@@ -1018,7 +1018,7 @@ class TestPromptDeliveryVerification:
 
         assert exc_info.value.kind == "timeout"
         # The failure did not stop recovery attempts: capped retries continue.
-        from cli_agent_orchestrator.services.agent_step import _PROMPT_REDELIVER_MAX
+        from museloop.services.agent_step import _PROMPT_REDELIVER_MAX
 
         assert m_redeliver.call_count == _PROMPT_REDELIVER_MAX
 
@@ -1026,7 +1026,7 @@ class TestPromptDeliveryVerification:
         """A worker that never accepts the task is redelivered at most
         _PROMPT_REDELIVER_MAX times, then the step still times out (bounded
         redelivery, not an endless resend loop)."""
-        from cli_agent_orchestrator.services.agent_step import _PROMPT_REDELIVER_MAX
+        from museloop.services.agent_step import _PROMPT_REDELIVER_MAX
 
         create, send, delete, get_output, exit_cli, get_wd, wait, status = _patch_terminal_layer(
             final_status=TerminalStatus.IDLE,  # idle forever, never worked
@@ -1095,7 +1095,7 @@ class TestInterruptibleCancel:
     def test_wait_interrupted_when_event_already_set(self):
         """_wait_for_completion raises StepCancelledError promptly if the event is
         already set — the interrupt is checked at the top of the poll loop."""
-        from cli_agent_orchestrator.services.agent_step import (
+        from museloop.services.agent_step import (
             StepCancelledError,
             _wait_for_completion,
         )
@@ -1116,7 +1116,7 @@ class TestInterruptibleCancel:
     def test_wait_interrupted_mid_poll_by_event(self):
         """A hung terminal (always PROCESSING) whose cancel_event is set after the
         wait starts is interrupted promptly, not left to run out the timeout."""
-        from cli_agent_orchestrator.services.agent_step import (
+        from museloop.services.agent_step import (
             StepCancelledError,
             _wait_for_completion,
         )
@@ -1145,7 +1145,7 @@ class TestInterruptibleCancel:
     def test_run_agent_step_cancel_tears_down_created_terminal(self):
         """When the wait is cancelled, run_agent_step raises StepCancelledError and
         tears down the terminal it created (exit-then-delete), never masking it."""
-        from cli_agent_orchestrator.services.agent_step import StepCancelledError
+        from museloop.services.agent_step import StepCancelledError
 
         cancel_event = asyncio.Event()
         cancel_event.set()  # cancel before the completion poll even begins
@@ -1175,7 +1175,7 @@ class TestInterruptibleCancel:
     def test_reused_terminal_not_torn_down_on_cancel(self):
         """A cancelled step must NOT delete a terminal it did not create — the
         caller owns a reused terminal's lifecycle."""
-        from cli_agent_orchestrator.services.agent_step import StepCancelledError
+        from museloop.services.agent_step import StepCancelledError
 
         cancel_event = asyncio.Event()
         cancel_event.set()
@@ -1263,7 +1263,7 @@ class TestOutputExtractionTeardown:
 
 @pytest.mark.parametrize("rejected", [False, True])
 def test_extraction_error_prefix_preserves_type_cause_and_owned_teardown(rejected):
-    from cli_agent_orchestrator.providers.base import (
+    from museloop.providers.base import (
         OutputExtractionError,
         OutputExtractionRejected,
     )

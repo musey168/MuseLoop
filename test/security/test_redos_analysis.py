@@ -21,7 +21,7 @@ from test.security.redos_analysis import (
 
 import pytest
 
-from cli_agent_orchestrator.services.vault.fences import _OPENING
+from museloop.services.vault.fences import _OPENING
 
 
 def test_commonmark_fence_opener_is_linear() -> None:

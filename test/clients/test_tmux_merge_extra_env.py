@@ -2,10 +2,10 @@
 
 Server-side defensive validation that mirrors the CLI's --env parser. CLI
 already rejects bad entries up front; this layer is the safety net for
-callers that bypass the CLI (cao-mcp-server, direct HTTP).
+callers that bypass the CLI (museloop-mcp-server, direct HTTP).
 """
 
-from cli_agent_orchestrator.clients.tmux import TmuxClient
+from museloop.clients.tmux import TmuxClient
 
 
 def test_merge_with_none_is_noop():

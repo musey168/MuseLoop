@@ -35,13 +35,13 @@ class DelegationAdapter(EngineAdapter):
         super().configure(**kwargs)
         from dataclasses import replace
 
-        from cli_agent_orchestrator.api import main as api
-        from cli_agent_orchestrator.mcp_server import server
-        from cli_agent_orchestrator.models.agent_profile import AgentProfile
-        from cli_agent_orchestrator.models.terminal import Terminal, TerminalStatus
-        from cli_agent_orchestrator.plugins import PluginRegistry
-        from cli_agent_orchestrator.services import agent_step, session_service, terminal_service
-        from cli_agent_orchestrator.utils import orchestration as o
+        from museloop.api import main as api
+        from museloop.mcp_server import server
+        from museloop.models.agent_profile import AgentProfile
+        from museloop.models.terminal import Terminal, TerminalStatus
+        from museloop.plugins import PluginRegistry
+        from museloop.services import agent_step, session_service, terminal_service
+        from museloop.utils import orchestration as o
 
         patch = self.monkeypatch
         patch.setitem(app_state_items(api.app), "decision_engine", self.engine)
@@ -54,7 +54,7 @@ class DelegationAdapter(EngineAdapter):
         patch.setattr(server, "_tool_denied_reason", lambda name: None)
         patch.setattr(server, "_elastic_ready_wait", lambda: 0)
         patch.setattr(server, "_release_elastic_worker", lambda *args: True)
-        patch.delenv("CAO_ELASTIC_WORKER_ID", raising=False)
+        patch.delenv("MUSELOOP_ELASTIC_WORKER_ID", raising=False)
         patch.setattr(o, "_get_cleanup_nudge", lambda: "")
         patch.setattr(o, "_auth_headers", lambda: {})
         patch.setattr(o, "_auth_headers_for", lambda url: {})
@@ -62,7 +62,7 @@ class DelegationAdapter(EngineAdapter):
         patch.setattr(
             o,
             "_resolve_handoff_provider",
-            lambda *a: o.HandoffContext(self.provider, "cao-fixture", "a1b2c3d4", None),
+            lambda *a: o.HandoffContext(self.provider, "museloop-fixture", "a1b2c3d4", None),
         )
         patch.setattr(o, "_send_direct_input_handoff", Mock())
         patch.setattr(
@@ -71,10 +71,10 @@ class DelegationAdapter(EngineAdapter):
             lambda tid, *, check_binding=True, keep_if_enabled=False: {"success": True},
         )
         patch.setattr(o.time, "time", lambda: 1000.0)
-        patch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker.example")
-        patch.setenv("CAO_ELASTIC_BROKER_TOKEN", "fixture-token")
-        patch.setenv("CAO_ELASTIC_CALLBACK_URL", "http://broker.example")
-        patch.setenv("CAO_ADVERTISED_URL", "http://broker.example")
+        patch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker.example")
+        patch.setenv("MUSELOOP_ELASTIC_BROKER_TOKEN", "fixture-token")
+        patch.setenv("MUSELOOP_ELASTIC_CALLBACK_URL", "http://broker.example")
+        patch.setenv("MUSELOOP_ADVERTISED_URL", "http://broker.example")
         patch.setattr(agent_step, "wait_until_status", AsyncMock(return_value=True))
         patch.setattr(agent_step.status_monitor, "get_status", lambda tid: TerminalStatus.COMPLETED)
         patch.setattr(agent_step, "upsert_handoff_result", Mock())
@@ -93,8 +93,8 @@ class DelegationAdapter(EngineAdapter):
             if self.reprobe:
                 from test.fixtures.terminal_launch import install_launch_stubs
 
-                from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-                from cli_agent_orchestrator.providers.kiro_capabilities import (
+                from museloop.models.kiro_engine import KiroEngine
+                from museloop.providers.kiro_capabilities import (
                     KiroCapabilities,
                     KiroCapabilityError,
                 )
@@ -102,7 +102,7 @@ class DelegationAdapter(EngineAdapter):
                 _, backend, _ = install_launch_stubs(
                     patch, self.store.key_path.parent, profile_model=self.profile_model
                 )
-                from cli_agent_orchestrator.clients.database import (
+                from museloop.clients.database import (
                     create_terminal as db_create_terminal,
                 )
 
@@ -110,7 +110,7 @@ class DelegationAdapter(EngineAdapter):
                 # real server ceiling check in the capability-reprobe path.
                 db_create_terminal(
                     "a1b2c3d4",
-                    "cao-fixture",
+                    "museloop-fixture",
                     "supervisor",
                     self.provider,
                     "supervisor",
@@ -151,7 +151,7 @@ class DelegationAdapter(EngineAdapter):
                 id="worker-fixed",
                 name="worker",
                 provider=provider,
-                session_name="cao-fixture",
+                session_name="museloop-fixture",
                 agent_profile=agent_profile,
                 model=launch_model,
                 model_honored=terminal_service.ProviderManager.provider_class(
@@ -171,7 +171,7 @@ class DelegationAdapter(EngineAdapter):
 
         patch.setattr(terminal_service, "create_terminal", create)
         patch.setattr(session_service, "create_terminal", create)
-        from cli_agent_orchestrator.clients.database import get_terminal_metadata
+        from museloop.clients.database import get_terminal_metadata
 
         def worker_metadata(terminal_id):
             terminal = self.terminal
@@ -241,7 +241,7 @@ class DelegationAdapter(EngineAdapter):
         return self.response(
             {
                 "provider": self.provider,
-                "session_name": "cao-fixture",
+                "session_name": "museloop-fixture",
                 "allowed_tools": ["*"],
                 "delegate_tools": ["*"],
                 "features": ["delegation_ceiling"],
@@ -258,7 +258,7 @@ class DelegationAdapter(EngineAdapter):
                     "worker_id": "worker-fixed",
                     "target_host": "worker.example",
                     "working_directory": "/workspace",
-                    "session_name": "cao-fixture",
+                    "session_name": "museloop-fixture",
                     "release_token": "release-fixed",
                 },
                 url,
@@ -275,8 +275,8 @@ class DelegationAdapter(EngineAdapter):
         return response
 
     async def delegate(self, *, message, model=None, field_states=None, purpose=None):
-        from cli_agent_orchestrator.mcp_server import server
-        from cli_agent_orchestrator.utils import orchestration as o
+        from museloop.mcp_server import server
+        from museloop.utils import orchestration as o
 
         # Installed delegation has no purpose wire; the protocol argument stays local.
         assert field_states is None

@@ -7,7 +7,7 @@ import pytest
 @pytest.mark.parametrize("case", conformance_cases(), ids=lambda case: case.name)
 async def test_engine_conformance(case, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
     await run_case(case, lambda: EngineAdapter(tmp_path))
 
 

@@ -1,7 +1,7 @@
 """Unit tests for mock_cli scripted-prompt mode.
 
 Proves:
-- When CAO_MOCK_CLI_SCRIPTED_PROMPTS=1 and buffer contains APPROVAL_REQUIRED:
+- When MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS=1 and buffer contains APPROVAL_REQUIRED:
   marker, get_status returns WAITING_USER_ANSWER.
 - When answer is delivered (text after marker), status clears back to normal.
 - Default behavior unchanged when env var not set.
@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.mock_cli import (
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.mock_cli import (
     SCRIPTED_PROMPT_MARKER,
     MockCliProvider,
 )
@@ -49,26 +49,26 @@ class TestDefaultBehavior:
 
     def test_marker_ignored_when_env_not_set(self, provider, monkeypatch):
         """APPROVAL_REQUIRED: marker is ignored without env var."""
-        monkeypatch.delenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", raising=False)
+        monkeypatch.delenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", raising=False)
         buffer = f"Some output\n{SCRIPTED_PROMPT_MARKER} Do you approve?\n"
         # Without idle prompt, returns PROCESSING
         status = provider.get_status(buffer)
         assert status == TerminalStatus.PROCESSING
 
     def test_normal_idle(self, provider, monkeypatch):
-        monkeypatch.delenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", raising=False)
+        monkeypatch.delenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", raising=False)
         buffer = "Welcome to mock_cli\n\u276f "
         status = provider.get_status(buffer)
         assert status == TerminalStatus.IDLE
 
     def test_normal_completed(self, provider, monkeypatch):
-        monkeypatch.delenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", raising=False)
+        monkeypatch.delenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", raising=False)
         buffer = "> MOCK: hello\n\u276f "
         status = provider.get_status(buffer)
         assert status == TerminalStatus.COMPLETED
 
     def test_empty_buffer(self, provider, monkeypatch):
-        monkeypatch.delenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", raising=False)
+        monkeypatch.delenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", raising=False)
         assert provider.get_status("") == TerminalStatus.UNKNOWN
 
 
@@ -82,21 +82,21 @@ class TestScriptedPromptMode:
 
     def test_waiting_when_marker_present(self, provider, monkeypatch):
         """Buffer with marker and no answer -> WAITING_USER_ANSWER."""
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "1")
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "1")
         buffer = f"Processing...\n{SCRIPTED_PROMPT_MARKER} Allow file write?"
         status = provider.get_status(buffer)
         assert status == TerminalStatus.WAITING_USER_ANSWER
 
     def test_waiting_with_whitespace_after_marker(self, provider, monkeypatch):
         """Only whitespace after marker -> still WAITING_USER_ANSWER."""
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "1")
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "1")
         buffer = f"Output\n{SCRIPTED_PROMPT_MARKER}   \n  \n"
         status = provider.get_status(buffer)
         assert status == TerminalStatus.WAITING_USER_ANSWER
 
     def test_clears_after_answer(self, provider, monkeypatch):
         """Text after marker on subsequent lines -> answer delivered, status clears."""
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "1")
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "1")
         buffer = (
             f"Processing...\n"
             f"{SCRIPTED_PROMPT_MARKER} Allow?\n"
@@ -109,7 +109,7 @@ class TestScriptedPromptMode:
 
     def test_clears_to_completed(self, provider, monkeypatch):
         """Answer + response marker -> COMPLETED."""
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "1")
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "1")
         buffer = (
             f"Processing...\n"
             f"{SCRIPTED_PROMPT_MARKER} Allow?\n"
@@ -122,21 +122,21 @@ class TestScriptedPromptMode:
 
     def test_env_true_variant(self, provider, monkeypatch):
         """'true' value also enables scripted mode."""
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "true")
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "true")
         buffer = f"{SCRIPTED_PROMPT_MARKER} Approve deletion?"
         status = provider.get_status(buffer)
         assert status == TerminalStatus.WAITING_USER_ANSWER
 
     def test_env_yes_variant(self, provider, monkeypatch):
         """'yes' value also enables scripted mode."""
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "yes")
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "yes")
         buffer = f"{SCRIPTED_PROMPT_MARKER} Approve deletion?"
         status = provider.get_status(buffer)
         assert status == TerminalStatus.WAITING_USER_ANSWER
 
     def test_error_still_takes_priority(self, provider, monkeypatch):
         """ERROR indicator still takes priority over scripted prompt."""
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "1")
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "1")
         buffer = f"ERROR: mock failure injected\n{SCRIPTED_PROMPT_MARKER} Allow?"
         status = provider.get_status(buffer)
         assert status == TerminalStatus.ERROR
@@ -151,7 +151,7 @@ class TestStatusTransitionRoundTrip:
     """Full round-trip: IDLE -> WAITING -> answer -> IDLE/COMPLETED."""
 
     def test_full_round_trip(self, provider, monkeypatch):
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "1")
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "1")
 
         # Initial idle
         buffer_idle = "\u276f "
@@ -266,15 +266,15 @@ class TestMockApprovalMagicOnTheRealBinary:
     """``__mock_approval__ <text>`` holds WAITING_USER_ANSWER until it is answered y or n."""
 
     def test_the_magic_holds_the_waiting_state(self, provider, live_mock_cli, monkeypatch):
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "1")
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "1")
         buffer = live_mock_cli.ask()
 
         assert f"{SCRIPTED_PROMPT_MARKER} Allow?" in buffer
         assert provider.get_status(buffer) == TerminalStatus.WAITING_USER_ANSWER
 
     def test_an_empty_line_first_does_not_answer_it(self, provider, live_mock_cli, monkeypatch):
-        """CAO's bracketed paste can deliver an empty line before the answer."""
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "1")
+        """MUSELOOP's bracketed paste can deliver an empty line before the answer."""
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "1")
         live_mock_cli.ask()
         live_mock_cli.send("")
         live_mock_cli.send("y")
@@ -284,7 +284,7 @@ class TestMockApprovalMagicOnTheRealBinary:
 
     @pytest.mark.parametrize("answer", ["y", "n"])
     def test_answering_clears_to_completed(self, provider, live_mock_cli, monkeypatch, answer):
-        monkeypatch.setenv("CAO_MOCK_CLI_SCRIPTED_PROMPTS", "1")
+        monkeypatch.setenv("MUSELOOP_MOCK_CLI_SCRIPTED_PROMPTS", "1")
         live_mock_cli.ask()
         live_mock_cli.send(answer)
         live_mock_cli.read_until(f"> MOCK: answered {answer}")
@@ -294,7 +294,7 @@ class TestMockApprovalMagicOnTheRealBinary:
         assert provider.get_status(buffer) == TerminalStatus.COMPLETED
 
     def test_any_other_answer_is_reported_as_unexpected(self, live_mock_cli):
-        """Only y and n are accepted, so a change in CAO's decision translation shows."""
+        """Only y and n are accepted, so a change in MUSELOOP's decision translation shows."""
         live_mock_cli.ask()
         live_mock_cli.send("x")
         buffer = live_mock_cli.read_until("> MOCK: unexpected answer x")

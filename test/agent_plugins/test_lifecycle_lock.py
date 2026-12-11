@@ -18,16 +18,16 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins import projection as projection_mod
-from cli_agent_orchestrator.agent_plugins.installer import (
+from museloop.agent_plugins import projection as projection_mod
+from museloop.agent_plugins.installer import (
     PluginBusyError,
     PluginInstallError,
     install,
     uninstall,
 )
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
-from cli_agent_orchestrator.agent_plugins.store import PluginBusyError as StoreBusyError
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.store import InstalledPluginStore
+from museloop.agent_plugins.store import PluginBusyError as StoreBusyError
 
 from .conftest import build_plugin
 
@@ -40,7 +40,7 @@ def _store(tmp_path: Path) -> InstalledPluginStore:
     """A store with BOTH directories redirected.
 
     ``data_dir`` is passed explicitly and deliberately: omitting it defaults to
-    the operator's real ``~/.aws/cli-agent-orchestrator/agent-plugin-data``, which
+    the operator's real ``~/.museloop/agent-plugin-data``, which
     is how a test in this suite reached the live home once already.
     """
     return InstalledPluginStore(plugins_dir=tmp_path / "plugins", data_dir=tmp_path / "plugin-data")
@@ -86,7 +86,7 @@ class TestTheLifecycleLockIsSeparateFromTheStoreLock:
         Two names, therefore two ``flock`` descriptors, therefore no chance of the
         lifecycle lock accidentally satisfying or blocking a store write.
         """
-        from cli_agent_orchestrator.agent_plugins.store import (
+        from museloop.agent_plugins.store import (
             _LIFECYCLE_LOCK_FILENAME,
             _LOCK_FILENAME,
         )
@@ -256,7 +256,7 @@ class TestTheReportedInterleaving:
 
 
 class TestTheSweepYieldsRatherThanWaits:
-    """``cao plugin list`` must not block behind an install."""
+    """``museloop plugin list`` must not block behind an install."""
 
     def test_the_sweep_reports_that_it_skipped_a_busy_store(self, store, skills_dir):
         """Non-blocking by design: listing is a read and must stay responsive.

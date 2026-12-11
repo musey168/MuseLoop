@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.services.vault.findings import (
+from museloop.services.vault.findings import (
     FINDING_SEVERITIES,
     SUPPORTED_BOUNDARY,
     FindingCode,
@@ -44,7 +44,7 @@ def test_every_non_secret_finding_has_its_adr_severity():
         FindingCode.FRONTMATTER_MALFORMED: "error",
         FindingCode.FRONTMATTER_UNSAFE: "error",
         FindingCode.FRONTMATTER_TOO_LARGE: "error",
-        FindingCode.INVALID_CAO_BLOCK: "error",
+        FindingCode.INVALID_MUSELOOP_BLOCK: "error",
         FindingCode.KEY_INVALID: "error",
         FindingCode.NOTE_TOO_LARGE: "warn",
         FindingCode.PLUGIN_FORMAT_EXCLUDED: "info",
@@ -66,7 +66,7 @@ def test_every_non_secret_finding_has_its_adr_severity():
         FindingCode.NOTE_CONTAINS_NUL: "error",
         FindingCode.RENAME_WITH_EDIT_UNRESOLVED: "warn",
         FindingCode.RENAME_AMBIGUOUS: "warn",
-        FindingCode.CAO_LINK_CONFLICT: "warn",
+        FindingCode.MUSELOOP_LINK_CONFLICT: "warn",
         FindingCode.EDGE_LIMIT_EXCEEDED: "warn",
         FindingCode.DEINDEXED_RETAINED: "warn",
         FindingCode.NON_REGULAR_FILE_REFUSED: "warn",
@@ -79,7 +79,7 @@ def test_every_non_secret_finding_has_its_adr_severity():
 
 
 def test_scan_findings_delegate_severity_to_the_closed_vocabulary():
-    from cli_agent_orchestrator.services.vault import scan
+    from museloop.services.vault import scan
 
     source = inspect.getsource(scan)
 
@@ -90,7 +90,7 @@ def test_scan_findings_delegate_severity_to_the_closed_vocabulary():
 
 
 def test_every_finding_code_has_a_live_emit_site():
-    from cli_agent_orchestrator.services import vault
+    from museloop.services import vault
 
     # The imported package, not a cwd-relative path: service tests run from an
     # empty directory (test/services/conftest.py).

@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import copy
 
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.supervisor_dashboard import (
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.supervisor_dashboard import (
     SupervisorDashboardStream,
 )
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     AGUI_RUN_FINISHED,
     AGUI_RUN_STARTED,
     AGUI_STATE_DELTA,

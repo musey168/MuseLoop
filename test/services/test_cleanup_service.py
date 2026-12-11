@@ -8,14 +8,14 @@ from unittest.mock import MagicMock, patch
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
-from cli_agent_orchestrator.clients.database import (
+from museloop.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
+from museloop.clients.database import (
     Base,
     HandoffResultModel,
     get_handoff_result,
     upsert_handoff_result,
 )
-from cli_agent_orchestrator.services.cleanup_service import (
+from museloop.services.cleanup_service import (
     cleanup_old_data,
     stale_terminal_runtime_is_live,
 )
@@ -24,10 +24,10 @@ from cli_agent_orchestrator.services.cleanup_service import (
 class TestCleanupOldData:
     """Tests for cleanup_old_data function."""
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.cleanup_service.LOG_DIR")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
     def test_cleanup_old_data_deletes_old_terminals(
         self, mock_log_dir, mock_terminal_log_dir, mock_session_local
     ):
@@ -48,13 +48,13 @@ class TestCleanupOldData:
         assert mock_db.query.called
         assert mock_db.commit.called
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.provider_manager")
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.cleanup_service.LOG_DIR")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
     @patch(
-        "cli_agent_orchestrator.services.cleanup_service.stale_terminal_runtime_is_live",
+        "museloop.services.cleanup_service.stale_terminal_runtime_is_live",
         return_value=False,
     )
     def test_cleanup_old_data_retains_grok_row_when_provider_cleanup_is_deferred(
@@ -88,12 +88,12 @@ class TestCleanupOldData:
 
         mock_provider_manager.cleanup_provider.assert_called_once_with("retained-grok")
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.cleanup_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.status_monitor")
+    @patch("museloop.services.cleanup_service.fifo_manager")
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.cleanup_service.LOG_DIR")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
     def test_cleanup_old_data_deletes_old_inbox_messages(
         self,
         mock_log_dir,
@@ -122,15 +122,15 @@ class TestCleanupOldData:
         assert mock_db.query.call_count >= 2
         assert mock_db.commit.call_count == 2
 
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal_row")
+    @patch("museloop.services.terminal_service.delete_terminal_row")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.should_retain_deferred_failure_tombstone",
+        "museloop.services.terminal_service.should_retain_deferred_failure_tombstone",
         return_value=True,
     )
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.cleanup_service.LOG_DIR")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
     def test_cleanup_old_data_never_ages_out_external_failure_tombstone(
         self,
         mock_log_dir,
@@ -157,20 +157,20 @@ class TestCleanupOldData:
         mock_retain.assert_called_once_with("failed-kimi")
         mock_delete_row.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.delete_terminal_row", return_value=True
+        "museloop.services.terminal_service.delete_terminal_row", return_value=True
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.should_retain_deferred_failure_tombstone",
+        "museloop.services.terminal_service.should_retain_deferred_failure_tombstone",
         return_value=False,
     )
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.cleanup_service.LOG_DIR")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
     @patch(
-        "cli_agent_orchestrator.services.cleanup_service.stale_terminal_runtime_is_live",
+        "museloop.services.cleanup_service.stale_terminal_runtime_is_live",
         return_value=False,
     )
     def test_cleanup_old_data_deletes_normal_old_row_through_lifecycle_row_delete(
@@ -193,7 +193,7 @@ class TestCleanupOldData:
         terminal_query.filter.return_value.all.return_value = [old_terminal]
         inbox_query.filter.return_value.delete.return_value = 0
         idempotency_query.filter.return_value.delete.return_value = 0
-        mock_get_meta.return_value = {"id": "old-normal", "tmux_session": "cao-old"}
+        mock_get_meta.return_value = {"id": "old-normal", "tmux_session": "museloop-old"}
         mock_log_dir.exists.return_value = False
         mock_terminal_log_dir.exists.return_value = False
 
@@ -203,19 +203,19 @@ class TestCleanupOldData:
             "old-normal", mock_get_meta.return_value, registry=None, end_reason="stale_cleanup"
         )
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal_row")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminal_row")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.should_retain_deferred_failure_tombstone",
+        "museloop.services.terminal_service.should_retain_deferred_failure_tombstone",
         return_value=False,
     )
-    @patch("cli_agent_orchestrator.services.cleanup_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.cleanup_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
-    @patch("cli_agent_orchestrator.services.cleanup_service.get_backend")
+    @patch("museloop.services.cleanup_service.status_monitor")
+    @patch("museloop.services.cleanup_service.fifo_manager")
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.cleanup_service.LOG_DIR")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.get_backend")
     def test_cleanup_old_data_retains_row_of_a_still_running_agent(
         self,
         mock_get_backend,
@@ -238,7 +238,7 @@ class TestCleanupOldData:
         mock_db = MagicMock()
         mock_session_local.return_value.__enter__.return_value = mock_db
         old_terminal = MagicMock(
-            id="live-but-quiet", provider="claude_code", tmux_session="cao-s", tmux_window="w0"
+            id="live-but-quiet", provider="claude_code", tmux_session="museloop-s", tmux_window="w0"
         )
         terminal_query = MagicMock()
         inbox_query = MagicMock()
@@ -261,19 +261,19 @@ class TestCleanupOldData:
         mock_fifo_manager.stop_reader.assert_not_called()
         mock_status_monitor.clear_terminal.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.get_backend")
+    @patch("museloop.services.cleanup_service.get_backend")
     def test_stale_terminal_runtime_is_live_reports_gone_for_a_dead_session(self, mock_get_backend):
         backend = mock_get_backend.return_value
         backend.cleanup_terminal_exact.return_value = TerminalCleanupResult(
             TerminalCleanupOutcome.ABSENT, "session is gone"
         )
 
-        terminal = MagicMock(id="t", tmux_session="cao-dead", tmux_window="w0")
+        terminal = MagicMock(id="t", tmux_session="museloop-dead", tmux_window="w0")
 
         assert stale_terminal_runtime_is_live(terminal) is False
-        backend.cleanup_terminal_exact.assert_called_once_with("t", "cao-dead", "w0", close=False)
+        backend.cleanup_terminal_exact.assert_called_once_with("t", "museloop-dead", "w0", close=False)
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.get_backend")
+    @patch("museloop.services.cleanup_service.get_backend")
     def test_stale_terminal_runtime_is_live_reports_gone_for_a_killed_window(
         self, mock_get_backend
     ):
@@ -283,21 +283,21 @@ class TestCleanupOldData:
             TerminalCleanupOutcome.ABSENT, "no object carries this terminal id"
         )
 
-        terminal = MagicMock(id="t", tmux_session="cao-s", tmux_window="w9")
+        terminal = MagicMock(id="t", tmux_session="museloop-s", tmux_window="w9")
 
         assert stale_terminal_runtime_is_live(terminal) is False
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.get_backend")
+    @patch("museloop.services.cleanup_service.get_backend")
     def test_stale_terminal_runtime_is_live_fails_closed_when_unanswerable(self, mock_get_backend):
         """A lookup error must never be read as 'the agent is gone'."""
         backend = mock_get_backend.return_value
         backend.cleanup_terminal_exact.side_effect = RuntimeError("tmux server unreachable")
 
-        terminal = MagicMock(id="t", tmux_session="cao-s", tmux_window="w0")
+        terminal = MagicMock(id="t", tmux_session="museloop-s", tmux_window="w0")
 
         assert stale_terminal_runtime_is_live(terminal) is True
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.get_backend")
+    @patch("museloop.services.cleanup_service.get_backend")
     def test_stale_terminal_runtime_is_live_retains_on_unknown_outcome(self, mock_get_backend):
         """UNKNOWN (ambiguous identity, unreadable listing, ...) must retain, not delete."""
         backend = mock_get_backend.return_value
@@ -305,11 +305,11 @@ class TestCleanupOldData:
             TerminalCleanupOutcome.UNKNOWN, "could not list tmux sessions"
         )
 
-        terminal = MagicMock(id="t", tmux_session="cao-s", tmux_window="w0")
+        terminal = MagicMock(id="t", tmux_session="museloop-s", tmux_window="w0")
 
         assert stale_terminal_runtime_is_live(terminal) is True
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.get_backend")
+    @patch("museloop.services.cleanup_service.get_backend")
     def test_stale_terminal_runtime_is_live_fails_closed_against_real_tmux_client(
         self, mock_get_backend
     ):
@@ -323,8 +323,8 @@ class TestCleanupOldData:
         because ``get_pane_current_command`` swallowed the same error and
         returned ``None``, which the old gate read as "window gone").
         """
-        from cli_agent_orchestrator.backends.tmux_backend import TmuxBackend
-        from cli_agent_orchestrator.clients.tmux import TmuxClient, TmuxLookupError
+        from museloop.backends.tmux_backend import TmuxBackend
+        from museloop.clients.tmux import TmuxClient, TmuxLookupError
 
         backend = TmuxBackend(client=TmuxClient())
         mock_get_backend.return_value = backend
@@ -333,11 +333,11 @@ class TestCleanupOldData:
             "_sessions_for_identity_scan",
             side_effect=TmuxLookupError("tmux server unreachable"),
         ):
-            terminal = MagicMock(id="t", tmux_session="cao-s", tmux_window="w0")
+            terminal = MagicMock(id="t", tmux_session="museloop-s", tmux_window="w0")
             assert stale_terminal_runtime_is_live(terminal) is True
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
     def test_cleanup_old_data_deletes_old_terminal_log_files(self, mock_session_local):
         """Test that cleanup deletes old terminal log files."""
         # Setup mock database session
@@ -363,11 +363,11 @@ class TestCleanupOldData:
             new_log.write_text("new log content")
 
             with patch(
-                "cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR",
+                "museloop.services.cleanup_service.TERMINAL_LOG_DIR",
                 terminal_log_dir,
             ):
                 with patch(
-                    "cli_agent_orchestrator.services.cleanup_service.LOG_DIR",
+                    "museloop.services.cleanup_service.LOG_DIR",
                     Path(tmpdir) / "nonexistent",
                 ):
                     cleanup_old_data()
@@ -376,8 +376,8 @@ class TestCleanupOldData:
             assert not old_log.exists()
             assert new_log.exists()
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
     def test_cleanup_old_data_deletes_old_server_log_files(self, mock_session_local):
         """Test that cleanup deletes old server log files."""
         # Setup mock database session
@@ -403,11 +403,11 @@ class TestCleanupOldData:
             new_log.write_text("new server log")
 
             with patch(
-                "cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR",
+                "museloop.services.cleanup_service.TERMINAL_LOG_DIR",
                 Path(tmpdir) / "nonexistent",
             ):
                 with patch(
-                    "cli_agent_orchestrator.services.cleanup_service.LOG_DIR",
+                    "museloop.services.cleanup_service.LOG_DIR",
                     log_dir,
                 ):
                     cleanup_old_data()
@@ -416,10 +416,10 @@ class TestCleanupOldData:
             assert not old_log.exists()
             assert new_log.exists()
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.cleanup_service.LOG_DIR")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
     def test_cleanup_old_data_handles_database_error(
         self, mock_log_dir, mock_terminal_log_dir, mock_session_local
     ):
@@ -434,10 +434,10 @@ class TestCleanupOldData:
         # Execute - should not raise exception
         cleanup_old_data()  # Should log error but not raise
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.cleanup_service.LOG_DIR")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
     def test_cleanup_old_data_handles_empty_directories(
         self, mock_log_dir, mock_terminal_log_dir, mock_session_local
     ):
@@ -457,10 +457,10 @@ class TestCleanupOldData:
         # Verify database operations still occurred
         assert mock_db.query.called
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.cleanup_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 30)
+    @patch("museloop.services.cleanup_service.status_monitor")
+    @patch("museloop.services.cleanup_service.fifo_manager")
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 30)
     def test_cleanup_uses_correct_retention_period(
         self, mock_session_local, mock_fifo_manager, mock_status_monitor
     ):
@@ -481,9 +481,9 @@ class TestCleanupOldData:
         mock_db.query.return_value.filter = capture_filter
 
         with patch(
-            "cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR"
+            "museloop.services.cleanup_service.TERMINAL_LOG_DIR"
         ) as mock_terminal:
-            with patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR") as mock_log:
+            with patch("museloop.services.cleanup_service.LOG_DIR") as mock_log:
                 mock_terminal.exists.return_value = False
                 mock_log.exists.return_value = False
                 cleanup_old_data()
@@ -505,11 +505,11 @@ class TestHandoffResultRetention:
     opens internally, so no existing test touches the handoff table at all.
     """
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.delete_old_handoff_results")
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 30)
+    @patch("museloop.services.cleanup_service.delete_old_handoff_results")
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.cleanup_service.LOG_DIR")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 30)
     def test_handoff_sweep_uses_a_tz_aware_utc_cutoff(
         self, mock_log_dir, mock_terminal_log_dir, mock_session_local, mock_delete
     ):
@@ -538,9 +538,9 @@ class TestHandoffResultRetention:
         expected = datetime.now(timezone.utc) - timedelta(days=30)
         assert abs((cutoff - expected).total_seconds()) < 60
 
-    @patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 30)
+    @patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.cleanup_service.LOG_DIR")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 30)
     def test_handoff_sweep_reaches_the_real_table(
         self, mock_log_dir, mock_terminal_log_dir, monkeypatch
     ):
@@ -555,9 +555,9 @@ class TestHandoffResultRetention:
         engine = create_engine("sqlite:///:memory:")
         Base.metadata.create_all(bind=engine)
         TestSession = sessionmaker(bind=engine, autocommit=False, autoflush=False)
-        monkeypatch.setattr("cli_agent_orchestrator.clients.database.SessionLocal", TestSession)
+        monkeypatch.setattr("museloop.clients.database.SessionLocal", TestSession)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.cleanup_service.SessionLocal", TestSession
+            "museloop.services.cleanup_service.SessionLocal", TestSession
         )
         mock_log_dir.exists.return_value = False
         mock_terminal_log_dir.exists.return_value = False

@@ -48,13 +48,13 @@ from typing import Optional
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.workflow_runtime import StepState
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services.workflow_journal import begin_step, settle_step
+from museloop.models.workflow_runtime import StepState
+from museloop.services import workflow_journal
+from museloop.services.workflow_journal import begin_step, settle_step
 
 FP_A = "a" * 64
 FP_B = "b" * 64
@@ -67,14 +67,14 @@ TS = "2026-08-16T00:00:00Z"
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point the journal at a temp DB and create the tables (both #583 columns included)."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     yield db_path
 
 
 def _direct_connect() -> sqlite3.Connection:
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     return sqlite3.connect(str(DATABASE_FILE))
 

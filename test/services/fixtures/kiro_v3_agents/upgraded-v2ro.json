@@ -1,9 +1,9 @@
 {
   "name": "v2ro",
   "description": "KV3 v2-shape read-only agent",
-  "prompt": "You are a KV3 probe agent for a CAO compatibility test. Answer briefly.",
+  "prompt": "You are a KV3 probe agent for a MUSELOOP compatibility test. Answer briefly.",
   "tools": [
-    "@cao-mcp-server",
+    "@museloop-mcp-server",
     "glob",
     "grep",
     "read"
@@ -12,13 +12,13 @@
     "read",
     "glob",
     "grep",
-    "@cao-mcp-server"
+    "@museloop-mcp-server"
   ],
   "resources": [],
   "includeMcpJson": false,
   "mcpServers": {
-    "cao-mcp-server": {
-      "command": "cao-mcp-server",
+    "museloop-mcp-server": {
+      "command": "museloop-mcp-server",
       "args": [],
       "timeout": 1200000
     }
@@ -32,7 +32,7 @@
       {
         "capability": "mcp",
         "match": [
-          "cao-mcp-server/*"
+          "museloop-mcp-server/*"
         ],
         "effect": "allow"
       },

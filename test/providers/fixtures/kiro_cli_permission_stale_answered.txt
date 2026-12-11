@@ -1,9 +1,9 @@
-$ kiro-cli chat --agent cao-workspace-expert
-✓ cao-mcp-server loaded in 1.58 s
+$ kiro-cli chat --agent museloop-workspace-expert
+✓ museloop-mcp-server loaded in 1.58 s
 
 Allow this action? Use 't' to trust (always allow) this tool for the session. [y/n/t]:
 
-[cao-workspace-expert] 20% λ > y
+[museloop-workspace-expert] 20% λ > y
 
 Updating: FTVChannelsUI/src/video/GlobalVideoPlayer.tsx
  - Completed in 0.3s
@@ -13,10 +13,10 @@ I'll modify the following file: FTVChannelsUI/src/video/GlobalVideoPlayer.tsx (u
 
 Allow this action? Use 't' to trust (always allow) this tool for the session. [y/n/t]:
 
-[cao-workspace-expert] 20% λ > y
+[museloop-workspace-expert] 20% λ > y
 
  - Completed in 0.2s
 
 > Done! Updated both files.
 
-[cao-workspace-expert] 22% λ > 
+[museloop-workspace-expert] 22% λ > 

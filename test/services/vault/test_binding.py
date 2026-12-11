@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.relationship import VALID_ORIGINS
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.services.vault import binding
-from cli_agent_orchestrator.services.vault.config import (
+from museloop.clients import database
+from museloop.models.relationship import VALID_ORIGINS
+from museloop.services import settings_service
+from museloop.services.vault import binding
+from museloop.services.vault.config import (
     FolderMapping,
     VaultConfig,
     VaultSpec,
@@ -24,14 +24,14 @@ def _config(tmp_path) -> VaultConfig:
             VaultSpec(
                 id="primary",
                 root=str(root),
-                managed_folder="CAO",
+                managed_folder="MUSELOOP",
                 mappings=[
                     FolderMapping(
                         folder="Projects",
                         scope="project",
                         scope_id="canonical-project",
                     ),
-                    FolderMapping(folder="CAO", scope="global", writable=True),
+                    FolderMapping(folder="MUSELOOP", scope="global", writable=True),
                 ],
             )
         ],
@@ -151,7 +151,7 @@ def test_collect_binding_warnings_are_complete_deterministic_and_content_free(
             VaultSpec(
                 id="primary",
                 root=str(root),
-                managed_folder="CAO",
+                managed_folder="MUSELOOP",
                 mappings=[
                     FolderMapping(
                         folder="Orphaned",
@@ -164,7 +164,7 @@ def test_collect_binding_warnings_are_complete_deterministic_and_content_free(
                         scope_id="deadbeefcafe",
                     ),
                     FolderMapping(folder="Agent", scope="agent", scope_id="fixture-agent"),
-                    FolderMapping(folder="CAO", scope="global", writable=True),
+                    FolderMapping(folder="MUSELOOP", scope="global", writable=True),
                 ],
             )
         ],

@@ -7,11 +7,11 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from cli_agent_orchestrator.constants import ADVERTISED_URL_ENV
-from cli_agent_orchestrator.mcp_server import server
-from cli_agent_orchestrator.models.inbox import OrchestrationType
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.utils import orchestration
+from museloop.constants import ADVERTISED_URL_ENV
+from museloop.mcp_server import server
+from museloop.models.inbox import OrchestrationType
+from museloop.services import terminal_service
+from museloop.utils import orchestration
 
 # Remote placement probes the target's /health for ``delegation_ceiling`` and
 # reads this terminal's own recorded ceiling before posting (fail closed on an
@@ -21,23 +21,23 @@ pytestmark = pytest.mark.usefixtures("remote_ceiling_ready")
 
 
 def test_assign_elastic_provisions_then_assigns(monkeypatch):
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_TOKEN", "broker-token")
-    monkeypatch.setenv("CAO_ELASTIC_CALLBACK_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_TOKEN", "broker-token")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_CALLBACK_URL", "http://broker:9890")
     lease_response = Mock()
     lease_response.raise_for_status.return_value = None
     lease_response.json.return_value = {
         "worker_id": "deadbeef",
-        "target_host": "cao-worker-deadbeef.ns.svc.cluster.local",
-        "working_directory": "/home/cao/workspace/workers/deadbeef",
-        "session_name": "cao-worker-deadbeef",
+        "target_host": "museloop-worker-deadbeef.ns.svc.cluster.local",
+        "working_directory": "/home/museloop/workspace/workers/deadbeef",
+        "session_name": "museloop-worker-deadbeef",
         "release_token": "release-token",
     }
     create_response = Mock(status_code=200)
     create_response.raise_for_status.return_value = None
     create_response.json.return_value = {
         "id": "def67890",
-        "session_name": "cao-worker-deadbeef",
+        "session_name": "museloop-worker-deadbeef",
         "model": "model-x",
         "model_honored": True,
     }
@@ -71,8 +71,8 @@ def test_assign_elastic_provisions_then_assigns(monkeypatch):
     assert result["elastic"] is True
     assert "model" not in result
     assert "model_honored" not in result
-    assert result["target_host"].startswith("cao-worker-deadbeef")
-    assert result["session_name"] == "cao-worker-deadbeef"
+    assert result["target_host"].startswith("museloop-worker-deadbeef")
+    assert result["session_name"] == "museloop-worker-deadbeef"
     remote_create = mock_post.call_args_list[1]
     assert remote_create.args[0].endswith("/sessions")
     assert remote_create.kwargs["params"]["working_directory"].endswith("/deadbeef")
@@ -81,24 +81,24 @@ def test_assign_elastic_provisions_then_assigns(monkeypatch):
 
 def test_assign_elastic_deferred_failure_reports_terminal_ended(monkeypatch):
     """Exercise the real elastic placement and deferred-session failure path."""
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_TOKEN", "broker-token")
-    monkeypatch.setenv(ADVERTISED_URL_ENV, "http://cao-supervisor:9889")
-    monkeypatch.setenv("CAO_ELASTIC_CALLBACK_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_TOKEN", "broker-token")
+    monkeypatch.setenv(ADVERTISED_URL_ENV, "http://museloop-supervisor:9889")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_CALLBACK_URL", "http://broker:9890")
 
     lease = Mock(status_code=200)
     lease.raise_for_status.return_value = None
     lease.json.return_value = {
         "worker_id": "deadbeef",
-        "target_host": "cao-worker-deadbeef.ns.svc.cluster.local",
-        "working_directory": "/home/cao/workspace/workers/deadbeef",
-        "session_name": "cao-worker-deadbeef",
+        "target_host": "museloop-worker-deadbeef.ns.svc.cluster.local",
+        "working_directory": "/home/museloop/workspace/workers/deadbeef",
+        "session_name": "museloop-worker-deadbeef",
         "release_token": "release-token",
     }
     session = Mock(status_code=200)
     session.json.return_value = {
         "id": "def67890",
-        "session_name": "cao-worker-deadbeef",
+        "session_name": "museloop-worker-deadbeef",
     }
     ok = Mock(status_code=200)
     ok.raise_for_status.return_value = None
@@ -121,8 +121,8 @@ def test_assign_elastic_deferred_failure_reports_terminal_ended(monkeypatch):
 
         # These are pod-level variables in production, injected by the broker
         # before the remote POST /sessions creates the terminal.
-        monkeypatch.setenv("CAO_ELASTIC_WORKER_ID", "deadbeef")
-        monkeypatch.setenv("CAO_ELASTIC_RELEASE_TOKEN", "release-token")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_ID", "deadbeef")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_RELEASE_TOKEN", "release-token")
         provider = AsyncMock()
         provider.initialize.side_effect = RuntimeError("provider startup failed")
         before_tasks = set(terminal_service._deferred_init_tasks)
@@ -148,14 +148,14 @@ def test_assign_elastic_deferred_failure_reports_terminal_ended(monkeypatch):
         patch.object(
             terminal_service,
             "get_terminal_metadata",
-            return_value={"caller_id": None, "tmux_session": "cao-worker-deadbeef"},
+            return_value={"caller_id": None, "tmux_session": "museloop-worker-deadbeef"},
         ),
         patch.object(
             terminal_service,
             "get_session_env",
             return_value={
-                "CAO_CALLBACK_URL": "http://broker:9890",
-                "CAO_CALLBACK_TERMINAL_ID": "abc12345",
+                "MUSELOOP_CALLBACK_URL": "http://broker:9890",
+                "MUSELOOP_CALLBACK_TERMINAL_ID": "abc12345",
             },
         ),
         patch.object(terminal_service, "delete_terminal") as delete,
@@ -165,20 +165,20 @@ def test_assign_elastic_deferred_failure_reports_terminal_ended(monkeypatch):
     urls = [url for url, _ in posts]
     assert any(url.endswith("/sessions") for url in urls)
     session_request = next(kwargs for url, kwargs in posts if url.endswith("/sessions"))
-    assert session_request["params"]["session_name"] == "cao-worker-deadbeef"
-    assert session_request["json"]["env_vars"]["CAO_CALLBACK_URL"] == "http://broker:9890"
+    assert session_request["params"]["session_name"] == "museloop-worker-deadbeef"
+    assert session_request["json"]["env_vars"]["MUSELOOP_CALLBACK_URL"] == "http://broker:9890"
     callback = next(
         kwargs for url, kwargs in posts if url.endswith("/terminals/abc12345/inbox/messages")
     )
     assert callback["headers"] == {
-        "X-CAO-Worker-ID": "deadbeef",
-        "X-CAO-Release-Token": "release-token",
+        "X-MUSELOOP-Worker-ID": "deadbeef",
+        "X-MUSELOOP-Release-Token": "release-token",
     }
     assert "http://broker:9890/workers/deadbeef/terminal-ended" in urls
     terminal_ended = next(
         kwargs for url, kwargs in posts if url.endswith("/workers/deadbeef/terminal-ended")
     )
-    assert terminal_ended["headers"] == {"X-CAO-Release-Token": "release-token"}
+    assert terminal_ended["headers"] == {"X-MUSELOOP-Release-Token": "release-token"}
     delete.assert_called_once_with("def67890", registry=None, end_reason="launch_failed")
 
 
@@ -187,9 +187,9 @@ def _lease_response():
     response.raise_for_status.return_value = None
     response.json.return_value = {
         "worker_id": "deadbeef",
-        "target_host": "cao-worker-deadbeef.ns.svc.cluster.local",
-        "working_directory": "/home/cao/workspace/workers/deadbeef",
-        "session_name": "cao-worker-deadbeef",
+        "target_host": "museloop-worker-deadbeef.ns.svc.cluster.local",
+        "working_directory": "/home/museloop/workspace/workers/deadbeef",
+        "session_name": "museloop-worker-deadbeef",
         "release_token": "release-token",
     }
     return response
@@ -202,8 +202,8 @@ def test_assign_elastic_omits_provider_so_the_broker_default_wins(monkeypatch):
     image, so a caller that says nothing must leave the choice to the broker
     rather than silently requesting whatever this signature happens to name.
     """
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_TOKEN", "broker-token")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_TOKEN", "broker-token")
     with (
         patch.object(server, "_current_terminal_id", return_value="abc12345"),
         # _assign_impl/_send_message_impl moved to utils/orchestration, so they
@@ -223,8 +223,8 @@ def test_assign_elastic_omits_provider_so_the_broker_default_wins(monkeypatch):
 
 
 def test_assign_elastic_forwards_an_explicit_provider(monkeypatch):
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_TOKEN", "broker-token")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_TOKEN", "broker-token")
     with (
         patch.object(server, "_current_terminal_id", return_value="abc12345"),
         # _assign_impl/_send_message_impl moved to utils/orchestration, so they
@@ -250,8 +250,8 @@ def test_assign_elastic_warns_the_worker_not_to_speak_first(monkeypatch):
     while the assignment still reports success, so the instruction that prevents
     it has to travel with every task.
     """
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_TOKEN", "broker-token")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_TOKEN", "broker-token")
     with (
         patch.object(server, "_current_terminal_id", return_value="abc12345"),
         # _assign_impl/_send_message_impl moved to utils/orchestration, so they
@@ -269,15 +269,15 @@ def test_assign_elastic_warns_the_worker_not_to_speak_first(monkeypatch):
 
 
 def test_assign_elastic_releases_when_assignment_fails(monkeypatch):
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_TOKEN", "broker-token")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_TOKEN", "broker-token")
     create_response = Mock()
     create_response.raise_for_status.return_value = None
     create_response.json.return_value = {
         "worker_id": "deadbeef",
         "target_host": "worker",
         "working_directory": "/workspace/deadbeef",
-        "session_name": "cao-worker-deadbeef",
+        "session_name": "museloop-worker-deadbeef",
         "release_token": "release-token",
     }
     delete_response = Mock(status_code=200)
@@ -298,9 +298,9 @@ def test_assign_elastic_releases_when_assignment_fails(monkeypatch):
 
 
 def test_complete_assignment_releases_only_after_delivery(monkeypatch):
-    monkeypatch.setenv("CAO_ELASTIC_WORKER_ID", "deadbeef")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_RELEASE_TOKEN", "release-token")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_ID", "deadbeef")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_RELEASE_TOKEN", "release-token")
     response = Mock()
     response.raise_for_status.return_value = None
     with (
@@ -312,13 +312,13 @@ def test_complete_assignment_releases_only_after_delivery(monkeypatch):
     assert result["success"] is True
     assert result["release_scheduled"] is True
     assert post.call_args.args[0].endswith("/workers/deadbeef/complete")
-    assert post.call_args.kwargs["headers"]["X-CAO-Release-Token"] == "release-token"
+    assert post.call_args.kwargs["headers"]["X-MUSELOOP-Release-Token"] == "release-token"
 
 
 def test_complete_assignment_keeps_worker_when_delivery_fails(monkeypatch):
-    monkeypatch.setenv("CAO_ELASTIC_WORKER_ID", "deadbeef")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_RELEASE_TOKEN", "release-token")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_ID", "deadbeef")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_RELEASE_TOKEN", "release-token")
     with (
         patch.object(server, "_send_message_impl", return_value={"success": False}),
         patch.object(server.requests, "post") as post,
@@ -330,9 +330,9 @@ def test_complete_assignment_keeps_worker_when_delivery_fails(monkeypatch):
 
 
 def _elastic_env(monkeypatch):
-    monkeypatch.setenv("CAO_ELASTIC_WORKER_ID", "deadbeef")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_RELEASE_TOKEN", "release-token")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_ID", "deadbeef")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_RELEASE_TOKEN", "release-token")
 
 
 def test_complete_assignment_uncertain_result_keeps_worker_and_says_check_first(monkeypatch):
@@ -435,7 +435,7 @@ def test_assign_remote_does_not_wait_by_default(monkeypatch):
     A target_host naming a static pod is either up or genuinely broken, so a
     caller that did not just create it should still fail in seconds.
     """
-    monkeypatch.setenv(ADVERTISED_URL_ENV, "http://cao-supervisor:9889")
+    monkeypatch.setenv(ADVERTISED_URL_ENV, "http://museloop-supervisor:9889")
     with (
         patch.object(server.requests, "post", return_value=_remote_session_response()),
         patch.object(orchestration, "_wait_remote_ready") as wait,
@@ -444,7 +444,7 @@ def test_assign_remote_does_not_wait_by_default(monkeypatch):
             agent_profile="developer",
             worker_message="Implement it",
             current_terminal_id="abc12345",
-            target_host="cao-worker-0",
+            target_host="museloop-worker-0",
             working_directory=None,
             engine=None,
             model=None,
@@ -457,7 +457,7 @@ def test_assign_remote_does_not_wait_by_default(monkeypatch):
 
 def test_assign_remote_waits_before_it_posts_the_task(monkeypatch):
     """Order matters: POST /sessions is not idempotent, so it gets one shot."""
-    monkeypatch.setenv(ADVERTISED_URL_ENV, "http://cao-supervisor:9889")
+    monkeypatch.setenv(ADVERTISED_URL_ENV, "http://museloop-supervisor:9889")
     calls = []
     with (
         patch.object(
@@ -473,7 +473,7 @@ def test_assign_remote_waits_before_it_posts_the_task(monkeypatch):
             agent_profile="developer",
             worker_message="Implement it",
             current_terminal_id="abc12345",
-            target_host="cao-worker-deadbeef.ns.svc.cluster.local",
+            target_host="museloop-worker-deadbeef.ns.svc.cluster.local",
             working_directory=None,
             engine=None,
             model=None,
@@ -482,13 +482,13 @@ def test_assign_remote_waits_before_it_posts_the_task(monkeypatch):
         )
 
     assert calls == ["wait", "post"]
-    assert wait.call_args.args == ("http://cao-worker-deadbeef.ns.svc.cluster.local:9889", 30.0)
+    assert wait.call_args.args == ("http://museloop-worker-deadbeef.ns.svc.cluster.local:9889", 30.0)
 
 
 def test_assign_elastic_asks_the_assignment_to_wait_for_its_new_worker(monkeypatch):
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_TOKEN", "broker-token")
-    monkeypatch.delenv("CAO_ELASTIC_WORKER_READY_WAIT", raising=False)
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_TOKEN", "broker-token")
+    monkeypatch.delenv("MUSELOOP_ELASTIC_WORKER_READY_WAIT", raising=False)
     with (
         patch.object(server, "_current_terminal_id", return_value="abc12345"),
         # _assign_impl/_send_message_impl moved to utils/orchestration, so they
@@ -504,11 +504,11 @@ def test_assign_elastic_asks_the_assignment_to_wait_for_its_new_worker(monkeypat
 
 
 def test_elastic_ready_wait_is_tunable_and_survives_a_bad_value(monkeypatch):
-    monkeypatch.setenv("CAO_ELASTIC_WORKER_READY_WAIT", "7.5")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_READY_WAIT", "7.5")
     assert server._elastic_ready_wait() == 7.5
-    monkeypatch.setenv("CAO_ELASTIC_WORKER_READY_WAIT", "-3")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_READY_WAIT", "-3")
     assert server._elastic_ready_wait() == 0.0
-    monkeypatch.setenv("CAO_ELASTIC_WORKER_READY_WAIT", "soon")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_READY_WAIT", "soon")
     assert server._elastic_ready_wait() == 120.0
 
 
@@ -527,8 +527,8 @@ def test_assign_elastic_calls_overlap_instead_of_serialising(monkeypatch):
     every retry -- a timer can't distinguish a slow runner from real
     serialisation, but a barrier can.
     """
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_BROKER_TOKEN", "broker-token")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_TOKEN", "broker-token")
 
     barrier = threading.Barrier(3, timeout=5.0)
     broken = []

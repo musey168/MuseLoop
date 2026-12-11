@@ -1,4 +1,4 @@
-"""Tests for the `cao agent` CLI commands (issue #616).
+"""Tests for the `museloop agent` CLI commands (issue #616).
 
 Each subcommand is a thin wrapper around ``utils.orchestration`` -- the impl
 functions are mocked here so these tests exercise only the CLI wiring
@@ -14,8 +14,8 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.agent import agent
-from cli_agent_orchestrator.mcp_server.models import HandoffResult
+from museloop.cli.commands.agent import agent
+from museloop.mcp_server.models import HandoffResult
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ class TestHelp:
 # assign
 # ---------------------------------------------------------------------------
 class TestAssign:
-    @patch("cli_agent_orchestrator.cli.commands.agent._assign_impl")
+    @patch("museloop.cli.commands.agent._assign_impl")
     def test_success_prints_terminal_id_and_exits_zero(self, mock_impl, runner):
         mock_impl.return_value = {
             "success": True,
@@ -71,20 +71,20 @@ class TestAssign:
             description=None,
         )
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._assign_impl")
+    @patch("museloop.cli.commands.agent._assign_impl")
     def test_failure_exits_nonzero(self, mock_impl, runner):
         mock_impl.return_value = {
             "success": False,
             "terminal_id": None,
-            "message": "Assignment failed: CAO_TERMINAL_ID not set",
+            "message": "Assignment failed: MUSELOOP_TERMINAL_ID not set",
         }
 
         result = runner.invoke(agent, ["assign", "developer", "do the thing"])
 
         assert result.exit_code == 1
-        assert "CAO_TERMINAL_ID not set" in result.output
+        assert "MUSELOOP_TERMINAL_ID not set" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._assign_impl")
+    @patch("museloop.cli.commands.agent._assign_impl")
     def test_options_forwarded(self, mock_impl, runner):
         mock_impl.return_value = {"success": True, "terminal_id": "w1", "message": "ok"}
 
@@ -115,7 +115,7 @@ class TestAssign:
             description=None,
         )
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._assign_impl")
+    @patch("museloop.cli.commands.agent._assign_impl")
     def test_json_output(self, mock_impl, runner):
         mock_impl.return_value = {"success": True, "terminal_id": "w1", "message": "ok"}
 
@@ -133,7 +133,7 @@ class TestAssign:
 # handoff
 # ---------------------------------------------------------------------------
 class TestHandoff:
-    @patch("cli_agent_orchestrator.cli.commands.agent._handoff_impl")
+    @patch("museloop.cli.commands.agent._handoff_impl")
     def test_success_prints_output_and_exits_zero(self, mock_impl, runner):
         async def _fake_handoff(*args, **kwargs):
             return HandoffResult(
@@ -149,7 +149,7 @@ class TestHandoff:
         assert "Successfully handed off" in result.output
         assert "42" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._handoff_impl")
+    @patch("museloop.cli.commands.agent._handoff_impl")
     def test_failure_exits_nonzero(self, mock_impl, runner):
         async def _fake_handoff(*args, **kwargs):
             return HandoffResult(
@@ -166,7 +166,7 @@ class TestHandoff:
         assert result.exit_code == 1
         assert "timed out" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._handoff_impl")
+    @patch("museloop.cli.commands.agent._handoff_impl")
     def test_options_forwarded(self, mock_impl, runner):
         captured = {}
 
@@ -226,7 +226,7 @@ class TestHandoff:
         assert result.exit_code != 0
         assert "no such option" in result.output.lower()
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._handoff_impl")
+    @patch("museloop.cli.commands.agent._handoff_impl")
     def test_no_wait_forwards_wait_false_and_skips_the_waiting_line(self, mock_impl, runner):
         async def _fake_handoff(*args, **kwargs):
             return HandoffResult(
@@ -241,7 +241,7 @@ class TestHandoff:
         assert mock_impl.call_args.kwargs["wait"] is False
         assert "Waiting for" not in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._handoff_impl")
+    @patch("museloop.cli.commands.agent._handoff_impl")
     def test_on_terminal_id_callback_writes_terminal_id_to_stderr(self, mock_impl, runner):
         """Review on PR #634: an operator watching stderr sees the terminal_id
         before the (possibly long) wait for completion, not just at the end."""
@@ -264,7 +264,7 @@ class TestHandoff:
         result = runner.invoke(agent, ["handoff", "developer", "do it", "--timeout", "999999"])
         assert result.exit_code != 0
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._handoff_impl")
+    @patch("museloop.cli.commands.agent._handoff_impl")
     def test_json_output_is_model_dump(self, mock_impl, runner):
         async def _fake_handoff(*args, **kwargs):
             return HandoffResult(success=True, message="ok", output="done", terminal_id="w1")
@@ -293,7 +293,7 @@ class TestHandoff:
 # send-message
 # ---------------------------------------------------------------------------
 class TestSendMessage:
-    @patch("cli_agent_orchestrator.cli.commands.agent._send_message_impl")
+    @patch("museloop.cli.commands.agent._send_message_impl")
     def test_success_exits_zero(self, mock_impl, runner):
         mock_impl.return_value = {
             "success": True,
@@ -308,7 +308,7 @@ class TestSendMessage:
         assert result.exit_code == 0
         mock_impl.assert_called_once_with(None, "hello there")
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._send_message_impl")
+    @patch("museloop.cli.commands.agent._send_message_impl")
     def test_to_option_forwarded(self, mock_impl, runner):
         mock_impl.return_value = {"success": True}
 
@@ -317,24 +317,24 @@ class TestSendMessage:
         assert result.exit_code == 0
         mock_impl.assert_called_once_with("c0ffee01", "hello")
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._send_message_impl")
+    @patch("museloop.cli.commands.agent._send_message_impl")
     def test_failure_exits_nonzero(self, mock_impl, runner):
         mock_impl.return_value = {
             "success": False,
-            "error": "receiver_id not provided and CAO_TERMINAL_ID not set",
+            "error": "receiver_id not provided and MUSELOOP_TERMINAL_ID not set",
         }
 
         result = runner.invoke(agent, ["send-message", "hello"])
 
         assert result.exit_code == 1
-        assert "CAO_TERMINAL_ID not set" in result.output
+        assert "MUSELOOP_TERMINAL_ID not set" in result.output
 
 
 # ---------------------------------------------------------------------------
 # status / result
 # ---------------------------------------------------------------------------
 class TestStatus:
-    @patch("cli_agent_orchestrator.cli.commands.agent._status_impl")
+    @patch("museloop.cli.commands.agent._status_impl")
     def test_success_exits_zero(self, mock_impl, runner):
         mock_impl.return_value = {
             "success": True,
@@ -342,7 +342,7 @@ class TestStatus:
             "status": "idle",
             "agent_profile": "developer",
             "provider": "kiro_cli",
-            "session_name": "cao-test",
+            "session_name": "museloop-test",
         }
 
         result = runner.invoke(agent, ["status", "a1b2c3d4"])
@@ -351,7 +351,7 @@ class TestStatus:
         assert "idle" in result.output
         mock_impl.assert_called_once_with("a1b2c3d4")
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._status_impl")
+    @patch("museloop.cli.commands.agent._status_impl")
     def test_not_found_exits_nonzero(self, mock_impl, runner):
         mock_impl.return_value = {
             "success": False,
@@ -366,7 +366,7 @@ class TestStatus:
 
 
 class TestResult:
-    @patch("cli_agent_orchestrator.cli.commands.agent._result_impl")
+    @patch("museloop.cli.commands.agent._result_impl")
     def test_success_prints_output_block(self, mock_impl, runner):
         mock_impl.return_value = {
             "success": True,
@@ -381,7 +381,7 @@ class TestResult:
         assert "line one\nline two" in result.output
         mock_impl.assert_called_once_with("a1b2c3d4")
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._result_impl")
+    @patch("museloop.cli.commands.agent._result_impl")
     def test_json_output(self, mock_impl, runner):
         mock_impl.return_value = {"success": True, "terminal_id": "a1b2c3d4", "output": "done"}
 
@@ -399,7 +399,7 @@ class TestResult:
 # cancel
 # ---------------------------------------------------------------------------
 class TestCancel:
-    @patch("cli_agent_orchestrator.cli.commands.agent._cancel_impl")
+    @patch("museloop.cli.commands.agent._cancel_impl")
     def test_default_sends_interrupt(self, mock_impl, runner):
         mock_impl.return_value = {
             "success": True,
@@ -412,7 +412,7 @@ class TestCancel:
         assert result.exit_code == 0
         mock_impl.assert_called_once_with("a1b2c3d4", delete=False)
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._cancel_impl")
+    @patch("museloop.cli.commands.agent._cancel_impl")
     def test_delete_flag_forwarded(self, mock_impl, runner):
         mock_impl.return_value = {
             "success": True,
@@ -424,7 +424,7 @@ class TestCancel:
         assert result.exit_code == 0
         mock_impl.assert_called_once_with("a1b2c3d4", delete=True)
 
-    @patch("cli_agent_orchestrator.cli.commands.agent._cancel_impl")
+    @patch("museloop.cli.commands.agent._cancel_impl")
     def test_failure_exits_nonzero(self, mock_impl, runner):
         mock_impl.return_value = {
             "success": False,
@@ -441,7 +441,7 @@ class TestCancel:
 # machine-mode gating (the "Waiting for..." pre-line on handoff)
 # ---------------------------------------------------------------------------
 class TestHandoffMachineModeGating:
-    @patch("cli_agent_orchestrator.cli.commands.agent._handoff_impl")
+    @patch("museloop.cli.commands.agent._handoff_impl")
     def test_no_waiting_line_when_not_a_tty(self, mock_impl, runner):
         """CliRunner's captured stdout is never a TTY, so the interactive
         'Waiting for...' pre-line and heartbeat are suppressed even without
@@ -462,7 +462,7 @@ class TestHandoffMachineModeGating:
 @pytest.mark.parametrize("command", ["assign", "handoff"])
 @pytest.mark.parametrize("description", [None, "Review code"])
 def test_description_flag(runner, command, description):
-    target = f"cli_agent_orchestrator.cli.commands.agent._{command}_impl"
+    target = f"museloop.cli.commands.agent._{command}_impl"
     captured = {}
 
     def assign(*args, **kwargs):
@@ -492,7 +492,7 @@ MESSAGE_COMMANDS = ["assign", "handoff", "send-message"]
 
 
 def _invoke_capturing_message(runner, command, args, input=None):
-    """Run ``cao agent <command> <args>`` with its impl mocked; return (result, message).
+    """Run ``museloop agent <command> <args>`` with its impl mocked; return (result, message).
 
     The task text is the SECOND positional argument of all three impl
     functions (``_assign_impl(profile, message, ...)``,
@@ -518,14 +518,14 @@ def _invoke_capturing_message(runner, command, args, input=None):
     side_effect = async_impl if command == "handoff" else sync_impl
     prefix = [command] + (["developer"] if command != "send-message" else [])
     with patch(
-        f"cli_agent_orchestrator.cli.commands.agent.{impl_name[command]}", side_effect=side_effect
+        f"museloop.cli.commands.agent.{impl_name[command]}", side_effect=side_effect
     ):
         result = runner.invoke(agent, prefix + args + ["--json"], input=input)
     return result, captured.get("message")
 
 
 def test_every_message_taking_command_accepts_message_file():
-    """Adding a message-taking `cao agent` command without --message-file fails here.
+    """Adding a message-taking `museloop agent` command without --message-file fails here.
 
     A command "takes a message" when it declares a MESSAGE argument. For each
     such command, MESSAGE must be optional (so --message-file can stand in) and

@@ -92,7 +92,7 @@ describe('HealthCard', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
   it('shows backend, components and version', async () => {
-    vi.spyOn(api, 'getHealth').mockResolvedValue({ status: 'ok', terminal_backend: 'herdr', version: '2.5.4', components: { cao: 'ok', herdr: 'ok', claude: 'unavailable' } })
+    vi.spyOn(api, 'getHealth').mockResolvedValue({ status: 'ok', terminal_backend: 'herdr', version: '2.5.4', components: { museloop: 'ok', herdr: 'ok', claude: 'unavailable' } })
     render(<HealthCard />)
     expect(await screen.findByText('herdr')).toBeTruthy()
     expect(screen.getByText('v2.5.4')).toBeTruthy()

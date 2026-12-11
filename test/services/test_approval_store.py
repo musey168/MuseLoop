@@ -15,10 +15,10 @@ import sqlite3
 
 import pytest
 
-from cli_agent_orchestrator import constants
-from cli_agent_orchestrator.clients import database as database_client
-from cli_agent_orchestrator.services import approval_store
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop import constants
+from museloop.clients import database as database_client
+from museloop.services import approval_store
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 @pytest.fixture()
@@ -29,7 +29,7 @@ def db_path(tmp_path, monkeypatch):
     ``_MIGRATED_PATHS`` comment records that five test modules do exactly this, so a unit relying on the FastAPI
     lifespan would find no table here.
     """
-    path = tmp_path / "cao.db"
+    path = tmp_path / "museloop.db"
     monkeypatch.setattr(constants, "DATABASE_FILE", path)
     monkeypatch.setattr(database_client, "DATABASE_FILE", path, raising=False)
     importlib.reload(approval_store)
@@ -131,7 +131,7 @@ def test_a_store_fault_is_unknown_not_absent(db_path, monkeypatch):
     """A database error must answer UNKNOWN, not ABSENT — the whole point of #696.
 
     ``is_approved`` still collapses the fault to False (fail-closed), but ``approval_state`` preserves
-    that CAO could not read the store, so the gate can refuse without calling it a missing approval.
+    that MUSELOOP could not read the store, so the gate can refuse without calling it a missing approval.
     """
 
     def unreadable_store(*_args, **_kwargs):

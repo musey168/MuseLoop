@@ -25,7 +25,7 @@ from typing import Dict, List
 
 REPO = Path(__file__).resolve().parents[1]
 DOC_ROOTS = (REPO / "docs", REPO / "docusaurus" / "docs")
-SWITCH = "CAO_EAGER_INBOX_DELIVERY"
+SWITCH = "MUSELOOP_EAGER_INBOX_DELIVERY"
 STATE = "WAITING_USER_ANSWER"
 
 #: A paragraph that names the state must also carry one of these, i.e. say that

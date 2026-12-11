@@ -11,8 +11,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.handoff_approval import (
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.handoff_approval import (
     _REGISTRY_CAP,
     AgentHandoffWithApproval,
     ApprovalDecision,
@@ -250,7 +250,7 @@ class TestEditDecision:
         # WS-2: an edited answer is a single line. CR is dropped and everything
         # after the first LF is discarded so it cannot auto-submit or smuggle a
         # follow-on command line into the live PTY.
-        from cli_agent_orchestrator.services.agui.handoff_approval import _sanitize_edited_text
+        from museloop.services.agui.handoff_approval import _sanitize_edited_text
 
         assert _sanitize_edited_text("answer\nrm -rf ~") == "answer"
         assert _sanitize_edited_text("a\r\nb") == "a"
@@ -465,8 +465,8 @@ class TestTerminalServiceAnswerDelivery:
     """The production AnswerDelivery adapter delegates to terminal_service."""
 
     def test_send_input_clears_line_then_delegates(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.services.agui.handoff_approval import (
+        from museloop.services import terminal_service
+        from museloop.services.agui.handoff_approval import (
             TerminalServiceAnswerDelivery,
         )
 
@@ -487,8 +487,8 @@ class TestTerminalServiceAnswerDelivery:
         assert events == [("key", "t-9", "C-u"), ("input", "t-9", "hello")]
 
     def test_send_input_delivers_even_if_clear_fails(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.services.agui.handoff_approval import (
+        from museloop.services import terminal_service
+        from museloop.services.agui.handoff_approval import (
             TerminalServiceAnswerDelivery,
         )
 
@@ -507,8 +507,8 @@ class TestTerminalServiceAnswerDelivery:
         assert inputs == [("t-9", "hello")]
 
     def test_send_special_key_delegates_and_returns(self, monkeypatch):
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.services.agui.handoff_approval import (
+        from museloop.services import terminal_service
+        from museloop.services.agui.handoff_approval import (
             TerminalServiceAnswerDelivery,
         )
 
@@ -543,7 +543,7 @@ class TestDeliveryFailureRetryable:
 
     @pytest.mark.asyncio
     async def test_failure_raises_and_leaves_unresolved(self):
-        from cli_agent_orchestrator.services.agui.handoff_approval import DeliveryError
+        from museloop.services.agui.handoff_approval import DeliveryError
 
         construct = AgentHandoffWithApproval(
             emitter=RecordingUiEmitter(), answer_delivery=_FailingDelivery()
@@ -561,7 +561,7 @@ class TestDeliveryFailureRetryable:
 
     @pytest.mark.asyncio
     async def test_retry_after_failure_succeeds(self):
-        from cli_agent_orchestrator.services.agui.handoff_approval import DeliveryError
+        from museloop.services.agui.handoff_approval import DeliveryError
 
         construct = AgentHandoffWithApproval(
             emitter=RecordingUiEmitter(), answer_delivery=_FailingDelivery()
@@ -580,7 +580,7 @@ class TestDeliveryFailureRetryable:
 
     @pytest.mark.asyncio
     async def test_partial_omp_deny_retry_does_not_approve(self):
-        from cli_agent_orchestrator.services.agui.handoff_approval import DeliveryError
+        from museloop.services.agui.handoff_approval import DeliveryError
 
         class _PartialOmpDelivery:
             def __init__(self) -> None:
@@ -673,7 +673,7 @@ class TestDeliveryFailureRetryable:
         no orphaned worker); the slow-path warning threshold is exercised."""
         import time as _time
 
-        from cli_agent_orchestrator.services.agui import handoff_approval as _mod
+        from museloop.services.agui import handoff_approval as _mod
 
         # Warn threshold below the delivery duration so the slow-warn branch fires.
         monkeypatch.setattr(_mod, "_DELIVERY_SLOW_WARN_SECONDS", 0.01)
@@ -1021,7 +1021,7 @@ class TestInFlightWatchdog:
         import logging
         import threading
 
-        from cli_agent_orchestrator.services.agui import handoff_approval as _mod
+        from museloop.services.agui import handoff_approval as _mod
 
         # Tiny threshold so the watchdog fires quickly.
         monkeypatch.setattr(_mod, "_DELIVERY_SLOW_WARN_SECONDS", 0.02)
@@ -1062,7 +1062,7 @@ class TestInFlightWatchdog:
             return await task
 
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.agui.handoff_approval"
+            logging.WARNING, logger="museloop.services.agui.handoff_approval"
         ):
             result = await _drive()
 
@@ -1076,7 +1076,7 @@ class TestInFlightWatchdog:
         is cancelled before it fires."""
         import logging
 
-        from cli_agent_orchestrator.services.agui import handoff_approval as _mod
+        from museloop.services.agui import handoff_approval as _mod
 
         # Threshold well above the delivery time
         monkeypatch.setattr(_mod, "_DELIVERY_SLOW_WARN_SECONDS", 10.0)
@@ -1094,7 +1094,7 @@ class TestInFlightWatchdog:
         interrupt = construct.on_provider_waiting("t-wd2", "claude_code", "Allow? [y/n]")
 
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.agui.handoff_approval"
+            logging.WARNING, logger="museloop.services.agui.handoff_approval"
         ):
             result = await construct.resume(interrupt.id, ApprovalDecision.APPROVE)
 
@@ -1113,7 +1113,7 @@ class TestInFlightWatchdog:
         import logging
         import time as _time
 
-        from cli_agent_orchestrator.services.agui import handoff_approval as _mod
+        from museloop.services.agui import handoff_approval as _mod
 
         monkeypatch.setattr(_mod, "_DELIVERY_SLOW_WARN_SECONDS", 0.01)
 
@@ -1131,7 +1131,7 @@ class TestInFlightWatchdog:
         interrupt = construct.on_provider_waiting("t-wd3", "claude_code", "Allow? [y/n]")
 
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.agui.handoff_approval"
+            logging.WARNING, logger="museloop.services.agui.handoff_approval"
         ):
             result = await construct.resume(interrupt.id, ApprovalDecision.DENY)
 
@@ -1295,7 +1295,7 @@ class TestDeliveryLockCleanup:
     @pytest.mark.asyncio
     async def test_failure_path_cleans_up_lock(self):
         """DeliveryError propagates AND the terminal's lock entry is removed."""
-        from cli_agent_orchestrator.services.agui.handoff_approval import DeliveryError
+        from museloop.services.agui.handoff_approval import DeliveryError
 
         class _FailDelivery:
             def send_input(self, terminal_id, text, **kwargs):

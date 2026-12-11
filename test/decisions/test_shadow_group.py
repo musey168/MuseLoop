@@ -9,8 +9,8 @@ from sqlalchemy.orm import sessionmaker
 
 @pytest.fixture
 def store(tmp_path):
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
-    from cli_agent_orchestrator.decisions.store import DecisionStore
+    from museloop.clients.database import DecisionRecordModel
+    from museloop.decisions.store import DecisionStore
 
     db = create_engine("sqlite:///" + str(tmp_path / "state.db"))
     DecisionRecordModel.__table__.create(db)
@@ -37,7 +37,7 @@ def pending(store, count=4):
 
 @pytest.mark.asyncio
 async def test_each_row_gets_its_own_answer(store):
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
+    from museloop.decisions.shadow import ShadowRunner
 
     runner = ShadowRunner(store)
     ids = pending(store)
@@ -58,7 +58,7 @@ async def test_each_row_gets_its_own_answer(store):
 
 @pytest.mark.asyncio
 async def test_an_error_marks_every_row(store):
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
+    from museloop.decisions.shadow import ShadowRunner
 
     runner = ShadowRunner(store)
     ids = pending(store)
@@ -75,7 +75,7 @@ async def test_an_error_marks_every_row(store):
 
 @pytest.mark.asyncio
 async def test_a_full_runner_drops_every_row_and_counts_one_task(store):
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
+    from museloop.decisions.shadow import ShadowRunner
 
     runner = ShadowRunner(store, max_pending=1)
     release = asyncio.Event()
@@ -98,7 +98,7 @@ async def test_a_full_runner_drops_every_row_and_counts_one_task(store):
 
 @pytest.mark.asyncio
 async def test_close_marks_every_row_of_a_group_interrupted(store):
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
+    from museloop.decisions.shadow import ShadowRunner
 
     runner = ShadowRunner(store)
     ids = pending(store)

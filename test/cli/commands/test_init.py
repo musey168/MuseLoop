@@ -10,11 +10,11 @@ from click.testing import CliRunner
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.cli.commands.init import init, seed_default_skills
-from cli_agent_orchestrator.clients import database as db_module
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services import memory_reconciliation
-from cli_agent_orchestrator.services.memory_reconciliation import (
+from museloop.cli.commands.init import init, seed_default_skills
+from museloop.clients import database as db_module
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services import memory_reconciliation
+from museloop.services.memory_reconciliation import (
     MemoryIdentity,
     MemoryReconciliationError,
     RepairAction,
@@ -59,17 +59,17 @@ class TestInitCommand:
     def isolate_memory_reconciliation(self):
         """Keep command tests away from the developer's configured memory root."""
         with patch(
-            "cli_agent_orchestrator.cli.commands.init.reconcile_memory_startup",
+            "museloop.cli.commands.init.reconcile_memory_startup",
             return_value=None,
         ):
             yield
 
-    @patch("cli_agent_orchestrator.cli.commands.init.init_db")
+    @patch("museloop.cli.commands.init.init_db")
     def test_init_success(self, mock_init_db, runner):
         """Test successful initialization."""
         mock_init_db.return_value = None
 
-        with patch("cli_agent_orchestrator.cli.commands.init.seed_default_skills") as mock_seed:
+        with patch("museloop.cli.commands.init.seed_default_skills") as mock_seed:
             mock_seed.return_value = 2
             result = runner.invoke(init)
 
@@ -79,7 +79,7 @@ class TestInitCommand:
         mock_init_db.assert_called_once()
         mock_seed.assert_called_once()
 
-    @patch("cli_agent_orchestrator.cli.commands.init.init_db")
+    @patch("museloop.cli.commands.init.init_db")
     def test_init_failure(self, mock_init_db, runner):
         """Test initialization failure."""
         mock_init_db.side_effect = Exception("Database error")
@@ -90,7 +90,7 @@ class TestInitCommand:
         assert "Database error" in result.output
         mock_init_db.assert_called_once()
 
-    @patch("cli_agent_orchestrator.cli.commands.init.init_db")
+    @patch("museloop.cli.commands.init.init_db")
     def test_init_permission_error(self, mock_init_db, runner):
         """Test initialization with permission error."""
         mock_init_db.side_effect = PermissionError("Permission denied")
@@ -100,9 +100,9 @@ class TestInitCommand:
         assert result.exit_code != 0
         assert "Permission denied" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.init.seed_default_skills")
-    @patch("cli_agent_orchestrator.cli.commands.init.reconcile_memory_startup")
-    @patch("cli_agent_orchestrator.cli.commands.init.init_db")
+    @patch("museloop.cli.commands.init.seed_default_skills")
+    @patch("museloop.cli.commands.init.reconcile_memory_startup")
+    @patch("museloop.cli.commands.init.init_db")
     def test_init_exits_nonzero_after_reconciliation_failure(
         self, mock_init_db, mock_reconcile, mock_seed, runner
     ):
@@ -127,7 +127,7 @@ class TestInitCommand:
         mock_init_db.assert_called_once()
         mock_seed.assert_not_called()
         assert "failed=1" in result.output
-        assert "cao memory repair --apply" in result.output
+        assert "museloop memory repair --apply" in result.output
 
     def test_init_repairs_replacement_database_and_rerun_is_noop(
         self, tmp_path, monkeypatch, runner
@@ -148,19 +148,19 @@ class TestInitCommand:
 
         with (
             patch(
-                "cli_agent_orchestrator.cli.commands.init.init_db",
+                "museloop.cli.commands.init.init_db",
                 side_effect=initialize_replacement,
             ),
             patch(
-                "cli_agent_orchestrator.cli.commands.init.reconcile_memory_startup",
+                "museloop.cli.commands.init.reconcile_memory_startup",
                 side_effect=memory_reconciliation.reconcile_memory_startup,
             ),
             patch(
-                "cli_agent_orchestrator.services.settings_service.is_memory_enabled",
+                "museloop.services.settings_service.is_memory_enabled",
                 return_value=True,
             ),
             patch(
-                "cli_agent_orchestrator.cli.commands.init.seed_default_skills",
+                "museloop.cli.commands.init.seed_default_skills",
                 return_value=0,
             ),
         ):
@@ -192,9 +192,9 @@ class TestSeedDefaultSkills:
         _create_bundled_skill(bundled_root, "beta", "Beta skill")
 
         skill_store = tmp_path / "skill-store"
-        monkeypatch.setattr("cli_agent_orchestrator.cli.commands.init.SKILLS_DIR", skill_store)
+        monkeypatch.setattr("museloop.cli.commands.init.SKILLS_DIR", skill_store)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.init.resources.files", lambda _: bundled_root
+            "museloop.cli.commands.init.resources.files", lambda _: bundled_root
         )
 
         seeded_count = seed_default_skills()
@@ -215,9 +215,9 @@ class TestSeedDefaultSkills:
         (existing_dir / "SKILL.md").write_text("---\nname: alpha\ndescription: User edit\n---\n")
         (existing_dir / "custom.txt").write_text("keep me")
 
-        monkeypatch.setattr("cli_agent_orchestrator.cli.commands.init.SKILLS_DIR", skill_store)
+        monkeypatch.setattr("museloop.cli.commands.init.SKILLS_DIR", skill_store)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.init.resources.files", lambda _: bundled_root
+            "museloop.cli.commands.init.resources.files", lambda _: bundled_root
         )
 
         seeded_count = seed_default_skills()
@@ -232,9 +232,9 @@ class TestSeedDefaultSkills:
         _create_bundled_skill(bundled_root, "alpha", "Alpha skill")
 
         skill_store = tmp_path / "skill-store"
-        monkeypatch.setattr("cli_agent_orchestrator.cli.commands.init.SKILLS_DIR", skill_store)
+        monkeypatch.setattr("museloop.cli.commands.init.SKILLS_DIR", skill_store)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.init.resources.files", lambda _: bundled_root
+            "museloop.cli.commands.init.resources.files", lambda _: bundled_root
         )
 
         first_seed_count = seed_default_skills()
@@ -253,9 +253,9 @@ class TestSeedDefaultSkills:
         _create_bundled_skill(bundled_root, "alpha", "Alpha skill")
 
         skill_store = tmp_path / "skill-store"
-        monkeypatch.setattr("cli_agent_orchestrator.cli.commands.init.SKILLS_DIR", skill_store)
+        monkeypatch.setattr("museloop.cli.commands.init.SKILLS_DIR", skill_store)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.init.resources.files", lambda _: bundled_root
+            "museloop.cli.commands.init.resources.files", lambda _: bundled_root
         )
 
         def interrupted_copy(source, destination):
@@ -265,7 +265,7 @@ class TestSeedDefaultSkills:
 
         with monkeypatch.context() as interrupted:
             interrupted.setattr(
-                "cli_agent_orchestrator.cli.commands.init.shutil.copytree",
+                "museloop.cli.commands.init.shutil.copytree",
                 interrupted_copy,
             )
             with pytest.raises(OSError, match="interrupted copy"):
@@ -292,9 +292,9 @@ class TestSeedDefaultSkills:
 
         skill_store = tmp_path / "skill-store"
         destination = skill_store / "alpha"
-        monkeypatch.setattr("cli_agent_orchestrator.cli.commands.init.SKILLS_DIR", skill_store)
+        monkeypatch.setattr("museloop.cli.commands.init.SKILLS_DIR", skill_store)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.init.resources.files", lambda _: bundled_root
+            "museloop.cli.commands.init.resources.files", lambda _: bundled_root
         )
 
         def concurrent_rename(source, target):

@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.services import settings_service, wiki_lint
+from museloop.clients.database import Base
+from museloop.services import settings_service, wiki_lint
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ async def test_stale_claim_detector_does_not_block_event_loop(
     monkeypatch.setattr(settings_service, "is_memory_enabled", lambda: True)
     monkeypatch.setattr(wiki_lint, "_detect_stale_claims", _slow_detector)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.audit_log.write_audit",
+        "museloop.services.audit_log.write_audit",
         _no_audit,
     )
 

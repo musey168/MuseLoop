@@ -1,12 +1,12 @@
-"""Tests for the ``cao update`` command (issue #26)."""
+"""Tests for the ``museloop update`` command (issue #26)."""
 
 from unittest.mock import MagicMock, patch
 
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.update import _DIRECTORY as _DIR
-from cli_agent_orchestrator.cli.commands.update import (
+from museloop.cli.commands.update import _DIRECTORY as _DIR
+from museloop.cli.commands.update import (
     _EDITABLE,
     _GIT,
     _PATH,
@@ -18,29 +18,29 @@ from cli_agent_orchestrator.cli.commands.update import (
     update,
 )
 
-_MOD = "cli_agent_orchestrator.cli.commands.update"
-_PACKAGE = "cli-agent-orchestrator"
+_MOD = "museloop.cli.commands.update"
+_PACKAGE = "museloop"
 
 # Real uv formats (verified against uv 0.8.x / 0.9.x).
 _GIT_RECEIPT_REAL = """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator", git = "https://github.com/awslabs/cli-agent-orchestrator.git?rev=main" }]
+requirements = [{ name = "museloop", git = "https://github.com/musey168/museloop.git?rev=main" }]
 """
 
 _GIT_RECEIPT_NO_REF = """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator", git = "https://github.com/awslabs/cli-agent-orchestrator.git" }]
+requirements = [{ name = "museloop", git = "https://github.com/musey168/museloop.git" }]
 """
 
 _GIT_RECEIPT_SEPARATE_REV = """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator", git = "https://github.com/awslabs/cli-agent-orchestrator.git", branch = "main" }]
+requirements = [{ name = "museloop", git = "https://github.com/musey168/museloop.git", branch = "main" }]
 """
 
 # Unpinned registry install: a bare name, no specifier.
 _REGISTRY_RECEIPT = """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator" }]
+requirements = [{ name = "museloop" }]
 """
 
 # Version-constrained registry installs (verified real shapes with uv, e.g.
@@ -48,40 +48,40 @@ requirements = [{ name = "cli-agent-orchestrator" }]
 # install below the latest release, so all route through the @latest unpin path.
 _REGISTRY_EXACT_PIN_RECEIPT = """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator", specifier = "==2.1.0" }]
+requirements = [{ name = "museloop", specifier = "==2.1.0" }]
 """
 
 _REGISTRY_UPPER_BOUND_RECEIPT = """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator", specifier = "<2.4" }]
+requirements = [{ name = "museloop", specifier = "<2.4" }]
 """
 
 _REGISTRY_COMPATIBLE_RELEASE_RECEIPT = """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator", specifier = "~=2.3" }]
+requirements = [{ name = "museloop", specifier = "~=2.3" }]
 """
 
 _DIRECTORY_RECEIPT = """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator", directory = "/home/me/cli-agent-orchestrator" }]
+requirements = [{ name = "museloop", directory = "/home/me/museloop" }]
 """
 
 _PATH_RECEIPT = """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator", path = "/home/me/dist/cli_agent_orchestrator-2.3.0-py3-none-any.whl" }]
+requirements = [{ name = "museloop", path = "/home/me/dist/museloop-2.3.0-py3-none-any.whl" }]
 """
 
 # Editable clone (verified real shape via `uv tool install --editable .`).
 _EDITABLE_RECEIPT = """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator", editable = "/home/me/cli-agent-orchestrator" }]
+requirements = [{ name = "museloop", editable = "/home/me/museloop" }]
 """
 
 # Structurally corrupt but syntactically valid TOML (wrong shapes).
 _TOOL_NOT_TABLE = 'tool = "corrupt"\n'
 _REQS_NOT_LIST = "[tool]\nrequirements = 42\n"
 _DIR_NOT_STRING = (
-    "[tool]\nrequirements = [{ name = " '"cli-agent-orchestrator", directory = true }]\n'
+    "[tool]\nrequirements = [{ name = " '"museloop", directory = true }]\n'
 )
 
 
@@ -163,19 +163,19 @@ class TestClassifySource:
     def test_git_with_rev_query(self, tmp_path):
         assert _classify_source(_write(tmp_path, _GIT_RECEIPT_REAL)) == (
             _GIT,
-            "git+https://github.com/awslabs/cli-agent-orchestrator.git?rev=main",
+            "git+https://github.com/musey168/museloop.git?rev=main",
         )
 
     def test_git_no_ref(self, tmp_path):
         assert _classify_source(_write(tmp_path, _GIT_RECEIPT_NO_REF)) == (
             _GIT,
-            "git+https://github.com/awslabs/cli-agent-orchestrator.git",
+            "git+https://github.com/musey168/museloop.git",
         )
 
     def test_git_separate_rev_key(self, tmp_path):
         assert _classify_source(_write(tmp_path, _GIT_RECEIPT_SEPARATE_REV)) == (
             _GIT,
-            "git+https://github.com/awslabs/cli-agent-orchestrator.git@main",
+            "git+https://github.com/musey168/museloop.git@main",
         )
 
     def test_registry_unconstrained(self, tmp_path):
@@ -203,19 +203,19 @@ class TestClassifySource:
     def test_directory(self, tmp_path):
         assert _classify_source(_write(tmp_path, _DIRECTORY_RECEIPT)) == (
             _DIR,
-            "/home/me/cli-agent-orchestrator",
+            "/home/me/museloop",
         )
 
     def test_path(self, tmp_path):
         assert _classify_source(_write(tmp_path, _PATH_RECEIPT)) == (
             _PATH,
-            "/home/me/dist/cli_agent_orchestrator-2.3.0-py3-none-any.whl",
+            "/home/me/dist/museloop-2.3.0-py3-none-any.whl",
         )
 
     def test_editable(self, tmp_path):
         assert _classify_source(_write(tmp_path, _EDITABLE_RECEIPT)) == (
             _EDITABLE,
-            "/home/me/cli-agent-orchestrator",
+            "/home/me/museloop",
         )
 
     # --- robustness: malformed / wrong-shape receipts degrade to registry ---
@@ -302,8 +302,8 @@ class TestUpdateCommand:
             """
 [tool]
 requirements = [
-    { name = "cli-agent-orchestrator", git = "https://example.com/cao.git?rev=deadbeef" },
-    { name = "cao-decider-example", specifier = "==1.2.3" },
+    { name = "museloop", git = "https://example.com/museloop.git?rev=deadbeef" },
+    { name = "museloop-decider-example", specifier = "==1.2.3" },
 ]
 """,
         )
@@ -322,7 +322,7 @@ requirements = [
     ):
         # `uv tool install <pkg>@latest --upgrade` replaces the receipt's requirements,
         # so each extra package has to be passed back with --with.
-        wheel = tmp_path / "cao_decider_wheel-0.1.0-py3-none-any.whl"
+        wheel = tmp_path / "museloop_decider_wheel-0.1.0-py3-none-any.whl"
         wheel.write_bytes(b"")
         directory = tmp_path / "decider"
         directory.mkdir()
@@ -331,10 +331,10 @@ requirements = [
             f"""
 [tool]
 requirements = [
-    {{ name = "cli-agent-orchestrator", specifier = "==2.1.0" }},
-    {{ name = "cao-decider-example", extras = ["fast"], specifier = ">=1.2" }},
-    {{ name = "cao-decider-wheel", path = "{wheel}" }},
-    {{ name = "cao-decider-local", directory = "{directory}" }},
+    {{ name = "museloop", specifier = "==2.1.0" }},
+    {{ name = "museloop-decider-example", extras = ["fast"], specifier = ">=1.2" }},
+    {{ name = "museloop-decider-wheel", path = "{wheel}" }},
+    {{ name = "museloop-decider-local", directory = "{directory}" }},
 ]
 """,
         )
@@ -353,11 +353,11 @@ requirements = [
                 f"{_PACKAGE}@latest",
                 "--upgrade",
                 "--with",
-                "cao-decider-example[fast]>=1.2",
+                "museloop-decider-example[fast]>=1.2",
                 "--with",
-                f"cao-decider-wheel @ {wheel}",
+                f"museloop-decider-wheel @ {wheel}",
                 "--with",
-                f"cao-decider-local @ {directory}",
+                f"museloop-decider-local @ {directory}",
             ]
         )
 
@@ -372,8 +372,8 @@ requirements = [
             """
 [tool]
 requirements = [
-    { name = "cli-agent-orchestrator", specifier = "<2.4" },
-    { name = "cao-decider-git", git = "https://example.com/decider.git?rev=v1" },
+    { name = "museloop", specifier = "<2.4" },
+    { name = "museloop-decider-git", git = "https://example.com/decider.git?rev=v1" },
 ]
 """,
         )
@@ -381,7 +381,7 @@ requirements = [
         result = CliRunner().invoke(update, [])
 
         assert result.exit_code != 0
-        assert "cao-decider-git" in result.output
+        assert "museloop-decider-git" in result.output
         mock_run.assert_not_called()
 
     @patch(f"{_MOD}.subprocess.run")
@@ -398,9 +398,9 @@ requirements = [
             """
 [tool]
 requirements = [
-    { name = "cli-agent-orchestrator", extras = ["agui"], specifier = "==2.1.0" },
+    { name = "museloop", extras = ["agui"], specifier = "==2.1.0" },
     { name = "fastdep" },
-    { name = "cao-decider-jev", git = "https://example.com/decider.git?rev=v1" },
+    { name = "museloop-decider-jev", git = "https://example.com/decider.git?rev=v1" },
 ]
 """,
         )
@@ -411,8 +411,8 @@ requirements = [
         assert result.exit_code != 0
         assert str(receipt) in result.output
         assert (
-            "uv tool install 'cli-agent-orchestrator[agui]@latest' --upgrade "
-            "--with fastdep --with 'cao-decider-jev @ git+https://example.com/decider.git@v1'"
+            "uv tool install 'museloop[agui]@latest' --upgrade "
+            "--with fastdep --with 'museloop-decider-jev @ git+https://example.com/decider.git@v1'"
         ) in result.output
         assert "?rev=" not in result.output.split("Reinstall it", 1)[1]
         assert "replacing each <...>" not in result.output
@@ -463,7 +463,7 @@ requirements = [
             f"""
 [tool]
 requirements = [
-    {{ name = "cli-agent-orchestrator", specifier = "==1.0.0" }},
+    {{ name = "museloop", specifier = "==1.0.0" }},
     {entry},
 ]
 """,
@@ -473,7 +473,7 @@ requirements = [
 
         assert result.exit_code != 0
         assert "the extra package 'd' is from a source it can't rebuild" in result.output
-        assert f"cli-agent-orchestrator@latest --upgrade {printed}\n" in result.output
+        assert f"museloop@latest --upgrade {printed}\n" in result.output
         assert "<d source>" not in result.output
         mock_run.assert_not_called()
 
@@ -506,7 +506,7 @@ requirements = [
             f"""
 [tool]
 requirements = [
-    {{ name = "cli-agent-orchestrator", specifier = "==1.0.0" }},
+    {{ name = "museloop", specifier = "==1.0.0" }},
     {entry},
 ]
 """,
@@ -519,7 +519,7 @@ requirements = [
         assert "replacing each <...>" in result.output
         # A URL: an install from PyPI has no docs/ directory to look in.
         assert (
-            "https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/"
+            "https://github.com/musey168/museloop/blob/main/docs/"
             "ephemeral-agents-agent-setup.md#3-install-the-decider-into-the-servers-python"
         ) in result.output
         assert "what that file records" not in result.output
@@ -532,7 +532,7 @@ requirements = [
     def test_refuses_a_carried_location_that_is_gone(
         self, _which, receipt_path, mock_run, tmp_path, key
     ):
-        # uv would fail on the missing path, and the hint CAO prints after a uv
+        # uv would fail on the missing path, and the hint MUSELOOP prints after a uv
         # failure says to use another package manager. Name the entry instead. For
         # an editable entry this also stops a ready-made `--with-editable <path>`
         # from being printed for a checkout that has moved.
@@ -542,8 +542,8 @@ requirements = [
             f"""
 [tool]
 requirements = [
-    {{ name = "cli-agent-orchestrator", specifier = "==1.0.0" }},
-    {{ name = "cao-decider-demo", {key} = "{gone}" }},
+    {{ name = "museloop", specifier = "==1.0.0" }},
+    {{ name = "museloop-decider-demo", {key} = "{gone}" }},
 ]
 """,
         )
@@ -553,25 +553,25 @@ requirements = [
 
         assert result.exit_code != 0
         assert (
-            f"the extra package 'cao-decider-demo' is recorded at {gone}, which is gone"
+            f"the extra package 'museloop-decider-demo' is recorded at {gone}, which is gone"
             in result.output
         )
         assert str(receipt) in result.output
-        assert "--with '<cao-decider-demo source>'" in result.output
+        assert "--with '<museloop-decider-demo source>'" in result.output
         assert "--with-editable" not in result.output
         mock_run.assert_not_called()
 
     @patch(f"{_MOD}.subprocess.run")
     @patch(f"{_MOD}._receipt_path")
     @patch(f"{_MOD}.shutil.which", return_value="/usr/bin/uv")
-    def test_constrained_registry_keeps_cao_extras(self, _which, receipt_path, mock_run, tmp_path):
+    def test_constrained_registry_keeps_museloop_extras(self, _which, receipt_path, mock_run, tmp_path):
         receipt_path.return_value = _write(
             tmp_path,
             """
 [tool]
 requirements = [
-    { name = "cli-agent-orchestrator", extras = ["agui", "otel"], specifier = "==1.0.0" },
-    { name = "cao-decider-demo", extras = ["fast"], specifier = ">=1.0,<1.2" },
+    { name = "museloop", extras = ["agui", "otel"], specifier = "==1.0.0" },
+    { name = "museloop-decider-demo", extras = ["fast"], specifier = ">=1.0,<1.2" },
 ]
 """,
         )
@@ -588,14 +588,14 @@ requirements = [
                 f"{_PACKAGE}[agui,otel]@latest",
                 "--upgrade",
                 "--with",
-                "cao-decider-demo[fast]>=1.0,<1.2",
+                "museloop-decider-demo[fast]>=1.0,<1.2",
             ]
         )
 
     @patch(f"{_MOD}.subprocess.run")
     @patch(f"{_MOD}._receipt_path")
     @patch(f"{_MOD}.shutil.which", return_value="/usr/bin/uv")
-    def test_constrained_registry_refuses_a_cao_requirement_it_cannot_carry(
+    def test_constrained_registry_refuses_a_museloop_requirement_it_cannot_carry(
         self, _which, receipt_path, mock_run, tmp_path
     ):
         receipt_path.return_value = _write(
@@ -603,7 +603,7 @@ requirements = [
             """
 [tool]
 requirements = [
-    { name = "cli-agent-orchestrator", specifier = "==1.0.0", marker = "python_version >= '3.10'" },
+    { name = "museloop", specifier = "==1.0.0", marker = "python_version >= '3.10'" },
 ]
 """,
         )
@@ -611,7 +611,7 @@ requirements = [
         result = CliRunner().invoke(update, [])
 
         assert result.exit_code != 0
-        assert "CAO's own requirement" in result.output
+        assert "MUSELOOP's own requirement" in result.output
         mock_run.assert_not_called()
 
     @pytest.mark.parametrize(
@@ -640,8 +640,8 @@ requirements = [
             f"""
 [tool]
 requirements = [
-    {{ name = "cli-agent-orchestrator", specifier = "==1.0.0" }},
-    {{ name = "cao-decider-demo", specifier = ">=1.0" }},
+    {{ name = "museloop", specifier = "==1.0.0" }},
+    {{ name = "museloop-decider-demo", specifier = ">=1.0" }},
 ]
 
 [tool.options]
@@ -655,7 +655,7 @@ requirements = [
         assert result.exit_code != 0
         assert f"the install sets {option.split(' ', 1)[0]}," in result.output
         assert str(receipt) in result.output
-        assert "--with 'cao-decider-demo>=1.0'" in result.output
+        assert "--with 'museloop-decider-demo>=1.0'" in result.output
         assert "'<the [tool.options] settings as uv flags>'" in result.output
         mock_run.assert_not_called()
 
@@ -669,7 +669,7 @@ requirements = [
         # A local wheel or directory is not looked up on an index, but uv resolves
         # its dependencies on the new command's indexes, and those may be what the
         # recorded index was there for.
-        location = tmp_path / "cao_decider-0.1.0-py3-none-any.whl"
+        location = tmp_path / "museloop_decider-0.1.0-py3-none-any.whl"
         if key == "path":
             location.write_bytes(b"")
         else:
@@ -679,8 +679,8 @@ requirements = [
             f"""
 [tool]
 requirements = [
-    {{ name = "cli-agent-orchestrator", specifier = "==1.0.0" }},
-    {{ name = "cao-decider", {key} = "{location}" }},
+    {{ name = "museloop", specifier = "==1.0.0" }},
+    {{ name = "museloop-decider", {key} = "{location}" }},
 ]
 
 [tool.options]
@@ -695,7 +695,7 @@ find-links = ["file:///opt/wheels"]
         assert result.exit_code != 0
         assert "the install sets find-links, no-index," in result.output
         assert str(receipt) in result.output
-        assert f"--with 'cao-decider @ {location}'" in result.output
+        assert f"--with 'museloop-decider @ {location}'" in result.output
         assert "'<the [tool.options] settings as uv flags>'" in result.output
         mock_run.assert_not_called()
 
@@ -705,13 +705,13 @@ find-links = ["file:///opt/wheels"]
     def test_index_settings_with_nothing_carried_unpin_as_before(
         self, _which, receipt_path, mock_run, tmp_path
     ):
-        # CAO and its extras have public names, so with nothing else to carry the
+        # MUSELOOP and its extras have public names, so with nothing else to carry the
         # recorded index changes nothing.
         receipt_path.return_value = _write(
             tmp_path,
             """
 [tool]
-requirements = [{ name = "cli-agent-orchestrator", extras = ["agui"], specifier = "==1.0.0" }]
+requirements = [{ name = "museloop", extras = ["agui"], specifier = "==1.0.0" }]
 
 [tool.options]
 index-url = "https://packages.example.com/simple"
@@ -729,7 +729,7 @@ index-url = "https://packages.example.com/simple"
     @pytest.mark.parametrize(
         "entry,shown",
         [
-            ('"cao-decider-demo"', "an unnamed requirement"),
+            ('"museloop-decider-demo"', "an unnamed requirement"),
             ('{ specifier = ">=1.0" }', "an unnamed requirement"),
             ('{ name = "d", path = "/w/d.whl", marker = "sys_platform == \'linux\'" }', "'d'"),
             ('{ name = "d", extras = "fast" }', "'d'"),
@@ -753,7 +753,7 @@ index-url = "https://packages.example.com/simple"
             f"""
 [tool]
 requirements = [
-    {{ name = "cli-agent-orchestrator", specifier = "==1.0.0" }},
+    {{ name = "museloop", specifier = "==1.0.0" }},
     {entry},
 ]
 """,
@@ -767,34 +767,34 @@ requirements = [
         mock_run.assert_not_called()
 
     @patch(f"{_MOD}.subprocess.run")
-    @patch(f"{_MOD}._classify_source", return_value=(_DIR, "/home/me/cli-agent-orchestrator"))
+    @patch(f"{_MOD}._classify_source", return_value=(_DIR, "/home/me/museloop"))
     @patch(f"{_MOD}._receipt_path")
     @patch(f"{_MOD}.shutil.which", return_value="/usr/bin/uv")
     def test_directory_informs_without_running_uv(self, _which, _rp, _cls, mock_run):
         result = CliRunner().invoke(update, [])
         assert result.exit_code != 0
         assert "local directory" in result.output
-        assert "/home/me/cli-agent-orchestrator" in result.output
+        assert "/home/me/museloop" in result.output
         # Reinstall shown as the definite step; git pull only as the common case.
-        assert "uv tool install /home/me/cli-agent-orchestrator --reinstall" in result.output
+        assert "uv tool install /home/me/museloop --reinstall" in result.output
         assert "git checkout" in result.output
         mock_run.assert_not_called()
 
     @patch(f"{_MOD}.subprocess.run")
-    @patch(f"{_MOD}._classify_source", return_value=(_PATH, "/home/me/dist/cao.whl"))
+    @patch(f"{_MOD}._classify_source", return_value=(_PATH, "/home/me/dist/museloop.whl"))
     @patch(f"{_MOD}._receipt_path")
     @patch(f"{_MOD}.shutil.which", return_value="/usr/bin/uv")
     def test_path_informs_without_running_uv(self, _which, _rp, _cls, mock_run):
         result = CliRunner().invoke(update, [])
         assert result.exit_code != 0
         assert "local path" in result.output
-        assert "/home/me/dist/cao.whl" in result.output
+        assert "/home/me/dist/museloop.whl" in result.output
         assert "rebuild" in result.output
         assert "git -C" not in result.output  # no git pull for a wheel
         mock_run.assert_not_called()
 
     @patch(f"{_MOD}.subprocess.run")
-    @patch(f"{_MOD}._classify_source", return_value=(_EDITABLE, "/home/me/cli-agent-orchestrator"))
+    @patch(f"{_MOD}._classify_source", return_value=(_EDITABLE, "/home/me/museloop"))
     @patch(f"{_MOD}._receipt_path")
     @patch(f"{_MOD}.shutil.which", return_value="/usr/bin/uv")
     def test_editable_informs_without_running_uv(self, _which, _rp, _cls, mock_run):
@@ -803,7 +803,7 @@ requirements = [
         assert "local editable" in result.output
         # Guidance must preserve the editable install (not convert to regular).
         assert (
-            "uv tool install --editable /home/me/cli-agent-orchestrator --reinstall"
+            "uv tool install --editable /home/me/museloop --reinstall"
             in result.output
         )
         mock_run.assert_not_called()
@@ -855,8 +855,8 @@ requirements = [
             f"""
 [tool]
 requirements = [
-    {{ name = "cli-agent-orchestrator", specifier = "==1.0.0" }},
-    {{ name = "cao-decider-demo", {key} = "{location}" }},
+    {{ name = "museloop", specifier = "==1.0.0" }},
+    {{ name = "museloop-decider-demo", {key} = "{location}" }},
 ]
 """,
         )
@@ -865,9 +865,9 @@ requirements = [
         result = CliRunner().invoke(update, [])
 
         assert result.exit_code != 0
-        assert mock_run.call_args.args[0][-2:] == ["--with", f"cao-decider-demo @ {location}"]
+        assert mock_run.call_args.args[0][-2:] == ["--with", f"museloop-decider-demo @ {location}"]
         assert (
-            "uv exited with code 1. If CAO was not installed via `uv tool install`, update "
+            "uv exited with code 1. If MUSELOOP was not installed via `uv tool install`, update "
             "it with the package manager you used instead, or a recorded package's source "
             "changed (see uv's message above)."
         ) in result.output

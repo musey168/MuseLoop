@@ -1,12 +1,12 @@
 """Prototype cross-tenant conformance test for AG-UI (``/agui/v1``), issue #1160.
 
-CAO has **no tenant model yet** (#778 is open): no request carries a tenant, an owner
+MUSELOOP has **no tenant model yet** (#778 is open): no request carries a tenant, an owner
 or a membership, and nothing in ``/agui/v1`` filters by one. So this file cannot, and
 does not, prove a tenant boundary. It pins what the surface does **today**, for a
 server with one operator, so that the day a tenant model lands these are the tests
 that must change on purpose:
 
-* with the surface off (``CAO_AGUI_ENABLED`` and ``CAO_MCP_APPS_ENABLED`` unset) every
+* with the surface off (``MUSELOOP_AGUI_ENABLED`` and ``MUSELOOP_MCP_APPS_ENABLED`` unset) every
   ``/agui/v1`` route answers 404 with the same body to every caller, whatever
   tenant-looking header the caller sends;
 * with the surface on, the stream is one shared feed: two callers that present
@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
+from museloop.api.main import app
 
 TENANT_A = {"X-Tenant": "tenant-a"}
 TENANT_B = {"X-Tenant": "tenant-b"}
@@ -56,7 +56,7 @@ def _event(event_id: int, session: str, terminal: str) -> Dict[str, Any]:
 
 @pytest.fixture(autouse=True)
 def _flags_unset(monkeypatch):
-    for flag in ("CAO_AGUI_ENABLED", "CAO_MCP_APPS_ENABLED"):
+    for flag in ("MUSELOOP_AGUI_ENABLED", "MUSELOOP_MCP_APPS_ENABLED"):
         monkeypatch.delenv(flag, raising=False)
 
 

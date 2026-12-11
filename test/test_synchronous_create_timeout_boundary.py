@@ -16,7 +16,7 @@ failure while the server goes on building the worker.
 
 This test enumerates every create call site in the package and requires each to
 declare which regime it is in: derive its budget from
-:func:`cli_agent_orchestrator.utils.init_allowance.synchronous_create_timeout`,
+:func:`museloop.utils.init_allowance.synchronous_create_timeout`,
 defer unconditionally, or hand the budget to its caller (a parameterized helper,
 whose callers are then checked one call at a time). There is no allowlist.
 
@@ -55,10 +55,10 @@ import re
 from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, NamedTuple, Optional, Set
 
-import cli_agent_orchestrator
-from cli_agent_orchestrator.utils.init_allowance import init_allowance
+import museloop
+from museloop.utils.init_allowance import init_allowance
 
-_PACKAGE_ROOT = Path(cli_agent_orchestrator.__file__).parent
+_PACKAGE_ROOT = Path(museloop.__file__).parent
 
 # URL shapes of the two routes that initialize synchronously. An f-string is
 # reduced to a shape (every interpolation becomes ``{}``), so
@@ -72,7 +72,7 @@ _CREATE_ROUTE = re.compile(r"/sessions$|/sessions/\{\}/terminals$")
 # as a bare local of the same name or as an argument to ``.pop``/``.get``, and
 # only when it is UNCONDITIONAL. A function that sets it on one branch and not
 # on another has both regimes behind one POST, which is the exact shape of
-# #710: ``cao launch`` deferred when ``--headless`` and initialized synchronously
+# #710: ``museloop launch`` deferred when ``--headless`` and initialized synchronously
 # otherwise, from one ``mcp_request_timeout``.
 _DEFER_FIELDS = ("initial_message", "defer_init")
 
@@ -390,7 +390,7 @@ def test_every_synchronous_create_site_sizes_its_wait_from_provider_init_timeout
         "create call site(s) neither defer init nor size their wait from "
         "provider_init_timeout (issue #710). Pass "
         "``synchronous_create_timeout(...)`` from "
-        "``cli_agent_orchestrator.utils.init_allowance`` as the request timeout, "
+        "``museloop.utils.init_allowance`` as the request timeout, "
         f"or tell the server to defer unconditionally: {unsized}"
     )
 
@@ -453,9 +453,9 @@ def test_the_enumeration_classifies_the_known_create_sites():
 _PROBE_MODULE = '''
 """Scratch module: six evasions of the #710 scanner and three controls."""
 import requests
-from cli_agent_orchestrator.utils import orchestration
-from cli_agent_orchestrator.utils.init_allowance import synchronous_create_timeout
-from cli_agent_orchestrator.utils.orchestration import _create_terminal
+from museloop.utils import orchestration
+from museloop.utils.init_allowance import synchronous_create_timeout
+from museloop.utils.orchestration import _create_terminal
 
 API_BASE_URL = "http://127.0.0.1:9889"
 _CREATE_PATH = "/sessions"

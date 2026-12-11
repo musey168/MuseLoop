@@ -19,20 +19,20 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients import database
+from museloop.clients.database import (
     InboxModel,
     TerminalModel,
 )
-from cli_agent_orchestrator.clients.database import create_terminal as db_create_terminal
-from cli_agent_orchestrator.clients.database import delete_terminal as db_delete_terminal
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import create_terminal as db_create_terminal
+from museloop.clients.database import delete_terminal as db_delete_terminal
+from museloop.clients.database import (
     fail_orphaned_pending_messages,
     list_pending_receiver_ids_older_than,
 )
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.inbox import MessageStatus
-from cli_agent_orchestrator.services import terminal_service
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.inbox import MessageStatus
+from museloop.services import terminal_service
 
 
 def _seed_stale_pending_message(receiver_id: str, message: str = "stale") -> None:
@@ -41,7 +41,7 @@ def _seed_stale_pending_message(receiver_id: str, message: str = "stale") -> Non
         db.add(
             TerminalModel(
                 id=receiver_id,
-                tmux_session="cao-old",
+                tmux_session="museloop-old",
                 tmux_window="old-window",
                 provider="kiro_cli",
             )
@@ -64,7 +64,7 @@ class TestTerminalIdInUse:
     """The database predicate the allocator consults."""
 
     def test_live_terminal_claims_its_id(self):
-        db_create_terminal("live1234", "cao-s", "w", "kiro_cli")
+        db_create_terminal("live1234", "museloop-s", "w", "kiro_cli")
 
         assert database.terminal_id_in_use("live1234") is True
 
@@ -74,7 +74,7 @@ class TestTerminalIdInUse:
     def test_idempotency_mapping_keeps_a_deleted_terminals_id_reserved(self):
         db_create_terminal(
             "gone1234",
-            "cao-s",
+            "museloop-s",
             "w",
             "kiro_cli",
             idempotency_key="key-1",
@@ -90,8 +90,8 @@ class TestTerminalIdInUse:
         assert database.terminal_id_in_use("gone5678") is True
 
 
-@patch("cli_agent_orchestrator.services.terminal_service.terminal_id_in_use")
-@patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
+@patch("museloop.services.terminal_service.terminal_id_in_use")
+@patch("museloop.services.terminal_service.generate_terminal_id")
 class TestAllocateTerminalId:
     """The retry loop around the generator."""
 
@@ -126,15 +126,15 @@ class TestCreateTerminalAvoidsReissuedIds:
     """The acceptance scenario end to end: a queued message must not follow the id."""
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_new_terminal_gets_a_fresh_id_and_the_queued_message_stays_orphaned(
         self,
         mock_load_profile,
@@ -152,7 +152,7 @@ class TestCreateTerminalAvoidsReissuedIds:
         # The generator's first draw is the deleted terminal's id. Without the
         # allocator this is the id the new terminal would launch and persist.
         mock_gen_id.side_effect = ["aaaaaaaa", "bbbbbbbb"]
-        mock_gen_session.return_value = "cao-new"
+        mock_gen_session.return_value = "museloop-new"
         mock_gen_window.return_value = "developer-abcd"
         mock_backend.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")

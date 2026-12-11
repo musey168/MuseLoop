@@ -12,9 +12,9 @@ import re
 
 import pytest
 
-from cli_agent_orchestrator.constants import WORKFLOW_PLACEHOLDER_RE
-from cli_agent_orchestrator.models.workflow import WorkflowSpec, _has_placeholder, validate_only
-from cli_agent_orchestrator.services import workflow_service
+from museloop.constants import WORKFLOW_PLACEHOLDER_RE
+from museloop.models.workflow import WorkflowSpec, _has_placeholder, validate_only
+from museloop.services import workflow_service
 
 _ENGINE = re.compile(WORKFLOW_PLACEHOLDER_RE)
 

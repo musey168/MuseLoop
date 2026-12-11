@@ -30,28 +30,28 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
-PACKAGE = Path(__file__).resolve().parents[1] / "src" / "cli_agent_orchestrator"
+PACKAGE = Path(__file__).resolve().parents[1] / "src" / "museloop"
 
 # A write path whose pre-image may be a lenient load, with the reason it is allowed.
 # Keys are "<path relative to src/>::<qualified function name>".
 ALLOWLIST: Dict[str, str] = {
-    "cli_agent_orchestrator/services/config_service.py::_load_raw": (
+    "museloop/services/config_service.py::_load_raw": (
         "The legacy config.json migration is a write on a read path. It is "
         "suppressed when the settings.json read actually failed (#737); only an "
         "absent file reaches it. Pinned by test_config_service.py's "
         "legacy-migration tests."
     ),
-    "cli_agent_orchestrator/services/config_service.py::_get_from_file": (
+    "museloop/services/config_service.py::_get_from_file": (
         "Read-only accessor; reaches a write only through _load_raw's migration, " "above."
     ),
-    "cli_agent_orchestrator/providers/kimi_runtime_home.py::"
+    "museloop/providers/kimi_runtime_home.py::"
     "KimiCodeRuntimeHomeBuilder.build": (
         "read_user_mcp_servers() degrades to {} by design, but the write target is "
-        "the CAO-owned runtime home, NOT the user file that was read. An "
-        "unparseable user mcp.json loses its servers from the CAO copy; the user's "
+        "the MUSELOOP-owned runtime home, NOT the user file that was read. An "
+        "unparseable user mcp.json loses its servers from the MUSELOOP copy; the user's "
         "own file is never rewritten."
     ),
-    "cli_agent_orchestrator/services/ephemeral_service.py::decision_inputs": (
+    "museloop/services/ephemeral_service.py::decision_inputs": (
         "_stored_spec() degrades an unreadable or modified spec to None by design: "
         "the claimed launch then asks no decider and keeps the fallback the claim "
         "finalized (#1068). Every JSON write it reaches is an archive update through "
@@ -60,7 +60,7 @@ ALLOWLIST: Dict[str, str] = {
         "write when that read fails. _stored_spec returns None, not a default, and "
         "the spec file is write-once."
     ),
-    "cli_agent_orchestrator/api/main.py::_prepare_delegation": (
+    "museloop/api/main.py::_prepare_delegation": (
         "_recorded_tier() degrades an unreadable decision record to None by design "
         "(#1068), the same as an unwritten one: recheck_decided then reverse-maps the "
         "plan's model through the settings snapshot it validates, or launches the stored "
@@ -71,7 +71,7 @@ ALLOWLIST: Dict[str, str] = {
         "collects the name, the decided event's record ids), which re-reads the archive "
         "itself and skips the write when that read fails."
     ),
-    "cli_agent_orchestrator/utils/opencode_config.py::_reconcile_agent_grants": (
+    "museloop/utils/opencode_config.py::_reconcile_agent_grants": (
         "FALSE POSITIVE of the heuristic (#1289): _record_grants() returns a bool, 'was the "
         "record written', not a loaded document, so there is no fallback value to write. It "
         "reads the sidecar fail-closed (_load_grant_record_or_raise) and, on an unreadable or "
@@ -85,16 +85,16 @@ ALLOWLIST: Dict[str, str] = {
     # --- Live instances of the #737 class, found by this guard. Each rewrites the
     # --- same file it read leniently. Recorded, not fixed here: they are separate
     # --- issues (see .sweep/out/guard.md for GH#737).
-    "cli_agent_orchestrator/providers/antigravity_cli.py::"
+    "museloop/providers/antigravity_cli.py::"
     "AntigravityCliProvider._register_mcp_servers": (
         "LIVE #737-class defect, separate issue: an unparseable "
         "~/.gemini/config/mcp_config.json falls back to {} and is rewritten, "
-        "deleting the user's non-CAO servers the docstring promises to preserve."
+        "deleting the user's non-MUSELOOP servers the docstring promises to preserve."
     ),
     # (``_unregister_mcp_servers`` rewrites the same file and is NOT flagged: its
     # write sits inside the try that swallows, so a parse failure skips the write.
     # Same file, same module, one method safe and one destructive.)
-    "cli_agent_orchestrator/providers/claude_code.py::"
+    "museloop/providers/claude_code.py::"
     "ClaudeCodeProvider._ensure_skip_bypass_prompt_setting": (
         "LIVE #737-class defect, separate issue: an unparseable "
         "~/.claude/settings.json is swallowed and replaced with "

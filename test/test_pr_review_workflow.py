@@ -1,8 +1,8 @@
-"""Tests for the CAO pull request review workflow of this repository.
+"""Tests for the MUSELOOP pull request review workflow of this repository.
 
 The scripts live under ``.github/pr-review/``, so ``--cov=src`` does not cover them, and
-the tests load both scripts by path. Fakes replace every CAO and GitHub call: the
-tests use no network and no CAO server. Fakes also replace the Git calls, except in
+the tests load both scripts by path. Fakes replace every MUSELOOP and GitHub call: the
+tests use no network and no MUSELOOP server. Fakes also replace the Git calls, except in
 one ``collect`` test that runs git on a new local repository, because only git
 shows which ``.gitattributes`` it applies.
 """
@@ -28,10 +28,10 @@ import pytest
 import yaml
 from markdown_it import MarkdownIt
 
-from cao_workflow import ShimHTTPError, ShimTransportError
-from cao_workflow._transport import _TRANSPORT_SLACK
-from cli_agent_orchestrator.constants import WORKFLOW_RUN_REQUEST_TIMEOUT, WORKFLOW_SCRIPT_TIMEOUT
-from cli_agent_orchestrator.services.script_lint import lint_script
+from museloop_workflow import ShimHTTPError, ShimTransportError
+from museloop_workflow._transport import _TRANSPORT_SLACK
+from museloop.constants import WORKFLOW_RUN_REQUEST_TIMEOUT, WORKFLOW_SCRIPT_TIMEOUT
+from museloop.services.script_lint import lint_script
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REVIEW_DIR = REPO_ROOT / ".github" / "pr-review"
@@ -186,7 +186,7 @@ def github_review() -> ModuleType:
 
 @pytest.fixture(autouse=True)
 def _no_runner_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "CAO_API_BASE_URL", "CAO_WORKFLOW_RUN_ID"):
+    for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "MUSELOOP_API_BASE_URL", "MUSELOOP_WORKFLOW_RUN_ID"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -447,7 +447,7 @@ def _context(pr_review: ModuleType, source_dir: Path, settled: list[Any]) -> dic
 
 
 def _schema_check(pr_review: ModuleType, value: Any, schema: dict[str, Any]) -> list[str]:
-    """The errors of the script's validator, after a check that CAO's validator agrees."""
+    """The errors of the script's validator, after a check that MUSELOOP's validator agrees."""
     jsonschema.Draft202012Validator.check_schema(schema)
     errors = pr_review.schema_errors(value, schema)
     assert (errors == []) is jsonschema.Draft202012Validator(schema).is_valid(value)
@@ -460,8 +460,8 @@ def _assert_publishable(github_review: ModuleType, review: Any, engine: str = "k
     )
 
 
-class FakeCao:
-    """CAO stand-in: ``step`` records the call and puts the seat's result in the run view.
+class FakeMuseloop:
+    """MUSELOOP stand-in: ``step`` records the call and puts the seat's result in the run view.
 
     An outcome is a report (returned with ``workflow_return``), None (no
     ``workflow_return`` call) or an exception (the step fails and raises it). A
@@ -504,10 +504,10 @@ class FakeCao:
         return [call["step_id"] for call in self.calls]
 
 
-class LateCao(FakeCao):
-    """The step call of ``late`` times out, and CAO ends the step after one more view read.
+class LateMuseloop(FakeMuseloop):
+    """The step call of ``late`` times out, and MUSELOOP ends the step after one more view read.
 
-    CAO can still end a step after its step call timed out (see SETTLE_TIMEOUT in
+    MUSELOOP can still end a step after its step call timed out (see SETTLE_TIMEOUT in
     pr_review.py), so the first view read after the call shows the step as running.
     """
 
@@ -533,7 +533,7 @@ class LateCao(FakeCao):
         return view
 
 
-class SlowCao(FakeCao):
+class SlowMuseloop(FakeMuseloop):
     """Each phase uses all of its time: the step timeout and PHASE_SLACK.
 
     The seats of one phase run at the same time, so only the first seat of a phase
@@ -558,14 +558,14 @@ def _run_review(
     pr_review: ModuleType,
     workspace: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
-    cao: FakeCao,
+    museloop: FakeMuseloop,
     **changes: Any,
 ) -> dict[str, Any]:
-    """Run the review through the real ``run_seat``, with CAO's ``step`` faked."""
-    monkeypatch.setattr(pr_review, "step", cao.step)
+    """Run the review through the real ``run_seat``, with MUSELOOP's ``step`` faked."""
+    monkeypatch.setattr(pr_review, "step", museloop.step)
     config = pr_review.load_config(_inputs(workspace, **changes))
     evidence = pr_review.load_evidence(config["evidence_dir"])
-    return pr_review.run_review(config, evidence, pr_review.run_seat, cao.read_view)
+    return pr_review.run_review(config, evidence, pr_review.run_seat, museloop.read_view)
 
 
 # --------------------------------------------------------------------------
@@ -578,7 +578,7 @@ def test_workflow_passes_static_validation() -> None:
     result = lint_script(path.read_text(encoding="utf-8"), str(path))
 
     # The one warning is for the time module, which settled_view uses only to
-    # poll the CAO run view (see SETTLE_TIMEOUT in pr_review.py).
+    # poll the MUSELOOP run view (see SETTLE_TIMEOUT in pr_review.py).
     assert result.status == "pass"
     assert [(item.rule_id, item.severity) for item in result.findings] == [
         ("nondeterminism", "warning")
@@ -589,7 +589,7 @@ def test_workflow_passes_static_validation() -> None:
 def test_seat_profiles_grant_only_the_read_tools(pr_review: ModuleType) -> None:
     # The README names this grant as the only control that stops a seat from writing
     # files or running commands, so another tool, server or key must fail here.
-    cao_mcp_server = {"type": "stdio", "command": "cao-mcp-server", "args": []}
+    museloop_mcp_server = {"type": "stdio", "command": "museloop-mcp-server", "args": []}
     for profile in sorted(set(pr_review.SEAT_PROFILES.values())):
         text = (REVIEW_DIR / f"{profile}.md").read_text(encoding="utf-8")
         metadata = frontmatter.loads(text).metadata
@@ -598,7 +598,7 @@ def test_seat_profiles_grant_only_the_read_tools(pr_review: ModuleType) -> None:
             "name": profile,
             "description": metadata["description"],
             "allowedTools": ["fs_read", "fs_list"],
-            "mcpServers": {"cao-mcp-server": cao_mcp_server},
+            "mcpServers": {"museloop-mcp-server": museloop_mcp_server},
         }
 
 
@@ -1623,14 +1623,14 @@ def test_render_sections_names_an_idle_reviewer_in_the_full_and_compact_body(
             "HTTP 502 (provider_error)",
         ),
         (ShimHTTPError(504, "the step timed out"), "HTTP 504"),
-        # CAO refuses to start the agent, for example when kiro-cli shows no model.
+        # MUSELOOP refuses to start the agent, for example when kiro-cli shows no model.
         (
             ShimHTTPError(400, json.dumps({"detail": "Kiro agent identity not confirmed"})),
             "HTTP 400",
         ),
         (ShimHTTPError(429, json.dumps({"detail": {"kind": "Not a kind!"}})), "HTTP 429"),
         (ShimHTTPError(500, "Internal Server Error"), "HTTP 500"),
-        (ShimTransportError("the connection was reset"), "no answer from the CAO server"),
+        (ShimTransportError("the connection was reset"), "no answer from the MUSELOOP server"),
         (TimeoutError(), "timed out"),
     ],
 )
@@ -1696,8 +1696,8 @@ def test_run_seat_passes_the_seat_options_to_step(
 def test_read_run_view_reads_the_steps_of_this_run(
     pr_review: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("CAO_API_BASE_URL", "http://127.0.0.1:9889/")
-    monkeypatch.setenv("CAO_WORKFLOW_RUN_ID", "pr review/7")
+    monkeypatch.setenv("MUSELOOP_API_BASE_URL", "http://127.0.0.1:9889/")
+    monkeypatch.setenv("MUSELOOP_WORKFLOW_RUN_ID", "pr review/7")
     views = [{"steps": [{"id": "reviewer-a", "state": "completed"}, "noise"]}, {"steps": None}]
     requests: list[tuple[str, float]] = []
 
@@ -1713,7 +1713,7 @@ def test_read_run_view_reads_the_steps_of_this_run(
         pr_review.read_run_view()
 
 
-DROPPED = {"cao_output_dropped": "oversize", "original_bytes": 300_000, "detail": "not kept"}
+DROPPED = {"museloop_output_dropped": "oversize", "original_bytes": 300_000, "detail": "not kept"}
 
 
 @pytest.mark.parametrize(
@@ -1736,7 +1736,7 @@ DROPPED = {"cao_output_dropped": "oversize", "original_bytes": 300_000, "detail"
         ({"state": "completed", "output_json": "[]"}, "invalid report: it is not an object"),
         (
             {"state": "completed", "output_json": json.dumps(DROPPED)},
-            "no report: CAO did not keep it (too large or unreadable)",
+            "no report: MUSELOOP did not keep it (too large or unreadable)",
         ),
         (
             {"state": "completed_unvalidated", "output_json": json.dumps({"summary": "x"})},
@@ -1768,7 +1768,7 @@ def test_seat_report_returns_a_valid_report(pr_review: ModuleType, state: str) -
 
 
 def test_seat_report_reads_a_whole_number_float_as_an_integer(pr_review: ModuleType) -> None:
-    # CAO accepts 12.0 as an integer (JSON Schema Draft 2020-12), so the script must too.
+    # MUSELOOP accepts 12.0 as an integer (JSON Schema Draft 2020-12), so the script must too.
     schema = pr_review.reviewer_schema(6, CHECK_IDS)
     whole = json.dumps(_reviewer_report(_finding(line=12))).replace('"line": 12', '"line": 12.0')
     part = whole.replace('"line": 12.0', '"line": 12.5')
@@ -1894,7 +1894,7 @@ def test_run_phase_runs_a_seat_with_no_report_again_in_the_time_that_is_left(
     [
         # Less than MIN_STEP_TIMEOUT (300 s) of the 1800 s step timeout is left.
         pytest.param(None, "completed", 1501.0, id="too-little-time-left"),
-        # CAO still runs the step, so a second try would run the seat twice.
+        # MUSELOOP still runs the step, so a second try would run the seat twice.
         pytest.param("HTTP 504", "running", 0.0, id="step-still-open"),
     ],
 )
@@ -1922,7 +1922,7 @@ def test_run_review_settles_candidates_with_the_voters_and_the_adjudicator(
     workspace: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    cao = FakeCao(
+    museloop = FakeMuseloop(
         {
             "reviewer-a": _reviewer_report(
                 _finding("Cache key ignores the tenant", "P1", line=2),
@@ -1959,17 +1959,17 @@ def test_run_review_settles_candidates_with_the_voters_and_the_adjudicator(
     )
 
     review = _run_review(
-        pr_review, workspace, monkeypatch, cao, model_a="model-a", model_b="model-b"
+        pr_review, workspace, monkeypatch, museloop, model_a="model-a", model_b="model-b"
     )
 
-    seats = cao.seats()
+    seats = museloop.seats()
     assert (sorted(seats[:2]), sorted(seats[2:4]), sorted(seats[4:6]), seats[6:]) == (
         list(STAGE_STEPS),
         ["reviewer-a", "reviewer-b"],
         ["vote-1", "vote-2"],
         ["adjudicator"],
     )
-    assert {c["step_id"]: (c["profile"], c["model"]) for c in cao.calls} == {
+    assert {c["step_id"]: (c["profile"], c["model"]) for c in museloop.calls} == {
         "reviewer-a-justification": ("pr_reviewer", "model-a"),
         "reviewer-b-justification": ("pr_reviewer", "model-b"),
         "reviewer-a": ("pr_reviewer", "model-a"),
@@ -1979,7 +1979,7 @@ def test_run_review_settles_candidates_with_the_voters_and_the_adjudicator(
         "adjudicator": ("pr_adjudicator", "model-a"),
     }
     work_dir = str(workspace["work"].resolve())
-    assert {(c["engine"], c["working_directory"], c["timeout"]) for c in cao.calls} == {
+    assert {(c["engine"], c["working_directory"], c["timeout"]) for c in museloop.calls} == {
         ("kiro_cli", work_dir, 1800.0)
     }
     assert review["result_states"] == ["changes_required", "owner_decision_required"]
@@ -2016,7 +2016,7 @@ def test_run_review_settles_candidates_with_the_voters_and_the_adjudicator(
         _vote("confirm", "P2"),
     ]
     assert (panel_dir / "reports.json").is_file()
-    prompts = {c["step_id"]: c["prompt"] for c in cao.calls}
+    prompts = {c["step_id"]: c["prompt"] for c in museloop.calls}
     policy_line = f"apply it: {workspace['policy'].resolve()}\n"
     assert all(policy_line in prompt for prompt in prompts.values())
     for prompt in prompts.values():
@@ -2035,11 +2035,11 @@ def test_run_review_without_candidates_runs_only_the_reviewers(
     workspace: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    cao = FakeCao({"reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report()})
+    museloop = FakeMuseloop({"reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report()})
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao)
+    review = _run_review(pr_review, workspace, monkeypatch, museloop)
 
-    assert sorted(cao.seats()) == sorted([*REVIEWERS, *STAGE_STEPS])
+    assert sorted(museloop.seats()) == sorted([*REVIEWERS, *STAGE_STEPS])
     assert review["panel"] == {
         "reviewer-a": "valid",
         "reviewer-b": "valid",
@@ -2061,19 +2061,19 @@ def test_run_review_in_single_mode_runs_one_reviewer_and_accepts_its_findings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     findings = (_finding("Missing cache test", "P2"), _finding("Unused import", "P3", line=3))
-    cao = FakeCao({"reviewer-a": _reviewer_report(*findings)})
+    museloop = FakeMuseloop({"reviewer-a": _reviewer_report(*findings)})
 
     review = _run_review(
         pr_review,
         workspace,
         monkeypatch,
-        cao,
+        museloop,
         reviewers="single",
         model_a="model-a",
         model_b="model-b",
     )
 
-    assert [(c["step_id"], c["model"]) for c in cao.calls] == [
+    assert [(c["step_id"], c["model"]) for c in museloop.calls] == [
         ("reviewer-a-justification", "model-a"),
         ("reviewer-a", "model-a"),
     ]
@@ -2194,12 +2194,12 @@ def test_run_review_runs_the_line_review_only_after_stage_1_finds_the_pr_justifi
     verdicts: dict[str, Optional[str]],
     rule: Callable[[ModuleType], str],
 ) -> None:
-    cao = FakeCao({**stage, "reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report()})
+    museloop = FakeMuseloop({**stage, "reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report()})
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao, reviewers=reviewers)
+    review = _run_review(pr_review, workspace, monkeypatch, museloop, reviewers=reviewers)
 
     # The seats of one phase run at the same time, so only the order of the phases is fixed.
-    seats, ran, start = cao.seats(), [], 0
+    seats, ran, start = museloop.seats(), [], 0
     for phase in phases:
         ran.append(sorted(seats[start : start + len(phase)]))
         start += len(phase)
@@ -2214,7 +2214,7 @@ def test_run_review_runs_the_line_review_only_after_stage_1_finds_the_pr_justifi
     # The artifact keeps the full text of each stage 1 report.
     assert review["justification_reports"] == {
         seat: (
-            cao.outcomes.get(f"{seat}-justification", _justification_report()) if verdict else None
+            museloop.outcomes.get(f"{seat}-justification", _justification_report()) if verdict else None
         )
         for seat, verdict in verdicts.items()
     }
@@ -2268,9 +2268,9 @@ def test_the_agents_table_gives_the_stage_1_and_line_review_status_of_each_seat(
     stage: dict[str, Any],
     rows: list[str],
 ) -> None:
-    cao = FakeCao({**stage, "reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report()})
+    museloop = FakeMuseloop({**stage, "reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report()})
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao)
+    review = _run_review(pr_review, workspace, monkeypatch, museloop)
 
     header = ["| Agent | Model | Stage 1 report | Line review report |", "|---|---|---|---|"]
     agents = review["sections"].split("## Agents\n\n", 1)[1].split("\n\n", 1)[0]
@@ -2282,7 +2282,7 @@ def test_run_review_gives_the_tie_break_voter_the_stage_1_reports_without_review
     workspace: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    cao = FakeCao(
+    museloop = FakeMuseloop(
         {
             **SPLIT_STAGE,
             "vote-1-justification": _justification_report(risk=False),
@@ -2291,13 +2291,13 @@ def test_run_review_gives_the_tie_break_voter_the_stage_1_reports_without_review
         }
     )
 
-    _run_review(pr_review, workspace, monkeypatch, cao, model_a="model-a", model_b="model-b")
+    _run_review(pr_review, workspace, monkeypatch, museloop, model_a="model-a", model_b="model-b")
 
     path = workspace["evidence"].resolve() / "panel" / "justification.json"
     text = path.read_text(encoding="utf-8")
     assert "reviewer-" not in text
     assert json.loads(text)["reports"] == [report["checks"] for report in SPLIT_STAGE.values()]
-    [call] = [c for c in cao.calls if c["step_id"] == "vote-1-justification"]
+    [call] = [c for c in museloop.calls if c["step_id"] == "vote-1-justification"]
     assert (call["profile"], call["model"]) == ("pr_voter", "model-a")
     assert f"without the names of the reviewers: {path}\n" in call["prompt"]
 
@@ -2307,7 +2307,7 @@ def test_each_prompt_lists_only_the_checks_of_its_stage(
     workspace: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    cao = FakeCao(
+    museloop = FakeMuseloop(
         {
             **SPLIT_STAGE,
             "vote-1-justification": _justification_report(risk=False),
@@ -2316,9 +2316,9 @@ def test_each_prompt_lists_only_the_checks_of_its_stage(
         }
     )
 
-    _run_review(pr_review, workspace, monkeypatch, cao)
+    _run_review(pr_review, workspace, monkeypatch, museloop)
 
-    prompts = {call["step_id"]: call["prompt"] for call in cao.calls}
+    prompts = {call["step_id"]: call["prompt"] for call in museloop.calls}
     assert set(prompts) == {*STAGE_STEPS, "vote-1-justification", *REVIEWERS}
     stage_list = "The stage 1 checks of the policy:\n- J1. First principles\n- J2. Design\n\n"
     line_list = "The line checks of the policy:\n- A1. Correctness\n- A2. Security\n\n"
@@ -2329,7 +2329,7 @@ def test_each_prompt_lists_only_the_checks_of_its_stage(
 
 
 @pytest.mark.parametrize("reviewers", ["panel", "single"])
-def test_run_review_ends_each_phase_before_the_cao_script_limit(
+def test_run_review_ends_each_phase_before_the_museloop_script_limit(
     pr_review: ModuleType,
     github_review: ModuleType,
     workspace: dict[str, Path],
@@ -2337,7 +2337,7 @@ def test_run_review_ends_each_phase_before_the_cao_script_limit(
     reviewers: str,
 ) -> None:
     # Each phase uses all of its time, and the panel needs the stage 1 voter.
-    cao = SlowCao(
+    museloop = SlowMuseloop(
         {
             **SPLIT_STAGE,
             "vote-1-justification": _justification_report(risk=False),
@@ -2346,15 +2346,15 @@ def test_run_review_ends_each_phase_before_the_cao_script_limit(
         },
         pr_review.PHASE_SLACK,
     )
-    monkeypatch.setattr(pr_review, "step", cao.step)
+    monkeypatch.setattr(pr_review, "step", museloop.step)
     seat_time = pr_review.MAX_STEP_TIMEOUT
     config = pr_review.load_config(_inputs(workspace, reviewers=reviewers, step_timeout=seat_time))
     evidence = pr_review.load_evidence(config["evidence_dir"])
 
-    review = pr_review.run_review(config, evidence, pr_review.run_seat, cao.read_view, cao.clock)
+    review = pr_review.run_review(config, evidence, pr_review.run_seat, museloop.read_view, museloop.clock)
 
-    timeouts = {call["step_id"]: call["timeout"] for call in cao.calls}
-    assert cao.now <= pr_review.RUN_BUDGET
+    timeouts = {call["step_id"]: call["timeout"] for call in museloop.calls}
+    assert museloop.now <= pr_review.RUN_BUDGET
     if reviewers == "single":
         assert timeouts == {"reviewer-a-justification": seat_time, "reviewer-a": seat_time}
         assert review["panel"] == {"reviewer-a": "valid"}
@@ -2370,7 +2370,7 @@ def test_run_review_ends_each_phase_before_the_cao_script_limit(
         # gives the time of its phase. A phase with the full step timeout does not.
         cut = (
             f"; this phase had {int(line_time)} s, not the step timeout of {seat_time} s, "
-            "so that it ends before the CAO time limit"
+            "so that it ends before the MUSELOOP time limit"
         )
         assert review["step_timeout"] == seat_time
         assert review["justification"]["panel"] == dict.fromkeys([*REVIEWERS, "vote-1"], "valid")
@@ -2389,9 +2389,9 @@ def test_run_review_is_incomplete_when_no_reviewer_checked_a_check(
     workspace: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    cao = FakeCao({"reviewer-a": _reviewer_report(statuses={"A2": "not_checked"})})
+    museloop = FakeMuseloop({"reviewer-a": _reviewer_report(statuses={"A2": "not_checked"})})
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao, reviewers="single")
+    review = _run_review(pr_review, workspace, monkeypatch, museloop, reviewers="single")
 
     assert review["not_checked_ids"] == ["A2"]
     assert (review["result_states"], review["review_complete"]) == (["incomplete"], False)
@@ -2459,10 +2459,10 @@ def test_editorial_check_from_trusted_policy_reaches_the_review_result(
             }
         ]
 
-    cao = FakeCao({"reviewer-a": report})
-    review = _run_review(pr_review, workspace, monkeypatch, cao, reviewers="single")
+    museloop = FakeMuseloop({"reviewer-a": report})
+    review = _run_review(pr_review, workspace, monkeypatch, museloop, reviewers="single")
 
-    assert "- A10. Documentation and editorial quality" in cao.calls[1]["prompt"]
+    assert "- A10. Documentation and editorial quality" in museloop.calls[1]["prompt"]
     assert review["result_states"] == [result]
     assert f"A10 {status.replace('_', ' ')}: {note}" in review["sections"]
     if result == "changes_required":
@@ -2570,11 +2570,11 @@ def test_editorial_coverage_requires_a_checked_report_that_read_the_changed_docs
         }
         report["checks"]["A10"] = {"status": status, "note": "Editorial coverage for this change."}
         seat_reports[seat] = report
-    cao = FakeCao(seat_reports)
+    museloop = FakeMuseloop(seat_reports)
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao)
+    review = _run_review(pr_review, workspace, monkeypatch, museloop)
 
-    for call in cao.calls:
+    for call in museloop.calls:
         if call["step_id"] not in REVIEWERS:
             continue
         if required:
@@ -2602,9 +2602,9 @@ def test_run_review_is_incomplete_when_the_reviewer_read_no_file_and_checked_no_
         skipped=(1, 2, 3, 4, 5, 6),
         statuses=dict.fromkeys(CHECK_IDS, "not_applicable"),
     )
-    cao = FakeCao({"reviewer-a": report})
+    museloop = FakeMuseloop({"reviewer-a": report})
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao, reviewers="single")
+    review = _run_review(pr_review, workspace, monkeypatch, museloop, reviewers="single")
 
     assert review["not_checked_ids"] == []
     assert (review["result_states"], review["review_complete"]) == (["incomplete"], False)
@@ -2638,9 +2638,9 @@ def test_run_review_drops_a_finding_that_is_not_in_the_head_commit(
         # The checkout holds this file, but the commit does not.
         _finding("Git metadata", "P1", path=".git/config", line=1),
     )
-    cao = FakeCao({"reviewer-a": _reviewer_report(*findings)})
+    museloop = FakeMuseloop({"reviewer-a": _reviewer_report(*findings)})
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao, reviewers="single")
+    review = _run_review(pr_review, workspace, monkeypatch, museloop, reviewers="single")
 
     outside = "the path is not a file in the head commit"
     link = "the path is a symbolic link"
@@ -2721,7 +2721,7 @@ def test_run_review_reports_missing_seat_reports_as_incomplete(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    cao = FakeCao(
+    museloop = FakeMuseloop(
         {
             "reviewer-a": _reviewer_report(_finding()),
             "reviewer-b": ShimHTTPError(502, "the provider failed"),
@@ -2734,9 +2734,9 @@ def test_run_review_reports_missing_seat_reports_as_incomplete(
     )
 
     voters = _voter_workspace(tmp_path)
-    review = _run_review(pr_review, workspace, monkeypatch, cao, voter_work_dir=str(voters))
+    review = _run_review(pr_review, workspace, monkeypatch, museloop, voter_work_dir=str(voters))
 
-    assert {c["step_id"]: c["working_directory"] for c in cao.calls} == {
+    assert {c["step_id"]: c["working_directory"] for c in museloop.calls} == {
         "reviewer-a-justification": str(workspace["work"]),
         "reviewer-b-justification": str(workspace["work"]),
         "reviewer-a": str(workspace["work"]),
@@ -2758,7 +2758,7 @@ def test_run_review_reports_missing_seat_reports_as_incomplete(
         # A step call that timed out used all of its time, so it gets no second try.
         "adjudicator": failed + "timed out",
     }
-    assert "adjudicator-retry" not in cao.seats()
+    assert "adjudicator-retry" not in museloop.seats()
     assert review["result_states"] == ["owner_decision_required", "incomplete"]
     assert review["review_complete"] is False
     assert review["owner_question_ids"] == ["F1"]
@@ -2782,9 +2782,9 @@ def test_run_review_is_incomplete_when_only_one_panel_seat_fails(
         "vote-2": {"votes": {"F1": _vote("confirm", "P3")}},
         "adjudicator": {"decisions": {"F1": _decision("accept", "P3")}},
     }
-    cao = FakeCao({**reports, failed_seat: TimeoutError()})
+    museloop = FakeMuseloop({**reports, failed_seat: TimeoutError()})
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao)
+    review = _run_review(pr_review, workspace, monkeypatch, museloop)
 
     failed = "no report: the step ended in state failed (provider_error); the step call failed: "
     assert review["panel"] == {**dict.fromkeys(SEATS, "valid"), failed_seat: failed + "timed out"}
@@ -2802,11 +2802,11 @@ def test_run_review_treats_a_report_with_a_lone_surrogate_as_invalid(
     # The report of reviewer-b is valid JSON, but UTF-8 cannot encode its summary,
     # so writing it to reports.json would stop the whole panel.
     invalid = {**_reviewer_report(), "summary": "\ud800"}
-    cao = FakeCao(
+    museloop = FakeMuseloop(
         {"reviewer-a": _reviewer_report(), "reviewer-b": invalid, "reviewer-b-retry": invalid}
     )
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao)
+    review = _run_review(pr_review, workspace, monkeypatch, museloop)
 
     assert review["panel"]["reviewer-a"] == "valid"
     surrogate = "invalid report: $.summary has a lone surrogate"
@@ -2826,7 +2826,7 @@ def test_run_review_waits_for_a_seat_whose_step_call_timed_out(
     late_seat: str,
 ) -> None:
     monkeypatch.setattr(pr_review, "SETTLE_POLL_INTERVAL", 0.0)
-    cao = LateCao(
+    museloop = LateMuseloop(
         {
             "reviewer-a": _reviewer_report(_finding("Unused import", "P3", line=3)),
             "reviewer-b": _reviewer_report(),
@@ -2837,7 +2837,7 @@ def test_run_review_waits_for_a_seat_whose_step_call_timed_out(
         late_seat,
     )
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao)
+    review = _run_review(pr_review, workspace, monkeypatch, museloop)
 
     assert review["panel"] == dict.fromkeys(SEATS, "valid")
     assert review["result_states"] == ["no_blocking_findings"]
@@ -2851,11 +2851,11 @@ def test_run_review_is_incomplete_when_a_reviewer_does_not_list_a_changed_file(
     workspace: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    cao = FakeCao(
+    museloop = FakeMuseloop(
         {"reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report(reviewed=(1, 2, 3, 4, 5))}
     )
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao)
+    review = _run_review(pr_review, workspace, monkeypatch, museloop)
 
     assert review["panel"]["reviewer-b"] == "valid"
     assert review["result_states"] == ["incomplete"]
@@ -2869,24 +2869,24 @@ def test_run_review_blocks_when_no_reviewer_returns_a_report(
     pr_review: ModuleType, workspace: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lost = ShimTransportError("connection reset")
-    cao = FakeCao(
+    museloop = FakeMuseloop(
         {"reviewer-a": None, "reviewer-b": lost, "reviewer-a-retry": None, "reviewer-b-retry": lost}
     )
 
     with pytest.raises(pr_review.Blocked) as caught:
-        _run_review(pr_review, workspace, monkeypatch, cao)
+        _run_review(pr_review, workspace, monkeypatch, museloop)
 
     none = "no report: the agent did not call workflow_return"
     failed = (
         "no report: the step ended in state failed (provider_error); "
-        "the step call failed: no answer from the CAO server"
+        "the step call failed: no answer from the MUSELOOP server"
     )
     assert str(caught.value) == (
         "no reviewer returned a valid report: "
         f"reviewer-a: {none} (second try; first try: {none}); "
         f"reviewer-b: {failed} (second try; first try: {failed})"
     )
-    assert sorted(cao.seats()) == sorted(
+    assert sorted(museloop.seats()) == sorted(
         [*STAGE_STEPS, "reviewer-a", "reviewer-a-retry", "reviewer-b", "reviewer-b-retry"]
     )
 
@@ -2897,7 +2897,7 @@ def test_run_review_uses_the_report_of_a_second_try(
     workspace: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    cao = FakeCao(
+    museloop = FakeMuseloop(
         {
             "reviewer-a": None,
             "reviewer-a-retry": _reviewer_report(),
@@ -2905,13 +2905,13 @@ def test_run_review_uses_the_report_of_a_second_try(
         }
     )
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao)
+    review = _run_review(pr_review, workspace, monkeypatch, museloop)
 
     none = "no report: the agent did not call workflow_return"
     assert review["panel"]["reviewer-a"] == f"valid (second try; first try: {none})"
     assert review["panel"]["reviewer-b"] == "valid"
     assert review["review_complete"] is True
-    assert sorted(cao.seats()) == sorted(
+    assert sorted(museloop.seats()) == sorted(
         [*STAGE_STEPS, "reviewer-a", "reviewer-a-retry", "reviewer-b"]
     )
     _assert_publishable(github_review, review)
@@ -2933,12 +2933,12 @@ def test_run_review_refuses_the_panel_directory_of_another_run(
     panel_dir.mkdir()
     if owner is not None:
         (panel_dir / "run.json").write_text(json.dumps(owner), encoding="utf-8")
-    monkeypatch.setenv("CAO_WORKFLOW_RUN_ID", run_id)
-    cao = FakeCao({})
+    monkeypatch.setenv("MUSELOOP_WORKFLOW_RUN_ID", run_id)
+    museloop = FakeMuseloop({})
 
     with pytest.raises(pr_review.Blocked, match="panel directory from another run"):
-        _run_review(pr_review, workspace, monkeypatch, cao)
-    assert cao.calls == []
+        _run_review(pr_review, workspace, monkeypatch, museloop)
+    assert museloop.calls == []
 
 
 def test_run_review_takes_back_its_own_panel_directory_on_resume(
@@ -2947,17 +2947,17 @@ def test_run_review_takes_back_its_own_panel_directory_on_resume(
     workspace: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # cao workflow resume runs the script again with the same run ID. The panel
+    # museloop workflow resume runs the script again with the same run ID. The panel
     # files of the first attempt must not reach a seat that runs again.
-    monkeypatch.setenv("CAO_WORKFLOW_RUN_ID", "run-1")
+    monkeypatch.setenv("MUSELOOP_WORKFLOW_RUN_ID", "run-1")
     panel_dir = workspace["evidence"] / "panel"
     panel_dir.mkdir()
     (panel_dir / "run.json").write_text(json.dumps({"run_id": "run-1"}), encoding="utf-8")
     for name in ("candidates.json", "adjudication.json", "reports.json"):
         (panel_dir / name).write_text("stale", encoding="utf-8")
-    cao = FakeCao({"reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report()})
+    museloop = FakeMuseloop({"reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report()})
 
-    review = _run_review(pr_review, workspace, monkeypatch, cao)
+    review = _run_review(pr_review, workspace, monkeypatch, museloop)
 
     assert sorted(p.name for p in panel_dir.iterdir()) == ["reports.json", "run.json"]
     assert json.loads((panel_dir / "reports.json").read_text(encoding="utf-8"))["panel"]
@@ -2979,10 +2979,10 @@ def test_main_writes_a_blocked_review(
     assert outputs == [{"publishable": False, "blocked_reason": reason}]
 
 
-def test_main_writes_a_blocked_review_when_cao_refuses_to_start_the_reviewers(
+def test_main_writes_a_blocked_review_when_museloop_refuses_to_start_the_reviewers(
     pr_review: ModuleType, workspace: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # CAO answers 400 when it refuses to start an agent, for example a Kiro agent
+    # MUSELOOP answers 400 when it refuses to start an agent, for example a Kiro agent
     # that shows no model because the key is wrong. The run must not fail.
     refusal = json.dumps({"detail": "Kiro agent identity not confirmed for 'pr_reviewer'"})
     outputs: list[Any] = []
@@ -2994,7 +2994,7 @@ def test_main_writes_a_blocked_review_when_cao_refuses_to_start_the_reviewers(
     monkeypatch.setattr(pr_review, "emit_output", outputs.append)
     monkeypatch.setattr(pr_review, "step", refused_step)
     # The run view of a real refused start: the step failed with no error kind.
-    # Stage 1 runs first, so CAO refuses its steps. The second try of each seat
+    # Stage 1 runs first, so MUSELOOP refuses its steps. The second try of each seat
     # is refused too.
     stage_steps = [seat + pr_review.JUSTIFICATION_SUFFIX for seat in REVIEWERS]
     monkeypatch.setattr(
@@ -3044,18 +3044,18 @@ def test_main_writes_a_publishable_review(
     workspace: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    cao = FakeCao({"reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report()})
+    museloop = FakeMuseloop({"reviewer-a": _reviewer_report(), "reviewer-b": _reviewer_report()})
     outputs: list[Any] = []
     monkeypatch.setattr(pr_review, "get_inputs", lambda: _inputs(workspace, engine="copilot_cli"))
     monkeypatch.setattr(pr_review, "emit_output", outputs.append)
-    monkeypatch.setattr(pr_review, "step", cao.step)
-    monkeypatch.setattr(pr_review, "read_run_view", cao.read_view)
+    monkeypatch.setattr(pr_review, "step", museloop.step)
+    monkeypatch.setattr(pr_review, "read_run_view", museloop.read_view)
 
     pr_review.main()
 
     review = json.loads((workspace["evidence"] / "review.json").read_text(encoding="utf-8"))
     _assert_publishable(github_review, review, engine="copilot_cli")
-    assert {c["engine"] for c in cao.calls} == {"copilot_cli"}
+    assert {c["engine"] for c in museloop.calls} == {"copilot_cli"}
     assert outputs == [
         {
             "publishable": True,
@@ -3941,7 +3941,7 @@ def test_check_secrets_finds_an_encoded_value_and_never_prints_it(
         pytest.param("ghp_" + "FAKE" * 9, "GitHub token", id="github"),
         pytest.param("github_pat_" + "FAKE_" * 5, "GitHub fine-grained token", id="fine-grained"),
         pytest.param("ksk_" + "FAKE" * 4, "Kiro API key", id="kiro"),
-        pytest.param("AKIA" + "FAKE" * 4, "AWS access key ID", id="aws"),
+        pytest.param("AKIA" + "FAKE" * 4, "museloop access key ID", id="aws"),
     ],
 )
 def test_check_secrets_finds_a_token_pattern(
@@ -3993,7 +3993,7 @@ def _print_logs(
     view: Optional[str],
     *names: str,
 ) -> str:
-    """Run print-logs for the CAO home ``tmp_path/cao``. ``view`` None writes no run view.
+    """Run print-logs for the MUSELOOP home ``tmp_path/museloop``. ``view`` None writes no run view.
 
     Returns the output, with each part that has workflow commands off as
     ``<off>`` ... ``<on>``. A part that another token ends stays as it is.
@@ -4003,8 +4003,8 @@ def _print_logs(
         run_view.write_text(view, encoding="utf-8")
     env_args = [arg for name in names for arg in ("--env", name)]
     code = github_review.main(
-        ["print-logs", "--run-view", str(run_view), "--cao-home", str(tmp_path / "cao")]
-        + ["--server-log", str(tmp_path / "cao-server.log"), *env_args]
+        ["print-logs", "--run-view", str(run_view), "--museloop-home", str(tmp_path / "museloop")]
+        + ["--server-log", str(tmp_path / "museloop-server.log"), *env_args]
     )
     assert code == 0
     out = capsys.readouterr().out
@@ -4031,17 +4031,17 @@ def _step_view(**changes: Any) -> dict[str, Any]:
 def test_print_logs_prints_each_step_and_its_logs_with_workflow_commands_off(
     github_review: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    logs = tmp_path / "cao" / "logs"
+    logs = tmp_path / "museloop" / "logs"
     (logs / "terminal").mkdir(parents=True)
-    # CAO writes the .scrollback file when it removes a terminal. Agent text can
+    # MUSELOOP writes the .scrollback file when it removes a terminal. Agent text can
     # hold escape codes, control characters and a line that looks like a command.
     (logs / "terminal" / "0a1b2c3d.scrollback").write_bytes(
         b"\x1b[31mKiro is having trouble responding right now\x1b[0m\r\n::error::fake\x07\n"
     )
     (logs / "terminal" / "4e5f6a7b.log").write_text("the second try\n", encoding="utf-8")
-    (logs / "cao_2026-07-01_10-00-00.log").write_text("INFO started\n", encoding="utf-8")
-    (logs / "cao_other;name.log").write_text("not a CAO log name\n", encoding="utf-8")
-    (tmp_path / "cao-server.log").write_text("Uvicorn running\n", encoding="utf-8")
+    (logs / "museloop_2026-07-01_10-00-00.log").write_text("INFO started\n", encoding="utf-8")
+    (logs / "museloop_other;name.log").write_text("not a MUSELOOP log name\n", encoding="utf-8")
+    (tmp_path / "museloop-server.log").write_text("Uvicorn running\n", encoding="utf-8")
     view = {
         "steps": [
             _step_view(error="HTTP 502: upstream", terminal_id="0a1b2c3d"),
@@ -4069,8 +4069,8 @@ def test_print_logs_prints_each_step_and_its_logs_with_workflow_commands_off(
         "::group::Step reviewer-a-retry: last message\n<off>\nDone.\n<on>\n::endgroup::\n"
         "::group::Step reviewer-a-retry: terminal 4e5f6a7b\n<off>\n"
         "the second try\n<on>\n::endgroup::\n"
-        "::group::cao-server output\n<off>\nUvicorn running\n<on>\n::endgroup::\n"
-        "::group::CAO log cao_2026-07-01_10-00-00.log\n<off>\nINFO started\n<on>\n"
+        "::group::museloop-server output\n<off>\nUvicorn running\n<on>\n::endgroup::\n"
+        "::group::MUSELOOP log museloop_2026-07-01_10-00-00.log\n<off>\nINFO started\n<on>\n"
         "::endgroup::\n"
     )
 
@@ -4079,31 +4079,31 @@ def test_print_logs_shows_only_the_tail_of_a_long_log(
     github_review: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     lines = [f"line {number}" for number in range(github_review.LOG_TAIL_LINES + 100)]
-    (tmp_path / "cao-server.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (tmp_path / "museloop-server.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     out = _print_logs(github_review, tmp_path, capsys, None)
 
     tail = "\n".join(lines[-github_review.LOG_TAIL_LINES :])
-    assert f"::group::cao-server output\n<off>\n{tail}\n<on>\n" in out
+    assert f"::group::museloop-server output\n<off>\n{tail}\n<on>\n" in out
 
     # One long line: only its last LOG_TAIL_CHARS characters. The file is longer
     # than the part that print-logs reads, so the read starts inside it.
     text = " ".join(f"{number:07d}" for number in range(github_review.LOG_TAIL_CHARS))
-    (tmp_path / "cao-server.log").write_text("x\n" + text, encoding="utf-8")
+    (tmp_path / "museloop-server.log").write_text("x\n" + text, encoding="utf-8")
 
     out = _print_logs(github_review, tmp_path, capsys, None)
 
     tail = text[-github_review.LOG_TAIL_CHARS :]
-    assert f"::group::cao-server output\n<off>\n{tail}\n<on>\n" in out
+    assert f"::group::museloop-server output\n<off>\n{tail}\n<on>\n" in out
 
     # A read that starts inside the file and has no whitespace can be all one
     # credential, so nothing of it is shown.
     text = "".join(f"{number:07d}" for number in range(github_review.LOG_TAIL_CHARS))
-    (tmp_path / "cao-server.log").write_text("x\n" + text, encoding="utf-8")
+    (tmp_path / "museloop-server.log").write_text("x\n" + text, encoding="utf-8")
 
     out = _print_logs(github_review, tmp_path, capsys, None)
 
-    assert "::group::cao-server output\n(empty)\n::endgroup::\n" in out
+    assert "::group::museloop-server output\n(empty)\n::endgroup::\n" in out
 
 
 def test_print_logs_withholds_a_part_that_holds_a_credential(
@@ -4115,7 +4115,7 @@ def test_print_logs_withholds_a_part_that_holds_a_credential(
     key = "fake-kiro-key-123456"
     token = "ghp_" + "a" * 36
     monkeypatch.setenv("KIRO_API_KEY", key)
-    (tmp_path / "cao-server.log").write_text(f"started with {key}\n", encoding="utf-8")
+    (tmp_path / "museloop-server.log").write_text(f"started with {key}\n", encoding="utf-8")
     view = {"steps": [_step_view(error=f"the call failed: {token}")]}
 
     out = _print_logs(github_review, tmp_path, capsys, json.dumps(view), "KIRO_API_KEY")
@@ -4127,10 +4127,10 @@ def test_print_logs_withholds_a_part_that_holds_a_credential(
         "Not shown: it holds a credential or a token pattern: GitHub token.\n::endgroup::\n"
         "::warning::Step reviewer-a: error: not shown, because it holds a credential or a "
         "token pattern.\n"
-        "::group::cao-server output\n"
+        "::group::museloop-server output\n"
         "Not shown: it holds a credential or a token pattern: KIRO_API_KEY (raw).\n"
         "::endgroup::\n"
-        "::warning::cao-server output: not shown, because it holds a credential or a "
+        "::warning::museloop-server output: not shown, because it holds a credential or a "
         "token pattern.\n"
     )
     assert key not in out and token not in out
@@ -4151,7 +4151,7 @@ def test_print_logs_shows_no_part_of_a_credential_at_the_cut(
     # read of the end of the file starts at the second character of the key.
     end = b" the end of the log"
     codes = 4 * github_review.LOG_TAIL_CHARS - (len(key) - 1) - len(end)
-    terminal = tmp_path / "cao" / "logs" / "terminal"
+    terminal = tmp_path / "museloop" / "logs" / "terminal"
     terminal.mkdir(parents=True)
     (terminal / "0a1b2c3d.log").write_bytes(
         b"start " + key.encode() + b"\x1b[0m" * (codes // 4) + b"\x07" * (codes % 4) + end
@@ -4174,13 +4174,13 @@ def test_print_logs_goes_on_after_json_that_is_nested_too_deeply(
 ) -> None:
     # Too deep for the JSON parser or for the walk of its values.
     nested = "[" * depth + "]" * depth
-    (tmp_path / "cao-server.log").write_text("Uvicorn running\n", encoding="utf-8")
+    (tmp_path / "museloop-server.log").write_text("Uvicorn running\n", encoding="utf-8")
     view = {"steps": [_step_view(error=nested)]}
 
     out = _print_logs(github_review, tmp_path, capsys, json.dumps(view))
 
     assert f"::group::Step reviewer-a: error\n<off>\n{nested}\n<on>\n" in out
-    assert "::group::cao-server output\n<off>\nUvicorn running\n<on>\n" in out
+    assert "::group::museloop-server output\n<off>\nUvicorn running\n<on>\n" in out
 
 
 @pytest.mark.parametrize(
@@ -4200,16 +4200,16 @@ def test_print_logs_without_a_run_view_still_prints_the_server_log(
     out = _print_logs(github_review, tmp_path, capsys, view)
 
     assert out == (
-        "The CAO run view lists no step (the run did not start, or the server stopped).\n"
-        "::group::cao-server output\n(not found)\n::endgroup::\n"
+        "The MUSELOOP run view lists no step (the run did not start, or the server stopped).\n"
+        "::group::museloop-server output\n(not found)\n::endgroup::\n"
     )
 
 
 def test_print_logs_reads_no_file_for_an_unsafe_terminal_id(
     github_review: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (tmp_path / "secret.scrollback").write_text("a file outside the CAO home\n", encoding="utf-8")
-    (tmp_path / "cao-server.log").write_text("", encoding="utf-8")
+    (tmp_path / "secret.scrollback").write_text("a file outside the MUSELOOP home\n", encoding="utf-8")
+    (tmp_path / "museloop-server.log").write_text("", encoding="utf-8")
     step = _step_view(
         id="reviewer a",
         state="Failed!",
@@ -4223,7 +4223,7 @@ def test_print_logs_reads_no_file_for_an_unsafe_terminal_id(
     assert out == (
         "Step unknown: state unknown, attempts unknown, error kind unknown, report none, "
         "last message none, terminal unknown\n"
-        "::group::cao-server output\n(empty)\n::endgroup::\n"
+        "::group::museloop-server output\n(empty)\n::endgroup::\n"
     )
 
 
@@ -4264,7 +4264,7 @@ def test_publish_posts_one_comment_and_a_neutral_check_run(
     ]
     (method, _, comment), (_, _, check_run), (_, _, change_request), assign = process.writes()
     first_line = (
-        "AI-assisted review run by the `pr-review` workflow (CAO, `kiro_cli`, "
+        "AI-assisted review run by the `pr-review` workflow (MUSELOOP, `kiro_cli`, "
         "reviewers `single`), started by @octocat. This is not an approval. "
         "A later run of the workflow posts a new comment and does not change this one."
     )
@@ -4333,7 +4333,7 @@ def test_publish_skips_when_a_newer_run_published(
         pytest.param(
             {"user": {"login": "github-actions[bot]", "type": "User"}}, id="user-with-bot-login"
         ),
-        pytest.param({"body": '<!-- cao-pr-review: {"run_id":"05000"} -->'}, id="invalid-run-id"),
+        pytest.param({"body": '<!-- museloop-pr-review: {"run_id":"05000"} -->'}, id="invalid-run-id"),
     ],
 )
 def test_publish_ignores_a_comment_that_is_not_ours(
@@ -5924,7 +5924,7 @@ def test_summary_adds_the_review_to_the_run_summary_and_not_to_the_log(
 
     first_line = (
         f"AI-assisted review of {REPO}#{NUMBER} at `{HEAD}`, run by the `pr-review` "
-        "workflow (CAO, `kiro_cli`, reviewers `single`). This is not an approval. "
+        "workflow (MUSELOOP, `kiro_cli`, reviewers `single`). This is not an approval. "
         "The `publish` job reports whether it posted the review comment on the PR."
     )
     written = summary.read_text(encoding="utf-8")
@@ -6004,7 +6004,7 @@ ENGINE_CREDENTIALS = {
     "GITHUB_TOKEN": "${{ inputs.engine == 'copilot_cli' && github.token || '' }}",
 }
 CREDENTIAL_CHECK = "Check the review for credentials, then require a publishable result"
-PRINT_LOGS = "Print the CAO and agent logs"
+PRINT_LOGS = "Print the MUSELOOP and agent logs"
 PREPARE_STEP = (
     "jobs",
     "prepare",
@@ -6072,7 +6072,7 @@ def test_workflow_writes_kiro_effort_settings_only_where_needed(
     voter_effort: Optional[str],
 ) -> None:
     prepare = _step(
-        workflow["jobs"]["review"], "Prepare the CAO home and agent working directories"
+        workflow["jobs"]["review"], "Prepare the MUSELOOP home and agent working directories"
     )
     subprocess.run(
         ["bash", "-e", "-c", prepare["run"]],
@@ -6113,15 +6113,15 @@ def test_workflow_permissions_are_least_privilege(workflow: dict[Any, Any]) -> N
     }
 
 
-def test_the_review_step_outlasts_the_cao_limits(
+def test_the_review_step_outlasts_the_museloop_limits(
     workflow: dict[Any, Any], pr_review: ModuleType
 ) -> None:
-    # pr_review.py keeps its own copies of the CAO script limit and the shim slack.
-    assert pr_review.CAO_SCRIPT_TIMEOUT == WORKFLOW_SCRIPT_TIMEOUT
+    # pr_review.py keeps its own copies of the MUSELOOP script limit and the shim slack.
+    assert pr_review.MUSELOOP_SCRIPT_TIMEOUT == WORKFLOW_SCRIPT_TIMEOUT
     view_reads = 2 * pr_review.RUN_VIEW_TIMEOUT
     settle = pr_review.SETTLE_TIMEOUT + pr_review.SETTLE_POLL_INTERVAL
     assert pr_review.PHASE_SLACK == _TRANSPORT_SLACK + view_reads + settle
-    # `cao workflow run` waits for the run at most WORKFLOW_RUN_REQUEST_TIMEOUT.
+    # `museloop workflow run` waits for the run at most WORKFLOW_RUN_REQUEST_TIMEOUT.
     job = workflow["jobs"]["review"]
     step_minutes = _step(job, "Run the review")["timeout-minutes"]
     assert step_minutes * 60 >= WORKFLOW_RUN_REQUEST_TIMEOUT
@@ -6152,7 +6152,7 @@ def test_only_the_review_job_gets_an_engine_credential(workflow: dict[Any, Any])
         PREPARE_STEP + gh_token,
         *[
             ("jobs", "review", "steps", step, "env", name, value)
-            for step in ("Start cao-server", PRINT_LOGS, CREDENTIAL_CHECK)
+            for step in ("Start museloop-server", PRINT_LOGS, CREDENTIAL_CHECK)
             for name, value in ENGINE_CREDENTIALS.items()
         ],
         (
@@ -6173,7 +6173,7 @@ def test_only_the_review_job_gets_an_engine_credential(workflow: dict[Any, Any])
 
 
 def test_the_agents_get_only_the_kept_variables(workflow: dict[Any, Any]) -> None:
-    start = _step(workflow["jobs"]["review"], "Start cao-server")["run"]
+    start = _step(workflow["jobs"]["review"], "Start museloop-server")["run"]
 
     assert re.findall(r'^ *keep="([^"]*)"$', start, re.MULTILINE) == [
         "KIRO_API_KEY KIRO_NO_AUTO_UPDATE",
@@ -6187,16 +6187,16 @@ def test_the_agents_get_only_the_kept_variables(workflow: dict[Any, Any]) -> Non
         "COPILOT_AUTO_UPDATE=false",
     ]
     assert '*) unset "$name" 2>/dev/null || true ;;' in start
-    # Kiro CLI and cao-server start only with the filtered environment.
+    # Kiro CLI and museloop-server start only with the filtered environment.
     assert re.findall(r"\((\w+); exec ([^)]*)\)", start) == [
         ("filter_env", "kiro-cli chat --list-models --format json"),
-        ("filter_env", "setsid cao-server"),
+        ("filter_env", "setsid museloop-server"),
     ]
 
 
 def test_each_step_reads_the_same_kiro_key_secrets(workflow: dict[Any, Any]) -> None:
     job = workflow["jobs"]["review"]
-    start = _step(job, "Start cao-server")["run"]
+    start = _step(job, "Start museloop-server")["run"]
 
     # The env of these steps is checked against ENGINE_CREDENTIALS above.
     loop = re.search(r"for name in (KIRO_API_KEY[^;]*);", start)
@@ -6212,7 +6212,7 @@ def test_each_step_reads_the_same_kiro_key_secrets(workflow: dict[Any, Any]) -> 
 def _start_kiro_cli(
     workflow: dict[Any, Any], tmp_path: Path, keys: dict[str, str]
 ) -> tuple[subprocess.CompletedProcess[str], Optional[dict[str, str]]]:
-    """Run the "Start cao-server" script for kiro_cli with stub tools.
+    """Run the "Start museloop-server" script for kiro_cli with stub tools.
 
     Return the result and the environment that kiro-cli got, or None if it did not run.
     """
@@ -6228,7 +6228,7 @@ def _start_kiro_cli(
             'echo \'{"models": [{"model_id": "model-a"}, {"model_id": "model-b"}]}\'\n'
         ),
         workspace / "trusted" / ".venv" / "bin" / "setsid": 'exec "$@"\n',
-        workspace / "trusted" / ".venv" / "bin" / "cao-server": "exit 0\n",
+        workspace / "trusted" / ".venv" / "bin" / "museloop-server": "exit 0\n",
         tmp_path / "stubs" / "curl": "exit 0\n",
     }
     for path, body in stubs.items():
@@ -6240,7 +6240,7 @@ def _start_kiro_cli(
     dump.unlink(missing_ok=True)
     script = tmp_path / "start.sh"
     script.write_text(
-        _step(workflow["jobs"]["review"], "Start cao-server")["run"], encoding="utf-8"
+        _step(workflow["jobs"]["review"], "Start museloop-server")["run"], encoding="utf-8"
     )
     env = {
         "PATH": f"{tmp_path / 'stubs'}{os.pathsep}{os.environ['PATH']}",
@@ -6424,7 +6424,7 @@ def test_an_invalid_number_of_slots_fails_prepare(
     assert not output.exists()
 
 
-@pytest.mark.parametrize("name", ["Save the CAO run view", PRINT_LOGS])
+@pytest.mark.parametrize("name", ["Save the MUSELOOP run view", PRINT_LOGS])
 def test_the_log_steps_always_run_and_never_fail_the_job(
     workflow: dict[Any, Any], name: str
 ) -> None:
@@ -6437,9 +6437,9 @@ def test_the_log_steps_always_run_and_never_fail_the_job(
 def _run_the_review_step(
     workflow: dict[Any, Any], tmp_path: Path, state: str, review: Optional[dict[str, Any]]
 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
-    """Run the "Run the review" script with a stub cao that ends in ``state``.
+    """Run the "Run the review" script with a stub museloop that ends in ``state``.
 
-    Return the result and the arguments that cao got.
+    Return the result and the arguments that museloop got.
     """
     base = tmp_path / "runner" / "pr-review"
     trusted = tmp_path / "workspace" / "trusted"
@@ -6449,9 +6449,9 @@ def _run_the_review_step(
     trusted.mkdir(parents=True)
     (trusted / "REVIEW.md").write_text("# Review policy\n", encoding="utf-8")
     (tmp_path / "run.json").write_text(json.dumps({"state": state}), encoding="utf-8")
-    cao = trusted / ".venv" / "bin" / "cao"
+    museloop = trusted / ".venv" / "bin" / "museloop"
     stubs = {
-        cao: 'printf "%s\\n" "$@" > "$CAO_ARGS"\ncat "$CAO_RUN"\n',
+        museloop: 'printf "%s\\n" "$@" > "$MUSELOOP_ARGS"\ncat "$MUSELOOP_RUN"\n',
         tmp_path / "stubs" / "git": f"echo {'a' * 40}\n",
     }
     for path, body in stubs.items():
@@ -6472,13 +6472,13 @@ def _run_the_review_step(
         "REVIEWERS": "single",
         "MODEL_A": "model-a",
         "MODEL_B": "",
-        "CAO_ARGS": str(tmp_path / "cao-args"),
-        "CAO_RUN": str(tmp_path / "run.json"),
+        "MUSELOOP_ARGS": str(tmp_path / "museloop-args"),
+        "MUSELOOP_RUN": str(tmp_path / "run.json"),
     }
     result = subprocess.run(
         ["bash", "-e", str(script)], env=env, capture_output=True, text=True, timeout=60
     )
-    return result, (tmp_path / "cao-args").read_text(encoding="utf-8").splitlines()
+    return result, (tmp_path / "museloop-args").read_text(encoding="utf-8").splitlines()
 
 
 @pytest.mark.must_run("unit")
@@ -6501,7 +6501,7 @@ def test_run_the_review_names_the_policy_and_prints_one_line_for_each_seat(
         f"Policy: the agents read and apply REVIEW.md at the root of owner/repo at {'a' * 40}"
         f" (the dispatched ref main), SHA-256 {digest}."
         " A REVIEW.md in the PR is evidence only, not policy.",
-        "The CAO run completed.",
+        "The MUSELOOP run completed.",
         "stage 1, reviewer-a (model model-a): valid report",
         "stage 1, reviewer-b (model CLI default): valid report",
         "line review, reviewer-a (model model-a): valid report",
@@ -6512,15 +6512,15 @@ def test_run_the_review_names_the_policy_and_prints_one_line_for_each_seat(
 
 @pytest.mark.must_run("unit")
 @pytest.mark.skipif(shutil.which("jq") is None, reason="the step script needs jq")
-def test_run_the_review_points_to_the_logs_when_the_cao_run_fails(
+def test_run_the_review_points_to_the_logs_when_the_museloop_run_fails(
     workflow: dict[Any, Any], tmp_path: Path
 ) -> None:
     result, _ = _run_the_review_step(workflow, tmp_path, "failed", None)
 
     assert result.returncode == 1
     assert result.stdout.splitlines()[-1] == (
-        "::error::The CAO run did not complete (state: failed)."
-        ' See the step "Print the CAO and agent logs".'
+        "::error::The MUSELOOP run did not complete (state: failed)."
+        ' See the step "Print the MUSELOOP and agent logs".'
     )
 
 
@@ -6553,33 +6553,33 @@ def test_a_blocked_review_gives_the_reason_and_points_to_the_logs(
     assert result.returncode == 1
     assert result.stdout.splitlines() == [
         f'::error::Blocked: the review is not publishable: "{reason}".'
-        ' See the step "Print the CAO and agent logs".'
+        ' See the step "Print the MUSELOOP and agent logs".'
     ]
 
 
 def test_the_agents_stop_before_a_later_step_gets_a_credential(workflow: dict[Any, Any]) -> None:
     steps = workflow["jobs"]["review"]["steps"]
     names = [step["name"] for step in steps]
-    stop = names.index("Stop cao-server and the agents")
+    stop = names.index("Stop museloop-server and the agents")
 
     # Between the review and the stop, only a step with no env runs.
-    assert names[stop - 2 : stop] == ["Run the review", "Save the CAO run view"]
+    assert names[stop - 2 : stop] == ["Run the review", "Save the MUSELOOP run view"]
     assert "env" not in steps[stop - 1]
     # test_only_the_review_job_gets_an_engine_credential names these steps.
     assert (
-        names.index("Start cao-server")
+        names.index("Start museloop-server")
         < stop
         < names.index(PRINT_LOGS)
         < names.index(CREDENTIAL_CHECK)
     )
-    assert names[-1] == "Stop cao-server and the agents (backstop)"
+    assert names[-1] == "Stop museloop-server and the agents (backstop)"
     assert steps[stop]["if"] == steps[-1]["if"] == "always()"
     assert steps[stop]["run"] == steps[-1]["run"]
 
 
 def test_the_review_applies_the_review_md_of_the_dispatched_ref(workflow: dict[Any, Any]) -> None:
     job = workflow["jobs"]["review"]
-    checkout = _step(job, "Check out CAO and the review scripts from the dispatched ref")
+    checkout = _step(job, "Check out MUSELOOP and the review scripts from the dispatched ref")
     run = _step(job, "Run the review")["run"]
 
     assert checkout["with"] == {"path": "trusted", "persist-credentials": False}
@@ -6642,7 +6642,7 @@ def test_copilot_cli_installs_from_the_committed_lockfile(workflow: dict[Any, An
 
     assert "trusted/.github/pr-review/copilot/package-lock.json" in install
     assert "npm ci --ignore-scripts --no-audit --no-fund" in install
-    assert 'engine_bin="$base/copilot/node_modules/.bin:' in _step(job, "Start cao-server")["run"]
+    assert 'engine_bin="$base/copilot/node_modules/.bin:' in _step(job, "Start museloop-server")["run"]
     assert not any("npm install" in text for _, text in _leaves(workflow))
     assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
     assert lock["packages"][""]["dependencies"] == manifest["dependencies"]

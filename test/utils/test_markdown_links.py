@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.utils import markdown_links
-from cli_agent_orchestrator.utils.markdown_links import (
+from museloop.utils import markdown_links
+from museloop.utils.markdown_links import (
     discover_markdown_files,
     validate_markdown_links,
 )
@@ -359,19 +359,19 @@ def test_discovers_tracked_markdown_and_excludes_vendored_and_fixture_trees(
     _write(tmp_path / "README.md", "# Maintained\n")
     _write(tmp_path / "skills" / "vendor" / "README.md", "# Vendored\n")
     _write(
-        tmp_path / "src" / "cli_agent_orchestrator" / "skills" / "README.md",
+        tmp_path / "src" / "museloop" / "skills" / "README.md",
         "# Generated\n",
     )
     _write(tmp_path / "test" / "fixtures" / "README.md", "# Fixture\n")
     _write(tmp_path / "test" / "providers" / "fixtures" / "README.md", "# Fixture\n")
     _write(tmp_path / "examples" / "codex-basic" / "codex_documenter.md", "# Template\n")
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.markdown_links.subprocess.run",
+        "museloop.utils.markdown_links.subprocess.run",
         lambda *args, **kwargs: type(
             "Completed",
             (),
             {
-                "stdout": "README.md\nskills/vendor/README.md\nsrc/cli_agent_orchestrator/skills/README.md\ntest/fixtures/README.md\ntest/providers/fixtures/README.md\nexamples/codex-basic/codex_documenter.md\n"
+                "stdout": "README.md\nskills/vendor/README.md\nsrc/museloop/skills/README.md\ntest/fixtures/README.md\ntest/providers/fixtures/README.md\nexamples/codex-basic/codex_documenter.md\n"
             },
         )(),
     )
@@ -388,7 +388,7 @@ def test_discovery_excludes_blog_posts_that_link_by_site_route(
         "# Post\n\n[handoff](/docs/patterns/handoff)\n",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.markdown_links.subprocess.run",
+        "museloop.utils.markdown_links.subprocess.run",
         lambda *args, **kwargs: type(
             "Completed",
             (),
@@ -448,7 +448,7 @@ def test_accepts_skill_links_that_stay_inside_the_skill_directory(tmp_path: Path
                 "[round trip](assets/../references/detail.md)",
                 "[directory](references/)",
                 "[self](#my-skill)",
-                "[absolute](https://github.com/awslabs/cli-agent-orchestrator/blob/main/docs/x.md)",
+                "[absolute](https://github.com/musey168/museloop/blob/main/docs/x.md)",
                 "",
                 "# My Skill",
             )

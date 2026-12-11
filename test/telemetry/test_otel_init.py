@@ -23,9 +23,9 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.telemetry import init_telemetry
-from cli_agent_orchestrator.telemetry import otel as otel_module
-from cli_agent_orchestrator.telemetry import shutdown_telemetry
+from museloop.telemetry import init_telemetry
+from museloop.telemetry import otel as otel_module
+from museloop.telemetry import shutdown_telemetry
 
 _PROTOCOL_ENV_VARS = (
     "OTEL_EXPORTER_OTLP_PROTOCOL",
@@ -57,13 +57,13 @@ class TestTelemetryDisabledByDefault:
         env = os.environ.copy()
         env.pop("OTEL_SDK_DISABLED", None)
         with patch.dict("os.environ", env, clear=True):
-            init_telemetry("cao")
+            init_telemetry("museloop")
         assert otel_module._provider is None
 
     @pytest.mark.parametrize("value", ["true", "TRUE", "1", "", "yes"])
     def test_anything_other_than_explicit_false_is_noop(self, value: str):
         with patch.dict("os.environ", {"OTEL_SDK_DISABLED": value}):
-            init_telemetry("cao")
+            init_telemetry("museloop")
         assert otel_module._provider is None
 
     def test_shutdown_with_no_provider_is_noop(self):
@@ -84,7 +84,7 @@ class TestTelemetryEnabledExplicitly:
             patch.dict("os.environ", {"OTEL_SDK_DISABLED": "false"}),
             patch("opentelemetry.trace.set_tracer_provider") as mock_set,
         ):
-            init_telemetry("cao")
+            init_telemetry("museloop")
             assert mock_set.called
             assert otel_module._provider is not None
 
@@ -93,9 +93,9 @@ class TestTelemetryEnabledExplicitly:
             patch.dict("os.environ", {"OTEL_SDK_DISABLED": "false"}),
             patch("opentelemetry.trace.set_tracer_provider") as mock_set,
         ):
-            init_telemetry("cao")
+            init_telemetry("museloop")
             first = otel_module._provider
-            init_telemetry("cao")
+            init_telemetry("museloop")
             assert otel_module._provider is first
             # Provider was set once on first init, not again on second.
             assert mock_set.call_count == 1
@@ -105,7 +105,7 @@ class TestTelemetryEnabledExplicitly:
             patch.dict("os.environ", {"OTEL_SDK_DISABLED": "false"}),
             patch("opentelemetry.trace.set_tracer_provider"),
         ):
-            init_telemetry("cao")
+            init_telemetry("museloop")
             assert otel_module._provider is not None
             shutdown_telemetry()
             assert otel_module._provider is None
@@ -133,7 +133,7 @@ class TestInitDegradesWhenSdkMissing:
             sys.modules,
             {"opentelemetry.exporter.otlp.proto.grpc.trace_exporter": None},
         ):
-            init_telemetry("cao-test")  # must not raise
+            init_telemetry("museloop-test")  # must not raise
         assert otel_module._provider is None  # no provider installed on degrade
 
 
@@ -236,7 +236,7 @@ class TestOtlpProtocolSelection:
     def test_protocol_selects_exporter(self, built_exporters, monkeypatch, env, expected):
         for name, value in env.items():
             monkeypatch.setenv(name, value)
-        init_telemetry("cao")
+        init_telemetry("museloop")
         assert built_exporters == expected
         assert otel_module._provider is not None
         assert otel_module._meter_provider is not None
@@ -257,7 +257,7 @@ class TestOtlpProtocolSelection:
     ):
         monkeypatch.setenv(name, value)
         with pytest.raises(ValueError, match=f"Unsupported OTLP protocol .* in {name}"):
-            init_telemetry("cao")
+            init_telemetry("museloop")
         assert built_exporters == []
         assert otel_module._provider is None
         assert otel_module._meter_provider is None
@@ -310,7 +310,7 @@ class TestMissingExporterPackage:
         monkeypatch.setenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "http/protobuf")
         with _http_exporter_missing(how):
             with caplog.at_level(logging.INFO, logger=otel_module.__name__):
-                init_telemetry("cao")
+                init_telemetry("museloop")
         assert built_exporters == ["trace:grpc"]
         assert otel_module._provider is not None
         assert otel_module._meter_provider is None
@@ -320,7 +320,7 @@ class TestMissingExporterPackage:
             in message
             for message in warnings
         ), warnings
-        assert "OTel telemetry enabled (service=cao, traces=grpc, metrics=off)" in caplog.text
+        assert "OTel telemetry enabled (service=museloop, traces=grpc, metrics=off)" in caplog.text
 
     @pytest.mark.parametrize("how", ["package", "module"])
     def test_traces_over_http_without_http_exporter_names_the_exporter(
@@ -329,7 +329,7 @@ class TestMissingExporterPackage:
         monkeypatch.setenv("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
         with _http_exporter_missing(how):
             with caplog.at_level(logging.INFO, logger=otel_module.__name__):
-                init_telemetry("cao")
+                init_telemetry("museloop")
         assert built_exporters == []
         assert otel_module._provider is None
         assert otel_module._meter_provider is None
@@ -342,7 +342,7 @@ class TestMissingExporterPackage:
     def test_missing_sdk_keeps_the_sdk_message(self, built_exporters, caplog):
         with patch.dict(sys.modules, {"opentelemetry.sdk.trace": None}):
             with caplog.at_level(logging.INFO, logger=otel_module.__name__):
-                init_telemetry("cao")
+                init_telemetry("museloop")
         assert otel_module._provider is None
         assert (
             "OTEL_SDK_DISABLED=false but the OpenTelemetry SDK is not installed; "
@@ -362,10 +362,10 @@ class TestMetricsSetupFailure:
             "opentelemetry.exporter.otlp.proto.grpc.metric_exporter.OTLPMetricExporter", _Broken
         )
         with caplog.at_level(logging.INFO, logger=otel_module.__name__):
-            init_telemetry("cao")
+            init_telemetry("museloop")
         assert otel_module._provider is not None
         assert otel_module._meter_provider is None
         [record] = [r for r in caplog.records if r.levelno == logging.WARNING]
         assert record.getMessage() == "OTel metrics setup failed; tracing continues"
         assert record.exc_info is not None and "bad metrics config" in str(record.exc_info[1])
-        assert "OTel telemetry enabled (service=cao, traces=grpc, metrics=off)" in caplog.text
+        assert "OTel telemetry enabled (service=museloop, traces=grpc, metrics=off)" in caplog.text

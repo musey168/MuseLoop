@@ -15,10 +15,10 @@ import pytest
     "violation", ["policy_invalid", "provider_not_allowed", "above_ceiling", "default_unmapped"]
 )
 async def test_policy_checks_precede_scope(setup_engine, state, scope, violation):
-    from cli_agent_orchestrator.decisions.policy import DecisionInputError, PolicyBounds
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.policy import DecisionInputError, PolicyBounds
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     exclusions = ("worker",) if scope == "excluded" else ()
@@ -63,10 +63,10 @@ async def test_policy_checks_precede_scope(setup_engine, state, scope, violation
 @pytest.mark.parametrize("state", ["off", "shadow", "on"])
 @pytest.mark.parametrize("two_points", [False, True])
 async def test_unhonored_unmapped_default_refused_without_ask(setup_engine, state, two_points):
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds, UnmappedTierError
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.policy import PolicyBounds, UnmappedTierError
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     engine.profile_loader = lambda _: None
@@ -96,10 +96,10 @@ async def test_unhonored_unmapped_default_refused_without_ask(setup_engine, stat
 @pytest.mark.asyncio
 @pytest.mark.parametrize("state", ["off", "shadow", "on"])
 async def test_whole_envelope_names_other_provider(setup_engine, state):
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds, PolicyConfigError
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.policy import PolicyBounds, PolicyConfigError
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     settings = replace(
@@ -123,7 +123,7 @@ async def test_whole_envelope_names_other_provider(setup_engine, state):
 
 @pytest.mark.asyncio
 async def test_check_order_and_step_three_reused(setup_engine):
-    from cli_agent_orchestrator.decisions.policy import DecisionInputError, PolicyBounds
+    from museloop.decisions.policy import DecisionInputError, PolicyBounds
 
     engine, req, decider, store, events, settings = setup_engine
     # An invalid envelope wins over an outside provider and an explicit ceiling violation.
@@ -158,9 +158,9 @@ async def test_check_order_and_step_three_reused(setup_engine):
 @pytest.mark.parametrize("state", ["shadow", "on"])
 @pytest.mark.parametrize("owner", ["delegation", "workflow_step"])
 async def test_exclusion_pins_only_model_route(setup_engine, state, owner):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     engine.settings_loader = lambda: replace(
@@ -192,9 +192,9 @@ async def test_exclusion_pins_only_model_route(setup_engine, state, owner):
 
 @pytest.mark.asyncio
 async def test_exclusion_does_not_apply_to_ephemeral_targets(setup_engine):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     engine.settings_loader = lambda: replace(
@@ -213,7 +213,7 @@ async def test_exclusion_does_not_apply_to_ephemeral_targets(setup_engine):
 async def test_workflow_scope_and_effort_cap(setup_engine):
     from test.fixtures.decision_conformance import AboveCeilingDecider
 
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds
+    from museloop.decisions.policy import PolicyBounds
 
     engine, req, decider, store, events, settings = setup_engine
     plan = await engine.prepare_launch(replace(req, owner="workflow_step"))
@@ -239,8 +239,8 @@ async def test_workflow_scope_and_effort_cap(setup_engine):
 
 @pytest.mark.asyncio
 async def test_redaction_before_builtin_and_facts(setup_engine, caplog):
-    from cli_agent_orchestrator.decisions.fixed_table import FixedTableDecider
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.decisions.fixed_table import FixedTableDecider
+    from museloop.models.agent_profile import AgentProfile
 
     engine, req, decider, store, events, settings = setup_engine
     token = "ghp_" + "a" * 36
@@ -288,8 +288,8 @@ async def test_redaction_before_builtin_and_facts(setup_engine, caplog):
     ],
 )
 async def test_invalid_answer_never_capped(setup_engine, answer):
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds
-    from cli_agent_orchestrator.decisions.types import DecisionAnswer
+    from museloop.decisions.policy import PolicyBounds
+    from museloop.decisions.types import DecisionAnswer
 
     engine, req, decider, store, events, settings = setup_engine
     if answer is None:
@@ -332,8 +332,8 @@ async def test_invalid_answer_never_capped(setup_engine, answer):
 
 @pytest.mark.asyncio
 async def test_no_call_and_submit_error_bind_once(setup_engine):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     engine.honors_model = lambda *args: False
@@ -353,7 +353,7 @@ async def test_no_call_and_submit_error_bind_once(setup_engine):
 
 def test_live_store_rotation_and_retention(setup_engine):
     engine, req, decider, store, events, settings = setup_engine
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
+    from museloop.clients.database import DecisionRecordModel
 
     row = dict(
         point="model.route",
@@ -378,18 +378,18 @@ def test_live_store_rotation_and_retention(setup_engine):
 
 
 def test_owner_uses_live_record_only(monkeypatch):
-    from cli_agent_orchestrator.decisions.owner import launch_owner
-    from cli_agent_orchestrator.services import script_runner
+    from museloop.decisions.owner import launch_owner
+    from museloop.services import script_runner
 
-    monkeypatch.setenv("CAO_WORKFLOW_RUN_ID", "run")
+    monkeypatch.setenv("MUSELOOP_WORKFLOW_RUN_ID", "run")
     monkeypatch.setattr(
         script_runner, "run_registry", {"run": object.__new__(script_runner.ScriptRunRecord)}
     )
-    body = {"env_vars": {"CAO_WORKFLOW_RUN_ID": "run", "CAO_WORKFLOW_STEP_ID": "step"}}
+    body = {"env_vars": {"MUSELOOP_WORKFLOW_RUN_ID": "run", "MUSELOOP_WORKFLOW_STEP_ID": "step"}}
     assert launch_owner("run_step", body) == "workflow_step"
     assert launch_owner("create_session", body) == "delegation"
     assert launch_owner("run_step", {}) == "delegation"
-    body["env_vars"]["CAO_WORKFLOW_RUN_ID"] = "unknown"
+    body["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"] = "unknown"
     assert launch_owner("run_step", body) == "delegation"
 
 
@@ -446,8 +446,8 @@ def test_deferred_failure_preserves_launch_metadata(setup_engine):
 
 @pytest.mark.asyncio
 async def test_each_ask_contains_only_its_enabled_point(setup_engine):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     engine.settings_loader = lambda: replace(
@@ -466,8 +466,8 @@ async def test_each_ask_contains_only_its_enabled_point(setup_engine):
 
 @pytest.mark.asyncio
 async def test_unavailable_decider_is_a_recorded_fallback(setup_engine):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     engine.settings_loader = lambda: replace(
@@ -483,8 +483,8 @@ async def test_unavailable_decider_is_a_recorded_fallback(setup_engine):
 async def test_shadow_invalid_answer_preserves_launch_default(setup_engine):
     from test.fixtures.decision_conformance import OutOfSetDecider
 
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     engine.registry._cache[decider.name] = OutOfSetDecider()

@@ -16,7 +16,7 @@ exist as far as the TUI was concerned, and every Rust test stayed green because 
 compare the table against itself.
 
 That was not hypothetical. Review on PR #547 predicted it; walking the tree found it
-already true. ``cao memory relationships`` {list, inspect, promote, reject} were added by
+already true. ``museloop memory relationships`` {list, inspect, promote, reject} were added by
 PR #524 (issue #511, commit ``8e8695a``, 2026-08-03), landed on ``main``, merged into the
 TUI branch, and never reached the catalog. The Rust side read 22/16/23 = 61 commands,
 internally consistent and fully green, while the CLI had 65 leaves.
@@ -63,7 +63,7 @@ def _click_leaves() -> set[str]:
     The root group is lazy, so its ``commands`` dict is empty; the walk goes through
     ``list_commands``/``get_command``, which works for lazy and eager groups alike.
     """
-    from cli_agent_orchestrator.cli.main import cli
+    from museloop.cli.main import cli
 
     def walk(command: click.Command, path: tuple[str, ...] = ()) -> list[tuple[str, ...]]:
         if isinstance(command, click.Group):
@@ -120,7 +120,7 @@ def test_the_catalog_parse_is_not_vacuous():
         "Rust source's shape — every assertion in this file would then be vacuous"
     )
     assert rows.get("launch") == "Launch", (
-        "the top-level `cao launch` row must parse with no parent; got " f"{rows.get('launch')!r}"
+        "the top-level `museloop launch` row must parse with no parent; got " f"{rows.get('launch')!r}"
     )
     assert (
         rows.get("memory list") == "MemoryList"
@@ -130,7 +130,7 @@ def test_the_catalog_parse_is_not_vacuous():
 def test_every_click_command_has_a_catalog_row():
     """A command added to the CLI must not be invisible to the TUI.
 
-    This is the direction that was actually broken: four `cao memory relationships *` leaves
+    This is the direction that was actually broken: four `museloop memory relationships *` leaves
     existed in the CLI and in no catalog row.
 
     The remedy is deliberately stated in the failure message, because "add it to the table" is
@@ -143,7 +143,7 @@ def test_every_click_command_has_a_catalog_row():
 
     missing = sorted(click_leaves - set(catalog))
     assert not missing, (
-        f"{len(missing)} CAO command(s) exist in the Click tree but have no row in "
+        f"{len(missing)} MUSELOOP command(s) exist in the Click tree but have no row in "
         f"tui/src/catalog.rs, so the TUI does not know they exist: {missing}\n"
         "Add a row for each, and classify it HIDE unless it has been deliberately reviewed as "
         "IN-APP or HANDOFF — an unclassified command defaults to HIDE so an unvetted command "

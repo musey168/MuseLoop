@@ -1,4 +1,4 @@
-"""Every first-party client of CAO's own scope-gated API attaches a bearer (#1005).
+"""Every first-party client of MUSELOOP's own scope-gated API attaches a bearer (#1005).
 
 The ROUTE side of the scope gate is centrally tested — ``test/security/test_authz_matrix.py``
 and ``test/api/test_auth_read_gating.py`` walk the route table, so adding a gated route is
@@ -9,14 +9,14 @@ supposed to pass ``headers=_auth_headers() or None``. A convention does not stop
 call site from omitting it. #990 found fourteen ``mcp_server/server.py`` sites that had, and
 #991 attached the helper at all fourteen; the five ``mcp_server`` cases below are the
 end-to-end regression tests for that fix, driving the real tool through the real route.
-One surface is still broken: the script-tier shim (``cao_workflow``) is stdlib-only and has
+One surface is still broken: the script-tier shim (``museloop_workflow``) is stdlib-only and has
 no credential to attach. #829 tracks it; its unmerged ``agent/gh-829`` branch adds a
 run-scoped token (``security/run_tokens.py``).
 
 The two guards that exist test the wrong axis. ``test/test_bearer_scope_boundary.py`` (#822)
 checks a bearer is never paired with a REMOTE url — it says nothing about a local url paired
 with NO helper. ``test/api/test_workflow_authoring_client_auth.py`` (#699) drives real
-clients against the real routes, but only the four workflow-authoring tools and the ``cao
+clients against the real routes, but only the four workflow-authoring tools and the ``museloop
 workflow`` verbs. ``test/test_bearer_call_site_census.py`` scans source text for
 ``requests.<verb>(`` calls, so it cannot see a client that goes through ``api_http`` or
 ``urllib``.
@@ -42,7 +42,7 @@ row is missing, so the fixture stubs the terminal service with one row for ``TER
 no-op writes behind ``/input``, ``/siblings`` and ``/metadata``. The routes, and their
 auth dependencies, are the real ones; only the service layer under them is stubbed.
 
-Auth mode: local-token (#706, ``security/auth.py``). ``CAO_AUTH_LOCAL_TOKEN`` alone switches
+Auth mode: local-token (#706, ``security/auth.py``). ``MUSELOOP_AUTH_LOCAL_TOKEN`` alone switches
 ``is_auth_enabled()`` on for the server AND is what ``get_local_bearer()`` hands the client,
 and a match grants the full scope set. That isolates the single variable this module is
 about — is a credential attached at all — with no JWKS stub, no subprocess and no per-route
@@ -67,9 +67,9 @@ First-party callers that have NO case here, and why:
   ``assign`` create a terminal (``POST /sessions``, ``POST /sessions/{name}/terminals``)
   and then wait on it, which needs a tmux backend and a live provider. They share
   ``_auth_headers()`` with the ``send_message`` case, which is the most-used arm.
-* The other ``api_http`` CLI commands (``cao info``, ``cao launch``, ``cao shutdown``,
-  ``cao terminal``) and the ``api_http`` helpers in ``utils/terminal.py``: every one goes
-  through ``api_http._send``, which is what the ``cao session list`` case covers. The
+* The other ``api_http`` CLI commands (``museloop info``, ``museloop launch``, ``museloop shutdown``,
+  ``museloop terminal``) and the ``api_http`` helpers in ``utils/terminal.py``: every one goes
+  through ``api_http._send``, which is what the ``museloop session list`` case covers. The
   census cannot see these at all, which is why one of them is here.
 * The other ``@mcp.tool`` functions in ``mcp_server/server.py`` and ``ops_mcp_server``:
   each goes through the helper its module's cases exercise; the census pins the
@@ -81,14 +81,14 @@ Surfaces deliberately NOT covered, with reasons:
 
 * ``services/agui/base.py`` / ``services/agui/stream_reader.py`` carry their own
   ``self._token`` — an AG-UI client credential supplied by the caller, not this node's
-  ``CAO_AUTH_LOCAL_TOKEN``.
+  ``MUSELOOP_AUTH_LOCAL_TOKEN``.
 * ``utils/fleet.py``, ``services/terminal_service.py`` and the ``utils/orchestration.py``
   remote arms address ANOTHER node or the elastic-worker gateway, which hold their own
   credentials. Withholding ours there is the #822 rule, already enforced statically.
 * The terminal WebSocket (``api/main.py``, ``/terminals/{id}/ws``) needs a real listener
-  (the ``cao_server_with_auth`` fixture), not ``TestClient``; covering it here would cost a
+  (the ``museloop_server_with_auth`` fixture), not ``TestClient``; covering it here would cost a
   subprocess per case and break the "keep each test fast" budget.
-* ``services/install_service.py`` fetches from outside CAO.
+* ``services/install_service.py`` fetches from outside MUSELOOP.
 """
 
 from __future__ import annotations
@@ -109,16 +109,16 @@ import requests
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-import cao_workflow
-from cao_workflow import _transport as shim_transport
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.cli.commands import session as cli_session
-from cli_agent_orchestrator.mcp_server import app_tools
-from cli_agent_orchestrator.mcp_server import server as mcp_server
-from cli_agent_orchestrator.ops_mcp_server import server as ops_server
-from cli_agent_orchestrator.security import auth as auth_module
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.utils import orchestration
+import museloop_workflow
+from museloop_workflow import _transport as shim_transport
+from museloop.api.main import app
+from museloop.cli.commands import session as cli_session
+from museloop.mcp_server import app_tools
+from museloop.mcp_server import server as mcp_server
+from museloop.ops_mcp_server import server as ops_server
+from museloop.security import auth as auth_module
+from museloop.services import terminal_service
+from museloop.utils import orchestration
 
 LOCAL_TOKEN = "first-party-client-auth-local-token"
 
@@ -286,9 +286,9 @@ def boundary(monkeypatch):
     surface would 401 -- the gate would have no signal to tell a correct client from a broken
     one.
     """
-    for var in ("AUTH0_DOMAIN", "AUTH0_AUDIENCE", "CAO_AUTH_JWKS_URI", "CAO_AUTH_ISSUER"):
+    for var in ("AUTH0_DOMAIN", "AUTH0_AUDIENCE", "MUSELOOP_AUTH_JWKS_URI", "MUSELOOP_AUTH_ISSUER"):
         monkeypatch.delenv(var, raising=False)
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     auth_module.get_jwks_cache().clear()
     assert auth_module.is_auth_enabled() is True
     assert auth_module.is_local_token_mode() is True
@@ -296,7 +296,7 @@ def boundary(monkeypatch):
 
     # The tools that act on "my own terminal" need an identity to act as, and a row
     # for it on the server so their second hop is reached (see _terminal_row).
-    monkeypatch.setenv("CAO_TERMINAL_ID", TERMINAL_ID)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", TERMINAL_ID)
     _stub_terminal_service(monkeypatch)
 
     adapter = _new_boundary()
@@ -346,12 +346,12 @@ def _shim_run_step() -> Any:
     with patch.dict(
         os.environ,
         {
-            "CAO_WORKFLOW_RUN_ID": "run-9007",
-            "CAO_WORKFLOW_GENERATION": "1",
-            "CAO_API_BASE_URL": "http://localhost",
+            "MUSELOOP_WORKFLOW_RUN_ID": "run-9007",
+            "MUSELOOP_WORKFLOW_GENERATION": "1",
+            "MUSELOOP_API_BASE_URL": "http://localhost",
         },
     ):
-        return cao_workflow.run_step("claude", "developer", "noop", step_id="gate")
+        return museloop_workflow.run_step("claude", "developer", "noop", step_id="gate")
 
 
 # ---------------------------------------------------------------------------
@@ -409,7 +409,7 @@ def _run_scoped_tokens_landed() -> bool:
     under another name the script-tier case XPASSes strictly and this probe
     gets corrected -- the same cost as a bare xfail, but only in that case.
     """
-    return importlib.util.find_spec("cli_agent_orchestrator.security.run_tokens") is not None
+    return importlib.util.find_spec("museloop.security.run_tokens") is not None
 
 
 _BROKEN_SCRIPT_TIER = _broken_until(
@@ -448,8 +448,8 @@ SURFACES: List[_Surface] = [
     # --- mcp_server tools: the #990 class, fixed by #991 ---------------------
     _Surface(
         id="mcp.load_skill",
-        drive=lambda: _call(_tool(mcp_server, "load_skill"), name="cao-memory"),
-        hops=(("GET", "/skills/cao-memory"),),
+        drive=lambda: _call(_tool(mcp_server, "load_skill"), name="museloop-memory"),
+        hops=(("GET", "/skills/museloop-memory"),),
     ),
     _Surface(
         id="mcp.emit_ui",
@@ -599,8 +599,8 @@ def test_the_gate_catches_a_removed_bearer_attachment():
     """
     with patch.object(ops_server, "_auth_headers", return_value={}):
         adapter = _new_boundary()
-        with patch.dict(os.environ, {"CAO_AUTH_LOCAL_TOKEN": LOCAL_TOKEN}, clear=False):
-            for var in ("AUTH0_DOMAIN", "CAO_AUTH_JWKS_URI"):
+        with patch.dict(os.environ, {"MUSELOOP_AUTH_LOCAL_TOKEN": LOCAL_TOKEN}, clear=False):
+            for var in ("AUTH0_DOMAIN", "MUSELOOP_AUTH_JWKS_URI"):
                 os.environ.pop(var, None)
             auth_module.get_jwks_cache().clear()
             with patch.object(requests, "request", adapter.request):

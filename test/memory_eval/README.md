@@ -4,7 +4,7 @@ This hermetic corpus has 60 invented Atlas-project notes and gold questions. It
 measures keyword and natural-language precision at 1 and 3, multi-hop full and
 coverage, whether a current note ranks above a stale note, tokens per recall,
 and invisible notes. It runs the production `MemoryService` in-process against
-a new temporary home; it never reads a configured CAO memory home.
+a new temporary home; it never reads a configured MUSELOOP memory home.
 
 The 60-note P0 corpus currently records these legacy baselines (rounded to two
 decimal places):
@@ -27,7 +27,7 @@ uv run python -m test.memory_eval.harness --home "$(mktemp -d)/memory-home"
 ```
 
 Later phases add an explicitly named entry to `ARMS` in `harness.py`. An arm
-has a `settings` object, written to that arm's temporary `CAO_HOME_DIR`, and
+has a `settings` object, written to that arm's temporary `MUSELOOP_HOME_DIR`, and
 its `recall` arguments. The harness starts a fresh process and home for every
 arm, so settings cannot leak between measurements. Add only relation-based
 assertions or deterministic corpus counts to `test_eval_baseline.py`: a phase
@@ -39,7 +39,7 @@ owns visibility, P3 owns default ranking, and P4 owns relationship expansion.
 An operator-store evaluation runner is planned under #1329 but does not exist
 yet. When implemented, it must evaluate only a read-only copy in a newly
 created temporary directory and retain the same temporary-home refusal used by
-this harness. Never point an evaluation process at the live CAO home.
+this harness. Never point an evaluation process at the live MUSELOOP home.
 
 The synthetic fixture runner above is the CI baseline and does not seed or
 inspect operator data.

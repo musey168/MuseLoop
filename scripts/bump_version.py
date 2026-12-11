@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Version bump script for cli-agent-orchestrator.
+"""Version bump script for museloop.
 
 Bumps every place that carries the version, together: ``pyproject.toml``, ``uv.lock`` (the
 project's own entry) and the devcontainer feature, then promotes the hand-written
@@ -22,9 +22,9 @@ from typing import Callable, Optional
 ROOT = Path(__file__).parent.parent
 PYPROJECT = ROOT / "pyproject.toml"
 UV_LOCK = ROOT / "uv.lock"
-DEVCONTAINER_FEATURE = ROOT / ".devcontainer" / "features" / "cao" / "devcontainer-feature.json"
+DEVCONTAINER_FEATURE = ROOT / ".devcontainer" / "features" / "museloop" / "devcontainer-feature.json"
 CHANGELOG = ROOT / "CHANGELOG.md"
-PACKAGE = "cli-agent-orchestrator"
+PACKAGE = "museloop"
 
 REVISION_LINE = re.compile(r"(?m)^revision = \d+$")
 UNRELEASED_HEADING = re.compile(rb"(?m)^## \[Unreleased\](?P<newline>\r?\n|$)")

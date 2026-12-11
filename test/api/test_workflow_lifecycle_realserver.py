@@ -5,25 +5,25 @@ That module drives the REAL assembled ASGI app in-process via Starlette's
 ``TestClient`` (persistent-portal loop + real temp SQLite journal + real YAML/script
 engine) and is the fast, load-bearing, per-assertion coverage. It STAYS. But it
 carries a DISCLOSED limitation, stated in its own docstring: the in-process transport
-"CANNOT prove true cross-OS-process durability ... nor the real ``cao`` CLI /
-``cao-mcp-server`` clients (which speak real ``requests`` to a listening socket the
+"CANNOT prove true cross-OS-process durability ... nor the real ``museloop`` CLI /
+``museloop-mcp-server`` clients (which speak real ``requests`` to a listening socket the
 in-process transport does not expose)."
 
 THIS module closes exactly that disclosed gap. It composes the finished U1-U9 lifecycle
-over a REAL ``cao-server`` subprocess — a genuine HTTP seam over real localhost sockets —
-using the shipped session-scoped ``cao_server`` fixture (``test/fixtures/cao_server.py``,
+over a REAL ``museloop-server`` subprocess — a genuine HTTP seam over real localhost sockets —
+using the shipped session-scoped ``museloop_server`` fixture (``test/fixtures/museloop_server.py``,
 registered as a pytest plugin in ``test/conftest.py``). Every request below crosses a
-process boundary via ``requests`` to ``{cao_server.url}/...``; the assertions that a run
+process boundary via ``requests`` to ``{museloop_server.url}/...``; the assertions that a run
 is durable-before-ack and answerable-detached are therefore proven ACROSS PROCESSES
 (the submitter is THIS test process; the journal + drive live in the subprocess), which
 is the one thing the TestClient guard structurally could not assert.
 
 TEST VEHICLE -- the no-provider tier, disclosed per the honesty standard
 ========================================================================
-The bare ``cao-server`` subprocess has NO provider CLIs (claude/codex/kiro-cli) and no
+The bare ``museloop-server`` subprocess has NO provider CLIs (claude/codex/kiro-cli) and no
 usable tmux agent substrate, so a YAML workflow's agent steps cannot drive to a terminal
 state there. We therefore compose against the SCRIPT tier, which needs no provider: a
-self-contained ``.py`` spec that prints the ``CAO_WORKFLOW_OUTPUT:`` sentinel and exits 0
+self-contained ``.py`` spec that prints the ``MUSELOOP_WORKFLOW_OUTPUT:`` sentinel and exits 0
 drives to COMPLETED through the REAL ``script_runner`` subprocess spawned+reaped by the
 server process. This is the exact vehicle the shipped ``test/e2e/script_runner`` e2e
 suite uses for its no-provider OS-touching proofs. The spec is written into the server's
@@ -38,12 +38,12 @@ DISCLOSED (never a passing stub):
   in-process TestClient guard (which stubs only the ``run_agent_step`` leaf). See the
   ``test_yaml_tier_drive_to_completed_needs_provider_env`` skip below -- an explicit
   skip-with-reason, not a green stub that would pretend the assertion ran.
-- The AA-3 "CLI Ctrl-C detaches, does not cancel" behavior is a property of the ``cao``
+- The AA-3 "CLI Ctrl-C detaches, does not cancel" behavior is a property of the ``museloop``
   CLI follower process, not the server; it stays owned by the CLI unit/e2e tests.
 
 MARKER -- deliberate, disclosed deviation from the fixture self-test
 ====================================================================
-``test/fixtures/test_cao_server.py`` (the fixture's own self-test) marks its
+``test/fixtures/test_museloop_server.py`` (the fixture's own self-test) marks its
 real-subprocess cases ``@pytest.mark.e2e``. We deliberately use ``@pytest.mark.integration``
 instead, for a load-bearing reason: the repo's default ``addopts`` (pyproject.toml) and
 its CI unit job both run ``-m 'not e2e'``, which DESELECTS every ``e2e``-marked test
@@ -66,7 +66,7 @@ from __future__ import annotations
 import time
 import uuid
 from pathlib import Path
-from test.fixtures.cao_server import CaoServer
+from test.fixtures.museloop_server import MuseloopServer
 from typing import Optional
 
 import pytest
@@ -90,7 +90,7 @@ _HTTP_TIMEOUT = 5.0
 _SCRIPT_FAST = (
     "import time, json\n"
     "time.sleep(0.2)\n"
-    'print("CAO_WORKFLOW_OUTPUT:" + json.dumps({"done": True}))\n'
+    'print("MUSELOOP_WORKFLOW_OUTPUT:" + json.dumps({"done": True}))\n'
 )
 
 # A long-running script that stays RUNNING well past interrupt latency, so a cancel
@@ -102,19 +102,19 @@ _SCRIPT_LONG = "import time\ntime.sleep(120)\n"
 # ---------------------------------------------------------------------------
 # Real-HTTP helpers -- every call crosses the process boundary over a socket.
 # ---------------------------------------------------------------------------
-def _spec_dir(server: CaoServer) -> Path:
+def _spec_dir(server: MuseloopServer) -> Path:
     """The server subprocess's own ``WORKFLOW_SPEC_DIR`` under its isolated ``$HOME``.
 
-    The fixture's subprocess env always pins ``CAO_HOME_DIR`` to
-    ``server.home_dir / ".aws" / "cli-agent-orchestrator"`` regardless of what the
+    The fixture's subprocess env always pins ``MUSELOOP_HOME_DIR`` to
+    ``server.home_dir / ".museloop"`` regardless of what the
     test process's own environment holds, so a spec written here always lands on
     the SAME disk path the subprocess resolves -- this never needs to branch on
-    the test process's own ``CAO_HOME_DIR``.
+    the test process's own ``MUSELOOP_HOME_DIR``.
     """
-    return server.home_dir / ".aws" / "cli-agent-orchestrator" / "workflows"
+    return server.home_dir / ".museloop" / "workflows"
 
 
-def _write_script_spec(server: CaoServer, source: str, name: str) -> str:
+def _write_script_spec(server: MuseloopServer, source: str, name: str) -> str:
     """Write a ``.py`` script spec into the server's spec dir; return its bare name.
 
     The subprocess resolves ``name_or_path=<name>`` by rebuilding its file-backed
@@ -127,7 +127,7 @@ def _write_script_spec(server: CaoServer, source: str, name: str) -> str:
     return name
 
 
-def _submit(server: CaoServer, name_or_path: str, run_id: str) -> requests.Response:
+def _submit(server: MuseloopServer, name_or_path: str, run_id: str) -> requests.Response:
     """POST the async submit route over real HTTP."""
     return requests.post(
         f"{server.url}/workflows/runs:submit",
@@ -136,7 +136,7 @@ def _submit(server: CaoServer, name_or_path: str, run_id: str) -> requests.Respo
     )
 
 
-def _get_state(server: CaoServer, run_id: str) -> Optional[str]:
+def _get_state(server: MuseloopServer, run_id: str) -> Optional[str]:
     """GET the status snapshot over real HTTP; return its ``state`` (or None on 404)."""
     resp = requests.get(f"{server.url}/workflows/runs/{run_id}", timeout=_HTTP_TIMEOUT)
     if resp.status_code == 404:
@@ -145,7 +145,7 @@ def _get_state(server: CaoServer, run_id: str) -> Optional[str]:
     return resp.json().get("state")
 
 
-def _poll_terminal(server: CaoServer, run_id: str) -> Optional[str]:
+def _poll_terminal(server: MuseloopServer, run_id: str) -> Optional[str]:
     """Poll the status route over real HTTP until the run reaches a terminal state.
 
     Unlike the in-process guard, NOTHING here pumps a shared event loop: the drive
@@ -161,7 +161,7 @@ def _poll_terminal(server: CaoServer, run_id: str) -> Optional[str]:
     return final
 
 
-def _wait_running(server: CaoServer, run_id: str) -> bool:
+def _wait_running(server: MuseloopServer, run_id: str) -> bool:
     """Wait until the run is observably RUNNING over real HTTP (so cancel is not a 409)."""
     for _ in range(_POLL_ATTEMPTS):
         if _get_state(server, run_id) == "running":
@@ -183,11 +183,11 @@ def _rid(tag: str) -> str:
 # read is the assertion the TestClient guard could not make: the id is durable
 # and readable from ANOTHER process the instant the 202 lands.
 # ===========================================================================
-def test_composed_flow_over_real_http_script_tier(cao_server: CaoServer) -> None:
-    name = _write_script_spec(cao_server, _SCRIPT_FAST, f"rs_fast_{uuid.uuid4().hex[:8]}")
+def test_composed_flow_over_real_http_script_tier(museloop_server: MuseloopServer) -> None:
+    name = _write_script_spec(museloop_server, _SCRIPT_FAST, f"rs_fast_{uuid.uuid4().hex[:8]}")
     run_id = _rid("flow")
 
-    resp = _submit(cao_server, name, run_id)
+    resp = _submit(museloop_server, name, run_id)
     assert resp.status_code == 202, resp.text
     body = resp.json()
     assert body["run_id"] == run_id
@@ -201,17 +201,17 @@ def test_composed_flow_over_real_http_script_tier(cao_server: CaoServer) -> None
     # 202 returns -- proving the awaited durable insert committed before the ack, in a
     # real server, observed from a different process. (A 404 here would mean the ack
     # preceded durability -- the exact wired-but-inert failure #505 guards against.)
-    status = requests.get(f"{cao_server.url}/workflows/runs/{run_id}", timeout=_HTTP_TIMEOUT)
+    status = requests.get(f"{museloop_server.url}/workflows/runs/{run_id}", timeout=_HTTP_TIMEOUT)
     assert status.status_code == 200, f"durable-before-ack BROKEN over real HTTP: {status.text}"
     assert status.json()["run_id"] == run_id
 
     # The autonomous background drive advances the run to COMPLETED with no loop-pump
     # from this process (real script subprocess spawned+reaped inside the server).
-    final = _poll_terminal(cao_server, run_id)
+    final = _poll_terminal(museloop_server, run_id)
     assert final == "completed", f"expected completed, got {final}"
 
     # AA-6: the retained result assembles from durable journal state, fetched over HTTP.
-    result = requests.get(f"{cao_server.url}/workflows/runs/{run_id}/result", timeout=_HTTP_TIMEOUT)
+    result = requests.get(f"{museloop_server.url}/workflows/runs/{run_id}/result", timeout=_HTTP_TIMEOUT)
     assert result.status_code == 200, result.text
     result_body = result.json()
     assert result_body["state"] == "completed"
@@ -223,14 +223,14 @@ def test_composed_flow_over_real_http_script_tier(cao_server: CaoServer) -> None
 # collection route; a legal state filter narrows it; an illegal filter is a 400
 # (the state-legality check that lives at the REST boundary, LR-1).
 # ===========================================================================
-def test_run_listing_over_real_http(cao_server: CaoServer) -> None:
-    name = _write_script_spec(cao_server, _SCRIPT_FAST, f"rs_list_{uuid.uuid4().hex[:8]}")
+def test_run_listing_over_real_http(museloop_server: MuseloopServer) -> None:
+    name = _write_script_spec(museloop_server, _SCRIPT_FAST, f"rs_list_{uuid.uuid4().hex[:8]}")
     run_id = _rid("list")
 
-    assert _submit(cao_server, name, run_id).status_code == 202
-    assert _poll_terminal(cao_server, run_id) == "completed"
+    assert _submit(museloop_server, name, run_id).status_code == 202
+    assert _poll_terminal(museloop_server, run_id) == "completed"
 
-    listed = requests.get(f"{cao_server.url}/workflows/runs", timeout=_HTTP_TIMEOUT)
+    listed = requests.get(f"{museloop_server.url}/workflows/runs", timeout=_HTTP_TIMEOUT)
     assert listed.status_code == 200
     rows = listed.json()
     assert isinstance(rows, list)
@@ -238,7 +238,7 @@ def test_run_listing_over_real_http(cao_server: CaoServer) -> None:
 
     # State filter works over HTTP: the completed run is present under ?state=completed.
     completed = requests.get(
-        f"{cao_server.url}/workflows/runs",
+        f"{museloop_server.url}/workflows/runs",
         params={"state": "completed"},
         timeout=_HTTP_TIMEOUT,
     )
@@ -249,7 +249,7 @@ def test_run_listing_over_real_http(cao_server: CaoServer) -> None:
     # A legal-but-unmatched filter is a 200 with the run absent (never a 404): cancelled
     # matches nothing here, and our run must not appear under it.
     cancelled = requests.get(
-        f"{cao_server.url}/workflows/runs",
+        f"{museloop_server.url}/workflows/runs",
         params={"state": "cancelled"},
         timeout=_HTTP_TIMEOUT,
     )
@@ -258,7 +258,7 @@ def test_run_listing_over_real_http(cao_server: CaoServer) -> None:
 
     # An illegal state filter is rejected at the boundary with a 400 (LR-1).
     bad = requests.get(
-        f"{cao_server.url}/workflows/runs",
+        f"{museloop_server.url}/workflows/runs",
         params={"state": "not-a-real-state"},
         timeout=_HTTP_TIMEOUT,
     )
@@ -271,25 +271,25 @@ def test_run_listing_over_real_http(cao_server: CaoServer) -> None:
 # the server's base URL), reaches CANCELLED, and is answerable afterward -- all
 # over the socket, cross-process.
 # ===========================================================================
-def test_cancel_over_real_http(cao_server: CaoServer) -> None:
-    name = _write_script_spec(cao_server, _SCRIPT_LONG, f"rs_long_{uuid.uuid4().hex[:8]}")
+def test_cancel_over_real_http(museloop_server: MuseloopServer) -> None:
+    name = _write_script_spec(museloop_server, _SCRIPT_LONG, f"rs_long_{uuid.uuid4().hex[:8]}")
     run_id = _rid("cancel")
 
-    body = _submit(cao_server, name, run_id).json()
-    assert _wait_running(cao_server, run_id), "run never observed RUNNING over HTTP"
+    body = _submit(museloop_server, name, run_id).json()
+    assert _wait_running(museloop_server, run_id), "run never observed RUNNING over HTTP"
 
     # Cancel via the 202's own ``links.cancel`` (relative) joined onto the real base URL.
-    cancel_url = f"{cao_server.url}{body['links']['cancel']}"
+    cancel_url = f"{museloop_server.url}{body['links']['cancel']}"
     cancelled = requests.post(cancel_url, timeout=_HTTP_TIMEOUT)
     assert cancelled.status_code == 200, cancelled.text
     assert cancelled.json()["success"] is True
 
-    final = _poll_terminal(cao_server, run_id)
+    final = _poll_terminal(museloop_server, run_id)
     assert final == "cancelled", f"expected cancelled, got {final}"
 
     # Answerable after cancel: both status and result report CANCELLED over HTTP.
-    assert _get_state(cao_server, run_id) == "cancelled"
-    result = requests.get(f"{cao_server.url}/workflows/runs/{run_id}/result", timeout=_HTTP_TIMEOUT)
+    assert _get_state(museloop_server, run_id) == "cancelled"
+    result = requests.get(f"{museloop_server.url}/workflows/runs/{run_id}/result", timeout=_HTTP_TIMEOUT)
     assert result.status_code == 200
     assert result.json()["state"] == "cancelled"
 
@@ -301,8 +301,8 @@ def test_cancel_over_real_http(cao_server: CaoServer) -> None:
 # 404). This proves the declaration-order route ordering holds in a real server,
 # not merely in the in-process app object.
 # ===========================================================================
-def test_runs_list_not_shadowed_by_name_catchall_over_real_http(cao_server: CaoServer) -> None:
-    resp = requests.get(f"{cao_server.url}/workflows/runs", timeout=_HTTP_TIMEOUT)
+def test_runs_list_not_shadowed_by_name_catchall_over_real_http(museloop_server: MuseloopServer) -> None:
+    resp = requests.get(f"{museloop_server.url}/workflows/runs", timeout=_HTTP_TIMEOUT)
     # The list route answers with a JSON ARRAY. The catch-all would 404 on the
     # nonexistent workflow named "runs" -- so a 404 here is the shadowing regression.
     assert resp.status_code == 200, (
@@ -313,7 +313,7 @@ def test_runs_list_not_shadowed_by_name_catchall_over_real_http(cao_server: CaoS
 
     # Contrast: a genuinely-unknown single-segment name DOES hit the catch-all and 404s,
     # confirming the array above came from the list handler, not a coincidental 200.
-    unknown = requests.get(f"{cao_server.url}/workflows/{uuid.uuid4().hex}", timeout=_HTTP_TIMEOUT)
+    unknown = requests.get(f"{museloop_server.url}/workflows/{uuid.uuid4().hex}", timeout=_HTTP_TIMEOUT)
     assert unknown.status_code == 404, unknown.text
 
 
@@ -325,22 +325,22 @@ def test_runs_list_not_shadowed_by_name_catchall_over_real_http(cao_server: CaoS
 # TCP connection, no shared state) reads status + result. A COMPLETED run must be
 # fully answerable from the server's durable journal alone, over the socket.
 # ===========================================================================
-def test_detached_run_answerable_over_real_http(cao_server: CaoServer) -> None:
-    name = _write_script_spec(cao_server, _SCRIPT_FAST, f"rs_detach_{uuid.uuid4().hex[:8]}")
+def test_detached_run_answerable_over_real_http(museloop_server: MuseloopServer) -> None:
+    name = _write_script_spec(museloop_server, _SCRIPT_FAST, f"rs_detach_{uuid.uuid4().hex[:8]}")
     run_id = _rid("detach")
 
-    assert _submit(cao_server, name, run_id).status_code == 202
-    assert _poll_terminal(cao_server, run_id) == "completed"
+    assert _submit(museloop_server, name, run_id).status_code == 202
+    assert _poll_terminal(museloop_server, run_id) == "completed"
 
     # A brand-new Session = a new connection with zero shared in-process state; the
     # only thing it can consult is the server's own durable journal across the socket.
     with requests.Session() as fresh:
-        status = fresh.get(f"{cao_server.url}/workflows/runs/{run_id}", timeout=_HTTP_TIMEOUT)
+        status = fresh.get(f"{museloop_server.url}/workflows/runs/{run_id}", timeout=_HTTP_TIMEOUT)
         assert status.status_code == 200, "AA-4 BROKEN: detached status unanswerable over HTTP"
         assert status.json()["state"] == "completed"
 
         result = fresh.get(
-            f"{cao_server.url}/workflows/runs/{run_id}/result", timeout=_HTTP_TIMEOUT
+            f"{museloop_server.url}/workflows/runs/{run_id}/result", timeout=_HTTP_TIMEOUT
         )
         assert result.status_code == 200, "AA-6 BROKEN: detached result unanswerable over HTTP"
         assert result.json()["state"] == "completed"
@@ -353,22 +353,22 @@ def test_detached_run_answerable_over_real_http(cao_server: CaoServer) -> None:
 # on submit -- confirming the composed error mapping survives the real transport,
 # not just the in-process app.
 # ===========================================================================
-def test_unknown_ids_404_over_real_http(cao_server: CaoServer) -> None:
+def test_unknown_ids_404_over_real_http(museloop_server: MuseloopServer) -> None:
     missing = _rid("missing")
     assert (
         requests.get(
-            f"{cao_server.url}/workflows/runs/{missing}", timeout=_HTTP_TIMEOUT
+            f"{museloop_server.url}/workflows/runs/{missing}", timeout=_HTTP_TIMEOUT
         ).status_code
         == 404
     )
     assert (
         requests.get(
-            f"{cao_server.url}/workflows/runs/{missing}/result", timeout=_HTTP_TIMEOUT
+            f"{museloop_server.url}/workflows/runs/{missing}/result", timeout=_HTTP_TIMEOUT
         ).status_code
         == 404
     )
     # Submit against a workflow name that does not exist on the server's disk -> 404.
-    resp = _submit(cao_server, f"no_such_workflow_{uuid.uuid4().hex[:8]}", _rid("nospec"))
+    resp = _submit(museloop_server, f"no_such_workflow_{uuid.uuid4().hex[:8]}", _rid("nospec"))
     assert resp.status_code == 404, resp.text
 
 
@@ -385,12 +385,12 @@ def test_unknown_ids_404_over_real_http(cao_server: CaoServer) -> None:
 @pytest.mark.skip(
     reason=(
         "YAML/agent-tier drive-to-COMPLETED needs a provider CLI + tmux substrate the "
-        "bare cao-server subprocess lacks; owned by the provider-gated test/e2e suite "
+        "bare museloop-server subprocess lacks; owned by the provider-gated test/e2e suite "
         "and the in-process TestClient guard. Disclosed, never faked."
     )
 )
 def test_yaml_tier_drive_to_completed_needs_provider_env(  # pragma: no cover
-    cao_server: CaoServer,
+    museloop_server: MuseloopServer,
 ) -> None:
     """When run in the provider e2e environment, this would submit a YAML workflow
     over real HTTP and assert it drives to COMPLETED. Intentionally skipped here (not

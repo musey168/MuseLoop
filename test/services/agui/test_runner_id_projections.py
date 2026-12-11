@@ -34,16 +34,16 @@ from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services.agui.base import AguiConstruct, RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.supervisor_dashboard import (
+from museloop.api.main import app
+from museloop.services.agui.base import AguiConstruct, RecordingUiEmitter
+from museloop.services.agui.supervisor_dashboard import (
     SupervisorDashboardStream,
 )
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     AGUI_STATE_DELTA,
     AGUI_STATE_SNAPSHOT,
 )
-from cli_agent_orchestrator.services.ui_state_service import (
+from museloop.services.ui_state_service import (
     build_agent_detail_snapshot,
     build_dashboard_snapshot,
     diff_snapshot,
@@ -109,7 +109,7 @@ def _supervisor_by_runner() -> List[Dict[str, Any]]:
 
 
 def _host_entries() -> List[Dict[str, Any]]:
-    from cli_agent_orchestrator.services import host_resources
+    from museloop.services import host_resources
 
     host_resources.reset_host_sampler()
     return host_resources.refresh_host_now()
@@ -140,7 +140,7 @@ EXEMPT = {
 
 
 def _all_constructs() -> List[type]:
-    import cli_agent_orchestrator.services.agui as package
+    import museloop.services.agui as package
 
     for module in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
         importlib.import_module(module.name)
@@ -306,7 +306,7 @@ def test_round_trip_delta_regroups_terminal() -> None:
 def test_mcp_apps_types_declare_runner_id() -> None:
     """Python and the TS contract file must not drift (``ui_state_service`` says they are in sync)."""
     types_ts = (
-        Path(__file__).resolve().parents[3] / "cao_mcp_apps" / "src" / "shared" / "types.ts"
+        Path(__file__).resolve().parents[3] / "museloop_mcp_apps" / "src" / "shared" / "types.ts"
     ).read_text(encoding="utf-8")
     for interface in ("TerminalView", "AgentDetailSnapshot"):
         start = types_ts.index(f"export interface {interface} {{")
@@ -349,7 +349,7 @@ def test_wire_conformant_get(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_wire_legacy_get(monkeypatch: pytest.MonkeyPatch) -> None:
     install(monkeypatch, sessions=WIRE_SESSIONS, terminals=WIRE_TERMINALS)
-    with client.stream("GET", "/agui/v1/stream", params={"framing": "cao-legacy"}) as resp:
+    with client.stream("GET", "/agui/v1/stream", params={"framing": "museloop-legacy"}) as resp:
         assert resp.status_code == 200
         _assert_wire(_terminals_in("".join(resp.iter_text())))
 

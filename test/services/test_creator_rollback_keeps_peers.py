@@ -1,8 +1,8 @@
 """A failed create that made its session must not kill the peers in it (#1277).
 
-On a non-headless ``cao launch`` the supervisor's row and session are committed
+On a non-headless ``museloop launch`` the supervisor's row and session are committed
 before ``provider.initialize()`` runs, so the pane is live, has
-``CAO_TERMINAL_ID`` and can ``assign`` workers into its own session while CAO
+``MUSELOOP_TERMINAL_ID`` and can ``assign`` workers into its own session while MUSELOOP
 still counts it as initializing. When that initialization then failed, the
 rollback killed the WHOLE session (``created_session=True``), taking every worker
 that had joined it with it, and herdr's ``workspace.closed`` reconciliation then
@@ -26,11 +26,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.backends.registry import set_backend
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services import session_env, terminal_service
+from museloop.backends.registry import set_backend
+from museloop.clients import database
+from museloop.services import session_env, terminal_service
 
-SESSION = "cao-1277"
+SESSION = "museloop-1277"
 INIT_TIMEOUT = "Claude Code initialization timed out after 60s"
 
 

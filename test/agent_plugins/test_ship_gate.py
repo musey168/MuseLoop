@@ -1,9 +1,9 @@
 """Requirement 16.5 ship-gate: the agent-plugin surface must not execute by default.
 
-Review finding F1: hiding the Click group from ``cao --help`` and relying on scope
-dependencies is advertisement control, not an execution gate — ``cao plugin add``
+Review finding F1: hiding the Click group from ``museloop --help`` and relying on scope
+dependencies is advertisement control, not an execution gate — ``museloop plugin add``
 still ran and all four ``/plugins*`` routes still executed. These tests pin the
-enforced behaviour: with ``CAO_AGENT_PLUGINS_ENABLED`` unset the surface is absent,
+enforced behaviour: with ``MUSELOOP_AGENT_PLUGINS_ENABLED`` unset the surface is absent,
 with it set the surface behaves exactly as before.
 
 Every test here manages the environment variable itself (``monkeypatch.delenv``
@@ -19,8 +19,8 @@ from click.testing import CliRunner
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.agent_plugins.gate import ENV_VAR, agent_plugins_surface_enabled
-from cli_agent_orchestrator.cli.main import cli
+from museloop.agent_plugins.gate import ENV_VAR, agent_plugins_surface_enabled
+from museloop.cli.main import cli
 
 
 @pytest.fixture
@@ -63,7 +63,7 @@ class TestPredicate:
 
 @pytest.fixture
 def api_client():
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     return TestClient(app, base_url="http://localhost")
 
@@ -91,7 +91,7 @@ class TestApiGate:
         def _explode(*args, **kwargs):  # pragma: no cover - must never be reached
             raise AssertionError("install ran behind a closed gate")
 
-        monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.installer.install", _explode)
+        monkeypatch.setattr("museloop.agent_plugins.installer.install", _explode)
 
         response = api_client.post("/plugins", json={"source": "/tmp/nonexistent-plugin"})
 
@@ -117,7 +117,7 @@ class TestApiGate:
 
     def test_the_gate_outranks_the_scope_dependency(self, api_client, gate_off, monkeypatch):
         """With auth on, a closed surface must 404 rather than 401/403."""
-        import cli_agent_orchestrator.api.main as api_main
+        import museloop.api.main as api_main
 
         def _unauthorized(*args, **kwargs):
             raise HTTPException(status_code=401, detail="unauthorized")
@@ -130,10 +130,10 @@ class TestApiGate:
 
     def test_enabling_the_flag_restores_the_route(self, api_client, gate_on, tmp_path, monkeypatch):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path / "p"
+            "museloop.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path / "p"
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", tmp_path / "d"
+            "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", tmp_path / "d"
         )
 
         response = api_client.get("/plugins")
@@ -172,7 +172,7 @@ class TestCliGate:
 
     @pytest.mark.parametrize("state", ["gate_off", "gate_on"])
     def test_the_group_help_names_m1_as_recorded_not_as_a_maintainer_decision(self, request, state):
-        """``cao plugin --help`` prints the group docstring with or without the gate."""
+        """``museloop plugin --help`` prints the group docstring with or without the gate."""
         request.getfixturevalue(state)
         result = CliRunner().invoke(cli, ["plugin", "--help"])
 
@@ -183,7 +183,7 @@ class TestCliGate:
         assert "maintainer decision M1" not in output
 
     def test_the_gate_module_names_m1_as_recorded_not_as_a_maintainer_decision(self):
-        from cli_agent_orchestrator.agent_plugins import gate
+        from museloop.agent_plugins import gate
 
         doc = " ".join((gate.__doc__ or "").split())
         assert "M1 is now recorded as Option A by the issue author in #573" in doc
@@ -195,7 +195,7 @@ class TestCliGate:
         def _explode(*args, **kwargs):  # pragma: no cover - must never be reached
             raise AssertionError("install ran behind a closed gate")
 
-        monkeypatch.setattr("cli_agent_orchestrator.cli.commands.agent_plugin.install", _explode)
+        monkeypatch.setattr("museloop.cli.commands.agent_plugin.install", _explode)
 
         result = CliRunner().invoke(cli, ["plugin", "add", "/tmp/nonexistent-plugin"])
 
@@ -203,10 +203,10 @@ class TestCliGate:
 
     def test_enabling_the_flag_restores_the_verb(self, gate_on, tmp_path, monkeypatch):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path / "p"
+            "museloop.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path / "p"
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", tmp_path / "d"
+            "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", tmp_path / "d"
         )
 
         result = CliRunner().invoke(cli, ["plugin", "list"])
@@ -218,7 +218,7 @@ class TestCliGate:
     def test_help_never_advertises_the_group(self, monkeypatch, state):
         """The gate does not un-hide the verb in either state.
 
-        M1 is now DECIDED (Option A, `cao plugin`), which closes Requirement 16.5's
+        M1 is now DECIDED (Option A, `museloop plugin`), which closes Requirement 16.5's
         precondition but is not itself a decision to ship: the default stays off and
         flipping it is a separate change. So this assertion is unchanged by that
         decision -- it pins gate behaviour, not the naming question.

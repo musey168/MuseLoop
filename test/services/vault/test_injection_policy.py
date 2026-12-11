@@ -16,30 +16,30 @@ import frontmatter
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel, TerminalModel
-from cli_agent_orchestrator.models.memory import Memory
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.vault.binding import (
+from museloop.clients.database import Base, MemoryMetadataModel, TerminalModel
+from museloop.models.memory import Memory
+from museloop.services.memory_service import MemoryService
+from museloop.services.vault.binding import (
     VaultBinding,
     collect_binding_warnings,
     resolve,
 )
-from cli_agent_orchestrator.services.vault.reader import (
+from museloop.services.vault.reader import (
     NO_REQUESTER_IDENTITY,
     VaultCandidate,
     VaultInjectionPolicy,
     load_candidate,
     resolve_candidates,
 )
-from cli_agent_orchestrator.services.vault.reconcile import reconcile
+from museloop.services.vault.reconcile import reconcile
 
-SOURCE_ROOT = Path(__file__).parents[3] / "src" / "cli_agent_orchestrator"
+SOURCE_ROOT = Path(__file__).parents[3] / "src" / "museloop"
 _CURATOR_SCOPE_FILTERED_MEMORY_TOOLS = {"memory_recall"}
 
 
 def _indexed_non_injectable_binding(tmp_path, monkeypatch, *, mapping_folder="Projects/CAO Design"):
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -68,7 +68,7 @@ def _indexed_non_injectable_binding(tmp_path, monkeypatch, *, mapping_folder="Pr
 
 def test_memory_manager_cannot_waive_injectable_gate_with_false(tmp_path, monkeypatch, caplog):
     """A curator's explicit False cannot override resolver-owned policy."""
-    caplog.set_level(logging.INFO, logger="cli_agent_orchestrator.services.vault.reader")
+    caplog.set_level(logging.INFO, logger="museloop.services.vault.reader")
     Session, binding = _indexed_non_injectable_binding(tmp_path, monkeypatch)
     terminal_id = "manager01"
     with Session() as db:
@@ -82,7 +82,7 @@ def test_memory_manager_cannot_waive_injectable_gate_with_false(tmp_path, monkey
             )
         )
         db.commit()
-    monkeypatch.setenv("CAO_TERMINAL_ID", "missing-terminal")
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", "missing-terminal")
 
     candidates = resolve_candidates(
         binding,
@@ -130,7 +130,7 @@ def test_explicit_requester_identity_overrides_the_mcp_environment(tmp_path, mon
             )
         )
         db.commit()
-    monkeypatch.setenv("CAO_TERMINAL_ID", "missing-terminal")
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", "missing-terminal")
 
     candidates = resolve_candidates(
         binding,
@@ -150,10 +150,10 @@ def test_explicit_requester_identity_overrides_the_mcp_environment(tmp_path, mon
 
 def test_no_terminal_honors_caller_policy_and_announces_arm(tmp_path, monkeypatch, caplog):
     """An ordinary CLI recall has no injected-context consumer to gate."""
-    caplog.set_level(logging.DEBUG, logger="cli_agent_orchestrator.services.vault.reader")
+    caplog.set_level(logging.DEBUG, logger="museloop.services.vault.reader")
     _Session, binding = _indexed_non_injectable_binding(tmp_path, monkeypatch)
     # This arm must not inherit test/conftest.py's unrelated hermetic env fixture.
-    monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
 
     candidates = resolve_candidates(
         binding,
@@ -172,7 +172,7 @@ def test_no_terminal_honors_caller_policy_and_announces_arm(tmp_path, monkeypatc
 def test_unknown_consumer_fails_closed(tmp_path, monkeypatch):
     """A runtime typo cannot relax the injection floor behind a Literal annotation."""
     _Session, binding = _indexed_non_injectable_binding(tmp_path, monkeypatch)
-    monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
 
     result = resolve_candidates(
         binding,
@@ -190,9 +190,9 @@ def test_unknown_consumer_fails_closed(tmp_path, monkeypatch):
 
 def test_unresolvable_requester_fails_closed_and_announces_policy(tmp_path, monkeypatch, caplog):
     """An asserted but unresolvable terminal identity defaults deny."""
-    caplog.set_level(logging.INFO, logger="cli_agent_orchestrator.services.vault.reader")
+    caplog.set_level(logging.INFO, logger="museloop.services.vault.reader")
     _Session, binding = _indexed_non_injectable_binding(tmp_path, monkeypatch)
-    monkeypatch.setenv("CAO_TERMINAL_ID", "missing-terminal")
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", "missing-terminal")
 
     candidates = resolve_candidates(
         binding,
@@ -212,7 +212,7 @@ def test_unresolvable_requester_fails_closed_and_announces_policy(tmp_path, monk
 
 def test_memory_manager_policy_flip_excludes_mapping_on_next_resolve(tmp_path, monkeypatch, caplog):
     """A later curator recall cannot retrieve a mapping after inject flips off."""
-    caplog.set_level(logging.INFO, logger="cli_agent_orchestrator.services.vault.reader")
+    caplog.set_level(logging.INFO, logger="museloop.services.vault.reader")
     Session, binding = _indexed_non_injectable_binding(tmp_path, monkeypatch)
     terminal_id = "manager-flip"
     with Session() as db:
@@ -226,7 +226,7 @@ def test_memory_manager_policy_flip_excludes_mapping_on_next_resolve(tmp_path, m
             )
         )
         db.commit()
-    monkeypatch.setenv("CAO_TERMINAL_ID", terminal_id)
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", terminal_id)
     injectable_binding = VaultBinding(
         scope=binding.scope,
         scope_id=binding.scope_id,
@@ -266,7 +266,7 @@ def test_deterministic_build_resolves_policy_once_across_all_scope_bindings(
     """One injected build cannot mix policy arms after an intermittent lookup failure."""
     from test.services.vault.test_vault_injection_renderer import _injectable_renderer
 
-    from cli_agent_orchestrator.services import memory_service
+    from museloop.services import memory_service
 
     service, _session_factory, _vault_root, _config = _injectable_renderer(tmp_path, monkeypatch)
     real_resolve_policy = memory_service._resolve_injection_policy
@@ -290,7 +290,7 @@ def test_deterministic_build_resolves_policy_once_across_all_scope_bindings(
 def test_vault_candidate_batch_retains_each_binding_exit_arm(tmp_path, monkeypatch) -> None:
     """Flattening candidates must not collapse a gate refusal into an empty scope."""
     _Session, non_injectable = _indexed_non_injectable_binding(tmp_path, monkeypatch)
-    monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
     injectable = VaultBinding(
         scope=non_injectable.scope,
         scope_id=non_injectable.scope_id,
@@ -320,7 +320,7 @@ def test_vault_candidate_batch_retains_each_binding_exit_arm(tmp_path, monkeypat
 
 def test_bm25_keeps_identity_free_vault_corpus_but_gates_curator_results(monkeypatch):
     """The synthetic corpus policy cannot become the policy that returns rows."""
-    from cli_agent_orchestrator.services import memory_service
+    from museloop.services import memory_service
 
     now = datetime.now(timezone.utc)
     candidates = (
@@ -438,11 +438,11 @@ def test_related_expansion_cannot_cross_injection_policy_because_it_shares_prima
     """A cross-scope/per-note related model must make this invariant red before it can bypass policy."""
     from test.services.vault.test_vault_injection_renderer import _injectable_renderer
 
-    from cli_agent_orchestrator.services import memory_service
+    from museloop.services import memory_service
 
     service, session_factory, vault_root, config = _injectable_renderer(tmp_path, monkeypatch)
     (vault_root / "Projects" / "CAO Design" / "Related.md").write_text(
-        "---\ncao:\n  key: related\n---\nRelated vault body.\n",
+        "---\nmuseloop:\n  key: related\n---\nRelated vault body.\n",
         encoding="utf-8",
     )
     reconcile(
@@ -502,7 +502,7 @@ def test_candidate_level_injection_gate_refuses_non_injectable_binding(
 ) -> None:
     """The byte boundary refuses a directly constructed effective-gated candidate."""
     _Session, binding = _indexed_non_injectable_binding(tmp_path, monkeypatch)
-    monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
     resolved = resolve_candidates(
         binding,
         keys=["design"],
@@ -530,7 +530,7 @@ def test_agent_scoped_mapping_is_not_recallable_without_a_confirmed_non_curator(
     from test.services.vault.test_vault_injection_renderer import _injectable_renderer
 
     service, _session_factory, _vault_root, config = _injectable_renderer(tmp_path, monkeypatch)
-    monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
     binding = resolve("agent", "fixture-agent", vault_config=config)
 
     assert isinstance(binding, VaultBinding)
@@ -565,7 +565,7 @@ def test_identityless_server_projection_suppresses_ambient_terminal_identity(tmp
     _service, _session_factory, _vault_root, config = _injectable_renderer(tmp_path, monkeypatch)
     binding = resolve("agent", "fixture-agent", vault_config=config)
     assert isinstance(binding, VaultBinding)
-    monkeypatch.setenv("CAO_TERMINAL_ID", "missing-terminal")
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", "missing-terminal")
 
     result = resolve_candidates(
         binding,
@@ -585,7 +585,7 @@ def test_distributed_context_without_terminal_id_suppresses_ambient_identity(tmp
     """An omitted request identity cannot inherit the memory owner's pane identity."""
     from test.services.vault.test_vault_injection_renderer import _injectable_renderer
 
-    from cli_agent_orchestrator.services import memory_service
+    from museloop.services import memory_service
 
     service, Session, _vault_root, _config = _injectable_renderer(tmp_path, monkeypatch)
     with Session() as db:
@@ -599,7 +599,7 @@ def test_distributed_context_without_terminal_id_suppresses_ambient_identity(tmp
             )
         )
         db.commit()
-    monkeypatch.setenv("CAO_TERMINAL_ID", "ambient-manager")
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", "ambient-manager")
     real_resolve_policy = memory_service._resolve_injection_policy
     resolutions = []
 
@@ -629,8 +629,8 @@ def test_warn_mode_vault_secret_is_redacted_on_every_model_bound_path(tmp_path, 
         _injectable_renderer,
     )
 
-    from cli_agent_orchestrator.services import settings_service
-    from cli_agent_orchestrator.services.vault.config import VaultConfig
+    from museloop.services import settings_service
+    from museloop.services.vault.config import VaultConfig
 
     service, _Session, vault_root, config = _injectable_renderer(tmp_path, monkeypatch)
     mappings = [
@@ -647,7 +647,7 @@ def test_warn_mode_vault_secret_is_redacted_on_every_model_bound_path(tmp_path, 
     secret_value = "hunter2sixteen"
     note = vault_root / "Projects" / "CAO Design" / "Design.md"
     note.write_text(
-        f"---\ncao:\n  key: design\n---\npassword: {secret_value}",
+        f"---\nmuseloop:\n  key: design\n---\npassword: {secret_value}",
         encoding="utf-8",
     )
     reconcile(
@@ -691,8 +691,8 @@ def test_automatic_injection_applies_new_exclude_without_reconcile(tmp_path, mon
     """The live config boundary revokes an indexed note on the next injection."""
     from test.services.vault.test_vault_injection_renderer import _injectable_renderer
 
-    from cli_agent_orchestrator.services import settings_service
-    from cli_agent_orchestrator.services.vault.config import VaultConfig
+    from museloop.services import settings_service
+    from museloop.services.vault.config import VaultConfig
 
     service, _Session, _vault_root, config = _injectable_renderer(tmp_path, monkeypatch)
     assert "- [project] design: Design" in service.get_memory_context_for_terminal("worker")
@@ -717,7 +717,7 @@ def test_post_reconcile_secret_drift_is_redacted_from_automatic_injection(tmp_pa
     secret_value = "drifted-secret"
     note = vault_root / "Projects" / "CAO Design" / "Design.md"
     note.write_text(
-        f"---\ncao:\n  key: design\n---\npassword: {secret_value}",
+        f"---\nmuseloop:\n  key: design\n---\npassword: {secret_value}",
         encoding="utf-8",
     )
 
@@ -795,7 +795,7 @@ def test_curator_refuses_indexed_agent_mapping_before_it_reaches_worker_context(
         terminal_id=manager_id,
         consumer="explicit_recall",
     )
-    monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
     no_terminal_result = resolve_candidates(
         binding,
         scope=binding.scope,
@@ -804,7 +804,7 @@ def test_curator_refuses_indexed_agent_mapping_before_it_reaches_worker_context(
         terminal_id=None,
         consumer="explicit_recall",
     )
-    monkeypatch.setenv("CAO_TERMINAL_ID", "missing-terminal")
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", "missing-terminal")
     unresolved_result = resolve_candidates(
         binding,
         scope=binding.scope,
@@ -832,8 +832,8 @@ def test_curator_refuses_indexed_agent_mapping_before_it_reaches_worker_context(
 
 def test_curator_recall_never_returns_its_own_agent_scoped_memory(monkeypatch):
     """Curated output follows the builder's injectable scopes, never agent scope."""
-    from cli_agent_orchestrator.mcp_server import server
-    from cli_agent_orchestrator.services import memory_service, settings_service
+    from museloop.mcp_server import server
+    from museloop.services import memory_service, settings_service
 
     now = datetime.now(timezone.utc)
     curator_agent_memory = Memory(

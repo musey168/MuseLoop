@@ -1,6 +1,6 @@
-"""#735: `cao session send` must not call a turn done on the previous turn's frame.
+"""#735: `museloop session send` must not call a turn done on the previous turn's frame.
 
-`cao session send` posts the message, sleeps a flat three seconds, then polls
+`museloop session send` posts the message, sleeps a flat three seconds, then polls
 ``GET /terminals/{id}`` -- a status that describes the terminal's *current frame*.
 Nothing in that exchange names the turn that was sent:
 
@@ -26,10 +26,10 @@ from unittest.mock import MagicMock, patch
 import click
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services.status_monitor import StatusMonitor
-from cli_agent_orchestrator.utils import api_http
-from cli_agent_orchestrator.utils.terminal import poll_until_done
+from museloop.models.terminal import TerminalStatus
+from museloop.services.status_monitor import StatusMonitor
+from museloop.utils import api_http
+from museloop.utils.terminal import poll_until_done
 
 TERMINAL_ID = "term-735"
 
@@ -60,9 +60,9 @@ def _latch(sm, status, generation):
 def monitor():
     """A real StatusMonitor sitting on a finished turn, as after a previous send."""
     with (
-        patch("cli_agent_orchestrator.backends.registry.get_backend") as get_backend,
+        patch("museloop.backends.registry.get_backend") as get_backend,
         patch(
-            "cli_agent_orchestrator.services.status_monitor.provider_manager.get_provider",
+            "museloop.services.status_monitor.provider_manager.get_provider",
             return_value=None,
         ),
     ):
@@ -75,7 +75,7 @@ def monitor():
         yield sm
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
+@patch("museloop.backends.registry.get_backend")
 def test_status_after_dispatch_is_the_previous_turns_completed(get_backend, monitor):
     """Pins the server-side half: the poll the CLI makes 3s after a send can only
     be answered with the previous turn's COMPLETED until PROCESSING is applied."""
@@ -122,12 +122,12 @@ def _http_reader(monitor, boundary, script):
     return reads, get
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
+@patch("museloop.backends.registry.get_backend")
 def test_poll_until_done_refuses_the_previous_turns_completion(get_backend, monitor):
     """#735: the wait must not end on a COMPLETED earned before the dispatch.
 
     Before the fix ``poll_until_done`` returned on the first read, with the turn
-    not yet started, and ``cao session send`` printed whatever the buffer held.
+    not yet started, and ``museloop session send`` printed whatever the buffer held.
     """
     get_backend.return_value = _tmux_backend()
     boundary = monitor.output_generation(TERMINAL_ID)
@@ -142,17 +142,17 @@ def test_poll_until_done_refuses_the_previous_turns_completion(get_backend, moni
             _latch(monitor, TerminalStatus.COMPLETED, 10)
 
     reads, get = _http_reader(monitor, boundary, script)
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", side_effect=get):
+    with patch("museloop.utils.terminal.api_http.get", side_effect=get):
         poll_until_done(TERMINAL_ID, timeout=30.0, polling_interval=0.01, min_generation=boundary)
 
     assert len(reads) >= 6, (
         "poll_until_done accepted the previous turn's COMPLETED as this turn's "
-        f"completion after {len(reads)} read(s); `cao session send` then prints "
+        f"completion after {len(reads)} read(s); `museloop session send` then prints "
         "whatever the buffer holds (#735)"
     )
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
+@patch("museloop.backends.registry.get_backend")
 def test_poll_until_done_still_returns_on_a_genuine_completion(get_backend, monitor):
     """Guard against over-correcting: a COMPLETED earned after the dispatch
     boundary must still end the wait promptly."""
@@ -167,15 +167,15 @@ def test_poll_until_done_still_returns_on_a_genuine_completion(get_backend, moni
             _latch(monitor, TerminalStatus.COMPLETED, 10)
 
     reads, get = _http_reader(monitor, boundary, script)
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", side_effect=get):
+    with patch("museloop.utils.terminal.api_http.get", side_effect=get):
         poll_until_done(TERMINAL_ID, timeout=30.0, polling_interval=0.01, min_generation=boundary)
 
     assert len(reads) <= 3
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
+@patch("museloop.backends.registry.get_backend")
 def test_poll_until_done_refuses_an_ordinary_repaint_of_a_stale_completion(get_backend, monitor):
-    """An ordinary repaint must not be mistaken for a cao-server restart.
+    """An ordinary repaint must not be mistaken for a museloop-server restart.
 
     One more chunk lands and bumps ``output_generation`` without re-stamping the
     still-COMPLETED status -- ``_apply_detection_locked`` deliberately does not
@@ -198,7 +198,7 @@ def test_poll_until_done_refuses_an_ordinary_repaint_of_a_stale_completion(get_b
     monitor.notify_input_sent(TERMINAL_ID)
 
     reads, get = _http_reader(monitor, boundary, lambda n: None)
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", side_effect=get):
+    with patch("museloop.utils.terminal.api_http.get", side_effect=get):
         with pytest.raises(click.ClickException, match="Timed out"):
             poll_until_done(
                 TERMINAL_ID, timeout=0.2, polling_interval=0.01, min_generation=boundary
@@ -207,9 +207,9 @@ def test_poll_until_done_refuses_an_ordinary_repaint_of_a_stale_completion(get_b
     assert len(reads) > 1
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
+@patch("museloop.backends.registry.get_backend")
 def test_poll_until_done_degrades_when_the_server_names_no_generation(get_backend, monitor):
-    """An older cao-server (or herdr) reports no ``status_generation``; the wait
+    """An older museloop-server (or herdr) reports no ``status_generation``; the wait
     must fall back to today's frame-based behaviour, never hang."""
     get_backend.return_value = _tmux_backend()
     monitor.notify_input_sent(TERMINAL_ID)
@@ -218,11 +218,11 @@ def test_poll_until_done_degrades_when_the_server_names_no_generation(get_backen
     response.raise_for_status.return_value = None
     response.json.return_value = {"status": TerminalStatus.COMPLETED.value}
 
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", return_value=response):
+    with patch("museloop.utils.terminal.api_http.get", return_value=response):
         poll_until_done(TERMINAL_ID, timeout=5.0, polling_interval=0.01, min_generation=8)
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
+@patch("museloop.backends.registry.get_backend")
 def test_an_error_is_honoured_regardless_of_generation(get_backend, monitor):
     """A dead provider is not a stale frame: ERROR must still raise even when it
     carries a pre-dispatch generation."""
@@ -233,7 +233,7 @@ def test_an_error_is_honoured_regardless_of_generation(get_backend, monitor):
     response.raise_for_status.return_value = None
     response.json.return_value = {"status": TerminalStatus.ERROR.value, "status_generation": 1}
 
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", return_value=response):
+    with patch("museloop.utils.terminal.api_http.get", return_value=response):
         with pytest.raises(click.ClickException, match="ERROR"):
             poll_until_done(TERMINAL_ID, timeout=5.0, polling_interval=0.01, min_generation=8)
 
@@ -247,7 +247,7 @@ def test_an_error_is_honoured_regardless_of_generation(get_backend, monitor):
 # COMPLETED -> COMPLETED (an unchanged re-detection) and the COMPLETED -> IDLE ->
 # COMPLETED round trip. A turn that finishes through either keeps the previous
 # turn's stamp, and a gate that refuses such a reading unconditionally makes
-# `cao session send` wait out its whole timeout on a turn that is done.
+# `museloop session send` wait out its whole timeout on a turn that is done.
 # ---------------------------------------------------------------------------
 
 
@@ -275,13 +275,13 @@ def chunk_driven():
     in production while the status is ready.
     """
     with (
-        patch("cli_agent_orchestrator.backends.registry.get_backend") as get_backend,
+        patch("museloop.backends.registry.get_backend") as get_backend,
         patch(
-            "cli_agent_orchestrator.services.status_monitor.provider_manager.get_provider",
+            "museloop.services.status_monitor.provider_manager.get_provider",
             return_value=_RawProvider(),
         ),
         patch(
-            "cli_agent_orchestrator.services.status_monitor.get_server_settings",
+            "museloop.services.status_monitor.get_server_settings",
             return_value={"state_buffer_max": 32768},
         ),
     ):
@@ -338,7 +338,7 @@ def test_a_completion_the_latch_does_not_stamp_still_ends_the_wait_within_the_gr
     assert sm.output_generation(TERMINAL_ID) > boundary
 
     reads, get = _http_reader(sm, boundary, lambda n: None)
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", side_effect=get):
+    with patch("museloop.utils.terminal.api_http.get", side_effect=get):
         started = time.monotonic()
         poll_until_done(
             TERMINAL_ID,
@@ -367,7 +367,7 @@ def test_a_completion_whose_processing_was_sampled_needs_no_grace_and_no_warning
     assert sm.status_observation(TERMINAL_ID).output_generation > boundary
 
     reads, get = _http_reader(sm, boundary, lambda n: None)
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", side_effect=get):
+    with patch("museloop.utils.terminal.api_http.get", side_effect=get):
         poll_until_done(
             TERMINAL_ID,
             timeout=10.0,
@@ -393,7 +393,7 @@ def test_within_the_grace_the_previous_turns_completion_is_still_refused(chunk_d
     assert observation.output_generation <= boundary < sm.output_generation(TERMINAL_ID)
 
     reads, get = _http_reader(sm, boundary, lambda n: None)
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", side_effect=get):
+    with patch("museloop.utils.terminal.api_http.get", side_effect=get):
         with pytest.raises(click.ClickException, match="Timed out"):
             poll_until_done(
                 TERMINAL_ID,
@@ -414,7 +414,7 @@ def test_with_no_output_since_the_send_the_refusal_has_no_bound(chunk_driven, ca
     assert sm.output_generation(TERMINAL_ID) == boundary
 
     reads, get = _http_reader(sm, boundary, lambda n: None)
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", side_effect=get):
+    with patch("museloop.utils.terminal.api_http.get", side_effect=get):
         with pytest.raises(click.ClickException, match="Timed out") as exc:
             poll_until_done(
                 TERMINAL_ID,
@@ -452,7 +452,7 @@ def test_a_transient_poll_failure_during_the_gated_wait_neither_aborts_nor_opens
             sm._process_chunk(TERMINAL_ID, " answer two <DONE>")
 
     reads, get = _http_reader(sm, boundary, script)
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", side_effect=get):
+    with patch("museloop.utils.terminal.api_http.get", side_effect=get):
         poll_until_done(
             TERMINAL_ID,
             timeout=10.0,
@@ -466,7 +466,7 @@ def test_a_transient_poll_failure_during_the_gated_wait_neither_aborts_nor_opens
 
 
 def test_a_server_restart_degrades_at_once_with_a_warning(capsys):
-    """After a cao-server restart every generation starts again from 0, so the
+    """After a museloop-server restart every generation starts again from 0, so the
     counter sits BELOW the boundary this send was given -- impossible within one
     server lifetime. Refusing on would wait out the whole timeout (review note);
     the wait must say what happened and fall back to the frame-based rules."""
@@ -478,7 +478,7 @@ def test_a_server_restart_degrades_at_once_with_a_warning(capsys):
         "output_generation": 0,
     }
 
-    with patch("cli_agent_orchestrator.utils.terminal.api_http.get", return_value=response):
+    with patch("museloop.utils.terminal.api_http.get", return_value=response):
         started = time.monotonic()
         poll_until_done(TERMINAL_ID, timeout=10.0, polling_interval=0.01, min_generation=8)
         elapsed = time.monotonic() - started
@@ -491,7 +491,7 @@ def test_send_input_wrapper_still_keeps_its_bool_contract():
     """``send_input`` collapses the boundary to ``True`` by design; the HTTP
     endpoint calls ``dispatch_input`` directly instead so the boundary reaches the
     wire (api/main.py send_terminal_input)."""
-    import cli_agent_orchestrator.services.terminal_service as ts
+    import museloop.services.terminal_service as ts
 
     with patch.object(ts, "dispatch_input", return_value=42) as dispatch:
         assert ts.send_input(TERMINAL_ID, "hello") is True

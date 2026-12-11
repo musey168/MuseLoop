@@ -5,9 +5,9 @@ from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 
-from cli_agent_orchestrator.clients import database as db
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import terminal_service as ts
+from museloop.clients import database as db
+from museloop.models.terminal import TerminalStatus
+from museloop.services import terminal_service as ts
 
 
 @pytest.fixture(autouse=True)
@@ -18,7 +18,7 @@ def isolated_recovery(isolated_memory_db, monkeypatch, tmp_path):
 def pending(terminal_id):
     db.create_terminal(
         terminal_id,
-        "cao-restart",
+        "museloop-restart",
         f"window-{terminal_id}",
         "kimi_cli",
         deferred_init_external_owner=True,

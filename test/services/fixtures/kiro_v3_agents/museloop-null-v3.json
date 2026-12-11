@@ -1,0 +1,10 @@
+{
+  "name": "museloop-null",
+  "description": "MUSELOOP sentinel: no tools (v3 shape)",
+  "prompt": "You have no tools. Reply exactly MUSELOOP_AGENT_NOT_LOADED and stop.",
+  "tools": [],
+  "resources": [],
+  "includeMcpJson": false,
+  "includePowers": false,
+  "mcpServers": {}
+}

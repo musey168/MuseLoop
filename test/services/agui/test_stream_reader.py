@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import requests
 
-from cli_agent_orchestrator.services.agui.stream_reader import AguiStreamReader
+from museloop.services.agui.stream_reader import AguiStreamReader
 
 
 class _FakeResponse:
@@ -34,7 +34,7 @@ def _make_reader(
     """Create a reader and collect all frames from the given SSE lines."""
     reader = AguiStreamReader(base_url, since=since, access_token=access_token)
     fake_resp = _FakeResponse(lines)
-    with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+    with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
         mock_get.return_value = fake_resp
         frames = list(reader.frames())
     return reader, frames
@@ -152,7 +152,7 @@ class TestReconnectResume:
         # Simulate first connection that yields one event.
         lines1 = ["id: evt-5", "event: A", "data: {}", ""]
         fake_resp1 = _FakeResponse(lines1)
-        with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+        with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
             mock_get.return_value = fake_resp1
             list(reader.frames())
 
@@ -161,7 +161,7 @@ class TestReconnectResume:
         # Simulate reconnect; verify Last-Event-ID header is sent.
         lines2 = ["id: evt-6", "event: B", "data: {}", ""]
         fake_resp2 = _FakeResponse(lines2)
-        with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+        with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
             mock_get.return_value = fake_resp2
             list(reader.frames())
             # Check the headers passed to requests.get
@@ -172,7 +172,7 @@ class TestReconnectResume:
         reader = AguiStreamReader("http://localhost:8420", since="2024-01-01T00:00:00Z")
         lines = ["id: e1", "event: A", "data: {}", ""]
         fake_resp = _FakeResponse(lines)
-        with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+        with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
             mock_get.return_value = fake_resp
             list(reader.frames())
             url_called = mock_get.call_args[0][0]
@@ -180,7 +180,7 @@ class TestReconnectResume:
             # ``since`` is delegated to requests via ``params`` (which URL-encodes
             # it) rather than hand-concatenated into the URL string.
             assert "since" not in url_called
-            assert params == {"since": "2024-01-01T00:00:00Z", "framing": "cao-legacy"}
+            assert params == {"since": "2024-01-01T00:00:00Z", "framing": "museloop-legacy"}
 
     def test_since_offset_timestamp_is_url_encoded(self):
         # ISO-8601 offsets contain ``+00:00``; a raw ``?since=`` string sends
@@ -190,12 +190,12 @@ class TestReconnectResume:
         reader = AguiStreamReader("http://localhost:8420", since=since)
         lines = ["id: e1", "event: A", "data: {}", ""]
         fake_resp = _FakeResponse(lines)
-        with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+        with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
             mock_get.return_value = fake_resp
             list(reader.frames())
             url_called = mock_get.call_args[0][0]
             params = mock_get.call_args[1]["params"]
-            assert params == {"since": since, "framing": "cao-legacy"}
+            assert params == {"since": since, "framing": "museloop-legacy"}
 
         # Prove requests encodes the offset correctly (no server needed): the
         # prepared URL must carry ``%2B`` and never a raw ``+`` or space.
@@ -210,10 +210,10 @@ class TestLegacyFramingPin:
 
     def test_reader_requests_the_legacy_framing(self):
         reader = AguiStreamReader("http://localhost:8420")
-        with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+        with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
             mock_get.return_value = _FakeResponse(["id: e1", "event: A", "data: {}", ""])
             list(reader.frames())
-            assert mock_get.call_args[1]["params"] == {"framing": "cao-legacy"}
+            assert mock_get.call_args[1]["params"] == {"framing": "museloop-legacy"}
 
 
 class TestMalformedLineTolerance:
@@ -304,7 +304,7 @@ class TestMalformedLineTolerance:
     def test_access_token_sent_in_header(self):
         lines = ["id: e1", "event: A", "data: {}", ""]
         fake_resp = _FakeResponse(lines)
-        with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+        with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
             mock_get.return_value = fake_resp
             reader = AguiStreamReader("http://localhost:8420", access_token="my-secret-token")
             list(reader.frames())
@@ -325,7 +325,7 @@ class TestTimeoutNegotiation:
         reader = AguiStreamReader("http://localhost:8420", timeout=(5.0, 30.0))
         lines = ["id: e1", "event: A", "data: {}", ""]
         fake_resp = _FakeResponse(lines)
-        with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+        with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
             mock_get.return_value = fake_resp
             list(reader.frames())
             kwargs = mock_get.call_args[1]
@@ -333,12 +333,12 @@ class TestTimeoutNegotiation:
 
     def test_float_compat_uses_default_connect(self):
         """A single float is interpreted as read timeout with 10s connect default."""
-        from cli_agent_orchestrator.services.agui.stream_reader import _DEFAULT_CONNECT_TIMEOUT
+        from museloop.services.agui.stream_reader import _DEFAULT_CONNECT_TIMEOUT
 
         reader = AguiStreamReader("http://localhost:8420", timeout=45.0)
         lines = ["id: e1", "event: A", "data: {}", ""]
         fake_resp = _FakeResponse(lines)
-        with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+        with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
             mock_get.return_value = fake_resp
             list(reader.frames())
             kwargs = mock_get.call_args[1]
@@ -346,7 +346,7 @@ class TestTimeoutNegotiation:
 
     def test_none_timeout_uses_defaults(self):
         """None/absent timeout uses the module defaults (10s connect, 60s read)."""
-        from cli_agent_orchestrator.services.agui.stream_reader import (
+        from museloop.services.agui.stream_reader import (
             _DEFAULT_CONNECT_TIMEOUT,
             _DEFAULT_READ_TIMEOUT,
         )
@@ -354,7 +354,7 @@ class TestTimeoutNegotiation:
         reader = AguiStreamReader("http://localhost:8420")
         lines = ["id: e1", "event: A", "data: {}", ""]
         fake_resp = _FakeResponse(lines)
-        with patch("cli_agent_orchestrator.services.agui.stream_reader.requests.get") as mock_get:
+        with patch("museloop.services.agui.stream_reader.requests.get") as mock_get:
             mock_get.return_value = fake_resp
             list(reader.frames())
             kwargs = mock_get.call_args[1]
@@ -362,7 +362,7 @@ class TestTimeoutNegotiation:
 
     def test_default_read_exceeds_heartbeat(self):
         """The default read timeout (60s) must exceed the server heartbeat (15s)."""
-        from cli_agent_orchestrator.services.agui.stream_reader import _DEFAULT_READ_TIMEOUT
+        from museloop.services.agui.stream_reader import _DEFAULT_READ_TIMEOUT
 
-        # Server heartbeat is 15s (CAO_AGUI_HEARTBEAT_SECONDS default)
+        # Server heartbeat is 15s (MUSELOOP_AGUI_HEARTBEAT_SECONDS default)
         assert _DEFAULT_READ_TIMEOUT > 15.0, "Read timeout must exceed 15s heartbeat"

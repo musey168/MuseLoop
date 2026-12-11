@@ -40,7 +40,7 @@ def test_parse_sources_covers_the_package_and_is_cached() -> None:
     assert first is second, "parse_sources must be cached; three rules share it"
     assert len(first) > 100, f"only {len(first)} modules found under {cl.PACKAGE_ROOT}"
     relpaths = {m.relpath for m in first}
-    assert "cli_agent_orchestrator/utils/terminal.py" in relpaths
+    assert "museloop/utils/terminal.py" in relpaths
     assert all(m.relpath.endswith(".py") for m in first)
     # Source lines must be carried alongside the AST or inline markers cannot
     # be read.

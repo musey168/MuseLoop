@@ -6,7 +6,7 @@ Three carry the unit's load:
   command that APPEARS to work. ``grant`` is ``INSERT OR IGNORE``, so a plain "success" would leave an operator
   unable to tell "I just approved this" from "someone approved it last week and my grant did nothing".
 * ``test_the_approve_endpoint_requires_the_admin_scope`` — removing the MCP grant tool is not sufficient on its
-  own, because the MCP boundary reaches the backplane over HTTP. If this endpoint accepted ``cao:write`` a
+  own, because the MCP boundary reaches the backplane over HTTP. If this endpoint accepted ``museloop:write`` a
   write-scoped agent token could grant directly. Asserted against the dependency so "aligning" it with the
   sibling ``WRITE, ADMIN`` endpoints fails here rather than silently widening the grant.
 * ``test_no_mcp_tool_can_grant_an_approval`` — an absence, and absences do not fail on their own.
@@ -16,7 +16,7 @@ import json
 
 import pytest
 
-from cli_agent_orchestrator.services import approval_provenance
+from museloop.services import approval_provenance
 
 # ---------------------------------------------------------------------------
 # approved_by — the bounding that discharges SR-2B1-7
@@ -82,16 +82,16 @@ def client(tmp_path, monkeypatch):
     """A TestClient against a temporary database, with the approval table migrated."""
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator import constants
-    from cli_agent_orchestrator.clients import database as database_client
-    from cli_agent_orchestrator.services import approval_store
+    from museloop import constants
+    from museloop.clients import database as database_client
+    from museloop.services import approval_store
 
-    path = tmp_path / "cao.db"
+    path = tmp_path / "museloop.db"
     monkeypatch.setattr(constants, "DATABASE_FILE", path)
     monkeypatch.setattr(database_client, "DATABASE_FILE", path, raising=False)
     monkeypatch.setattr(approval_store, "DATABASE_FILE", path, raising=False)
 
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     # base_url="http://localhost" because a host-header middleware rejects TestClient's default
     # "testserver" with a bare 400 "Invalid host header" — the same shape every test/api/ client uses.
@@ -129,14 +129,14 @@ def test_the_plan_id_is_stored_and_echoed_verbatim(client):
         body = client.post("/workflows/plans/approve", json={"plan_id": value}).json()
         assert body["plan_id"] == value
 
-        from cli_agent_orchestrator.services import approval_store
+        from museloop.services import approval_store
 
         record = approval_store.get_approval(value)
         assert record is not None and record.plan_id == value
 
 
 def test_an_empty_plan_id_is_rejected_and_writes_nothing(client):
-    from cli_agent_orchestrator.services import approval_store
+    from museloop.services import approval_store
 
     for empty in ("", "   "):
         response = client.post("/workflows/plans/approve", json={"plan_id": empty})
@@ -166,22 +166,22 @@ def test_the_approve_endpoint_requires_the_admin_scope():
     """
     import inspect
 
-    from cli_agent_orchestrator.api.main import approve_workflow_plan_endpoint
-    from cli_agent_orchestrator.security.auth import SCOPE_ADMIN, SCOPE_READ, SCOPE_WRITE
+    from museloop.api.main import approve_workflow_plan_endpoint
+    from museloop.security.auth import SCOPE_ADMIN, SCOPE_READ, SCOPE_WRITE
 
     source = inspect.getsource(approve_workflow_plan_endpoint)
     assert "require_any_scope(SCOPE_ADMIN)" in source, (
-        "approving must require cao:admin ONLY. Widening it to the sibling WRITE, ADMIN pattern "
+        "approving must require museloop:admin ONLY. Widening it to the sibling WRITE, ADMIN pattern "
         "would let a write-scoped agent token grant approvals directly over HTTP, which is exactly "
         "what removing the MCP grant tool was meant to prevent."
     )
-    assert SCOPE_ADMIN == "cao:admin"
+    assert SCOPE_ADMIN == "museloop:admin"
     assert SCOPE_WRITE != SCOPE_ADMIN and SCOPE_READ != SCOPE_ADMIN
 
 
 def test_no_mcp_tool_can_grant_an_approval():
     """The absence IS the control, so it needs a test — absences do not fail on their own."""
-    from cli_agent_orchestrator.mcp_server import server
+    from museloop.mcp_server import server
 
     tool_names = {name for name in dir(server) if not name.startswith("_")}
     for forbidden in (
@@ -218,7 +218,7 @@ def test_the_mcp_report_description_says_the_stale_hash_check_runs():
     will compensate by fetching the hash immediately before writing, which is the one sequence
     ``workflow_update``'s own description forbids because such a hash always matches.
     """
-    from cli_agent_orchestrator.mcp_server.server import workflow_plan_approval
+    from museloop.mcp_server.server import workflow_plan_approval
 
     doc = (getattr(workflow_plan_approval, "fn", workflow_plan_approval).__doc__ or "").lower()
     normalised = " ".join(doc.split())  # the prose is hard-wrapped; a phrase can span a line break
@@ -247,8 +247,8 @@ def test_the_mcp_report_description_says_the_stale_hash_check_runs():
 
 def test_the_plan_report_distinguishes_no_plan_id_from_unapproved(client):
     """ "This run has no plan identifier" and "this plan is not approved" need different actions."""
-    from cli_agent_orchestrator.clients import database as database_client
-    from cli_agent_orchestrator.services import workflow_journal
+    from museloop.clients import database as database_client
+    from museloop.services import workflow_journal
 
     database_client.init_db()
     workflow_journal.insert_run(

@@ -9,12 +9,12 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from fastapi import BackgroundTasks
 
-from cli_agent_orchestrator.constants import TERMINALS_RUN_STEP_ROUTE
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.services.agent_step import StepExecutionError
+from museloop.constants import TERMINALS_RUN_STEP_ROUTE
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.services.agent_step import StepExecutionError
 
-_RUN_STEP = "cli_agent_orchestrator.api.main.run_agent_step"
-_NOTIFY_TERMINAL_ENDED = "cli_agent_orchestrator.api.main._notify_elastic_terminal_ended"
+_RUN_STEP = "museloop.api.main.run_agent_step"
+_NOTIFY_TERMINAL_ENDED = "museloop.api.main._notify_elastic_terminal_ended"
 
 
 @pytest.fixture
@@ -28,13 +28,13 @@ def isolated_journal(tmp_path, monkeypatch):
     pass once and then fail on every subsequent local run. Isolation is what makes
     the assertion about the response, not about the machine's history.
     """
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
+        "museloop.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
     )
     _migrate_workflow_run()
     _migrate_workflow_run_step()
@@ -94,7 +94,7 @@ class TestRunStepEndpoint:
         assert m_run.await_args.kwargs["model"] == "fable-5"
 
     def test_successful_one_shot_schedules_elastic_terminal_ended_signal(self):
-        from cli_agent_orchestrator.api import main
+        from museloop.api import main
 
         background_tasks = BackgroundTasks()
         with patch(_NOTIFY_TERMINAL_ENDED) as notify:
@@ -118,7 +118,7 @@ class TestRunStepEndpoint:
         ],
     )
     def test_live_or_reused_terminal_does_not_signal_terminal_ended(self, overrides):
-        from cli_agent_orchestrator.api import main
+        from museloop.api import main
 
         background_tasks = BackgroundTasks()
         with patch(_NOTIFY_TERMINAL_ENDED) as notify:
@@ -133,12 +133,12 @@ class TestRunStepEndpoint:
         notify.assert_not_called()
 
     def test_elastic_terminal_ended_signal_uses_release_token(self, monkeypatch):
-        from cli_agent_orchestrator.api import main
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.api import main
+        from museloop.services import terminal_service
 
-        monkeypatch.setenv("CAO_ELASTIC_WORKER_ID", "deadbeef")
-        monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890/")
-        monkeypatch.setenv("CAO_ELASTIC_RELEASE_TOKEN", "release-token")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_ID", "deadbeef")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890/")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_RELEASE_TOKEN", "release-token")
         response = Mock(status_code=200)
 
         with patch.object(terminal_service.requests, "post", return_value=response) as post:
@@ -147,7 +147,7 @@ class TestRunStepEndpoint:
         post.assert_called_once_with(
             "http://broker:9890/workers/deadbeef/terminal-ended",
             json={"terminal_id": "abc12345"},
-            headers={"X-CAO-Release-Token": "release-token"},
+            headers={"X-MUSELOOP-Release-Token": "release-token"},
             timeout=5.0,
         )
         response.raise_for_status.assert_called_once_with()
@@ -299,10 +299,10 @@ class TestRunStepEndpoint:
         self, client, monkeypatch, isolated_journal, exc, expected_status
     ):
         """Failures outside StepExecutionError must not leave a script step RUNNING."""
-        from cli_agent_orchestrator.models.workflow import StepState
-        from cli_agent_orchestrator.models.workflow_runtime import RunState
-        from cli_agent_orchestrator.services import workflow_journal, workflow_service
-        from cli_agent_orchestrator.services.script_runner import ScriptRunRecord
+        from museloop.models.workflow import StepState
+        from museloop.models.workflow_runtime import RunState
+        from museloop.services import workflow_journal, workflow_service
+        from museloop.services.script_runner import ScriptRunRecord
 
         # ONE RUN ID PER PARAMETRISATION (issue #583, unit ``run-step-replay-branch``).
         # Both cases settle a DURABLE journal row for their (run_id, step_id) key, and
@@ -315,9 +315,9 @@ class TestRunStepEndpoint:
         # journal-aware.
         run_id = f"run-bookkeeping-{type(exc).__name__.lower()}"
         env_vars = {
-            "CAO_WORKFLOW_RUN_ID": run_id,
-            "CAO_WORKFLOW_GENERATION": "1",
-            "CAO_WORKFLOW_STEP_ID": "step-1",
+            "MUSELOOP_WORKFLOW_RUN_ID": run_id,
+            "MUSELOOP_WORKFLOW_GENERATION": "1",
+            "MUSELOOP_WORKFLOW_STEP_ID": "step-1",
         }
         record = ScriptRunRecord(
             run_id=run_id,
@@ -337,7 +337,7 @@ class TestRunStepEndpoint:
 
         with (
             patch(
-                "cli_agent_orchestrator.services.workflow_service.check_generation",
+                "museloop.services.workflow_service.check_generation",
                 return_value=None,
             ),
             patch(_RUN_STEP, new=AsyncMock(side_effect=exc)),
@@ -354,16 +354,16 @@ class TestRunStepEndpoint:
         self, client, monkeypatch, isolated_journal
     ):
         """The script path must persist the kind, not only return it over HTTP."""
-        from cli_agent_orchestrator.models.workflow import StepState
-        from cli_agent_orchestrator.models.workflow_runtime import RunState
-        from cli_agent_orchestrator.services import workflow_journal, workflow_service
-        from cli_agent_orchestrator.services.script_runner import ScriptRunRecord
+        from museloop.models.workflow import StepState
+        from museloop.models.workflow_runtime import RunState
+        from museloop.services import workflow_journal, workflow_service
+        from museloop.services.script_runner import ScriptRunRecord
 
         run_id = "run-provider-error-settlement"
         env_vars = {
-            "CAO_WORKFLOW_RUN_ID": run_id,
-            "CAO_WORKFLOW_GENERATION": "1",
-            "CAO_WORKFLOW_STEP_ID": "step-1",
+            "MUSELOOP_WORKFLOW_RUN_ID": run_id,
+            "MUSELOOP_WORKFLOW_GENERATION": "1",
+            "MUSELOOP_WORKFLOW_STEP_ID": "step-1",
         }
         record = ScriptRunRecord(
             run_id=run_id,
@@ -397,7 +397,7 @@ class TestRunStepEndpoint:
         )
         with (
             patch(
-                "cli_agent_orchestrator.services.workflow_service.check_generation",
+                "museloop.services.workflow_service.check_generation",
                 return_value=None,
             ),
             patch(_RUN_STEP, new=AsyncMock(side_effect=error)),
@@ -455,7 +455,7 @@ class TestRunStepEndpoint:
         """A working_directory that isn't a git repo (or a failed
         'git worktree add') is a client-input problem, not a server crash --
         distinct from the generic 500 fallback."""
-        from cli_agent_orchestrator.services.worktree_service import WorktreeError
+        from museloop.services.worktree_service import WorktreeError
 
         with patch(
             _RUN_STEP,
@@ -485,7 +485,7 @@ class TestRunStepEndpoint:
         Error, and from the structured {message, kind, terminal_id} shape to
         a plain string. This confirms the restored 504 + structured
         kind="timeout" body for that ERROR-state case."""
-        from cli_agent_orchestrator.services.terminal_service import TerminalInputBlockedError
+        from museloop.services.terminal_service import TerminalInputBlockedError
 
         with patch(
             _RUN_STEP,
@@ -505,8 +505,8 @@ class TestRunStepEndpoint:
         """#1074: a reused Kiro terminal whose identity check is still running
         refuses input as identity_pending. Nothing was typed and the same call
         can succeed once it is ready, so it is not reported as a timeout."""
-        from cli_agent_orchestrator.models.terminal import TerminalInputBlockedReason
-        from cli_agent_orchestrator.services.terminal_service import TerminalInputBlockedError
+        from museloop.models.terminal import TerminalInputBlockedReason
+        from museloop.services.terminal_service import TerminalInputBlockedError
 
         refusal = TerminalInputBlockedError(
             "Terminal abc12345 has not passed its Kiro identity check yet. "
@@ -523,7 +523,7 @@ class TestRunStepEndpoint:
 
     def test_a_reused_kiro_terminal_whose_init_ended_unverified_stays_504(self, client):
         """The permanent refusal is not retryable; it keeps the timeout shape."""
-        from cli_agent_orchestrator.models.terminal import (
+        from museloop.models.terminal import (
             ProviderExitedInputBlockedError,
             TerminalInputBlockedReason,
         )

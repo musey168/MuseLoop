@@ -12,8 +12,8 @@ from unittest.mock import MagicMock, patch
 
 import requests
 
-from cli_agent_orchestrator.mcp_server.server import get_handoff_result
-from cli_agent_orchestrator.utils.orchestration import HandoffContext, _handoff_impl
+from museloop.mcp_server.server import get_handoff_result
+from museloop.utils.orchestration import HandoffContext, _handoff_impl
 
 
 class FakeTimeout(Exception):
@@ -48,12 +48,12 @@ def _ok_response(terminal_id="dev-t1", last_message="done"):
 
 
 class TestHandoffJobId:
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_job_id_included_in_payload(self, mock_provider, _nudge):
         """Every handoff POST must include a job_id."""
         mock_provider.return_value = _ctx()
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_response()
             mock_requests.Timeout = FakeTimeout
             asyncio.run(_handoff_impl("developer", "do task"))
@@ -65,12 +65,12 @@ class TestHandoffJobId:
         assert isinstance(jid, str) and len(jid) == 32
         int(jid, 16)  # raises if not valid hex
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_transport_timeout_returns_pending_result_with_job_id(self, mock_provider):
         """On requests.Timeout the HandoffResult must carry pending=True and
         a non-None job_id so the caller can poll the retrieval endpoint."""
         mock_provider.return_value = _ctx()
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.side_effect = FakeTimeout("timed out")
             mock_requests.Timeout = FakeTimeout
             result = asyncio.run(_handoff_impl("developer", "do task", timeout=600))
@@ -85,12 +85,12 @@ class TestHandoffJobId:
         assert "get_handoff_result" in result.message
         assert result.job_id in result.message
 
-    @patch("cli_agent_orchestrator.utils.orchestration._get_cleanup_nudge", return_value="")
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._get_cleanup_nudge", return_value="")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_success_path_has_no_pending(self, mock_provider, _nudge):
         """Normal synchronous success must not set pending=True on the result."""
         mock_provider.return_value = _ctx()
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.return_value = _ok_response()
             mock_requests.Timeout = FakeTimeout
             result = asyncio.run(_handoff_impl("developer", "do task"))
@@ -99,13 +99,13 @@ class TestHandoffJobId:
         # pending is None (not set) on the normal path — not True.
         assert result.pending is not True
 
-    @patch("cli_agent_orchestrator.utils.orchestration._resolve_handoff_provider")
+    @patch("museloop.utils.orchestration._resolve_handoff_provider")
     def test_each_call_generates_unique_job_id(self, mock_provider):
         """Separate calls must generate distinct job_ids (no collision)."""
         mock_provider.return_value = _ctx()
         ids_seen = set()
         for _ in range(5):
-            with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+            with patch("museloop.utils.orchestration.requests") as mock_requests:
                 mock_requests.post.side_effect = FakeTimeout("timed out")
                 mock_requests.Timeout = FakeTimeout
                 result = asyncio.run(_handoff_impl("developer", "do task"))
@@ -120,7 +120,7 @@ class TestGetHandoffResultTool:
     not just a bare HTTP path the supervisor LLM cannot reach."""
 
     def test_completed_result_returned(self):
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get") as mock_get:
+        with patch("museloop.mcp_server.server.requests.get") as mock_get:
             mock_get.return_value.raise_for_status.return_value = None
             mock_get.return_value.json.return_value = {
                 "state": "completed",
@@ -134,7 +134,7 @@ class TestGetHandoffResultTool:
         assert result["last_message"] == "done"
 
     def test_running_result_returned(self):
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get") as mock_get:
+        with patch("museloop.mcp_server.server.requests.get") as mock_get:
             mock_get.return_value.raise_for_status.return_value = None
             mock_get.return_value.json.return_value = {
                 "state": "running",
@@ -147,7 +147,7 @@ class TestGetHandoffResultTool:
         assert result["state"] == "running"
 
     def test_unknown_job_id_returns_not_found(self):
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get") as mock_get:
+        with patch("museloop.mcp_server.server.requests.get") as mock_get:
             http_err = requests.HTTPError()
             http_err.response = MagicMock()
             http_err.response.status_code = 404
@@ -158,7 +158,7 @@ class TestGetHandoffResultTool:
 
     def test_generic_failure_returns_false(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=Exception("connection refused"),
         ):
             result = get_handoff_result("deadbeef" * 4)
@@ -189,9 +189,9 @@ class TestGetHandoffResultAuthAndPlacement:
         """Without this header an auth-enabled deployment answers 401 to a
         caller legitimately holding the job_id."""
         with (
-            patch("cli_agent_orchestrator.mcp_server.server.requests.get") as mock_get,
+            patch("museloop.mcp_server.server.requests.get") as mock_get,
             patch(
-                "cli_agent_orchestrator.mcp_server.utils.get_local_bearer",
+                "museloop.mcp_server.utils.get_local_bearer",
                 return_value="tok-123",
             ),
         ):
@@ -205,8 +205,8 @@ class TestGetHandoffResultAuthAndPlacement:
         """Default-off posture must stay byte-for-byte unchanged: no token, no
         header (``_auth_headers() or None``), not an empty dict."""
         with (
-            patch("cli_agent_orchestrator.mcp_server.server.requests.get") as mock_get,
-            patch("cli_agent_orchestrator.mcp_server.utils.get_local_bearer", return_value=None),
+            patch("museloop.mcp_server.server.requests.get") as mock_get,
+            patch("museloop.mcp_server.utils.get_local_bearer", return_value=None),
         ):
             self._ok_get(mock_get)
             get_handoff_result(self.JOB)
@@ -214,25 +214,25 @@ class TestGetHandoffResultAuthAndPlacement:
         assert mock_get.call_args.kwargs["headers"] is None
 
     def test_local_retrieval_targets_the_supervisor_node(self):
-        from cli_agent_orchestrator.constants import API_BASE_URL
+        from museloop.constants import API_BASE_URL
 
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get") as mock_get:
+        with patch("museloop.mcp_server.server.requests.get") as mock_get:
             self._ok_get(mock_get)
             get_handoff_result(self.JOB)
 
         assert mock_get.call_args[0][0] == f"{API_BASE_URL}/handoff-results/{self.JOB}"
 
     def test_remote_retrieval_carries_no_bearer(self):
-        """``CAO_AUTH_LOCAL_TOKEN`` is this node's credential. The result row for
+        """``MUSELOOP_AUTH_LOCAL_TOKEN`` is this node's credential. The result row for
         a remote handoff lives on ``target_host``, so the GET goes there, but the
         bearer must not: whoever answers at that host would receive it. The
         pending-handoff message tells the agent to call this tool with
         ``target_host``, so a scoped run-step must not be followed by an
         unscoped result fetch."""
         with (
-            patch("cli_agent_orchestrator.mcp_server.server.requests.get") as mock_get,
+            patch("museloop.mcp_server.server.requests.get") as mock_get,
             patch(
-                "cli_agent_orchestrator.mcp_server.utils.get_local_bearer",
+                "museloop.mcp_server.utils.get_local_bearer",
                 return_value="tok-123",
             ),
         ):
@@ -246,7 +246,7 @@ class TestGetHandoffResultAuthAndPlacement:
     def test_remote_retrieval_targets_the_node_that_ran_the_step(self):
         """handoff(target_host=...) persists the row in THAT node's database, so
         querying the supervisor's own base URL is a false not-found."""
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get") as mock_get:
+        with patch("museloop.mcp_server.server.requests.get") as mock_get:
             self._ok_get(mock_get)
             result = get_handoff_result(self.JOB, target_host="worker-7")
 
@@ -257,7 +257,7 @@ class TestGetHandoffResultAuthAndPlacement:
 
     def test_local_404_points_at_the_remote_possibility(self):
         """The one thing a supervisor can act on after a false not-found."""
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get") as mock_get:
+        with patch("museloop.mcp_server.server.requests.get") as mock_get:
             http_err = requests.HTTPError()
             http_err.response = MagicMock()
             http_err.response.status_code = 404
@@ -268,7 +268,7 @@ class TestGetHandoffResultAuthAndPlacement:
         assert "target_host" in result["message"]
 
     def test_remote_404_names_the_node(self):
-        with patch("cli_agent_orchestrator.mcp_server.server.requests.get") as mock_get:
+        with patch("museloop.mcp_server.server.requests.get") as mock_get:
             http_err = requests.HTTPError()
             http_err.response = MagicMock()
             http_err.response.status_code = 404
@@ -290,9 +290,9 @@ class TestTimeoutMessageNamesTheNode:
     JOB = "cafe1234" * 4
 
     def _pending(self, target_host=None):
-        from cli_agent_orchestrator.utils.orchestration import _run_step_and_build_result
+        from museloop.utils.orchestration import _run_step_and_build_result
 
-        with patch("cli_agent_orchestrator.utils.orchestration.requests") as mock_requests:
+        with patch("museloop.utils.orchestration.requests") as mock_requests:
             mock_requests.post.side_effect = FakeTimeout("timed out")
             mock_requests.Timeout = FakeTimeout
             return asyncio.run(

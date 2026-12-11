@@ -2,9 +2,9 @@
 
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.memory import memory
-from cli_agent_orchestrator.services import memory_reconciliation
-from cli_agent_orchestrator.services.memory_reconciliation import RepairReport
+from museloop.cli.commands.memory import memory
+from museloop.services import memory_reconciliation
+from museloop.services.memory_reconciliation import RepairReport
 
 
 def test_add_headings_is_forwarded_only_when_explicitly_requested(monkeypatch) -> None:

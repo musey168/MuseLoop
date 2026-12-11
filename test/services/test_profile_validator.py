@@ -1,19 +1,19 @@
 """Tests for profile frontmatter validation as a shared service.
 
-Covers the structured contract that both ``cao profile validate`` and
+Covers the structured contract that both ``museloop profile validate`` and
 ``POST /agents/profiles/validate`` sit on top of. The CLI's rendered
 ``[error]`` / ``[warn]`` string form is covered separately in
 ``test/cli/test_profile_cmd.py``, which is deliberately left unchanged so it
 also serves as the no-behaviour-change guard for the extraction.
 
-Ref: https://github.com/awslabs/cli-agent-orchestrator/issues/510
+Ref: https://github.com/musey168/museloop/issues/510
 """
 
 import pytest
 
-import cli_agent_orchestrator.services.profile_validator as profile_validator
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.services.profile_validator import (
+import museloop.services.profile_validator as profile_validator
+from museloop.models.agent_profile import AgentProfile
+from museloop.services.profile_validator import (
     _MAX_FINDING_CHARS,
     _MAX_FINDING_PATH_BYTES,
     _MAX_FINDING_TEXT_BYTES,
@@ -140,7 +140,7 @@ class TestValidateFrontmatter:
         """Guards against the vocabulary check firing on legitimate entries."""
         findings = validate_frontmatter({"name": "agent", "allowedTools": ["fs_read"]})
 
-        assert not any("not in CAO's recognized" in f.message for f in findings)
+        assert not any("not in MUSELOOP's recognized" in f.message for f in findings)
 
     def test_non_builtin_role_warns_but_stays_valid(self) -> None:
         """Custom roles are legal; the warning exists only to catch typos."""
@@ -221,8 +221,8 @@ class TestValidateProfileText:
         assert any(f.severity == "error" and "name" in f.message for f in findings)
 
 
-class TestCaoNativeFields:
-    """Tests for the CAO-native ``container`` and ``provider_init_timeout`` fields.
+class TestMuseloopNativeFields:
+    """Tests for the MUSELOOP-native ``container`` and ``provider_init_timeout`` fields.
 
     Both are documented in ``docs/agent-profile.md`` and read at runtime by
     ``providers/base.py``, but were absent from the schema, so
@@ -234,7 +234,7 @@ class TestCaoNativeFields:
         """The worked example from docs/agent-profile.md must validate cleanly.
 
         This is the regression guard: the schema and the documented profile
-        format have to agree, or the validator rejects profiles CAO itself
+        format have to agree, or the validator rejects profiles MUSELOOP itself
         tells users to write.
         """
         metadata = {
@@ -242,8 +242,8 @@ class TestCaoNativeFields:
             "container": {
                 "path_maps": [
                     {
-                        "host": "/home/user/.aws/cli-agent-orchestrator/tmp",
-                        "guest": "/workspace/cao-tmp",
+                        "host": "/home/user/.museloop/tmp",
+                        "guest": "/workspace/museloop-tmp",
                     }
                 ]
             },
@@ -326,15 +326,15 @@ class TestSchemaModelParity:
     def test_every_schema_property_is_a_model_field(self) -> None:
         """The reverse direction: the schema must not advertise dead fields.
 
-        ``x-``-prefixed properties are exempt. They are CAO-generated markers
-        stamped into a file's frontmatter by CAO itself, not fields a client
+        ``x-``-prefixed properties are exempt. They are MUSELOOP-generated markers
+        stamped into a file's frontmatter by MUSELOOP itself, not fields a client
         authors, so the concern this test exists for -- someone filling in a
         field that is then silently dropped -- does not apply to them. They must
         still be *declared*, because the schema is ``additionalProperties:
-        false`` and CAO's own generated files are validated against it; they must
+        false`` and MUSELOOP's own generated files are validated against it; they must
         NOT be model fields, because they are read straight out of the
         frontmatter mapping rather than through ``AgentProfile``. The first such
-        marker is ``x-cao-source-stem`` (context-copy install provenance, #493).
+        marker is ``x-museloop-source-stem`` (context-copy install provenance, #493).
 
         The exemption is deliberately keyed on the ``x-`` prefix rather than an
         allowlist of names, matching the convention that ``x-`` denotes an
@@ -566,8 +566,8 @@ class TestAliasAmplificationIsBounded:
         """
         import pytest as _pytest
 
-        from cli_agent_orchestrator.models.kiro_agent import KiroAgentConfig
-        from cli_agent_orchestrator.utils.agent_profiles import parse_agent_profile_text
+        from museloop.models.kiro_agent import KiroAgentConfig
+        from museloop.utils.agent_profiles import parse_agent_profile_text
 
         profile = parse_agent_profile_text(self.CYCLIC, "cyc")
         config = KiroAgentConfig(
@@ -650,7 +650,7 @@ class TestAliasAmplificationIsBounded:
         The oversized case is a document that is simply large rather than aliased,
         which is why it has to exceed a megabyte to trip the ceiling. Over HTTP the
         256 KB cap on ``content`` gets there first, so the reachable caller for this
-        branch is ``cao profile validate`` on a local file, which has no such cap.
+        branch is ``museloop profile validate`` on a local file, which has no such cap.
         """
         deep: dict = {"name": "deep", "description": "A profile."}
         node = deep
@@ -688,7 +688,7 @@ class TestMcpServerTransports:
     """``mcpServers`` entries may be command-launched *or* url-based.
 
     The schema required ``command`` unconditionally, which made the write routes
-    reject a form CAO supports: ``resolve_mcp_server_config`` documents entries
+    reject a form MUSELOOP supports: ``resolve_mcp_server_config`` documents entries
     without a ``command`` (``{"type": "http", "url": ...}``) as passing through
     untouched, and providers forward them to their own MCP config. Because
     #585 made this schema the blocking gate in front of persistence, a latent
@@ -702,7 +702,7 @@ class TestMcpServerTransports:
             "docs": {"type": "http", "url": "https://example.test/mcp", "headers": {"A": "b"}}
         },
         "command": {"fs": {"command": "npx", "args": ["-y", "server"]}},
-        "bundled cao server": {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}},
+        "bundled museloop server": {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}},
         "command and url together": {"z": {"command": "npx", "url": "https://example.test/mcp"}},
     }
 
@@ -921,7 +921,7 @@ class TestAggregateFindingBudget:
 
         script = """
 import json
-from cli_agent_orchestrator.services.profile_validator import validate_frontmatter
+from museloop.services.profile_validator import validate_frontmatter
 
 metadata = {
     "name": "agent",

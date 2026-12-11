@@ -10,7 +10,7 @@ Tests the worker side of the handoff flow — validates that each provider can:
 NOTE: These tests do NOT test a supervisor agent calling the handoff() MCP tool.
 For real supervisor→worker delegation tests, see test_supervisor_orchestration.py.
 
-Requires: running CAO server, authenticated CLI tools (codex, claude, kiro-cli, copilot), tmux.
+Requires: running MUSELOOP server, authenticated CLI tools (codex, claude, kiro-cli, copilot), tmux.
 
 Run:
     uv run pytest -m e2e test/e2e/test_handoff.py -v
@@ -105,7 +105,7 @@ def _run_handoff_test(provider: str, agent_profile: str, task_message: str, cont
         assert "esc to interrupt" not in output, "TUI spinner leaked into output"
 
         # Handoff prefix should not appear in extracted output
-        assert "[CAO Handoff]" not in output, "Handoff prefix leaked into output"
+        assert "[MUSELOOP Handoff]" not in output, "Handoff prefix leaked into output"
 
         # At least one content keyword should be present
         output_lower = output.lower()

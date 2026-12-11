@@ -7,22 +7,22 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
+from museloop.models.agent_profile import AgentProfile
 
 
 @pytest.fixture
 def setup_engine(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
     from test.fixtures.decision_conformance import ConfidentDecider
 
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine, DelegationRequest
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings, PointSettings
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
-    from cli_agent_orchestrator.decisions.store import DecisionStore
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.clients.database import DecisionRecordModel
+    from museloop.decisions.engine import DecisionEngine, DelegationRequest
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import DecisionSettings, PointSettings
+    from museloop.decisions.shadow import ShadowRunner
+    from museloop.decisions.store import DecisionStore
+    from museloop.decisions.types import PointState
 
     db = create_engine("sqlite:///" + str(tmp_path / "state.db"))
     DecisionRecordModel.__table__.create(db)
@@ -58,7 +58,7 @@ def setup_engine(tmp_path, monkeypatch):
 @pytest.mark.asyncio
 async def test_off_returns_before_any_work(setup_engine):
     engine, req, decider, store, events, settings = setup_engine
-    from cli_agent_orchestrator.decisions.settings import PointSettings
+    from museloop.decisions.settings import PointSettings
 
     engine.settings_loader = lambda: replace(
         settings, points={p: PointSettings() for p in settings.points}
@@ -89,8 +89,8 @@ async def test_on_profile_overridden_and_bound_once(setup_engine):
 async def test_explicit_and_exclusions(setup_engine):
     engine, req, decider, store, events, settings = setup_engine
     assert await engine.prepare_launch(replace(req, model="explicit")) is None
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine.settings_loader = lambda: replace(
         settings, points={"model.route": PointSettings(PointState.ON, decider.name, ("worker",))}
@@ -103,10 +103,10 @@ async def test_explicit_and_exclusions(setup_engine):
 @pytest.mark.parametrize("state", ["off", "shadow", "on"])
 @pytest.mark.parametrize("owner", ["delegation", "workflow_step"])
 async def test_policy_before_scope_and_state(setup_engine, state, owner):
-    from cli_agent_orchestrator.decisions.policy import DecisionInputError, PolicyBounds
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.policy import DecisionInputError, PolicyBounds
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     engine.settings_loader = lambda: replace(
@@ -154,8 +154,8 @@ async def test_insert_failure_binds_prior_row(setup_engine):
 async def test_policy_fallback_records_tier_not_model(setup_engine):
     from test.fixtures.decision_conformance import UnsureDecider
 
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.policy import PolicyBounds
+    from museloop.decisions.targets import TargetKind
 
     engine, req, decider, store, events, settings = setup_engine
     engine.profile_loader = lambda _: None
@@ -179,8 +179,8 @@ async def test_policy_fallback_records_tier_not_model(setup_engine):
 async def test_shadow_nonblocking_overflow_shutdown_and_bind(setup_engine):
     from test.fixtures.decision_conformance import BlockingDecider
 
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     event = asyncio.Event()
@@ -231,7 +231,7 @@ async def test_shadow_nonblocking_overflow_shutdown_and_bind(setup_engine):
     ],
 )
 def test_note_renderer(outcome, reason, answer, candidate, expected):
-    from cli_agent_orchestrator.decisions.engine import render_note
+    from museloop.decisions.engine import render_note
 
     row = dict(
         point="model.route",
@@ -255,8 +255,8 @@ def test_note_renderer(outcome, reason, answer, candidate, expected):
 
 @pytest.mark.asyncio
 async def test_module_seam_uses_lifespan_engine(setup_engine, monkeypatch):
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.decisions.engine import bind_launch, launch_note, prepare_launch
+    from museloop.api.main import app
+    from museloop.decisions.engine import bind_launch, launch_note, prepare_launch
 
     engine, req, decider, store, events, settings = setup_engine
     monkeypatch.setitem(app_state_items(app), "decision_engine", engine)
@@ -271,10 +271,10 @@ async def test_entrypoint_load_stays_lazy_when_off(setup_engine, monkeypatch):
     from importlib.metadata import EntryPoint
     from unittest.mock import Mock
 
-    from cli_agent_orchestrator.decisions.fixed_table import FixedTableDecider
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.fixed_table import FixedTableDecider
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     loader = Mock(return_value=FixedTableDecider)
@@ -298,7 +298,7 @@ async def test_entrypoint_load_stays_lazy_when_off(setup_engine, monkeypatch):
 async def test_missing_profile_metadata_uses_existing_default(setup_engine, monkeypatch):
     from test.fixtures.decision_conformance import UnsureDecider
 
-    from cli_agent_orchestrator.decisions import engine as engine_module
+    from museloop.decisions import engine as engine_module
 
     engine, req, decider, store, events, settings = setup_engine
 
@@ -320,8 +320,8 @@ async def test_missing_profile_metadata_uses_existing_default(setup_engine, monk
 async def test_decider_failure_returns_recorded_fallback(
     setup_engine, monkeypatch, target, failure
 ):
-    from cli_agent_orchestrator.decisions.policy import PolicyBounds
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.policy import PolicyBounds
+    from museloop.decisions.targets import TargetKind
 
     engine, req, decider, store, events, settings = setup_engine
 
@@ -354,8 +354,8 @@ async def test_decider_failure_returns_recorded_fallback(
 
 @pytest.mark.asyncio
 async def test_shadow_decider_cancellation_is_done_with_error(setup_engine, monkeypatch):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
 
@@ -419,8 +419,8 @@ async def test_launch_cancellation_cleans_decider_and_binds_prior_record(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("shadow", [False, True])
 async def test_decider_timeout_cleans_up_before_recording(setup_engine, monkeypatch, shadow):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     cleaned = asyncio.Event()
@@ -451,8 +451,8 @@ async def test_decider_timeout_cleans_up_before_recording(setup_engine, monkeypa
 
 @pytest.mark.asyncio
 async def test_shadow_close_cleans_decider_and_stays_interrupted(setup_engine, monkeypatch):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, req, decider, store, events, settings = setup_engine
     started, cleaned = asyncio.Event(), asyncio.Event()

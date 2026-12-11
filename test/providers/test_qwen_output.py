@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from cli_agent_orchestrator.providers.base import OutputExtractionError, OutputExtractionRejected
-from cli_agent_orchestrator.providers.qwen_output import QwenOutput
+from museloop.providers.base import OutputExtractionError, OutputExtractionRejected
+from museloop.providers.qwen_output import QwenOutput
 
 
 def append(path, kind, blocks, **extra):

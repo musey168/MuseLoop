@@ -14,14 +14,14 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import (
+from museloop.backends.base import (
     TerminalCleanupOutcome,
     TerminalCleanupResult,
 )
-from cli_agent_orchestrator.services import terminal_service
+from museloop.services import terminal_service
 
 TOMBSTONE = {
-    "tmux_session": "cao-x",
+    "tmux_session": "museloop-x",
     "tmux_window": "coder-3",
     "deferred_init_external_owner": True,
 }
@@ -69,7 +69,7 @@ def runtime(monkeypatch):
 
 
 def use_backend(monkeypatch, backend):
-    import cli_agent_orchestrator.backends.registry as registry
+    import museloop.backends.registry as registry
 
     monkeypatch.setattr(registry, "_backend", backend)
 
@@ -89,7 +89,7 @@ class TestTombstoneUsesExactIdentity:
         complete = terminal_service.dismantle_terminal_runtime("tid-1", dict(TOMBSTONE))
 
         assert complete is False
-        assert backend.cleanup_calls == [("tid-1", "cao-x", "coder-3", True)]
+        assert backend.cleanup_calls == [("tid-1", "museloop-x", "coder-3", True)]
         # The label-addressed pair must never run for a tombstone: the name may
         # now belong to a replacement.
         assert backend.kill_window_calls == []
@@ -109,7 +109,7 @@ class TestTombstoneUsesExactIdentity:
         complete = terminal_service.dismantle_terminal_runtime("tid-1", dict(TOMBSTONE))
 
         assert complete is True
-        assert backend.cleanup_calls == [("tid-1", "cao-x", "coder-3", True)]
+        assert backend.cleanup_calls == [("tid-1", "museloop-x", "coder-3", True)]
         assert backend.kill_window_calls == []
         assert backend.stop_pipe_pane_calls == []
 
@@ -131,31 +131,31 @@ class TestTombstoneUsesExactIdentity:
         )
 
         assert complete is True
-        assert backend.cleanup_calls == [("tid-1", "cao-x", "coder-3", False)]
+        assert backend.cleanup_calls == [("tid-1", "museloop-x", "coder-3", False)]
 
     def test_a_deferred_failure_tombstone_uses_exact_identity_too(self, monkeypatch, runtime):
         backend = FakeBackend(outcome(TerminalCleanupOutcome.UNKNOWN))
         use_backend(monkeypatch, backend)
         metadata = {
-            "tmux_session": "cao-x",
+            "tmux_session": "museloop-x",
             "tmux_window": "coder-3",
             "deferred_init_failure": "{}",
         }
 
         assert terminal_service.dismantle_terminal_runtime("tid-1", metadata) is False
-        assert backend.cleanup_calls == [("tid-1", "cao-x", "coder-3", True)]
+        assert backend.cleanup_calls == [("tid-1", "museloop-x", "coder-3", True)]
 
     def test_an_already_reclaimed_tombstone_uses_exact_identity_too(self, monkeypatch, runtime):
         backend = FakeBackend(outcome(TerminalCleanupOutcome.ABSENT))
         use_backend(monkeypatch, backend)
         metadata = {
-            "tmux_session": "cao-x",
+            "tmux_session": "museloop-x",
             "tmux_window": "coder-3",
             "deferred_init_runtime_reclaimed": True,
         }
 
         assert terminal_service.dismantle_terminal_runtime("tid-1", metadata) is True
-        assert backend.cleanup_calls == [("tid-1", "cao-x", "coder-3", True)]
+        assert backend.cleanup_calls == [("tid-1", "museloop-x", "coder-3", True)]
 
     def test_metadata_without_tmux_names_still_uses_the_terminal_id(self, monkeypatch, runtime):
         backend = FakeBackend(outcome(TerminalCleanupOutcome.ABSENT))
@@ -205,17 +205,17 @@ class TestOrdinaryTerminalKeepsLabelBehavior:
     def test_a_live_terminal_still_uses_the_label_addressed_steps(self, monkeypatch, runtime):
         backend = FakeBackend(outcome(TerminalCleanupOutcome.UNKNOWN))
         use_backend(monkeypatch, backend)
-        metadata = {"tmux_session": "cao-x", "tmux_window": "coder-3"}
+        metadata = {"tmux_session": "museloop-x", "tmux_window": "coder-3"}
 
         assert terminal_service.dismantle_terminal_runtime("tid-1", metadata) is True
         assert backend.cleanup_calls == []
-        assert backend.stop_pipe_pane_calls == [("cao-x", "coder-3")]
-        assert backend.kill_window_calls == [("cao-x", "coder-3")]
+        assert backend.stop_pipe_pane_calls == [("museloop-x", "coder-3")]
+        assert backend.kill_window_calls == [("museloop-x", "coder-3")]
 
     def test_a_live_terminal_with_kill_window_false_touches_no_backend(self, monkeypatch, runtime):
         backend = FakeBackend(outcome(TerminalCleanupOutcome.UNKNOWN))
         use_backend(monkeypatch, backend)
-        metadata = {"tmux_session": "cao-x", "tmux_window": "coder-3"}
+        metadata = {"tmux_session": "museloop-x", "tmux_window": "coder-3"}
 
         assert terminal_service.dismantle_terminal_runtime("tid-1", metadata, kill_window=False)
         assert backend.cleanup_calls == []
@@ -237,8 +237,8 @@ class TestRuntimeReclaimedIsGatedOnDismantle:
         self, monkeypatch, runtime, value, expect_reclaimed
     ):
         """The durable marker is written off ``dismantle``'s return value."""
-        import cli_agent_orchestrator.clients.database as database
-        from cli_agent_orchestrator.services import herdr_inbox_service
+        import museloop.clients.database as database
+        from museloop.services import herdr_inbox_service
 
         backend = FakeBackend(outcome(value))
         use_backend(monkeypatch, backend)
@@ -274,8 +274,8 @@ def test_rediscovery_preserves_real_worktree_until_exact_runtime_absence(
     monkeypatch, tmp_path, isolated_memory_db, runtime, unproven
 ):
     """Restart rediscovery must not delete a live worker's uncommitted checkout."""
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.services import herdr_inbox_service, worktree_service
+    from museloop.clients import database
+    from museloop.services import herdr_inbox_service, worktree_service
 
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -301,14 +301,14 @@ def test_rediscovery_preserves_real_worktree_until_exact_runtime_absence(
     sentinel.write_text("The original worker still owns this work.\n")
     database.create_terminal(
         "tid-1",
-        "cao-x",
+        "museloop-x",
         "coder-3",
         "kimi_cli",
         working_directory=str(checkout),
         deferred_init_external_owner=True,
     )
     database.update_terminal_deferred_init_failure(
-        "tid-1", {"kind": "interrupted_init", "message": "CAO restarted during init"}
+        "tid-1", {"kind": "interrupted_init", "message": "MUSELOOP restarted during init"}
     )
     backend = FakeBackend(
         outcome(
@@ -332,7 +332,7 @@ def test_rediscovery_preserves_real_worktree_until_exact_runtime_absence(
     cleanup_provider.assert_not_called()
     assert database.get_terminal_metadata("tid-1")["deferred_init_runtime_reclaimed"] is False
     assert service._pending_tombstone_runtime_cleanup == {"tid-1"}
-    assert backend.cleanup_calls == [("tid-1", "cao-x", "coder-3", False)]
+    assert backend.cleanup_calls == [("tid-1", "museloop-x", "coder-3", False)]
 
     # Once exact identity proof establishes absence, the same retry may reclaim
     # resources and mark completion, while preserving the durable failure row.

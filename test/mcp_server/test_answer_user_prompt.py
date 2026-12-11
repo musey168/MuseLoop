@@ -4,14 +4,14 @@ from unittest.mock import MagicMock, patch
 
 import requests
 
-from cli_agent_orchestrator.constants import API_BASE_URL
-from cli_agent_orchestrator.mcp_server.server import MAX_USER_PROMPT_ANSWER_LENGTH, _mcp_timeout
+from museloop.constants import API_BASE_URL
+from museloop.mcp_server.server import MAX_USER_PROMPT_ANSWER_LENGTH, _mcp_timeout
 
 
 class TestAnswerUserPrompt:
-    @patch("cli_agent_orchestrator.mcp_server.server.requests")
+    @patch("museloop.mcp_server.server.requests")
     def test_delivers_answer_when_terminal_waits_for_user_answer(self, mock_requests):
-        from cli_agent_orchestrator.mcp_server.server import _send_user_prompt_answer
+        from museloop.mcp_server.server import _send_user_prompt_answer
 
         status_response = MagicMock()
         status_response.json.return_value = {"status": "waiting_user_answer"}
@@ -39,9 +39,9 @@ class TestAnswerUserPrompt:
             timeout=_mcp_timeout(),
         )
 
-    @patch("cli_agent_orchestrator.mcp_server.server.requests")
+    @patch("museloop.mcp_server.server.requests")
     def test_rejects_answer_when_terminal_is_not_waiting(self, mock_requests):
-        from cli_agent_orchestrator.mcp_server.server import _send_user_prompt_answer
+        from museloop.mcp_server.server import _send_user_prompt_answer
 
         status_response = MagicMock()
         status_response.json.return_value = {"status": "idle"}
@@ -55,9 +55,9 @@ class TestAnswerUserPrompt:
         assert "not waiting for a user answer" in result["message"]
         mock_requests.post.assert_not_called()
 
-    @patch("cli_agent_orchestrator.mcp_server.server.requests")
+    @patch("museloop.mcp_server.server.requests")
     def test_rejects_empty_answer_before_api_call(self, mock_requests):
-        from cli_agent_orchestrator.mcp_server.server import _send_user_prompt_answer
+        from museloop.mcp_server.server import _send_user_prompt_answer
 
         result = _send_user_prompt_answer("abcd1234", "   ")
 
@@ -66,9 +66,9 @@ class TestAnswerUserPrompt:
         mock_requests.get.assert_not_called()
         mock_requests.post.assert_not_called()
 
-    @patch("cli_agent_orchestrator.mcp_server.server.requests")
+    @patch("museloop.mcp_server.server.requests")
     def test_rejects_overlong_answer_before_api_call(self, mock_requests):
-        from cli_agent_orchestrator.mcp_server.server import _send_user_prompt_answer
+        from museloop.mcp_server.server import _send_user_prompt_answer
 
         result = _send_user_prompt_answer("abcd1234", "x" * (MAX_USER_PROMPT_ANSWER_LENGTH + 1))
 
@@ -77,9 +77,9 @@ class TestAnswerUserPrompt:
         mock_requests.get.assert_not_called()
         mock_requests.post.assert_not_called()
 
-    @patch("cli_agent_orchestrator.mcp_server.server.requests.get")
+    @patch("museloop.mcp_server.server.requests.get")
     def test_returns_error_when_terminal_lookup_is_404(self, mock_get):
-        from cli_agent_orchestrator.mcp_server.server import _send_user_prompt_answer
+        from museloop.mcp_server.server import _send_user_prompt_answer
 
         response = MagicMock()
         response.json.return_value = {"detail": "Terminal not found"}
@@ -94,10 +94,10 @@ class TestAnswerUserPrompt:
         assert result["success"] is False
         assert result["error"] == "Terminal not found"
 
-    @patch("cli_agent_orchestrator.mcp_server.server.time.sleep")
-    @patch("cli_agent_orchestrator.mcp_server.server.requests")
+    @patch("museloop.mcp_server.server.time.sleep")
+    @patch("museloop.mcp_server.server.requests")
     def test_hermes_clarify_numeric_answer_uses_selection_keys(self, mock_requests, mock_sleep):
-        from cli_agent_orchestrator.mcp_server.server import _send_user_prompt_answer
+        from museloop.mcp_server.server import _send_user_prompt_answer
 
         status_response = MagicMock()
         status_response.json.return_value = {"status": "waiting_user_answer", "provider": "hermes"}
@@ -122,10 +122,10 @@ class TestAnswerUserPrompt:
         ]
         mock_sleep.assert_called_once_with(0.05)
 
-    @patch("cli_agent_orchestrator.mcp_server.server.time.sleep")
-    @patch("cli_agent_orchestrator.mcp_server.server.requests")
+    @patch("museloop.mcp_server.server.time.sleep")
+    @patch("museloop.mcp_server.server.requests")
     def test_hermes_clarify_custom_answer_uses_other_then_text(self, mock_requests, mock_sleep):
-        from cli_agent_orchestrator.mcp_server.server import _send_user_prompt_answer
+        from museloop.mcp_server.server import _send_user_prompt_answer
 
         status_response = MagicMock()
         status_response.json.return_value = {"status": "waiting_user_answer", "provider": "hermes"}

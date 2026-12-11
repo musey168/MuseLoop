@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import TerminalBackendError
-from cli_agent_orchestrator.clients import hc_rpc
-from cli_agent_orchestrator.clients.hc_rpc import (
+from museloop.backends.base import TerminalBackendError
+from museloop.clients import hc_rpc
+from museloop.clients.hc_rpc import (
     HcProtocolError,
     HcRpcClient,
     HcRpcError,
@@ -45,22 +45,22 @@ def inside_app_terminal(monkeypatch):
 
 
 def test_argv_and_environment(fake_hc, inside_app_terminal):
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     assert client.call("ping", {"a": 1}) == {"echo": {"a": 1}}
     client.close()
     entry = json.loads(fake_hc.read_text().splitlines()[0])
-    assert entry["argv"] == ["connect", "--session", "cao"]
+    assert entry["argv"] == ["connect", "--session", "museloop"]
     env = entry["env"]
-    assert env["HC_SESSION"] == "cao"
+    assert env["HC_SESSION"] == "museloop"
     for key in CALLER_CORE_ENV:
         assert key not in env
 
 
 def test_server_start_environment(fake_hc, inside_app_terminal):
-    HcRpcClient("cao").start_server(drop_env=lambda k: k == "CLAUDECODE")
+    HcRpcClient("museloop").start_server(drop_env=lambda k: k == "CLAUDECODE")
     entry = json.loads(fake_hc.read_text().splitlines()[0])
     assert entry["argv"] == ["server", "start", "--json"]
-    assert entry["env"]["HC_SESSION"] == "cao"
+    assert entry["env"]["HC_SESSION"] == "museloop"
     for key in CALLER_CORE_ENV:
         assert key not in entry["env"]
 
@@ -77,7 +77,7 @@ def test_subscription_closes_its_connection_when_subscribe_fails(fake_hc, monkey
 
     monkeypatch.setattr(hc_rpc, "_Connection", Tracked)
     with pytest.raises(HcRpcError):
-        HcSubscription("cao")
+        HcSubscription("museloop")
     assert len(made) == 1 and not made[0].alive()
 
 
@@ -95,7 +95,7 @@ def test_subscription_closes_its_connection_when_the_core_is_silent(fake_hc, mon
 
     monkeypatch.setattr(hc_rpc, "_Connection", Silent)
     with pytest.raises(TimeoutError):
-        HcSubscription("cao")
+        HcSubscription("museloop")
     assert len(made) == 1 and not made[0].alive()
 
 
@@ -109,12 +109,12 @@ def test_subscribe_sends_no_filter(fake_hc, monkeypatch):
             super().write(message)
 
     monkeypatch.setattr(hc_rpc, "_Connection", Spy)
-    HcSubscription("cao").close()
+    HcSubscription("museloop").close()
     assert [(m["method"], m["params"]) for m in sent] == [("events.subscribe", {})]
 
 
 def test_error_kind_raised(fake_hc):
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     with pytest.raises(HcRpcError) as exc:
         client.call("fail")
     assert exc.value.kind == "not_found"
@@ -123,7 +123,7 @@ def test_error_kind_raised(fake_hc):
 
 
 def test_concurrent_calls_get_their_own_results(fake_hc):
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     results = {}
 
     def worker(i):
@@ -140,7 +140,7 @@ def test_concurrent_calls_get_their_own_results(fake_hc):
 
 def test_eof_after_request_is_not_resent(fake_hc, monkeypatch):
     monkeypatch.setenv("FAKE_HC_MODE", "eof_after_request")
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     with pytest.raises(TerminalBackendError):
         client.call("terminal.run", {})
     assert len(fake_hc.read_text().splitlines()) == 1  # one process, no resend
@@ -148,7 +148,7 @@ def test_eof_after_request_is_not_resent(fake_hc, monkeypatch):
 
 
 def test_closed_connection_respawned_before_write(fake_hc):
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     client.call("ping")
     client._conn._proc.kill()  # simulate a dead connection between calls
     client._conn._proc.wait()
@@ -161,7 +161,7 @@ def test_close_does_not_wait_for_a_held_call_and_is_final(fake_hc):
     """close() ends a call the core is holding instead of waiting up to its timeout."""
     import time
 
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     client.call("ping")  # the child is up
     failed = []
 
@@ -189,18 +189,18 @@ def test_close_does_not_wait_for_a_held_call_and_is_final(fake_hc):
 
 def test_hello_checks_generation_and_methods(fake_hc, monkeypatch):
     monkeypatch.setenv("FAKE_HC_METHODS", ",".join(sorted(hc_rpc.REQUIRED_METHODS)))
-    HcRpcClient("cao").hello()
+    HcRpcClient("museloop").hello()
     monkeypatch.setenv("FAKE_HC_GEN", "2")
     with pytest.raises(HcProtocolError, match="generation 2"):
-        HcRpcClient("cao").hello()
+        HcRpcClient("museloop").hello()
     monkeypatch.setenv("FAKE_HC_GEN", "1")
     monkeypatch.setenv("FAKE_HC_METHODS", "hello")
     with pytest.raises(HcProtocolError, match="terminal.run"):
-        HcRpcClient("cao").hello()
+        HcRpcClient("museloop").hello()
 
 
 def test_subscription_snapshot_then_notifications(fake_hc):
-    sub = HcSubscription("cao")
+    sub = HcSubscription("museloop")
     assert sub.snapshot == {"seq": 0, "terminals": []}
     assert sub.next_notification(5)["method"] == "event"
     assert sub.next_notification(5)["method"] == "heartbeat"
@@ -216,13 +216,13 @@ def test_subscription_snapshot_then_notifications(fake_hc):
 
 def test_request_never_written_is_not_sent(fake_hc, monkeypatch):
     """Spec scenario "Send request never written"."""
-    from cli_agent_orchestrator.clients.hc_rpc import HcNotSentError, _Connection
+    from museloop.clients.hc_rpc import HcNotSentError, _Connection
 
     def broken(self, message):
         raise BrokenPipeError()
 
     monkeypatch.setattr(_Connection, "write", broken)
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     with pytest.raises(HcNotSentError, match="unreachable for terminal.send") as raised:
         client.call("terminal.send", {})
     assert isinstance(raised.value, TerminalBackendError)
@@ -230,9 +230,9 @@ def test_request_never_written_is_not_sent(fake_hc, monkeypatch):
 
 
 def test_call_on_a_closed_client_is_not_sent(fake_hc):
-    from cli_agent_orchestrator.clients.hc_rpc import HcNotSentError
+    from museloop.clients.hc_rpc import HcNotSentError
 
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     client.close()
     with pytest.raises(HcNotSentError, match="closed before terminal.send"):
         client.call("terminal.send", {})
@@ -241,10 +241,10 @@ def test_call_on_a_closed_client_is_not_sent(fake_hc):
 
 def test_request_lost_after_write_is_not_not_sent(fake_hc, monkeypatch):
     """Spec scenario "Send request lost after it was written": the core may have typed."""
-    from cli_agent_orchestrator.clients.hc_rpc import HcNotSentError
+    from museloop.clients.hc_rpc import HcNotSentError
 
     monkeypatch.setenv("FAKE_HC_MODE", "eof_after_request")
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     with pytest.raises(TerminalBackendError, match="lost terminal.send") as raised:
         client.call("terminal.send", {})
     assert not isinstance(raised.value, HcNotSentError)
@@ -253,9 +253,9 @@ def test_request_lost_after_write_is_not_not_sent(fake_hc, monkeypatch):
 
 def test_request_unanswered_before_the_timeout_is_not_not_sent(fake_hc):
     """herdr-core took the request and sent no answer in time (the incident's terminal.read)."""
-    from cli_agent_orchestrator.clients.hc_rpc import HcNotSentError
+    from museloop.clients.hc_rpc import HcNotSentError
 
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     with pytest.raises(TerminalBackendError, match="lost hold") as raised:
         client.call("hold", {}, timeout=0.5)
     assert not isinstance(raised.value, HcNotSentError)
@@ -264,9 +264,9 @@ def test_request_unanswered_before_the_timeout_is_not_not_sent(fake_hc):
 
 def test_error_answer_from_the_core_is_not_not_sent(fake_hc):
     """An explicit error answer is HcRpcError; which kinds typed nothing is the backend's call."""
-    from cli_agent_orchestrator.clients.hc_rpc import HcNotSentError
+    from museloop.clients.hc_rpc import HcNotSentError
 
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     with pytest.raises(HcRpcError) as raised:
         client.call("fail")
     assert not isinstance(raised.value, HcNotSentError)
@@ -275,13 +275,13 @@ def test_error_answer_from_the_core_is_not_not_sent(fake_hc):
 
 def test_connection_that_cannot_start_is_not_sent(fake_hc, monkeypatch):
     """Spec scenario "Send request never written": `hc connect` could not be started."""
-    from cli_agent_orchestrator.clients.hc_rpc import HcNotSentError
+    from museloop.clients.hc_rpc import HcNotSentError
 
     def no_process(*_args, **_kwargs):
         raise OSError(24, "Too many open files")
 
     monkeypatch.setattr(hc_rpc.subprocess, "Popen", no_process)
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     with pytest.raises(HcNotSentError, match="terminal.send|hc connect") as raised:
         client.call("terminal.send", {})
     assert isinstance(raised.value, TerminalBackendError)
@@ -291,10 +291,10 @@ def test_connection_that_cannot_start_is_not_sent(fake_hc, monkeypatch):
 
 def test_missing_hc_binary_is_not_sent(fake_hc, monkeypatch):
     """Spec scenario "Send request never written": neither `hc` nor `herdr-core` on PATH."""
-    from cli_agent_orchestrator.clients.hc_rpc import HcNotSentError
+    from museloop.clients.hc_rpc import HcNotSentError
 
     monkeypatch.setattr(hc_rpc.shutil, "which", lambda _name: None)
-    client = HcRpcClient("cao")
+    client = HcRpcClient("museloop")
     with pytest.raises(HcNotSentError, match="not installed|terminal.send"):
         client.call("terminal.send", {})
     assert not fake_hc.exists(), "no `hc connect` ran"

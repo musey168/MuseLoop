@@ -18,7 +18,7 @@ from test.memory_eval.harness import (
 
 import pytest
 
-from cli_agent_orchestrator.services.config_service import MemoryConfig
+from museloop.services.config_service import MemoryConfig
 
 
 @pytest.fixture(scope="module")
@@ -130,7 +130,7 @@ def test_results_are_stable_across_python_hash_seeds(tmp_path):
         home = tmp_path / f"seed-{seed}"
         env = os.environ.copy()
         env["PYTHONHASHSEED"] = str(seed)
-        env["CAO_HOME_DIR"] = str(home)
+        env["MUSELOOP_HOME_DIR"] = str(home)
         completed = subprocess.run(
             [
                 sys.executable,
@@ -174,7 +174,7 @@ def test_cli_leaves_process_home_untouched(tmp_path):
     fixture_home = tmp_path / "fixture-home"
     env = os.environ.copy()
     env["HOME"] = str(process_home)
-    env.pop("CAO_HOME_DIR", None)
+    env.pop("MUSELOOP_HOME_DIR", None)
 
     subprocess.run(
         [

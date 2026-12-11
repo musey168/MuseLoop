@@ -13,14 +13,14 @@ from pathlib import Path
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.agent_plugins.installer import install, uninstall
-from cli_agent_orchestrator.agent_plugins.models import PluginSource, Severity
-from cli_agent_orchestrator.agent_plugins.projection import (
+from museloop.agent_plugins.installer import install, uninstall
+from museloop.agent_plugins.models import PluginSource, Severity
+from museloop.agent_plugins.projection import (
     PROJECTION_MODE_COPY,
     rebuild_projection,
     sweep_dangling_projections,
 )
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+from museloop.agent_plugins.store import InstalledPluginStore
 
 from .conftest import build_plugin, write_skill
 
@@ -118,7 +118,7 @@ class TestNonShadowing:
         extra = tmp_path / "extra"
         write_skill(extra / "alpha", "alpha", "from an extra dir")
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_skill_dirs",
+            "museloop.services.settings_service.get_extra_skill_dirs",
             lambda: [str(extra)],
         )
 
@@ -212,7 +212,7 @@ class TestCopyModeFallback:
         self, store, skills_dir, make_plugin, monkeypatch
     ):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+            "museloop.services.settings_service.get_skill_projection_mode",
             lambda: PROJECTION_MODE_COPY,
         )
         do_install(make_plugin("demo", skills=["alpha"]), store, skills_dir)
@@ -227,10 +227,10 @@ class TestCopyModeFallback:
         """A copied projection has no structural marker, so the records must carry it.
 
         Without this, the next rebuild would see a plain directory in the skill
-        store and mistake CAO's own copy for a pre-existing user skill.
+        store and mistake MUSELOOP's own copy for a pre-existing user skill.
         """
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+            "museloop.services.settings_service.get_skill_projection_mode",
             lambda: PROJECTION_MODE_COPY,
         )
         do_install(make_plugin("demo", skills=["alpha"]), store, skills_dir)

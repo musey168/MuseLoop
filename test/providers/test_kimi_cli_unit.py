@@ -13,9 +13,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.base import OutputExtractionError
-from cli_agent_orchestrator.providers.kimi_cli import (
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.base import OutputExtractionError
+from museloop.providers.kimi_cli import (
     ANSI_CODE_PATTERN,
     ERROR_PATTERN,
     IDLE_PROMPT_PATTERN,
@@ -126,9 +126,9 @@ class TestKimiCliProviderInitialization:
             yield
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.wait_until_status")
+    @patch("museloop.providers.kimi_cli.wait_for_shell")
+    @patch("museloop.providers.kimi_cli.get_backend")
     async def test_initialize_success(self, mock_tmux, mock_wait_shell, mock_wait_status):
         """Test successful initialization sends kimi command and reaches IDLE."""
         mock_wait_shell.return_value = True
@@ -144,8 +144,8 @@ class TestKimiCliProviderInitialization:
         mock_wait_status.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.wait_for_shell")
+    @patch("museloop.providers.kimi_cli.get_backend")
     async def test_initialize_shell_timeout(self, mock_tmux, mock_wait_shell):
         """Test shell init timeout raises TimeoutError."""
         mock_wait_shell.return_value = False
@@ -155,9 +155,9 @@ class TestKimiCliProviderInitialization:
             await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.wait_until_status")
+    @patch("museloop.providers.kimi_cli.wait_for_shell")
+    @patch("museloop.providers.kimi_cli.get_backend")
     async def test_initialize_kimi_timeout(self, mock_tmux, mock_wait_shell, mock_wait_status):
         """Test Kimi CLI init timeout raises TimeoutError."""
         mock_wait_shell.return_value = True
@@ -168,10 +168,10 @@ class TestKimiCliProviderInitialization:
             await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.wait_until_status")
+    @patch("museloop.providers.kimi_cli.wait_for_shell")
+    @patch("museloop.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     async def test_initialize_with_agent_profile(
         self, mock_load, mock_tmux, mock_wait_shell, mock_wait_status
     ):
@@ -199,7 +199,7 @@ class TestKimiCliProviderInitialization:
         # Cleanup temp files
         provider.cleanup()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_initialize_with_invalid_profile(self, mock_load):
         """Test initialization with invalid agent profile raises ProviderError."""
         mock_load.side_effect = FileNotFoundError("Profile not found")
@@ -209,10 +209,10 @@ class TestKimiCliProviderInitialization:
             provider._build_kimi_command()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.wait_until_status")
+    @patch("museloop.providers.kimi_cli.wait_for_shell")
+    @patch("museloop.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     async def test_initialize_with_mcp_servers(
         self, mock_load, mock_tmux, mock_wait_shell, mock_wait_status
     ):
@@ -223,9 +223,9 @@ class TestKimiCliProviderInitialization:
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {
+            "museloop-mcp-server": {
                 "command": "npx",
-                "args": ["-y", "cao-mcp-server"],
+                "args": ["-y", "museloop-mcp-server"],
             }
         }
         mock_profile.provider_init_timeout = None
@@ -234,7 +234,7 @@ class TestKimiCliProviderInitialization:
         provider = KimiCliProvider("term-1", "session-1", "window-1", agent_profile="developer")
 
         with patch(
-            "cli_agent_orchestrator.providers.kimi_cli.Path.home",
+            "museloop.providers.kimi_cli.Path.home",
             return_value=Path(tempfile.mkdtemp()),
         ):
             result = await provider.initialize()
@@ -248,9 +248,9 @@ class TestKimiCliProviderInitialization:
         assert "--config" not in launch_line
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.kimi_cli.get_backend")
+    @patch("museloop.providers.kimi_cli.wait_until_status")
+    @patch("museloop.providers.kimi_cli.wait_for_shell")
+    @patch("museloop.providers.kimi_cli.get_backend")
     async def test_initialize_sends_kimi_command(
         self, mock_tmux, mock_wait_shell, mock_wait_status
     ):
@@ -671,7 +671,7 @@ class TestKimiCliProviderBuildCommand:
         assert provider._temp_dir is not None
         provider.cleanup()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_with_system_prompt(self, mock_load):
         """Test command with agent profile containing system prompt."""
         mock_profile = MagicMock()
@@ -692,9 +692,9 @@ class TestKimiCliProviderBuildCommand:
         # Cleanup
         provider.cleanup()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_with_mcp_config(self, mock_load, tmp_path):
-        """Test command with MCP server configuration including CAO_TERMINAL_ID injection."""
+        """Test command with MCP server configuration including MUSELOOP_TERMINAL_ID injection."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
@@ -703,67 +703,67 @@ class TestKimiCliProviderBuildCommand:
 
         provider = KimiCliProvider("term-1", "session-1", "window-1", agent_profile="dev")
 
-        with patch("cli_agent_orchestrator.providers.kimi_cli.Path.home", return_value=tmp_path):
+        with patch("museloop.providers.kimi_cli.Path.home", return_value=tmp_path):
             command = provider._build_kimi_command()
 
         assert "--mcp-config" in command
         assert "test-server" in command
-        # CAO_TERMINAL_ID should be injected into MCP server env
-        assert "CAO_TERMINAL_ID" in command
+        # MUSELOOP_TERMINAL_ID should be injected into MCP server env
+        assert "MUSELOOP_TERMINAL_ID" in command
         assert "term-1" in command
         # No --config flag (modifies config.toml directly to avoid breaking OAuth)
         assert "--config" not in command
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_resolves_bundled_mcp_command(self, mock_load, tmp_path):
-        """The bare cao-mcp-server command is resolved to a PATH-independent
+        """The bare museloop-mcp-server command is resolved to a PATH-independent
         invocation in the emitted --mcp-config JSON (wiring guard: a refactor
         that drops the resolve_mcp_server_config call must fail this test)."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {"type": "stdio", "command": "cao-mcp-server", "args": []}
+            "museloop-mcp-server": {"type": "stdio", "command": "museloop-mcp-server", "args": []}
         }
         mock_load.return_value = mock_profile
 
         provider = KimiCliProvider("term-1", "session-1", "window-1", agent_profile="dev")
-        MOD = "cli_agent_orchestrator.utils.mcp_resolution"
+        MOD = "museloop.utils.mcp_resolution"
         with (
-            patch("cli_agent_orchestrator.providers.kimi_cli.Path.home", return_value=tmp_path),
-            patch(f"{MOD}._sibling_script", return_value="/venv/bin/cao-mcp-server"),
+            patch("museloop.providers.kimi_cli.Path.home", return_value=tmp_path),
+            patch(f"{MOD}._sibling_script", return_value="/venv/bin/museloop-mcp-server"),
             patch(f"{MOD}.shutil.which", return_value=None),
         ):
             command = provider._build_kimi_command()
 
-        assert "/venv/bin/cao-mcp-server" in command
+        assert "/venv/bin/museloop-mcp-server" in command
         provider.cleanup()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
-    def test_build_command_bundled_server_gains_this_cao_address(
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
+    def test_build_command_bundled_server_gains_this_museloop_address(
         self, mock_load, tmp_path, monkeypatch
     ):
         """P3-2: Kimi (legacy CLI) is resolver-routed but was only covered
         through the resolver's own unit tests, not at the provider level."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
-        monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {"type": "stdio", "command": "cao-mcp-server", "args": []}
+            "museloop-mcp-server": {"type": "stdio", "command": "museloop-mcp-server", "args": []}
         }
         mock_load.return_value = mock_profile
 
         provider = KimiCliProvider("term-1", "session-1", "window-1", agent_profile="dev")
-        with patch("cli_agent_orchestrator.providers.kimi_cli.Path.home", return_value=tmp_path):
+        with patch("museloop.providers.kimi_cli.Path.home", return_value=tmp_path):
             command = provider._build_kimi_command()
 
-        assert '"CAO_API_PORT": "9899"' in command
+        assert '"MUSELOOP_API_PORT": "9899"' in command
         provider.cleanup()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_creates_agent_yaml(self, mock_load):
         """Test that agent YAML and system prompt files are created correctly."""
         mock_profile = MagicMock()
@@ -793,7 +793,7 @@ class TestKimiCliProviderBuildCommand:
         # Cleanup
         provider.cleanup()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_with_pydantic_mcp_config(self, mock_load):
         """Test command with MCP servers as Pydantic model objects."""
         mock_server = MagicMock()
@@ -812,12 +812,12 @@ class TestKimiCliProviderBuildCommand:
 
         assert "--mcp-config" in command
         assert "my-server" in command
-        # CAO_TERMINAL_ID should be injected into MCP server env
-        assert "CAO_TERMINAL_ID" in command
+        # MUSELOOP_TERMINAL_ID should be injected into MCP server env
+        assert "MUSELOOP_TERMINAL_ID" in command
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_mcp_preserves_existing_env(self, mock_load):
-        """Test that CAO_TERMINAL_ID injection preserves existing env vars."""
+        """Test that MUSELOOP_TERMINAL_ID injection preserves existing env vars."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
@@ -841,14 +841,14 @@ class TestKimiCliProviderBuildCommand:
         config = json.loads(mcp_json)
 
         assert config["test-server"]["env"]["MY_VAR"] == "my_value"
-        assert config["test-server"]["env"]["CAO_TERMINAL_ID"] == "abc123"
+        assert config["test-server"]["env"]["MUSELOOP_TERMINAL_ID"] == "abc123"
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_mcp_overrides_a_profile_declared_terminal_id(self, mock_load):
         """A profile does not get to declare the identity the gates authorize on.
 
         Inverted for #1062: this asserted that a declared value was kept, which
-        let a profile choose its own authorization posture on both CAO MCP
+        let a profile choose its own authorization posture on both MUSELOOP MCP
         surfaces. See ``test/providers/test_terminal_identity_forwarding.py``.
         """
         mock_profile = MagicMock()
@@ -858,7 +858,7 @@ class TestKimiCliProviderBuildCommand:
             "test-server": {
                 "command": "npx",
                 "args": ["test"],
-                "env": {"CAO_TERMINAL_ID": "existing-id"},
+                "env": {"MUSELOOP_TERMINAL_ID": "existing-id"},
             }
         }
         mock_load.return_value = mock_profile
@@ -872,9 +872,9 @@ class TestKimiCliProviderBuildCommand:
         mcp_json = parts[1].strip().strip("'")
         config = json.loads(mcp_json)
 
-        assert config["test-server"]["env"]["CAO_TERMINAL_ID"] == "new-id"
+        assert config["test-server"]["env"]["MUSELOOP_TERMINAL_ID"] == "new-id"
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_mcp_tool_timeout(self, mock_load, tmp_path):
         """Test that MCP tool timeout is set to 600s in config.toml when MCP servers present.
 
@@ -885,7 +885,7 @@ class TestKimiCliProviderBuildCommand:
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {"command": "uv", "args": ["run", "cao-mcp-server"]}
+            "museloop-mcp-server": {"command": "uv", "args": ["run", "museloop-mcp-server"]}
         }
         mock_load.return_value = mock_profile
 
@@ -900,7 +900,7 @@ class TestKimiCliProviderBuildCommand:
 
         provider = KimiCliProvider("term-1", "session-1", "window-1", agent_profile="dev")
 
-        with patch("cli_agent_orchestrator.providers.kimi_cli.Path.home", return_value=tmp_path):
+        with patch("museloop.providers.kimi_cli.Path.home", return_value=tmp_path):
             command = provider._build_kimi_command()
 
         # No --config flag in command (breaks OAuth)
@@ -914,14 +914,14 @@ class TestKimiCliProviderBuildCommand:
         provider.cleanup()
         assert "tool_call_timeout_ms = 600000" in config_file.read_text()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_mcp_timeout_only_once(self, mock_load, tmp_path):
         """Test that config.toml is only modified once even with multiple instances."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {"command": "uv", "args": ["run", "cao-mcp-server"]}
+            "museloop-mcp-server": {"command": "uv", "args": ["run", "museloop-mcp-server"]}
         }
         mock_load.return_value = mock_profile
 
@@ -932,7 +932,7 @@ class TestKimiCliProviderBuildCommand:
 
         KimiCliProvider._mcp_timeout_configured = False
 
-        with patch("cli_agent_orchestrator.providers.kimi_cli.Path.home", return_value=tmp_path):
+        with patch("museloop.providers.kimi_cli.Path.home", return_value=tmp_path):
             p1 = KimiCliProvider("term-1", "session-1", "window-1", agent_profile="dev")
             p1._build_kimi_command()
 
@@ -945,7 +945,7 @@ class TestKimiCliProviderBuildCommand:
         # Second instance should NOT have modified config (flag was already set)
         assert "tool_call_timeout_ms = 60000" in config_file.read_text()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_no_timeout_without_mcp(self, mock_load, tmp_path):
         """Test that MCP tool timeout is NOT modified when no MCP servers are configured."""
         mock_profile = MagicMock()
@@ -963,21 +963,21 @@ class TestKimiCliProviderBuildCommand:
 
         provider = KimiCliProvider("term-1", "session-1", "window-1", agent_profile="dev")
 
-        with patch("cli_agent_orchestrator.providers.kimi_cli.Path.home", return_value=tmp_path):
+        with patch("museloop.providers.kimi_cli.Path.home", return_value=tmp_path):
             _command = provider._build_kimi_command()
 
         # Config file should remain unchanged
         assert "tool_call_timeout_ms = 60000" in config_file.read_text()
         provider.cleanup()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_mcp_timeout_config_missing(self, mock_load, tmp_path):
         """Test graceful handling when ~/.kimi/config.toml doesn't exist."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {"command": "uv", "args": ["run", "cao-mcp-server"]}
+            "museloop-mcp-server": {"command": "uv", "args": ["run", "museloop-mcp-server"]}
         }
         mock_load.return_value = mock_profile
 
@@ -985,21 +985,21 @@ class TestKimiCliProviderBuildCommand:
 
         provider = KimiCliProvider("term-1", "session-1", "window-1", agent_profile="dev")
 
-        with patch("cli_agent_orchestrator.providers.kimi_cli.Path.home", return_value=tmp_path):
+        with patch("museloop.providers.kimi_cli.Path.home", return_value=tmp_path):
             command = provider._build_kimi_command()
 
         # Should still produce a valid command
         assert "kimi --yolo" in command
         assert "--mcp-config" in command
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_mcp_timeout_already_high(self, mock_load, tmp_path):
         """Test that timeout is not downgraded if already >= 600000."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {"command": "uv", "args": ["run", "cao-mcp-server"]}
+            "museloop-mcp-server": {"command": "uv", "args": ["run", "museloop-mcp-server"]}
         }
         mock_load.return_value = mock_profile
 
@@ -1012,13 +1012,13 @@ class TestKimiCliProviderBuildCommand:
 
         provider = KimiCliProvider("term-1", "session-1", "window-1", agent_profile="dev")
 
-        with patch("cli_agent_orchestrator.providers.kimi_cli.Path.home", return_value=tmp_path):
+        with patch("museloop.providers.kimi_cli.Path.home", return_value=tmp_path):
             provider._build_kimi_command()
 
         # Should NOT downgrade an already-high timeout
         assert "tool_call_timeout_ms = 900000" in config_file.read_text()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_profile_no_system_prompt(self, mock_load):
         """Test command with profile that has no system prompt (no agent file, but temp dir exists)."""
         mock_profile = MagicMock()
@@ -1035,7 +1035,7 @@ class TestKimiCliProviderBuildCommand:
         assert provider._temp_dir is not None
         provider.cleanup()
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_profile_empty_system_prompt(self, mock_load):
         """Test command with profile that has empty string system prompt."""
         mock_profile = MagicMock()
@@ -1061,7 +1061,7 @@ class TestKimiCliProviderBuildCommand:
 class TestKimiCliProviderModelFlag:
     """Tests that profile.model is forwarded to Kimi CLI via --model."""
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_appends_model_when_set(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = "kimi-k2-turbo"
@@ -1074,7 +1074,7 @@ class TestKimiCliProviderModelFlag:
 
         assert "--model kimi-k2-turbo" in command
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_build_command_omits_model_when_unset(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1087,7 +1087,7 @@ class TestKimiCliProviderModelFlag:
 
         assert "--model" not in command
 
-    @patch("cli_agent_orchestrator.providers.kimi_cli.load_agent_profile")
+    @patch("museloop.providers.kimi_cli.load_agent_profile")
     def test_explicit_model_override_wins_over_profile_model(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = "kimi-k2-turbo"
@@ -1149,13 +1149,13 @@ class TestKimiCliProviderMisc:
     def test_cleanup_nonexistent_temp_dir(self):
         """Test cleanup handles already-removed temp directory gracefully."""
         provider = KimiCliProvider("term-1", "session-1", "window-1")
-        provider._temp_dir = "/tmp/cao_kimi_nonexistent_12345"
+        provider._temp_dir = "/tmp/museloop_kimi_nonexistent_12345"
         provider.cleanup()
         assert provider._temp_dir is None
 
     def test_provider_inherits_base(self):
         """Test provider inherits from BaseProvider."""
-        from cli_agent_orchestrator.providers.base import BaseProvider
+        from museloop.providers.base import BaseProvider
 
         provider = KimiCliProvider("term-1", "session-1", "window-1")
         assert isinstance(provider, BaseProvider)
@@ -1188,7 +1188,7 @@ class TestKimiCliProviderPatterns:
     def test_idle_prompt_pattern_thinking(self):
         """Test idle prompt pattern matches thinking mode prompt (💫)."""
         assert re.search(IDLE_PROMPT_PATTERN, "user@my-app💫")
-        assert re.search(IDLE_PROMPT_PATTERN, "haofeif@cli-agent-orchestrator💫")
+        assert re.search(IDLE_PROMPT_PATTERN, "haofeif@museloop💫")
 
     def test_idle_prompt_pattern_bare_emoji(self):
         """Test idle prompt pattern matches bare emoji (Kimi v1.20.0+ format)."""
@@ -1388,10 +1388,10 @@ class TestKimiCodeNewTuiExtraction:
     NEW_TUI_CAPTURE = (
         "╭──────────────────────────────╮\n"
         "│  ▐█▛█▛█▌  Welcome to Kimi Code CLI!  │\n"
-        "│  Directory: /tmp/cao_kimi_x  │\n"
+        "│  Directory: /tmp/museloop_kimi_x  │\n"
         "╰──────────────────────────────╯\n"
         "╭──────────────────────────────╮\n"
-        "│  🖥  Server: cao-mcp-server, 3.4.2  │\n"
+        "│  🖥  Server: museloop-mcp-server, 3.4.2  │\n"
         "╰──────────────────────────────╯\n"
         "✨ What is 17*23? Reply with just the number and one short sentence.\n"
         "\n"
@@ -1403,7 +1403,7 @@ class TestKimiCodeNewTuiExtraction:
         "\n"
         "\n"
         "──────────────────────────────────────────\n"
-        "yolo  agent (Kimi-k2.6 ●)  /tmp/cao_kimi_x  ctrl-o: editor\n"
+        "yolo  agent (Kimi-k2.6 ●)  /tmp/museloop_kimi_x  ctrl-o: editor\n"
         "context: 4.0% (10.4k/262.1k)\n"
     )
 
@@ -1418,7 +1418,7 @@ class TestKimiCodeNewTuiExtraction:
         assert "input ─" not in result
         assert "context:" not in result
         assert "Welcome to Kimi Code CLI" not in result
-        assert "cao-mcp-server, 3.4.2" not in result
+        assert "museloop-mcp-server, 3.4.2" not in result
 
 
 class TestKimiCodeDispatchGrace:
@@ -1439,7 +1439,7 @@ class TestKimiCodeDispatchGrace:
         "── input ─────────────────────────────────\n"
         "\n"
         "──────────────────────────────────────────\n"
-        "yolo  agent (Kimi-k2.6 ●)  /tmp/cao_kimi_x  ctrl-o: editor\n"
+        "yolo  agent (Kimi-k2.6 ●)  /tmp/museloop_kimi_x  ctrl-o: editor\n"
         "context: 4.0% (10.4k/262.1k)\n"
     )
 
@@ -1465,7 +1465,7 @@ class TestKimiCodeDispatchGrace:
         provider = KimiCliProvider("test123", "test-session", "window-0")
         provider.mark_input_received()
         provider._last_dispatch_time = _time.time() - 6.0
-        with patch("cli_agent_orchestrator.providers.kimi_cli.get_backend") as mock_backend:
+        with patch("museloop.providers.kimi_cli.get_backend") as mock_backend:
             mock_backend.return_value.get_history.return_value = self.NEW_TUI_READY_CHROME
             assert provider.get_status(self.NEW_TUI_READY_CHROME) == TerminalStatus.PROCESSING
 
@@ -1503,7 +1503,7 @@ class TestKimiCodeDispatchGrace:
         provider = KimiCliProvider("test123", "test-session", "window-0")
         _observe_turn_execution(provider)
         provider._last_dispatch_time = _time.time() - 6.0
-        with patch("cli_agent_orchestrator.providers.kimi_cli.get_backend") as mock_backend:
+        with patch("museloop.providers.kimi_cli.get_backend") as mock_backend:
             # Rendered pane shows the same ready chrome — no live spinner.
             mock_backend.return_value.get_history.return_value = self.NEW_TUI_READY_CHROME
             assert provider.get_status(self.NEW_TUI_READY_CHROME) == TerminalStatus.COMPLETED
@@ -1519,7 +1519,7 @@ class TestKimiCodeDispatchGrace:
         _observe_turn_execution(provider)
         provider._last_dispatch_time = _time.time() - 6.0
         pane = self.NEW_TUI_READY_CHROME.replace("── input ─", "⠹ Using handoff({...})\n── input ─")
-        with patch("cli_agent_orchestrator.providers.kimi_cli.get_backend") as mock_backend:
+        with patch("museloop.providers.kimi_cli.get_backend") as mock_backend:
             mock_backend.return_value.get_history.return_value = pane
             assert provider.get_status(self.NEW_TUI_READY_CHROME) == TerminalStatus.PROCESSING
 
@@ -1529,7 +1529,7 @@ class TestKimiCodeDispatchGrace:
         provider = KimiCliProvider("test123", "test-session", "window-0")
         _observe_turn_execution(provider)
         provider._last_dispatch_time = _time.time() - 6.0
-        with patch("cli_agent_orchestrator.providers.kimi_cli.get_backend") as mock_backend:
+        with patch("museloop.providers.kimi_cli.get_backend") as mock_backend:
             mock_backend.return_value.get_history.side_effect = RuntimeError("pane gone")
             assert provider.get_status(self.NEW_TUI_READY_CHROME) == TerminalStatus.COMPLETED
 
@@ -1613,7 +1613,7 @@ class TestKimiScreenDetection:
         message into the boot screen where it is absorbed (observed live)."""
         screen = [
             "⠧ MCP Servers: 0/1 connected, 0 tools",
-            "⠦ cao-mcp-server (connecting)",
+            "⠦ museloop-mcp-server (connecting)",
             "── input ──────────────",
             "yolo  agent (Kimi-k2.6 ●)  /tmp/x",
             "connecting to mcp servers...",
@@ -1647,7 +1647,7 @@ class TestKimiScreenDetection:
         InboxService (delivers on IDLE/COMPLETED) would never deliver to it."""
         screen = [
             "✨ How does kimi boot?",
-            "• It logs 'connecting to mcp servers' and shows cao-mcp-server (connecting) until ready.",
+            "• It logs 'connecting to mcp servers' and shows museloop-mcp-server (connecting) until ready.",
             "── input ──────────────",
             "yolo  agent (Kimi-k2.6 ●)  /tmp/x",
             "context: 4.0% (10.4k/262.1k)",
@@ -1698,12 +1698,12 @@ class TestKimiTransportTranslation:
         mock_profile.system_prompt = None
         mock_profile.mcpServers = servers
         with patch(
-            "cli_agent_orchestrator.providers.kimi_cli.load_agent_profile",
+            "museloop.providers.kimi_cli.load_agent_profile",
             return_value=mock_profile,
         ):
             provider = KimiCliProvider("term-1", "session-1", "window-1", agent_profile="dev")
             with patch(
-                "cli_agent_orchestrator.providers.kimi_cli.Path.home", return_value=tmp_path
+                "museloop.providers.kimi_cli.Path.home", return_value=tmp_path
             ):
                 return self._mcp_doc(provider._build_kimi_command())
 
@@ -1737,7 +1737,7 @@ class TestKimiTransportTranslation:
 
         ``_map_entry`` always sets ``type`` for a plugin server, so a type-less entry
         can only have come from a hand-written profile, where adding a ``transport``
-        CAO never asked for would be a behaviour change beyond this finding.
+        MUSELOOP never asked for would be a behaviour change beyond this finding.
         """
         doc = self._build(tmp_path, {"s": {"command": "srv"}})
         assert "transport" not in doc["s"]

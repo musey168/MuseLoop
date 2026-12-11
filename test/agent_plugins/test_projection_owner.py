@@ -1,6 +1,6 @@
 """Direct unit tests for :func:`projection_owner` — the gate on a destructive path.
 
-``cao skills remove`` asks this predicate whether an entry is plugin-owned, and
+``museloop skills remove`` asks this predicate whether an entry is plugin-owned, and
 deletes when the answer is ``None``. Until this file existed, its entire coverage
 was one incidental CLI-level assertion in ``test_skills_cli_guards.py``, which
 exercised three of its four branches and never called it directly. A predicate that
@@ -8,7 +8,7 @@ authorises a delete needs its own tests.
 
 **The dangerous direction is UNDER-claiming, not over-claiming.** If the structural
 half wrongly answers False for content that genuinely is a plugin projection, this
-returns ``None``, the refusal never fires, and ``cao skills remove`` deletes
+returns ``None``, the refusal never fires, and ``museloop skills remove`` deletes
 plugin-owned content while reporting success. Over-claiming merely refuses a removal
 that should have been allowed. So the tests that matter here are the ones asserting
 a non-``None`` answer, plus :class:`TestARefusalPreservesTheContent`, which asserts
@@ -20,7 +20,7 @@ covers, before being seen to pass — the mutation is named in each docstring.
 **Record readability is not part of the contract.**
 :class:`TestBranchUnreadableRecordRefusesRemoval` covers the case where the install
 record will not parse, so no claim is visible, while the on-disk entry still proves
-itself CAO's. These assert REFUSAL: a corrupt state file must not become a licence
+itself MUSELOOP's. These assert REFUSAL: a corrupt state file must not become a licence
 to delete a plugin's projection. That class previously pinned the opposite as a known
 defect (issue #797); the assertions were inverted when the defect was fixed, so a
 reader who remembers the old prose should re-read them rather than the memory.
@@ -34,15 +34,15 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.projection import (
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.projection import (
     MARKER_FILENAME,
     current_projection,
     projection_owner,
 )
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
-from cli_agent_orchestrator.cli.main import cli
+from museloop.agent_plugins.store import InstalledPluginStore
+from museloop.cli.main import cli
 
 from .conftest import build_plugin
 
@@ -67,18 +67,18 @@ def world(tmp_path, monkeypatch):
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
 
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
+    monkeypatch.setattr("museloop.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
+        "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
     )
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.cli.commands.skills.SKILLS_DIR", skills_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+        "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.skills._refresh_installed_agents", lambda: None
+        "museloop.cli.commands.skills._refresh_installed_agents", lambda: None
     )
 
     return {
@@ -92,7 +92,7 @@ def world(tmp_path, monkeypatch):
 def copy_mode(monkeypatch):
     """Project copies rather than symlinks, so the marker path is exercised."""
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+        "museloop.services.settings_service.get_skill_projection_mode",
         lambda: "copy",
     )
 
@@ -137,10 +137,10 @@ class TestBranchNoClaim:
 
 
 class TestBranchClaimWithProof:
-    """Branch 2 — a record claims it AND the bytes are provably CAO's.
+    """Branch 2 — a record claims it AND the bytes are provably MUSELOOP's.
 
     THE UNDER-CLAIMING DIRECTION. These are the two tests that stand between a
-    broken structural check and ``cao skills remove`` deleting plugin content.
+    broken structural check and ``museloop skills remove`` deleting plugin content.
     """
 
     def test_a_symlink_projection_is_owned_by_the_claiming_plugin(self, world):
@@ -210,7 +210,7 @@ class TestBranchClaimWithoutProof:
         assert _owner(world) is None
 
     def test_a_regular_file_at_a_claimed_name_has_no_owner(self, world):
-        """CAO never projects a file, so a file at a claimed name is somebody else's."""
+        """MUSELOOP never projects a file, so a file at a claimed name is somebody else's."""
         projected = _install_donor(world)
         if projected.is_symlink():
             projected.unlink()
@@ -226,14 +226,14 @@ class TestBranchUnreadableRecordRefusesRemoval:
     """Branch 4 — the record will not parse, and the disk proves ownership anyway.
 
     ``InstalledPluginStore.list_installed`` logs and SKIPS a record whose JSON will
-    not parse, deliberately, so that ``cao plugin list`` and every rebuild survive
+    not parse, deliberately, so that ``museloop plugin list`` and every rebuild survive
     one corrupt file. That policy is unchanged and other consumers still depend on
     it. What changed is that :func:`projection_owner` no longer takes a missing claim
     as the end of the enquiry: it asks the filesystem independently, and structurally
     conclusive evidence refuses the removal on its own.
 
     This class used to pin the opposite as a known defect (issue #797) — a single
-    corrupt byte in ``<state_dir>/<plugin>.json`` made ``cao skills remove`` delete a
+    corrupt byte in ``<state_dir>/<plugin>.json`` made ``museloop skills remove`` delete a
     genuine projection and exit 0 reporting success. The reviewer rejected that
     decision, so the assertions here are inverted from the ones that shipped with R7.
 
@@ -283,7 +283,7 @@ class TestBranchUnreadableRecordRefusesRemoval:
         assert _owner(world) == "donor"
 
     def test_the_removal_is_refused_when_the_record_is_unreadable(self, world):
-        """The operator-visible half: ``cao skills remove`` must refuse, not report success.
+        """The operator-visible half: ``museloop skills remove`` must refuse, not report success.
 
         Content first, exit code second, for the reason
         :class:`TestARefusalPreservesTheContent` explains: the property is the bytes.
@@ -298,7 +298,7 @@ class TestBranchUnreadableRecordRefusesRemoval:
             projected.exists() or projected.is_symlink()
         ), "the projection was deleted because one corrupt state file hid the claim"
         assert result.exit_code != 0, result.output
-        assert "cao plugin remove donor" in result.output
+        assert "museloop plugin remove donor" in result.output
         assert (plugin_source / "SKILL.md").is_file()
 
     def test_a_user_owned_skill_is_still_removable_while_a_record_is_corrupt(self, world):
@@ -361,7 +361,7 @@ class TestARefusalPreservesTheContent:
         assert projected.resolve() == target_before
         assert (projected / "SKILL.md").is_file()
         assert result.exit_code != 0
-        assert "cao plugin remove donor" in result.output
+        assert "museloop plugin remove donor" in result.output
 
     def test_the_copied_projection_bytes_are_still_on_disk_after_a_refusal(self, world, copy_mode):
         projected = _install_donor(world)
@@ -374,4 +374,4 @@ class TestARefusalPreservesTheContent:
         assert (projected / "SKILL.md").read_bytes() == digest_before
         assert (projected / MARKER_FILENAME).is_file(), "the marker was removed"
         assert result.exit_code != 0
-        assert "cao plugin remove donor" in result.output
+        assert "museloop plugin remove donor" in result.output

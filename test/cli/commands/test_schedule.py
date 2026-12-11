@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.schedule import schedule
-from cli_agent_orchestrator.cli.main import cli
+from museloop.cli.commands.schedule import schedule
+from museloop.cli.main import cli
 
 
 class TestFlowGroup:
@@ -19,7 +19,7 @@ class TestFlowGroup:
         """Create a CLI test runner."""
         return CliRunner()
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.init_db")
     def test_flow_group_initializes_db(self, mock_init_db, runner):
         """Test flow group initializes database."""
         result = runner.invoke(schedule, ["--help"])
@@ -36,8 +36,8 @@ class TestFlowAddCommand:
         """Create a CLI test runner."""
         return CliRunner()
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_add_success(self, mock_service, mock_init_db, runner, tmp_path):
         """Test successful flow addition."""
         mock_flow = MagicMock()
@@ -56,8 +56,8 @@ class TestFlowAddCommand:
         assert "test-flow" in result.output
         assert "added successfully" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_add_error(self, mock_service, mock_init_db, runner, tmp_path):
         """Test flow addition with error."""
         mock_service.add_flow.side_effect = Exception("Invalid flow format")
@@ -79,8 +79,8 @@ class TestFlowListCommand:
         """Create a CLI test runner."""
         return CliRunner()
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_list_empty(self, mock_service, mock_init_db, runner):
         """Test listing flows when none exist."""
         mock_service.list_flows.return_value = []
@@ -90,8 +90,8 @@ class TestFlowListCommand:
         assert result.exit_code == 0
         assert "No flows found" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_list_with_flows(self, mock_service, mock_init_db, runner):
         """Test listing flows with data."""
         mock_flow = MagicMock()
@@ -109,8 +109,8 @@ class TestFlowListCommand:
         assert "test-flow" in result.output
         assert "developer" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_list_with_never_run(self, mock_service, mock_init_db, runner):
         """Test listing flows that have never run."""
         mock_flow = MagicMock()
@@ -128,8 +128,8 @@ class TestFlowListCommand:
         assert "Never" in result.output
         assert "N/A" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_list_error(self, mock_service, mock_init_db, runner):
         """Test listing flows with error."""
         mock_service.list_flows.side_effect = Exception("Database error")
@@ -147,8 +147,8 @@ class TestFlowRemoveCommand:
         """Create a CLI test runner."""
         return CliRunner()
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_remove_success(self, mock_service, mock_init_db, runner):
         """Test successful flow removal."""
         result = runner.invoke(schedule, ["remove", "test-flow"])
@@ -157,8 +157,8 @@ class TestFlowRemoveCommand:
         assert "removed successfully" in result.output
         mock_service.remove_flow.assert_called_once_with("test-flow")
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_remove_error(self, mock_service, mock_init_db, runner):
         """Test flow removal with error."""
         mock_service.remove_flow.side_effect = Exception("Flow not found")
@@ -177,8 +177,8 @@ class TestFlowDisableCommand:
         """Create a CLI test runner."""
         return CliRunner()
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_disable_success(self, mock_service, mock_init_db, runner):
         """Test successful flow disable."""
         result = runner.invoke(schedule, ["disable", "test-flow"])
@@ -187,8 +187,8 @@ class TestFlowDisableCommand:
         assert "disabled" in result.output
         mock_service.disable_flow.assert_called_once_with("test-flow")
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_disable_error(self, mock_service, mock_init_db, runner):
         """Test flow disable with error."""
         mock_service.disable_flow.side_effect = Exception("Flow not found")
@@ -206,8 +206,8 @@ class TestFlowEnableCommand:
         """Create a CLI test runner."""
         return CliRunner()
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_enable_success(self, mock_service, mock_init_db, runner):
         """Test successful flow enable."""
         result = runner.invoke(schedule, ["enable", "test-flow"])
@@ -216,8 +216,8 @@ class TestFlowEnableCommand:
         assert "enabled" in result.output
         mock_service.enable_flow.assert_called_once_with("test-flow")
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_enable_error(self, mock_service, mock_init_db, runner):
         """Test flow enable with error."""
         mock_service.enable_flow.side_effect = Exception("Flow not found")
@@ -235,8 +235,8 @@ class TestFlowRunCommand:
         """Create a CLI test runner."""
         return CliRunner()
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_run_executed(self, mock_service, mock_init_db, runner):
         """Test flow run that executes."""
         # execute_flow is async; the run command drives it via asyncio.run().
@@ -247,8 +247,8 @@ class TestFlowRunCommand:
         assert result.exit_code == 0
         assert "executed successfully" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_run_skipped(self, mock_service, mock_init_db, runner):
         """Test flow run that is skipped."""
         # execute_flow is async; the run command drives it via asyncio.run().
@@ -259,8 +259,8 @@ class TestFlowRunCommand:
         assert result.exit_code == 0
         assert "skipped" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_run_error(self, mock_service, mock_init_db, runner):
         """Test flow run with error."""
         mock_service.execute_flow = AsyncMock(side_effect=Exception("Flow not found"))
@@ -271,15 +271,15 @@ class TestFlowRunCommand:
 
 
 class TestFlowDeprecatedAlias:
-    """Tests for the deprecated 'cao flow' alias (issue #378)."""
+    """Tests for the deprecated 'museloop flow' alias (issue #378)."""
 
     @pytest.fixture
     def runner(self):
         """Create a CLI test runner."""
         return CliRunner()
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_flow_alias_works_and_warns_once(self, mock_service, mock_init_db, runner):
         """Alias runs the same subcommand and emits one deprecation warning on stderr."""
         mock_service.list_flows.return_value = []
@@ -289,21 +289,21 @@ class TestFlowDeprecatedAlias:
         assert result.exit_code == 0
         assert "No flows found" in result.output
         assert result.stderr.count("deprecated") == 1
-        assert "cao schedule" in result.stderr
+        assert "museloop schedule" in result.stderr
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.init_db")
     def test_flow_alias_help_works(self, mock_init_db, runner):
-        """'cao flow --help' still lists all subcommands."""
+        """'museloop flow --help' still lists all subcommands."""
         result = runner.invoke(cli, ["flow", "--help"])
 
         assert result.exit_code == 0
         for subcommand in ["add", "list", "remove", "disable", "enable", "run"]:
             assert subcommand in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.schedule.init_db")
-    @patch("cli_agent_orchestrator.cli.commands.schedule.flow_service")
+    @patch("museloop.cli.commands.schedule.init_db")
+    @patch("museloop.cli.commands.schedule.flow_service")
     def test_schedule_does_not_warn(self, mock_service, mock_init_db, runner):
-        """'cao schedule' emits no deprecation warning."""
+        """'museloop schedule' emits no deprecation warning."""
         mock_service.list_flows.return_value = []
 
         result = runner.invoke(cli, ["schedule", "list"])
@@ -312,7 +312,7 @@ class TestFlowDeprecatedAlias:
         assert "deprecated" not in result.stderr
 
     def test_flow_hidden_from_root_help(self, runner):
-        """'cao --help' lists 'schedule' but hides the 'flow' alias."""
+        """'museloop --help' lists 'schedule' but hides the 'flow' alias."""
         result = runner.invoke(cli, ["--help"])
 
         assert result.exit_code == 0

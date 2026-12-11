@@ -28,8 +28,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services import workflow_spec_service as svc
+from museloop.api.main import app
+from museloop.services import workflow_spec_service as svc
 
 GOOD = 'def main():\n    """A spec that lints clean."""\n    return {"ok": True}\n'
 GOOD_V2 = 'def main():\n    """A revised spec that lints clean."""\n    return {"ok": False}\n'
@@ -43,10 +43,10 @@ def spec_dir(monkeypatch: pytest.MonkeyPatch):
     destination would be a containment escape, which is the whole point of pass 3A's guard — so the
     only way to isolate them is to repoint the default.
     """
-    base = Path.home() / ".cao-test-wf-authoring-api" / uuid.uuid4().hex
+    base = Path.home() / ".museloop-test-wf-authoring-api" / uuid.uuid4().hex
     base.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
+        "museloop.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
         base,
         raising=True,
     )
@@ -97,7 +97,7 @@ def test_update_replaces_it_over_http(client, spec_dir):
 
 def test_warning_findings_survive_create_and_update(client, spec_dir, monkeypatch):
     """Successful authoring must preserve the service's typed warning findings."""
-    from cli_agent_orchestrator.models.workflow import LintFinding, ScriptValidationResult
+    from museloop.models.workflow import LintFinding, ScriptValidationResult
 
     findings = [
         LintFinding(rule_id="dynamic-import", severity="warning", line=1, message="careful")
@@ -252,7 +252,7 @@ def test_update_requires_an_expected_hash(client, spec_dir):
 
 
 def test_a_lint_error_refuses_the_write(client, spec_dir):
-    """CAO must never write a spec it would refuse to run (pass 3A's rule, enforced here).
+    """MUSELOOP must never write a spec it would refuse to run (pass 3A's rule, enforced here).
 
     Uses ``step()`` without ``recovery=``, which Bolt 1 made a lint **ERROR**
     (``missing-recovery-policy``). That rule is chosen deliberately over some other malformed source:
@@ -327,7 +327,7 @@ def test_a_yaml_name_with_tier_yaml_is_told_that_names_are_bare(client, spec_dir
 
 def test_an_oversize_spec_is_refused_with_the_stable_public_error(client, spec_dir):
     """The write-cap refusal retains the actionable configured byte limit."""
-    from cli_agent_orchestrator.constants import WORKFLOW_MAX_SPEC_BYTES
+    from museloop.constants import WORKFLOW_MAX_SPEC_BYTES
 
     oversize = "# " + ("x" * (WORKFLOW_MAX_SPEC_BYTES + 10)) + "\ndef main():\n    return {}\n"
 
@@ -341,7 +341,7 @@ def test_an_oversize_spec_is_refused_with_the_stable_public_error(client, spec_d
 
 def test_source_validation_over_cap_is_a_fail_result(client):
     """The source and path forms share the validation-result HTTP contract."""
-    from cli_agent_orchestrator.constants import WORKFLOW_MAX_SPEC_BYTES
+    from museloop.constants import WORKFLOW_MAX_SPEC_BYTES
 
     response = client.post(
         "/workflows/validate",
@@ -360,7 +360,7 @@ def test_a_failed_index_upsert_still_reports_success(client, spec_dir, monkeypat
     landed while the file is on disk. Pass 3A implements this; this test is what stops a later change
     from quietly making the projection load-bearing.
     """
-    from cli_agent_orchestrator.services import workflow_spec_service as svc
+    from museloop.services import workflow_spec_service as svc
 
     def boom(*a, **k):
         raise RuntimeError("index unavailable")
@@ -381,7 +381,7 @@ def test_both_endpoints_declare_a_write_scope():
     Asserted against the route's dependency list rather than by driving auth, because
     ``require_any_scope`` is default-off — a behavioural test would pass with the dependency removed.
     """
-    import cli_agent_orchestrator.api.main as api_main
+    import museloop.api.main as api_main
 
     wanted = {("POST", "/workflows"), ("PUT", "/workflows/{name}")}
     seen = set()
@@ -403,8 +403,8 @@ def test_both_endpoints_declare_a_write_scope():
 
 def test_transient_kinds_are_constructed_by_runtime_step_emitters():
     """The classifier may only classify durable kinds that production can emit."""
-    from cli_agent_orchestrator import api
-    from cli_agent_orchestrator.services import agent_step
+    from museloop import api
+    from museloop.services import agent_step
 
     tree = ast.parse(inspect.getsource(agent_step))
     emitted_kinds = {
@@ -421,7 +421,7 @@ def test_transient_kinds_are_constructed_by_runtime_step_emitters():
 
     # #849 emits the provider match's kind rather than a string literal. Pin
     # both that forwarding expression and the actual producer's default kind.
-    from cli_agent_orchestrator.services.provider_error_classifier import (
+    from museloop.services.provider_error_classifier import (
         KIND_PROVIDER_ERROR,
         ProviderErrorMatch,
     )
@@ -443,7 +443,7 @@ def test_transient_kinds_are_constructed_by_runtime_step_emitters():
 
 @pytest.mark.parametrize("failure", ["lock", "path"])
 def test_delete_refusals_match_authoring_shape_and_hide_paths(spec_dir, monkeypatch, failure):
-    from cli_agent_orchestrator.utils.atomic_file import LockTimeoutError
+    from museloop.utils.atomic_file import LockTimeoutError
 
     submitted = "/workflows/opaque"
     server_path = str(spec_dir / "opaque.py")
@@ -481,12 +481,12 @@ def test_delete_remove_storage_failure_is_fixed_500_and_preserves_file(
 ):
     import errno
 
-    from cli_agent_orchestrator.api.main import _WORKFLOW_AUTHORING_STORAGE_DETAIL
-    from cli_agent_orchestrator.clients.database import _migrate_workflow_index
+    from museloop.api.main import _WORKFLOW_AUTHORING_STORAGE_DETAIL
+    from museloop.clients.database import _migrate_workflow_index
 
     if failure == "permissions" and os.geteuid() == 0:
         pytest.skip("root can remove files from a chmod 0500 directory")
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "delete.db")
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", tmp_path / "delete.db")
     _migrate_workflow_index()
     spec = svc.create_workflow("victim", GOOD)
     path = Path(spec.path)

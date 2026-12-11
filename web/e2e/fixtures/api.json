@@ -179,7 +179,7 @@
  },
  "GET /fleet/status": {
   "body": {
-   "detail": "No fleet configured. Set MUSELOOP_ and MUSELOOP_ to point at your fleet's worker broker (port-forward it first if you are outside the cluster). These commands do not create a fleet: deploy one with its own manifests first, e.g. examples/cao-clusters/kubernetes/eks/deploy.sh."
+   "detail": "No fleet configured. Set MUSELOOP_ and MUSELOOP_ to point at your fleet's worker broker (port-forward it first if you are outside the cluster). These commands do not create a fleet: deploy one with its own manifests first, e.g. examples/museloop-clusters/kubernetes/eks/deploy.sh."
   },
   "status": 503
  },
@@ -204,7 +204,7 @@
  "GET /health": {
   "body": {
    "components": {
-    "cao": "ok",
+    "museloop": "ok",
     "claude": "unavailable",
     "herdr": "ok",
     "herdr-core": "unavailable"
@@ -229,37 +229,37 @@
   "body": [
    {
     "agent_profile": "developer",
-    "id": "cao-demo-alpha",
+    "id": "museloop-demo-alpha",
     "label": null,
-    "name": "cao-demo-alpha",
+    "name": "museloop-demo-alpha",
     "status": "detached",
     "working_directory": "/srv/demo/project"
    },
    {
     "agent_profile": "developer",
-    "id": "cao-demo-beta",
+    "id": "museloop-demo-beta",
     "label": null,
-    "name": "cao-demo-beta",
+    "name": "museloop-demo-beta",
     "status": "detached",
     "working_directory": "/srv/demo/project"
    },
    {
     "agent_profile": "code_supervisor",
-    "id": "cao-nightly-release-train",
+    "id": "museloop-nightly-release-train",
     "label": null,
-    "name": "cao-nightly-release-train",
+    "name": "museloop-nightly-release-train",
     "status": "detached",
     "working_directory": "/srv/demo/project"
    }
   ],
   "status": 200
  },
- "GET /sessions/cao-demo-alpha": {
+ "GET /sessions/museloop-demo-alpha": {
   "body": {
    "session": {
-    "id": "cao-demo-alpha",
+    "id": "museloop-demo-alpha",
     "label": null,
-    "name": "cao-demo-alpha",
+    "name": "museloop-demo-alpha",
     "status": "detached"
    },
    "terminals": [
@@ -281,7 +281,7 @@
      "provider": "mock_cli",
      "session_incarnation_id": "01cf75bd2a5f42efbaf49836344c0ae9",
      "status": "completed",
-     "tmux_session": "cao-demo-alpha",
+     "tmux_session": "museloop-demo-alpha",
      "tmux_window": "developer-8ffb",
      "working_directory": "/srv/demo/project"
     },
@@ -303,7 +303,7 @@
      "provider": "mock_cli",
      "session_incarnation_id": "01cf75bd2a5f42efbaf49836344c0ae9",
      "status": "idle",
-     "tmux_session": "cao-demo-alpha",
+     "tmux_session": "museloop-demo-alpha",
      "tmux_window": "reviewer-d5b3",
      "working_directory": "/srv/demo/project"
     }
@@ -311,12 +311,12 @@
   },
   "status": 200
  },
- "GET /sessions/cao-demo-beta": {
+ "GET /sessions/museloop-demo-beta": {
   "body": {
    "session": {
-    "id": "cao-demo-beta",
+    "id": "museloop-demo-beta",
     "label": null,
-    "name": "cao-demo-beta",
+    "name": "museloop-demo-beta",
     "status": "detached"
    },
    "terminals": [
@@ -338,7 +338,7 @@
      "provider": "mock_cli",
      "session_incarnation_id": "ab652a11a89140de8f022d9a906cdbe9",
      "status": "completed",
-     "tmux_session": "cao-demo-beta",
+     "tmux_session": "museloop-demo-beta",
      "tmux_window": "developer-bae7",
      "working_directory": "/srv/demo/project"
     }
@@ -346,12 +346,12 @@
   },
   "status": 200
  },
- "GET /sessions/cao-nightly-release-train": {
+ "GET /sessions/museloop-nightly-release-train": {
   "body": {
    "session": {
-    "id": "cao-nightly-release-train",
+    "id": "museloop-nightly-release-train",
     "label": null,
-    "name": "cao-nightly-release-train",
+    "name": "museloop-nightly-release-train",
     "status": "detached"
    },
    "terminals": [
@@ -373,7 +373,7 @@
      "provider": "mock_cli",
      "session_incarnation_id": "6e13e5d042a448c9b7929b4b0627a4c2",
      "status": "idle",
-     "tmux_session": "cao-nightly-release-train",
+     "tmux_session": "museloop-nightly-release-train",
      "tmux_window": "code_supervisor-2f09",
      "working_directory": "/srv/demo/project"
     }
@@ -384,7 +384,7 @@
  "GET /settings/agent-dirs": {
   "body": {
    "agent_dirs": {
-    "cao_installed": "/srv/demo/.aws/cli-agent-orchestrator/agent-context",
+    "museloop_installed": "/srv/demo/.aws/cli-agent-orchestrator/agent-context",
     "claude_code": "/srv/demo/.aws/cli-agent-orchestrator/agent-store",
     "codex": "/srv/demo/.aws/cli-agent-orchestrator/agent-store",
     "kiro_cli": "/srv/demo/.kiro/agents"
@@ -441,7 +441,7 @@
    "output_generation": 11,
    "provider": "mock_cli",
    "session_incarnation_id": "01cf75bd2a5f42efbaf49836344c0ae9",
-   "session_name": "cao-demo-alpha",
+   "session_name": "museloop-demo-alpha",
    "shell_command": null,
    "status": "completed",
    "status_generation": 10
@@ -520,7 +520,7 @@
    "output_generation": 7,
    "provider": "mock_cli",
    "session_incarnation_id": "ab652a11a89140de8f022d9a906cdbe9",
-   "session_name": "cao-demo-beta",
+   "session_name": "museloop-demo-beta",
    "shell_command": null,
    "status": "completed",
    "status_generation": 6
@@ -575,7 +575,7 @@
    "output_generation": 3,
    "provider": "mock_cli",
    "session_incarnation_id": "01cf75bd2a5f42efbaf49836344c0ae9",
-   "session_name": "cao-demo-alpha",
+   "session_name": "museloop-demo-alpha",
    "shell_command": null,
    "status": "waiting_user_answer",
    "status_generation": 3
@@ -635,7 +635,7 @@
    "output_generation": 3,
    "provider": "mock_cli",
    "session_incarnation_id": "6e13e5d042a448c9b7929b4b0627a4c2",
-   "session_name": "cao-nightly-release-train",
+   "session_name": "museloop-nightly-release-train",
    "shell_command": null,
    "status": "idle",
    "status_generation": 3

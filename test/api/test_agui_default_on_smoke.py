@@ -1,9 +1,9 @@
 """F-SL1: default-ON single-flag end-to-end smoke.
 
 #436's only human Must-Fix was flag-gating drift — the route answered under
-CAO_AGUI_ENABLED while the lifecycle publisher gated on a different flag, so the
+MUSELOOP_AGUI_ENABLED while the lifecycle publisher gated on a different flag, so the
 documented quickstart streamed nothing. These tests enable ONLY
-``CAO_AGUI_ENABLED``, drive a REAL lifecycle hook, and assert the frame travels
+``MUSELOOP_AGUI_ENABLED``, drive a REAL lifecycle hook, and assert the frame travels
 the full path (hook -> publisher gate -> event log -> /agui/v1/stream SSE) AND
 is projected by the run plane. The live-tail bus is stubbed to terminate so a
 regression fails fast instead of hanging.
@@ -18,16 +18,16 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
+from museloop.api.main import app
 
 client = TestClient(app, base_url="http://localhost")
 
 
 @pytest.fixture(autouse=True)
 def _only_agui_flag(monkeypatch):
-    """Enable ONLY the documented CAO_AGUI_ENABLED flag (never MCP Apps)."""
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "1")
+    """Enable ONLY the documented MUSELOOP_AGUI_ENABLED flag (never MCP Apps)."""
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "1")
 
 
 class _EmptyBus:
@@ -53,8 +53,8 @@ class _EmptyBus:
 
 
 def _emit_real_terminal_event(terminal_id: str) -> None:
-    from cli_agent_orchestrator.plugins.builtin.event_log_publisher import EventLogPublisher
-    from cli_agent_orchestrator.plugins.events import PostCreateTerminalEvent
+    from museloop.plugins.builtin.event_log_publisher import EventLogPublisher
+    from museloop.plugins.events import PostCreateTerminalEvent
 
     pub = EventLogPublisher()
     asyncio.run(
@@ -63,7 +63,7 @@ def _emit_real_terminal_event(terminal_id: str) -> None:
                 terminal_id=terminal_id,
                 agent_name="developer",
                 provider="mock_cli",
-                session_id="cao-smoke",
+                session_id="museloop-smoke",
             )
         )
     )
@@ -71,7 +71,7 @@ def _emit_real_terminal_event(terminal_id: str) -> None:
 
 def test_single_flag_drives_lifecycle_event_onto_the_stream(monkeypatch) -> None:
     # Terminate the live tail so the stream ends after the real-log replay.
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _EmptyBus())
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _EmptyBus())
     tid = "term-" + uuid.uuid4().hex[:8]
     since = (datetime.now(timezone.utc) - timedelta(seconds=5)).isoformat()
 
@@ -81,7 +81,7 @@ def test_single_flag_drives_lifecycle_event_onto_the_stream(monkeypatch) -> None
 
     frames = []
     with client.stream("GET", "/agui/v1/stream", params={"since": since}) as resp:
-        assert resp.status_code == 200  # surface up under CAO_AGUI_ENABLED alone
+        assert resp.status_code == 200  # surface up under MUSELOOP_AGUI_ENABLED alone
         for line in resp.iter_lines():
             frames.append(line)
 
@@ -91,9 +91,9 @@ def test_single_flag_drives_lifecycle_event_onto_the_stream(monkeypatch) -> None
 
 def test_publisher_noops_without_any_flag(monkeypatch) -> None:
     """Anti-regression for the reverse: with no flag the observer is silent."""
-    monkeypatch.delenv("CAO_AGUI_ENABLED", raising=False)
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
-    from cli_agent_orchestrator.services.event_log_service import get_event_log
+    monkeypatch.delenv("MUSELOOP_AGUI_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
+    from museloop.services.event_log_service import get_event_log
 
     tid = "term-" + uuid.uuid4().hex[:8]
     _emit_real_terminal_event(tid)
@@ -102,16 +102,16 @@ def test_publisher_noops_without_any_flag(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_run_plane_projects_the_lifecycle_event(monkeypatch) -> None:
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _EmptyBus())
-    from cli_agent_orchestrator.plugins.builtin.event_log_publisher import EventLogPublisher
-    from cli_agent_orchestrator.plugins.events import PostCreateTerminalEvent
-    from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
-    from cli_agent_orchestrator.services.event_log_service import get_event_log
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _EmptyBus())
+    from museloop.plugins.builtin.event_log_publisher import EventLogPublisher
+    from museloop.plugins.events import PostCreateTerminalEvent
+    from museloop.services.agui.run_plane import run_plane_stream
+    from museloop.services.event_log_service import get_event_log
 
     tid = "term-" + uuid.uuid4().hex[:8]
     await EventLogPublisher().on_post_create_terminal(
         PostCreateTerminalEvent(
-            terminal_id=tid, agent_name="developer", provider="mock_cli", session_id="cao-smoke"
+            terminal_id=tid, agent_name="developer", provider="mock_cli", session_id="museloop-smoke"
         )
     )
     record = [r for r in get_event_log().history() if r.get("terminal_id") == tid][-1]

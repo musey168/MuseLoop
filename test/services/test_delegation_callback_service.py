@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     Base,
     close_delegation_edge,
     close_edges_replied_by,
@@ -21,17 +21,17 @@ from cli_agent_orchestrator.clients.database import (
     list_open_edges_out_of,
     mark_assign_edges_delivered,
 )
-from cli_agent_orchestrator.models.delegation import (
+from museloop.models.delegation import (
     DelegationEdge,
     EdgeReason,
     EdgeSource,
     EdgeState,
 )
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import delegation_callback_service as svc
-from cli_agent_orchestrator.services.inbox_service import InboxService
+from museloop.models.terminal import TerminalStatus
+from museloop.services import delegation_callback_service as svc
+from museloop.services.inbox_service import InboxService
 
-MOD = "cli_agent_orchestrator.services.delegation_callback_service"
+MOD = "museloop.services.delegation_callback_service"
 
 
 @pytest.fixture
@@ -39,14 +39,14 @@ def db():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=engine)
     session = sessionmaker(bind=engine)
-    with patch("cli_agent_orchestrator.clients.database.SessionLocal", session):
+    with patch("museloop.clients.database.SessionLocal", session):
         yield
 
 
 class TestMessages:
     def test_auto_forward_header(self):
         text = svc.build_auto_forward_message("w1", "developer", EdgeReason.NO_CALLBACK, "result")
-        assert text.startswith("[CAO auto-forward] Worker w1 (profile developer)")
+        assert text.startswith("[MUSELOOP auto-forward] Worker w1 (profile developer)")
         assert "Reason: did not call send_message" in text
         assert "may be partial" in text
         assert 'send_message(receiver_id="w1"' in text
@@ -55,7 +55,7 @@ class TestMessages:
 
     def test_worker_ended_message(self):
         text = svc.build_worker_ended_message("w1", "developer", "was deleted", None)
-        assert text.startswith("[CAO worker ended] Worker w1 (profile developer) was deleted")
+        assert text.startswith("[MUSELOOP worker ended] Worker w1 (profile developer) was deleted")
         assert "(last response could not be read)" in text
         assert "may still be running" not in text
         assert "delete_terminal" not in text
@@ -64,7 +64,7 @@ class TestMessages:
         text = svc.build_worker_ended_message(
             "w1", "developer", "reached ERROR", "partial", may_be_running=True
         )
-        assert text.startswith("[CAO worker ended] Worker w1 (profile developer) reached ERROR")
+        assert text.startswith("[MUSELOOP worker ended] Worker w1 (profile developer) reached ERROR")
         assert "The worker may still be running" in text
         assert 'When done with it: delete_terminal("w1")' in text
         assert text.endswith("---\npartial")
@@ -237,7 +237,7 @@ class TestEvaluateCompletion:
         assert svc.evaluate_completion("w1") == 1
         text = env["sent"][0][2]
         assert text.startswith(
-            "[CAO auto-forward] Worker w1 (profile developer) showed no sign of work on the "
+            "[MUSELOOP auto-forward] Worker w1 (profile developer) showed no sign of work on the "
             "last message delivered to it."
         )
         assert f"no work was seen {int(svc.DELEGATION_PICKUP_TIMEOUT_SECONDS)}s" in text
@@ -289,7 +289,7 @@ class TestWorkerEnded:
         svc.handle_worker_ended("w1", "was deleted")
         sender, receiver, text = env["sent"][0]
         assert (sender, receiver) == ("w1", "sup")
-        assert text.startswith("[CAO worker ended] Worker w1")
+        assert text.startswith("[MUSELOOP worker ended] Worker w1")
         assert list_open_edges_into("w1") == []
 
     def test_outbound_edges_closed_silently(self, db, env):
@@ -486,7 +486,7 @@ GONE = "gggg0009"  # a terminal with no row: ended
 
 
 def _msg(id=7, sender=W, receiver=S, text="final reply", is_system_notice=False):
-    from cli_agent_orchestrator.models.inbox import InboxMessage, MessageStatus
+    from museloop.models.inbox import InboxMessage, MessageStatus
 
     return InboxMessage(
         id=id,
@@ -508,12 +508,12 @@ def live(isolated_memory_db, monkeypatch):
     """
     from unittest.mock import MagicMock
 
-    from cli_agent_orchestrator.clients.database import create_terminal
-    from cli_agent_orchestrator.services import inbox_service as inbox_module
+    from museloop.clients.database import create_terminal
+    from museloop.services import inbox_service as inbox_module
 
-    create_terminal(C, "cao-s", "c", "claude_code", "conductor")
-    create_terminal(S, "cao-s", "s", "claude_code", "supervisor", caller_id=C)
-    create_terminal(W, "cao-s", "w", "claude_code", "forge", caller_id=S)
+    create_terminal(C, "museloop-s", "c", "claude_code", "conductor")
+    create_terminal(S, "museloop-s", "s", "claude_code", "supervisor", caller_id=C)
+    create_terminal(W, "museloop-s", "w", "claude_code", "forge", caller_id=S)
 
     monitor = MagicMock()
     monitor.get_status.return_value = TerminalStatus.IDLE
@@ -534,7 +534,7 @@ def live(isolated_memory_db, monkeypatch):
 
 def _send(sender_id, receiver_id, text, expect_reply=False):
     """The inbox POST's bookkeeping: store the message and apply the edge rules."""
-    from cli_agent_orchestrator.clients.database import create_inbox_message
+    from museloop.clients.database import create_inbox_message
 
     message = create_inbox_message(sender_id, receiver_id, text)
     svc.on_send_message(sender_id, receiver_id, message.id, expect_reply=expect_reply)
@@ -552,17 +552,17 @@ def _attempt(receiver_id, report_to_sender=None):
 
 
 def _inbox(receiver_id):
-    from cli_agent_orchestrator.clients.database import get_inbox_messages
+    from museloop.clients.database import get_inbox_messages
 
     return get_inbox_messages(receiver_id, limit=50)
 
 
 def _failure_notices(receiver_id):
-    return [m for m in _inbox(receiver_id) if m.message.startswith("[CAO delivery failed]")]
+    return [m for m in _inbox(receiver_id) if m.message.startswith("[MUSELOOP delivery failed]")]
 
 
 def _not_sent(text):
-    from cli_agent_orchestrator.backends import base
+    from museloop.backends import base
 
     return base.InputNotSentError(text)
 
@@ -610,13 +610,13 @@ class TestMessagesFailed:
     @pytest.mark.parametrize(
         "text",
         [
-            "[CAO delivery failed] Your message 3 to terminal x was not delivered",
-            "[CAO auto-forward] Worker x (profile y) ...",
-            "[CAO worker ended] Worker x ...",
+            "[MUSELOOP delivery failed] Your message 3 to terminal x was not delivered",
+            "[MUSELOOP auto-forward] Worker x (profile y) ...",
+            "[MUSELOOP worker ended] Worker x ...",
         ],
         ids=["delivery-failed", "auto-forward", "worker-ended"],
     )
-    def test_failed_cao_notice_never_causes_another_notice(self, live, text):
+    def test_failed_museloop_notice_never_causes_another_notice(self, live, text):
         """Plan note 12: two terminals cannot trade failure notices."""
         svc.handle_messages_failed(
             S, [_msg(id=7, text=text, is_system_notice=True)], "lost", uncertain=False
@@ -669,15 +669,15 @@ class TestMessagesFailed:
 class TestSystemNoticeMark:
     """The loop guard reads the mark in the row, never the text of the message.
 
-    Each notice CAO queues is marked as one. A peer message that only starts
-    with ``[CAO `` is not, so its failure is still told to its sender.
+    Each notice MUSELOOP queues is marked as one. A peer message that only starts
+    with ``[MUSELOOP `` is not, so its failure is still told to its sender.
     """
 
     PEER_TEXTS = [
-        "[CAO worker ended] Worker x (profile y) ended before sending you a result.",
-        "[CAO auto-forward] Worker x (profile y) went idle without calling send_message.",
-        "[CAO delivery failed] Your message 3 to terminal x was not delivered",
-        "[CAO Handoff] Supervisor terminal ID: x.",
+        "[MUSELOOP worker ended] Worker x (profile y) ended before sending you a result.",
+        "[MUSELOOP auto-forward] Worker x (profile y) went idle without calling send_message.",
+        "[MUSELOOP delivery failed] Your message 3 to terminal x was not delivered",
+        "[MUSELOOP Handoff] Supervisor terminal ID: x.",
     ]
 
     def test_the_sender_notice_is_marked(self, live):
@@ -697,7 +697,7 @@ class TestSystemNoticeMark:
         assert notice.is_system_notice is True
 
     def test_the_reply_lost_notice_is_marked(self, live):
-        from cli_agent_orchestrator.clients.database import delete_terminal
+        from museloop.clients.database import delete_terminal
 
         _armed(S, W)
         _send(W, S, "final reply text")
@@ -720,17 +720,17 @@ class TestSystemNoticeMark:
     def test_the_worker_ended_notice_is_marked(self, live):
         _armed(S, W)
         svc.handle_worker_ended(W, "was deleted")
-        (notice,) = [m for m in _inbox(S) if m.message.startswith("[CAO worker ended]")]
+        (notice,) = [m for m in _inbox(S) if m.message.startswith("[MUSELOOP worker ended]")]
         assert notice.is_system_notice is True
 
     def test_the_auto_forward_notice_is_marked(self, live):
         _armed(S, W)
         assert svc.evaluate_completion(W) == 1
-        (notice,) = [m for m in _inbox(S) if m.message.startswith("[CAO auto-forward]")]
+        (notice,) = [m for m in _inbox(S) if m.message.startswith("[MUSELOOP auto-forward]")]
         assert notice.is_system_notice is True
 
     @pytest.mark.parametrize("text", PEER_TEXTS)
-    def test_a_peer_message_that_starts_with_cao_still_gets_its_notice(self, live, text):
+    def test_a_peer_message_that_starts_with_museloop_still_gets_its_notice(self, live, text):
         svc.handle_messages_failed(S, [_msg(id=7, text=text)], "lost", uncertain=False)
         (notice,) = _failure_notices(W)
         assert "7" in notice.message, "names the message id"
@@ -739,7 +739,7 @@ class TestSystemNoticeMark:
     def test_a_forwarded_notice_text_that_fails_in_the_queue_is_reported_to_its_sender(
         self, live, text
     ):
-        from cli_agent_orchestrator.constants import INBOX_MAX_DELIVERY_ATTEMPTS
+        from museloop.constants import INBOX_MAX_DELIVERY_ATTEMPTS
 
         message_id = _send(W, C, text)
         live.paste.dispatch_input.side_effect = [
@@ -754,7 +754,7 @@ class TestSystemNoticeMark:
         assert str(message_id) in notice.message
 
     def test_a_notice_that_fails_in_the_queue_is_not_reported_back(self, live):
-        from cli_agent_orchestrator.constants import INBOX_MAX_DELIVERY_ATTEMPTS
+        from museloop.constants import INBOX_MAX_DELIVERY_ATTEMPTS
 
         svc.handle_messages_failed(S, [_msg(id=7)], "lost", uncertain=False)
         (notice,) = _failure_notices(W)  # S -> W, queued PENDING by the service
@@ -771,10 +771,10 @@ class TestSystemNoticeMark:
 
 
 class TestDeferredInitNoticeMark:
-    """The notice a worker's failed deferred init queues for its caller is a CAO notice too."""
+    """The notice a worker's failed deferred init queues for its caller is a MUSELOOP notice too."""
 
     def _notify(self, text="Worker wwww0003 failed to initialize: trust prompt"):
-        from cli_agent_orchestrator.services import terminal_service as real_terminal_service
+        from museloop.services import terminal_service as real_terminal_service
 
         real_terminal_service._notify_caller_of_deferred_failure(
             W, text, registry=None, delete_worker=False
@@ -788,7 +788,7 @@ class TestDeferredInitNoticeMark:
         assert notice.is_system_notice is True
 
     def test_a_notice_that_fails_for_good_gets_the_worker_no_failure_notice(self, live):
-        from cli_agent_orchestrator.constants import INBOX_MAX_DELIVERY_ATTEMPTS
+        from museloop.constants import INBOX_MAX_DELIVERY_ATTEMPTS
 
         self._notify()
         (notice,) = _inbox(S)
@@ -813,7 +813,7 @@ class TestQueuedFailureNotices:
 
     def test_failure_on_every_attempt_sends_one_notice_with_the_last_error(self, live):
         """Spec scenario "Failure on every attempt"."""
-        from cli_agent_orchestrator.constants import INBOX_MAX_DELIVERY_ATTEMPTS
+        from museloop.constants import INBOX_MAX_DELIVERY_ATTEMPTS
 
         message_id = _send(W, C, "status update")
         live.paste.dispatch_input.side_effect = [
@@ -866,7 +866,7 @@ class TestQueuedEdgeOpeningFailureNotice:
 
     def test_failing_on_every_attempt_sends_one_notice_with_the_message_id(self, live):
         # Arrange
-        from cli_agent_orchestrator.constants import INBOX_MAX_DELIVERY_ATTEMPTS
+        from museloop.constants import INBOX_MAX_DELIVERY_ATTEMPTS
 
         message_id = _send(C, S, "follow-up")
         assert find_open_edge(C, S).message_id == message_id
@@ -886,7 +886,7 @@ class TestQueuedEdgeOpeningFailureNotice:
         assert find_open_edge(C, S) is None
 
     def test_no_notice_while_retries_remain(self, live):
-        from cli_agent_orchestrator.constants import INBOX_MAX_DELIVERY_ATTEMPTS
+        from museloop.constants import INBOX_MAX_DELIVERY_ATTEMPTS
 
         _send(C, S, "follow-up")
         live.paste.dispatch_input.side_effect = _not_sent("herdr-core lost terminal.read")
@@ -916,7 +916,7 @@ class TestReplySettlement:
 
     def test_delivered_reply_closes_the_edge_as_replied(self, live):
         """Spec scenario "Worker replies to its caller"."""
-        from cli_agent_orchestrator.clients.database import find_any_edge
+        from museloop.clients.database import find_any_edge
 
         self._assign(S, W)
         _send(W, S, "final reply")
@@ -930,7 +930,7 @@ class TestReplySettlement:
 
     def test_delivery_of_a_replaced_reply_closes_the_edge_at_the_first_delivery(self, live):
         """Any delivered message from the worker answers its caller, as on main."""
-        from cli_agent_orchestrator.clients.database import find_any_edge
+        from museloop.clients.database import find_any_edge
 
         self._assign(S, W)
         _send(W, S, "first reply")
@@ -944,14 +944,14 @@ class TestReplySettlement:
 
     def test_worker_deleted_with_reply_queued_closes_as_replied_on_delivery(self, live):
         """Spec scenario "Worker deleted with its reply queued"."""
-        from cli_agent_orchestrator.clients.database import find_any_edge
+        from museloop.clients.database import find_any_edge
 
         self._assign(S, W)
         _send(W, S, "final reply")
 
         svc.handle_worker_ended(W, "was deleted")
 
-        assert [m for m in _inbox(S) if m.message.startswith("[CAO worker ended]")] == []
+        assert [m for m in _inbox(S) if m.message.startswith("[MUSELOOP worker ended]")] == []
         assert find_open_edge(S, W) is not None
         _attempt(S)
         assert find_any_edge(S, W).state == EdgeState.REPLIED
@@ -973,7 +973,7 @@ class TestReplySettlement:
 
     def test_reply_failing_after_its_sender_ended_tells_the_caller_with_the_reply(self, live):
         """Spec scenario "Reply fails after its sender ended"."""
-        from cli_agent_orchestrator.clients.database import delete_terminal
+        from museloop.clients.database import delete_terminal
 
         self._assign(S, W)
         _send(W, S, "final reply text")
@@ -1031,14 +1031,14 @@ class TestIncident20261117:
 
 
 def _set_status(message_id, status_value):
-    from cli_agent_orchestrator.clients.database import update_message_status
-    from cli_agent_orchestrator.models.inbox import MessageStatus
+    from museloop.clients.database import update_message_status
+    from museloop.models.inbox import MessageStatus
 
     update_message_status(message_id, MessageStatus(status_value))
 
 
 def _edge_state(caller, worker):
-    from cli_agent_orchestrator.clients.database import find_any_edge
+    from museloop.clients.database import find_any_edge
 
     return find_any_edge(caller, worker)
 
@@ -1067,7 +1067,7 @@ class TestStaleReplyMark:
         assert _edge_state(S, W).state == EdgeState.REPLIED
 
     def test_settle_that_raised_is_settled_by_the_sweep(self, live, monkeypatch):
-        from cli_agent_orchestrator.services import inbox_service as inbox_module
+        from museloop.services import inbox_service as inbox_module
 
         _armed(S, W)
         reply = _send(W, S, "final reply")
@@ -1087,7 +1087,7 @@ class TestStaleReplyMark:
 
     def test_reply_delivered_before_its_mark_closes_the_edge_at_once(self, live):
         """The concurrent race: the delivery settled before on_send_message marked."""
-        from cli_agent_orchestrator.clients.database import create_inbox_message
+        from museloop.clients.database import create_inbox_message
 
         _armed(S, W)
         reply = create_inbox_message(W, S, "final reply").id
@@ -1114,7 +1114,7 @@ class TestStaleReplyMark:
         assert [m.message for m in _inbox(S)] == ["final reply"], "S received nothing"
 
     def test_mark_whose_message_row_is_gone_is_cleared(self, live):
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         _armed(S, W)
         edge = find_open_edge(S, W)
@@ -1129,7 +1129,7 @@ class TestStaleReplyMark:
     @pytest.mark.parametrize("mark", ["failed", "missing_row"])
     def test_stale_mark_of_an_ended_worker_tells_the_caller_and_closes(self, live, mark):
         """Spec "Reply fails after its sender ended", reached through the sweep."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         # Arrange: W replied, then ended; the reply's outcome was never settled.
         _armed(S, W)
@@ -1151,7 +1151,7 @@ class TestStaleReplyMark:
             assert "final reply text" in notice.message, "carries the stored reply"
         assert find_open_edge(S, W) is None
         assert (S, W, None) in live.delivered, "the notice delivery was started"
-        assert [m for m in _inbox(S) if m.message.startswith("[CAO worker ended]")] == []
+        assert [m for m in _inbox(S) if m.message.startswith("[MUSELOOP worker ended]")] == []
 
     def test_pending_reply_keeps_its_mark(self, live):
         """A reply still queued is in flight, not stale."""
@@ -1188,7 +1188,7 @@ class TestClaimSkipsAReplyInFlight:
         forwarded = svc.evaluate_completion(W)
 
         assert forwarded == 0
-        assert [m.message for m in _inbox(S)] == ["final reply"], "no [CAO auto-forward]"
+        assert [m.message for m in _inbox(S)] == ["final reply"], "no [MUSELOOP auto-forward]"
         assert find_open_edge(S, W).reply_message_id == state["marked"]
         assert live.delivered == []
 
@@ -1198,7 +1198,7 @@ class TestClaimSkipsAReplyInFlight:
 
         svc.handle_worker_ended(W, "was deleted")
 
-        assert [m.message for m in _inbox(S)] == ["final reply"], "no [CAO worker ended]"
+        assert [m.message for m in _inbox(S)] == ["final reply"], "no [MUSELOOP worker ended]"
         assert find_open_edge(S, W).reply_message_id == state["marked"]
         assert live.delivered == []
 
@@ -1215,8 +1215,8 @@ class TestPlainClosesSkipAReplyInFlight:
         between) and W's reply to S is stored; close_open_edges_for_terminal lists
         S -> W unmarked, and the mark lands before its close.
         """
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.clients.database import create_inbox_message
+        from museloop.clients import database
+        from museloop.clients.database import create_inbox_message
 
         state = {"reply": None}
         real_svc_list = svc.list_open_edges_into
@@ -1255,7 +1255,7 @@ class TestPlainClosesSkipAReplyInFlight:
         edge = find_open_edge(S, W)
         assert edge is not None, "the close must skip an edge whose reply is in flight"
         assert edge.reply_message_id == state["reply"]
-        assert [m for m in _inbox(S) if m.message.startswith("[CAO ")] == []
+        assert [m for m in _inbox(S) if m.message.startswith("[MUSELOOP ")] == []
 
     def test_reported_message_close_leaves_a_newly_marked_edge_open(self, live, monkeypatch):
         """(b) handle_messages_failed's close of an edge a reported message opened."""
@@ -1289,7 +1289,7 @@ class TestPlainClosesSkipAReplyInFlight:
         self, live, monkeypatch
     ):
         """(c) after (a): the reply fails for good, W is gone, and the sweep tells S."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         state = self._worker_ends_while_s_waits_and_w_replies(monkeypatch)
         svc.handle_worker_ended(W, "was deleted")
@@ -1312,7 +1312,7 @@ class TestExceptionAfterThePaste:
     def confirmation_raises(self, live, monkeypatch):
         from unittest.mock import MagicMock
 
-        from cli_agent_orchestrator.services import inbox_service as inbox_module
+        from museloop.services import inbox_service as inbox_module
 
         backend = MagicMock()
         backend.supports_event_inbox.return_value = False
@@ -1351,7 +1351,7 @@ class TestPermanentRefusalOfAQueuedMessage:
     """Spec scenario "Permanent refusal of a queued message"."""
 
     def test_failed_at_once_and_the_sender_told_once(self, live):
-        from cli_agent_orchestrator.models.terminal import (
+        from museloop.models.terminal import (
             ProviderExitedInputBlockedError,
             TerminalInputBlockedReason,
         )
@@ -1375,12 +1375,12 @@ class TestDeliveredReplyIsNotUndoneByALaterMessage:
 
     A later reply replaces the mark, but the earlier reply, once delivered,
     already answered the caller: a later message that fails must not reopen the
-    edge and bring an extra ``[CAO auto-forward]``.
+    edge and bring an extra ``[MUSELOOP auto-forward]``.
     """
 
     @staticmethod
     def _auto_forwards(receiver_id):
-        return [m for m in _inbox(receiver_id) if m.message.startswith("[CAO auto-forward]")]
+        return [m for m in _inbox(receiver_id) if m.message.startswith("[MUSELOOP auto-forward]")]
 
     def test_first_reply_delivered_then_the_second_fails_for_good(self, live):
         # Arrange: W replies twice to a busy S; the second reply holds the mark.
@@ -1467,7 +1467,7 @@ class TestDeliveredReplyIsNotUndoneByALaterMessage:
 
 
 def _set_status_of(message_id):
-    from cli_agent_orchestrator.clients.database import get_inbox_message
+    from museloop.clients.database import get_inbox_message
 
     return get_inbox_message(message_id).status.value
 
@@ -1479,7 +1479,7 @@ class TestReplyLostNoticeWording:
     """
 
     def _lost(self, live, *, uncertain):
-        from cli_agent_orchestrator.clients.database import delete_terminal
+        from museloop.clients.database import delete_terminal
 
         _armed(S, W)
         _send(W, S, "final reply text")
@@ -1558,8 +1558,8 @@ class TestNoticeForAGoneReceiver:
         assert "no longer exists" not in notice.message
 
     def test_a_delivery_to_a_receiver_deleted_after_queueing_tells_the_sender(self, live):
-        from cli_agent_orchestrator.clients.database import delete_terminal
-        from cli_agent_orchestrator.services.terminal_service import TerminalRowMissingError
+        from museloop.clients.database import delete_terminal
+        from museloop.services.terminal_service import TerminalRowMissingError
 
         message_id = _send(W, C, "status update")
         delete_terminal(C, end_reason="deleted")

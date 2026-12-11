@@ -20,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.constants import WORKFLOW_MAX_SPEC_BYTES
-from cli_agent_orchestrator.services import workflow_spec_service as svc
+from museloop.constants import WORKFLOW_MAX_SPEC_BYTES
+from museloop.services import workflow_spec_service as svc
 
 
 def _write(base: Path, name: str, data: bytes = b"x = 1\n") -> str:
@@ -275,7 +275,7 @@ def test_the_temp_name_cannot_match_the_index_glob(
 # Mode preservation (SR-3A2-6)
 # ---------------------------------------------------------------------------
 def test_preserves_an_existing_files_mode(tmp_path: Path) -> None:
-    """Without this, mkstemp's 0600 silently makes every CAO-written spec owner-only."""
+    """Without this, mkstemp's 0600 silently makes every MUSELOOP-written spec owner-only."""
     target = tmp_path / "wf.py"
     target.write_bytes(b"old\n")
     os.chmod(target, 0o640)

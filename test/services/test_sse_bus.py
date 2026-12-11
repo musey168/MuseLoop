@@ -8,8 +8,8 @@ import asyncio
 
 import pytest
 
-from cli_agent_orchestrator.services import sse_bus as sse_bus_module
-from cli_agent_orchestrator.services.sse_bus import SseBus, get_bus
+from museloop.services import sse_bus as sse_bus_module
+from museloop.services.sse_bus import SseBus, get_bus
 
 
 async def _start(bus: SseBus):

@@ -1,5 +1,5 @@
 # Kiro CLI 2.x TUI (engine v2), chat.defaultInterruptBehavior=queue, after an approved permission prompt.
-# Source: tmux capture-pane -e -J of a live terminal whose CAO status had stayed waiting_user_answer for ~50 minutes
+# Source: tmux capture-pane -e -J of a live terminal whose MUSELOOP status had stayed waiting_user_answer for ~50 minutes
 # while a long Shell tool call ran. Only the bottom of the pane is kept. Scrubbed: project paths, profile name, test
 # names and command arguments replaced with neutral values; colour codes kept.
 # Section q is the rendered tail: running Shell tool, its output, "esc to cancel", the status line and the queue-mode

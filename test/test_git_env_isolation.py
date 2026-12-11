@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-HOOK = REPO_ROOT / "cao_mcp_apps" / ".husky" / "pre-push"
+HOOK = REPO_ROOT / "museloop_mcp_apps" / ".husky" / "pre-push"
 GIT = shutil.which("git")
 
 pytestmark = pytest.mark.skipif(GIT is None, reason="git is not installed")
@@ -30,9 +30,9 @@ def _git(cwd: Path, *args: str) -> str:
 
 
 # Variables the CI runner (or xdist, coverage, the must-run gate) puts in the test process's
-# environment and that must not steer a nested pytest session: `CAO_MUST_RUN=unit` made the
+# environment and that must not steer a nested pytest session: `MUSELOOP_MUST_RUN=unit` made the
 # nested run fail with "no must_run test was collected" although its 4 tests passed.
-_NESTED_RUN_ENV_PREFIXES = ("GIT_", "PYTEST_", "COV_CORE", "COVERAGE_", "CAO_MUST_RUN")
+_NESTED_RUN_ENV_PREFIXES = ("GIT_", "PYTEST_", "COV_CORE", "COVERAGE_", "MUSELOOP_MUST_RUN")
 
 
 def _child_env(**extra: str) -> dict:
@@ -171,7 +171,7 @@ def _names_left_after_importing_the_conftest(extra_names=(), path=None) -> str:
     names = _ALL_NAMES + tuple(extra_names)
     code = (
         "import importlib.util, os, sys\n"
-        f"spec = importlib.util.spec_from_file_location('cao_conftest_probe', {str(REPO_ROOT / 'test' / 'conftest.py')!r})\n"
+        f"spec = importlib.util.spec_from_file_location('museloop_conftest_probe', {str(REPO_ROOT / 'test' / 'conftest.py')!r})\n"
         "mod = importlib.util.module_from_spec(spec)\n"
         "spec.loader.exec_module(mod)\n"
         f"left = [n for n in {names!r} if n in os.environ]\n"

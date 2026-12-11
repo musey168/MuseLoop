@@ -1,8 +1,8 @@
-"""One registration-policy coverage table across every surface CAO registers on.
+"""One registration-policy coverage table across every surface MUSELOOP registers on.
 
 Why this module exists (#1005, from the sweep findings on #671, #829, #744):
-CAO enforces authorization **per registration**, not at a chokepoint. A FastAPI
-route carries its own ``require_any_scope`` dependency; a CAO MCP tool calls
+MUSELOOP enforces authorization **per registration**, not at a chokepoint. A FastAPI
+route carries its own ``require_any_scope`` dependency; a MUSELOOP MCP tool calls
 ``_tool_denied_reason`` in its own body; an MCP Apps tool declares its own
 ``_meta.ui.requiredScopes``. That design means **a newly registered tool or
 route is ungated by default**, and the only thing standing between "someone adds
@@ -22,7 +22,7 @@ call ``list_tools()`` for other reasons (auth-client checks, ephemeral-agent
 tests, operator decisions), but none of them checks a tool against a caller
 policy, and none touches the ops registry — which is exactly how the MCP
 surface got missed in the first place, and why nobody noticed that the
-``cao-ops-mcp-server`` tools are not gated at all.
+``museloop-ops-mcp-server`` tools are not gated at all.
 
 So: one table, one invariant, every surface.
 
@@ -44,7 +44,7 @@ RELATIONSHIP TO THE EXISTING TWO FILES: this module does not replace them and
 deliberately does not copy their data. The HTTP rows *import* ``_EXEMPT`` and
 ``_OPEN_READS`` from ``test/api/test_scope_coverage.py`` — one source of truth,
 no second list to drift — and that file keeps its enforcement tests (what a
-``cao:read`` token actually gets), which are behavioural and out of scope for a
+``museloop:read`` token actually gets), which are behavioural and out of scope for a
 registration table. ``test_authz_matrix.py`` keeps the per-tier admit/deny
 matrix for the same reason.
 
@@ -71,10 +71,10 @@ from fastapi.routing import APIRoute
 from fastmcp import FastMCP
 from starlette.routing import WebSocketRoute
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.mcp_server import server as cao_mcp
-from cli_agent_orchestrator.ops_mcp_server import server as ops_mcp
-from cli_agent_orchestrator.plugins import registry as plugin_registry
+from museloop.api.main import app
+from museloop.mcp_server import server as museloop_mcp
+from museloop.ops_mcp_server import server as ops_mcp
+from museloop.plugins import registry as plugin_registry
 
 _MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
@@ -104,7 +104,7 @@ class Surface:
             dead — ``POST /workflows/validate`` is exactly that today: it acquired
             a ``require_any_scope(READ, WRITE, ADMIN)`` dependency
             (``api/main.py:4981``) while staying in ``_EXEMPT`` because it still has
-            to admit ``cao:read``. Owning rows keep the strict check.
+            to admit ``museloop:read``. Owning rows keep the strict check.
         xfail_reason: Set when the surface genuinely fails today. Applied ONLY to
             the coverage assertion, and ``strict``, so it flips to a failure the
             moment the defect is fixed and the row must then be un-xfailed. The
@@ -196,16 +196,16 @@ def _ws_registrations() -> Dict[str, bool]:
 
 
 # --------------------------------------------------------------------------- #
-# Row 4 — CAO MCP tools (``@cao-mcp-server``).
+# Row 4 — MUSELOOP MCP tools (``@museloop-mcp-server``).
 #
 # Mechanism: ``mcp_server/server.py::_tool_denied_reason``, the #671 guard. It
 # enforces the caller terminal's effective ``allowed_tools`` against the
-# ``@cao-mcp-server`` selector.
+# ``@museloop-mcp-server`` selector.
 #
-# The invariant is NOT "every CAO MCP tool calls the guard". Most of these tools
+# The invariant is NOT "every MUSELOOP MCP tool calls the guard". Most of these tools
 # act strictly inside the caller's own identity — ``memory_store`` writes to the
 # caller's own memory scope, ``send_message`` posts as the caller, the
-# ``workflow_*`` reads only read. Gating those on ``@cao-mcp-server`` would break
+# ``workflow_*`` reads only read. Gating those on ``@museloop-mcp-server`` would break
 # every narrow-allowlist agent that is supposed to use them. What the guard exists
 # to stop is **identity minting**: a tool that launches or resumes work under a
 # caller-chosen ``agent_profile``, which gets a fresh allowlist and its own memory
@@ -222,7 +222,7 @@ _GUARD_SYMBOL = "_tool_denied_reason"
 _IDENTITY_LOCAL = "acts only inside the caller's own identity: mints no agent_profile"
 _READ_ONLY = "read-only: returns state the caller can already see, mints nothing"
 
-_CAO_MCP_EXEMPT: Dict[str, str] = {
+_MUSELOOP_MCP_EXEMPT: Dict[str, str] = {
     # Messaging / callback: speaks as the caller, to terminals it already knows.
     "send_message": _IDENTITY_LOCAL,
     "complete_assignment": _IDENTITY_LOCAL,
@@ -252,7 +252,7 @@ _CAO_MCP_EXEMPT: Dict[str, str] = {
     "workflow_validate": _READ_ONLY,
     # Authoring and lifecycle on work the caller already owns. These mutate, but
     # the thing they mutate is a spec file or a run the caller started; none of
-    # them chooses an agent_profile, so the @cao-mcp-server selector is not the
+    # them chooses an agent_profile, so the @museloop-mcp-server selector is not the
     # right question to ask of them.
     "workflow_create": _IDENTITY_LOCAL,
     "workflow_update": _IDENTITY_LOCAL,
@@ -260,12 +260,12 @@ _CAO_MCP_EXEMPT: Dict[str, str] = {
     # delete_terminal and the ephemeral tools do their own, narrower checks:
     # delete_terminal refuses a terminal the caller does not own
     # (_target_binding_denial), and create_ephemeral_agent IS guarded but is
-    # registered conditionally (CAO_EPHEMERAL_ENABLED), so it only appears in the
+    # registered conditionally (MUSELOOP_EPHEMERAL_ENABLED), so it only appears in the
     # registry on some configs; it is not listed here because this map must not
     # carry a name that is sometimes covered.
     "delete_terminal": "ownership-checked in-handler via _target_binding_denial",
 }
-_CAO_MCP_EXEMPT["memory_restore"] = _IDENTITY_LOCAL
+_MUSELOOP_MCP_EXEMPT["memory_restore"] = _IDENTITY_LOCAL
 
 
 def _mcp_tool_registrations(mcp: FastMCP) -> Dict[str, bool]:
@@ -286,28 +286,28 @@ def _mcp_tool_registrations(mcp: FastMCP) -> Dict[str, bool]:
     return out
 
 
-def _cao_mcp_registrations() -> Dict[str, bool]:
-    registrations = _mcp_tool_registrations(cao_mcp.mcp)
+def _museloop_mcp_registrations() -> Dict[str, bool]:
+    registrations = _mcp_tool_registrations(museloop_mcp.mcp)
     if "memory_restore" not in registrations:
         scratch = FastMCP("memory-restore-policy-coverage")
-        scratch.tool()(cao_mcp.memory_restore)
+        scratch.tool()(museloop_mcp.memory_restore)
         registrations.update(_mcp_tool_registrations(scratch))
     return registrations
 
 
 def test_memory_restore_policy_is_checked_with_feature_off():
-    assert "memory_restore" in _cao_mcp_registrations()
+    assert "memory_restore" in _museloop_mcp_registrations()
 
 
 # --------------------------------------------------------------------------- #
-# Row 5 — ops MCP tools (``cao-ops-mcp-server``). LIVE DEFECT.
+# Row 5 — ops MCP tools (``museloop-ops-mcp-server``). LIVE DEFECT.
 #
 # Nothing in ``ops_mcp_server/`` consults ``_tool_denied_reason`` or any other
 # caller policy. ``launch_session`` takes ``allowed_tools`` straight from the
 # caller and forwards it to ``POST /sessions``, so a bound terminal holding a
 # narrow allowlist that happens to have the ops server mounted can launch a
 # session with ``allowed_tools=["*"]`` — the exact escalation the #671 guard was
-# written to stop on the CAO server. ``install_profile``, ``send_session_message``
+# written to stop on the MUSELOOP server. ``install_profile``, ``send_session_message``
 # and ``shutdown_session`` are the same shape.
 #
 # The row is ``xfail(strict=True)`` and NOT exempted away: #1005 says to report
@@ -316,7 +316,7 @@ def test_memory_restore_policy_is_checked_with_feature_off():
 # xfail — the table cannot quietly keep claiming a hole that is closed.
 # --------------------------------------------------------------------------- #
 _OPS_XFAIL = (
-    "LIVE DEFECT (#1005, from the #671 guard analysis): cao-ops-mcp-server tools run no "
+    "LIVE DEFECT (#1005, from the #671 guard analysis): museloop-ops-mcp-server tools run no "
     "caller-policy check at all. launch_session() forwards caller-supplied allowed_tools "
     "to POST /sessions, so a bound terminal with a narrow allowlist can mint a session "
     "with allowed_tools=['*']. Remove this xfail when the ops tools are gated."
@@ -331,10 +331,10 @@ def _ops_mcp_registrations() -> Dict[str, bool]:
 # Row 6 — plugin-registered MCP tools (the ``on_mcp_server`` hook).
 #
 # ``PluginRegistry.register_mcp_server_surfaces`` hands any installed
-# ``cao.plugins`` entry point the live FastMCP server and lets it register tools.
-# That is a third registration path into CAO's MCP surface, reached by neither of
+# ``museloop.plugins`` entry point the live FastMCP server and lets it register tools.
+# That is a third registration path into MUSELOOP's MCP surface, reached by neither of
 # the two MCP rows above when the plugin is disabled by default — which the
-# built-in ``mcp_apps`` plugin is (``CAO_MCP_APPS_ENABLED``).
+# built-in ``mcp_apps`` plugin is (``MUSELOOP_MCP_APPS_ENABLED``).
 #
 # These tools do not use ``_tool_denied_reason``; their mechanism is the SEP-1865
 # ``_meta.ui.requiredScopes`` annotation that ``app_tools.register_app_tools``
@@ -352,7 +352,7 @@ _PLUGIN_MCP_EXEMPT: Dict[str, str] = {
     "render_dashboard": _PLUGIN_VIEW_EXEMPT,
     "render_agent_view": _PLUGIN_VIEW_EXEMPT,
     "render_graph_view": _PLUGIN_VIEW_EXEMPT,
-    "cao_fetch_history": _PLUGIN_VIEW_EXEMPT,
+    "museloop_fetch_history": _PLUGIN_VIEW_EXEMPT,
     "subscribe_events": _PLUGIN_VIEW_EXEMPT,
 }
 
@@ -360,12 +360,12 @@ _PLUGIN_MCP_EXEMPT: Dict[str, str] = {
 def _plugin_mcp_registrations() -> Dict[str, bool]:
     """``{tool_name: declares a non-empty _meta.ui.requiredScopes?}``.
 
-    ``CAO_MCP_APPS_ENABLED`` is forced on for the probe: the point of the row is
+    ``MUSELOOP_MCP_APPS_ENABLED`` is forced on for the probe: the point of the row is
     to see the surface a plugin *can* register, and leaving it default-off would
     make the row vacuously green on exactly the config that ships.
     """
     scratch = FastMCP(name="registration-policy-probe")
-    with patch.dict(os.environ, {"CAO_MCP_APPS_ENABLED": "1", "CAO_AUTH_LOCAL_TOKEN": "probe"}):
+    with patch.dict(os.environ, {"MUSELOOP_MCP_APPS_ENABLED": "1", "MUSELOOP_AUTH_LOCAL_TOKEN": "probe"}):
         plugin_registry.register_mcp_server_surfaces(scratch)
     tools = asyncio.run(scratch._list_tools())
     out: Dict[str, bool] = {}
@@ -380,10 +380,10 @@ def _plugin_mcp_registrations() -> Dict[str, bool]:
 #
 # Dispatch is keyed on ``event_type`` strings set by the ``@hook`` decorator and
 # resolved at registration time with no validation, so a typo'd or invented
-# event name registers a handler that is simply never called — and an event CAO
+# event name registers a handler that is simply never called — and an event MUSELOOP
 # starts emitting under a new name silently reaches no declared hook. The policy
 # here is the declared event vocabulary in ``plugins/events.py``: every hook an
-# installed plugin declares must name a ``CaoEvent`` subclass that exists.
+# installed plugin declares must name a ``MuseloopEvent`` subclass that exists.
 #
 # This is the one row that is not about authorization. It is in the same table on
 # purpose: it is the same failure mode (a registration nothing cross-checks), and
@@ -391,11 +391,11 @@ def _plugin_mcp_registrations() -> Dict[str, bool]:
 # surface files is how a surface gets missed.
 # --------------------------------------------------------------------------- #
 def _known_event_types() -> Set[str]:
-    from cli_agent_orchestrator.plugins import events as events_module
+    from museloop.plugins import events as events_module
 
     known: Set[str] = set()
     for _, obj in inspect.getmembers(events_module, inspect.isclass):
-        if issubclass(obj, events_module.CaoEvent) and obj is not events_module.CaoEvent:
+        if issubclass(obj, events_module.MuseloopEvent) and obj is not events_module.MuseloopEvent:
             event_type = getattr(obj, "event_type", "")
             if event_type:
                 known.add(event_type)
@@ -405,7 +405,7 @@ def _known_event_types() -> Set[str]:
 def _plugin_hook_registrations() -> Dict[str, bool]:
     import importlib.metadata as importlib_metadata
 
-    from cli_agent_orchestrator.plugins.base import _HOOK_EVENT_ATTR, CaoPlugin
+    from museloop.plugins.base import _HOOK_EVENT_ATTR, MuseloopPlugin
 
     known = _known_event_types()
     out: Dict[str, bool] = {}
@@ -414,7 +414,7 @@ def _plugin_hook_registrations() -> Dict[str, bool]:
             plugin_class = entry_point.load()
         except Exception:  # pragma: no cover - a broken third-party install
             continue
-        if not (isinstance(plugin_class, type) and issubclass(plugin_class, CaoPlugin)):
+        if not (isinstance(plugin_class, type) and issubclass(plugin_class, MuseloopPlugin)):
             continue
         for method_name, method in inspect.getmembers(plugin_class, inspect.isfunction):
             event_type = getattr(method, _HOOK_EVENT_ATTR, None)
@@ -448,10 +448,10 @@ SURFACES: Tuple[Surface, ...] = (
         registrations=_ws_registrations,
     ),
     Surface(
-        name="cao-mcp-tools",
+        name="museloop-mcp-tools",
         mechanism="a call to _tool_denied_reason() somewhere in the tool body",
-        registrations=_cao_mcp_registrations,
-        exempt=_CAO_MCP_EXEMPT,
+        registrations=_museloop_mcp_registrations,
+        exempt=_MUSELOOP_MCP_EXEMPT,
     ),
     Surface(
         name="ops-mcp-tools",
@@ -467,7 +467,7 @@ SURFACES: Tuple[Surface, ...] = (
     ),
     Surface(
         name="plugin-event-hooks",
-        mechanism="an event_type naming a declared CaoEvent subclass",
+        mechanism="an event_type naming a declared MuseloopEvent subclass",
         registrations=_plugin_hook_registrations,
     ),
 )
@@ -480,7 +480,7 @@ EXPECTED_SURFACES = frozenset(
         "http-mutating-routes",
         "http-read-routes",
         "websocket-routes",
-        "cao-mcp-tools",
+        "museloop-mcp-tools",
         "ops-mcp-tools",
         "plugin-mcp-tools",
         "plugin-event-hooks",
@@ -606,7 +606,7 @@ def test_a_guarded_scratch_mcp_tool_reads_as_covered():
     @scratch.tool()
     async def scratch_guarded(agent_profile: str) -> dict:
         """A tool that does call the guard."""
-        denied = cao_mcp._tool_denied_reason("scratch_guarded")
+        denied = museloop_mcp._tool_denied_reason("scratch_guarded")
         if denied:
             return {"ok": False, "error": denied}
         return {"ok": True}
@@ -669,7 +669,7 @@ def test_a_scratch_websocket_without_the_auth_check_reads_as_uncovered():
 
 
 def test_a_typod_plugin_hook_event_reads_as_uncovered():
-    """The hook probe rejects an event name that no CaoEvent declares."""
+    """The hook probe rejects an event name that no MuseloopEvent declares."""
     known = _known_event_types()
     assert "post_send_message" in known, "the declared event vocabulary is empty"
     assert "post_send_mesage" not in known

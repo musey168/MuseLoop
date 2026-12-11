@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.utils.paths import (
+from museloop.utils.paths import (
     WORKING_DIRECTORY_COMPONENT_MAX_LEN,
     WORKING_DIRECTORY_MAX_DEPTH,
     WORKING_DIRECTORY_MAX_LEN,
@@ -158,7 +158,7 @@ class TestValidateWorkingDirectory:
         ``allow_create=False`` check saw an existing, non-exact-match path and
         accepted it: the one control meant to bound the mkdir was stepped
         around (plauzy, #724 review, blocking item 1)."""
-        target = Path("/tmp") / f"cao-724-{uuid.uuid4().hex}"
+        target = Path("/tmp") / f"museloop-724-{uuid.uuid4().hex}"
         try:
             with pytest.raises(WorkingDirectoryError, match="nearest existing ancestor"):
                 validate_working_directory(str(target))
@@ -169,7 +169,7 @@ class TestValidateWorkingDirectory:
 
     def test_blocked_subtree_is_refused(self):
         with pytest.raises(WorkingDirectoryError, match="not allowed"):
-            validate_working_directory(f"/etc/cao-724-{uuid.uuid4().hex}")
+            validate_working_directory(f"/etc/museloop-724-{uuid.uuid4().hex}")
 
     def test_existing_non_directory_is_refused(self, tmp_path):
         """Not only regular files: a FIFO, socket or device node would
@@ -269,7 +269,7 @@ class TestEnsureWorkingDirectory:
     def test_blocked_path_is_never_created(self):
         """The policy check runs inside ensure too, so a caller that skipped
         ``validate_working_directory`` still cannot mkdir under ``/tmp``."""
-        target = Path("/tmp") / f"cao-724-{uuid.uuid4().hex}"
+        target = Path("/tmp") / f"museloop-724-{uuid.uuid4().hex}"
         try:
             with pytest.raises(WorkingDirectoryError, match="not allowed"):
                 ensure_working_directory(str(target))

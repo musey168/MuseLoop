@@ -16,8 +16,8 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.agent_plugins.models import PluginValidationReport, Severity
-from cli_agent_orchestrator.agent_plugins.validation import (
+from museloop.agent_plugins.models import PluginValidationReport, Severity
+from museloop.agent_plugins.validation import (
     PLUGIN_SCHEMA_FILENAME,
     supported_schema_id,
     validate_plugin,
@@ -173,9 +173,9 @@ class TestManifestTolerances:
     def test_extension_namespace_contents_are_never_validated(self, tmp_path):
         """A namespace value the schema would reject must still not be validated.
 
-        The pinned schema declares ``extensions`` values as objects. If CAO let
+        The pinned schema declares ``extensions`` values as objects. If MUSELOOP let
         the schema see them, a non-object namespace value would be fatal —
-        which would be CAO validating the contents of a namespace it does not
+        which would be MUSELOOP validating the contents of a namespace it does not
         implement, exactly what §8.1 forbids.
         """
         root = build_plugin(

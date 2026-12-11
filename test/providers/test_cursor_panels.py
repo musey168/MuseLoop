@@ -2,9 +2,9 @@
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.base import OutputExtractionRejected
-from cli_agent_orchestrator.providers.cursor_cli import CursorCliProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.base import OutputExtractionRejected
+from museloop.providers.cursor_cli import CursorCliProvider
 
 WORKSPACE_TRUST_DIALOG = """╭──────────────────────────────────────────────────────╮
 │ ⚠ Workspace Trust Required                           │

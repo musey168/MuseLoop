@@ -6,7 +6,7 @@
 
  Configured Servers
  Name            Source    Status          Details
- cao-mcp-server  local     ● running       34 tools
+ museloop-mcp-server  local     ● running       34 tools
 
  To edit local configs: Just ask Kiro, or open ~/.kiro/settings/mcp.json
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

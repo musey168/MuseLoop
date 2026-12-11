@@ -12,8 +12,8 @@ from unittest.mock import patch
 import pytest
 import pytest_asyncio
 
-from cli_agent_orchestrator.services.event_bus import bus
-from cli_agent_orchestrator.services.status_monitor import status_monitor
+from museloop.services.event_bus import bus
+from museloop.services.status_monitor import status_monitor
 
 
 @pytest_asyncio.fixture
@@ -82,23 +82,23 @@ def mock_db():
 
     with (
         patch(
-            "cli_agent_orchestrator.services.terminal_service.db_create_terminal",
+            "museloop.services.terminal_service.db_create_terminal",
             side_effect=_create,
         ),
         patch(
-            "cli_agent_orchestrator.services.terminal_service.get_terminal_metadata",
+            "museloop.services.terminal_service.get_terminal_metadata",
             side_effect=_get,
         ),
         patch(
-            "cli_agent_orchestrator.services.terminal_service.db_delete_terminal",
+            "museloop.services.terminal_service.db_delete_terminal",
             return_value=True,
         ),
         patch(
-            "cli_agent_orchestrator.services.terminal_service.update_last_active",
+            "museloop.services.terminal_service.update_last_active",
         ),
         # Also patch get_terminal_metadata in provider_manager (on-demand lookup)
         patch(
-            "cli_agent_orchestrator.providers.manager.get_terminal_metadata",
+            "museloop.providers.manager.get_terminal_metadata",
             side_effect=_get,
         ),
     ):
@@ -110,8 +110,8 @@ def managed_kimi_code_home(tmp_path, monkeypatch):
     """Keep Kimi Code's managed runtime home inside the test's own tmp tree.
 
     The Kimi Code launch path writes the worker's ``KIMI_CODE_HOME`` to
-    ``CAO_HOME_DIR/providers/kimi_code/<terminal digest>/kimi-home``, which in a
-    test session is the operator's real CAO home. That directory holds a copy of
+    ``MUSELOOP_HOME_DIR/providers/kimi_code/<terminal digest>/kimi-home``, which in a
+    test session is the operator's real MUSELOOP home. That directory holds a copy of
     the source home's credentials, so a test must never create it there.
     ``KimiCliProvider`` reads the module global on every call, so patching it
     here relocates every build/cleanup pair for the test without changing what
@@ -119,6 +119,6 @@ def managed_kimi_code_home(tmp_path, monkeypatch):
     override it — a ``monkeypatch.setattr`` in the test body runs later and wins.
     """
 
-    from cli_agent_orchestrator.providers import kimi_cli
+    from museloop.providers import kimi_cli
 
-    monkeypatch.setattr(kimi_cli, "CAO_HOME_DIR", tmp_path / "cao-home", raising=False)
+    monkeypatch.setattr(kimi_cli, "MUSELOOP_HOME_DIR", tmp_path / "museloop-home", raising=False)

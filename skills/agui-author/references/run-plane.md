@@ -1,7 +1,7 @@
 # AG-UI Run Plane Reference
 
 The run plane (`POST /agui/v1/run`) provides a stock AG-UI wire dialect for
-driving and observing a CAO session as a single SSE stream.
+driving and observing a MUSELOOP session as a single SSE stream.
 
 ## Endpoint
 
@@ -24,14 +24,14 @@ valid; it is not read). `resume[]` is optional. Each entry needs `interruptId`,
 answer text) where the interrupt offers edit. A body that
 is not a valid `RunAgentInput` gets HTTP 422 before the stream starts.
 
-**Requires:** `CAO_AGUI_ENABLED=true`
+**Requires:** `MUSELOOP_AGUI_ENABLED=true`
 
 ## Capabilities
 
 `GET /agui/v1/capabilities` returns the run plane's AG-UI 1.0
 `AgentCapabilities` object, so a client can check what the run plane supports
 before it sends a run. Like the other AG-UI routes it returns 404 unless
-`CAO_AGUI_ENABLED` is set, and needs `cao:read` when auth is on. A field left
+`MUSELOOP_AGUI_ENABLED` is set, and needs `museloop:read` when auth is on. A field left
 out is undeclared, not unsupported. The full object is in `docs/agui.md`
 (Capabilities).
 
@@ -66,20 +66,20 @@ prompt as an interrupt. Live fleet activity is the ambient plane,
 | `TOOL_CALL_START` | An orchestration tool was invoked |
 | `TOOL_CALL_END` | Tool completed (`toolCallId` only) |
 | `TOOL_CALL_RESULT` | Tool output |
-| `CUSTOM` (`name: "cao.generative_ui"`) | Your `emit_ui` intents, with `value` = `{component, props, ...}` |
+| `CUSTOM` (`name: "museloop.generative_ui"`) | Your `emit_ui` intents, with `value` = `{component, props, ...}` |
 | `RUN_FINISHED` | Run ends: `outcome.type` is `success`, or `interrupt` with the pending approval prompts in `outcome.interrupts` (see Interrupts) |
 | `RUN_ERROR` | Error (delivery failure, timeout, etc.) |
 
 ### Heartbeat
 
 While projecting live events, the run plane emits `:keep-alive` SSE comments
-at a configurable interval (default 15s, env `CAO_AGUI_HEARTBEAT_SECONDS`) to
+at a configurable interval (default 15s, env `MUSELOOP_AGUI_HEARTBEAT_SECONDS`) to
 prevent proxy timeouts. Live projection is available to embedders that inject
 an event source into `run_plane_stream`; `POST /agui/v1/run` does not.
 
 ## Interrupts
 
-When a terminal enters `WAITING_USER_ANSWER`, CAO records an interrupt. The
+When a terminal enters `WAITING_USER_ANSWER`, MUSELOOP records an interrupt. The
 next run ends with `RUN_FINISHED` whose `outcome.interrupts` lists it. An
 interrupt is not an event of its own and has no `type` field (the 1.0 schema
 closes `Interrupt`, so an extra key is invalid). This is a real frame from the
@@ -122,14 +122,14 @@ run plane, with one interrupt raised by a `kiro_cli` terminal:
 ```
 
 - `reason` is top-level: the classified prompt, `<provider>:<kind>`.
-- `message` is the prompt text CAO could extract, which may be empty.
-- `metadata` holds CAO's own detail: `provider`, `terminalId`, `sessionName`
+- `message` is the prompt text MUSELOOP could extract, which may be empty.
+- `metadata` holds MUSELOOP's own detail: `provider`, `terminalId`, `sessionName`
   and the `options` the prompt offers.
 - `subagentRunId` is `terminal:<id>`, the id the ambient stream
   (`GET`/`POST /agui/v1/stream`) gives that terminal's `SUBAGENT_STARTED`, so a
   client can tie the prompt to the invocation it already shows. It is absent,
   never null, when an interrupt has no terminal. `RUN_*` frames never carry it.
-- `expiresAt` appears only when CAO knows a deadline, which today it does not.
+- `expiresAt` appears only when MUSELOOP knows a deadline, which today it does not.
 
 `responseSchema` is built per interrupt. `editedArgs` appears only when that
 interrupt offers `edit`, and it is the edited answer text typed into the
@@ -180,15 +180,15 @@ agent's prompt, not replacement tool arguments.
 ## Replay Contract
 
 Each connection to `GET`/`POST /agui/v1/stream` is a new AG-UI run. A cursor
-(a CAO extension) only chooses which buffered records that run narrates first,
+(a MUSELOOP extension) only chooses which buffered records that run narrates first,
 before its `STATE_SNAPSHOT`:
-- `since` (`?since=` on GET, `forwardedProps.cao.since` on POST) must be valid
+- `since` (`?since=` on GET, `forwardedProps.museloop.since` on POST) must be valid
   ISO-8601 (datetime comparison, not lexicographic); malformed → HTTP 400
 - `Last-Event-ID` (sent by a browser `EventSource` on its own) replays the
   records after that id
 - Multi-frame records get derived ids (`<rid>.<i>`) on all but their last frame;
   a `<rid>.<i>` cursor replays that record whole
-- `?framing=cao-legacy` serves the deprecated pre-1.0 wire, which
+- `?framing=museloop-legacy` serves the deprecated pre-1.0 wire, which
   `AguiStreamReader` requests
 
 ## Observing the stream (read-only)

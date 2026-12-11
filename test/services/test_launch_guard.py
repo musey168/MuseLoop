@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.services import launch_guard
+from museloop.services import launch_guard
 
 
 def _posture(required: bool, source: str | None = None):
@@ -249,7 +249,7 @@ def test_malformed_settings_only_block_script_run_steps(monkeypatch, tmp_path, c
     settings_path = tmp_path / "settings.json"
     settings_path.write_text(contents)
     monkeypatch.setattr(launch_guard.settings_service, "SETTINGS_FILE", settings_path)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     rows = {
         "yaml-run": SimpleNamespace(tier="yaml", spec_snapshot="{}"),
         "script-run": _script_row(
@@ -330,7 +330,7 @@ def test_check_refuses_none_profile_digest(monkeypatch, agent, recorded):
 async def test_missing_row_refuses_known_script_agent_launch(monkeypatch):
     from unittest.mock import AsyncMock
 
-    from cli_agent_orchestrator.services import agent_step, workflow_service
+    from museloop.services import agent_step, workflow_service
 
     monkeypatch.setattr(
         launch_guard.settings_service, "resolve_workflow_approval_posture", lambda: _posture(True)
@@ -345,14 +345,14 @@ async def test_missing_row_refuses_known_script_agent_launch(monkeypatch):
         launch_guard.PlanInputsChangedError, match="recorded launch state is unreadable"
     ):
         await agent_step.run_agent_step(
-            "kiro_cli", "worker", "work", env_vars={"CAO_WORKFLOW_RUN_ID": "missing-script"}
+            "kiro_cli", "worker", "work", env_vars={"MUSELOOP_WORKFLOW_RUN_ID": "missing-script"}
         )
     create.assert_not_called()
 
 
 @pytest.mark.parametrize("run_id", [None, "unknown", "missing-yaml", "yaml-row"])
 def test_missing_row_guard_leaves_non_script_launches_unchanged(monkeypatch, run_id):
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     monkeypatch.setattr(
         launch_guard.settings_service, "resolve_workflow_approval_posture", lambda: _posture(True)
@@ -370,8 +370,8 @@ def test_missing_row_guard_leaves_non_script_launches_unchanged(monkeypatch, run
 
 def _pinned_store(tmp_path, monkeypatch):
     """A real local store and real install sinks under ``tmp_path``; no ``_profile_digest`` stub."""
-    from cli_agent_orchestrator.services import install_service, settings_service
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.services import install_service, settings_service
+    from museloop.utils import agent_profiles
 
     store = tmp_path / "agent-store"
     store.mkdir()
@@ -388,7 +388,7 @@ def _pinned_store(tmp_path, monkeypatch):
         monkeypatch.setattr(install_service, attr, tmp_path / "install" / attr.lower())
     # The shared OpenCode config is an installed artifact too (PR #1000 round 2, P2-1); unpinned, the
     # digest would read, and the artifact tests would WRITE, ~/.aws/opencode/opencode.json.
-    from cli_agent_orchestrator.utils import opencode_config
+    from museloop.utils import opencode_config
 
     monkeypatch.setattr(
         opencode_config, "OPENCODE_CONFIG_FILE", tmp_path / "install" / "opencode.json"
@@ -402,13 +402,13 @@ def _pinned_store(tmp_path, monkeypatch):
 
 
 def test_capture_and_check_see_an_edit_to_an_installed_provider_artifact(tmp_path, monkeypatch):
-    """The guard binds the files the PROVIDER reads, not only the CAO profile (PR #1000, P2-2).
+    """The guard binds the files the PROVIDER reads, not only the MUSELOOP profile (PR #1000, P2-2).
 
     A Kiro step runs ``kiro-cli chat --agent worker`` and takes its tool policy from the installed
-    agent JSON. Before this fix the guard recorded a digest of the CAO profile alone, so rewriting
+    agent JSON. Before this fix the guard recorded a digest of the MUSELOOP profile alone, so rewriting
     ``allowedTools`` mid-run passed ``check`` and the step launched with the new policy.
     """
-    from cli_agent_orchestrator.services.install_service import installed_artifact_paths
+    from museloop.services.install_service import installed_artifact_paths
 
     _pinned_store(tmp_path, monkeypatch)
     kiro_json = installed_artifact_paths("worker")["kiro_cli"]
@@ -432,7 +432,7 @@ def test_capture_and_check_see_an_edit_to_an_installed_provider_artifact(tmp_pat
 
 def test_the_guard_and_plan_identity_share_one_per_entry_digest(tmp_path, monkeypatch):
     """One function for both, so the guard cannot describe a profile differently from the identity."""
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.utils import agent_profiles
 
     _pinned_store(tmp_path, monkeypatch)
     entry = agent_profiles.read_profile_entry("worker")
@@ -449,7 +449,7 @@ def test_capture_builds_the_guard_from_the_snapshot_it_is_given_without_re_readi
     With the freeze's snapshot in hand, ``capture`` must not touch the store at all; a re-read after the
     approval gate is exactly the window in which an edited profile was recorded as approved.
     """
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.utils import agent_profiles
 
     _pinned_store(tmp_path, monkeypatch)
     snapshot = agent_profiles.read_profile_set()
@@ -472,8 +472,8 @@ def test_a_profile_edited_between_freeze_and_capture_is_recorded_as_the_frozen_t
     T1: freeze. Edit the profile. T2: capture with the freeze's snapshot. The guard must carry the T1
     digest, and ``check`` against the NEW text must refuse — before the fix it recorded T2 and passed.
     """
-    from cli_agent_orchestrator.services import manifest_freeze
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.services import manifest_freeze
+    from museloop.utils import agent_profiles
 
     store = _pinned_store(tmp_path, monkeypatch)
     t1 = agent_profiles.profile_entry_digest(agent_profiles.read_profile_entry("worker"))
@@ -506,7 +506,7 @@ def _legacy_record_as_main_wrote_it(name: str) -> dict:
     """
     import hashlib
 
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.utils import agent_profiles
 
     raw = agent_profiles._read_agent_profile_source(name)
     return {
@@ -553,7 +553,7 @@ def test_a_run_admitted_before_the_upgrade_still_launches_its_next_agent_step(
 def test_a_legacy_record_binds_only_what_it_was_approved_under(tmp_path, monkeypatch):
     """The old rule never saw the installed artifacts, so a pre-upgrade run is not refused for an
     artifact edit; the next NEW run is admitted under the current rule and is."""
-    from cli_agent_orchestrator.services.install_service import installed_artifact_paths
+    from museloop.services.install_service import installed_artifact_paths
 
     _pinned_store(tmp_path, monkeypatch)
     _admit(monkeypatch, _legacy_record_as_main_wrote_it("worker"))
@@ -587,7 +587,7 @@ def test_the_current_scheme_pins_the_per_entry_digest_formula():
     second golden for the new one. ``_legacy_record_as_main_wrote_it`` above is the branch for records
     with no marker.
     """
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.utils import agent_profiles
 
     entry = agent_profiles.ProfileEntry(
         source="---\nname: pinned\n---\nHello.",
@@ -613,7 +613,7 @@ def _non_git_root(tmp_path):
     developer whose temp directory sits inside a checkout would silently exercise the Git branch, where
     no device/inode is recorded, and these tests would pass without testing anything.
     """
-    from cli_agent_orchestrator.utils import git_baseline
+    from museloop.utils import git_baseline
 
     root = tmp_path / "work"
     root.mkdir()
@@ -653,7 +653,7 @@ def _admit_with_root(monkeypatch, guard: dict, root) -> None:
 
 def test_a_root_replaced_at_the_same_path_is_refused(tmp_path, monkeypatch):
     """THE DEFECT, through the guard. The path is unchanged; the directory is not the approved one."""
-    from cli_agent_orchestrator.services import manifest_freeze
+    from museloop.services import manifest_freeze
 
     _pinned_store(tmp_path, monkeypatch)
     root = _non_git_root(tmp_path)
@@ -763,7 +763,7 @@ def test_a_git_root_replaced_at_the_same_path_is_refused_at_the_next_launch(tmp_
     The freeze now hands the guard its one stat for a Git root too, so this is refused. ``plan_id`` is
     unaffected; ``test_manifest_freeze``'s pins 1 and 2 hold that side.
     """
-    from cli_agent_orchestrator.services import manifest_freeze
+    from museloop.services import manifest_freeze
 
     _pinned_store(tmp_path, monkeypatch)
     root = _git_root(tmp_path / "work", content="one")
@@ -791,7 +791,7 @@ def test_a_removed_root_is_refused_with_its_own_diagnosis(tmp_path, monkeypatch)
     That diagnosis sends the operator to "start a new run", which then fails with 422 because
     ``working_directory`` must name an existing directory. Two states, two messages.
     """
-    from cli_agent_orchestrator.services import manifest_freeze
+    from museloop.services import manifest_freeze
 
     _pinned_store(tmp_path, monkeypatch)
     root = _non_git_root(tmp_path)

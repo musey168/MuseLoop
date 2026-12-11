@@ -9,22 +9,22 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session as OrmSession
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     Base,
     MemoryMetadataModel,
     VaultRecallCounterModel,
 )
-from cli_agent_orchestrator.models.memory import Memory
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.vault.config import VaultConfig
-from cli_agent_orchestrator.services.vault.reconcile import reconcile
+from museloop.models.memory import Memory
+from museloop.services.memory_service import MemoryService
+from museloop.services.vault.config import VaultConfig
+from museloop.services.vault.reconcile import reconcile
 
 
 def _injectable_renderer(tmp_path, monkeypatch):
     """Build a vault-only project scope backed by a temporary index database."""
-    from cli_agent_orchestrator.services import memory_service, settings_service
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services import memory_service, settings_service
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -118,11 +118,11 @@ def test_renderer_clips_real_vault_candidate_at_shipped_scope_budget(tmp_path, m
     """The 4096-char vault body is clipped by the 1000-char default scope cap."""
     service, session_factory, vault_root, _config = _injectable_renderer(tmp_path, monkeypatch)
     note = vault_root / "Projects" / "CAO Design" / "Design.md"
-    note.write_text("---\ncao:\n  key: design\n---\n" + "x" * 4096, encoding="utf-8")
+    note.write_text("---\nmuseloop:\n  key: design\n---\n" + "x" * 4096, encoding="utf-8")
 
     # Reconcile the changed body so this is a fresh real candidate, not a
     # stale-read artefact. The helper's configured vault is still in effect.
-    from cli_agent_orchestrator.services.settings_service import get_vault_config
+    from museloop.services.settings_service import get_vault_config
 
     reconcile(
         get_vault_config().vaults[0],
@@ -145,10 +145,10 @@ def test_renderer_clip_counter_excludes_related_entries_from_dropped_magnitude(
     """A primary break records only entries a clean render would emit."""
     service, session_factory, vault_root, _config = _injectable_renderer(tmp_path, monkeypatch)
     (vault_root / "Projects" / "CAO Design" / "Other.md").write_text(
-        "---\ncao:\n  key: other\n---\n" + "x" * 4096,
+        "---\nmuseloop:\n  key: other\n---\n" + "x" * 4096,
         encoding="utf-8",
     )
-    from cli_agent_orchestrator.services.settings_service import get_vault_config
+    from museloop.services.settings_service import get_vault_config
 
     reconcile(
         get_vault_config().vaults[0],

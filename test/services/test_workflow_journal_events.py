@@ -30,9 +30,9 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services.workflow_journal import EventRow, GapMarker
+from museloop.clients import database
+from museloop.services import workflow_journal
+from museloop.services.workflow_journal import EventRow, GapMarker
 
 
 @pytest.fixture(autouse=True)
@@ -45,7 +45,7 @@ def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     into this one (each test gets a unique tmp path anyway).
     """
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     workflow_journal._event_migrated_paths.clear()
     yield db_path
     workflow_journal._event_migrated_paths.clear()

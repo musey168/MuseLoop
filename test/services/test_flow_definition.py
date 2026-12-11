@@ -13,9 +13,9 @@ from pathlib import Path
 import frontmatter  # type: ignore
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.services import flow_service
+from museloop.clients import database
+from museloop.models.kiro_engine import KiroEngine
+from museloop.services import flow_service
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
@@ -509,7 +509,7 @@ def write_flow_file(home, name="daily-report", schedule="0 9 * * *", extra="", b
 
 
 def register_flow(home, name="daily-report", enabled=True, **file_args):
-    """A flow file under ``home/flows`` registered the way ``cao schedule add`` does."""
+    """A flow file under ``home/flows`` registered the way ``museloop schedule add`` does."""
     path = write_flow_file(home, name, **file_args)
     flow_service.add_flow(str(path))
     if not enabled:

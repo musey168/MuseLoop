@@ -13,16 +13,16 @@ import pytest
 from libtmux.constants import PaneDirection
 from libtmux.exc import LibTmuxException
 
-from cli_agent_orchestrator.clients.tmux import TERMINAL_MARK_OPTION
+from museloop.clients.tmux import TERMINAL_MARK_OPTION
 
 
 @pytest.fixture
 def tmux():
-    with patch("cli_agent_orchestrator.clients.tmux.libtmux") as mock_libtmux:
+    with patch("museloop.clients.tmux.libtmux") as mock_libtmux:
         mock_server = MagicMock()
         mock_libtmux.Server.return_value = mock_server
 
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.clients.tmux import TmuxClient
 
         client = TmuxClient(pane_mode=True)
         client.server = mock_server
@@ -32,11 +32,11 @@ def tmux():
 @pytest.fixture
 def window_mode_tmux():
     """A client in the default mode, which must ask tmux nothing to address a terminal."""
-    with patch("cli_agent_orchestrator.clients.tmux.libtmux") as mock_libtmux:
+    with patch("museloop.clients.tmux.libtmux") as mock_libtmux:
         mock_server = MagicMock()
         mock_libtmux.Server.return_value = mock_server
 
-        from cli_agent_orchestrator.clients.tmux import TmuxClient
+        from museloop.clients.tmux import TmuxClient
 
         client = TmuxClient()
         client.server = mock_server
@@ -189,12 +189,12 @@ class TestCreatePane:
         return session, host_window
 
     def test_marks_the_new_pane_with_the_terminal_name(self, tmux, tmp_path):
-        from cli_agent_orchestrator.clients.tmux import TERMINAL_ID_OPTION, TERMINAL_MARK_OPTION
+        from museloop.clients.tmux import TERMINAL_ID_OPTION, TERMINAL_MARK_OPTION
 
         _, host_window = self._session(tmux)
         new_pane = host_window.split.return_value
 
-        result = tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+        result = tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
 
         assert result == "coder-3"
         # The name mark addresses the pane for lookups; the id mark is what
@@ -207,7 +207,7 @@ class TestCreatePane:
     def test_raises_the_shared_servers_history_limit(self, tmux, tmp_path):
         """A session that predates this fix must still get the scrollback floor
         raised before the split pane exists (#728)."""
-        from cli_agent_orchestrator.constants import TMUX_HISTORY_LIMIT
+        from museloop.constants import TMUX_HISTORY_LIMIT
 
         self._session(tmux)
 
@@ -218,7 +218,7 @@ class TestCreatePane:
 
         tmux.server.cmd.side_effect = cmd
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
 
         tmux.server.cmd.assert_any_call(
             "start-server", ";", "set-option", "-g", "history-limit", str(TMUX_HISTORY_LIMIT)
@@ -227,7 +227,7 @@ class TestCreatePane:
     def test_rebalances_the_window(self, tmux, tmp_path):
         _, host_window = self._session(tmux)
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
 
         host_window.select_layout.assert_called_once_with("tiled")
 
@@ -235,7 +235,7 @@ class TestCreatePane:
     def test_applies_the_requested_layout(self, tmux, tmp_path, layout):
         _, host_window = self._session(tmux)
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path), pane_layout=layout)
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path), pane_layout=layout)
 
         host_window.select_layout.assert_called_once_with(layout)
 
@@ -243,7 +243,7 @@ class TestCreatePane:
         """The one layout chosen by someone who arranges the window themselves."""
         _, host_window = self._session(tmux)
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path), pane_layout="none")
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path), pane_layout="none")
 
         host_window.select_layout.assert_not_called()
 
@@ -261,7 +261,7 @@ class TestCreatePane:
         the one the layout settles on -- so a mismatch caps the window early."""
         _, host_window = self._session(tmux)
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path), pane_layout=layout)
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path), pane_layout=layout)
 
         assert host_window.split.call_args.kwargs["direction"] is direction
 
@@ -271,7 +271,7 @@ class TestCreatePane:
 
         with pytest.raises(ValueError, match="even-vertical"):
             tmux.create_pane(
-                "ses", "cao-agents", "coder-3", "tid", str(tmp_path), pane_layout="grid"
+                "ses", "museloop-agents", "coder-3", "tid", str(tmp_path), pane_layout="grid"
             )
 
     def test_an_unknown_layout_is_refused_before_the_host_window_exists(self, tmux, tmp_path):
@@ -282,16 +282,16 @@ class TestCreatePane:
 
         with pytest.raises(ValueError, match="even-vertical"):
             tmux.create_pane(
-                "ses", "cao-agents", "coder-3", "tid", str(tmp_path), pane_layout="grid"
+                "ses", "museloop-agents", "coder-3", "tid", str(tmp_path), pane_layout="grid"
             )
         session.new_window.assert_not_called()
 
     def test_carries_the_terminal_id_into_the_pane_environment(self, tmux, tmp_path):
         _, host_window = self._session(tmux)
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid-42", str(tmp_path))
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid-42", str(tmp_path))
 
-        assert host_window.split.call_args.kwargs["environment"]["CAO_TERMINAL_ID"] == "tid-42"
+        assert host_window.split.call_args.kwargs["environment"]["MUSELOOP_TERMINAL_ID"] == "tid-42"
 
     def test_split_pane_sets_histfile_to_dev_null_over_forwarded(self, tmux, tmp_path):
         """The pane shell must not write agent launch commands to the user's history."""
@@ -299,7 +299,7 @@ class TestCreatePane:
 
         tmux.create_pane(
             "ses",
-            "cao-agents",
+            "museloop-agents",
             "coder-3",
             "tid-42",
             str(tmp_path),
@@ -314,7 +314,7 @@ class TestCreatePane:
 
         tmux.create_pane(
             "ses",
-            "cao-agents",
+            "museloop-agents",
             "coder-3",
             "tid-42",
             str(tmp_path),
@@ -328,19 +328,19 @@ class TestCreatePane:
         _, host_window = self._session(tmux, existing_marks=["coder-3"])
 
         with pytest.raises(ValueError, match="already exists"):
-            tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+            tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
         host_window.split.assert_not_called()
 
     def test_an_absent_host_window_is_created(self, tmux, tmp_path):
-        """Nothing in CAO makes this window, so the first pane terminal must."""
-        from cli_agent_orchestrator.clients.tmux import TERMINAL_ID_OPTION, TERMINAL_MARK_OPTION
+        """Nothing in MUSELOOP makes this window, so the first pane terminal must."""
+        from museloop.clients.tmux import TERMINAL_ID_OPTION, TERMINAL_MARK_OPTION
 
         session = session_with()
         tmux.server.sessions.get.return_value = session
         new_pane = session.new_window.return_value.panes[0]
 
-        assert tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path)) == "coder-3"
-        assert session.new_window.call_args.kwargs["window_name"] == "cao-agents"
+        assert tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path)) == "coder-3"
+        assert session.new_window.call_args.kwargs["window_name"] == "museloop-agents"
         assert new_pane.set_option.call_args_list == [
             call(TERMINAL_MARK_OPTION, "coder-3"),
             call(TERMINAL_ID_OPTION, "tid"),
@@ -348,13 +348,13 @@ class TestCreatePane:
 
     def test_a_full_host_window_asks_for_a_window_instead(self, tmux, tmp_path):
         """tmux refuses a split for want of space with a plain LibTmuxException."""
-        from cli_agent_orchestrator.clients.tmux import PaneSpawnUnavailable
+        from museloop.clients.tmux import PaneSpawnUnavailable
 
         _, host_window = self._session(tmux)
         host_window.split.side_effect = LibTmuxException("no space for new pane")
 
         with pytest.raises(PaneSpawnUnavailable):
-            tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+            tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
 
 
 # ── teardown and attach ──────────────────────────────────────────────
@@ -365,14 +365,14 @@ class TestKillReachesThePane:
         pane = marked_pane("coder-3", "%4")
         tmux.server.sessions.get.return_value = session_with(panes=[pane])
 
-        assert tmux.kill_window("cao-ses", "coder-3") is True
+        assert tmux.kill_window("museloop-ses", "coder-3") is True
         pane.kill.assert_called_once()
 
     def test_unknown_terminal_is_not_a_kill(self, tmux):
         pane = marked_pane("reviewer-7", "%3")
         tmux.server.sessions.get.return_value = session_with(panes=[pane])
 
-        assert tmux.kill_window("cao-ses", "coder-3") is False
+        assert tmux.kill_window("museloop-ses", "coder-3") is False
         pane.kill.assert_not_called()
 
 
@@ -421,7 +421,7 @@ class TestWebViewAttachPlan:
         assert argv[argv.index("link-window") + 2] == "ses:win"
 
     def test_an_unreadable_listing_raises_instead_of_needing_no_focus(self, tmux):
-        from cli_agent_orchestrator.clients.tmux import TmuxLookupError
+        from museloop.clients.tmux import TmuxLookupError
 
         tmux.server.sessions.get.side_effect = ValueError("not enough values to unpack")
 
@@ -449,7 +449,7 @@ class TestWebViewAttachPlan:
         tmux.server.cmd.assert_not_called()
 
     def test_select_pane_failure_raises(self, tmux):
-        from cli_agent_orchestrator.clients.tmux import TmuxLookupError
+        from museloop.clients.tmux import TmuxLookupError
 
         tmux.server.cmd.return_value = MagicMock(returncode=1, stderr=["can't find pane: %4"])
 
@@ -459,12 +459,12 @@ class TestWebViewAttachPlan:
 
 class TestWebViewArgv:
     def test_view_is_private_and_tagged_with_its_owner(self):
-        from cli_agent_orchestrator.clients.tmux import web_view_attach_argv
+        from museloop.clients.tmux import web_view_attach_argv
 
-        argv = web_view_attach_argv("cao-s", "cao-s:w", view_name="caoweb-x")
+        argv = web_view_attach_argv("museloop-s", "museloop-s:w", view_name="museloopweb-x")
 
-        assert argv[argv.index("attach-session") + 2] == "caoweb-x"
-        assert argv[argv.index("@cao_web_view_of") + 1] == "cao-s"
+        assert argv[argv.index("attach-session") + 2] == "museloopweb-x"
+        assert argv[argv.index("@museloop_web_view_of") + 1] == "museloop-s"
         # The placeholder window is gone before anything attaches.
         assert argv.index("kill-window") < argv.index("attach-session")
         # destroy-unattached only after attaching: set earlier it kills the view.
@@ -482,31 +482,31 @@ class TestWebViewArgv:
         ],
     )
     def test_view_sets_session_options_before_attaching(self, option, value):
-        from cli_agent_orchestrator.clients.tmux import web_view_attach_argv
+        from museloop.clients.tmux import web_view_attach_argv
 
-        argv = web_view_attach_argv("cao-s", "cao-s:w", view_name="caoweb-x")
+        argv = web_view_attach_argv("museloop-s", "museloop-s:w", view_name="museloopweb-x")
 
         at = argv.index(option)
-        assert argv[at - 3 : at + 2] == ["set-option", "-t", "caoweb-x", option, value]
+        assert argv[at - 3 : at + 2] == ["set-option", "-t", "museloopweb-x", option, value]
         assert at < argv.index("attach-session")
 
     def test_web_view_owner_maps_only_views(self):
-        from cli_agent_orchestrator.clients.tmux import web_view_owner
+        from museloop.clients.tmux import web_view_owner
 
-        owners = {"caoweb-x": "cao-s"}
-        assert web_view_owner("caoweb-x", owners.get) == "cao-s"
-        assert web_view_owner("caoweb-gone", owners.get) is None
-        assert web_view_owner("cao-s", owners.get) == "cao-s"
+        owners = {"museloopweb-x": "museloop-s"}
+        assert web_view_owner("museloopweb-x", owners.get) == "museloop-s"
+        assert web_view_owner("museloopweb-gone", owners.get) is None
+        assert web_view_owner("museloop-s", owners.get) == "museloop-s"
         assert web_view_owner(None, owners.get) is None
 
-    def test_view_names_never_look_like_cao_sessions(self):
-        from cli_agent_orchestrator.clients.tmux import web_view_attach_argv
-        from cli_agent_orchestrator.constants import SESSION_PREFIX
+    def test_view_names_never_look_like_museloop_sessions(self):
+        from museloop.clients.tmux import web_view_attach_argv
+        from museloop.constants import SESSION_PREFIX
 
-        argv = web_view_attach_argv("cao-s", "cao-s:w")
+        argv = web_view_attach_argv("museloop-s", "museloop-s:w")
         view = argv[argv.index("attach-session") + 2]
-        assert view.startswith("caoweb-") and not view.startswith(SESSION_PREFIX)
-        assert web_view_attach_argv("cao-s", "cao-s:w") != argv  # fresh name each time
+        assert view.startswith("museloopweb-") and not view.startswith(SESSION_PREFIX)
+        assert web_view_attach_argv("museloop-s", "museloop-s:w") != argv  # fresh name each time
 
 
 class TestWebViewCleanup:
@@ -514,29 +514,29 @@ class TestWebViewCleanup:
         listing = MagicMock(
             returncode=0,
             stdout=[
-                "caoweb-a|cao-s",
-                "caoweb-b|cao-other",
-                "caoweb-c|",
-                "personal|cao-s",
+                "museloopweb-a|museloop-s",
+                "museloopweb-b|museloop-other",
+                "museloopweb-c|",
+                "personal|museloop-s",
             ],
         )
         tmux.server.cmd.return_value = listing
         tmux.server.sessions.get.return_value = None  # session itself already gone
 
-        tmux.kill_session("cao-s")
+        tmux.kill_session("museloop-s")
 
         kills = [c.args for c in tmux.server.cmd.call_args_list if c.args[0] == "kill-session"]
-        assert kills == [("kill-session", "-t", "=caoweb-a")]
+        assert kills == [("kill-session", "-t", "=museloopweb-a")]
 
     def test_view_listing_failure_does_not_block_teardown(self, tmux):
         tmux.server.cmd.side_effect = RuntimeError("socket gone")
         tmux.server.sessions.get.return_value = None
 
-        assert tmux.kill_session("cao-s") is False  # absent, not an exception
+        assert tmux.kill_session("museloop-s") is False  # absent, not an exception
 
     def test_unhinted_identity_scan_skips_views(self, tmux):
         real, view = MagicMock(), MagicMock()
-        real.name, view.name = "cao-s", "caoweb-1"
+        real.name, view.name = "museloop-s", "museloopweb-1"
         tmux.server.sessions = [real, view]
 
         assert tmux._sessions_for_identity_scan(None) == [real]
@@ -574,17 +574,17 @@ class TestPaneCaptions:
         passes on a format tmux would refuse. Renaming the mark fails this on
         purpose: the renamed format has not been put in front of tmux.
         """
-        from cli_agent_orchestrator.clients.tmux import BORDER_CAPTION_FORMAT
+        from museloop.clients.tmux import BORDER_CAPTION_FORMAT
 
-        assert BORDER_CAPTION_FORMAT == " #{?@cao_terminal,#{@cao_terminal},#{pane_index}} "
+        assert BORDER_CAPTION_FORMAT == " #{?@museloop_terminal,#{@museloop_terminal},#{pane_index}} "
 
     def test_the_caption_never_reads_the_pane_title(self):
-        from cli_agent_orchestrator.clients.tmux import BORDER_CAPTION_FORMAT
+        from museloop.clients.tmux import BORDER_CAPTION_FORMAT
 
         assert "pane_title" not in BORDER_CAPTION_FORMAT
 
     def test_a_created_host_window_is_captioned(self, tmux, tmp_path):
-        from cli_agent_orchestrator.clients.tmux import (
+        from museloop.clients.tmux import (
             BORDER_CAPTION_FORMAT,
             BORDER_FORMAT_OPTION,
             BORDER_STATUS_OPTION,
@@ -596,7 +596,7 @@ class TestPaneCaptions:
         session.new_window.return_value = window
         tmux.server.sessions.get.return_value = session
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
 
         assert window.set_option.call_args_list == [
             call(BORDER_STATUS_OPTION, BORDER_STATUS_TOP),
@@ -604,14 +604,14 @@ class TestPaneCaptions:
         ]
 
     def test_a_window_opened_before_captions_existed_gets_them(self, tmux, tmp_path):
-        """The window outlives cao-server, so creation time is not the only chance."""
-        from cli_agent_orchestrator.clients.tmux import BORDER_STATUS_OPTION
+        """The window outlives museloop-server, so creation time is not the only chance."""
+        from museloop.clients.tmux import BORDER_STATUS_OPTION
 
         window = host_window()
         session = session_with(window=window)
         tmux.server.sessions.get.return_value = session
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
 
         assert BORDER_STATUS_OPTION in str(window.set_option.call_args_list)
 
@@ -622,7 +622,7 @@ class TestPaneCaptions:
         session = session_with(window=window)
         tmux.server.sessions.get.return_value = session
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
 
         window.set_option.assert_not_called()
 
@@ -632,7 +632,7 @@ class TestPaneCaptions:
         session.new_window.return_value = host_window()
         tmux.server.sessions.get.return_value = session
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
 
         for mock in (session.set_option, tmux.server.set_option):
             assert not [c for c in mock.call_args_list if "pane-border" in str(c)]
@@ -645,7 +645,7 @@ class TestPaneCaptions:
         session.new_window.return_value = window
         tmux.server.sessions.get.return_value = session
 
-        assert tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path)) == "coder-3"
+        assert tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path)) == "coder-3"
 
     def test_a_tmux_that_refuses_the_read_still_gives_the_terminal(self, tmux, tmp_path):
         """Asking the window what it set is the first thing that can fail."""
@@ -654,7 +654,7 @@ class TestPaneCaptions:
         session = session_with(window=window)
         tmux.server.sessions.get.return_value = session
 
-        assert tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path)) == "coder-3"
+        assert tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path)) == "coder-3"
 
     def test_the_caption_comes_after_the_split(self, tmux, tmp_path):
         """A caption costs a row per pane, so it must not decide whether this fits."""
@@ -662,7 +662,7 @@ class TestPaneCaptions:
         session = session_with(window=window)
         tmux.server.sessions.get.return_value = session
 
-        tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+        tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
 
         names = [c[0] for c in window.mock_calls]
         assert names.index("split") < names.index("set_option")
@@ -673,7 +673,7 @@ class TestPaneCaptions:
         Otherwise a window already at capacity when it was opened by an earlier
         version would never be captioned: every spawn into it raises first.
         """
-        from cli_agent_orchestrator.clients.tmux import (
+        from museloop.clients.tmux import (
             BORDER_STATUS_OPTION,
             PaneSpawnUnavailable,
         )
@@ -684,7 +684,7 @@ class TestPaneCaptions:
         tmux.server.sessions.get.return_value = session
 
         with pytest.raises(PaneSpawnUnavailable):
-            tmux.create_pane("ses", "cao-agents", "coder-3", "tid", str(tmp_path))
+            tmux.create_pane("ses", "museloop-agents", "coder-3", "tid", str(tmp_path))
 
         assert BORDER_STATUS_OPTION in str(window.set_option.call_args_list)
 

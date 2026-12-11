@@ -1,4 +1,4 @@
-"""Kiro launches run the agent CAO asked for, or nothing (#1074).
+"""Kiro launches run the agent MUSELOOP asked for, or nothing (#1074).
 
 kiro-cli does not refuse an ``--agent`` it cannot load: it prints ``agent "<name>"
 not found, using "kiro_default"`` and starts its built-in default agent with every
@@ -22,28 +22,28 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
-from cli_agent_orchestrator.clients.database import create_terminal as db_create_terminal
-from cli_agent_orchestrator.clients.database import delete_terminal as db_delete_terminal
-from cli_agent_orchestrator.clients.database import (
+from museloop.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
+from museloop.clients.database import create_terminal as db_create_terminal
+from museloop.clients.database import delete_terminal as db_delete_terminal
+from museloop.clients.database import (
     terminal_id_in_use,
     update_terminal_deferred_init_failure,
 )
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.inbox import MessageStatus, OrchestrationType
-from cli_agent_orchestrator.models.terminal import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.inbox import MessageStatus, OrchestrationType
+from museloop.models.terminal import (
     ProviderExitedInputBlockedError,
     TerminalInputBlockedError,
     TerminalInputBlockedReason,
     TerminalStatus,
 )
-from cli_agent_orchestrator.providers.kiro_capabilities import KiroCapabilities
-from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
-from cli_agent_orchestrator.providers.kiro_identity import KiroAgentIdentityError
-from cli_agent_orchestrator.services import install_service, session_env, terminal_service
-from cli_agent_orchestrator.services.terminal_service import create_terminal
+from museloop.providers.kiro_capabilities import KiroCapabilities
+from museloop.providers.kiro_cli import KiroCliProvider
+from museloop.providers.kiro_identity import KiroAgentIdentityError
+from museloop.services import install_service, session_env, terminal_service
+from museloop.services.terminal_service import create_terminal
 
-_MODULE = "cli_agent_orchestrator.services.terminal_service"
+_MODULE = "museloop.services.terminal_service"
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
@@ -108,7 +108,7 @@ def allocation():
             providers=providers,
             provider=provider,
         )
-    session_env.clear_session_env("cao-session")
+    session_env.clear_session_env("museloop-session")
 
 
 def _assert_nothing_allocated(allocation):
@@ -136,7 +136,7 @@ class TestBeforeLaunch:
         self, agent_dirs, allocation, caplog
     ):
         with (
-            caplog.at_level("WARNING", logger="cli_agent_orchestrator.providers.kiro_identity"),
+            caplog.at_level("WARNING", logger="museloop.providers.kiro_identity"),
             pytest.raises(KiroAgentIdentityError) as excinfo,
         ):
             await _create(agent_dirs)
@@ -144,7 +144,7 @@ class TestBeforeLaunch:
         assert excinfo.value.kind == "agent_not_found"
         message = str(excinfo.value)
         assert "kiro_default" in message
-        assert "cao install developer --provider kiro_cli" in message
+        assert "museloop install developer --provider kiro_cli" in message
         # The searched directories are in the server log, never in the message.
         assert str(agent_dirs.root) not in message
         logged = "\n".join(r.getMessage() for r in caplog.records)
@@ -153,7 +153,7 @@ class TestBeforeLaunch:
 
     @pytest.mark.asyncio
     async def test_an_installed_agent_launches_as_before(self, agent_dirs, allocation):
-        """Back-compat: the same create, with the file `cao install` writes, is untouched."""
+        """Back-compat: the same create, with the file `museloop install` writes, is untouched."""
         (agent_dirs.installed / "developer.json").write_text(json.dumps({"name": "developer"}))
 
         terminal = await _create(agent_dirs)
@@ -190,7 +190,7 @@ class TestBeforeLaunch:
     ):
         """A window added to an existing session launches with the session env under
         its own, so a KIRO_HOME forwarded at session creation counts."""
-        from cli_agent_orchestrator.services.session_env import (
+        from museloop.services.session_env import (
             clear_session_env,
             set_session_env,
         )
@@ -205,7 +205,7 @@ class TestBeforeLaunch:
             return await create_terminal(
                 provider="kiro_cli",
                 agent_profile="developer",
-                session_name="cao-existing",
+                session_name="museloop-existing",
                 new_session=False,
                 working_directory=str(agent_dirs.cwd),
                 kiro_capability_probe=_probe(),
@@ -213,11 +213,11 @@ class TestBeforeLaunch:
 
         with pytest.raises(KiroAgentIdentityError):
             await _add_window()
-        set_session_env("cao-existing", {"KIRO_HOME": str(kiro_home)})
+        set_session_env("museloop-existing", {"KIRO_HOME": str(kiro_home)})
         try:
             await _add_window()
         finally:
-            clear_session_env("cao-existing")
+            clear_session_env("museloop-existing")
 
         allocation.providers.create_provider.assert_called_once()
 
@@ -244,7 +244,7 @@ class TestBeforeLaunch:
         assert threads and threading.main_thread() not in threads
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("agent", ["kiro_default", "cao-null"])
+    @pytest.mark.parametrize("agent", ["kiro_default", "museloop-null"])
     async def test_a_fallback_agent_name_is_refused_even_when_a_file_exists(
         self, agent_dirs, allocation, agent
     ):
@@ -274,19 +274,19 @@ class TestDeferredLaunchTypesNothingIntoAWrongAgent:
     @pytest.mark.asyncio
     async def test_a_fallback_header_ends_the_launch_before_the_task(self, monkeypatch):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0
+            "museloop.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0
         )
         surface = AsyncMock()
         dispatch = Mock()
         with (
-            patch("cli_agent_orchestrator.providers.kiro_cli.get_backend") as backend,
-            patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell", return_value=True),
-            patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status", return_value=True),
+            patch("museloop.providers.kiro_cli.get_backend") as backend,
+            patch("museloop.providers.kiro_cli.wait_for_shell", return_value=True),
+            patch("museloop.providers.kiro_cli.wait_until_status", return_value=True),
             patch(
-                "cli_agent_orchestrator.providers.kiro_cli.load_agent_profile",
+                "museloop.providers.kiro_cli.load_agent_profile",
                 side_effect=FileNotFoundError("no profile"),
             ),
-            patch("cli_agent_orchestrator.services.status_monitor.status_monitor") as monitor,
+            patch("museloop.services.status_monitor.status_monitor") as monitor,
             patch.object(terminal_service, "dispatch_input", dispatch),
             patch.object(terminal_service, "_surface_deferred_init_failure", surface),
             patch.object(terminal_service, "_clear_deferred_init_external_owner", AsyncMock()),
@@ -299,7 +299,7 @@ class TestDeferredLaunchTypesNothingIntoAWrongAgent:
                 "kiro_default · auto · ◔ 4% · Midway: 10h 20m\n"
                 "›  ask a question or describe a task ↵\n"
             )
-            provider = KiroCliProvider("1e293d67", "cao-session", "developer-abcd", "developer")
+            provider = KiroCliProvider("1e293d67", "museloop-session", "developer-abcd", "developer")
 
             task = terminal_service._schedule_deferred_init(
                 provider, "1e293d67", "TASK-CANARY do the work", None, None
@@ -341,7 +341,7 @@ def pane(tmp_path, monkeypatch):
     logs.mkdir()
     monkeypatch.setattr(terminal_service, "TERMINAL_LOG_DIR", logs)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0
+        "museloop.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0
     )
     backend = MagicMock()
     backend.get_history.return_value = _FALLBACK_SCREEN
@@ -353,13 +353,13 @@ def pane(tmp_path, monkeypatch):
     )
     notify = Mock(wraps=terminal_service._notify_caller_of_deferred_failure)
     with (
-        patch("cli_agent_orchestrator.providers.kiro_cli.get_backend", return_value=backend),
+        patch("museloop.providers.kiro_cli.get_backend", return_value=backend),
         patch.object(terminal_service, "get_backend", return_value=backend),
-        patch("cli_agent_orchestrator.services.inbox_service.get_backend", return_value=backend),
-        patch("cli_agent_orchestrator.providers.kiro_cli.wait_for_shell", return_value=True),
-        patch("cli_agent_orchestrator.providers.kiro_cli.wait_until_status", return_value=True),
+        patch("museloop.services.inbox_service.get_backend", return_value=backend),
+        patch("museloop.providers.kiro_cli.wait_for_shell", return_value=True),
+        patch("museloop.providers.kiro_cli.wait_until_status", return_value=True),
         patch(
-            "cli_agent_orchestrator.providers.kiro_cli.load_agent_profile",
+            "museloop.providers.kiro_cli.load_agent_profile",
             side_effect=FileNotFoundError("no profile"),
         ),
         patch.object(terminal_service, "get_herdr_inbox_service", return_value=None),
@@ -375,11 +375,11 @@ def pane(tmp_path, monkeypatch):
 
 def _row(terminal_id=_TID, *, identity_verified, provider="kiro_cli", external_owner=True, **kw):
     """A real registry row with its identity record set explicitly (#1074)."""
-    from cli_agent_orchestrator.clients.database import create_terminal as db_create
+    from museloop.clients.database import create_terminal as db_create
 
     db_create(
         terminal_id,
-        "cao-session",
+        "museloop-session",
         "developer-abcd",
         provider,
         "developer",
@@ -392,7 +392,7 @@ def _row(terminal_id=_TID, *, identity_verified, provider="kiro_cli", external_o
 
 @pytest.fixture
 def external_owner_row(pane):
-    """A deferred Kiro launch with no caller (``cao launch --headless … "task"``,
+    """A deferred Kiro launch with no caller (``museloop launch --headless … "task"``,
     ``POST /sessions`` with ``initial_message``), as create_terminal writes it: the
     external-owner bit set and ``identity_verified`` False."""
     _row(identity_verified=False)
@@ -489,8 +489,8 @@ def _refused(terminal_id, reason=TerminalInputBlockedReason.INIT_FAILED):
 
 def _inbox_status(terminal_id):
     """Queue one message for the terminal, run inbox delivery once, read its status."""
-    from cli_agent_orchestrator.clients.database import create_inbox_message, get_inbox_messages
-    from cli_agent_orchestrator.services.inbox_service import InboxService
+    from museloop.clients.database import create_inbox_message, get_inbox_messages
+    from museloop.services.inbox_service import InboxService
 
     create_inbox_message("0000aaaa", terminal_id, "INBOX-CANARY")
     InboxService().deliver_pending(terminal_id)
@@ -524,7 +524,7 @@ def _blocking_header_read(backend, screen=_HEALTHY_SCREEN):
 
 
 async def _refused_deferred_launch(row, dispatch=None):
-    provider = KiroCliProvider(row.id, "cao-session", "developer-abcd", "developer")
+    provider = KiroCliProvider(row.id, "museloop-session", "developer-abcd", "developer")
     with patch.object(terminal_service, "dispatch_input", dispatch or Mock()):
         task = terminal_service._schedule_deferred_init(
             provider, row.id, "TASK-CANARY do the work", None, None, delete_on_failure=False
@@ -564,7 +564,7 @@ class TestHealthyLaunchesRecordTheCheckBeforeAnyTask:
             seen.append(terminal_service.get_terminal_metadata(terminal_id)["identity_verified"])
             return real_dispatch(terminal_id, message, **kwargs)
 
-        provider = KiroCliProvider(tid, "cao-session", "developer-abcd", "developer")
+        provider = KiroCliProvider(tid, "museloop-session", "developer-abcd", "developer")
         with (
             _a_typing_provider(),
             patch.object(terminal_service, "dispatch_input", spy),
@@ -594,8 +594,8 @@ class TestHealthyLaunchesRecordTheCheckBeforeAnyTask:
     ):
         from fastapi.testclient import TestClient
 
-        from cli_agent_orchestrator.api.main import app
-        from cli_agent_orchestrator.plugins import PluginRegistry
+        from museloop.api.main import app
+        from museloop.plugins import PluginRegistry
 
         pane.backend.get_history.return_value = _HEALTHY_SCREEN
 
@@ -657,7 +657,7 @@ class TestTheIdIsAllocatedBeforeItIsMarkedInFlight:
         # A deleted terminal whose idempotency mapping is retained still holds its id.
         db_create_terminal(
             "aaaaaaaa",
-            "cao-old",
+            "museloop-old",
             "developer-old",
             "kiro_cli",
             "developer",
@@ -722,8 +722,8 @@ class TestTheIdIsAllocatedBeforeItIsMarkedInFlight:
     async def test_running_out_of_ids_answers_500_on_the_create_route(self, kiro_create, pane):
         from fastapi.testclient import TestClient
 
-        from cli_agent_orchestrator.api.main import app
-        from cli_agent_orchestrator.plugins import PluginRegistry
+        from museloop.api.main import app
+        from museloop.plugins import PluginRegistry
 
         held = _row("aaaaaaaa", identity_verified=True)
         app.state.plugin_registry = PluginRegistry()
@@ -747,15 +747,15 @@ class TestTheIdIsAllocatedBeforeItIsMarkedInFlight:
 
 class TestAKiroInitThatEndsBeforeItsCheckIsUntrusted:
     """A Kiro launch whose init ends before its header check passed is reclaimed
-    and refused input, whatever ended it (#1074): CAO never confirmed which agent
+    and refused input, whatever ended it (#1074): MUSELOOP never confirmed which agent
     that pane is running."""
 
     @pytest.mark.asyncio
     async def test_a_timeout_before_the_header_check(self, external_owner_row):
         row = external_owner_row
-        provider = KiroCliProvider(row.id, "cao-session", "developer-abcd", "developer")
+        provider = KiroCliProvider(row.id, "museloop-session", "developer-abcd", "developer")
         with patch(
-            "cli_agent_orchestrator.providers.kiro_cli.wait_until_status", return_value=False
+            "museloop.providers.kiro_cli.wait_until_status", return_value=False
         ):
             task = terminal_service._schedule_deferred_init(
                 provider, row.id, "TASK-CANARY", None, None, delete_on_failure=False
@@ -766,7 +766,7 @@ class TestAKiroInitThatEndsBeforeItsCheckIsUntrusted:
         assert failure["exception_type"] == "TimeoutError"
         assert failure["untrusted_runtime"] is True
         row.backend.cleanup_terminal_exact.assert_called_once_with(
-            row.id, "cao-session", "developer-abcd", close=True
+            row.id, "museloop-session", "developer-abcd", close=True
         )
         assert terminal_service.get_terminal_metadata(row.id)["deferred_init_runtime_reclaimed"]
         notification = row.notify.call_args.args[1]
@@ -808,7 +808,7 @@ class TestAKiroInitThatEndsBeforeItsCheckIsUntrusted:
         assert (failure["kind"], failure["exception_type"]) == ("interrupted_init", "ServerRestart")
         assert failure["untrusted_runtime"] is True
         pane.backend.cleanup_terminal_exact.assert_called_once_with(
-            tid, "cao-session", "developer-abcd", close=True
+            tid, "museloop-session", "developer-abcd", close=True
         )
         assert terminal_service.get_terminal_metadata(tid)["deferred_init_runtime_reclaimed"]
         _refused(tid)
@@ -869,7 +869,7 @@ class TestAKiroInitThatEndsBeforeItsCheckIsUntrusted:
 class TestRestartsAroundTheRecord:
     @pytest.mark.asyncio
     async def test_a_restart_during_delivery_after_verification_accepts_the_resend(self, pane):
-        """Verified before the restart: the pane is the agent CAO asked for, so the
+        """Verified before the restart: the pane is the agent MUSELOOP asked for, so the
         interrupted_init row keeps its runtime and accepts the re-send, and "re-send
         the task" stays true."""
         tid = _row(identity_verified=True, initial_delivery={"state": "pending"})
@@ -895,7 +895,7 @@ class TestRestartsAroundTheRecord:
 
         assert _failure(tid)["untrusted_runtime"] is True
         pane.backend.cleanup_terminal_exact.assert_called_once_with(
-            tid, "cao-session", "developer-abcd", close=True
+            tid, "museloop-session", "developer-abcd", close=True
         )
         assert terminal_service.get_terminal_metadata(tid) is not None  # never deleted
         _refused(tid)
@@ -934,7 +934,7 @@ class TestRestartsAroundTheRecord:
 class TestInputBeforeOrWithoutTheRecord:
     @pytest.mark.asyncio
     async def test_input_during_init_waits_and_is_delivered_once_verified(self, kiro_create, pane):
-        """The race the inbox could hit: Kiro reaches its prompt before CAO reads
+        """The race the inbox could hit: Kiro reaches its prompt before MUSELOOP reads
         the header. Input is refused as pending, the inbox message stays pending,
         and it is delivered once the check is recorded."""
         reached, release = _blocking_header_read(pane.backend)
@@ -949,8 +949,8 @@ class TestInputBeforeOrWithoutTheRecord:
             release.set()
         await asyncio.gather(*list(terminal_service._deferred_init_tasks))
 
-        from cli_agent_orchestrator.clients.database import get_inbox_messages
-        from cli_agent_orchestrator.services.inbox_service import InboxService
+        from museloop.clients.database import get_inbox_messages
+        from museloop.services.inbox_service import InboxService
 
         assert terminal_service.get_terminal_metadata(terminal.id)["identity_verified"] is True
         with _a_typing_provider():
@@ -1051,7 +1051,7 @@ class TestARecordThatLandsBetweenTheRowReadAndTheGate:
 
         assert "SEND-CANARY" in _typed(pane.backend)
         pane.backend.send_special_key.assert_called_once_with(
-            "cao-session", "developer-abcd", "Enter"
+            "museloop-session", "developer-abcd", "Enter"
         )
 
     def test_a_row_still_unverified_when_read_again_stays_refused(self, pane):
@@ -1203,7 +1203,7 @@ class TestTheRecordAndItsFailures:
 
         tid = _row(identity_verified=False)
         pane.backend.get_history.return_value = _HEALTHY_SCREEN
-        provider = KiroCliProvider(tid, "cao-session", "developer-abcd", "developer")
+        provider = KiroCliProvider(tid, "museloop-session", "developer-abcd", "developer")
         with patch.object(
             terminal_service,
             "mark_terminal_identity_verified",
@@ -1333,7 +1333,7 @@ class TestARefusedIdentityIsNeverLeftRunning:
         row.backend.send_special_key.assert_not_called()
         # Closed by exact terminal identity, never by the reusable window name.
         row.backend.cleanup_terminal_exact.assert_called_once_with(
-            row.id, "cao-session", "developer-abcd", close=True
+            row.id, "museloop-session", "developer-abcd", close=True
         )
         row.backend.kill_window.assert_not_called()
         metadata = terminal_service.get_terminal_metadata(row.id)
@@ -1414,7 +1414,7 @@ class TestVerifiedTerminalsTakeInputAndKeys:
         assert terminal_service.send_special_key(tid, "Enter") is True
 
         pane.backend.send_special_key.assert_called_once_with(
-            "cao-session", "developer-abcd", "Enter"
+            "museloop-session", "developer-abcd", "Enter"
         )
 
 
@@ -1440,8 +1440,8 @@ class TestAV2HeaderWithAnEffortColumnLaunches:
     async def test_a_synchronous_create_is_verified_and_typed_into(self, kiro_create, pane):
         from fastapi.testclient import TestClient
 
-        from cli_agent_orchestrator.api.main import app
-        from cli_agent_orchestrator.plugins import PluginRegistry
+        from museloop.api.main import app
+        from museloop.plugins import PluginRegistry
 
         pane.backend.get_history.return_value = _effort_screen()
 
@@ -1464,7 +1464,7 @@ class TestAV2HeaderWithAnEffortColumnLaunches:
         tid = _row(identity_verified=False)
         pane.backend.get_history.return_value = _effort_screen()
         _a_launched_kiro(pane.backend)
-        provider = KiroCliProvider(tid, "cao-session", "developer-abcd", "developer")
+        provider = KiroCliProvider(tid, "museloop-session", "developer-abcd", "developer")
         with (
             _a_typing_provider(),
             patch.object(

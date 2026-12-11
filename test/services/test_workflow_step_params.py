@@ -11,13 +11,13 @@ from typing import Dict, List
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.workflow import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.workflow import (
     StepParamError,
     ValidationResult,
     WorkflowSpec,
 )
-from cli_agent_orchestrator.services import step_params
+from museloop.services import step_params
 
 ORDERS_PARAMS = {
     "table_name": {"description": "DynamoDB table name", "required": True},
@@ -288,8 +288,8 @@ class TestRealStore:
 
     @pytest.fixture
     def store(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.services import profile_store
-        from cli_agent_orchestrator.utils import agent_profiles
+        from museloop.services import profile_store
+        from museloop.utils import agent_profiles
 
         target = tmp_path / "agent-store"
         target.mkdir()

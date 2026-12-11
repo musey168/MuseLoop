@@ -34,7 +34,7 @@ WHAT IS CHECKED
 3. ``uv.lock``'s entry for the project itself equals the tag. The workflow runs every uv
    command under ``UV_LOCKED=1``, so a lock that lags the bump fails LATER and LESS
    clearly; catching it here keeps one failure mode.
-4. ``.devcontainer/features/cao/devcontainer-feature.json`` equals the tag, because
+4. ``.devcontainer/features/museloop/devcontainer-feature.json`` equals the tag, because
    ``bump_version.py`` and ``release.yml`` both treat it as part of the bump.
 5. For every ``--index`` given, the version is not already served by THAT index. The
    index that matters is the one the run will upload to, and the two real indexes
@@ -76,7 +76,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 UV_LOCK = REPO_ROOT / "uv.lock"
 DEVCONTAINER_FEATURE = (
-    REPO_ROOT / ".devcontainer" / "features" / "cao" / "devcontainer-feature.json"
+    REPO_ROOT / ".devcontainer" / "features" / "museloop" / "devcontainer-feature.json"
 )
 
 TAG_PATTERN = re.compile(r"^v(\d+\.\d+\.\d+)$")
@@ -91,7 +91,7 @@ TESTPYPI = "https://test.pypi.org"
 # (review on PR #947).
 REMEDY_MISMATCH = (
     "Fix: merge a `chore: release vX.Y.Z` PR that bumps pyproject.toml, uv.lock and "
-    ".devcontainer/features/cao/devcontainer-feature.json together (the shape of PR #899), "
+    ".devcontainer/features/museloop/devcontainer-feature.json together (the shape of PR #899), "
     "then delete this tag and its GitHub Release and re-create both on that merge commit. "
     "Re-running this workflow on the same tag will fail the same way."
 )
@@ -106,7 +106,7 @@ REMEDY_PUBLISHED_UNTAGGED = (
     "again from the bumped ref."
 )
 REMEDY_TREE_ONLY = (
-    "Fix: pyproject.toml, uv.lock and .devcontainer/features/cao/devcontainer-feature.json "
+    "Fix: pyproject.toml, uv.lock and .devcontainer/features/museloop/devcontainer-feature.json "
     "must carry the same version. Bump all three together through a `chore: release` PR "
     "(the shape of PR #899) and dispatch again from that ref."
 )
@@ -179,7 +179,7 @@ def version_url(index: str, name: str, version: str) -> str:
 
 def _default_fetch(target: str) -> int:
     request = urllib.request.Request(
-        target, headers={"User-Agent": "cli-agent-orchestrator release guard"}
+        target, headers={"User-Agent": "museloop release guard"}
     )
     try:
         with urllib.request.urlopen(request, timeout=20) as response:

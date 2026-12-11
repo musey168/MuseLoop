@@ -12,13 +12,13 @@ from unittest.mock import ANY, AsyncMock, MagicMock, call, patch
 import pytest
 from sqlalchemy import event
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services.herdr_inbox_service import (
+from museloop.clients import database
+from museloop.services.herdr_inbox_service import (
     HerdrInboxService,
     _ResubscribeRequested,
     _retain_deferred_failure_tombstone,
 )
-from cli_agent_orchestrator.services.inbox_service import DELIVERY_DEFERRED
+from museloop.services.inbox_service import DELIVERY_DEFERRED
 
 
 def _run_async(coro):
@@ -304,7 +304,7 @@ class TestHerdrInboxServiceSubscription:
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_subscribe_caps_pre_ack_event_flood(self, mock_snap):
         """A flood of event lines before the ack is bounded, not accumulated."""
-        from cli_agent_orchestrator.services import herdr_inbox_service as mod
+        from museloop.services import herdr_inbox_service as mod
 
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         service._writer = _stream_writer()
@@ -521,7 +521,7 @@ class TestHerdrInboxServiceEventParsing:
 
     def test_event_loop_ignores_pane_updated_for_unmanaged_pane(self):
         """Broadcast now delivers events for ALL panes; the managed-pane filter
-        must drop events for panes CAO does not track."""
+        must drop events for panes MUSELOOP does not track."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         callback = MagicMock()
         service._delivery_callback = callback
@@ -624,7 +624,7 @@ class TestHerdrInboxServiceKiroSupplement:
         )
 
         with patch(
-            "cli_agent_orchestrator.services.herdr_inbox_service.re.search",
+            "museloop.services.herdr_inbox_service.re.search",
             return_value=True,
         ):
             _run_async(service.check_kiro_supplements())
@@ -788,8 +788,8 @@ class TestHerdrInboxServiceReconcile:
         assert delivered == []
 
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_reconcile_prunes_stale_pane(self, mock_meta, mock_delete, mock_snap):
         """Stale pane_ids (not in live herdr snapshot) are pruned from maps and DB."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
@@ -846,8 +846,8 @@ class TestHerdrInboxServiceReconcile:
         assert "pane-a" in service._pane_to_terminal
 
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
     def test_reconcile_deletes_ghost_db_terminals(
         self, mock_list_terminals, mock_delete, mock_snap
     ):
@@ -872,7 +872,7 @@ class TestHerdrInboxServiceReconcile:
         mock_delete.assert_called_once_with("tid-ghost", end_reason="pane_closed")
 
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.list_terminals_by_session")
     def test_reconcile_skips_db_check_when_snapshot_fails(self, mock_list_terminals, mock_snap):
         """When the snapshot is unavailable (None), the ghost-DB cross-check never runs.
 
@@ -891,8 +891,8 @@ class TestHerdrInboxServiceReconcile:
         mock_list_terminals.assert_not_called()
 
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
     def test_reconcile_no_ghost_when_all_tabs_match(
         self, mock_list_terminals, mock_delete, mock_snap
     ):
@@ -918,8 +918,8 @@ class TestHerdrInboxServiceReconcile:
 
         mock_delete.assert_not_called()
 
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_reconcile_revalidates_replacement_under_session_lock(
         self, mock_snap, mock_list_terminals, mock_delete
@@ -977,7 +977,7 @@ class TestHerdrInboxServiceReconcile:
         mock_list_terminals.side_effect = rows_for_replacement
 
         with patch(
-            "cli_agent_orchestrator.services.session_lock.session_lifecycle_lock",
+            "museloop.services.session_lock.session_lifecycle_lock",
             fake_lifecycle_lock,
         ):
             _run_async(service._reconcile())
@@ -985,8 +985,8 @@ class TestHerdrInboxServiceReconcile:
         assert mock_snap.call_count >= 2
         mock_delete.assert_not_called()
 
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_reconcile_fresh_recheck_failure_never_proves_ghost(
         self, mock_snap, mock_list_terminals, mock_delete
@@ -1011,9 +1011,9 @@ class TestHerdrInboxServiceReconcile:
         assert mock_snap.call_count >= 2
         mock_delete.assert_not_called()
 
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.get_terminal_metadata")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_reconcile_survives_malformed_snapshot_records(
         self, mock_snap, mock_list, mock_delete, mock_meta
@@ -1033,7 +1033,7 @@ class TestHerdrInboxServiceReconcile:
         _run_async(service._reconcile())
         assert service._pane_to_terminal == {"w1:p1": "tid1"}
 
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.list_terminals_by_session")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_reconcile_survives_null_panes(self, mock_snap, mock_list):
         """`"panes": null` must not raise (which would escape _reconcile and
@@ -1050,9 +1050,9 @@ class TestHerdrInboxServiceReconcile:
 class TestHerdrInboxSnapshot:
     """_fetch_snapshot returns the parsed snapshot dict from `api snapshot`."""
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     def test_fetch_snapshot_parses_result(self, mock_run):
-        service = HerdrInboxService(socket_path="/tmp/test.sock", herdr_session="cao")
+        service = HerdrInboxService(socket_path="/tmp/test.sock", herdr_session="museloop")
         snap = {
             "result": {
                 "snapshot": {
@@ -1081,25 +1081,25 @@ class TestHerdrInboxSnapshot:
         assert args[:2] == ["herdr", "--session"]
         assert args[-2:] == ["api", "snapshot"]
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     def test_fetch_snapshot_returns_none_on_failure(self, mock_run):
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="boom")
         assert service._fetch_snapshot() is None
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     def test_fetch_snapshot_returns_none_on_malformed_json(self, mock_run):
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         mock_run.return_value = MagicMock(returncode=0, stdout="not json", stderr="")
         assert service._fetch_snapshot() is None
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     def test_fetch_snapshot_returns_none_on_non_object_json(self, mock_run):
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         mock_run.return_value = MagicMock(returncode=0, stdout="null", stderr="")
         assert service._fetch_snapshot() is None
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     def test_fetch_snapshot_returns_none_on_timeout(self, mock_run):
         import subprocess as _sp
 
@@ -1107,7 +1107,7 @@ class TestHerdrInboxSnapshot:
         mock_run.side_effect = _sp.TimeoutExpired(cmd="herdr", timeout=10)
         assert service._fetch_snapshot() is None
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     def test_fetch_snapshot_returns_none_when_snapshot_not_dict(self, mock_run):
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         payload = {"result": {"snapshot": [1, 2, 3]}}  # snapshot is a list, not a dict
@@ -1118,9 +1118,9 @@ class TestHerdrInboxSnapshot:
 class TestHerdrInboxServiceStartupDbCleanup:
     """Test _startup_db_cleanup removes ghost terminals on server start."""
 
-    @patch("cli_agent_orchestrator.clients.database.list_all_terminals", return_value=[])
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.list_all_terminals", return_value=[])
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_startup_cleanup_revalidates_replacement_under_session_lock(
         self, mock_snap, mock_list, mock_delete, _mock_all
@@ -1171,7 +1171,7 @@ class TestHerdrInboxServiceStartupDbCleanup:
 
         mock_list.side_effect = replacement_rows
         with patch(
-            "cli_agent_orchestrator.services.session_lock.session_lifecycle_lock",
+            "museloop.services.session_lock.session_lifecycle_lock",
             fake_lifecycle_lock,
         ):
             _run_async(service._startup_db_cleanup())
@@ -1179,10 +1179,10 @@ class TestHerdrInboxServiceStartupDbCleanup:
         assert mock_snap.call_count >= 2
         mock_delete.assert_not_called()
 
-    @patch("cli_agent_orchestrator.clients.database.list_all_terminals", return_value=[])
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_all_terminals", return_value=[])
+    @patch("museloop.clients.database.delete_terminal")
     @patch(
-        "cli_agent_orchestrator.clients.database.list_terminals_by_session",
+        "museloop.clients.database.list_terminals_by_session",
         side_effect=RuntimeError("database is locked"),
     )
     @patch.object(HerdrInboxService, "_fetch_snapshot")
@@ -1203,9 +1203,9 @@ class TestHerdrInboxServiceStartupDbCleanup:
         mock_delete.assert_not_called()
         mock_all.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.list_all_terminals", return_value=[])
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.list_all_terminals", return_value=[])
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_startup_cleanup_deletes_ghost_from_snapshot(
         self, mock_snap, mock_list, mock_delete, _mock_all
@@ -1229,9 +1229,9 @@ class TestHerdrInboxServiceStartupDbCleanup:
 
         mock_delete.assert_called_once_with("tid-ghost", end_reason="pane_closed")
 
-    @patch("cli_agent_orchestrator.clients.database.list_all_terminals", return_value=[])
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.list_all_terminals", return_value=[])
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_startup_cleanup_skips_on_snapshot_none(
         self, mock_snap, mock_list, mock_delete, _mock_all
@@ -1244,9 +1244,9 @@ class TestHerdrInboxServiceStartupDbCleanup:
         mock_list.assert_not_called()
         mock_delete.assert_not_called()
 
-    @patch("cli_agent_orchestrator.clients.database.list_all_terminals", return_value=[])
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.list_all_terminals", return_value=[])
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_startup_cleanup_no_deletes_when_all_live(
         self, mock_snap, mock_list, mock_delete, _mock_all
@@ -1267,10 +1267,10 @@ class TestHerdrInboxServiceStartupDbCleanup:
 
         mock_delete.assert_not_called()
 
-    @patch("cli_agent_orchestrator.clients.database.list_all_terminals", return_value=[])
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.list_all_terminals", return_value=[])
+    @patch("museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_startup_cleanup_retains_deferred_failure_tombstone(
         self, mock_snap, mock_list, mock_delete, mock_retain, _mock_all
@@ -1289,8 +1289,8 @@ class TestHerdrInboxServiceStartupDbCleanup:
         mock_retain.assert_called_once_with("tid-failed", on_cleanup_deferred=ANY)
         mock_delete.assert_not_called()
 
-    @patch("cli_agent_orchestrator.clients.database.list_all_terminals")
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone")
+    @patch("museloop.clients.database.list_all_terminals")
+    @patch("museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_startup_cleanup_discovers_tombstone_when_workspace_fully_absent(
         self, mock_snap, mock_retain, mock_all
@@ -1298,7 +1298,7 @@ class TestHerdrInboxServiceStartupDbCleanup:
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         mock_snap.return_value = {"panes": [], "workspaces": [], "tabs": []}
         mock_all.return_value = [
-            {"id": "tid-absent", "tmux_session": "cao-gone", "tmux_window": "gone-window"}
+            {"id": "tid-absent", "tmux_session": "museloop-gone", "tmux_window": "gone-window"}
         ]
         mock_retain.return_value = True
 
@@ -1306,11 +1306,11 @@ class TestHerdrInboxServiceStartupDbCleanup:
 
         mock_retain.assert_called_once_with("tid-absent", on_cleanup_deferred=ANY)
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_deferred_init_failure")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone")
+    @patch("museloop.services.terminal_service.get_deferred_init_failure")
+    @patch("museloop.clients.database.get_terminal_metadata")
     @patch(
-        "cli_agent_orchestrator.clients.database."
+        "museloop.clients.database."
         "list_pending_deferred_init_external_owner_terminal_ids"
     )
     def test_periodic_tombstone_rediscovery_recovers_after_initial_db_failure(
@@ -1471,7 +1471,7 @@ class TestHerdrInboxServiceResubscribeOnRegistration:
             "event_loop_2",
         ]
         # Only the short coalesce pause, never the error backoff.
-        from cli_agent_orchestrator.services.herdr_inbox_service import (
+        from museloop.services.herdr_inbox_service import (
             _BACKOFF_BASE,
             _RESUBSCRIBE_COALESCE_DELAY,
         )
@@ -1530,7 +1530,7 @@ class TestHerdrInboxServiceSettleRetries:
     def test_idle_event_arms_bounded_retries(self):
         """A done event delivers once immediately, then re-delivers at each
         tick with the herdr-settle source."""
-        from cli_agent_orchestrator.services import herdr_inbox_service as mod
+        from museloop.services import herdr_inbox_service as mod
 
         calls = []
         service = HerdrInboxService(
@@ -1565,7 +1565,7 @@ class TestHerdrInboxServiceSettleRetries:
     def test_settle_retry_stops_on_first_successful_delivery(self):
         """Once a delivery lands (callback returns >0), the loop stops instead of
         running out its whole window — no more redundant get_status subprocesses."""
-        from cli_agent_orchestrator.services import herdr_inbox_service as mod
+        from museloop.services import herdr_inbox_service as mod
 
         ticks = {"n": 0}
 
@@ -1616,7 +1616,7 @@ class TestHerdrInboxServiceSettleRetries:
     def test_second_event_does_not_stack_a_second_loop(self):
         """A terminal that flaps done→working→done fires several events, but only
         ONE retry loop runs at a time (no multiplied readiness checks)."""
-        from cli_agent_orchestrator.services import herdr_inbox_service as mod
+        from museloop.services import herdr_inbox_service as mod
 
         service = HerdrInboxService(socket_path="/tmp/test.sock", delivery_callback=lambda *a: None)
         service._terminal_to_pane = {"tid1": "w1:p1"}
@@ -1639,7 +1639,7 @@ class TestHerdrInboxServiceSettleRetries:
 
     def test_settle_retry_stops_when_terminal_unregistered(self):
         """A retry that finds the terminal gone stops rather than delivering."""
-        from cli_agent_orchestrator.services import herdr_inbox_service as mod
+        from museloop.services import herdr_inbox_service as mod
 
         calls = []
         service = HerdrInboxService(
@@ -1717,7 +1717,7 @@ class TestHerdrProtocolObservability:
 
 
 class TestHerdrInboxServiceLifecycleEvents:
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone")
+    @patch("museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone")
     def test_tombstone_runtime_cleanup_retries_until_complete(self, mock_retain):
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         service._pending_tombstone_runtime_cleanup.add("tid-retry")
@@ -1739,9 +1739,9 @@ class TestHerdrInboxServiceLifecycleEvents:
         service._retry_pending_tombstone_runtime_cleanup()
         assert service._pending_tombstone_runtime_cleanup == set()
 
-    @patch("cli_agent_orchestrator.services.terminal_service._delete_terminal_locked")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone")
+    @patch("museloop.services.terminal_service._delete_terminal_locked")
+    @patch("museloop.clients.database.list_terminals_by_session")
+    @patch("museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone")
     def test_closed_workspace_retry_never_deletes_replacement_live_label(
         self, mock_retain, mock_list, mock_delete
     ):
@@ -1753,14 +1753,14 @@ class TestHerdrInboxServiceLifecycleEvents:
         ]
         mock_retain.return_value = False
 
-        assert service._cleanup_closed_session("cao-reused") is True
+        assert service._cleanup_closed_session("museloop-reused") is True
 
         mock_delete.assert_called_once_with("old00001", end_reason="pane_closed")
         assert call("new00001", end_reason="pane_closed") not in mock_delete.call_args_list
 
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.session_lock.session_lifecycle_lock")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
+    @patch("museloop.services.session_lock.session_lifecycle_lock")
     def test_closed_workspace_cleanup_freezes_rows_then_reads_liveness_under_session_lock(
         self, mock_lock, mock_list, mock_delete
     ):
@@ -1786,15 +1786,15 @@ class TestHerdrInboxServiceLifecycleEvents:
         mock_list.side_effect = list_rows
         service._live_tab_labels = MagicMock(side_effect=live_labels)
 
-        assert service._cleanup_closed_session("cao-reused") is True
+        assert service._cleanup_closed_session("museloop-reused") is True
 
         assert order == ["rows", "liveness"]
-        mock_lock.assert_called_once_with("cao-reused")
+        mock_lock.assert_called_once_with("museloop-reused")
         mock_delete.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone")
+    @patch("museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_pane_closed_db_outage_ignores_replayed_live_pane(
         self, mock_meta, mock_snapshot, mock_retain
     ):
@@ -1812,9 +1812,9 @@ class TestHerdrInboxServiceLifecycleEvents:
         assert service._terminal_to_pane["tid-live"] == "pane-a"
         mock_retain.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone")
+    @patch("museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_pane_closed_db_outage_cleans_confirmed_dead_pane(
         self, mock_meta, mock_snapshot, mock_retain
     ):
@@ -1829,9 +1829,9 @@ class TestHerdrInboxServiceLifecycleEvents:
         assert "tid-dead" not in service._terminal_to_pane
         mock_retain.assert_called_once_with("tid-dead", on_cleanup_deferred=ANY)
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone")
+    @patch("museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_pane_closed_db_outage_survives_null_panes(self, mock_meta, mock_snapshot, mock_retain):
         """A snapshot with `"panes": null` during a DB outage must not raise."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
@@ -1845,8 +1845,8 @@ class TestHerdrInboxServiceLifecycleEvents:
         assert "tid-dead" not in service._terminal_to_pane
         mock_retain.assert_called_once_with("tid-dead", on_cleanup_deferred=ANY)
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone")
+    @patch("museloop.clients.database.get_terminal_metadata")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_reconcile_db_outage_uses_live_terminal_id_to_remap(
         self, mock_snapshot, mock_meta, mock_retain
@@ -1869,17 +1869,17 @@ class TestHerdrInboxServiceLifecycleEvents:
 
     def test_pending_closed_session_retries_until_cleanup_succeeds(self):
         service = HerdrInboxService(socket_path="/tmp/test.sock")
-        service._pending_closed_sessions["ws-closed"] = "cao-closed"
+        service._pending_closed_sessions["ws-closed"] = "museloop-closed"
         service._cleanup_closed_session = MagicMock(side_effect=[False, True])
 
         service._retry_pending_closed_sessions()
-        assert service._pending_closed_sessions == {"ws-closed": "cao-closed"}
+        assert service._pending_closed_sessions == {"ws-closed": "museloop-closed"}
 
         service._retry_pending_closed_sessions()
         assert service._pending_closed_sessions == {}
 
-    @patch("cli_agent_orchestrator.services.terminal_service.dismantle_terminal_runtime")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.dismantle_terminal_runtime")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_retention_db_outage_preserves_runtime_for_retry(self, mock_meta, mock_dismantle):
         """Unknown ownership cannot authorize removing a possibly live provider's home."""
 
@@ -1896,8 +1896,8 @@ class TestHerdrInboxServiceLifecycleEvents:
         assert deferred == ["tid-db-outage"]
 
     def test_retention_db_outage_does_not_clean_a_cached_provider(self, monkeypatch, tmp_path):
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.clients import database
+        from museloop.services import terminal_service
 
         sentinel = tmp_path / "live-provider-config"
         sentinel.write_text("configuration still in use")
@@ -1922,11 +1922,11 @@ class TestHerdrInboxServiceLifecycleEvents:
         assert terminal_service.provider_manager._providers["tid-db-outage"] is provider
         assert deferred == ["tid-db-outage"]
 
-    @patch("cli_agent_orchestrator.services.terminal_service.dismantle_terminal_runtime")
-    @patch("cli_agent_orchestrator.services.terminal_service.capture_terminal_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.dismantle_terminal_runtime")
+    @patch("museloop.services.terminal_service.capture_terminal_snapshot")
+    @patch("museloop.clients.database.get_terminal_metadata")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.should_retain_deferred_failure_tombstone"
+        "museloop.services.terminal_service.should_retain_deferred_failure_tombstone"
     )
     def test_pending_external_owner_dismantles_runtime_but_retains_row(
         self, mock_retain, mock_meta, mock_capture, mock_dismantle
@@ -1936,7 +1936,7 @@ class TestHerdrInboxServiceLifecycleEvents:
         mock_retain.return_value = True
         metadata = {
             "id": "tid-pending",
-            "tmux_session": "cao-pending",
+            "tmux_session": "museloop-pending",
             "tmux_window": "pending-window",
             "deferred_init_external_owner": True,
             "deferred_init_failure": None,
@@ -1950,10 +1950,10 @@ class TestHerdrInboxServiceLifecycleEvents:
         mock_retain.assert_called_once_with("tid-pending", metadata)
         mock_dismantle.assert_called_once_with("tid-pending", metadata, kill_window=False)
 
-    @patch("cli_agent_orchestrator.services.terminal_service.dismantle_terminal_runtime")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.dismantle_terminal_runtime")
+    @patch("museloop.clients.database.get_terminal_metadata")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service."
+        "museloop.services.terminal_service."
         "_is_deferred_init_external_owner_active",
         return_value=True,
     )
@@ -1968,9 +1968,9 @@ class TestHerdrInboxServiceLifecycleEvents:
         mock_dismantle.assert_not_called()
 
     @patch.object(HerdrInboxService, "_label_still_live", return_value=False)
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
     def test_reconcile_stale_pane_retains_external_tombstone(
         self, mock_snapshot, mock_meta, mock_delete, mock_retain, mock_live
@@ -1980,7 +1980,7 @@ class TestHerdrInboxServiceLifecycleEvents:
         mock_snapshot.return_value = {"panes": [], "workspaces": [], "tabs": []}
         mock_meta.return_value = {
             "id": "tid-failed",
-            "tmux_session": "cao-failed",
+            "tmux_session": "museloop-failed",
             "tmux_window": "failed-window",
         }
         mock_retain.return_value = True
@@ -1994,8 +1994,8 @@ class TestHerdrInboxServiceLifecycleEvents:
 
     """Test _handle_lifecycle_event for pane.closed and workspace.closed."""
 
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_pane_closed_removes_from_maps(self, mock_meta, mock_delete):
         """pane.closed should remove the terminal from tracking maps and delete DB record."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
@@ -2011,8 +2011,8 @@ class TestHerdrInboxServiceLifecycleEvents:
         assert "tid1" not in service._working_since
         mock_delete.assert_called_once_with("tid1", end_reason="pane_closed")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_pane_closed_unknown_pane_is_noop(self, mock_meta, mock_delete):
         """pane.closed for unregistered pane_id should be silent no-op."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
@@ -2022,9 +2022,9 @@ class TestHerdrInboxServiceLifecycleEvents:
         mock_delete.assert_not_called()
         mock_meta.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_pane_closed_skips_delete_when_label_still_live(self, mock_meta, mock_delete, mock_run):
         """Replayed close for a reused compact pane_id must NOT delete a live terminal.
 
@@ -2041,7 +2041,7 @@ class TestHerdrInboxServiceLifecycleEvents:
         # fresh unique label.
         service.register_terminal("9d00610c", "pane-3", is_kiro=False)
         mock_meta.return_value = {
-            "tmux_session": "cao-investigation",
+            "tmux_session": "museloop-investigation",
             "tmux_window": "sherlock-e8dc",
         }
 
@@ -2065,9 +2065,9 @@ class TestHerdrInboxServiceLifecycleEvents:
         assert service._pane_to_terminal.get("pane-3") == "9d00610c"
         assert service._terminal_to_pane.get("9d00610c") == "pane-3"
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_pane_closed_deletes_when_label_gone(self, mock_meta, mock_delete, mock_run):
         """Genuine close (label absent from herdr) still deletes the terminal.
 
@@ -2078,7 +2078,7 @@ class TestHerdrInboxServiceLifecycleEvents:
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         service.register_terminal("9d00610c", "pane-3", is_kiro=False)
         mock_meta.return_value = {
-            "tmux_session": "cao-investigation",
+            "tmux_session": "museloop-investigation",
             "tmux_window": "sherlock-e8dc",
         }
 
@@ -2101,15 +2101,15 @@ class TestHerdrInboxServiceLifecycleEvents:
         assert "pane-3" not in service._pane_to_terminal
         assert "9d00610c" not in service._terminal_to_pane
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_pane_closed_defers_when_herdr_query_fails(self, mock_meta, mock_delete, mock_run):
         """Unknown liveness is not evidence of death for a replayable pane id."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         service.register_terminal("9d00610c", "pane-3", is_kiro=False)
         mock_meta.return_value = {
-            "tmux_session": "cao-investigation",
+            "tmux_session": "museloop-investigation",
             "tmux_window": "sherlock-e8dc",
         }
 
@@ -2128,9 +2128,9 @@ class TestHerdrInboxServiceLifecycleEvents:
         assert service._terminal_to_pane["9d00610c"] == "pane-3"
         assert service._pane_to_terminal["pane-3"] == "9d00610c"
 
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal", return_value=False)
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.services.terminal_service.delete_terminal", return_value=False)
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_pane_closed_retains_database_row_when_provider_cleanup_is_deferred(
         self, mock_meta, mock_teardown, mock_database_delete
     ):
@@ -2146,18 +2146,18 @@ class TestHerdrInboxServiceLifecycleEvents:
 
     @patch.object(HerdrInboxService, "_label_still_live", return_value=False)
     @patch(
-        "cli_agent_orchestrator.services.herdr_inbox_service._retain_deferred_failure_tombstone",
+        "museloop.services.herdr_inbox_service._retain_deferred_failure_tombstone",
         return_value=True,
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_pane_closed_retains_deferred_failure_tombstone(
         self, mock_meta, mock_delete, mock_retain, mock_live
     ):
         service = HerdrInboxService(socket_path="/tmp/test.sock")
         service.register_terminal("tid-failed", "pane-failed")
         mock_meta.return_value = {
-            "tmux_session": "cao-failed",
+            "tmux_session": "museloop-failed",
             "tmux_window": "failed-window",
             "deferred_init_failure": {"message": "workspace trust required"},
         }
@@ -2170,9 +2170,9 @@ class TestHerdrInboxServiceLifecycleEvents:
         mock_retain.assert_called_once_with("tid-failed", on_cleanup_deferred=ANY)
         mock_delete.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.terminal_service._delete_terminal_locked")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.terminal_service._delete_terminal_locked")
+    @patch("museloop.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_workspace_closed_removes_all_terminals_for_session(
         self, mock_meta, mock_list_terminals, mock_delete_terminal
     ):
@@ -2217,7 +2217,7 @@ class TestHerdrInboxServiceLifecycleEvents:
             call("tid2", end_reason="pane_closed"),
         ]
 
-    @patch("cli_agent_orchestrator.clients.database.delete_terminals_by_session")
+    @patch("museloop.clients.database.delete_terminals_by_session")
     def test_workspace_closed_unknown_workspace_is_noop(self, mock_delete):
         """workspace.closed for workspace_id not in _workspace_to_session is silent no-op."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
@@ -2288,8 +2288,8 @@ class TestHerdrInboxServiceLifecycleEvents:
         assert "pane.closed" in handled
         assert "workspace.closed" in handled
 
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_event_loop_pane_closed_real_shape_cleans_up(self, mock_meta, mock_delete):
         """End-to-end: a real-shape pane_closed event removes the managed terminal."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
@@ -2414,11 +2414,11 @@ class TestHerdrInboxServiceReconcileLiveTerminal:
     (delete it).
     """
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_reconcile_remaps_renumbered_but_live_pane(
         self, mock_meta, mock_delete, mock_snap, mock_run, mock_get_backend
     ):
@@ -2455,11 +2455,11 @@ class TestHerdrInboxServiceReconcileLiveTerminal:
         # Old (renumbered-away) pane_id is gone from the map.
         assert "pane-old" not in service._pane_to_terminal
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_reconcile_remap_requests_resubscribe(
         self, mock_meta, mock_delete, mock_snap, mock_run, mock_get_backend
     ):
@@ -2499,11 +2499,11 @@ class TestHerdrInboxServiceReconcileLiveTerminal:
             "terminal would silently lose its per-pane subscription"
         )
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_reconcile_deletes_when_tab_label_gone(
         self, mock_meta, mock_delete, mock_snap, mock_run, mock_get_backend
     ):
@@ -2535,12 +2535,12 @@ class TestHerdrInboxServiceReconcileLiveTerminal:
         assert "tid1" not in service._terminal_to_pane
         assert "tid1" not in service._working_since
 
-    @patch("cli_agent_orchestrator.backends.registry.get_backend")
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.backends.registry.get_backend")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
     @patch.object(HerdrInboxService, "_fetch_snapshot")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminal")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.clients.database.delete_terminal")
+    @patch("museloop.clients.database.list_terminals_by_session")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_reconcile_does_not_kill_live_workspace_on_pane_diff(
         self, mock_meta, mock_list, mock_delete, mock_snap, mock_run, mock_get_backend
     ):
@@ -2586,10 +2586,10 @@ class TestHerdrInboxServiceWorkspaceClosedLiveResolution:
     live herdr state at event time so a real workspace close always cleans up.
     """
 
-    @patch("cli_agent_orchestrator.services.terminal_service._delete_terminal_locked")
-    @patch("cli_agent_orchestrator.clients.database.list_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
-    @patch("cli_agent_orchestrator.clients.database.get_terminal_metadata")
+    @patch("museloop.services.terminal_service._delete_terminal_locked")
+    @patch("museloop.clients.database.list_terminals_by_session")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.clients.database.get_terminal_metadata")
     def test_workspace_closed_resolves_uncached_workspace_from_live_herdr(
         self, mock_meta, mock_run, mock_list_terminals, mock_delete_terminal
     ):
@@ -2623,8 +2623,8 @@ class TestHerdrInboxServiceWorkspaceClosedLiveResolution:
         assert "p-1" not in service._pane_to_terminal
         assert "tid1" not in service._terminal_to_pane
 
-    @patch("cli_agent_orchestrator.services.herdr_inbox_service.subprocess.run")
-    @patch("cli_agent_orchestrator.clients.database.delete_terminals_by_session")
+    @patch("museloop.services.herdr_inbox_service.subprocess.run")
+    @patch("museloop.clients.database.delete_terminals_by_session")
     def test_workspace_closed_unresolvable_is_safe_noop(self, mock_delete_by_session, mock_run):
         """workspace_id absent from both the map and live herdr state -> no deletions."""
         service = HerdrInboxService(socket_path="/tmp/test.sock")
@@ -2654,8 +2654,8 @@ class TestHerdrInboxServiceSocketPath:
     @patch.dict("os.environ", {"XDG_CONFIG_HOME": "/custom/config"})
     def test_uses_xdg_config_home(self):
         """Should use XDG_CONFIG_HOME when set."""
-        path = HerdrInboxService._default_socket_path("cao")
-        assert path == "/custom/config/herdr/sessions/cao/herdr.sock"
+        path = HerdrInboxService._default_socket_path("museloop")
+        assert path == "/custom/config/herdr/sessions/museloop/herdr.sock"
 
     @patch.dict("os.environ", {}, clear=True)
     @patch("pathlib.Path.home")
@@ -2667,8 +2667,8 @@ class TestHerdrInboxServiceSocketPath:
         import os
 
         os.environ.pop("XDG_CONFIG_HOME", None)
-        path = HerdrInboxService._default_socket_path("cao")
-        assert path.endswith("/.config/herdr/sessions/cao/herdr.sock")
+        path = HerdrInboxService._default_socket_path("museloop")
+        assert path.endswith("/.config/herdr/sessions/museloop/herdr.sock")
 
     @patch.dict("os.environ", {"XDG_CONFIG_HOME": "/custom/config"})
     def test_custom_session_name_in_socket_path(self):
@@ -2689,19 +2689,19 @@ def test_ghost_deletion_releases_only_after_success(claimed_store, monkeypatch, 
     child, ordinary = "eeeeeeee", "dddddddd"
     token = claim(env, name)["claim_id"]
     env[0].bind_ephemeral_agent(name, child, CALLER, "claude_code", token, None)
-    database.create_terminal(child, "cao-session", "dead-window", "claude_code", agent_profile=name)
-    database.create_terminal(ordinary, "cao-session", "ordinary-window", "claude_code")
+    database.create_terminal(child, "museloop-session", "dead-window", "claude_code", agent_profile=name)
+    database.create_terminal(ordinary, "museloop-session", "ordinary-window", "claude_code")
     service = HerdrInboxService(socket_path="/tmp/test.sock")
     snapshot = {
         "panes": [],
-        "workspaces": [{"workspace_id": "ws", "label": "cao-session"}],
+        "workspaces": [{"workspace_id": "ws", "label": "museloop-session"}],
         "tabs": [{"workspace_id": "ws", "tab_id": "ws:1", "label": "window"}],
     }
     if site == "stale":
         snapshot = {"panes": [], "workspaces": [], "tabs": []}
     monkeypatch.setattr(service, "_fetch_snapshot", lambda: snapshot)
     monkeypatch.setattr(service, "_label_still_live", lambda _: False)
-    from cli_agent_orchestrator.backends import registry
+    from museloop.backends import registry
 
     monkeypatch.setattr(registry, "get_backend", lambda: MagicMock())
     operation = service._startup_db_cleanup if site == "startup" else service._reconcile
@@ -2754,14 +2754,14 @@ class TestClosedWorkspaceCleanupUnderTheLockDoesNotDeadlock:
     def test_the_real_inner_teardown_runs_under_the_held_lock(self, monkeypatch):
         import threading
 
-        from cli_agent_orchestrator.services import (
+        from museloop.services import (
             delegation_callback_service,
             herdr_inbox_service,
             session_lock,
             terminal_service,
         )
 
-        rows = {"cdl00001": {"id": "cdl00001", "tmux_session": "cao-dl", "tmux_window": "w-dl"}}
+        rows = {"cdl00001": {"id": "cdl00001", "tmux_session": "museloop-dl", "tmux_window": "w-dl"}}
         monkeypatch.setattr(
             database,
             "list_terminals_by_session",
@@ -2779,7 +2779,7 @@ class TestClosedWorkspaceCleanupUnderTheLockDoesNotDeadlock:
         held_during_row_delete = []
 
         def _delete_row(tid, metadata, registry=None, end_reason=None):
-            entry = session_lock._session_locks.get("cao-dl")
+            entry = session_lock._session_locks.get("museloop-dl")
             held_during_row_delete.append(entry is not None and entry[0].locked())
             rows.pop(tid, None)
             return True
@@ -2790,7 +2790,7 @@ class TestClosedWorkspaceCleanupUnderTheLockDoesNotDeadlock:
         service._live_tab_labels = MagicMock(return_value=set())
         result = {}
         worker = threading.Thread(
-            target=lambda: result.setdefault("ok", service._cleanup_closed_session("cao-dl")),
+            target=lambda: result.setdefault("ok", service._cleanup_closed_session("museloop-dl")),
             daemon=True,
         )
         worker.start()

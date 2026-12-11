@@ -20,12 +20,12 @@ import pathlib
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.cross_provider_sync import CrossProviderStateSync
-from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
-from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+from museloop.api.main import app
+from museloop.services.agui.approval_bridge import ApprovalBridge
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.cross_provider_sync import CrossProviderStateSync
+from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
+from museloop.services.agui.run_plane import run_plane_stream
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 _CONSTRUCT_EXAMPLES = [
@@ -71,8 +71,8 @@ def test_ac5_each_construct_has_docs_and_example() -> None:
 
 @pytest.fixture()
 def _rest_bridge(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "1")
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "1")
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
     construct = AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
     app.state.approval_bridge = ApprovalBridge(construct=construct)
     yield construct
@@ -139,7 +139,7 @@ async def test_ac5_run_plane_resume_lands_exactly_once(approved, expected) -> No
 
 
 def test_ac5_converges_across_three_providers() -> None:
-    from cli_agent_orchestrator.services.agui_stream import AGUI_STATE_SNAPSHOT
+    from museloop.services.agui_stream import AGUI_STATE_SNAPSHOT
 
     snapshot = {
         "terminals": [

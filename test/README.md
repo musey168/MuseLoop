@@ -23,7 +23,7 @@ pip install -e ".[dev]"
 Before running tests, install the package in editable mode:
 
 ```bash
-cd cli-agent-orchestrator
+cd museloop
 pip install -e .
 ```
 
@@ -92,7 +92,7 @@ test/
 ├── clients/                  # Client tests
 │   ├── test_database.py
 │   └── test_tmux_send_keys.py
-├── e2e/                      # End-to-end tests (require running CAO server)
+├── e2e/                      # End-to-end tests (require running MUSELOOP server)
 │   ├── conftest.py
 │   ├── test_assign.py
 │   ├── test_handoff.py
@@ -187,7 +187,7 @@ Most unit tests use mocks to isolate the code under test:
 ```python
 from unittest.mock import MagicMock, patch
 
-@patch("cli_agent_orchestrator.providers.kiro_cli.TmuxClient")
+@patch("museloop.providers.kiro_cli.TmuxClient")
 def test_with_mock(self, mock_tmux):
     mock_tmux_instance = MagicMock()
     mock_tmux.return_value = mock_tmux_instance
@@ -198,7 +198,7 @@ def test_with_mock(self, mock_tmux):
 
 ### ModuleNotFoundError
 
-If you see `ModuleNotFoundError: No module named 'cli_agent_orchestrator'`:
+If you see `ModuleNotFoundError: No module named 'museloop'`:
 
 ```bash
 pip install -e .

@@ -21,10 +21,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.clients.tmux import tmux_client
-from cli_agent_orchestrator.models.workflow import RunState, StepState, WorkflowSpec
-from cli_agent_orchestrator.models.workflow_runtime import StepResult, WorkflowRunResult
-from cli_agent_orchestrator.services import workflow_journal, workflow_service
+from museloop.clients.tmux import tmux_client
+from museloop.models.workflow import RunState, StepState, WorkflowSpec
+from museloop.models.workflow_runtime import StepResult, WorkflowRunResult
+from museloop.services import workflow_journal, workflow_service
 
 ORDERS_PROFILE = (
     "---\n"
@@ -75,8 +75,8 @@ LACKS_TABLE = {"key_type": "S"}
 @pytest.fixture
 def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A local profile store holding ``orders-agent``, read by the real loader."""
-    from cli_agent_orchestrator.services import profile_store
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.services import profile_store
+    from museloop.utils import agent_profiles
 
     target = tmp_path / "agent-store"
     target.mkdir()
@@ -88,11 +88,11 @@ def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def spec_dir(monkeypatch: pytest.MonkeyPatch):
-    base = Path.home() / ".cao-test-wf-step-params" / uuid.uuid4().hex
+    base = Path.home() / ".museloop-test-wf-step-params" / uuid.uuid4().hex
     base.mkdir(parents=True, exist_ok=True)
     tmux_client._resolve_and_validate_working_directory(str(base))
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
+        "museloop.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
         base,
         raising=True,
     )
@@ -182,7 +182,7 @@ class TestValidate:
     def test_it_runs_only_when_grammar_passed(
         self, client, store, spec_dir, form, monkeypatch
     ) -> None:
-        from cli_agent_orchestrator.services import step_params
+        from museloop.services import step_params
 
         loads = []
         monkeypatch.setattr(
@@ -259,13 +259,13 @@ def _result(run_id: str) -> WorkflowRunResult:
 @pytest.fixture
 def run_env(monkeypatch, tmp_path, store):
     """A real journal and the real engine entry, with the steps and background drive stubbed."""
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
+        "museloop.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
     )
     _migrate_workflow_run()
     _migrate_workflow_run_step()
@@ -289,7 +289,7 @@ def run_env(monkeypatch, tmp_path, store):
 
         spec = WorkflowSpec(**yaml.safe_load(source))
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
 
@@ -368,7 +368,7 @@ class TestRun:
         self, client, spec_dir, run_env, route
     ) -> None:
         """Grammar runs when the run route reads the file, so the run never starts."""
-        from cli_agent_orchestrator.clients.database import _migrate_workflow_index
+        from museloop.clients.database import _migrate_workflow_index
 
         _migrate_workflow_index()
         source = _spec_yaml({**FITS, "table_name": "{{workflow.inputs.table}}"})

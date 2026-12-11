@@ -12,11 +12,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from cli_agent_orchestrator.services.memory_injection import (
+from museloop.services.memory_injection import (
     memory_blocks_have_same_body,
     uniquely_delimited_block,
 )
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.services.memory_service import MemoryService
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
@@ -66,9 +66,9 @@ def test_project_injection_reads_recorded_cwd_hash_alias(
     block = service.get_memory_context(ctx, budget_chars=9000)
 
     assert "memory retained in the cwd-hash folder" in block
-    assert re.search(r'^<cao-memory generated="[^"]+">', block)
+    assert re.search(r'^<museloop-memory generated="[^"]+">', block)
 
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     original_get_memory_settings = settings_service.get_memory_settings
 
@@ -165,7 +165,7 @@ def test_project_injection_does_not_reparse_machine_wide_indexes(tmp_path: Path)
 
 
 def test_injection_settings_default_to_hygiene_fixes() -> None:
-    from cli_agent_orchestrator.services.settings_service import get_memory_settings
+    from museloop.services.settings_service import get_memory_settings
 
     assert get_memory_settings()["injection"] == {
         "clear_on_empty": True,
@@ -177,7 +177,7 @@ def test_injection_settings_default_to_hygiene_fixes() -> None:
 def test_terminal_context_lookup_failure_is_not_reported_as_empty(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     def locked_session():
         raise OperationalError("SELECT terminals", {}, Exception("database is locked"))
@@ -189,32 +189,32 @@ def test_terminal_context_lookup_failure_is_not_reported_as_empty(
 
 
 def test_idempotency_compares_only_the_uniquely_delimited_managed_block() -> None:
-    begin_marker = "<!-- cao-memory:begin -->"
-    end_marker = "<!-- cao-memory:end -->"
+    begin_marker = "<!-- museloop-memory:begin -->"
+    end_marker = "<!-- museloop-memory:end -->"
     content = (
         "# User example\n"
-        "<cao-memory>SAME</cao-memory>\n"
+        "<museloop-memory>SAME</museloop-memory>\n"
         f"{begin_marker}\n"
-        '<cao-memory generated="2000-01-01T00:00:00Z">OLD</cao-memory>\n'
+        '<museloop-memory generated="2000-01-01T00:00:00Z">OLD</museloop-memory>\n'
         f"{end_marker}\n"
     )
 
     managed = uniquely_delimited_block(content, begin_marker, end_marker)
 
     assert managed is not None
-    assert not memory_blocks_have_same_body(managed, "<cao-memory>SAME</cao-memory>")
+    assert not memory_blocks_have_same_body(managed, "<museloop-memory>SAME</museloop-memory>")
 
 
 def test_idempotency_compares_content_after_literal_closing_tag() -> None:
     existing = (
-        '<cao-memory generated="2000-01-01T00:00:00Z">\n'
-        "Use </cao-memory> literally, then use v1 of the API.\n"
-        "</cao-memory>"
+        '<museloop-memory generated="2000-01-01T00:00:00Z">\n'
+        "Use </museloop-memory> literally, then use v1 of the API.\n"
+        "</museloop-memory>"
     )
     proposed = (
-        '<cao-memory generated="2001-01-01T00:00:00Z">\n'
-        "Use </cao-memory> literally, then use v2 of the API.\n"
-        "</cao-memory>"
+        '<museloop-memory generated="2001-01-01T00:00:00Z">\n'
+        "Use </museloop-memory> literally, then use v2 of the API.\n"
+        "</museloop-memory>"
     )
 
     assert not memory_blocks_have_same_body(existing, proposed)

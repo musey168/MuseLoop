@@ -1,6 +1,6 @@
-"""Tests for the `cao fleet` command group.
+"""Tests for the `museloop fleet` command group.
 
-Two commands, and the second one destroys things: `cao fleet shutdown` deletes
+Two commands, and the second one destroys things: `museloop fleet shutdown` deletes
 running agent sessions in a shared cluster, and a released worker's state volume
 goes with it. So most of what is asserted here is about restraint --
 
@@ -11,7 +11,7 @@ goes with it. So most of what is asserted here is about restraint --
 - one unreachable worker does not strand the rest, because the reason to run
   this command at all is that something is already wrong.
 
-`cao fleet status` gets the same treatment for a smaller reason: its `Live:` and
+`museloop fleet status` gets the same treatment for a smaller reason: its `Live:` and
 `States:` lines answer different questions -- now, and since the last hour of
 history -- and a reader who conflates them reads chapter 4's finished fan-out as
 a fleet that is still burning nodes.
@@ -27,7 +27,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.fleet import fleet
+from museloop.cli.commands.fleet import fleet
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def broker():
     client = MagicMock()
     client.url = "http://broker:9890"
     with patch(
-        "cli_agent_orchestrator.cli.commands.fleet.FleetClient.from_env", return_value=client
+        "museloop.cli.commands.fleet.FleetClient.from_env", return_value=client
     ):
         yield client
 
@@ -137,7 +137,7 @@ class TestStatus:
 
     def test_no_fleet_configured_is_reported_not_traced(self, runner):
         with patch(
-            "cli_agent_orchestrator.cli.commands.fleet.FleetClient.from_env",
+            "museloop.cli.commands.fleet.FleetClient.from_env",
             side_effect=click.ClickException("No fleet configured."),
         ):
             result = runner.invoke(fleet, ["status"])
@@ -172,7 +172,7 @@ class TestShutdown:
         ]
 
         with patch(
-            "cli_agent_orchestrator.cli.commands.fleet._stdin_is_tty",
+            "museloop.cli.commands.fleet._stdin_is_tty",
             return_value=True,
         ):
             result = runner.invoke(fleet, ["shutdown"], input="y\n")
@@ -190,7 +190,7 @@ class TestShutdown:
         broker.workers.return_value = [_lease("a", "leased"), _lease("b", "leased")]
 
         with patch(
-            "cli_agent_orchestrator.cli.commands.fleet._stdin_is_tty",
+            "museloop.cli.commands.fleet._stdin_is_tty",
             return_value=True,
         ):
             result = runner.invoke(fleet, ["shutdown"], input="n\n")

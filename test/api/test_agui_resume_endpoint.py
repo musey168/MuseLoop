@@ -6,7 +6,7 @@ Guard matrix:
 - 422 for invalid decision
 - 422 for edit validation failures
 - Idempotent 200 on re-resume
-- Scope check (cao:write or cao:admin required)
+- Scope check (museloop:write or museloop:admin required)
 """
 
 from __future__ import annotations
@@ -14,10 +14,10 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.handoff_approval import (
+from museloop.api.main import app
+from museloop.services.agui.approval_bridge import ApprovalBridge
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.handoff_approval import (
     AgentHandoffWithApproval,
 )
 
@@ -33,9 +33,9 @@ client = TestClient(app, base_url="http://localhost")
 @pytest.fixture(autouse=True)
 def _agui_on(monkeypatch):
     """Enable AG-UI surface and disable auth for tests."""
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     monkeypatch.delenv("AUTH0_DOMAIN", raising=False)
-    monkeypatch.delenv("CAO_AUTH_JWKS_URI", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_JWKS_URI", raising=False)
 
 
 @pytest.fixture
@@ -60,8 +60,8 @@ class TestSurfaceGate:
     """Surface gate returns 404 when AG-UI is disabled."""
 
     def test_404_when_disabled(self, monkeypatch):
-        monkeypatch.setenv("CAO_AGUI_ENABLED", "false")
-        monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+        monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "false")
+        monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
         resp = client.post(
             "/agui/v1/interrupts/some-id/resume",
             json={"decision": "approve"},
@@ -246,8 +246,8 @@ class TestDeliveryOnResume:
     def delivery_bridge(self, monkeypatch):
         """Bridge whose construct uses the real terminal-service-backed delivery,
         with terminal_service patched to count deliveries."""
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.services.agui.handoff_approval import (
+        from museloop.services import terminal_service
+        from museloop.services.agui.handoff_approval import (
             TerminalServiceAnswerDelivery,
         )
 
@@ -364,10 +364,10 @@ class TestDeliveryFailureRest:
 
 def test_leading_newline_edit_returns_422(client, monkeypatch):
     """An edit with leading newline that sanitizes to empty returns 422."""
-    import cli_agent_orchestrator.api.main as main_mod
+    import museloop.api.main as main_mod
 
     monkeypatch.setattr(main_mod, "is_auth_enabled", lambda: False)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: False)
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: False)
 
     construct = AgentHandoffWithApproval(emitter=RecordingUiEmitter(), answer_delivery=None)
     interrupt = construct.on_provider_waiting("t-1", "kiro_cli", "Allow this action? [y/n/t]:")

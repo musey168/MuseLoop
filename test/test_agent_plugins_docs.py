@@ -61,11 +61,11 @@ class TestUntrustedContentWarning:
     def test_warning_is_in_the_first_screenful(self) -> None:
         assert "untrusted code and content" in _head(AGENT_PLUGINS_DOC)
 
-    def test_warning_does_not_imply_a_trust_model_cao_lacks(self) -> None:
-        """CAO implements no signing or provenance verification, so say so.
+    def test_warning_does_not_imply_a_trust_model_museloop_lacks(self) -> None:
+        """MUSELOOP implements no signing or provenance verification, so say so.
 
         The failure this prevents is a warning that reads as "we checked and it
-        looks fine" — an operator who has been told CAO validates a plugin can
+        looks fine" — an operator who has been told MUSELOOP validates a plugin can
         reasonably infer it also verifies where it came from. It does not.
         """
         head = _head(AGENT_PLUGINS_DOC)
@@ -96,7 +96,7 @@ class TestPrerequisitesAndPosture:
         text = _text(AGENT_PLUGINS_DOC)
 
         assert "127.0.0.1:9889" in text
-        assert "cao-server" in text
+        assert "museloop-server" in text
 
     def test_the_documented_endpoint_matches_the_real_default(self) -> None:
         """A stated prerequisite must be a fact, not a guess.
@@ -104,7 +104,7 @@ class TestPrerequisitesAndPosture:
         The cross-check, not the string match, is the point: if the default host
         or port ever changes, this fails rather than leaving the doc quietly wrong.
         """
-        from cli_agent_orchestrator.constants import SERVER_HOST, SERVER_PORT
+        from museloop.constants import SERVER_HOST, SERVER_PORT
 
         assert f"{SERVER_HOST}:{SERVER_PORT}" in _text(AGENT_PLUGINS_DOC)
 
@@ -114,19 +114,19 @@ class TestPrerequisitesAndPosture:
 
         assert "localhost-only" in text
         # And that overriding it is the operator's decision, not a silent change.
-        assert "cao_api_host" in text
+        assert "museloop_api_host" in text
 
     def test_documents_the_two_package_split(self) -> None:
         """Requirement 1.5 — which package an operator wants, versus a contributor."""
         text = _text(AGENT_PLUGINS_DOC)
 
-        assert "agent-plugin/cao" in text
-        assert "agent-plugin/cao-contributor" in text
+        assert "agent-plugin/museloop" in text
+        assert "agent-plugin/museloop-contributor" in text
 
     def test_the_split_is_explained_by_audience_not_just_named(self) -> None:
         """Two package names alone do not tell a reader which one to install.
 
-        The donor asserted the literal phrases "Drive a CAO fleet" / "Extend CAO
+        The donor asserted the literal phrases "Drive a MUSELOOP fleet" / "Extend MUSELOOP
         itself"; this branch carries the same distinction as a table keyed on
         "Install this if you are…", so the assertion is on the distinction rather
         than on either wording.
@@ -134,7 +134,7 @@ class TestPrerequisitesAndPosture:
         text = _text(AGENT_PLUGINS_DOC).lower()
 
         assert "an operator" in text and "a contributor" in text
-        assert "extending cao itself" in text
+        assert "extending museloop itself" in text
 
     def test_package_skill_lists_match_the_build_configuration(self) -> None:
         """The doc must not drift from what the packages actually ship.
@@ -293,7 +293,7 @@ class TestProvisionalPendingDecisions:
     def test_the_unshipped_surfaces_are_named_with_their_gate(self) -> None:
         """Requirement 16.5 — a doc must not describe a surface as available.
 
-        The gates are the shared ``CAO_AGENT_PLUGINS_ENABLED`` execution gate over
+        The gates are the shared ``MUSELOOP_AGENT_PLUGINS_ENABLED`` execution gate over
         the CLI group and the four HTTP routes, the web tab's build-time constant,
         and the TUI rows' policy. Naming the flag that holds each closed is what
         lets a reader verify the claim, and what makes flipping one a documentation
@@ -303,7 +303,7 @@ class TestProvisionalPendingDecisions:
         """
         text = _text(AGENT_PLUGINS_DOC)
 
-        assert "CAO_AGENT_PLUGINS_ENABLED" in text
+        assert "MUSELOOP_AGENT_PLUGINS_ENABLED" in text
         assert "PLUGINS_TAB_ENABLED" in text
         assert "Policy::Hidden" in text
 
@@ -314,4 +314,4 @@ class TestProvisionalPendingDecisions:
         assert "M1" in text
         assert "the verb is decided" in text.lower()
         assert "unsettled" not in text.lower()
-        assert "cao event-plugin" in text
+        assert "museloop event-plugin" in text

@@ -1,4 +1,4 @@
-"""Turning on CAO_MEMORY_API_URL must not reject keys that work without it.
+"""Turning on MUSELOOP_MEMORY_API_URL must not reject keys that work without it.
 
 The MCP memory tools have always let ``MemoryService._sanitize_key`` normalize the
 key: ``memory_store(key="Prefer Pytest")`` stores ``preferpytest`` when running
@@ -18,10 +18,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.memory import Memory
+from museloop.models.memory import Memory
 
-FACTORY_TARGET = "cli_agent_orchestrator.api.main._get_memory_service"
-MEMORY_ENABLED = "cli_agent_orchestrator.services.settings_service.is_memory_enabled"
+FACTORY_TARGET = "museloop.api.main._get_memory_service"
+MEMORY_ENABLED = "museloop.services.settings_service.is_memory_enabled"
 
 CONTEXT = {
     "terminal_id": "abc12345",

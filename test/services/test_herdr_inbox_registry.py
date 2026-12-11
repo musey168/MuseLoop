@@ -13,8 +13,8 @@ import textwrap
 
 import pytest
 
-from cli_agent_orchestrator.services import herdr_inbox_registry
-from cli_agent_orchestrator.services.herdr_inbox_registry import (
+from museloop.services import herdr_inbox_registry
+from museloop.services.herdr_inbox_registry import (
     get_herdr_inbox_service,
     set_herdr_inbox_service,
 )
@@ -117,10 +117,10 @@ class TestModuleImport:
         clean subprocess has neither the cached module nor the package
         attribute, so it actually exercises the import.
         """
-        service_name = "cli_agent_orchestrator.services.herdr_inbox_service"
+        service_name = "museloop.services.herdr_inbox_service"
         probe = textwrap.dedent(f"""
             import sys
-            import cli_agent_orchestrator.services.herdr_inbox_registry as r
+            import museloop.services.herdr_inbox_registry as r
             assert r.get_herdr_inbox_service() is None, "default should be None"
             assert "{service_name}" not in sys.modules, (
                 "registry import pulled in the service module -- the "
@@ -147,7 +147,7 @@ class TestModuleImport:
 
 
 def test_registry_accepts_any_event_inbox_service():
-    from cli_agent_orchestrator.services.herdr_inbox_registry import EventInboxService
+    from museloop.services.herdr_inbox_registry import EventInboxService
 
     class Svc:
         def register_terminal(self, terminal_id, pane_id, is_kiro=False): ...
@@ -162,12 +162,12 @@ def test_registry_accepts_any_event_inbox_service():
 
 
 def test_both_inbox_services_satisfy_the_protocol():
-    from cli_agent_orchestrator.services.herdr_app_inbox_service import HerdrAppInboxService
-    from cli_agent_orchestrator.services.herdr_inbox_registry import EventInboxService
-    from cli_agent_orchestrator.services.herdr_inbox_service import HerdrInboxService
+    from museloop.services.herdr_app_inbox_service import HerdrAppInboxService
+    from museloop.services.herdr_inbox_registry import EventInboxService
+    from museloop.services.herdr_inbox_service import HerdrInboxService
 
     for cls in (HerdrInboxService, HerdrAppInboxService):
         assert callable(getattr(cls, "register_terminal"))
         assert callable(getattr(cls, "unregister_terminal"))
-    backend = type("B", (), {"home_label": "a" * 16, "herdr_app_session": "cao"})()
+    backend = type("B", (), {"home_label": "a" * 16, "herdr_app_session": "museloop"})()
     assert isinstance(HerdrAppInboxService(backend, lambda tid: None), EventInboxService)

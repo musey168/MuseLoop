@@ -9,7 +9,7 @@ pytest.importorskip("opentelemetry.sdk")
 from opentelemetry import trace
 from opentelemetry.context import attach, detach
 
-from cli_agent_orchestrator.telemetry import extract_traceparent, inject_traceparent
+from museloop.telemetry import extract_traceparent, inject_traceparent
 
 
 class TestInject:

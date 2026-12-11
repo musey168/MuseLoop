@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.validation import (
+from museloop.agent_plugins.validation import (
     MCP_SCHEMA_FILENAME,
     PLUGIN_SCHEMA_FILENAME,
     load_pinned_schema,
@@ -29,7 +29,7 @@ from cli_agent_orchestrator.agent_plugins.validation import (
 from .conftest import PLUGIN_SCHEMA_ID, build_plugin
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCHEMA_DIR = REPO_ROOT / "src" / "cli_agent_orchestrator" / "schemas" / "agent_plugins" / "1.0.0"
+SCHEMA_DIR = REPO_ROOT / "src" / "museloop" / "schemas" / "agent_plugins" / "1.0.0"
 PIN_PATH = SCHEMA_DIR / "PIN.json"
 
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -151,7 +151,7 @@ class TestRegistryRefusesRetrieval:
         """An unexpected ``$ref`` must raise, never open a connection."""
         from referencing.exceptions import Unresolvable
 
-        from cli_agent_orchestrator.agent_plugins.validation import _offline_validator
+        from museloop.agent_plugins.validation import _offline_validator
 
         validator = _offline_validator(PLUGIN_SCHEMA_FILENAME)
         resolver = validator._resolver  # noqa: SLF001 - asserting the safety property
@@ -160,7 +160,7 @@ class TestRegistryRefusesRetrieval:
             resolver.lookup("https://example.invalid/some-other.schema.json")
 
     def test_the_two_pinned_schemas_resolve_locally(self):
-        from cli_agent_orchestrator.agent_plugins.validation import _offline_validator
+        from museloop.agent_plugins.validation import _offline_validator
 
         validator = _offline_validator(PLUGIN_SCHEMA_FILENAME)
         resolver = validator._resolver  # noqa: SLF001

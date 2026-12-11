@@ -4,8 +4,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.hermes import HermesProvider, ProviderError
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.hermes import HermesProvider, ProviderError
 
 HERMES_IDLE_OUTPUT = """
 Hermes Agent v0.15.1
@@ -210,27 +210,27 @@ class TestHermesBuildCommand:
     def test_build_command_without_agent_profile_uses_default_hermes(self):
         provider = HermesProvider("tid", "sess", "win", None)
 
-        assert provider._build_hermes_command() == "hermes chat --yolo --accept-hooks --source cao"
+        assert provider._build_hermes_command() == "hermes chat --yolo --accept-hooks --source museloop"
 
-    @patch("cli_agent_orchestrator.providers.hermes.load_agent_profile")
+    @patch("museloop.providers.hermes.load_agent_profile")
     def test_build_command_uses_hermes_profile_from_agent_profile(self, mock_load):
         mock_load.return_value = self._profile("test-worker")
 
         provider = HermesProvider("tid", "sess", "win", "developer")
         assert (
             provider._build_hermes_command()
-            == "test-worker chat --yolo --accept-hooks --source cao"
+            == "test-worker chat --yolo --accept-hooks --source museloop"
         )
 
-    @patch("cli_agent_orchestrator.providers.hermes.load_agent_profile")
+    @patch("museloop.providers.hermes.load_agent_profile")
     def test_build_command_uses_default_hermes_when_profile_has_no_hermes_profile(self, mock_load):
         mock_load.return_value = self._profile(None)
 
         provider = HermesProvider("tid", "sess", "win", "developer")
 
-        assert provider._build_hermes_command() == "hermes chat --yolo --accept-hooks --source cao"
+        assert provider._build_hermes_command() == "hermes chat --yolo --accept-hooks --source museloop"
 
-    @patch("cli_agent_orchestrator.providers.hermes.load_agent_profile")
+    @patch("museloop.providers.hermes.load_agent_profile")
     def test_build_command_appends_model_when_profile_sets_model(self, mock_load):
         mock_profile = self._profile("test-worker")
         mock_profile.model = "deepseek-v4-flash-free"
@@ -241,7 +241,7 @@ class TestHermesBuildCommand:
 
         assert "--model deepseek-v4-flash-free" in command
 
-    @patch("cli_agent_orchestrator.providers.hermes.load_agent_profile")
+    @patch("museloop.providers.hermes.load_agent_profile")
     def test_explicit_model_override_wins_over_profile_model(self, mock_load):
         mock_profile = self._profile("test-worker")
         mock_profile.model = "deepseek-v4-flash-free"
@@ -259,7 +259,7 @@ class TestHermesBuildCommand:
 
         assert "--model fable-5" in command
 
-    @patch("cli_agent_orchestrator.providers.hermes.load_agent_profile")
+    @patch("museloop.providers.hermes.load_agent_profile")
     def test_build_command_quotes_profile_with_spaces_or_shell_metacharacters(self, mock_load):
         mock_load.return_value = self._profile("test worker; rm -rf /")
 
@@ -267,10 +267,10 @@ class TestHermesBuildCommand:
 
         assert (
             provider._build_hermes_command()
-            == "'test worker; rm -rf /' chat --yolo --accept-hooks --source cao"
+            == "'test worker; rm -rf /' chat --yolo --accept-hooks --source museloop"
         )
 
-    @patch("cli_agent_orchestrator.providers.hermes.load_agent_profile")
+    @patch("museloop.providers.hermes.load_agent_profile")
     def test_build_command_profile_load_failure(self, mock_load):
         mock_load.side_effect = RuntimeError("Profile not found")
         provider = HermesProvider("tid", "sess", "win", "missing")
@@ -289,10 +289,10 @@ class TestHermesInitialization:
         return mock_profile
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.hermes.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.hermes.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.hermes.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.hermes.get_backend")
+    @patch("museloop.providers.hermes.load_agent_profile")
+    @patch("museloop.providers.hermes.wait_until_status")
+    @patch("museloop.providers.hermes.wait_for_shell")
+    @patch("museloop.providers.hermes.get_backend")
     async def test_initialize_success(
         self, mock_backend_factory, mock_wait_shell, mock_wait_status, mock_load
     ):
@@ -305,11 +305,11 @@ class TestHermesInitialization:
 
         assert result is True
         mock_backend_factory.return_value.send_keys.assert_called_once_with(
-            "sess", "win", "test-worker chat --yolo --accept-hooks --source cao"
+            "sess", "win", "test-worker chat --yolo --accept-hooks --source museloop"
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.hermes.wait_for_shell")
+    @patch("museloop.providers.hermes.wait_for_shell")
     async def test_initialize_shell_timeout(self, mock_wait_shell):
         mock_wait_shell.return_value = False
         provider = HermesProvider("tid", "sess", "win", "developer")
@@ -318,10 +318,10 @@ class TestHermesInitialization:
             await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.hermes.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.hermes.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.hermes.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.hermes.get_backend")
+    @patch("museloop.providers.hermes.load_agent_profile")
+    @patch("museloop.providers.hermes.wait_until_status")
+    @patch("museloop.providers.hermes.wait_for_shell")
+    @patch("museloop.providers.hermes.get_backend")
     async def test_initialize_hermes_timeout(
         self, mock_backend_factory, mock_wait_shell, mock_wait_status, mock_load
     ):

@@ -17,9 +17,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.models.workflow import (
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.models.workflow import (
     InputDecl,
     NotBuiltYetError,
     RunState,
@@ -27,9 +27,9 @@ from cli_agent_orchestrator.models.workflow import (
     WorkflowSpec,
     WorkflowStep,
 )
-from cli_agent_orchestrator.models.workflow_runtime import StepOutputRecord
-from cli_agent_orchestrator.services import workflow_service as ws
-from cli_agent_orchestrator.services.agent_step import StepExecutionError
+from museloop.models.workflow_runtime import StepOutputRecord
+from museloop.services import workflow_service as ws
+from museloop.services.agent_step import StepExecutionError
 
 _SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"]}
 
@@ -43,7 +43,7 @@ def _clean_registry(tmp_path, monkeypatch: pytest.MonkeyPatch):
     never touches — or reads — the developer's real database.
     """
     monkeypatch.setattr(
-        "cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
+        "museloop.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
     )
     ws.run_registry.clear()
     ws._active_drives.clear()
@@ -139,7 +139,7 @@ async def test_trace_a_clean_run(monkeypatch):
 
     # First call records a valid output so _collect_structured_output validates.
     async def _side(*a, **kw):
-        _put_valid(kw["env_vars"]["CAO_WORKFLOW_RUN_ID"], kw["env_vars"]["CAO_WORKFLOW_STEP_ID"])
+        _put_valid(kw["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"], kw["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"])
         return _ok()
 
     mock.side_effect = _side
@@ -203,8 +203,8 @@ async def test_trace_c_reprompt_then_crash_consumes_attempt(monkeypatch):
 
     async def _side(*a, **kw):
         calls["n"] += 1
-        run_id = kw["env_vars"]["CAO_WORKFLOW_RUN_ID"]
-        step_id = kw["env_vars"]["CAO_WORKFLOW_STEP_ID"]
+        run_id = kw["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
+        step_id = kw["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"]
         if calls["n"] == 1:
             _put_invalid(run_id, step_id)  # primary run lands an invalid record
             return _ok()
@@ -228,8 +228,8 @@ async def test_trace_d_schema_never_met(monkeypatch):
     one attempt (the reprompt is the inner loop, not a retry)."""
 
     async def _side(*a, **kw):
-        run_id = kw["env_vars"]["CAO_WORKFLOW_RUN_ID"]
-        step_id = kw["env_vars"]["CAO_WORKFLOW_STEP_ID"]
+        run_id = kw["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
+        step_id = kw["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"]
         _put_invalid(run_id, step_id)
         return _ok()
 
@@ -276,7 +276,7 @@ async def test_on_failure_halt_skips_successors(monkeypatch):
     """A halted step stays FAILED; its un-run successors -> SKIPPED."""
 
     async def _side(*a, **kw):
-        step_id = kw["env_vars"]["CAO_WORKFLOW_STEP_ID"]
+        step_id = kw["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"]
         if step_id == "s1":
             raise StepExecutionError("dead", kind="error", terminal_id="t")
         return _ok()
@@ -300,7 +300,7 @@ async def test_on_failure_continue_run_completes(monkeypatch):
     """on_failure=continue: failed step recorded FAILED, run still COMPLETED."""
 
     async def _side(*a, **kw):
-        step_id = kw["env_vars"]["CAO_WORKFLOW_STEP_ID"]
+        step_id = kw["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"]
         if step_id == "s1":
             raise StepExecutionError("dead", kind="error", terminal_id="t")
         return _ok()
@@ -357,7 +357,7 @@ async def test_determinism_same_spec_same_order(monkeypatch):
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
 async def test_missing_required_input_no_terminal(monkeypatch):
-    from cli_agent_orchestrator.models.workflow import InputDecl
+    from museloop.models.workflow import InputDecl
 
     mock = AsyncMock(return_value=_ok())
     monkeypatch.setattr(ws, "run_agent_step", mock)
@@ -370,7 +370,7 @@ async def test_missing_required_input_no_terminal(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_type_mismatch_input_no_terminal(monkeypatch):
-    from cli_agent_orchestrator.models.workflow import InputDecl
+    from museloop.models.workflow import InputDecl
 
     mock = AsyncMock(return_value=_ok())
     monkeypatch.setattr(ws, "run_agent_step", mock)
@@ -526,10 +526,10 @@ async def test_cancel_interrupts_in_flight_wait_converges_cancelled(monkeypatch)
     real _wait_for_completion does, then raises StepCancelledError. The engine
     must settle the run CANCELLED (not FAILED, not COMPLETED) and NOT consume the
     retry budget (attempts stays 1)."""
-    from cli_agent_orchestrator.services.agent_step import StepCancelledError
+    from museloop.services.agent_step import StepCancelledError
 
     async def _hang_until_cancelled(*a, **kw):
-        run_id = kw["env_vars"]["CAO_WORKFLOW_RUN_ID"]
+        run_id = kw["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
         cancel_event = kw["cancel_event"]
         # Fire the cancel from "outside" once the step is in-flight, then honor it
         # exactly as the real substrate would (interrupt the wait, raise).
@@ -556,7 +556,7 @@ async def test_cancel_interrupts_in_flight_wait_converges_cancelled(monkeypatch)
 @pytest.mark.asyncio
 async def test_cancel_clears_a_prior_retry_error_kind(monkeypatch):
     """Cancellation settles SKIPPED and must not retain the failed attempt's kind."""
-    from cli_agent_orchestrator.services.agent_step import StepCancelledError
+    from museloop.services.agent_step import StepCancelledError
 
     calls = {"n": 0}
 
@@ -564,7 +564,7 @@ async def test_cancel_clears_a_prior_retry_error_kind(monkeypatch):
         calls["n"] += 1
         if calls["n"] == 1:
             raise StepExecutionError("provider refused", kind="provider_error", terminal_id="tp")
-        ws.cancel_run(kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"])
+        ws.cancel_run(kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"])
         await kwargs["cancel_event"].wait()
         raise StepCancelledError(terminal_id="tc")
 
@@ -587,7 +587,7 @@ async def test_cancel_sets_event_on_record(monkeypatch):
     to flagging cancelled — so an in-flight wait can observe it immediately."""
 
     async def _side(*a, **kw):
-        run_id = kw["env_vars"]["CAO_WORKFLOW_RUN_ID"]
+        run_id = kw["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
         rec = ws.run_registry[run_id]
         assert not rec.cancel_event.is_set()
         ws.cancel_run(run_id)
@@ -606,7 +606,7 @@ async def test_double_cancel_is_idempotent(monkeypatch):
     already-set Event is a no-op) and still converges CANCELLED."""
 
     async def _side(*a, **kw):
-        run_id = kw["env_vars"]["CAO_WORKFLOW_RUN_ID"]
+        run_id = kw["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
         ws.cancel_run(run_id)
         ws.cancel_run(run_id)  # second cancel — must be a no-op, never raise
         return _ok()
@@ -715,7 +715,7 @@ class _FakeScriptSpecInputs:
 
 
 def test_validate_inputs_scriptspec_fills_defaults_and_types():
-    from cli_agent_orchestrator.models.workflow import InputDecl
+    from museloop.models.workflow import InputDecl
 
     spec = _FakeScriptSpecInputs(
         {
@@ -729,7 +729,7 @@ def test_validate_inputs_scriptspec_fills_defaults_and_types():
 
 
 def test_validate_inputs_scriptspec_rejects_undeclared():
-    from cli_agent_orchestrator.models.workflow import InputDecl
+    from museloop.models.workflow import InputDecl
 
     spec = _FakeScriptSpecInputs({"topic": InputDecl(type="string")})
     with pytest.raises(ValueError, match="unknown input 'bogus'"):
@@ -737,7 +737,7 @@ def test_validate_inputs_scriptspec_rejects_undeclared():
 
 
 def test_validate_inputs_scriptspec_type_mismatch_rejected():
-    from cli_agent_orchestrator.models.workflow import InputDecl
+    from museloop.models.workflow import InputDecl
 
     spec = _FakeScriptSpecInputs({"count": InputDecl(type="int", required=True)})
     with pytest.raises(ValueError, match="must be an int"):
@@ -745,7 +745,7 @@ def test_validate_inputs_scriptspec_type_mismatch_rejected():
 
 
 def test_validate_inputs_scriptspec_missing_required_rejected():
-    from cli_agent_orchestrator.models.workflow import InputDecl
+    from museloop.models.workflow import InputDecl
 
     spec = _FakeScriptSpecInputs({"topic": InputDecl(type="string", required=True)})
     with pytest.raises(ValueError, match="missing required input 'topic'"):
@@ -755,7 +755,7 @@ def test_validate_inputs_scriptspec_missing_required_rejected():
 def test_validate_inputs_yaml_behavior_unchanged_regression():
     """BR-A8/REL-A4: generalizing the signature must not change WorkflowSpec
     (YAML) validation — a real WorkflowSpec resolves exactly as before."""
-    from cli_agent_orchestrator.models.workflow import InputDecl
+    from museloop.models.workflow import InputDecl
 
     spec = _spec()
     spec.inputs = {
@@ -795,7 +795,7 @@ async def test_start_run_prepared_drives_to_terminal(monkeypatch):
     terminal state via the SAME shared drive loop as a blocking run."""
 
     async def _side(*a, **kw):
-        _put_valid(kw["env_vars"]["CAO_WORKFLOW_RUN_ID"], kw["env_vars"]["CAO_WORKFLOW_STEP_ID"])
+        _put_valid(kw["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"], kw["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"])
         return _ok()
 
     monkeypatch.setattr(ws, "run_agent_step", AsyncMock(side_effect=_side))
@@ -820,7 +820,7 @@ async def test_start_run_prepared_does_not_readmit_or_reinsert(monkeypatch):
     id). Contrast: re-entering blocking ``start_run`` WOULD 409 here."""
 
     async def _side(*a, **kw):
-        _put_valid(kw["env_vars"]["CAO_WORKFLOW_RUN_ID"], kw["env_vars"]["CAO_WORKFLOW_STEP_ID"])
+        _put_valid(kw["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"], kw["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"])
         return _ok()
 
     monkeypatch.setattr(ws, "run_agent_step", AsyncMock(side_effect=_side))
@@ -855,8 +855,8 @@ async def test_start_run_prepared_marks_then_clears_active_drive(monkeypatch):
     observed = {"live_during_drive": False}
 
     async def _side(*a, **kw):
-        observed["live_during_drive"] = kw["env_vars"]["CAO_WORKFLOW_RUN_ID"] in ws._active_drives
-        _put_valid(kw["env_vars"]["CAO_WORKFLOW_RUN_ID"], kw["env_vars"]["CAO_WORKFLOW_STEP_ID"])
+        observed["live_during_drive"] = kw["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"] in ws._active_drives
+        _put_valid(kw["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"], kw["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"])
         return _ok()
 
     monkeypatch.setattr(ws, "run_agent_step", AsyncMock(side_effect=_side))
@@ -879,8 +879,8 @@ async def test_start_run_prepared_marks_then_clears_active_drive(monkeypatch):
 async def test_drive_failure_journals_error_that_resolver_infers_timeout(monkeypatch):
     """U9 (RP-3 / JP-1): a run whose step fails with a timeout-flavored error journals
     that error text; ``_resolve_error_kind`` over the journal rows infers 'timeout'."""
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
-    from cli_agent_orchestrator.services import workflow_journal
+    from museloop.api.main import _resolve_error_kind
+    from museloop.services import workflow_journal
 
     monkeypatch.setattr(
         ws,
@@ -906,8 +906,8 @@ async def test_drive_failure_journals_error_that_resolver_infers_timeout(monkeyp
 async def test_drive_failure_journals_generic_error_resolver_infers_error(monkeypatch):
     """U9 (RP-3 / JP-1): a non-timeout step failure journals its error; the resolver
     infers the generic 'error' kind from the journal rows."""
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
-    from cli_agent_orchestrator.services import workflow_journal
+    from museloop.api.main import _resolve_error_kind
+    from museloop.services import workflow_journal
 
     monkeypatch.setattr(
         ws,
@@ -936,7 +936,7 @@ async def test_provider_error_step_fails_and_journals_no_replayable_output(monke
     a terminal, so persisting a provider refusal as one would make the fault permanent
     and free. The row must read ``failed`` with NO output, which forces re-execution.
     """
-    from cli_agent_orchestrator.services import workflow_journal
+    from museloop.services import workflow_journal
 
     refusal = "API Error (openai.gpt-5.6-terra): 400 Invocation of model ID is not supported."
     monkeypatch.setattr(
@@ -981,8 +981,8 @@ async def test_provider_error_retries_do_not_leak_terminals(monkeypatch):
     unreferenced live CLI (fanhongy P2-2). Before the fix the created and deleted
     counts were 3 and 0; now both must be 3.
     """
-    import cli_agent_orchestrator.services.agent_step as agent_step
-    from cli_agent_orchestrator.services import terminal_service as ts
+    import museloop.services.agent_step as agent_step
+    from museloop.services import terminal_service as ts
 
     refusal = (
         "API Error: 400 invalid params, messages.4.content.1.tool_use.input: "

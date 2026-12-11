@@ -18,15 +18,15 @@ from test.models.test_agent_profile_params import INVALID
 import pytest
 from jsonschema import Draft202012Validator
 
-from cli_agent_orchestrator.constants import (
+from museloop.constants import (
     PROFILE_MAX_PARAMS,
     PROFILE_PARAM_DESCRIPTION_MAX_CHARS,
     PROFILE_PARAM_MAX_ENUM_VALUES,
     WORKFLOW_STEP_PARAM_KEY_RE,
     WORKFLOW_STEP_PARAM_VALUE_MAX_CHARS,
 )
-from cli_agent_orchestrator.models.agent_profile import AgentProfile, ProfileParamDecl
-from cli_agent_orchestrator.services.profile_validator import (
+from museloop.models.agent_profile import AgentProfile, ProfileParamDecl
+from museloop.services.profile_validator import (
     _OMISSION_MESSAGE,
     ValidationMessage,
     load_profile_schema,
@@ -34,7 +34,7 @@ from cli_agent_orchestrator.services.profile_validator import (
     validate_profile_text,
     validate_profile_text_with_params,
 )
-from cli_agent_orchestrator.utils.agent_profiles import parse_agent_profile_text
+from museloop.utils.agent_profiles import parse_agent_profile_text
 
 # The rules the schema does not state, so only the model's check reports them. The
 # placeholder rule is left out of the schema on purpose: it uses the step grammar's bounded
@@ -247,7 +247,7 @@ class TestSchemaShape:
 
 
 class TestPlaceholderFindings:
-    """The placeholder rule as ``cao profile validate`` and the validate route report it."""
+    """The placeholder rule as ``museloop profile validate`` and the validate route report it."""
 
     def test_each_value_is_named_at_its_path(self) -> None:
         text = (

@@ -6,15 +6,15 @@ from test.utils.test_agent_profiles_ephemeral import DOCUMENT, NAME, stores  # n
 
 import pytest
 
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.providers import claude_code, codex
-from cli_agent_orchestrator.providers.kiro_capabilities import build_kiro_command
-from cli_agent_orchestrator.utils.ephemeral_capabilities import (
+from museloop.models.kiro_engine import KiroEngine
+from museloop.providers import claude_code, codex
+from museloop.providers.kiro_capabilities import build_kiro_command
+from museloop.utils.ephemeral_capabilities import (
     ADVISORY,
     CAPABILITIES,
     enforcement_label,
 )
-from cli_agent_orchestrator.utils.tool_mapping import get_launch_disallowed_tools
+from museloop.utils.tool_mapping import get_launch_disallowed_tools
 
 
 def _sandbox_bypasses(argv, config_text):
@@ -67,14 +67,14 @@ def test_sandbox_bypasses(argv, config_text, expected):
 
 @pytest.mark.parametrize("provider_name", CAPABILITIES)
 def test_non_advisory_label_matches_ephemeral_launch(provider_name, stores, monkeypatch, tmp_path):
-    tools = ["fs_read", "fs_list", "@cao-mcp-server"]
+    tools = ["fs_read", "fs_list", "@museloop-mcp-server"]
     document = DOCUMENT.replace("provider: claude_code", f"provider: {provider_name}")
     document = document.replace("---\nTask.", "allowedTools: " + str(tools) + "\n---\nTask.")
     (stores[1] / f"{NAME}.md").write_text(document)
 
     config_bypasses = []
     if provider_name == "claude_code":
-        monkeypatch.setattr(claude_code, "CAO_HOME_DIR", tmp_path)
+        monkeypatch.setattr(claude_code, "MUSELOOP_HOME_DIR", tmp_path)
         provider = claude_code.ClaudeCodeProvider(
             "eeeeeeee", "session", "child", NAME, allowed_tools=tools, ephemeral=True
         )
@@ -84,7 +84,7 @@ def test_non_advisory_label_matches_ephemeral_launch(provider_name, stores, monk
         assert blocked
     elif provider_name == "codex":
         # The label check below binds as soon as Codex stops being advisory.
-        monkeypatch.setattr(codex, "CAO_HOME_DIR", tmp_path)
+        monkeypatch.setattr(codex, "MUSELOOP_HOME_DIR", tmp_path)
         codex_home = tmp_path / "codex-home"
         monkeypatch.setenv("CODEX_HOME", str(codex_home))
         provider = codex.CodexProvider("eeeeeeee", "session", "child", NAME, allowed_tools=tools)

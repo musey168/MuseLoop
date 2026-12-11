@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assert no Python-FFI crate appears in the ``cao-tui`` dependency graph.
+"""Assert no Python-FFI crate appears in the ``museloop-tui`` dependency graph.
 
 Issue #321, requirement FR-5.2 / SR-4, hard constraint T-10. Runs in ``ci.yml``'s ``rust``
 job on both ``macos-latest`` and ``ubuntu-latest``.
@@ -7,7 +7,7 @@ job on both ``macos-latest`` and ``ubuntu-latest``.
 WHAT THIS ENFORCES
 ------------------
 T-10 forbids linking the Rust TUI against the Python runtime: no PyO3, no embedded
-interpreter, no shared in-process state with ``cli_agent_orchestrator``. The boundary is
+interpreter, no shared in-process state with ``museloop``. The boundary is
 **subprocess for CLI invocation and HTTP for server reads**, and nothing else.
 
 The affirmed rule is explicit that this must be a *deterministic check on the dependency
@@ -77,7 +77,7 @@ FFI_CRATES = frozenset({"pyo3", "pyo3-ffi", "cpython", "python3-sys"})
 # for. The floor only has to be high enough that an empty or truncated graph cannot pass. (#321)
 MIN_PLAUSIBLE_PACKAGES = 3
 
-ROOT_CRATE = "cao-tui"
+ROOT_CRATE = "museloop-tui"
 
 
 def _normalise(name: str) -> str:
@@ -240,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if present:
         print(
-            "FAIL: Python-FFI crate(s) present in the cao-tui dependency graph.\n"
+            "FAIL: Python-FFI crate(s) present in the museloop-tui dependency graph.\n"
             "\n"
             "T-10 (issue #321) forbids linking the Rust TUI against the Python runtime.\n"
             "The boundary is subprocess for CLI invocation and HTTP for server reads —\n"

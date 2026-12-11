@@ -7,7 +7,7 @@ import pytest
 import requests
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.terminal import terminal
+from museloop.cli.commands.terminal import terminal
 
 # ---------------------------------------------------------------------------
 # Snapshot-on-delete tests
@@ -15,21 +15,21 @@ from cli_agent_orchestrator.cli.commands.terminal import terminal
 
 
 class TestSnapshotOnDelete:
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
     def test_snapshot_written_on_delete(
         self, mock_log_dir, mock_db_delete, mock_pm, mock_meta, mock_tmux, tmp_path
     ):
         """Snapshot files are written before the window is killed."""
-        from cli_agent_orchestrator.services.terminal_service import delete_terminal
+        from museloop.services.terminal_service import delete_terminal
 
         mock_log_dir.__truediv__ = lambda self, name: tmp_path / name
         mock_meta.return_value = {
             "id": "abc12345",
-            "tmux_session": "cao-test",
+            "tmux_session": "museloop-test",
             "tmux_window": "dev-abc1",
             "provider": "kiro_cli",
             "agent_profile": "developer",
@@ -42,32 +42,32 @@ class TestSnapshotOnDelete:
         delete_terminal("abc12345", end_reason="deleted")
 
         mock_tmux.get_history.assert_called_once_with(
-            "cao-test", "dev-abc1", strip_escapes=True, full_history=True, join_wrapped=True
+            "museloop-test", "dev-abc1", strip_escapes=True, full_history=True, join_wrapped=True
         )
         scrollback = (tmp_path / "abc12345.scrollback").read_text()
         assert scrollback == "line1\nline2\nline3"
 
         snapshot = json.loads((tmp_path / "abc12345.snapshot.json").read_text())
         assert snapshot["terminal_id"] == "abc12345"
-        assert snapshot["session_name"] == "cao-test"
+        assert snapshot["session_name"] == "museloop-test"
         assert snapshot["agent_profile"] == "developer"
         assert snapshot["working_directory"] == "/home/user/project"
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
     def test_snapshot_failure_is_nonfatal(
         self, mock_log_dir, mock_db_delete, mock_pm, mock_meta, mock_tmux, tmp_path
     ):
         """Snapshot failure does not prevent terminal deletion."""
-        from cli_agent_orchestrator.services.terminal_service import delete_terminal
+        from museloop.services.terminal_service import delete_terminal
 
         mock_log_dir.__truediv__ = lambda self, name: tmp_path / name
         mock_meta.return_value = {
             "id": "abc12345",
-            "tmux_session": "cao-test",
+            "tmux_session": "museloop-test",
             "tmux_window": "dev-abc1",
             "provider": "kiro_cli",
             "agent_profile": "developer",
@@ -88,13 +88,13 @@ class TestSnapshotOnDelete:
 
 
 class TestCleanupSnapshots:
-    @patch("cli_agent_orchestrator.services.cleanup_service.SessionLocal")
-    @patch("cli_agent_orchestrator.services.cleanup_service.RETENTION_DAYS", 7)
+    @patch("museloop.services.cleanup_service.SessionLocal")
+    @patch("museloop.services.cleanup_service.RETENTION_DAYS", 7)
     def test_cleanup_deletes_scrollback_and_snapshot(self, mock_session_local, tmp_path):
         """cleanup_old_data removes *.scrollback and *.snapshot.json older than retention."""
         from datetime import datetime, timedelta
 
-        from cli_agent_orchestrator.services.cleanup_service import cleanup_old_data
+        from museloop.services.cleanup_service import cleanup_old_data
 
         mock_db = MagicMock()
         mock_session_local.return_value.__enter__.return_value = mock_db
@@ -116,8 +116,8 @@ class TestCleanupSnapshots:
         os.utime(old_snapshot, (old_time, old_time))
         os.utime(new_scrollback, (new_time, new_time))
 
-        with patch("cli_agent_orchestrator.services.cleanup_service.TERMINAL_LOG_DIR", tmp_path):
-            with patch("cli_agent_orchestrator.services.cleanup_service.LOG_DIR", tmp_path):
+        with patch("museloop.services.cleanup_service.TERMINAL_LOG_DIR", tmp_path):
+            with patch("museloop.services.cleanup_service.LOG_DIR", tmp_path):
                 cleanup_old_data()
 
         assert not old_scrollback.exists()
@@ -138,7 +138,7 @@ def runner():
 class TestRestoreCommand:
     def test_restore_no_snapshot(self, runner, tmp_path):
         """Fails with clear error when no snapshot exists."""
-        with patch("cli_agent_orchestrator.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
+        with patch("museloop.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
             result = runner.invoke(terminal, ["restore", "abc12345"])
         assert result.exit_code != 0
         assert "No snapshot found" in result.output
@@ -147,7 +147,7 @@ class TestRestoreCommand:
         """Fails when session no longer exists."""
         snapshot = {
             "terminal_id": "abc12345",
-            "session_name": "cao-gone",
+            "session_name": "museloop-gone",
             "window_name": "dev-abc1",
             "agent_profile": "developer",
             "provider": "kiro_cli",
@@ -159,9 +159,9 @@ class TestRestoreCommand:
         mock_resp = MagicMock()
         mock_resp.status_code = 404
 
-        with patch("cli_agent_orchestrator.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
+        with patch("museloop.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
             with patch(
-                "cli_agent_orchestrator.cli.commands.terminal.api_http.get", return_value=mock_resp
+                "museloop.cli.commands.terminal.api_http.get", return_value=mock_resp
             ):
                 result = runner.invoke(terminal, ["restore", "abc12345"])
 
@@ -169,10 +169,10 @@ class TestRestoreCommand:
         assert "no longer exists" in result.output
 
     def test_restore_connection_error(self, runner, tmp_path):
-        """Fails with clear error when cao-server is not running."""
+        """Fails with clear error when museloop-server is not running."""
         snapshot = {
             "terminal_id": "abc12345",
-            "session_name": "cao-test",
+            "session_name": "museloop-test",
             "window_name": "dev-abc1",
             "agent_profile": "developer",
             "provider": "kiro_cli",
@@ -181,9 +181,9 @@ class TestRestoreCommand:
         }
         (tmp_path / "abc12345.snapshot.json").write_text(json.dumps(snapshot))
 
-        with patch("cli_agent_orchestrator.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
+        with patch("museloop.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
             with patch(
-                "cli_agent_orchestrator.cli.commands.terminal.api_http.get",
+                "museloop.cli.commands.terminal.api_http.get",
                 side_effect=requests.exceptions.ConnectionError(),
             ):
                 result = runner.invoke(terminal, ["restore", "abc12345"])
@@ -195,7 +195,7 @@ class TestRestoreCommand:
         """Fails with clear error when snapshot file is corrupt."""
         (tmp_path / "abc12345.snapshot.json").write_text("not valid json {{{")
 
-        with patch("cli_agent_orchestrator.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
+        with patch("museloop.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
             result = runner.invoke(terminal, ["restore", "abc12345"])
 
         assert result.exit_code != 0
@@ -205,7 +205,7 @@ class TestRestoreCommand:
         """Fails with clear error when tmux window creation fails."""
         snapshot = {
             "terminal_id": "abc12345",
-            "session_name": "cao-test",
+            "session_name": "museloop-test",
             "window_name": "dev-abc1",
             "agent_profile": "developer",
             "provider": "kiro_cli",
@@ -220,12 +220,12 @@ class TestRestoreCommand:
         mock_tmux = MagicMock()
         mock_tmux.create_window.side_effect = Exception("tmux session gone")
 
-        with patch("cli_agent_orchestrator.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
+        with patch("museloop.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
             with patch(
-                "cli_agent_orchestrator.cli.commands.terminal.api_http.get", return_value=mock_resp
+                "museloop.cli.commands.terminal.api_http.get", return_value=mock_resp
             ):
                 with patch(
-                    "cli_agent_orchestrator.cli.commands.terminal.get_backend",
+                    "museloop.cli.commands.terminal.get_backend",
                     return_value=mock_tmux,
                 ):
                     result = runner.invoke(terminal, ["restore", "abc12345"])
@@ -237,7 +237,7 @@ class TestRestoreCommand:
         """Working directory is printed when present."""
         snapshot = {
             "terminal_id": "abc12345",
-            "session_name": "cao-test",
+            "session_name": "museloop-test",
             "window_name": "dev-abc1",
             "agent_profile": "developer",
             "provider": "kiro_cli",
@@ -251,12 +251,12 @@ class TestRestoreCommand:
         mock_resp.raise_for_status = MagicMock()
         mock_tmux = MagicMock()
 
-        with patch("cli_agent_orchestrator.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
+        with patch("museloop.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
             with patch(
-                "cli_agent_orchestrator.cli.commands.terminal.api_http.get", return_value=mock_resp
+                "museloop.cli.commands.terminal.api_http.get", return_value=mock_resp
             ):
                 with patch(
-                    "cli_agent_orchestrator.cli.commands.terminal.get_backend",
+                    "museloop.cli.commands.terminal.get_backend",
                     return_value=mock_tmux,
                 ):
                     result = runner.invoke(terminal, ["restore", "abc12345"])
@@ -268,7 +268,7 @@ class TestRestoreCommand:
         """Creates window with cat+exec shell command on success."""
         snapshot = {
             "terminal_id": "abc12345",
-            "session_name": "cao-test",
+            "session_name": "museloop-test",
             "window_name": "dev-abc1",
             "agent_profile": "developer",
             "provider": "kiro_cli",
@@ -285,12 +285,12 @@ class TestRestoreCommand:
 
         mock_tmux = MagicMock()
 
-        with patch("cli_agent_orchestrator.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
+        with patch("museloop.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
             with patch(
-                "cli_agent_orchestrator.cli.commands.terminal.api_http.get", return_value=mock_resp
+                "museloop.cli.commands.terminal.api_http.get", return_value=mock_resp
             ):
                 with patch(
-                    "cli_agent_orchestrator.cli.commands.terminal.get_backend",
+                    "museloop.cli.commands.terminal.get_backend",
                     return_value=mock_tmux,
                 ):
                     with patch.dict("os.environ", {"SHELL": "/bin/zsh"}):
@@ -298,9 +298,9 @@ class TestRestoreCommand:
 
         assert result.exit_code == 0, result.output
         assert "restored-dev-abc1" in result.output
-        assert "cao-test" in result.output
+        assert "museloop-test" in result.output
         mock_tmux.create_window.assert_called_once_with(
-            "cao-test",
+            "museloop-test",
             "restored-dev-abc1",
             "abc12345",
             "/home/user/project",
@@ -311,20 +311,20 @@ class TestRestoreCommand:
         self, runner, tmp_path, monkeypatch
     ):
         """herdr-app-role-labels, "Restored plain window": the terminal.run call has
-        neither cao.profile nor cao.caller, and every other label is as before."""
+        neither museloop.profile nor museloop.caller, and every other label is as before."""
         from test.backends.fake_hc import FakeHc
 
-        from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
+        from museloop.backends.herdr_app_backend import HerdrAppBackend
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.mcp_resolution.cao_server_env",
-            lambda: {"CAO_API": "http://x"},
+            "museloop.utils.mcp_resolution.museloop_server_env",
+            lambda: {"MUSELOOP_API": "http://x"},
         )
         workdir = tmp_path / "project"
         workdir.mkdir()
         snapshot = {
             "terminal_id": "abc12345",
-            "session_name": "cao-test",
+            "session_name": "museloop-test",
             "window_name": "dev-abc1",
             "agent_profile": "developer",
             "caller_id": "deadbeef",
@@ -336,14 +336,14 @@ class TestRestoreCommand:
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         hc = FakeHc()
-        backend = HerdrAppBackend(herdr_app_session="cao", client=hc)
+        backend = HerdrAppBackend(herdr_app_session="museloop", client=hc)
 
-        with patch("cli_agent_orchestrator.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
+        with patch("museloop.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
             with patch(
-                "cli_agent_orchestrator.cli.commands.terminal.api_http.get", return_value=mock_resp
+                "museloop.cli.commands.terminal.api_http.get", return_value=mock_resp
             ):
                 with patch(
-                    "cli_agent_orchestrator.cli.commands.terminal.get_backend",
+                    "museloop.cli.commands.terminal.get_backend",
                     return_value=backend,
                 ):
                     result = runner.invoke(terminal, ["restore", "abc12345"])
@@ -354,22 +354,22 @@ class TestRestoreCommand:
         assert set(labels) == {
             "herdr.space",
             "herdr.tab",
-            "cao.managed",
-            "cao.home",
-            "cao.terminal_id",
-            "cao.session",
-            "cao.window",
+            "museloop.managed",
+            "museloop.home",
+            "museloop.terminal_id",
+            "museloop.session",
+            "museloop.window",
         }
-        assert labels["cao.terminal_id"] == "abc12345"
-        assert labels["cao.session"] == "cao-test"
-        assert labels["cao.window"] == "restored-dev-abc1"
+        assert labels["museloop.terminal_id"] == "abc12345"
+        assert labels["museloop.session"] == "museloop-test"
+        assert labels["museloop.window"] == "restored-dev-abc1"
         assert run["line"].endswith("-l")  # still a plain login shell, no agent
 
     def test_restore_scrollback_missing_still_succeeds(self, runner, tmp_path):
         """Restore succeeds with no window_shell when scrollback file is missing."""
         snapshot = {
             "terminal_id": "abc12345",
-            "session_name": "cao-test",
+            "session_name": "museloop-test",
             "window_name": "dev-abc1",
             "agent_profile": "developer",
             "provider": "kiro_cli",
@@ -384,19 +384,19 @@ class TestRestoreCommand:
         mock_resp.raise_for_status = MagicMock()
         mock_tmux = MagicMock()
 
-        with patch("cli_agent_orchestrator.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
+        with patch("museloop.cli.commands.terminal.TERMINAL_LOG_DIR", tmp_path):
             with patch(
-                "cli_agent_orchestrator.cli.commands.terminal.api_http.get", return_value=mock_resp
+                "museloop.cli.commands.terminal.api_http.get", return_value=mock_resp
             ):
                 with patch(
-                    "cli_agent_orchestrator.cli.commands.terminal.get_backend",
+                    "museloop.cli.commands.terminal.get_backend",
                     return_value=mock_tmux,
                 ):
                     result = runner.invoke(terminal, ["restore", "abc12345"])
 
         assert result.exit_code == 0
         mock_tmux.create_window.assert_called_once_with(
-            "cao-test",
+            "museloop-test",
             "restored-dev-abc1",
             "abc12345",
             None,

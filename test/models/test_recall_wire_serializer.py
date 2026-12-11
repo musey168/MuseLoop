@@ -32,8 +32,8 @@ from typing import Dict, Optional, Tuple
 
 import pytest
 
-from cli_agent_orchestrator.models import memory as memory_model
-from cli_agent_orchestrator.models.memory import (
+from museloop.models import memory as memory_model
+from museloop.models.memory import (
     MCP_RECALL_KEYS,
     Memory,
     mcp_recall_wire_dict,
@@ -44,8 +44,8 @@ from cli_agent_orchestrator.models.memory import (
 # Both entries are load-bearing: dropping one is how this guard would quietly
 # stop guarding, so the parametrization is pinned by count below.
 RECALL_SURFACES: Tuple[Tuple[str, str, str], ...] = (
-    ("cli_agent_orchestrator/mcp_server/server.py", "memory_recall", "mcp_recall_wire_dict"),
-    ("cli_agent_orchestrator/api/main.py", "internal_memory_recall", "recall_wire_dict"),
+    ("museloop/mcp_server/server.py", "memory_recall", "mcp_recall_wire_dict"),
+    ("museloop/api/main.py", "internal_memory_recall", "recall_wire_dict"),
 )
 
 # Keys whose value the MCP projection deliberately renders differently from the

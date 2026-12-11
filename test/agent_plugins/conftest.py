@@ -1,6 +1,6 @@
 """Shared fixtures for the Agent Plugins test package.
 
-``constants.py`` derives every path from ``CAO_HOME_DIR`` at **import** time, so
+``constants.py`` derives every path from ``MUSELOOP_HOME_DIR`` at **import** time, so
 these tests cannot relocate the store by setting an env var — the module is
 long since imported by the time a test runs. Every entry point in
 ``agent_plugins`` therefore accepts an explicit store/skills-dir override, and
@@ -17,7 +17,7 @@ from typing import Callable, Iterable, Optional
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+from museloop.agent_plugins.store import InstalledPluginStore
 
 PLUGIN_SCHEMA_ID = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 MCP_SCHEMA_ID = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
@@ -31,12 +31,12 @@ CANONICAL_EXAMPLE_DIR = Path(__file__).parent / "fixtures" / "canonical-example"
 def _enable_agent_plugins_surface(monkeypatch):
     """Open Requirement 16.5's ship-gate for the suites that exercise the surface.
 
-    ``CAO_AGENT_PLUGINS_ENABLED`` is default-off in production (review finding F1),
+    ``MUSELOOP_AGENT_PLUGINS_ENABLED`` is default-off in production (review finding F1),
     so without this every CLI invocation and every ``/plugins*`` request in this
     package would be refused. ``test_ship_gate.py`` deliberately manages the
     variable itself so the default-off behaviour stays under test.
     """
-    monkeypatch.setenv("CAO_AGENT_PLUGINS_ENABLED", "1")
+    monkeypatch.setenv("MUSELOOP_AGENT_PLUGINS_ENABLED", "1")
 
 
 @pytest.fixture(autouse=True)
@@ -46,10 +46,10 @@ def _allow_the_example_hosts_these_tests_clone_from(monkeypatch):
     Many tests here name ``example.test`` / ``example.invalid`` / ``example.com``
     as a never-reached remote behind a mocked subprocess; allow those so the
     tests keep exercising the argv, not the allowlist. Tests OF the allowlist
-    set or delete ``CAO_PLUGIN_ALLOWED_HOSTS`` themselves.
+    set or delete ``MUSELOOP_PLUGIN_ALLOWED_HOSTS`` themselves.
     """
     monkeypatch.setenv(
-        "CAO_PLUGIN_ALLOWED_HOSTS", "github.com,example.test,example.invalid,example.com"
+        "MUSELOOP_PLUGIN_ALLOWED_HOSTS", "github.com,example.test,example.invalid,example.com"
     )
 
 
@@ -65,7 +65,7 @@ def allow_local_git_sources(monkeypatch):
     local bare repository is the only way to exercise them without a network.
     This fixture opens exactly that door, for the tests that ask for it.
     """
-    from cli_agent_orchestrator.agent_plugins import git_source, resolver
+    from museloop.agent_plugins import git_source, resolver
 
     monkeypatch.setattr(git_source, "_validated_clone_target", lambda target: target)
     real_env = resolver._git_env
@@ -87,11 +87,11 @@ def _isolate_settings(monkeypatch):
     collision outcomes than CI.
     """
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_extra_skill_dirs",
+        "museloop.services.settings_service.get_extra_skill_dirs",
         lambda: [],
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+        "museloop.services.settings_service.get_skill_projection_mode",
         lambda: "symlink",
     )
 
@@ -103,10 +103,10 @@ def _never_touch_the_real_plugin_store(tmp_path_factory, monkeypatch):
     Every test that wants a store already takes the ``store`` fixture with both
     directories redirected. This covers the other case: production code that
     constructs ``InstalledPluginStore()`` with no arguments because the real store
-    genuinely is its target -- ``cao skills add --force`` acquiring the lifecycle
+    genuinely is its target -- ``museloop skills add --force`` acquiring the lifecycle
     lock, for instance. Such a call reads these module constants, and a test that
     only patched ``SKILLS_DIR`` would reach the operator's real
-    ``~/.aws/cli-agent-orchestrator/agent-plugins``.
+    ``~/.museloop/agent-plugins``.
 
     Autouse rather than per-test because the failure is silent: it writes an inert
     file into a real directory and nothing fails. Added after the lifecycle lock
@@ -115,10 +115,10 @@ def _never_touch_the_real_plugin_store(tmp_path_factory, monkeypatch):
     """
     root = tmp_path_factory.mktemp("default-plugin-store")
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", root / "agent-plugins"
+        "museloop.agent_plugins.store.AGENT_PLUGINS_DIR", root / "agent-plugins"
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR",
+        "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR",
         root / "agent-plugin-data",
     )
 
@@ -162,7 +162,7 @@ def write_skill(
     ``zzx``.
 
     The underlying hazard is real for plugin authors too — an unquoted
-    ``name: true`` in a hand-written ``SKILL.md`` is silently rejected by CAO's
+    ``name: true`` in a hand-written ``SKILL.md`` is silently rejected by MUSELOOP's
     existing skill loader — but it lives in that loader rather than in anything
     this feature introduces, so it is out of scope here beyond not tripping over
     it. See ``test_a_yaml_boolean_shaped_skill_name_survives_the_fixture``.

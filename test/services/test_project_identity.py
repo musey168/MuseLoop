@@ -23,12 +23,12 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     Base,
     get_project_id_by_alias,
     list_aliases_for_project,
 )
-from cli_agent_orchestrator.services.memory_service import (
+from museloop.services.memory_service import (
     MemoryService,
     ProjectIdentityResolutionError,
     _git_remote_identity,
@@ -57,7 +57,7 @@ def _make_svc(base_dir: Path, db_path: Path) -> MemoryService:
 def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Point the global SessionLocal at a test DB so alias writes land there."""
     db_path = tmp_path / "test.db"
-    from cli_agent_orchestrator.clients import database as db_mod
+    from museloop.clients import database as db_mod
 
     engine = _make_engine(db_path)
     TestSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -68,13 +68,13 @@ def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture
 def clear_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     """Ensure explicit-override source is empty for tests targeting git/hash."""
-    monkeypatch.delenv("CAO_PROJECT_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_PROJECT_ID", raising=False)
 
     def _no_override() -> dict:
         return {"enabled": True, "flush_threshold": 0.85}
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_memory_settings",
+        "museloop.services.settings_service.get_memory_settings",
         _no_override,
         raising=True,
     )
@@ -266,7 +266,7 @@ def test_explicit_project_id_from_env_wins_over_git(
     tmp_path: Path, isolated_db: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _init_repo(tmp_path / "repo", "git@github.com:someone/else.git")
-    monkeypatch.setenv("CAO_PROJECT_ID", "my-canonical-id")
+    monkeypatch.setenv("MUSELOOP_PROJECT_ID", "my-canonical-id")
 
     svc = _make_svc(tmp_path / "mem", isolated_db)
     scope_id = svc.resolve_scope_id("project", {"cwd": str(tmp_path / "repo")})
@@ -283,13 +283,13 @@ def test_explicit_project_id_from_settings_when_env_absent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """settings.json ``memory.project_id`` is used when the env var is unset."""
-    monkeypatch.delenv("CAO_PROJECT_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_PROJECT_ID", raising=False)
 
     def _settings() -> dict:
         return {"enabled": True, "flush_threshold": 0.85, "project_id": "from-settings"}
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_memory_settings",
+        "museloop.services.settings_service.get_memory_settings",
         _settings,
         raising=True,
     )
@@ -312,7 +312,7 @@ def test_alias_upserts_to_single_project_id(isolated_db: Path) -> None:
     remote must end up mapping to exactly one canonical id, so reverse lookups
     are deterministic.
     """
-    from cli_agent_orchestrator.clients.database import record_project_alias
+    from museloop.clients.database import record_project_alias
 
     alias = "deadbeefcafe"
 
@@ -368,7 +368,7 @@ def test_resolver_survives_filenotfound_on_git(
     (tmp_path / "plain").mkdir()
     svc = _make_svc(tmp_path / "mem", isolated_db)
     with patch(
-        "cli_agent_orchestrator.services.memory_service.subprocess.run",
+        "museloop.services.memory_service.subprocess.run",
         side_effect=FileNotFoundError("git not installed"),
     ):
         scope_id = svc.resolve_scope_id("project", {"cwd": str(tmp_path / "plain")})
@@ -388,11 +388,11 @@ def test_record_alias_swallows_db_error_without_breaking_resolution(
         raise RuntimeError("db exploded")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.record_project_alias",
+        "museloop.clients.database.record_project_alias",
         _boom,
         raising=True,
     )
-    monkeypatch.setenv("CAO_PROJECT_ID", "stable-id")
+    monkeypatch.setenv("MUSELOOP_PROJECT_ID", "stable-id")
 
     svc = MemoryService(base_dir=tmp_path / "mem")
     scope_id = svc.resolve_scope_id("project", {"cwd": str(tmp_path)})
@@ -429,13 +429,13 @@ def test_validate_project_id_override_accepts_whitelist(good_value: str) -> None
 def test_resolve_project_id_raises_when_all_sources_fail(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("CAO_PROJECT_ID", raising=False)
+    monkeypatch.delenv("MUSELOOP_PROJECT_ID", raising=False)
 
     def _no_override() -> dict:
         return {"enabled": True, "flush_threshold": 0.85}
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_memory_settings",
+        "museloop.services.settings_service.get_memory_settings",
         _no_override,
         raising=True,
     )

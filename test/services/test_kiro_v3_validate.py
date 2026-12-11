@@ -2,7 +2,7 @@
 
 Kiro falls back to its full-tool ``Default`` agent on a malformed file or rule,
 drops a rule with an unknown capability, and its own validator passes broken v3
-files, so CAO validates every file itself. Each negative here must refuse with
+files, so MUSELOOP validates every file itself. Each negative here must refuse with
 its own code. Codes are provisional (#1167).
 """
 
@@ -16,32 +16,32 @@ from types import MappingProxyType
 
 import pytest
 
-from cli_agent_orchestrator.providers.kiro_v3_schema import (
+from museloop.providers.kiro_v3_schema import (
     KAS_0_66_70,
     KiroV3Refusal,
     pinned_kiro_v3_schemas,
 )
-from cli_agent_orchestrator.services.kiro_v3_validate import (
+from museloop.services.kiro_v3_validate import (
     MAX_AGENT_FILE_BYTES,
     KiroV3InvalidAgentError,
     require_valid_for_every_pinned_schema,
     validate_kiro_v3_agent,
     validate_kiro_v3_agent_bytes,
 )
-from cli_agent_orchestrator.utils.tool_mapping import (
+from museloop.utils.tool_mapping import (
     kiro_universal_tools,
     kiro_v3_excluded_tools,
     kiro_v3_rules,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures" / "kiro_v3_agents"
-GRANT = ["fs_read", "fs_list", "@cao-mcp-server"]
-SERVER = {"type": "stdio", "command": "cao-mcp-server", "args": [], "timeout": 1200000}
+GRANT = ["fs_read", "fs_list", "@museloop-mcp-server"]
+SERVER = {"type": "stdio", "command": "museloop-mcp-server", "args": [], "timeout": 1200000}
 
 
 def _render(grant=GRANT, name="reviewer", servers=None):
-    """A universal file as CAO renders it, built from the tool-map functions."""
-    servers = {"cao-mcp-server": dict(SERVER)} if servers is None else servers
+    """A universal file as MUSELOOP renders it, built from the tool-map functions."""
+    servers = {"museloop-mcp-server": dict(SERVER)} if servers is None else servers
     data = {
         "name": name,
         "description": "Reviewer",
@@ -117,7 +117,7 @@ def _tools_add(entry):
 
 
 def _server_field(field, value):
-    return lambda data: data["mcpServers"]["cao-mcp-server"].__setitem__(field, value)
+    return lambda data: data["mcpServers"]["museloop-mcp-server"].__setitem__(field, value)
 
 
 NEGATIVES = {
@@ -136,7 +136,7 @@ NEGATIVES = {
     ),
     "missing_shell_deny": (_drop_rule("shell", "deny"), "render_mismatch"),
     "extra_shell_allow": (_rule({"capability": "shell", "effect": "allow"}), "render_mismatch"),
-    # An empty match/exclude is not an absent one: CAO renders each deny with
+    # An empty match/exclude is not an absent one: MUSELOOP renders each deny with
     # neither key, and how Kiro reads an empty list is unmeasured (#1167 review).
     "denies_with_empty_match": (_on_denies("match", []), "render_mismatch"),
     "denies_with_empty_exclude": (_on_denies("exclude", []), "render_mismatch"),
@@ -207,7 +207,7 @@ def test_g11_a_reordered_but_equal_tools_list_still_passes():
     assert _codes(data) == set()
 
 
-PER_TOOL_GRANT = ["fs_read", "fs_list", "@cao-mcp-server/send_message"]
+PER_TOOL_GRANT = ["fs_read", "fs_list", "@museloop-mcp-server/send_message"]
 
 
 def test_a_server_named_by_a_per_tool_ref_is_granted():
@@ -271,7 +271,7 @@ def test_exactly_one_mib_is_still_read():
         (_server_field("timeout", True), "value_type"),
         (_server_field("args", "serve"), "value_type"),
         (_server_field("env", {"A": 1}), "value_type"),
-        (_server_field("command", ["cao-mcp-server"]), "value_type"),
+        (_server_field("command", ["museloop-mcp-server"]), "value_type"),
         (_server_field("type", 1), "value_type"),
     ],
     ids=[
@@ -316,7 +316,7 @@ def test_a_non_string_effect_or_capability_is_a_finding_not_a_crash(value):
         ("v3ask.json", "missing_key"),
         ("v3ro.json", "missing_key"),
         ("t-v3ids-upgrader.json", "missing_key"),
-        ("cao-null-v3.json", "missing_key"),
+        ("museloop-null-v3.json", "missing_key"),
     ],
 )
 def test_g3_the_measured_evidence_files_refuse(fixture, code):
@@ -333,7 +333,7 @@ def test_g11_kiros_upgraded_file_refuses_with_the_reinstall_remedy():
         require_valid_for_every_pinned_schema(
             raw,
             expected_name="v2ro",
-            remedy="Reinstall: `cao install v2ro --provider kiro_cli --engine v3`.",
+            remedy="Reinstall: `museloop install v2ro --provider kiro_cli --engine v3`.",
         )
     assert "kiro_v3_invalid:forbidden_key" in excinfo.value.codes
     # The first finding is the error's code and leads its message (#1167 1c).
@@ -341,7 +341,7 @@ def test_g11_kiros_upgraded_file_refuses_with_the_reinstall_remedy():
     assert str(excinfo.value).startswith(f"{excinfo.value.code}: ")
     assert isinstance(excinfo.value, KiroV3Refusal)
     assert "kiroUpgrade" in str(excinfo.value)
-    assert "cao install v2ro --provider kiro_cli --engine v3" in str(excinfo.value)
+    assert "museloop install v2ro --provider kiro_cli --engine v3" in str(excinfo.value)
 
 
 def test_g11_kiros_regenerated_rules_refuse():
@@ -354,7 +354,7 @@ def test_g11_kiros_regenerated_rules_refuse():
 
 def test_launch_refuses_a_grant_wider_than_the_launch_allowlist():
     assert "grant_exceeds_launch" in _codes(_render(), launch_allowlist=["fs_read"])
-    assert _codes(_render(), launch_allowlist=["fs_*", "@cao-mcp-server"]) == set()
+    assert _codes(_render(), launch_allowlist=["fs_*", "@museloop-mcp-server"]) == set()
 
 
 def test_launch_refuses_when_the_probed_engine_selects_more():
@@ -401,7 +401,7 @@ def test_meta_capabilities_refuse_even_when_a_schema_lists_them():
     """The engine's own capability set includes ``all``, ``builtin`` and ``filesystem``.
 
     A schema pinned straight from that set must still refuse them: meta
-    capabilities expand differently per engine version, so CAO never emits one.
+    capabilities expand differently per engine version, so MUSELOOP never emits one.
     """
     engine_set = replace(
         KAS_0_66_70,

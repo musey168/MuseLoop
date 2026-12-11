@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
-from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+from museloop.providers.kiro_cli import KiroCliProvider
+from museloop.utils.text import strip_terminal_escapes
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

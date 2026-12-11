@@ -10,15 +10,15 @@ login shell in its last working directory. The TUI is only read, never changed.
 
 Usage:
     herdr_tui_to_app.py                      # dry run: print the plan
-    herdr_tui_to_app.py --include-cao        # also plan the CAO session ("cao")
+    herdr_tui_to_app.py --include-museloop        # also plan the MUSELOOP session ("museloop")
     herdr_tui_to_app.py --tui-session default --apply
     herdr_tui_to_app.py --rename-only        # finish naming spaces/tabs later
     herdr_tui_to_app.py --self-test          # offline unit checks
 
 Options:
     --tui-session NAME   TUI session to migrate (repeatable). Default: all
-                         sessions from ``herdr session list`` except "cao".
-    --include-cao        Include the "cao" session in the default selection.
+                         sessions from ``herdr session list`` except "museloop".
+    --include-museloop        Include the "museloop" session in the default selection.
     --workspace ID       Only this TUI workspace id (repeatable).
     --hc-session NAME    Target hc session (default: "default", the core the
                          app connects to).
@@ -48,7 +48,7 @@ import sys
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-CAO_SESSION = "cao"
+MUSELOOP_SESSION = "museloop"
 APP_DOC = "herdr-app"
 LABEL_FROM = "migrated.from"
 LABEL_TAB_FROM = "migrated.tab_from"
@@ -737,7 +737,7 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     if args.tui_session:
         sessions = args.tui_session
     else:
-        sessions = [n for n, _ in rows if n != CAO_SESSION or args.include_cao]
+        sessions = [n for n, _ in rows if n != MUSELOOP_SESSION or args.include_museloop]
     shell = os.environ.get("SHELL") or "/bin/bash"
 
     hc: Optional[Hc] = None
@@ -1130,7 +1130,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--tui-session", action="append", metavar="NAME")
-    ap.add_argument("--include-cao", action="store_true")
+    ap.add_argument("--include-museloop", action="store_true")
     ap.add_argument("--workspace", action="append", metavar="ID")
     ap.add_argument("--hc-session", default="default")
     ap.add_argument("--apply", action="store_true")

@@ -1,7 +1,7 @@
-"""Kiro v3 engine selection across CAO's surfaces (#1167 Phase 1).
+"""Kiro v3 engine selection across MUSELOOP's surfaces (#1167 Phase 1).
 
 ``v3`` is the canonical engine value and ``kas`` an input alias stored as
-``v3`` (design D1). v3 now launches through its own checks (PR 1c), ``cao launch`` shows the
+``v3`` (design D1). v3 now launches through its own checks (PR 1c), ``museloop launch`` shows the
 server's refusal instead of "Failed to connect", and the wiki compiler's Kiro
 call pins ``--agent-engine v2`` (D16). The names, messages and the wiki pin are
 provisional choices of #1167.
@@ -19,18 +19,18 @@ import pytest
 import requests
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.providers.kiro_capabilities import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.kiro_engine import KiroEngine
+from museloop.providers.kiro_capabilities import (
     KiroCapabilities,
     KiroV3LaunchError,
 )
-from cli_agent_orchestrator.providers.kiro_identity import KiroAgentIdentityError
-from cli_agent_orchestrator.providers.kiro_v3_schema import KiroV3Refusal
-from cli_agent_orchestrator.services import terminal_service
+from museloop.providers.kiro_identity import KiroAgentIdentityError
+from museloop.providers.kiro_v3_schema import KiroV3Refusal
+from museloop.services import terminal_service
 
-_TS = "cli_agent_orchestrator.services.terminal_service"
-_STEP = "cli_agent_orchestrator.services.agent_step"
+_TS = "museloop.services.terminal_service"
+_STEP = "museloop.services.agent_step"
 
 V3_SPELLINGS = ["v3", "kas", KiroEngine.V3]
 
@@ -52,10 +52,10 @@ def _ok_post(mock_post):
 
 
 @pytest.mark.parametrize("spelling", ["v2", "v3", "kas"])
-def test_cao_launch_accepts_each_engine_choice(spelling):
-    from cli_agent_orchestrator.cli.commands.launch import launch
+def test_museloop_launch_accepts_each_engine_choice(spelling):
+    from museloop.cli.commands.launch import launch
 
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post:
+    with patch("museloop.cli.commands.launch.api_http.post") as mock_post:
         _ok_post(mock_post)
         result = CliRunner().invoke(
             launch, ["--agents", "a", "--engine", spelling, "--headless", "--yolo"]
@@ -65,10 +65,10 @@ def test_cao_launch_accepts_each_engine_choice(spelling):
     assert mock_post.call_args.kwargs["params"]["engine"] == spelling
 
 
-def test_cao_launch_rejects_an_unknown_engine_before_any_request():
-    from cli_agent_orchestrator.cli.commands.launch import launch
+def test_museloop_launch_rejects_an_unknown_engine_before_any_request():
+    from museloop.cli.commands.launch import launch
 
-    with patch("cli_agent_orchestrator.cli.commands.launch.api_http.post") as mock_post:
+    with patch("museloop.cli.commands.launch.api_http.post") as mock_post:
         result = CliRunner().invoke(
             launch, ["--agents", "a", "--engine", "v4", "--headless", "--yolo"]
         )
@@ -86,13 +86,13 @@ def _http_response(status: int, payload, url: str = "http://127.0.0.1:9889/sessi
     return response
 
 
-def test_cao_launch_shows_the_servers_400_detail_not_a_connection_failure():
+def test_museloop_launch_shows_the_servers_400_detail_not_a_connection_failure():
     """The 400 body reaches the operator (``Q8-3b`` showed "Failed to connect")."""
-    from cli_agent_orchestrator.cli.commands.launch import launch
+    from museloop.cli.commands.launch import launch
 
     detail = str(KiroV3LaunchError("kiro_v3_unrestricted", "an unrestricted launch is refused"))
     with patch(
-        "cli_agent_orchestrator.cli.commands.launch.api_http.post",
+        "museloop.cli.commands.launch.api_http.post",
         return_value=_http_response(400, {"detail": detail}),
     ):
         result = CliRunner().invoke(
@@ -105,12 +105,12 @@ def test_cao_launch_shows_the_servers_400_detail_not_a_connection_failure():
     assert "kiro_v3_unrestricted" in result.output
 
 
-def test_cao_launch_falls_back_to_the_http_error_for_a_non_string_detail():
-    from cli_agent_orchestrator.cli.commands.launch import launch
+def test_museloop_launch_falls_back_to_the_http_error_for_a_non_string_detail():
+    from museloop.cli.commands.launch import launch
 
     payload = {"detail": [{"loc": ["query", "engine"], "msg": "Input should be 'v2' or 'v3'"}]}
     with patch(
-        "cli_agent_orchestrator.cli.commands.launch.api_http.post",
+        "museloop.cli.commands.launch.api_http.post",
         return_value=_http_response(422, payload),
     ):
         result = CliRunner().invoke(launch, ["--agents", "a", "--headless", "--yolo"])
@@ -121,17 +121,17 @@ def test_cao_launch_falls_back_to_the_http_error_for_a_non_string_detail():
     assert "Failed to connect" not in result.output
 
 
-def test_cao_launch_still_reports_a_real_connection_failure():
-    from cli_agent_orchestrator.cli.commands.launch import launch
+def test_museloop_launch_still_reports_a_real_connection_failure():
+    from museloop.cli.commands.launch import launch
 
     with patch(
-        "cli_agent_orchestrator.cli.commands.launch.api_http.post",
+        "museloop.cli.commands.launch.api_http.post",
         side_effect=requests.exceptions.ConnectionError("connection refused"),
     ):
         result = CliRunner().invoke(launch, ["--agents", "a", "--headless", "--yolo"])
 
     assert result.exit_code == 1
-    assert "Failed to connect to cao-server" in result.output
+    assert "Failed to connect to museloop-server" in result.output
 
 
 # ---------------------------------------------------------------------------
@@ -143,7 +143,7 @@ def _fingerprint(**overrides):
     args = dict(
         provider="kiro_cli",
         agent_profile="developer",
-        session_name="cao-session",
+        session_name="museloop-session",
         working_directory=None,
         caller_id=None,
         model=None,
@@ -171,8 +171,8 @@ def test_create_fingerprint_is_one_key_for_every_v3_spelling():
 @pytest.mark.parametrize("spelling", V3_SPELLINGS)
 def test_step_call_fingerprint_carries_the_canonical_engine(spelling):
     """``run_agent_step`` hands ``compute`` the canonical value for every spelling."""
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
-    from cli_agent_orchestrator.services.agent_step import run_agent_step
+    from museloop.models.terminal import TerminalStatus
+    from museloop.services.agent_step import run_agent_step
 
     seen = []
 
@@ -267,7 +267,7 @@ async def test_profile_v3_agrees_with_an_explicit_alias(profile_engine):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("spelling", ["v3", "kas"])
 async def test_reuse_accepts_a_v3_request_for_a_v3_terminal(spelling):
-    from cli_agent_orchestrator.services.agent_step import _validate_reused_terminal
+    from museloop.services.agent_step import _validate_reused_terminal
 
     with patch(
         f"{_STEP}.terminal_service.get_terminal_metadata",
@@ -278,7 +278,7 @@ async def test_reuse_accepts_a_v3_request_for_a_v3_terminal(spelling):
 
 @pytest.mark.asyncio
 async def test_reuse_mismatch_message_is_unchanged_and_canonical():
-    from cli_agent_orchestrator.services.agent_step import _validate_reused_terminal
+    from museloop.services.agent_step import _validate_reused_terminal
 
     for requested, persisted in (("v2", "v3"), ("kas", "v2")):
         with patch(
@@ -295,9 +295,9 @@ async def test_reuse_mismatch_message_is_unchanged_and_canonical():
 
 
 def test_the_manager_builds_a_v3_provider():
-    from cli_agent_orchestrator.providers.manager import ProviderManager
+    from museloop.providers.manager import ProviderManager
 
-    with patch("cli_agent_orchestrator.providers.manager.KiroCliProvider") as provider_class:
+    with patch("museloop.providers.manager.KiroCliProvider") as provider_class:
         ProviderManager().create_provider(
             "kiro_cli", "t1", "s1", "w1", "developer", engine=KiroEngine.V3
         )
@@ -305,8 +305,8 @@ def test_the_manager_builds_a_v3_provider():
 
 
 def test_a_cached_v3_provider_is_handed_out():
-    from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
-    from cli_agent_orchestrator.providers.manager import ProviderManager
+    from museloop.providers.kiro_cli import KiroCliProvider
+    from museloop.providers.manager import ProviderManager
 
     manager = ProviderManager()
     cached = KiroCliProvider("t1", "s1", "w1", "developer", engine=KiroEngine.V3)
@@ -320,7 +320,7 @@ def test_a_cached_v3_provider_is_handed_out():
 
 
 def test_wiki_compiler_kiro_argv_pins_agent_engine_v2():
-    from cli_agent_orchestrator.services import wiki_compiler
+    from museloop.services import wiki_compiler
 
     argv = wiki_compiler._CLI_BACKENDS["kiro_cli"].build_argv("PROMPT", None)
     assert argv[:2] == ["kiro-cli", "chat"]
@@ -334,7 +334,7 @@ def test_wiki_compiler_kiro_nonzero_exit_still_falls_back_as_llm_error(
     tmp_path, monkeypatch, real_llm_client_selection
 ):
     """A fake ``kiro-cli`` on PATH records its argv and exits 3; no real Kiro runs."""
-    from cli_agent_orchestrator.services import wiki_compiler
+    from museloop.services import wiki_compiler
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()

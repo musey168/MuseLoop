@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from cli_agent_orchestrator.services.agui.handoff_approval import (
+from museloop.services.agui.handoff_approval import (
     ApprovalDecision,
     _sanitize_edited_text,
     _translate_decision,

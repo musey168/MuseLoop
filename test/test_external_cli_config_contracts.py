@@ -1,10 +1,10 @@
-"""Guard test: when CAO restates an external CLI's config-file contract, every
+"""Guard test: when MUSELOOP restates an external CLI's config-file contract, every
 operator-facing surface must carry the layout that CLI actually accepts.
 
 #967 was a documentation-contract drift, not a logic bug. ``codexProfile`` is
-the only route to a sandboxed Codex worker, and CAO told operators to put the
+the only route to a sandboxed Codex worker, and MUSELOOP told operators to put the
 settings in a ``[profiles.<name>]`` table inside ``~/.codex/config.toml`` --
-the layout codex-cli 0.162 refuses outright. The flag CAO *builds*
+the layout codex-cli 0.162 refuses outright. The flag MUSELOOP *builds*
 (``--profile <name>``) never changed, every provider test asserts on that argv,
 so the whole suite stayed green while the instructions for the file the flag
 *reads* went stale at eight independent sites: ``docs/codex-cli.md`` (x3),
@@ -20,7 +20,7 @@ sites and ship a regression test, and still missed
 ``docusaurus/docs/features/profiles.md`` precisely because both the fix and the
 test named their sites by hand.
 
-Add a ``Contract`` entry whenever CAO documents the layout of a config file
+Add a ``Contract`` entry whenever MUSELOOP documents the layout of a config file
 owned by another CLI.
 
 Scope, stated honestly: ``CONTRACTS`` is a hand-maintained table of one entry,
@@ -39,9 +39,9 @@ from typing import Iterator, Tuple
 
 import pytest
 
-import cli_agent_orchestrator
+import museloop
 
-_REPO_ROOT = Path(cli_agent_orchestrator.__file__).parents[2]
+_REPO_ROOT = Path(museloop.__file__).parents[2]
 
 # Operator-facing text. ``test/`` is excluded on purpose: a test legitimately
 # names the rejected layout in order to assert against it, and CHANGELOG.md is
@@ -74,7 +74,7 @@ _WINDOW = 6
 
 @dataclass(frozen=True)
 class Contract:
-    """An external CLI's config-file layout that CAO restates to operators."""
+    """An external CLI's config-file layout that MUSELOOP restates to operators."""
 
     knob: str
     # The layout the external CLI rejects (or no longer reads).
@@ -96,7 +96,7 @@ CONTRACTS: Tuple[Contract, ...] = (
             # a whole TOML key/value line, `profile = "<name>"` (optionally
             # indented, optionally with a trailing comment) and nothing else.
             # Matching the bare `profile="..."` token anywhere on a line flagged
-            # CAO's own Python keyword argument (`set_table(..., profile="worker")`)
+            # MUSELOOP's own Python keyword argument (`set_table(..., profile="worker")`)
             # as the codex layout; a kwarg is never alone on its line without a
             # trailing `,` or `)`, and a copyable TOML line never has one.
             r"|^\s*profile\s*=\s*[\"'][\w<>.-]*[\"']\s*(?:#.*)?$"
@@ -170,7 +170,7 @@ def test_every_surface_defining_the_knob_names_the_file_it_reads(contract: Contr
 
 
 # Lines a scanned surface may legitimately contain. The ``rejected`` oracle must
-# be exactly the external CLI's grammar: a guard that also matches CAO's own
+# be exactly the external CLI's grammar: a guard that also matches MUSELOOP's own
 # API spelled with the same word flags a correct example and tells its author
 # the line "copies the rejected codex layout", which is false.
 _NOT_THE_REJECTED_LAYOUT = (
@@ -181,22 +181,22 @@ _NOT_THE_REJECTED_LAYOUT = (
     'launch(profile = "worker")',
     '    const launch = { profile: "worker" };',
     "the `profile` field selects which agent profile runs",
-    'codex --profile cao_reviewer  # not `profile = "..."` inside config.toml',
+    'codex --profile museloop_reviewer  # not `profile = "..."` inside config.toml',
 )
 _THE_REJECTED_LAYOUT = (
-    'profile = "cao_reviewer"',
-    "profile = 'cao_reviewer'",
-    '  profile = "cao_reviewer"',
-    'profile="cao_reviewer"',
+    'profile = "museloop_reviewer"',
+    "profile = 'museloop_reviewer'",
+    '  profile = "museloop_reviewer"',
+    'profile="museloop_reviewer"',
     'profile = "<name>"',
-    'profile = "cao_reviewer"  # legacy selector',
-    "[profiles.cao_reviewer]",
-    'profiles.cao_reviewer.model = "gpt-5"',
+    'profile = "museloop_reviewer"  # legacy selector',
+    "[profiles.museloop_reviewer]",
+    'profiles.museloop_reviewer.model = "gpt-5"',
 )
 
 
 @pytest.mark.parametrize("line", _NOT_THE_REJECTED_LAYOUT)
-def test_codex_rejected_layout_oracle_ignores_caos_own_profile_keyword(line: str) -> None:
+def test_codex_rejected_layout_oracle_ignores_museloops_own_profile_keyword(line: str) -> None:
     assert not CONTRACTS[0].rejected.search(line), line
 
 

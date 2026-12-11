@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import terminal_service as ts
+from museloop.models.terminal import TerminalStatus
+from museloop.services import terminal_service as ts
 
 
 class TestMessageVisibleInBox:
@@ -391,7 +391,7 @@ class TestConfirmBranchSelectionAndResubmitBoundary:
     @staticmethod
     def _observations(*pairs):
         """A fake monitor whose status_observation replays ``pairs`` then holds the last."""
-        from cli_agent_orchestrator.services.status_monitor import StatusObservation
+        from museloop.services.status_monitor import StatusObservation
 
         seq = [StatusObservation(status, gen) for status, gen in pairs]
         monitor = MagicMock()
@@ -658,7 +658,7 @@ class TestWorkerIsStartedDirect:
             assert ts._worker_is_started_direct("t1", provider) is False
 
     def test_returns_true_when_status_is_processing(self):
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         provider = MagicMock()
         provider.get_status.return_value = TerminalStatus.PROCESSING
@@ -676,7 +676,7 @@ class TestWorkerIsStartedDirect:
             assert ts._worker_is_started_direct("t1", provider) is True
 
     def test_returns_false_when_status_is_idle(self):
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         provider = MagicMock()
         provider.get_status.return_value = TerminalStatus.IDLE
@@ -703,10 +703,10 @@ class TestWorkerIsStartedDirect:
 
         import time
 
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
-        from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, KimiDialect
-        from cli_agent_orchestrator.services import status_monitor as sm
-        from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+        from museloop.models.terminal import TerminalStatus
+        from museloop.providers.kimi_cli import KimiCliProvider, KimiDialect
+        from museloop.services import status_monitor as sm
+        from museloop.services.status_monitor import StatusMonitor
 
         ready = (
             "● Finished the requested task.\n"
@@ -735,7 +735,7 @@ class TestWorkerIsStartedDirect:
                 return_value={"tmux_session": "s1", "tmux_window": "w1"},
             ),
             patch.object(ts, "get_backend") as service_backend,
-            patch("cli_agent_orchestrator.providers.kimi_cli.get_backend") as kimi_backend,
+            patch("museloop.providers.kimi_cli.get_backend") as kimi_backend,
             patch.object(ts, "status_monitor", monitor),
         ):
             service_backend.return_value.get_history.return_value = ready
@@ -749,7 +749,7 @@ class TestWorkerIsStartedDirect:
 async def test_kimi_confirmation_requires_execution_even_when_cached_status_says_started(accepted):
     from pathlib import Path
 
-    from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, KimiDialect
+    from museloop.providers.kimi_cli import KimiCliProvider, KimiDialect
 
     fixtures = Path(__file__).parents[1] / "providers" / "fixtures"
     completed = (fixtures / "kimi_code_0431_04_post_answer_idle.txt").read_text()
@@ -790,8 +790,8 @@ async def test_kimi_confirmation_requires_execution_even_when_cached_status_says
     ["", "⠙ Thinking… 1s · 4 tokens\n", "⠙ Thinking… 1s · 4 tokens\n● Finished the new task."],
 )
 def test_kimi_send_input_bounds_execution_evidence_to_new_bytes(monkeypatch, current):
-    from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, KimiDialect
-    from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+    from museloop.providers.kimi_cli import KimiCliProvider, KimiDialect
+    from museloop.services.status_monitor import StatusMonitor
 
     monitor = StatusMonitor()
     provider = KimiCliProvider("review-dispatch-boundary", "s", "w")
@@ -831,8 +831,8 @@ def test_kimi_direct_probe_cannot_import_old_execution_across_buffer_epoch(monke
     clears it before the new generation can be queried.
     """
 
-    from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, KimiDialect
-    from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+    from museloop.providers.kimi_cli import KimiCliProvider, KimiDialect
+    from museloop.services.status_monitor import StatusMonitor
 
     monitor = StatusMonitor()
     provider = KimiCliProvider("review-generation-race", "s", "w")
@@ -895,9 +895,9 @@ def test_kimi_direct_probe_cannot_import_old_execution_across_buffer_epoch(monke
 def test_kimi_paused_old_probe_cannot_certify_real_new_send_input(monkeypatch):
     """Match the maintainer's two-thread send_input interleaving end to end."""
 
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
-    from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider, KimiDialect
-    from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+    from museloop.models.terminal import TerminalStatus
+    from museloop.providers.kimi_cli import KimiCliProvider, KimiDialect
+    from museloop.services.status_monitor import StatusMonitor
 
     monitor = StatusMonitor()
     provider = KimiCliProvider("review-real-send-race", "s", "w")
@@ -1159,8 +1159,8 @@ class TestInboxRecoveryGates:
         assert self._probe(TerminalStatus.IDLE, provider, accept_retained_completed=False) is False
 
     def test_turn_identity_opt_in_matches_the_providers_detectors(self):
-        from cli_agent_orchestrator.providers.minimax_code import MiniMaxCodeProvider
-        from cli_agent_orchestrator.providers.opencode_cli import OpenCodeCliProvider
+        from museloop.providers.minimax_code import MiniMaxCodeProvider
+        from museloop.providers.opencode_cli import OpenCodeCliProvider
 
         assert MiniMaxCodeProvider.direct_status_probe_has_turn_identity is True
         assert OpenCodeCliProvider.direct_status_probe_has_turn_identity is False

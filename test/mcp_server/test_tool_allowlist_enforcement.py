@@ -1,4 +1,4 @@
-"""Enforcement of the caller's effective allowed-tools policy for CAO's MCP tools (#671).
+"""Enforcement of the caller's effective allowed-tools policy for MUSELOOP's MCP tools (#671).
 
 Direct assignment, handoff, and workflow execution can mint a new agent identity under
 a caller-chosen profile. The provider-native restrictions built by ``utils/tool_mapping`` can
@@ -7,14 +7,14 @@ because MCP server references have no native tool names.
 
 Two things these tests pin down, both from review on #769:
 
-* The policy is the one CAO already has. The effective list is the terminal's
+* The policy is the one MUSELOOP already has. The effective list is the terminal's
   recorded ``allowed_tools``, or the profile resolution that ``None`` stands
-  for, and the grant is the documented ``@cao-mcp-server`` selector or ``*``.
+  for, and the grant is the documented ``@museloop-mcp-server`` selector or ``*``.
 * The guard fails closed. ``None`` from ``_get_terminal_context_from_env`` is
   not proof of an operator context, so boundness comes from the environment.
 
 The seam under test is the MCP boundary, not ``_assign_impl`` /
-``_handoff_impl``: those are shared with ``cao assign`` / ``cao handoff``,
+``_handoff_impl``: those are shared with ``museloop assign`` / ``museloop handoff``,
 where the caller is a human operator and no agent allowlist applies.
 """
 
@@ -25,11 +25,11 @@ from unittest.mock import Mock, patch
 import pytest
 import requests
 
-from cli_agent_orchestrator.mcp_server import server
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.terminal import Terminal
+from museloop.mcp_server import server
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.terminal import Terminal
 
-BOUND = {"CAO_TERMINAL_ID": "a1b2c3d4"}
+BOUND = {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}
 DELEGATION_TOOLS = (
     "assign",
     "handoff",
@@ -43,7 +43,7 @@ DELEGATION_TOOLS = (
 def _ctx(allowed_tools=None, profile_name="worker"):
     return {
         "terminal_id": "a1b2c3d4",
-        "session_name": "cao-session",
+        "session_name": "museloop-session",
         "provider": "codex",
         "agent_profile": profile_name,
         "allowed_tools": allowed_tools,
@@ -58,13 +58,13 @@ def _profile(name="worker", allowed_tools=None, role=None):
 
 def _patch_profile(profile):
     return patch(
-        "cli_agent_orchestrator.utils.agent_profiles.load_agent_profile",
+        "museloop.utils.agent_profiles.load_agent_profile",
         return_value=profile,
     )
 
 
 def _unbound_env():
-    return {k: v for k, v in os.environ.items() if k != "CAO_TERMINAL_ID"}
+    return {k: v for k, v in os.environ.items() if k != "MUSELOOP_TERMINAL_ID"}
 
 
 @pytest.mark.parametrize("tool", DELEGATION_TOOLS)
@@ -91,7 +91,7 @@ class TestFailsClosed:
             with patch.object(
                 server,
                 "_get_terminal_context_from_env",
-                side_effect=requests.RequestException("cao-server down"),
+                side_effect=requests.RequestException("museloop-server down"),
             ):
                 reason = server._tool_denied_reason(tool)
         assert reason is not None
@@ -105,19 +105,19 @@ class TestFailsClosed:
                 assert server._tool_denied_reason(tool) is not None
 
     def test_bound_caller_that_does_not_resolve_denies(self, tool):
-        """A malformed CAO_TERMINAL_ID and a 404 both arrive here as None."""
+        """A malformed MUSELOOP_TERMINAL_ID and a 404 both arrive here as None."""
         with patch.dict(os.environ, BOUND):
             with patch.object(server, "_get_terminal_context_from_env", return_value=None):
                 reason = server._tool_denied_reason(tool)
         assert reason is not None
-        assert "CAO_TERMINAL_ID" in reason
+        assert "MUSELOOP_TERMINAL_ID" in reason
 
     def test_unreadable_profile_denies(self, tool):
         with patch.dict(os.environ, BOUND):
             with (
                 patch.object(server, "_get_terminal_context_from_env", return_value=_ctx()),
                 patch(
-                    "cli_agent_orchestrator.utils.agent_profiles.load_agent_profile",
+                    "museloop.utils.agent_profiles.load_agent_profile",
                     side_effect=FileNotFoundError("no such profile"),
                 ),
             ):
@@ -143,7 +143,7 @@ class TestRecordedPolicy:
             with patch.object(
                 server,
                 "_get_terminal_context_from_env",
-                return_value=_ctx(["fs_read", "@cao-mcp-server"]),
+                return_value=_ctx(["fs_read", "@museloop-mcp-server"]),
             ):
                 assert server._tool_denied_reason(tool) is None
 
@@ -159,7 +159,7 @@ class TestRecordedPolicy:
             with patch.object(server, "_get_terminal_context_from_env", return_value=_ctx(allowed)):
                 reason = server._tool_denied_reason(tool)
         assert reason is not None
-        assert "@cao-mcp-server" in reason
+        assert "@museloop-mcp-server" in reason
 
     def test_bare_tool_name_does_not_grant(self, tool):
         """MCP tools are granted by server selector, never by bare name."""
@@ -176,7 +176,7 @@ class TestProfileFallback:
         with patch.dict(os.environ, BOUND):
             with (
                 patch.object(server, "_get_terminal_context_from_env", return_value=_ctx()),
-                _patch_profile(_profile(allowed_tools=["@cao-mcp-server"])),
+                _patch_profile(_profile(allowed_tools=["@museloop-mcp-server"])),
             ):
                 assert server._tool_denied_reason(tool) is None
 
@@ -189,7 +189,7 @@ class TestProfileFallback:
                 assert server._tool_denied_reason(tool) is not None
 
     def test_role_default_grants(self, tool):
-        """ROLE_TOOL_DEFAULTS gives developer @cao-mcp-server, so a role-only profile passes."""
+        """ROLE_TOOL_DEFAULTS gives developer @museloop-mcp-server, so a role-only profile passes."""
         with patch.dict(os.environ, BOUND):
             with (
                 patch.object(server, "_get_terminal_context_from_env", return_value=_ctx()),
@@ -212,7 +212,7 @@ class TestToolsRefuse:
             ):
                 result = await server.assign(agent_profile="developer", message="do work")
         assert result["success"] is False
-        assert "@cao-mcp-server" in result["error"]
+        assert "@museloop-mcp-server" in result["error"]
         impl.assert_not_called()
 
     @pytest.mark.asyncio
@@ -226,7 +226,7 @@ class TestToolsRefuse:
             ):
                 result = await server.handoff(agent_profile="developer", message="do work")
         assert result.success is False
-        assert "@cao-mcp-server" in result.message
+        assert "@museloop-mcp-server" in result.message
         impl.assert_not_called()
 
     @pytest.mark.asyncio
@@ -252,8 +252,8 @@ class TestAssignElastic:
 
     @staticmethod
     def _broker(monkeypatch):
-        monkeypatch.setenv("CAO_ELASTIC_BROKER_URL", "http://broker:9890")
-        monkeypatch.setenv("CAO_ELASTIC_BROKER_TOKEN", "broker-token")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_URL", "http://broker:9890")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_BROKER_TOKEN", "broker-token")
 
     @pytest.mark.asyncio
     async def test_refuses_before_leasing_a_worker(self, monkeypatch):
@@ -270,7 +270,7 @@ class TestAssignElastic:
                 result = await server.assign_elastic(agent_profile="developer", message="do work")
         assert result["success"] is False
         assert result["elastic"] is True
-        assert "@cao-mcp-server" in result["message"]
+        assert "@museloop-mcp-server" in result["message"]
         post.assert_not_called()
         impl.assert_not_called()
 
@@ -285,7 +285,7 @@ class TestAssignElastic:
             ):
                 result = await server.assign_elastic(agent_profile="developer", message="do work")
         assert result["success"] is False
-        assert "CAO_TERMINAL_ID" in result["message"]
+        assert "MUSELOOP_TERMINAL_ID" in result["message"]
         post.assert_not_called()
 
     @pytest.mark.asyncio
@@ -295,16 +295,16 @@ class TestAssignElastic:
         lease.raise_for_status.return_value = None
         lease.json.return_value = {
             "worker_id": "deadbeef",
-            "target_host": "cao-worker-deadbeef.ns.svc.cluster.local",
-            "working_directory": "/home/cao/workspace/workers/deadbeef",
-            "session_name": "cao-worker-deadbeef",
+            "target_host": "museloop-worker-deadbeef.ns.svc.cluster.local",
+            "working_directory": "/home/museloop/workspace/workers/deadbeef",
+            "session_name": "museloop-worker-deadbeef",
         }
         with patch.dict(os.environ, BOUND):
             with (
                 patch.object(
                     server,
                     "_get_terminal_context_from_env",
-                    return_value=_ctx(["fs_read", "@cao-mcp-server"]),
+                    return_value=_ctx(["fs_read", "@museloop-mcp-server"]),
                 ),
                 patch.object(server, "_current_terminal_id", return_value="a1b2c3d4"),
                 patch.object(server.requests, "post", return_value=lease) as post,
@@ -345,11 +345,11 @@ class TestAssignElastic:
 @pytest.mark.parametrize("value", ["", " ", "\t"])
 @pytest.mark.parametrize("tool", DELEGATION_TOOLS)
 class TestAnEmptyIdentityIsNotAnOperatorContext:
-    """A PRESENT-but-empty ``CAO_TERMINAL_ID`` is a bound caller, and refused.
+    """A PRESENT-but-empty ``MUSELOOP_TERMINAL_ID`` is a bound caller, and refused.
 
     Found by independent review of #1062 on the ops surface, but the boundness
     predicate is shared, so the same bypass stood here: ``bool(os.environ.get(
-    "CAO_TERMINAL_ID"))`` read ``""`` as "no identity claimed" and allowed every
+    "MUSELOOP_TERMINAL_ID"))`` read ``""`` as "no identity claimed" and allowed every
     delegation tool without a lookup. The truth table lives in
     ``test/security/test_mcp_tool_gate_boundness.py``; the provider half -- how a
     profile could get an empty value forwarded in the first place -- is
@@ -357,16 +357,16 @@ class TestAnEmptyIdentityIsNotAnOperatorContext:
     """
 
     def test_denies(self, tool, value):
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": value}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": value}):
             reason = server._tool_denied_reason(tool)
         assert reason is not None, (
-            f"{tool} allowed a caller whose CAO_TERMINAL_ID is {value!r}; an empty "
+            f"{tool} allowed a caller whose MUSELOOP_TERMINAL_ID is {value!r}; an empty "
             "value is an unresolvable identity, not the operator context"
         )
-        assert "CAO_TERMINAL_ID" in reason
+        assert "MUSELOOP_TERMINAL_ID" in reason
 
     def test_denies_without_looking_up_a_terminal(self, tool, value):
-        with patch.dict(os.environ, {"CAO_TERMINAL_ID": value}):
+        with patch.dict(os.environ, {"MUSELOOP_TERMINAL_ID": value}):
             with patch.object(server.mcp_utils, "get_json", side_effect=AssertionError) as lookup:
                 assert server._tool_denied_reason(tool) is not None
             lookup.assert_not_called()
@@ -385,20 +385,20 @@ class TestThroughTheRealContextHelper:
             id="a1b2c3d4",
             name="w1",
             provider="codex",
-            session_name="cao-session",
+            session_name="museloop-session",
             agent_profile="worker",
             allowed_tools=allowed_tools,
         ).model_dump(mode="json")
 
     def test_recorded_policy_reaches_the_guard(self):
-        payload = self._payload(["fs_read", "@cao-mcp-server"])
+        payload = self._payload(["fs_read", "@museloop-mcp-server"])
         with patch.dict(os.environ, BOUND):
             with (
                 patch.object(server.mcp_utils, "get_json", return_value=payload),
                 patch("requests.get", side_effect=RuntimeError("skip working-dir probe")),
             ):
                 ctx = server._get_terminal_context_from_env()
-                assert ctx["allowed_tools"] == ["fs_read", "@cao-mcp-server"]
+                assert ctx["allowed_tools"] == ["fs_read", "@museloop-mcp-server"]
                 assert server._tool_denied_reason("assign") is None
 
     def test_narrow_recorded_policy_denies_through_the_real_helper(self):
@@ -410,7 +410,7 @@ class TestThroughTheRealContextHelper:
             ):
                 reason = server._tool_denied_reason("assign")
         assert reason is not None
-        assert "@cao-mcp-server" in reason
+        assert "@museloop-mcp-server" in reason
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("tool", DELEGATION_TOOLS)
@@ -432,16 +432,16 @@ class TestThroughTheRealContextHelper:
                 if tool in {"workflow_run", "workflow_resume", "workflow_start"}:
                     result = await getattr(server, tool)("fixture")
                     assert result["ok"] is False
-                    assert "@cao-mcp-server" in result["error"]
+                    assert "@museloop-mcp-server" in result["error"]
                 else:
                     result = await getattr(server, tool)(agent_profile="developer", message="task")
                     if tool == "handoff":
                         assert result.success is False
-                        assert "@cao-mcp-server" in result.message
+                        assert "@museloop-mcp-server" in result.message
                     else:
                         assert result["success"] is False
                         assert (
-                            "@cao-mcp-server"
+                            "@museloop-mcp-server"
                             in result["message" if tool == "assign_elastic" else "error"]
                         )
         post.assert_not_called()

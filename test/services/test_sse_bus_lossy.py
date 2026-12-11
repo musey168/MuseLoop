@@ -1,7 +1,7 @@
 """The lossy publish path of the SSE bus (#1158, design point A).
 
 The AG-UI stream subscribes with ``overflow_close=True``: a full queue ends the
-stream with ``RUN_ERROR cao.stream_overflow``. Off-list ``emit_ui`` refusal
+stream with ``RUN_ERROR museloop.stream_overflow``. Off-list ``emit_ui`` refusal
 records are published with ``publish_lossy``, which keeps the upper half of
 every queue for real events, so a refusal flood against a slow consumer can
 never fill the queue and end the stream.
@@ -11,8 +11,8 @@ import asyncio
 
 import pytest
 
-from cli_agent_orchestrator.services import sse_bus as sse_bus_module
-from cli_agent_orchestrator.services.sse_bus import OVERFLOW_SENTINEL, SseBus
+from museloop.services import sse_bus as sse_bus_module
+from museloop.services.sse_bus import OVERFLOW_SENTINEL, SseBus
 
 
 async def _settle() -> None:

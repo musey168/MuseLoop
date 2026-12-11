@@ -9,8 +9,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from cli_agent_orchestrator.constants import WORKFLOW_MANIFEST_MAX_BYTES
-from cli_agent_orchestrator.services import execution_manifest as em
+from museloop.constants import WORKFLOW_MANIFEST_MAX_BYTES
+from museloop.services import execution_manifest as em
 
 # A literal that ``secret_gate._SECRET_PATTERNS`` matches. Kept in one place so a ruleset change
 # breaks these tests loudly in one spot rather than subtly in eight.
@@ -31,7 +31,7 @@ def _build(**overrides):
         limits={},
         retry_policy={},
         memory_content="",
-        memory_source="cao-memory",
+        memory_source="museloop-memory",
     )
     fields.update(overrides)
     return em.build(**fields)

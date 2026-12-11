@@ -10,10 +10,10 @@ vi.mock('../components/TerminalView', () => ({ TerminalView: () => null }))
 let detail: SessionDetail
 beforeEach(() => {
   detail = {
-    session: { id: 'cao-demo', name: 'cao-demo', status: 'active' },
-    terminals: [{ id: 'abcd1234', tmux_session: 'cao-demo', tmux_window: 'developer-abcd1234', provider: 'kiro_cli', agent_profile: 'developer', description: 'Original responsibility', created_at: null, last_active: null }],
+    session: { id: 'museloop-demo', name: 'museloop-demo', status: 'active' },
+    terminals: [{ id: 'abcd1234', tmux_session: 'museloop-demo', tmux_window: 'developer-abcd1234', provider: 'kiro_cli', agent_profile: 'developer', description: 'Original responsibility', created_at: null, last_active: null }],
   }
-  useStore.setState({ sessions: [detail.session], activeSession: 'cao-demo', activeSessionDetail: detail, terminalStatuses: {} })
+  useStore.setState({ sessions: [detail.session], activeSession: 'museloop-demo', activeSessionDetail: detail, terminalStatuses: {} })
   vi.spyOn(api, 'getSession').mockImplementation(async () => structuredClone(detail))
   vi.spyOn(api, 'listProfiles').mockResolvedValue([])
   vi.spyOn(api, 'listProviders').mockResolvedValue([])
@@ -71,7 +71,7 @@ for (const view of ['Home', 'Agents']) {
       await waitFor(() => expect(screen.queryByText('New responsibility')).toBeNull())
       expect(api.updateTerminalDescription).toHaveBeenLastCalledWith('abcd1234', null)
       expect(useStore.getState().activeSessionDetail?.terminals[0].description).toBeNull()
-      expect(api.getSession).toHaveBeenCalledWith('cao-demo')
+      expect(api.getSession).toHaveBeenCalledWith('museloop-demo')
     })
 
     it('preserves a draft across the five second poll', async () => {

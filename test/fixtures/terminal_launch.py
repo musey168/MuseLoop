@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.services import install_service, terminal_service
-from cli_agent_orchestrator.utils import agent_profiles
+from museloop.models.agent_profile import AgentProfile
+from museloop.services import install_service, terminal_service
+from museloop.utils import agent_profiles
 
 
 def install_launch_stubs(monkeypatch, root, *, profile_model="model-y"):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     database_engine = create_engine(f"sqlite:///{root / 'terminal-state.db'}")
     database.Base.metadata.create_all(bind=database_engine)
@@ -33,7 +33,7 @@ def install_launch_stubs(monkeypatch, root, *, profile_model="model-y"):
         "get_backend": Mock(return_value=backend),
         "generate_terminal_id": Mock(return_value="worker-fixed"),
         "generate_window_name": Mock(return_value="developer-worker"),
-        "generate_session_name": Mock(return_value="cao-fixture"),
+        "generate_session_name": Mock(return_value="museloop-fixture"),
         "get_max_terminals": Mock(return_value=None),
         "db_create_terminal": Mock(),
         # The row is mocked, so the identity record has none to be written to.

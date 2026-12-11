@@ -1,12 +1,12 @@
-"""Prototype cross-tenant conformance test for Agent Plugins (``/plugins*``, ``cao plugin``), #1160.
+"""Prototype cross-tenant conformance test for Agent Plugins (``/plugins*``, ``museloop plugin``), #1160.
 
-CAO has **no tenant model yet** (#778 is open): no request carries a tenant, an owner
+MUSELOOP has **no tenant model yet** (#778 is open): no request carries a tenant, an owner
 or a membership, and the plugin store is one directory per server. So this file does
 not prove a tenant boundary. It pins what the surface does **today**, for a server
 with one operator, so that a future tenant model has to change these tests on purpose:
 
-* with ``CAO_AGENT_PLUGINS_ENABLED`` unset the routes answer 404 with the same body to
-  every caller, and ``cao plugin`` refuses, whatever tenant-looking header the caller
+* with ``MUSELOOP_AGENT_PLUGINS_ENABLED`` unset the routes answer 404 with the same body to
+  every caller, and ``museloop plugin`` refuses, whatever tenant-looking header the caller
   sends;
 * with the flag set, the installed set is one store shared by every caller: a plugin
   installed by one caller is listed to, and removable by, another caller that presents a
@@ -22,8 +22,8 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.agent_plugins.gate import ENV_VAR
-from cli_agent_orchestrator.cli.main import cli
+from museloop.agent_plugins.gate import ENV_VAR
+from museloop.cli.main import cli
 
 from .conftest import build_plugin
 
@@ -43,15 +43,15 @@ def client(tmp_path, monkeypatch):
     """A TestClient over a tmp-path plugin store, with the surface enabled."""
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
-    store = "cli_agent_orchestrator.agent_plugins.store"
+    store = "museloop.agent_plugins.store"
     monkeypatch.setattr(f"{store}.AGENT_PLUGINS_DIR", tmp_path / "agent-plugins")
     monkeypatch.setattr(f"{store}.AGENT_PLUGIN_DATA_DIR", tmp_path / "agent-plugin-data")
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+        "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
     )
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     return TestClient(app, base_url="http://localhost")
 
@@ -69,9 +69,9 @@ def test_surface_off_answers_every_caller_the_same_404(client, monkeypatch, meth
 
 
 def test_surface_off_cli_refuses_regardless_of_tenant_environment(monkeypatch):
-    """Flag unset: ``cao plugin`` refuses; a tenant-looking environment variable is not read."""
+    """Flag unset: ``museloop plugin`` refuses; a tenant-looking environment variable is not read."""
     monkeypatch.delenv(ENV_VAR, raising=False)
-    monkeypatch.setenv("CAO_TENANT", "tenant-b")
+    monkeypatch.setenv("MUSELOOP_TENANT", "tenant-b")
 
     result = CliRunner().invoke(cli, ["plugin", "list"])
 

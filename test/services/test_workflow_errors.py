@@ -38,8 +38,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.services import workflow_errors, workflow_journal, workflow_service
-from cli_agent_orchestrator.services.workflow_errors import (
+from museloop.services import workflow_errors, workflow_journal, workflow_service
+from museloop.services.workflow_errors import (
     HaltRule,
     RecoveryDecisionRequired,
     ReplayDivergenceError,
@@ -109,7 +109,7 @@ class TestImportPoverty:
         ``"logger"`` matched its docstrings about logging)."""
         imported = _top_level_imports(_module_ast(workflow_errors))
         assert imported == {"enum"}, imported
-        assert "cli_agent_orchestrator" not in imported
+        assert "museloop" not in imported
 
 
 # ---------------------------------------------------------------------------
@@ -323,7 +323,7 @@ class TestCycleRemoved:
         from the cache and a cycle would be invisible. Only a process that has imported
         neither module can observe it."""
         result = subprocess.run(
-            [sys.executable, "-c", "import cli_agent_orchestrator.services.workflow_journal"],
+            [sys.executable, "-c", "import museloop.services.workflow_journal"],
             capture_output=True,
             text=True,
             timeout=120,

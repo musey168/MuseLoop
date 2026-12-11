@@ -14,15 +14,15 @@ import yaml
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.services import memory_service, settings_service
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
-from cli_agent_orchestrator.services.vault import vault_lock
-from cli_agent_orchestrator.services.vault import writer as writer_module
-from cli_agent_orchestrator.services.vault.config import VaultConfig
-from cli_agent_orchestrator.services.vault.parser import split_frontmatter
-from cli_agent_orchestrator.utils import atomic_file
+from museloop.clients.database import Base
+from museloop.services import memory_service, settings_service
+from museloop.services.memory_service import MemoryService
+from museloop.services.vault import reconcile as reconcile_module
+from museloop.services.vault import vault_lock
+from museloop.services.vault import writer as writer_module
+from museloop.services.vault.config import VaultConfig
+from museloop.services.vault.parser import split_frontmatter
+from museloop.utils import atomic_file
 
 FIRST = datetime(2025, 1, 1, 1, 2, 3, tzinfo=timezone.utc)
 SECOND = datetime(2025, 1, 2, 1, 2, 3, tzinfo=timezone.utc)
@@ -60,12 +60,12 @@ def _store(service, body, *, key="append-history", memory_type="reference", occu
     )
 
 
-def test_store_appends_preserving_human_body_and_cao_links(tmp_path, monkeypatch):
+def test_store_appends_preserving_human_body_and_museloop_links(tmp_path, monkeypatch):
     service, fixture, engine = _vault_service(tmp_path, monkeypatch)
     first = _store(service, "first payload", occurred_at=FIRST)
     assert first.action == "created"
     assert first.created_at == FIRST
-    target = fixture.root / "CAO" / "append-history.md"
+    target = fixture.root / "MUSELOOP" / "append-history.md"
     initial = target.read_text(encoding="utf-8")
     initial_body = split_frontmatter(initial, fixture.vault.max_frontmatter_bytes).body
 
@@ -73,7 +73,7 @@ def test_store_appends_preserving_human_body_and_cao_links(tmp_path, monkeypatch
         "---\n"
         'title: "Human title"\n'
         "unknown_field: keep-me\n"
-        "cao:\n"
+        "museloop:\n"
         "  key: append-history\n"
         "  type: reference\n"
         "  managed: true\n"
@@ -104,13 +104,13 @@ def test_store_appends_preserving_human_body_and_cao_links(tmp_path, monkeypatch
     region = split_frontmatter(written, fixture.vault.max_frontmatter_bytes)
     parsed = yaml.safe_load(region.raw)
     assert region.raw.index('title: "Human title"') < region.raw.index("unknown_field: keep-me")
-    assert region.raw.index("unknown_field: keep-me") < region.raw.index("cao:")
+    assert region.raw.index("unknown_field: keep-me") < region.raw.index("museloop:")
     assert parsed["title"] == "Human title"
     assert parsed["unknown_field"] == "keep-me"
-    assert parsed["cao"]["type"] == "project"
-    assert parsed["cao"]["key"] == "append-history"
-    assert parsed["cao"]["managed"] is True
-    assert parsed["cao"]["links"] == [
+    assert parsed["museloop"]["type"] == "project"
+    assert parsed["museloop"]["key"] == "append-history"
+    assert parsed["museloop"]["managed"] is True
+    assert parsed["museloop"]["links"] == [
         {
             "to": "design",
             "type": "relates_to",
@@ -204,7 +204,7 @@ def test_same_key_concurrent_stores_append_both_sections(tmp_path, monkeypatch):
     assert errors == []
     assert len(results) == 2
     body = split_frontmatter(
-        (fixture.root / "CAO" / "append-history.md").read_text(encoding="utf-8"),
+        (fixture.root / "MUSELOOP" / "append-history.md").read_text(encoding="utf-8"),
         fixture.vault.max_frontmatter_bytes,
     ).body
     assert body.count("seed payload") == 1

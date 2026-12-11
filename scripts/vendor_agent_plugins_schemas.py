@@ -2,14 +2,14 @@
 """Vendor the canonical Agent Plugins 1.0.0 JSON Schemas and guard the pin.
 
 Agent Plugins §5.2 forbids a client from **retrieving a schema while loading a
-plugin**. CAO therefore validates against schema bytes committed to this
+plugin**. MUSELOOP therefore validates against schema bytes committed to this
 repository, and this script is what keeps those bytes honest.
 
 Two modes, mirroring ``scripts/vendor_ext_apps_skills.py``:
 
 ``python scripts/vendor_agent_plugins_schemas.py``
     Refresh: fetch each schema from its canonical URL, write it into
-    ``src/cli_agent_orchestrator/schemas/agent_plugins/1.0.0/``, and rewrite
+    ``src/museloop/schemas/agent_plugins/1.0.0/``, and rewrite
     ``PIN.json`` with the fetched bytes' sha256. **Requires network.**
 
 ``python scripts/vendor_agent_plugins_schemas.py --check``
@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_DIR = ROOT / "src" / "cli_agent_orchestrator" / "schemas" / "agent_plugins" / "1.0.0"
+SCHEMA_DIR = ROOT / "src" / "museloop" / "schemas" / "agent_plugins" / "1.0.0"
 PIN_PATH = SCHEMA_DIR / "PIN.json"
 
 # --- Pin -------------------------------------------------------------------

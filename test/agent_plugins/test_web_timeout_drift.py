@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.resolver import GIT_TIMEOUT_S
+from museloop.agent_plugins.resolver import GIT_TIMEOUT_S
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 API_TS = REPO_ROOT / "web" / "src" / "api.ts"

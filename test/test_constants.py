@@ -13,15 +13,15 @@ class TestServerConstants:
         """Test that SERVER_HOST defaults to '127.0.0.1' (not 'localhost')."""
         # Re-import with clean environment to test default
         with patch.dict("os.environ", {}, clear=False):
-            # Remove CAO_API_HOST if present so the default is used
+            # Remove MUSELOOP_API_HOST if present so the default is used
             import os
 
             env_copy = os.environ.copy()
-            env_copy.pop("CAO_API_HOST", None)
+            env_copy.pop("MUSELOOP_API_HOST", None)
             with patch.dict("os.environ", env_copy, clear=True):
                 import importlib
 
-                import cli_agent_orchestrator.constants as constants_module
+                import museloop.constants as constants_module
 
                 importlib.reload(constants_module)
                 assert constants_module.SERVER_HOST == "127.0.0.1"
@@ -31,11 +31,11 @@ class TestServerConstants:
         import os
 
         env_copy = os.environ.copy()
-        env_copy.pop("CAO_API_PORT", None)
+        env_copy.pop("MUSELOOP_API_PORT", None)
         with patch.dict("os.environ", env_copy, clear=True):
             import importlib
 
-            import cli_agent_orchestrator.constants as constants_module
+            import museloop.constants as constants_module
 
             importlib.reload(constants_module)
             assert constants_module.SERVER_PORT == 9889
@@ -45,11 +45,11 @@ class TestServerConstants:
         import os
 
         env_copy = os.environ.copy()
-        env_copy.pop("CAO_API_HOST", None)
+        env_copy.pop("MUSELOOP_API_HOST", None)
         with patch.dict("os.environ", env_copy, clear=True):
             import importlib
 
-            import cli_agent_orchestrator.constants as constants_module
+            import museloop.constants as constants_module
 
             importlib.reload(constants_module)
             assert constants_module.SERVER_HOST != "localhost"
@@ -60,25 +60,25 @@ class TestCorsOrigins:
 
     def test_cors_origins_includes_localhost_5173(self):
         """Test that CORS_ORIGINS includes localhost:5173 for the web UI."""
-        from cli_agent_orchestrator.constants import CORS_ORIGINS
+        from museloop.constants import CORS_ORIGINS
 
         assert "http://localhost:5173" in CORS_ORIGINS
 
     def test_cors_origins_includes_127_0_0_1_5173(self):
         """Test that CORS_ORIGINS includes 127.0.0.1:5173 for the web UI."""
-        from cli_agent_orchestrator.constants import CORS_ORIGINS
+        from museloop.constants import CORS_ORIGINS
 
         assert "http://127.0.0.1:5173" in CORS_ORIGINS
 
     def test_cors_origins_includes_localhost_3000(self):
         """Test that CORS_ORIGINS includes localhost:3000."""
-        from cli_agent_orchestrator.constants import CORS_ORIGINS
+        from museloop.constants import CORS_ORIGINS
 
         assert "http://localhost:3000" in CORS_ORIGINS
 
     def test_cors_origins_includes_127_0_0_1_3000(self):
         """Test that CORS_ORIGINS includes 127.0.0.1:3000."""
-        from cli_agent_orchestrator.constants import CORS_ORIGINS
+        from museloop.constants import CORS_ORIGINS
 
         assert "http://127.0.0.1:3000" in CORS_ORIGINS
 
@@ -99,22 +99,22 @@ class TestNetworkAllowlistEnvOverrides:
         # Strip any pre-set network override vars so the test starts from the
         # documented defaults, then layer the overrides under test on top.
         for key in (
-            "CAO_CORS_ORIGINS",
-            "CAO_ALLOWED_HOSTS",
-            "CAO_WS_ALLOWED_CLIENTS",
-            "CAO_WS_ALLOWED_ORIGINS",
+            "MUSELOOP_CORS_ORIGINS",
+            "MUSELOOP_ALLOWED_HOSTS",
+            "MUSELOOP_WS_ALLOWED_CLIENTS",
+            "MUSELOOP_WS_ALLOWED_ORIGINS",
         ):
             env_copy.pop(key, None)
         env_copy.update(env_overrides)
         with patch.dict("os.environ", env_copy, clear=True):
-            import cli_agent_orchestrator.constants as constants_module
+            import museloop.constants as constants_module
 
             importlib.reload(constants_module)
             return constants_module
 
-    def test_cao_cors_origins_extends_defaults(self):
+    def test_museloop_cors_origins_extends_defaults(self):
         mod = self._reload_constants(
-            {"CAO_CORS_ORIGINS": "http://app.local,http://example.test:9000"}
+            {"MUSELOOP_CORS_ORIGINS": "http://app.local,http://example.test:9000"}
         )
         # Use .count() == 1 instead of `in` so CodeQL's
         # py/incomplete-url-substring-sanitization query does not
@@ -125,16 +125,16 @@ class TestNetworkAllowlistEnvOverrides:
         assert origins.count("http://app.local") == 1
         assert origins.count("http://example.test:9000") == 1
 
-    def test_cao_allowed_hosts_extends_defaults(self):
-        mod = self._reload_constants({"CAO_ALLOWED_HOSTS": "cao.internal,proxy.example.com"})
+    def test_museloop_allowed_hosts_extends_defaults(self):
+        mod = self._reload_constants({"MUSELOOP_ALLOWED_HOSTS": "museloop.internal,proxy.example.com"})
         hosts = list(mod.ALLOWED_HOSTS)
         assert hosts.count("localhost") == 1
         assert hosts.count("127.0.0.1") == 1
-        assert hosts.count("cao.internal") == 1
+        assert hosts.count("museloop.internal") == 1
         assert hosts.count("proxy.example.com") == 1
 
-    def test_cao_ws_allowed_clients_extends_defaults(self):
-        mod = self._reload_constants({"CAO_WS_ALLOWED_CLIENTS": "172.17.0.1, 192.168.1.5"})
+    def test_museloop_ws_allowed_clients_extends_defaults(self):
+        mod = self._reload_constants({"MUSELOOP_WS_ALLOWED_CLIENTS": "172.17.0.1, 192.168.1.5"})
         assert "127.0.0.1" in mod.WS_ALLOWED_CLIENTS
         assert "::1" in mod.WS_ALLOWED_CLIENTS
         assert "172.17.0.1" in mod.WS_ALLOWED_CLIENTS
@@ -142,7 +142,7 @@ class TestNetworkAllowlistEnvOverrides:
         assert "192.168.1.5" in mod.WS_ALLOWED_CLIENTS
 
     def test_overrides_skip_empty_segments(self):
-        mod = self._reload_constants({"CAO_WS_ALLOWED_CLIENTS": ",,172.17.0.1,, ,"})
+        mod = self._reload_constants({"MUSELOOP_WS_ALLOWED_CLIENTS": ",,172.17.0.1,, ,"})
         assert "" not in mod.WS_ALLOWED_CLIENTS
         assert "172.17.0.1" in mod.WS_ALLOWED_CLIENTS
 
@@ -162,7 +162,7 @@ class TestNetworkAllowlistEnvOverrides:
 
 
 class TestAddLocalCorsOrigins:
-    """Tests for runtime CORS extension from the cao-server listen address (issue #151)."""
+    """Tests for runtime CORS extension from the museloop-server listen address (issue #151)."""
 
     def _reload_constants(self):
         """Reload constants with the network override env vars stripped so the
@@ -172,14 +172,14 @@ class TestAddLocalCorsOrigins:
 
         env_copy = os.environ.copy()
         for key in (
-            "CAO_CORS_ORIGINS",
-            "CAO_ALLOWED_HOSTS",
-            "CAO_WS_ALLOWED_CLIENTS",
-            "CAO_WS_ALLOWED_ORIGINS",
+            "MUSELOOP_CORS_ORIGINS",
+            "MUSELOOP_ALLOWED_HOSTS",
+            "MUSELOOP_WS_ALLOWED_CLIENTS",
+            "MUSELOOP_WS_ALLOWED_ORIGINS",
         ):
             env_copy.pop(key, None)
         with patch.dict("os.environ", env_copy, clear=True):
-            import cli_agent_orchestrator.constants as constants_module
+            import museloop.constants as constants_module
 
             importlib.reload(constants_module)
             return constants_module
@@ -198,7 +198,7 @@ class TestAddLocalCorsOrigins:
 
     def test_custom_host_adds_that_host_only(self):
         mod = self._reload_constants()
-        host, port = "cao.internal", 9889
+        host, port = "museloop.internal", 9889
         mod.add_local_cors_origins(host, port)
         origins = list(mod.CORS_ORIGINS)
         assert origins.count(f"http://{host}:{port}") == 1
@@ -270,27 +270,27 @@ class TestIsWsOriginAllowed:
     def test_missing_origin_is_allowed(self):
         """Non-browser clients (CLI, websockets lib) send no Origin; the CSRF
         threat is browser-only, so a missing Origin passes the guard."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         assert constants.is_ws_origin_allowed(None) is True
         assert constants.is_ws_origin_allowed("") is True
 
     def test_origin_in_cors_list_is_allowed(self):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", ["http://localhost:9889"]):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
                 assert constants.is_ws_origin_allowed("http://localhost:9889") is True
 
     def test_foreign_origin_is_rejected(self):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", ["http://localhost:9889"]):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
                 assert constants.is_ws_origin_allowed("http://evil.example.com") is False
 
     def test_extra_ws_origin_is_allowed(self):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", ["https://tunnel.example.dev"]):
@@ -298,11 +298,11 @@ class TestIsWsOriginAllowed:
 
     def test_cors_wildcard_does_not_disable_ws_guard(self):
         """Deliberate divergence from CORSMiddleware: a ``*`` in CORS_ORIGINS
-        (CAO_CORS_ORIGINS="*") must NOT wave through arbitrary WS origins — PTY
-        access is RCE-grade, so only the dedicated CAO_WS_ALLOWED_ORIGINS="*"
+        (MUSELOOP_CORS_ORIGINS="*") must NOT wave through arbitrary WS origins — PTY
+        access is RCE-grade, so only the dedicated MUSELOOP_WS_ALLOWED_ORIGINS="*"
         disables the check. The literal "*" only ever matches a "*" Origin,
         which no browser sends."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", ["*"]):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
@@ -314,7 +314,7 @@ class TestIsWsOriginAllowed:
                 )
 
     def test_wildcard_disables_check(self):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", ["*"]):
@@ -324,7 +324,7 @@ class TestIsWsOriginAllowed:
         """Sandboxed iframes and some cross-site contexts send the literal
         string ``"null"``. It is a real (truthy) Origin, not an absent one, so
         it must not pass unless explicitly allowlisted."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", ["http://localhost:9889"]):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
@@ -334,7 +334,7 @@ class TestIsWsOriginAllowed:
         """Origin authority == request Host is same-origin (the bundled viewer)
         and passes even when both allowlists are empty — this is what keeps the
         imported-app / dynamic-proxy deployments working."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
@@ -353,8 +353,8 @@ class TestIsWsOriginAllowed:
 
     def test_origin_authority_mismatch_with_host_is_rejected(self):
         """A foreign Origin is rejected even when a Host is supplied — the
-        attacker's Origin authority never equals the CAO server's Host."""
-        from cli_agent_orchestrator import constants
+        attacker's Origin authority never equals the MUSELOOP server's Host."""
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
@@ -366,7 +366,7 @@ class TestIsWsOriginAllowed:
     def test_null_origin_not_treated_as_same_origin(self):
         """The opaque ``"null"`` origin has no http/https authority, so it can
         never satisfy the Host match regardless of the request Host."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
@@ -375,7 +375,7 @@ class TestIsWsOriginAllowed:
     def test_non_http_scheme_origin_not_same_origin(self):
         """A ``file://`` origin whose netloc coincidentally matches the Host
         must not pass the same-origin branch — the scheme must be http/https."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
@@ -388,7 +388,7 @@ class TestIsWsOriginAllowed:
         """A crafted Origin that puts the trusted Host in the userinfo segment
         (``http://localhost:9889@evil.example``) has real authority
         ``evil.example`` and must be rejected."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
@@ -409,19 +409,19 @@ class TestOriginAuthorityMalformedInput:
     """
 
     def test_malformed_bracketed_origin_returns_none(self):
-        from cli_agent_orchestrator.constants import _origin_scheme_and_authority
+        from museloop.constants import _origin_scheme_and_authority
 
         assert _origin_scheme_and_authority("http://[") is None
 
     def test_malformed_origin_is_rejected_not_raised_by_ws_guard(self):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
                 assert constants.is_ws_origin_allowed("http://[", "localhost:9889") is False
 
     def test_malformed_origin_is_rejected_not_raised_by_http_guard(self):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             assert constants.is_http_origin_allowed("http://[", "localhost:9889") is False
@@ -447,7 +447,7 @@ class TestSchemeAwareSameOrigin:
     """
 
     def test_https_request_rejects_http_origin(self):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             assert (
@@ -458,7 +458,7 @@ class TestSchemeAwareSameOrigin:
             )
 
     def test_https_request_accepts_https_origin(self):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             assert (
@@ -469,7 +469,7 @@ class TestSchemeAwareSameOrigin:
             )
 
     def test_http_request_accepts_http_origin(self):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             assert (
@@ -482,7 +482,7 @@ class TestSchemeAwareSameOrigin:
     def test_untrusted_proxy_shape_still_allowed(self):
         """``scheme='http'`` + an ``https`` Origin is the untrusted-proxy shape;
         allowed deliberately so TLS-terminating deployments keep working."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             assert (
@@ -494,7 +494,7 @@ class TestSchemeAwareSameOrigin:
 
     def test_omitting_scheme_preserves_previous_behaviour(self):
         """Callers that do not pass a scheme keep the pre-#653 semantics."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             assert (
@@ -504,7 +504,7 @@ class TestSchemeAwareSameOrigin:
     def test_explicit_allowlist_entry_is_not_scheme_gated(self):
         """The scheme check guards the same-origin branch only; an operator who
         lists an origin explicitly still gets it, as before."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", ["http://localhost:8765"]):
             assert (
@@ -517,7 +517,7 @@ class TestSchemeAwareSameOrigin:
     def test_ws_handshake_rejects_http_origin_over_wss(self):
         """The WS scope reports ``wss``/``ws``, which map onto the ``https``/
         ``http`` origin schemes the browser serializes."""
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
@@ -529,7 +529,7 @@ class TestSchemeAwareSameOrigin:
                 )
 
     def test_ws_handshake_accepts_https_origin_over_wss(self):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         with patch.object(constants, "CORS_ORIGINS", []):
             with patch.object(constants, "WS_ALLOWED_ORIGINS", []):
@@ -557,33 +557,33 @@ class TestPipeLivenessCheckIntervalClamp:
         import os
 
         env_copy = os.environ.copy()
-        env_copy.pop("CAO_PIPE_LIVENESS_CHECK_INTERVAL_S", None)
+        env_copy.pop("MUSELOOP_PIPE_LIVENESS_CHECK_INTERVAL_S", None)
         env_copy.update(env_overrides)
         with patch.dict("os.environ", env_copy, clear=True):
-            import cli_agent_orchestrator.constants as constants_module
+            import museloop.constants as constants_module
 
             importlib.reload(constants_module)
             return constants_module
 
     def test_zero_falls_back_to_default(self):
-        mod = self._reload_constants({"CAO_PIPE_LIVENESS_CHECK_INTERVAL_S": "0"})
+        mod = self._reload_constants({"MUSELOOP_PIPE_LIVENESS_CHECK_INTERVAL_S": "0"})
         assert mod.PIPE_LIVENESS_CHECK_INTERVAL_S == 4.0
 
     def test_negative_falls_back_to_default(self):
-        mod = self._reload_constants({"CAO_PIPE_LIVENESS_CHECK_INTERVAL_S": "-1.5"})
+        mod = self._reload_constants({"MUSELOOP_PIPE_LIVENESS_CHECK_INTERVAL_S": "-1.5"})
         assert mod.PIPE_LIVENESS_CHECK_INTERVAL_S == 4.0
 
     def test_non_numeric_falls_back_to_default(self):
-        mod = self._reload_constants({"CAO_PIPE_LIVENESS_CHECK_INTERVAL_S": "not-a-number"})
+        mod = self._reload_constants({"MUSELOOP_PIPE_LIVENESS_CHECK_INTERVAL_S": "not-a-number"})
         assert mod.PIPE_LIVENESS_CHECK_INTERVAL_S == 4.0
 
     @pytest.mark.parametrize("value", ["inf", "Infinity", "1e999", "-inf", "nan"])
     def test_non_finite_falls_back_to_default(self, value):
-        mod = self._reload_constants({"CAO_PIPE_LIVENESS_CHECK_INTERVAL_S": value})
+        mod = self._reload_constants({"MUSELOOP_PIPE_LIVENESS_CHECK_INTERVAL_S": value})
         assert mod.PIPE_LIVENESS_CHECK_INTERVAL_S == 4.0
 
     def test_positive_value_is_honored(self):
-        mod = self._reload_constants({"CAO_PIPE_LIVENESS_CHECK_INTERVAL_S": "0.5"})
+        mod = self._reload_constants({"MUSELOOP_PIPE_LIVENESS_CHECK_INTERVAL_S": "0.5"})
         assert mod.PIPE_LIVENESS_CHECK_INTERVAL_S == 0.5
 
     def test_default_when_env_not_set(self):
@@ -591,63 +591,63 @@ class TestPipeLivenessCheckIntervalClamp:
         assert mod.PIPE_LIVENESS_CHECK_INTERVAL_S == 4.0
 
 
-class TestCaoHomeDir:
-    """Tests for CAO home directory constants."""
+class TestMuseloopHomeDir:
+    """Tests for MUSELOOP home directory constants."""
 
-    def test_cao_home_dir_is_under_aws_cli_agent_orchestrator(self):
-        """With CAO_HOME_DIR unset, CAO_HOME_DIR is ~/.aws/cli-agent-orchestrator.
+    def test_museloop_home_dir_is_under_aws_museloop(self):
+        """With MUSELOOP_HOME_DIR unset, MUSELOOP_HOME_DIR is ~/.museloop.
 
-        The constant is read at import, so a CAO_HOME_DIR in the runner's
-        environment (``CAO_HOME_DIR=$(mktemp -d) pytest ...``) replaces the
+        The constant is read at import, so a MUSELOOP_HOME_DIR in the runner's
+        environment (``MUSELOOP_HOME_DIR=$(mktemp -d) pytest ...``) replaces the
         default. Reload with it unset to check the default, then reload under
         the original environment so later tests see the session's value.
         """
         import importlib
         import os
 
-        import cli_agent_orchestrator.constants as constants_module
+        import museloop.constants as constants_module
 
-        env = {k: v for k, v in os.environ.items() if k != "CAO_HOME_DIR"}
+        env = {k: v for k, v in os.environ.items() if k != "MUSELOOP_HOME_DIR"}
         try:
             with patch.dict("os.environ", env, clear=True):
                 importlib.reload(constants_module)
-                expected = Path.home() / ".aws" / "cli-agent-orchestrator"
-                assert constants_module.CAO_HOME_DIR == expected
+                expected = Path.home() / ".museloop"
+                assert constants_module.MUSELOOP_HOME_DIR == expected
         finally:
             importlib.reload(constants_module)
 
-    def test_cao_home_dir_is_pathlib_path(self):
-        """Test that CAO_HOME_DIR is a Path object."""
-        from cli_agent_orchestrator.constants import CAO_HOME_DIR
+    def test_museloop_home_dir_is_pathlib_path(self):
+        """Test that MUSELOOP_HOME_DIR is a Path object."""
+        from museloop.constants import MUSELOOP_HOME_DIR
 
-        assert isinstance(CAO_HOME_DIR, Path)
+        assert isinstance(MUSELOOP_HOME_DIR, Path)
 
-    def test_db_dir_is_under_cao_home(self):
-        """Test that DB_DIR is under CAO_HOME_DIR."""
-        from cli_agent_orchestrator.constants import CAO_HOME_DIR, DB_DIR
+    def test_db_dir_is_under_museloop_home(self):
+        """Test that DB_DIR is under MUSELOOP_HOME_DIR."""
+        from museloop.constants import MUSELOOP_HOME_DIR, DB_DIR
 
-        assert DB_DIR == CAO_HOME_DIR / "db"
+        assert DB_DIR == MUSELOOP_HOME_DIR / "db"
 
-    def test_local_agent_store_dir_is_under_cao_home(self):
-        """Test that LOCAL_AGENT_STORE_DIR is under CAO_HOME_DIR."""
-        from cli_agent_orchestrator.constants import CAO_HOME_DIR, LOCAL_AGENT_STORE_DIR
+    def test_local_agent_store_dir_is_under_museloop_home(self):
+        """Test that LOCAL_AGENT_STORE_DIR is under MUSELOOP_HOME_DIR."""
+        from museloop.constants import MUSELOOP_HOME_DIR, LOCAL_AGENT_STORE_DIR
 
-        assert LOCAL_AGENT_STORE_DIR == CAO_HOME_DIR / "agent-store"
+        assert LOCAL_AGENT_STORE_DIR == MUSELOOP_HOME_DIR / "agent-store"
 
-    def test_skills_dir_is_under_cao_home(self):
-        """Test that SKILLS_DIR is under CAO_HOME_DIR."""
-        from cli_agent_orchestrator.constants import CAO_HOME_DIR, SKILLS_DIR
+    def test_skills_dir_is_under_museloop_home(self):
+        """Test that SKILLS_DIR is under MUSELOOP_HOME_DIR."""
+        from museloop.constants import MUSELOOP_HOME_DIR, SKILLS_DIR
 
-        assert SKILLS_DIR == CAO_HOME_DIR / "skills"
+        assert SKILLS_DIR == MUSELOOP_HOME_DIR / "skills"
 
 
-class TestCaoHomeDirEnvOverride:
-    """The ``CAO_HOME_DIR`` env var relocates CAO's entire data tree.
+class TestMuseloopHomeDirEnvOverride:
+    """The ``MUSELOOP_HOME_DIR`` env var relocates MUSELOOP's entire data tree.
 
-    Some environments restrict access to ``~/.aws`` (where CAO stores its data
-    by default) to protect AWS credentials, which can leave CAO unable to read
-    its own agent profiles. Setting ``CAO_HOME_DIR`` moves the whole tree
-    elsewhere. The override is read at import, so a single reload must
+    Some environments restrict access to ``~/.aws`` to protect AWS credentials, which
+    can leave MUSELOOP unable to read its own agent profiles. The default home
+    (``~/.museloop``) already sits outside that zone; setting ``MUSELOOP_HOME_DIR``
+    moves the whole tree elsewhere. The override is read at import, so a single reload must
     propagate to every derived path.
     """
 
@@ -657,19 +657,19 @@ class TestCaoHomeDirEnvOverride:
         import sys
 
         env_copy = os.environ.copy()
-        env_copy.pop("CAO_HOME_DIR", None)
+        env_copy.pop("MUSELOOP_HOME_DIR", None)
         env_copy.update(env_overrides)
         with patch.dict("os.environ", env_copy, clear=True):
-            sys.modules.pop("cli_agent_orchestrator.constants", None)
-            import cli_agent_orchestrator.constants as constants_module
+            sys.modules.pop("museloop.constants", None)
+            import museloop.constants as constants_module
 
             importlib.reload(constants_module)
             return constants_module
 
     def _reload_constants_and_settings(self, override):
-        """Reload constants, then settings_service, under a CAO_HOME_DIR override.
+        """Reload constants, then settings_service, under a MUSELOOP_HOME_DIR override.
 
-        ``settings_service`` binds ``CAO_HOME_DIR`` at its own import time, so it
+        ``settings_service`` binds ``MUSELOOP_HOME_DIR`` at its own import time, so it
         must be reloaded *after* constants for the override to reach its
         ``_DEFAULTS`` agent-dir map. Passing ``None`` restores the defaults.
         """
@@ -678,14 +678,14 @@ class TestCaoHomeDirEnvOverride:
         import sys
 
         env_copy = os.environ.copy()
-        env_copy.pop("CAO_HOME_DIR", None)
+        env_copy.pop("MUSELOOP_HOME_DIR", None)
         if override is not None:
-            env_copy["CAO_HOME_DIR"] = str(override)
+            env_copy["MUSELOOP_HOME_DIR"] = str(override)
         with patch.dict("os.environ", env_copy, clear=True):
-            sys.modules.pop("cli_agent_orchestrator.services.settings_service", None)
-            sys.modules.pop("cli_agent_orchestrator.constants", None)
-            import cli_agent_orchestrator.constants as constants_module
-            import cli_agent_orchestrator.services.settings_service as settings_module
+            sys.modules.pop("museloop.services.settings_service", None)
+            sys.modules.pop("museloop.constants", None)
+            import museloop.constants as constants_module
+            import museloop.services.settings_service as settings_module
 
             importlib.reload(constants_module)
             importlib.reload(settings_module)
@@ -696,12 +696,12 @@ class TestCaoHomeDirEnvOverride:
         import sys
 
         names = (
-            "cli_agent_orchestrator.constants",
-            "cli_agent_orchestrator.services.settings_service",
+            "museloop.constants",
+            "museloop.services.settings_service",
         )
         saved = {name: sys.modules.get(name) for name in names}
-        package = sys.modules["cli_agent_orchestrator"]
-        services_package = sys.modules["cli_agent_orchestrator.services"]
+        package = sys.modules["museloop"]
+        services_package = sys.modules["museloop.services"]
         saved_constants_attr = package.__dict__.get("constants")
         saved_settings_attr = services_package.__dict__.get("settings_service")
         yield
@@ -714,13 +714,13 @@ class TestCaoHomeDirEnvOverride:
             services_package.settings_service = saved_settings_attr
 
     def test_override_relocates_home_dir(self, tmp_path):
-        override = tmp_path / "cao-home"
-        mod = self._reload_constants({"CAO_HOME_DIR": str(override)})
-        assert mod.CAO_HOME_DIR == override.resolve()
+        override = tmp_path / "museloop-home"
+        mod = self._reload_constants({"MUSELOOP_HOME_DIR": str(override)})
+        assert mod.MUSELOOP_HOME_DIR == override.resolve()
 
     def test_derived_paths_follow_override(self, tmp_path):
-        override = tmp_path / "cao-home"
-        mod = self._reload_constants({"CAO_HOME_DIR": str(override)})
+        override = tmp_path / "museloop-home"
+        mod = self._reload_constants({"MUSELOOP_HOME_DIR": str(override)})
         resolved = override.resolve()
         assert mod.DB_DIR == resolved / "db"
         assert mod.LOG_DIR == resolved / "logs"
@@ -729,55 +729,55 @@ class TestCaoHomeDirEnvOverride:
         assert mod.LOCAL_AGENT_STORE_DIR == resolved / "agent-store"
         assert mod.SKILLS_DIR == resolved / "skills"
         assert mod.MEMORY_BASE_DIR == resolved / "memory"
-        assert mod.DATABASE_FILE == resolved / "db" / "cli-agent-orchestrator.db"
+        assert mod.DATABASE_FILE == resolved / "db" / "museloop.db"
 
     def test_import_time_dirs_created_under_override(self, tmp_path):
         # constants.py mkdirs TERMINAL_LOG_DIR and FIFO_DIR at import; under the
-        # override they must be created below the new root, never under ~/.aws.
-        override = tmp_path / "cao-home"
-        self._reload_constants({"CAO_HOME_DIR": str(override)})
+        # override they must be created below the new root, never under ~/.museloop.
+        override = tmp_path / "museloop-home"
+        self._reload_constants({"MUSELOOP_HOME_DIR": str(override)})
         resolved = override.resolve()
         assert (resolved / "logs" / "terminal").is_dir()
         assert (resolved / "fifos").is_dir()
 
     def test_agent_dir_defaults_follow_override(self, tmp_path):
-        # Load-bearing for the restricted-~/.aws case: the agent-store and
+        # Load-bearing for the relocated-home case: the agent-store and
         # agent-context defaults used for the handoff profile read must relocate.
-        override = tmp_path / "cao-home"
+        override = tmp_path / "museloop-home"
         _, settings_module = self._reload_constants_and_settings(override)
         resolved = override.resolve()
         assert settings_module._DEFAULTS["claude_code"] == str(resolved / "agent-store")
         assert settings_module._DEFAULTS["codex"] == str(resolved / "agent-store")
-        assert settings_module._DEFAULTS["cao_installed"] == str(resolved / "agent-context")
-        # kiro_cli tracks ~/.kiro, not CAO_HOME_DIR, so it is intentionally unchanged.
+        assert settings_module._DEFAULTS["museloop_installed"] == str(resolved / "agent-context")
+        # kiro_cli tracks ~/.kiro, not MUSELOOP_HOME_DIR, so it is intentionally unchanged.
         assert settings_module._DEFAULTS["kiro_cli"] == str(Path.home() / ".kiro" / "agents")
 
     def test_default_when_env_not_set(self):
         mod = self._reload_constants({})
-        assert mod.CAO_HOME_DIR == Path.home() / ".aws" / "cli-agent-orchestrator"
+        assert mod.MUSELOOP_HOME_DIR == Path.home() / ".museloop"
 
     def test_empty_string_treated_as_unset(self):
-        # An empty CAO_HOME_DIR (e.g. `export CAO_HOME_DIR=`) must not resolve
+        # An empty MUSELOOP_HOME_DIR (e.g. `export MUSELOOP_HOME_DIR=`) must not resolve
         # to CWD; treat it as unset and fall back to the default.
-        mod = self._reload_constants({"CAO_HOME_DIR": ""})
-        assert mod.CAO_HOME_DIR == Path.home() / ".aws" / "cli-agent-orchestrator"
+        mod = self._reload_constants({"MUSELOOP_HOME_DIR": ""})
+        assert mod.MUSELOOP_HOME_DIR == Path.home() / ".museloop"
 
     def test_whitespace_only_treated_as_unset(self):
-        mod = self._reload_constants({"CAO_HOME_DIR": "   "})
-        assert mod.CAO_HOME_DIR == Path.home() / ".aws" / "cli-agent-orchestrator"
+        mod = self._reload_constants({"MUSELOOP_HOME_DIR": "   "})
+        assert mod.MUSELOOP_HOME_DIR == Path.home() / ".museloop"
 
     def test_tilde_expanded(self, tmp_path):
         # A literal ~/some-path must be expanded, not create a dir named "~".
-        mod = self._reload_constants({"CAO_HOME_DIR": "~/cao-test-data"})
-        expected = Path("~/cao-test-data").expanduser().resolve()
-        assert mod.CAO_HOME_DIR == expected
-        assert "~" not in str(mod.CAO_HOME_DIR)
+        mod = self._reload_constants({"MUSELOOP_HOME_DIR": "~/museloop-test-data"})
+        expected = Path("~/museloop-test-data").expanduser().resolve()
+        assert mod.MUSELOOP_HOME_DIR == expected
+        assert "~" not in str(mod.MUSELOOP_HOME_DIR)
 
     def test_import_time_dirs_have_restricted_permissions(self, tmp_path):
         # Directories created at import time must have no group/other access
-        # to protect secret-bearing terminal logs when relocated outside ~/.aws.
-        override = tmp_path / "cao-home"
-        self._reload_constants({"CAO_HOME_DIR": str(override)})
+        # to protect secret-bearing terminal logs when relocated outside ~/.museloop.
+        override = tmp_path / "museloop-home"
+        self._reload_constants({"MUSELOOP_HOME_DIR": str(override)})
         resolved = override.resolve()
         # Base dir itself is hardened
         assert resolved.stat().st_mode & 0o077 == 0
@@ -790,9 +790,9 @@ class TestCaoHomeDirEnvOverride:
     def test_pre_existing_base_dir_is_chmodded(self, tmp_path):
         # If the base dir already exists with lax permissions, the import-time
         # chmod tightens it to owner-only.
-        override = tmp_path / "cao-home"
+        override = tmp_path / "museloop-home"
         override.mkdir(mode=0o755)
-        self._reload_constants({"CAO_HOME_DIR": str(override)})
+        self._reload_constants({"MUSELOOP_HOME_DIR": str(override)})
         resolved = override.resolve()
         assert resolved.stat().st_mode & 0o077 == 0
 
@@ -801,10 +801,10 @@ class TestSessionConstants:
     """Tests for session configuration constants."""
 
     def test_session_prefix(self):
-        """Test that SESSION_PREFIX is 'cao-'."""
-        from cli_agent_orchestrator.constants import SESSION_PREFIX
+        """Test that SESSION_PREFIX is 'museloop-'."""
+        from museloop.constants import SESSION_PREFIX
 
-        assert SESSION_PREFIX == "cao-"
+        assert SESSION_PREFIX == "museloop-"
 
 
 class TestEventBusConstants:
@@ -815,34 +815,34 @@ class TestEventBusConstants:
         import os
 
         env_copy = os.environ.copy()
-        env_copy.pop("CAO_EVENT_BUS_MAX_QUEUE_SIZE", None)
+        env_copy.pop("MUSELOOP_EVENT_BUS_MAX_QUEUE_SIZE", None)
         env_copy.update(env_overrides)
         with patch.dict("os.environ", env_copy, clear=True):
-            import cli_agent_orchestrator.constants as constants_module
+            import museloop.constants as constants_module
 
             importlib.reload(constants_module)
             return constants_module
 
     def test_event_bus_queue_size_falls_back_when_env_is_non_numeric(self):
-        mod = self._reload_constants({"CAO_EVENT_BUS_MAX_QUEUE_SIZE": "not-a-number"})
+        mod = self._reload_constants({"MUSELOOP_EVENT_BUS_MAX_QUEUE_SIZE": "not-a-number"})
 
         assert mod.EVENT_BUS_MAX_QUEUE_SIZE == 16384
 
 
 class TestTmuxHistoryLimitConstant:
-    """``TMUX_HISTORY_LIMIT`` is the scrollback floor CAO raises a shared tmux
+    """``TMUX_HISTORY_LIMIT`` is the scrollback floor MUSELOOP raises a shared tmux
     server to (#728). An operator on a memory-constrained box needs a way to
-    lower or disable it, so it reads ``CAO_TMUX_HISTORY_LIMIT``."""
+    lower or disable it, so it reads ``MUSELOOP_TMUX_HISTORY_LIMIT``."""
 
     def _reload_constants(self, env_overrides):
         import importlib
         import os
 
         env_copy = os.environ.copy()
-        env_copy.pop("CAO_TMUX_HISTORY_LIMIT", None)
+        env_copy.pop("MUSELOOP_TMUX_HISTORY_LIMIT", None)
         env_copy.update(env_overrides)
         with patch.dict("os.environ", env_copy, clear=True):
-            import cli_agent_orchestrator.constants as constants_module
+            import museloop.constants as constants_module
 
             importlib.reload(constants_module)
             return constants_module
@@ -853,17 +853,17 @@ class TestTmuxHistoryLimitConstant:
         assert mod.TMUX_HISTORY_LIMIT == 50000
 
     def test_env_override_is_honoured(self):
-        mod = self._reload_constants({"CAO_TMUX_HISTORY_LIMIT": "8000"})
+        mod = self._reload_constants({"MUSELOOP_TMUX_HISTORY_LIMIT": "8000"})
 
         assert mod.TMUX_HISTORY_LIMIT == 8000
 
     def test_zero_is_a_valid_value_meaning_never_raise(self):
-        mod = self._reload_constants({"CAO_TMUX_HISTORY_LIMIT": "0"})
+        mod = self._reload_constants({"MUSELOOP_TMUX_HISTORY_LIMIT": "0"})
 
         assert mod.TMUX_HISTORY_LIMIT == 0
 
     def test_non_numeric_falls_back_to_the_default(self):
-        mod = self._reload_constants({"CAO_TMUX_HISTORY_LIMIT": "lots"})
+        mod = self._reload_constants({"MUSELOOP_TMUX_HISTORY_LIMIT": "lots"})
 
         assert mod.TMUX_HISTORY_LIMIT == 50000
 
@@ -874,17 +874,17 @@ class TestOpenCodeConstants:
     def test_opencode_config_dir_resolves_correctly(self):
         from pathlib import Path
 
-        from cli_agent_orchestrator.constants import OPENCODE_CONFIG_DIR
+        from museloop.constants import OPENCODE_CONFIG_DIR
 
         assert OPENCODE_CONFIG_DIR == Path.home() / ".aws" / "opencode"
 
     def test_opencode_agents_dir_is_under_config_dir(self):
-        from cli_agent_orchestrator.constants import OPENCODE_AGENTS_DIR, OPENCODE_CONFIG_DIR
+        from museloop.constants import OPENCODE_AGENTS_DIR, OPENCODE_CONFIG_DIR
 
         assert OPENCODE_AGENTS_DIR == OPENCODE_CONFIG_DIR / "agents"
 
     def test_opencode_config_file_is_json(self):
-        from cli_agent_orchestrator.constants import OPENCODE_CONFIG_DIR, OPENCODE_CONFIG_FILE
+        from museloop.constants import OPENCODE_CONFIG_DIR, OPENCODE_CONFIG_FILE
 
         assert OPENCODE_CONFIG_FILE == OPENCODE_CONFIG_DIR / "opencode.json"
         assert OPENCODE_CONFIG_FILE.suffix == ".json"
@@ -892,12 +892,12 @@ class TestOpenCodeConstants:
     def test_opencode_config_dir_is_pathlib_path(self):
         from pathlib import Path
 
-        from cli_agent_orchestrator.constants import OPENCODE_CONFIG_DIR
+        from museloop.constants import OPENCODE_CONFIG_DIR
 
         assert isinstance(OPENCODE_CONFIG_DIR, Path)
 
     def test_opencode_cli_in_providers_list(self):
-        from cli_agent_orchestrator.constants import PROVIDERS
+        from museloop.constants import PROVIDERS
 
         assert "opencode_cli" in PROVIDERS
 
@@ -906,12 +906,12 @@ class TestOpenCodeProviderType:
     """Tests for OPENCODE_CLI entry in ProviderType enum."""
 
     def test_opencode_cli_enum_value(self):
-        from cli_agent_orchestrator.models.provider import ProviderType
+        from museloop.models.provider import ProviderType
 
         assert ProviderType.OPENCODE_CLI.value == "opencode_cli"
 
     def test_opencode_cli_importable(self):
-        from cli_agent_orchestrator.models.provider import ProviderType
+        from museloop.models.provider import ProviderType
 
         assert hasattr(ProviderType, "OPENCODE_CLI")
 
@@ -920,11 +920,11 @@ class TestGrokCliProviderType:
     """Tests for the official xAI Grok Build provider registration."""
 
     def test_grok_cli_enum_value(self):
-        from cli_agent_orchestrator.models.provider import ProviderType
+        from museloop.models.provider import ProviderType
 
         assert ProviderType.GROK_CLI.value == "grok_cli"
 
     def test_grok_cli_in_providers_list(self):
-        from cli_agent_orchestrator.constants import PROVIDERS
+        from museloop.constants import PROVIDERS
 
         assert "grok_cli" in PROVIDERS

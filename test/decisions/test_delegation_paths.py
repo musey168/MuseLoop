@@ -14,7 +14,7 @@ NEW_SESSION_HANDOFFS = ("handoff_early_new_session", "handoff_reuse_new_session"
 @pytest.mark.parametrize("case", conformance_cases(), ids=lambda case: case.name)
 async def test_delegation_conformance(case, entrypoint, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
     await run_case(case, lambda: DelegationAdapter(tmp_path, monkeypatch, entrypoint))
 
 
@@ -22,7 +22,7 @@ async def test_delegation_conformance(case, entrypoint, tmp_path, monkeypatch):
 @pytest.mark.parametrize("entrypoint", (*ENTRYPOINTS, *NEW_SESSION_HANDOFFS))
 async def test_empty_task_launches_with_points_off(entrypoint, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
     adapter = DelegationAdapter(tmp_path, monkeypatch, entrypoint)
     adapter.configure(
         states={"model.route": "off"},
@@ -47,7 +47,7 @@ async def test_decision_state_does_not_change_the_caller_visible_result(
     each other (instead of to stored text) still catches that regression
     without pinning wording that is free to change for unrelated reasons.
     """
-    from cli_agent_orchestrator.constants import DECISION_RESPONSE_HEADER
+    from museloop.constants import DECISION_RESPONSE_HEADER
 
     decider = ConfidentDecider("small", 0.91)
     results = {}
@@ -173,9 +173,9 @@ async def test_fallback_note_vouches_only_for_bound_model(
 
 @pytest.mark.asyncio
 async def test_all_paths_hash_only_the_same_unshaped_redacted_message(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.decisions.hashing import KeyCache
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
-    from cli_agent_orchestrator.services.secret_gate import redact_secrets
+    from museloop.decisions.hashing import KeyCache
+    from museloop.models.agent_profile import AgentProfile
+    from museloop.services.secret_gate import redact_secrets
 
     text = "sentinel task 文\n" + "ghp_" + "a" * 36
     description = "description-sentinel " + "ghp_" + "z" * 36
@@ -203,7 +203,7 @@ async def test_all_paths_hash_only_the_same_unshaped_redacted_message(tmp_path, 
             "a1b2c3d4",
             "[Assigned by terminal",
             "[Elastic worker lifecycle",
-            "[CAO Handoff]",
+            "[MUSELOOP Handoff]",
         ):
             assert marker not in fake.requests[0].message
         row = adapter.store.list()[0]
@@ -246,7 +246,7 @@ async def test_real_capability_reprobe_is_reflected_in_tool_result(
     )
     assert adapter.probe.call_count == 2
     assert message.endswith("; ran on model-y (auto: fallback, not_honored)")
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     assert (
         set(terminal_service.get_terminal_metadata(adapter.terminal.id))
@@ -274,7 +274,7 @@ _GENERIC_DECISION_RECORD_FIELDS = frozenset(
 
 
 def _decision_only_fields():
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
+    from museloop.clients.database import DecisionRecordModel
 
     return frozenset(
         c
@@ -299,15 +299,15 @@ def test_no_mcp_tool_param_or_output_model_has_a_decision_field():
     from fastmcp import FastMCP
     from pydantic import BaseModel
 
-    from cli_agent_orchestrator.mcp_server import models as result_models
-    from cli_agent_orchestrator.mcp_server import server as cao_mcp
+    from museloop.mcp_server import models as result_models
+    from museloop.mcp_server import server as museloop_mcp
 
     decision_fields = _decision_only_fields()
 
-    tools = asyncio.run(cao_mcp.mcp._list_tools())
+    tools = asyncio.run(museloop_mcp.mcp._list_tools())
     assert tools, "expected at least one registered MCP tool"
     scratch = FastMCP("scratch")
-    cao_mcp._register_ephemeral_tool(scratch, True)
+    museloop_mcp._register_ephemeral_tool(scratch, True)
     tools += asyncio.run(scratch._list_tools())
     for tool in tools:
         params = set(tool.parameters.get("properties", {}))
@@ -322,7 +322,7 @@ def test_no_mcp_tool_param_or_output_model_has_a_decision_field():
             leaked = set(obj.model_fields) & decision_fields
             assert not leaked, f"{name} has decision field(s) {sorted(leaked)}"
 
-    for node in ast.walk(ast.parse(inspect.getsource(cao_mcp))):
+    for node in ast.walk(ast.parse(inspect.getsource(museloop_mcp))):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
             isinstance(d, ast.Call) and getattr(d.func, "attr", None) == "tool"
             for d in node.decorator_list
@@ -335,11 +335,11 @@ def test_no_mcp_tool_param_or_output_model_has_a_decision_field():
 def test_decision_response_header_name_is_shared():
     # The header name is a wire-format value callers key off of -- an exact
     # pin is the contract here, not brittleness.
-    from cli_agent_orchestrator.api import main as api
-    from cli_agent_orchestrator.utils import orchestration
+    from museloop.api import main as api
+    from museloop.utils import orchestration
 
     assert (
-        api.DECISION_RESPONSE_HEADER == orchestration.DECISION_RESPONSE_HEADER == "X-CAO-Decision"
+        api.DECISION_RESPONSE_HEADER == orchestration.DECISION_RESPONSE_HEADER == "X-MUSELOOP-Decision"
     )
 
 
@@ -350,7 +350,7 @@ async def test_remote_provider_is_resolved_only_on_receiving_node(
 ):
     from unittest.mock import Mock
 
-    from cli_agent_orchestrator.services import session_service
+    from museloop.services import session_service
 
     adapter = DelegationAdapter(tmp_path, monkeypatch, entrypoint)
     adapter.configure(
@@ -407,6 +407,6 @@ async def test_invalid_shadow_answer_is_invisible_to_delegation(entrypoint, tmp_
 
 
 def test_no_decision_note_leaves_the_message_unchanged():
-    from cli_agent_orchestrator.utils import orchestration
+    from museloop.utils import orchestration
 
     assert orchestration._append_decision_note("task text", []) == "task text"

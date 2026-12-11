@@ -28,8 +28,8 @@ from typing import Any
 
 import pytest
 
-from cli_agent_orchestrator.constants import WORKFLOW_SPEC_INDEX_BUSY_TIMEOUT_MS
-from cli_agent_orchestrator.services import workflow_spec_service
+from museloop.constants import WORKFLOW_SPEC_INDEX_BUSY_TIMEOUT_MS
+from museloop.services import workflow_spec_service
 
 
 @pytest.fixture

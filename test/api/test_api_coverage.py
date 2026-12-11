@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.api.main import CreateFlowRequest
+from museloop.api.main import CreateFlowRequest
 
 
 class TestFlowNameValidation:
@@ -45,7 +45,7 @@ class TestAgentProfilesEndpoint:
     """Test GET /agents/profiles."""
 
     def test_list_profiles_success(self, client):
-        with patch("cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles") as mock_list:
+        with patch("museloop.utils.agent_profiles.list_agent_profiles") as mock_list:
             mock_list.return_value = [
                 {"name": "dev", "description": "Developer", "source": "built-in"}
             ]
@@ -54,7 +54,7 @@ class TestAgentProfilesEndpoint:
             assert len(resp.json()) == 1
 
     def test_list_profiles_error(self, client):
-        with patch("cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles") as mock_list:
+        with patch("museloop.utils.agent_profiles.list_agent_profiles") as mock_list:
             mock_list.side_effect = Exception("scan error")
             resp = client.get("/agents/profiles")
             assert resp.status_code == 500

@@ -11,7 +11,7 @@ import re
 
 import pytest
 
-from cli_agent_orchestrator.services.provider_error_classifier import (
+from museloop.services.provider_error_classifier import (
     KIND_PROVIDER_ERROR,
     PROVIDER_ERROR_MAX_CHARS,
     ProviderErrorSignature,
@@ -229,8 +229,8 @@ def test_context_uses_the_latest_turn_not_stale_error_history():
 
 def test_real_adapters_extract_and_preserve_ownership():
     """Cross the real extraction boundary the review reproduced, including two turns."""
-    from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
-    from cli_agent_orchestrator.providers.codex import CodexProvider
+    from museloop.providers.claude_code import ClaudeCodeProvider
+    from museloop.providers.codex import CodexProvider
 
     refusal = "API Error: 404 is the response for an unknown route."
     codex = CodexProvider("terminal", "session", "window")
@@ -268,7 +268,7 @@ def test_real_adapters_extract_and_preserve_ownership():
 
 # Verbatim terminal renders captured from real CLI sessions.  The review asked for
 # fixtures captured from a live session of each CLI rather than hand-rolled output;
-# these are the exact renderings reported upstream, i.e. the shapes CAO's own
+# these are the exact renderings reported upstream, i.e. the shapes MUSELOOP's own
 # adapters extract from, so they pin the classifier against the real chrome:
 #   - Claude Code prints API errors on its ⏺/● response bullet
 #     (anthropics/claude-code#91345, anthropics/claude-code#92316);
@@ -369,8 +369,8 @@ def test_real_cli_captures_are_classified_through_the_adapters(
     real renderings.  Claude Code marks the error on its response bullet; Codex uses
     its own ``■`` / ``⚠️ stream error`` chrome.  Both must classify.
     """
-    from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
-    from cli_agent_orchestrator.providers.codex import CodexProvider
+    from museloop.providers.claude_code import ClaudeCodeProvider
+    from museloop.providers.codex import CodexProvider
 
     adapter = (
         ClaudeCodeProvider("terminal", "session", "window")
@@ -398,7 +398,7 @@ def test_real_cli_captures_are_classified_through_the_adapters(
 def test_codex_daybreak_frames_are_classified_through_the_adapter(frame):
     """The same check for the Daybreak frames, which follow Codex's renderer
     rather than a capture."""
-    from cli_agent_orchestrator.providers.codex import CodexProvider
+    from museloop.providers.codex import CodexProvider
 
     codex = CodexProvider("terminal", "session", "window")
     extracted = codex.extract_last_message_from_script(frame)
@@ -441,11 +441,11 @@ _RAW_QUOTED_HEADING_MOVED = (
 def test_codex_daybreak_ownership_is_read_from_the_rendered_screen():
     """The raw stream and the screen disagree on columns, in both directions; the
     rendered read decides (needs_rendered_context)."""
-    from cli_agent_orchestrator.providers.codex import CodexProvider
-    from cli_agent_orchestrator.services.provider_error_classifier import (
+    from museloop.providers.codex import CodexProvider
+    from museloop.services.provider_error_classifier import (
         needs_rendered_context,
     )
-    from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+    from museloop.utils.text import strip_terminal_escapes
 
     assert needs_rendered_context("codex", "content_filtered")
     assert not needs_rendered_context("codex", "api_error")
@@ -477,7 +477,7 @@ def test_codex_daybreak_ownership_is_read_from_the_rendered_screen():
 
 def test_codex_indented_daybreak_quotation_is_not_classified():
     """An indented Daybreak heading under a bare ``•`` bullet is an answer, not chrome."""
-    from cli_agent_orchestrator.providers.codex import CodexProvider
+    from museloop.providers.codex import CodexProvider
 
     codex = CodexProvider("terminal", "session", "window")
     raw_scrolled = (
@@ -559,7 +559,7 @@ def test_codex_stream_error_retry_that_succeeds_is_not_a_refusal():
     """A ``⚠️ stream error`` banner is chrome for a RETRYABLE failure (openai/codex#4270).
     When a later turn answers on the ``•`` marker the step completed, so the transient
     banner must not be mistaken for a terminal refusal."""
-    from cli_agent_orchestrator.providers.codex import CodexProvider
+    from museloop.providers.codex import CodexProvider
 
     raw = (
         "› do the task\n"
@@ -575,7 +575,7 @@ def test_codex_stream_error_retry_that_succeeds_is_not_a_refusal():
 
 def test_codex_stream_error_retries_exhausted_is_a_refusal():
     """With no later ``•`` answer the same banner is the terminal refusal."""
-    from cli_agent_orchestrator.providers.codex import CodexProvider
+    from museloop.providers.codex import CodexProvider
 
     raw = (
         "› do the task\n"
@@ -591,7 +591,7 @@ def test_codex_stream_error_retries_exhausted_is_a_refusal():
 def test_codex_clipped_bar_and_trailing_warning_daybreak_classify():
     """Clipped-status-bar frames, Disabled copy, and trailing column-0 warnings all extract
     only the refusal cell and classify as ``content_filtered``."""
-    from cli_agent_orchestrator.providers.codex import CodexProvider
+    from museloop.providers.codex import CodexProvider
 
     codex = CodexProvider("terminal", "session", "window")
     daybreak_apply = (

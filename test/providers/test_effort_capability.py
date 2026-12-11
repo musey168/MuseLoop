@@ -11,16 +11,16 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.providers.base import BaseProvider
-from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
-from cli_agent_orchestrator.providers.codex import CodexProvider
-from cli_agent_orchestrator.providers.kiro_capabilities import build_kiro_command
-from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
-from cli_agent_orchestrator.providers.kiro_launch_home import KiroLaunch
-from cli_agent_orchestrator.providers.manager import ProviderManager
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.provider import ProviderType
+from museloop.providers.base import BaseProvider
+from museloop.providers.claude_code import ClaudeCodeProvider
+from museloop.providers.codex import CodexProvider
+from museloop.providers.kiro_capabilities import build_kiro_command
+from museloop.providers.kiro_cli import KiroCliProvider
+from museloop.providers.kiro_launch_home import KiroLaunch
+from museloop.providers.manager import ProviderManager
 
 DECLARED = {ProviderType.CLAUDE_CODE.value, ProviderType.CODEX.value, ProviderType.KIRO_CLI.value}
 # Kiro declares it for an ephemeral helper only, so an installed "worker" is never one.
@@ -55,7 +55,7 @@ def test_the_base_default_is_false():
 
 def _claude_args(profile: AgentProfile, effort=None) -> list[str]:
     with patch(
-        "cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile",
+        "museloop.providers.claude_code.agent_profiles.load_agent_profile",
         return_value=profile,
     ):
         command = ClaudeCodeProvider(
@@ -66,7 +66,7 @@ def _claude_args(profile: AgentProfile, effort=None) -> list[str]:
 
 def _codex_args(profile: AgentProfile, effort=None) -> list[str]:
     with patch(
-        "cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile",
+        "museloop.providers.codex.agent_profiles.load_agent_profile",
         return_value=profile,
     ):
         command = CodexProvider(
@@ -97,7 +97,7 @@ def test_kiro_honors_effort_for_a_helper_whose_v3_command_carries_it():
     """A Kiro helper runs on v3 only, and its launch object carries a decided effort to
     --effort ahead of the stored kiroConfig.effort, so effort.route is asked for it. The
     decision engine reads no profile for an ephemeral target, hence ``None``."""
-    from cli_agent_orchestrator.utils.ephemeral_capabilities import capability_for
+    from museloop.utils.ephemeral_capabilities import capability_for
 
     assert capability_for("kiro_cli").effort_config == ("kiroConfig", "effort")
     assert KiroCliProvider.honors_effort(HELPER, None) is True
@@ -130,12 +130,12 @@ def _kiro_helper_args(profile: AgentProfile, effort=None) -> list[str]:
     launch = KiroLaunch(
         home=Mock(),
         kiro_cli=Mock(),
-        grant=("@cao-mcp-server",),
+        grant=("@museloop-mcp-server",),
         working_directory="/w",
         effort=effort,
     )
     with patch(
-        "cli_agent_orchestrator.providers.kiro_cli.load_agent_profile", return_value=profile
+        "museloop.providers.kiro_cli.load_agent_profile", return_value=profile
     ):
         provider = KiroCliProvider(
             "tid", "sess", "win", "worker", engine=KiroEngine.V3, launch=launch
@@ -156,7 +156,7 @@ _ARGS_BY_PROVIDER = {
 
 
 def test_every_ephemeral_provider_with_an_effort_config_launches_a_decided_effort():
-    from cli_agent_orchestrator.utils.ephemeral_capabilities import (
+    from museloop.utils.ephemeral_capabilities import (
         capability_for,
         ephemeral_providers,
     )

@@ -4,25 +4,25 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 
-from cli_agent_orchestrator.clients.tmux import TmuxClient
+from museloop.clients.tmux import TmuxClient
 
 
 @pytest.fixture
 def client():
-    with patch("cli_agent_orchestrator.clients.tmux.libtmux"):
+    with patch("museloop.clients.tmux.libtmux"):
         return TmuxClient()
 
 
 @pytest.fixture
 def mock_subprocess():
-    with patch("cli_agent_orchestrator.clients.tmux.subprocess") as mock:
+    with patch("museloop.clients.tmux.subprocess") as mock:
         mock.run.return_value = None
         yield mock
 
 
 @pytest.fixture
 def mock_uuid():
-    with patch("cli_agent_orchestrator.clients.tmux.uuid") as mock:
+    with patch("museloop.clients.tmux.uuid") as mock:
         mock.uuid4.return_value.hex = "abcd1234efgh"
         yield mock
 
@@ -75,13 +75,13 @@ class TestSendKeys:
 
         # load-buffer with unique name and message as stdin
         assert calls[0] == call(
-            ["tmux", "load-buffer", "-b", "cao_abcd1234", "-"],
+            ["tmux", "load-buffer", "-b", "museloop_abcd1234", "-"],
             input=b"hello",
             check=True,
         )
         # paste-buffer with -p (bracketed paste)
         assert calls[1] == call(
-            ["tmux", "paste-buffer", "-p", "-b", "cao_abcd1234", "-t", "sess:win"],
+            ["tmux", "paste-buffer", "-p", "-b", "museloop_abcd1234", "-t", "sess:win"],
             check=True,
         )
         # send Enter
@@ -91,7 +91,7 @@ class TestSendKeys:
         )
         # delete-buffer (best-effort)
         assert calls[3] == call(
-            ["tmux", "delete-buffer", "-b", "cao_abcd1234"],
+            ["tmux", "delete-buffer", "-b", "museloop_abcd1234"],
             check=False,
         )
 
@@ -102,7 +102,7 @@ class TestSendKeys:
 
         load_call = payload_calls(mock_subprocess)[0]
         assert load_call == call(
-            ["tmux", "load-buffer", "-b", "cao_abcd1234", "-"],
+            ["tmux", "load-buffer", "-b", "museloop_abcd1234", "-"],
             input=msg.encode(),
             check=True,
         )
@@ -138,13 +138,13 @@ class TestSendKeys:
         # delete-buffer still called in finally block
         last_call = mock_subprocess.run.call_args_list[-1]
         assert last_call == call(
-            ["tmux", "delete-buffer", "-b", "cao_abcd1234"],
+            ["tmux", "delete-buffer", "-b", "museloop_abcd1234"],
             check=False,
         )
 
     def test_unique_buffer_per_call(self, client, mock_subprocess):
         """Each call gets a unique buffer name to prevent race conditions."""
-        with patch("cli_agent_orchestrator.clients.tmux.uuid") as mock_uuid:
+        with patch("museloop.clients.tmux.uuid") as mock_uuid:
             mock_uuid.uuid4.return_value.hex = "aaaa1111bbbb"
             client.send_keys("sess", "win", "msg1")
 
@@ -153,11 +153,11 @@ class TestSendKeys:
 
         calls = mock_subprocess.run.call_args_list
         # First send's load-buffer (index 1, after its leading copy-mode
-        # cancel) uses cao_aaaa1111
-        assert calls[1][0][0][3] == "cao_aaaa1111"
+        # cancel) uses museloop_aaaa1111
+        assert calls[1][0][0][3] == "museloop_aaaa1111"
         # Second send's load-buffer (index 7, after 6 calls from the first
-        # send_keys and the second's leading cancel) uses cao_cccc2222
-        assert calls[7][0][0][3] == "cao_cccc2222"
+        # send_keys and the second's leading cancel) uses museloop_cccc2222
+        assert calls[7][0][0][3] == "museloop_cccc2222"
 
     def test_double_enter(self, client, mock_subprocess, mock_uuid):
         """When enter_count=2, two Enter keys are sent after pasting."""
@@ -233,7 +233,7 @@ class TestSendKeysNoHandCraftedMarkersOnModernTmux:
 
         load_call = payload_calls(mock_subprocess)[0]
         assert load_call == call(
-            ["tmux", "load-buffer", "-b", "cao_abcd1234", "-"],
+            ["tmux", "load-buffer", "-b", "museloop_abcd1234", "-"],
             input=msg.encode(),
             check=True,
         )
@@ -267,12 +267,12 @@ class TestSendKeysLegacyWrapOnOldTmux:
 
         calls = payload_calls(mock_subprocess)
         assert calls[0] == call(
-            ["tmux", "load-buffer", "-b", "cao_abcd1234", "-"],
+            ["tmux", "load-buffer", "-b", "museloop_abcd1234", "-"],
             input=b"\x1b[200~" + msg.encode() + b"\x1b[201~",
             check=True,
         )
         assert calls[1] == call(
-            ["tmux", "paste-buffer", "-r", "-b", "cao_abcd1234", "-t", "sess:win"],
+            ["tmux", "paste-buffer", "-r", "-b", "museloop_abcd1234", "-t", "sess:win"],
             check=True,
         )
 
@@ -283,7 +283,7 @@ class TestSendKeysLegacyWrapOnOldTmux:
         calls = payload_calls(mock_subprocess)
         assert calls[0][1]["input"] == b"ls -la"
         assert calls[1] == call(
-            ["tmux", "paste-buffer", "-p", "-b", "cao_abcd1234", "-t", "sess:win"],
+            ["tmux", "paste-buffer", "-p", "-b", "museloop_abcd1234", "-t", "sess:win"],
             check=True,
         )
 
@@ -307,7 +307,7 @@ class TestSendKeysForcedBracketedPasteShellDetection:
 
         paste_call = payload_calls(mock_subprocess)[1]
         assert paste_call == call(
-            ["tmux", "paste-buffer", "-r", "-b", "cao_abcd1234", "-t", "sess:win"],
+            ["tmux", "paste-buffer", "-r", "-b", "museloop_abcd1234", "-t", "sess:win"],
             check=True,
         )
         load_call = payload_calls(mock_subprocess)[0]
@@ -329,7 +329,7 @@ class TestSendKeysForcedBracketedPasteShellDetection:
         assert load_call[1]["input"] == b"claude --continue"
         paste_call = payload_calls(mock_subprocess)[1]
         assert paste_call == call(
-            ["tmux", "paste-buffer", "-b", "cao_abcd1234", "-t", "sess:win"],
+            ["tmux", "paste-buffer", "-b", "museloop_abcd1234", "-t", "sess:win"],
             check=True,
         )
 
@@ -361,7 +361,7 @@ class TestSendKeysForcedBracketedPasteShellDetection:
         mock_get.assert_not_called()
         paste_call = payload_calls(mock_subprocess)[1]
         assert paste_call == call(
-            ["tmux", "paste-buffer", "-p", "-b", "cao_abcd1234", "-t", "sess:win"],
+            ["tmux", "paste-buffer", "-p", "-b", "museloop_abcd1234", "-t", "sess:win"],
             check=True,
         )
 
@@ -385,7 +385,7 @@ class TestSendKeysShellDetectionCrossedWithTmuxVersion:
         assert load_call[1]["input"] == b"claude --continue"
         paste_call = payload_calls(mock_subprocess)[1]
         assert paste_call == call(
-            ["tmux", "paste-buffer", "-b", "cao_abcd1234", "-t", "sess:win"],
+            ["tmux", "paste-buffer", "-b", "museloop_abcd1234", "-t", "sess:win"],
             check=True,
         )
 
@@ -404,7 +404,7 @@ class TestSendKeysShellDetectionCrossedWithTmuxVersion:
         assert b"\x1b" not in load_call[1]["input"]
         paste_call = payload_calls(mock_subprocess)[1]
         assert paste_call == call(
-            ["tmux", "paste-buffer", "-p", "-b", "cao_abcd1234", "-t", "sess:win"],
+            ["tmux", "paste-buffer", "-p", "-b", "museloop_abcd1234", "-t", "sess:win"],
             check=True,
         )
 
@@ -456,7 +456,7 @@ class TestSendKeysLogRedaction:
         import logging
 
         secret = "API_TOKEN=super-secret-value"
-        with caplog.at_level(logging.INFO, logger="cli_agent_orchestrator.clients.tmux"):
+        with caplog.at_level(logging.INFO, logger="museloop.clients.tmux"):
             client.send_keys("sess", "win", f"launch --env {secret}")
 
         info_text = "\n".join(r.getMessage() for r in caplog.records if r.levelno == logging.INFO)
@@ -470,7 +470,7 @@ class TestSendKeysLogRedaction:
     ):
         import logging
 
-        with caplog.at_level(logging.DEBUG, logger="cli_agent_orchestrator.clients.tmux"):
+        with caplog.at_level(logging.DEBUG, logger="museloop.clients.tmux"):
             client.send_keys("sess", "win", "visible-at-debug")
 
         debug_text = "\n".join(r.getMessage() for r in caplog.records if r.levelno == logging.DEBUG)

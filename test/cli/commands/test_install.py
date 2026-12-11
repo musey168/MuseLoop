@@ -6,11 +6,11 @@ from unittest.mock import patch
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.install import (
+from museloop.cli.commands.install import (
     _read_local_profile,
     install,
 )
-from cli_agent_orchestrator.services.install_service import InstallResult
+from museloop.services.install_service import InstallResult
 
 
 class TestInstallCommand:
@@ -26,7 +26,7 @@ class TestInstallCommand:
         result = runner.invoke(install, ["--help"])
 
         assert result.exit_code == 0
-        assert "~/.aws/cli-agent-orchestrator/.env" in result.output
+        assert "~/.museloop/.env" in result.output
         assert "${VAR}" in result.output
         assert "API_TOKEN=my-secret-token" in result.output
 
@@ -43,7 +43,7 @@ class TestInstallCommand:
         )
 
         with patch(
-            "cli_agent_orchestrator.cli.commands.install.install_agent",
+            "museloop.cli.commands.install.install_agent",
             return_value=service_result,
         ) as mock_install:
             result = runner.invoke(
@@ -61,7 +61,7 @@ class TestInstallCommand:
         assert "Agent 'developer' installed successfully" in result.output
         assert "Set 1 env var(s)" in result.output
         assert "Unresolved env var(s) in profile: BASE_URL" in result.output
-        assert "cao env set" in result.output
+        assert "museloop env set" in result.output
         assert "Context file: /tmp/agent-context/developer.md" in result.output
         assert "kiro_cli agent: /tmp/kiro/developer.json" in result.output
         mock_install.assert_called_once_with(
@@ -90,7 +90,7 @@ class TestInstallCommand:
         )
 
         with patch(
-            "cli_agent_orchestrator.cli.commands.install.install_agent",
+            "museloop.cli.commands.install.install_agent",
             return_value=service_result,
         ) as mock_install:
             result = runner.invoke(install, ["developer"])
@@ -116,7 +116,7 @@ class TestInstallCommand:
         )
 
         with patch(
-            "cli_agent_orchestrator.cli.commands.install.install_agent",
+            "museloop.cli.commands.install.install_agent",
             return_value=service_result,
         ):
             result = runner.invoke(
@@ -142,7 +142,7 @@ class TestInstallCommand:
         local_store = tmp_path / "agent-store"
         local_store.mkdir()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR",
+            "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR",
             local_store,
         )
         source_profile = tmp_path / "local.md"
@@ -156,7 +156,7 @@ class TestInstallCommand:
         )
 
         with patch(
-            "cli_agent_orchestrator.cli.commands.install.install_agent",
+            "museloop.cli.commands.install.install_agent",
             return_value=service_result,
         ) as mock_install:
             result = runner.invoke(
@@ -179,12 +179,12 @@ class TestInstallCommand:
     ) -> None:
         """A `.md`-suffixed path that doesn't exist should fail before the service call."""
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR",
+            "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR",
             tmp_path / "agent-store",
         )
 
         with patch(
-            "cli_agent_orchestrator.cli.commands.install.install_agent",
+            "museloop.cli.commands.install.install_agent",
         ) as mock_install:
             result = runner.invoke(install, [str(tmp_path / "missing.md")])
 
@@ -197,14 +197,14 @@ class TestInstallCommand:
     ) -> None:
         """A local .md file whose stem contains unsafe characters must be refused."""
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR",
+            "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR",
             tmp_path / "agent-store",
         )
         bad = tmp_path / "evil space.md"
         bad.write_text("---\nname: evil\ndescription: x\n---\nBody\n")
 
         with patch(
-            "cli_agent_orchestrator.cli.commands.install.install_agent",
+            "museloop.cli.commands.install.install_agent",
         ) as mock_install:
             result = runner.invoke(install, [str(bad)])
 
@@ -215,7 +215,7 @@ class TestInstallCommand:
     def test_install_failure_prints_error(self, runner: CliRunner) -> None:
         """A service failure is a CLI error: exit 1, the message on stderr (#1270)."""
         with patch(
-            "cli_agent_orchestrator.cli.commands.install.install_agent",
+            "museloop.cli.commands.install.install_agent",
             return_value=InstallResult(success=False, message="Source not found: missing"),
         ):
             result = runner.invoke(install, ["missing"])
@@ -227,7 +227,7 @@ class TestInstallCommand:
     def test_a_failed_install_exits_1_with_the_error_on_stderr(self, runner: CliRunner) -> None:
         """#1270: a script must be able to tell a failed install from a good one."""
         with patch(
-            "cli_agent_orchestrator.cli.commands.install.install_agent",
+            "museloop.cli.commands.install.install_agent",
             return_value=InstallResult(success=False, message="Agent profile not found: nope"),
         ):
             result = runner.invoke(install, ["nope", "--provider", "opencode_cli"])
@@ -238,7 +238,7 @@ class TestInstallCommand:
 
     def test_a_successful_install_still_exits_0(self, runner: CliRunner) -> None:
         with patch(
-            "cli_agent_orchestrator.cli.commands.install.install_agent",
+            "museloop.cli.commands.install.install_agent",
             return_value=InstallResult(
                 success=True,
                 message="ok",
@@ -289,7 +289,7 @@ class TestReadLocalProfile:
     ) -> None:
         store = tmp_path / "store"
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", store
+            "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", store
         )
         src = tmp_path / "my-agent.md"
         src.write_text("body", encoding="utf-8")
@@ -310,7 +310,7 @@ def test_install_omp_provider_is_accepted_by_cli():
     )
 
     with patch(
-        "cli_agent_orchestrator.cli.commands.install.install_agent",
+        "museloop.cli.commands.install.install_agent",
         return_value=service_result,
     ) as mock_install:
         result = runner.invoke(install, ["developer", "--provider", "omp"])

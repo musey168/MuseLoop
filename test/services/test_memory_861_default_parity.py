@@ -13,31 +13,31 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients import database
+from museloop.clients.database import (
     Base,
     MemoryMetadataModel,
     MemoryRelationshipModel,
 )
-from cli_agent_orchestrator.services import memory_relationship_service
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.services import memory_relationship_service
+from museloop.services.memory_service import MemoryService
 
 STAMP = datetime(2026, 1, 1, tzinfo=timezone.utc)
 CTX = {"cwd": "/pins/project", "session_name": "pin-session", "caller_scope": "global"}
 
 
 def _without_generated_stamp(block: str) -> str:
-    pattern = r'<cao-memory generated="\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z">'
+    pattern = r'<museloop-memory generated="\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z">'
     assert re.search(pattern, block)
-    return re.sub(pattern, "<cao-memory>", block, count=1)
+    return re.sub(pattern, "<museloop-memory>", block, count=1)
 
 
 @pytest.fixture(params=["absent", "explicit"])
 def defaults(request, monkeypatch):
     for name, value in {
-        "CAO_MEMORY_LIFECYCLE_ENABLED": "false",
-        "CAO_MEMORY_NON_ACCESSING_INSPECTION": "false",
-        "CAO_MEMORY_EXPLAIN_ENABLED": "true",
+        "MUSELOOP_MEMORY_LIFECYCLE_ENABLED": "false",
+        "MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION": "false",
+        "MUSELOOP_MEMORY_EXPLAIN_ENABLED": "true",
     }.items():
         if request.param == "explicit":
             monkeypatch.setenv(name, value)
@@ -301,7 +301,7 @@ class TestInjectionParity:
             db.commit()
         _edge(factory, "cap-00", "project", "pin-project", "cap-01")
         assert _without_generated_stamp(svc.get_memory_context(CTX)) == (
-            "<cao-memory>\n## Context from CAO Memory\n"
+            "<museloop-memory>\n## Context from MUSELOOP Memory\n"
             "- [session] session-pin: pin pin body\n"
             "- [project] cap-00: body 00\n- [project] cap-01: body 01\n"
             "- [project] cap-02: body 02\n- [project] cap-03: body 03\n"
@@ -309,11 +309,11 @@ class TestInjectionParity:
             "- [project] cap-06: body 06\n- [project] cap-07: body 07\n"
             "- [project] cap-08: body 08\n- [project] cap-09: body 09\n"
             "- [project] cap-10 [related]: body 10\n"
-            "- [global] global-new: pin pin pin pin pin pin pin pin body\n- [global] global-old: pin body\n</cao-memory>"
+            "- [global] global-new: pin pin pin pin pin pin pin pin body\n- [global] global-old: pin body\n</museloop-memory>"
         )
 
     def test_vault_block_pinned(self, tmp_path, monkeypatch, defaults, isolated_memory_db):
-        from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+        from museloop.services.vault import reconcile as reconcile_module
 
         replace = reconcile_module._replace_vault_edges
         svc, factory, root, config = _injectable_renderer(tmp_path, monkeypatch)
@@ -322,7 +322,7 @@ class TestInjectionParity:
         monkeypatch.setattr(reconcile_module, "_replace_vault_edges", replace)
         source = root / "Projects" / "CAO Design" / "Replacement.md"
         source.write_text(
-            "---\ncao:\n  key: replacement\n  links:\n    - type: supersedes\n      to: design\n---\nReplacement"
+            "---\nmuseloop:\n  key: replacement\n  links:\n    - type: supersedes\n      to: design\n---\nReplacement"
         )
         for name in ("Design.md", "Replacement.md"):
             os.utime(source.parent / name, (1767225600, 1767225600))
@@ -335,16 +335,16 @@ class TestInjectionParity:
                 == 1
             )
         assert _without_generated_stamp(svc.get_memory_context_for_terminal("worker")) == (
-            "<cao-memory>\n## Context from CAO Memory\n"
-            "- [project] design: Design\n- [project] replacement: Replacement\n</cao-memory>"
+            "<museloop-memory>\n## Context from MUSELOOP Memory\n"
+            "- [project] design: Design\n- [project] replacement: Replacement\n</museloop-memory>"
         )
 
 
 class TestInspectionParity:
     @pytest.mark.parametrize("surface", ["list", "show", "http-list", "http-show"])
     def test_operator_reads_follow_inspection_setting(self, corpus, monkeypatch, surface, defaults):
-        from cli_agent_orchestrator.api import main
-        from cli_agent_orchestrator.cli.commands import memory
+        from museloop.api import main
+        from museloop.cli.commands import memory
 
         svc, engine, _ = corpus
         monkeypatch.setattr(memory, "_get_memory_service", lambda: svc)

@@ -21,16 +21,16 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.agent_plugins.installer import PluginInstallError, affected_sessions
-from cli_agent_orchestrator.agent_plugins.mcp_mapping import _map_entry
-from cli_agent_orchestrator.agent_plugins.store import _rmtree_quiet, _rmtree_reporting
+from museloop.agent_plugins.installer import PluginInstallError, affected_sessions
+from museloop.agent_plugins.mcp_mapping import _map_entry
+from museloop.agent_plugins.store import _rmtree_quiet, _rmtree_reporting
 
 from .conftest import build_plugin
 from .test_store import make_record
 
-SESSION_SRC = "cli_agent_orchestrator.services.session_service.list_sessions"
-TERMINALS_SRC = "cli_agent_orchestrator.services.session_service.list_current_session_terminals"
-PROFILE_SRC = "cli_agent_orchestrator.utils.agent_profiles.load_agent_profile"
+SESSION_SRC = "museloop.services.session_service.list_sessions"
+TERMINALS_SRC = "museloop.services.session_service.list_current_session_terminals"
+PROFILE_SRC = "museloop.utils.agent_profiles.load_agent_profile"
 
 
 class TestAffectedSessionsWalksRealLiveState:
@@ -107,7 +107,7 @@ class TestUninstallWrapsStoreValueErrors:
         self, store, skills_dir, tmp_path, monkeypatch
     ):
         """Reached only when unpublish itself rejects — not the earlier guards."""
-        from cli_agent_orchestrator.agent_plugins.installer import uninstall
+        from museloop.agent_plugins.installer import uninstall
 
         source = build_plugin(tmp_path / "src", "demo", skills=["alpha"])
         store.publish(source, make_record("demo", skill_names=("alpha",)))
@@ -184,7 +184,7 @@ class TestDeletionRaceBranches:
 class TestResolverRemainingPaths:
     def test_a_clone_with_no_resolvable_head_still_resolves(self, tmp_path, monkeypatch):
         """Odd but not fatal: the tree is usable, the commit is simply unknown."""
-        from cli_agent_orchestrator.agent_plugins import resolver as rmod
+        from museloop.agent_plugins import resolver as rmod
 
         staged_marker = {}
 
@@ -210,15 +210,15 @@ class TestResolverRemainingPaths:
 
 class TestPluginCliRemainingOutput:
     def _invoke(self, args, monkeypatch, **patches):
-        from cli_agent_orchestrator.cli.commands import agent_plugin as mod
+        from museloop.cli.commands import agent_plugin as mod
 
         for name, value in patches.items():
             monkeypatch.setattr(mod, name, value, raising=False)
         return CliRunner().invoke(mod.agent_plugin, args)
 
     def test_validate_reports_mcp_presence(self, monkeypatch, tmp_path):
-        from cli_agent_orchestrator.agent_plugins.models import PluginValidationReport
-        from cli_agent_orchestrator.cli.commands import agent_plugin as mod
+        from museloop.agent_plugins.models import PluginValidationReport
+        from museloop.cli.commands import agent_plugin as mod
 
         monkeypatch.setattr(
             mod,
@@ -232,7 +232,7 @@ class TestPluginCliRemainingOutput:
 
     def test_remove_maps_an_install_error(self, monkeypatch, store, tmp_path):
         """The CLI checks installed-ness first, so the plugin must really exist."""
-        from cli_agent_orchestrator.cli.commands import agent_plugin as mod
+        from museloop.cli.commands import agent_plugin as mod
 
         source = build_plugin(tmp_path / "src", "demo", skills=["alpha"])
         store.publish(source, make_record("demo", skill_names=("alpha",)))

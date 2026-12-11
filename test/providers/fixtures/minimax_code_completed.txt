@@ -1,6 +1,6 @@
 › Explain the result.
 └ • Thought for 5.9s
-Called cao_mcp_server_h3d59107c31cf98997240.send_message
+Called museloop_mcp_server_h3d59107c31cf98997240.send_message
 ├ Tool returned successfully
 ● The integration is complete.
   All focused checks pass.

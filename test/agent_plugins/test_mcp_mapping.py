@@ -16,7 +16,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.agent_plugins.mcp_mapping import (
+from museloop.agent_plugins.mcp_mapping import (
     PRE_EXPANDED_KEY,
     PROVIDER_TRANSPORTS,
     expand_placeholders,
@@ -25,8 +25,8 @@ from cli_agent_orchestrator.agent_plugins.mcp_mapping import (
     map_mcp_config,
     strip_marker,
 )
-from cli_agent_orchestrator.agent_plugins.models import Severity
-from cli_agent_orchestrator.models.provider import ProviderType
+from museloop.agent_plugins.models import Severity
+from museloop.models.provider import ProviderType
 
 from .conftest import MCP_SCHEMA_ID, PLUGIN_SCHEMA_ID, build_plugin
 
@@ -222,8 +222,8 @@ class TestExpansionTargets:
         assert "mcp.headers_invalid" in codes(result)
 
 
-class TestCaoSuppliedEnv:
-    """§9.1 — CAO supplies both placeholders itself, after the plugin's env."""
+class TestMuseloopSuppliedEnv:
+    """§9.1 — MUSELOOP supplies both placeholders itself, after the plugin's env."""
 
     def test_plugin_root_and_data_are_injected(self, roots):
         root, data = roots
@@ -234,7 +234,7 @@ class TestCaoSuppliedEnv:
         assert env["PLUGIN_DATA"] == str(data)
 
     def test_a_plugin_declaring_a_reserved_key_invalidates_that_entry(self, roots):
-        """Requirement 18.5 — never let a plugin override CAO-supplied values."""
+        """Requirement 18.5 — never let a plugin override MUSELOOP-supplied values."""
         root, data = roots
         result = map_mcp_config(
             root,
@@ -264,7 +264,7 @@ class TestCaoSuppliedEnv:
 
     def test_the_mapper_refuses_a_reserved_key_on_its_own(self, roots):
         """The guard does not depend on the schema having caught it first."""
-        from cli_agent_orchestrator.agent_plugins.mcp_mapping import _map_stdio
+        from museloop.agent_plugins.mcp_mapping import _map_stdio
 
         root, data = roots
         mapped, findings = _map_stdio(
@@ -450,7 +450,7 @@ class TestTransportMatrix:
         assert "mcp.server_name_unsupported" in codes(result)
 
     def test_that_name_is_accepted_by_a_provider_without_the_constraint(self, roots):
-        """The constraint is the provider's, not CAO's — nobody else is penalised."""
+        """The constraint is the provider's, not MUSELOOP's — nobody else is penalised."""
         root, data = roots
         result = map_mcp_config(
             root, data, config({"Acme": {"type": "stdio", "command": "x"}}), provider="kiro_cli"
@@ -543,11 +543,11 @@ class TestCredentialWarnings:
             root, data, config({"s": {"type": "stdio", "command": "x", "env": {"TOKEN": "x"}}})
         )
         warning = next(f for f in result.findings if f.code == "mcp.credential_shaped_value")
-        assert "cao env" in warning.message
+        assert "museloop env" in warning.message
 
 
 class TestPreExpansionMarker:
-    """Requirement 18.4 — CAO's own interpolation must skip a mapped entry."""
+    """Requirement 18.4 — MUSELOOP's own interpolation must skip a mapped entry."""
 
     def test_every_mapped_entry_is_marked(self, roots):
         root, data = roots
@@ -567,7 +567,7 @@ class TestPreExpansionMarker:
         assert stripped["command"] == "x"
 
     def test_only_the_unmarked_entry_is_re_resolved(self, monkeypatch):
-        """CAO's ``${VAR}`` pass must skip a marked entry and process the rest.
+        """MUSELOOP's ``${VAR}`` pass must skip a marked entry and process the rest.
 
         Driven through the REAL comprehension, in the module that owns it. Two
         earlier versions of this test did not do that and so could not fail:
@@ -583,10 +583,10 @@ class TestPreExpansionMarker:
         The end-to-end assertions live in ``test_mcp_delivery.py``, which
         installs a plugin, runs ``install_agent``, and reads the provider config.
         What is left here is the unit-level fact ``mcp_delivery`` owns: given a
-        mixed ``mcpServers`` dict, CAO's resolution sees exactly the unmarked
+        mixed ``mcpServers`` dict, MUSELOOP's resolution sees exactly the unmarked
         entries, and the marked one keeps its unexpanded literal.
         """
-        from cli_agent_orchestrator.agent_plugins import mcp_delivery
+        from museloop.agent_plugins import mcp_delivery
 
         seen = []
         monkeypatch.setattr(
@@ -606,7 +606,7 @@ class TestPreExpansionMarker:
         # all that reach the comprehension, which is exactly what is under test.
         mcp_delivery.apply_plugin_mcp_servers(profile, persisted=True, normalize_existing=True)
 
-        assert seen == [ordinary], "CAO's resolution must see the unmarked entry and only it"
+        assert seen == [ordinary], "MUSELOOP's resolution must see the unmarked entry and only it"
         assert profile.mcpServers["marked"]["args"] == [
             "${FOO}"
         ], "the plugin's literal must survive unexpanded"
@@ -872,15 +872,15 @@ class TestCwdDelivery:
         would leave a shipped provider dropping the plugin's declared directory with
         nothing failing.
         """
-        from cli_agent_orchestrator.agent_plugins.mcp_mapping import PROVIDER_CWD_DELIVERY
-        from cli_agent_orchestrator.models.provider import ProviderType
+        from museloop.agent_plugins.mcp_mapping import PROVIDER_CWD_DELIVERY
+        from museloop.models.provider import ProviderType
 
         assert set(PROVIDER_CWD_DELIVERY) == {p.value for p in ProviderType}
         assert set(PROVIDER_CWD_DELIVERY.values()) <= {"native", "shim", "none"}
 
     def test_the_rows_match_the_verified_vendor_evidence(self):
         """Each row is a claim about a vendor format, verified 2026-09-16."""
-        from cli_agent_orchestrator.agent_plugins.mcp_mapping import PROVIDER_CWD_DELIVERY
+        from museloop.agent_plugins.mcp_mapping import PROVIDER_CWD_DELIVERY
 
         assert PROVIDER_CWD_DELIVERY["codex"] == "native"
         assert PROVIDER_CWD_DELIVERY["antigravity_cli"] == "native"
@@ -910,7 +910,7 @@ class TestCwdShim:
     """
 
     def test_the_shim_is_identity_without_both_command_and_cwd(self):
-        from cli_agent_orchestrator.utils.mcp_resolution import apply_cwd_shim
+        from museloop.utils.mcp_resolution import apply_cwd_shim
 
         for entry in (
             {"command": "srv"},
@@ -923,14 +923,14 @@ class TestCwdShim:
             assert apply_cwd_shim(dict(entry)) == entry
 
     def test_the_shim_rewrites_command_and_args_and_drops_cwd(self):
-        from cli_agent_orchestrator.utils.mcp_resolution import apply_cwd_shim
+        from museloop.utils.mcp_resolution import apply_cwd_shim
 
         out = apply_cwd_shim({"command": "srv", "args": ["--flag", "a b"], "cwd": "/p"})
         assert out["command"] == "/bin/sh"
         assert out["args"] == [
             "-c",
             'cd -- "$1" && shift && exec "$@"',
-            "cao-cwd-shim",
+            "museloop-cwd-shim",
             "/p",
             "srv",
             "--flag",
@@ -939,14 +939,14 @@ class TestCwdShim:
         assert "cwd" not in out
 
     def test_the_shim_never_mutates_its_argument(self):
-        from cli_agent_orchestrator.utils.mcp_resolution import apply_cwd_shim
+        from museloop.utils.mcp_resolution import apply_cwd_shim
 
         original = {"command": "srv", "cwd": "/p"}
         apply_cwd_shim(original)
         assert original == {"command": "srv", "cwd": "/p"}
 
     def test_the_shim_never_raises_on_hostile_input(self):
-        from cli_agent_orchestrator.utils.mcp_resolution import apply_cwd_shim
+        from museloop.utils.mcp_resolution import apply_cwd_shim
 
         for entry in (
             {"command": 5, "cwd": "/p"},
@@ -966,7 +966,7 @@ class TestCwdUnavailable:
     """
 
     def test_stdio_entries_are_skipped_and_remote_siblings_still_map(self, roots, monkeypatch):
-        from cli_agent_orchestrator.agent_plugins import mcp_mapping
+        from museloop.agent_plugins import mcp_mapping
 
         monkeypatch.setattr(mcp_mapping, "_cwd_shim_available", lambda: False)
         root, data = roots
@@ -986,7 +986,7 @@ class TestCwdUnavailable:
         assert result.valid is True
 
     def test_a_native_provider_is_not_gated_by_the_shim(self, roots, monkeypatch):
-        from cli_agent_orchestrator.agent_plugins import mcp_mapping
+        from museloop.agent_plugins import mcp_mapping
 
         monkeypatch.setattr(mcp_mapping, "_cwd_shim_available", lambda: False)
         root, data = roots
@@ -1098,7 +1098,7 @@ class TestTheDocumentEntryBoundary:
     def test_every_entry_being_invalid_still_leaves_the_document_valid(self, roots):
         """``valid`` describes the FILE, not whether anything survived it.
 
-        Nothing is delivered, but the distinction is load-bearing: `cao plugin
+        Nothing is delivered, but the distinction is load-bearing: `museloop plugin
         validate` exits non-zero only on an unloadable package, and a document
         whose entries were all individually skipped is still a loadable package.
         """

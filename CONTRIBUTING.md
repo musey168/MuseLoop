@@ -117,7 +117,7 @@ is visible at the site of the problem rather than in a JSON file nobody reads.
 ## Developing in GitHub Codespaces
 
 The project runs end-to-end inside a Codespace. See [docs/codespaces.md](docs/codespaces.md)
-for how to start `cao-server`, forward port `9889`, and troubleshoot 404s on the
+for how to start `museloop-server`, forward port `9889`, and troubleshoot 404s on the
 forwarded URL.
 
 
@@ -144,10 +144,10 @@ A gitleaks secret scan runs on every PR and weekly over full history (see
 [SECURITY.md](SECURITY.md#secret-scanning)); you can run it locally with
 `scripts/security-scan.sh gitleaks`, or enable the optional pre-commit hook
 ([`.pre-commit-config.yaml`](.pre-commit-config.yaml)) with `pre-commit install`
-to catch secrets before they enter a commit. The same file installs two CAO
+to catch secrets before they enter a commit. The same file installs two MUSELOOP
 Dojo trace hooks: the trace leak rule at commit time and the offline trace
 replay at push time (see
-[`examples/ag-ui/cao-dojo`](examples/ag-ui/cao-dojo/README.md#recorded-trace-and-drift-checks)).
+[`examples/ag-ui/museloop-dojo`](examples/ag-ui/museloop-dojo/README.md#recorded-trace-and-drift-checks)).
 If a secret ever lands, follow the
 [Leak Response & Git-History Scrub Runbook](docs/security.md)
 — **rotate/revoke first**, rewrite history only if warranted by the runbook's
@@ -165,7 +165,7 @@ state what the reader needs, what to do, and what success looks like.
 
 The documentation site has a [blog](https://awslabs.github.io/cli-agent-orchestrator/blog)
 for content that doesn't fit the reference docs: tutorials, design deep dives,
-and accounts of using CAO on real work. Posts live in `docusaurus/blog/` and go
+and accounts of using MUSELOOP on real work. Posts live in `docusaurus/blog/` and go
 through normal pull request review.
 
 **In scope:** tutorials and how-tos, deep dives on how a subsystem works,

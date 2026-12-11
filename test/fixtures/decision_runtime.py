@@ -21,11 +21,11 @@ class RecordAccessGuard:
 
 
 def isolated_runtime(root: Path):
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings
-    from cli_agent_orchestrator.decisions.shadow import ShadowRunner
-    from cli_agent_orchestrator.decisions.store import DecisionStore
+    from museloop.decisions.engine import DecisionEngine
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import DecisionSettings
+    from museloop.decisions.shadow import ShadowRunner
+    from museloop.decisions.store import DecisionStore
 
     guard = RecordAccessGuard()
     store = DecisionStore(guard, root / "decision-hash.key")
@@ -37,7 +37,7 @@ def isolated_runtime(root: Path):
 
 @pytest.fixture(autouse=True)
 def default_decision_runtime(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     runtime, guard = isolated_runtime(tmp_path)
     monkeypatch.setitem(app_state_items(app), "decision_engine", runtime)

@@ -7,12 +7,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import (
+from museloop.backends.base import (
     TerminalBackend,
     TerminalBackendError,
     TerminalNotFoundError,
 )
-from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+from museloop.backends.herdr_backend import HerdrBackend
 
 # --- Fixtures ---
 
@@ -23,16 +23,16 @@ def backend(tmp_path):
     # avoiding the 5-second poll timeout in unit tests.
     #
     # focus_web_input takes the herdr session's focus lock, and the real path is
-    # <tempdir>/cao-herdr-web-view-<uid>/cao/focus.lock: one file shared by every
-    # pytest-xdist worker on the machine (and by a real cao-server or web view).
+    # <tempdir>/museloop-herdr-web-view-<uid>/museloop/focus.lock: one file shared by every
+    # pytest-xdist worker on the machine (and by a real museloop-server or web view).
     # While another worker's focus test held it, this one polled with the module's
     # mocked time.sleep(0.02) and failed assert_not_called (CI, #1408). A lock
     # file of this test's own keeps the real locking code under test.
     lock_path = str(tmp_path / "focus.lock")
     with (
-        patch("cli_agent_orchestrator.backends.herdr_backend.os.path.exists", return_value=True),
+        patch("museloop.backends.herdr_backend.os.path.exists", return_value=True),
         patch(
-            "cli_agent_orchestrator.backends.herdr_web_view.focus_lock_path",
+            "museloop.backends.herdr_web_view.focus_lock_path",
             return_value=lock_path,
         ),
     ):
@@ -118,16 +118,16 @@ class TestHerdrBackendCommands:
     @patch("subprocess.run")
     def test_restore_session_env_runs_no_herdr_command(self, mock_run, backend):
         """``--env`` is pane-scoped on herdr (#1074): there is no workspace env to edit."""
-        backend.restore_session_env("cao-test", "KIRO_HOME", "/h")
+        backend.restore_session_env("museloop-test", "KIRO_HOME", "/h")
         mock_run.assert_not_called()
 
     @patch("subprocess.run")
     def test_session_exists_true(self, mock_run, backend):
         """session_exists returns True when workspace label matches."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         mock_run.return_value = _completed(_make_workspace_list_response(ws))
 
-        assert backend.session_exists("cao-test") is True
+        assert backend.session_exists("museloop-test") is True
 
     @patch("subprocess.run")
     def test_session_exists_false(self, mock_run, backend):
@@ -135,50 +135,50 @@ class TestHerdrBackendCommands:
         ws = [{"label": "other", "workspace_id": "w1"}]
         mock_run.return_value = _completed(_make_workspace_list_response(ws))
 
-        assert backend.session_exists("cao-test") is False
+        assert backend.session_exists("museloop-test") is False
 
     @patch("subprocess.run")
     def test_list_sessions(self, mock_run, backend):
         """list_sessions returns workspace labels."""
         ws = [
-            {"label": "cao-proj1", "workspace_id": "w1"},
-            {"label": "cao-proj2", "workspace_id": "w2"},
+            {"label": "museloop-proj1", "workspace_id": "w1"},
+            {"label": "museloop-proj2", "workspace_id": "w2"},
         ]
         mock_run.return_value = _completed(_make_workspace_list_response(ws))
 
         result = backend.list_sessions()
         assert len(result) == 2
-        assert result[0]["name"] == "cao-proj1"
-        assert result[1]["name"] == "cao-proj2"
+        assert result[0]["name"] == "museloop-proj1"
+        assert result[1]["name"] == "museloop-proj2"
 
     @patch("subprocess.run")
     def test_prepare_web_attach_returns_single_pane_view(self, mock_run, backend):
         """Browser attachment runs the one-pane view, not herdr's shared-focus TUI."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-1", "workspace_id": "w1", "label": "developer-abcd"}]
         mock_run.side_effect = [
             _completed(_make_workspace_list_response(ws)),
             _completed(_make_tab_list_response(tabs)),
         ]
 
-        command = backend.prepare_web_attach("cao-test", "developer-abcd")
+        command = backend.prepare_web_attach("museloop-test", "developer-abcd")
 
-        assert command[1:3] == ["-m", "cli_agent_orchestrator.backends.herdr_web_view"]
+        assert command[1:3] == ["-m", "museloop.backends.herdr_web_view"]
         args = dict(zip(command[3::2], command[4::2]))
-        assert args["--herdr-session"] == "cao"
-        assert args["--workspace"] == "cao-test"
+        assert args["--herdr-session"] == "museloop"
+        assert args["--workspace"] == "museloop-test"
         assert args["--tab"] == "developer-abcd"
-        assert args["--socket"].endswith("/herdr/sessions/cao/herdr.sock")
+        assert args["--socket"].endswith("/herdr/sessions/museloop/herdr.sock")
         # Attaching no longer moves herdr's focus: input does, per frame.
         assert all("focus" not in call.args[0] for call in mock_run.call_args_list)
 
     def test_prepare_web_attach_input_scopes_by_herdr_session(self, backend):
         """Input focus is serialised per herdr session and names the tab by its labels."""
         with patch.object(backend, "prepare_web_attach", return_value=["view"]):
-            argv, focus = backend.prepare_web_attach_input("cao-test", "developer-abcd")
+            argv, focus = backend.prepare_web_attach_input("museloop-test", "developer-abcd")
 
         assert argv == ["view"]
-        assert focus == ("herdr:cao", json.dumps(["cao-test", "developer-abcd"]))
+        assert focus == ("herdr:museloop", json.dumps(["museloop-test", "developer-abcd"]))
 
     @staticmethod
     def _snapshot(ws_focused, tab_focused):
@@ -187,7 +187,7 @@ class TestHerdrBackendCommands:
                 "result": {
                     "snapshot": {
                         "workspaces": [
-                            {"workspace_id": "w1", "label": "cao-test", "focused": ws_focused}
+                            {"workspace_id": "w1", "label": "museloop-test", "focused": ws_focused}
                         ],
                         "tabs": [
                             {
@@ -202,10 +202,10 @@ class TestHerdrBackendCommands:
             }
         )
 
-    @patch("cli_agent_orchestrator.backends.herdr_backend.time", new_callable=_module_time)
+    @patch("museloop.backends.herdr_backend.time", new_callable=_module_time)
     def test_focus_web_input_focuses_and_settles_when_elsewhere(self, mock_time, backend):
         """A focus change is followed by a settle wait, so the next key is not lost."""
-        target = json.dumps(["cao-test", "developer-abcd"])
+        target = json.dumps(["museloop-test", "developer-abcd"])
         with (
             patch.object(backend, "_resolve_workspace_id", return_value="w1"),
             patch.object(
@@ -219,10 +219,10 @@ class TestHerdrBackendCommands:
         assert run.call_args_list[-1].args[0] == ["tab", "focus", "w1:t2"]
         mock_time.sleep.assert_called_once()
 
-    @patch("cli_agent_orchestrator.backends.herdr_backend.time", new_callable=_module_time)
+    @patch("museloop.backends.herdr_backend.time", new_callable=_module_time)
     def test_focus_web_input_skips_when_already_focused(self, mock_time, backend):
         """Typing into the focused tab costs no focus command and no wait."""
-        target = json.dumps(["cao-test", "developer-abcd"])
+        target = json.dumps(["museloop-test", "developer-abcd"])
         with (
             patch.object(backend, "_resolve_workspace_id", return_value="w1"),
             patch.object(
@@ -242,7 +242,7 @@ class TestHerdrBackendCommands:
     def lock_path(self, tmp_path):
         path = str(tmp_path / "focus.lock")
         with patch(
-            "cli_agent_orchestrator.backends.herdr_web_view.focus_lock_path", return_value=path
+            "museloop.backends.herdr_web_view.focus_lock_path", return_value=path
         ):
             yield path
 
@@ -254,13 +254,13 @@ class TestHerdrBackendCommands:
                 "_run_herdr",
                 side_effect=[_completed(self._snapshot(True, focused)), _completed()],
             ),
-            patch("cli_agent_orchestrator.backends.herdr_backend.time.sleep"),
+            patch("museloop.backends.herdr_backend.time.sleep"),
         ):
-            backend.focus_web_input(json.dumps(["cao-test", "developer-abcd"]))
+            backend.focus_web_input(json.dumps(["museloop-test", "developer-abcd"]))
 
     def test_focus_web_input_holds_the_focus_lock_until_released(self, backend, lock_path):
         """A web view must not move herdr's focus while this frame is on its way."""
-        from cli_agent_orchestrator.backends import herdr_web_view
+        from museloop.backends import herdr_web_view
 
         self._focus(backend)
         assert herdr_web_view.try_lock(lock_path) is None
@@ -271,7 +271,7 @@ class TestHerdrBackendCommands:
         herdr_web_view.unlock(fd)
 
     def test_focus_web_input_waits_for_a_view_resizing(self, backend, lock_path):
-        from cli_agent_orchestrator.backends import herdr_web_view
+        from museloop.backends import herdr_web_view
 
         view_fd = herdr_web_view.try_lock(lock_path)
         timer = threading.Timer(0.2, herdr_web_view.unlock, args=(view_fd,))
@@ -283,7 +283,7 @@ class TestHerdrBackendCommands:
         backend.release_web_input("")
 
     def test_focus_web_input_gives_up_rather_than_race_a_resize(self, backend, lock_path):
-        from cli_agent_orchestrator.backends import herdr_backend, herdr_web_view
+        from museloop.backends import herdr_backend, herdr_web_view
 
         view_fd = herdr_web_view.try_lock(lock_path)
         try:
@@ -296,13 +296,13 @@ class TestHerdrBackendCommands:
             herdr_web_view.unlock(view_fd)
 
     def test_a_failed_focus_releases_the_lock(self, backend, lock_path):
-        from cli_agent_orchestrator.backends import herdr_web_view
+        from museloop.backends import herdr_web_view
 
         with (
             patch.object(backend, "_resolve_workspace_id", side_effect=TerminalBackendError("x")),
             pytest.raises(TerminalBackendError),
         ):
-            backend.focus_web_input(json.dumps(["cao-test", "developer-abcd"]))
+            backend.focus_web_input(json.dumps(["museloop-test", "developer-abcd"]))
         fd = herdr_web_view.try_lock(lock_path)
         assert fd is not None
         herdr_web_view.unlock(fd)
@@ -310,7 +310,7 @@ class TestHerdrBackendCommands:
     def test_no_state_directory_logs_once_and_lets_input_through(self, backend, caplog):
         """The views do not move the focus without the lock, so input stays safe."""
         with patch(
-            "cli_agent_orchestrator.backends.herdr_web_view.focus_lock_path", return_value=None
+            "museloop.backends.herdr_web_view.focus_lock_path", return_value=None
         ):
             self._focus(backend)
             self._focus(backend)
@@ -323,13 +323,13 @@ class TestHerdrBackendCommands:
         path = str(tmp_path / "missing-dir" / "focus.lock")
         with (
             patch(
-                "cli_agent_orchestrator.backends.herdr_web_view.focus_lock_path",
+                "museloop.backends.herdr_web_view.focus_lock_path",
                 return_value=path,
             ),
             patch.object(backend, "_run_herdr") as run,
             pytest.raises(TerminalBackendError, match="focus lock unusable"),
         ):
-            backend.focus_web_input(json.dumps(["cao-test", "developer-abcd"]))
+            backend.focus_web_input(json.dumps(["museloop-test", "developer-abcd"]))
         run.assert_not_called()
 
     def test_release_without_a_turn_is_harmless(self, backend):
@@ -338,14 +338,14 @@ class TestHerdrBackendCommands:
 
     def test_prepare_web_attach_propagates_tab_not_found(self, backend):
         """Browser attachment propagates a missing requested Herdr tab."""
-        error = TerminalNotFoundError("cao-test:missing-window")
+        error = TerminalNotFoundError("museloop-test:missing-window")
 
         with (
             patch.object(backend, "_resolve_workspace_id", return_value="w1"),
             patch.object(backend, "_resolve_tab_id", side_effect=error),
             pytest.raises(TerminalNotFoundError) as exc_info,
         ):
-            backend.prepare_web_attach("cao-test", "missing-window")
+            backend.prepare_web_attach("museloop-test", "missing-window")
 
         assert exc_info.value is error
 
@@ -375,21 +375,21 @@ class TestHerdrBackendCommands:
             _completed(),  # tab rename (root tab labeled with window_name)
         ]
 
-        backend.create_session("cao-myproj", "window-0", "tid1", "/home/user/project")
+        backend.create_session("museloop-myproj", "window-0", "tid1", "/home/user/project")
 
         # First call should be workspace create, carrying env natively via --env
         cmd = mock_run.call_args_list[0][0][0]
-        assert cmd[:3] == ["herdr", "--session", "cao"]
+        assert cmd[:3] == ["herdr", "--session", "museloop"]
         assert "workspace" in cmd
         assert "create" in cmd
         assert "--label" in cmd
-        assert "cao-myproj" in cmd
+        assert "museloop-myproj" in cmd
         assert "--cwd" in cmd
         assert "/home/user/project" in cmd
         # Env is injected natively as --env KEY=VALUE argv pairs (no send-text).
         assert "--env" in cmd
-        assert "CAO_TERMINAL_ID=tid1" in cmd
-        assert "CAO_SESSION_NAME=cao-myproj" in cmd
+        assert "MUSELOOP_TERMINAL_ID=tid1" in cmd
+        assert "MUSELOOP_SESSION_NAME=museloop-myproj" in cmd
 
     @staticmethod
     def _workspace_create_resp():
@@ -413,14 +413,14 @@ class TestHerdrBackendCommands:
 
     @patch("subprocess.run")
     def test_create_session_forwards_extra_env(self, mock_run, backend):
-        """extra_env from cao launch --env is forwarded natively as --env argv pairs."""
+        """extra_env from museloop launch --env is forwarded natively as --env argv pairs."""
         mock_run.side_effect = [
             self._workspace_create_resp(),  # workspace create
             _completed(),  # tab rename
         ]
 
         backend.create_session(
-            "cao-myproj",
+            "museloop-myproj",
             "window-0",
             "tid1",
             "/home/user/project",
@@ -430,8 +430,8 @@ class TestHerdrBackendCommands:
         cmd = mock_run.call_args_list[0][0][0]
         assert "AWS_REGION=us-west-2" in cmd
         assert "MNEMOSYNE_DIR=/root/mn" in cmd
-        # CAO identity vars still present
-        assert "CAO_TERMINAL_ID=tid1" in cmd
+        # MUSELOOP identity vars still present
+        assert "MUSELOOP_TERMINAL_ID=tid1" in cmd
 
     @patch("subprocess.run")
     def test_create_session_drops_blocked_and_oversized_env(self, mock_run, backend):
@@ -442,7 +442,7 @@ class TestHerdrBackendCommands:
         ]
 
         backend.create_session(
-            "cao-myproj",
+            "museloop-myproj",
             "window-0",
             "tid1",
             "/home/user/project",
@@ -474,7 +474,7 @@ class TestHerdrBackendCommands:
         ]
 
         backend.create_session(
-            "cao-myproj",
+            "museloop-myproj",
             "window-0",
             "tid1",
             "/home/user/project",
@@ -503,13 +503,13 @@ class TestHerdrBackendCommands:
         # create should not even reach subprocess for the workspace create if the
         # env value is rejected during arg sanitization.
         with pytest.raises((ValueError, TerminalBackendError)):
-            backend.create_session("cao-x", "win-0", "tid1", "/tmp", extra_env={"TOK": "p@ss$word"})
+            backend.create_session("museloop-x", "win-0", "tid1", "/tmp", extra_env={"TOK": "p@ss$word"})
         mock_run.assert_not_called()
 
     @patch("subprocess.run")
     def test_create_window_forwards_extra_env(self, mock_run, backend):
         """create_window threads extra_env into the injected exports too."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tab_create_resp = _completed(
             json.dumps(
                 {
@@ -531,7 +531,7 @@ class TestHerdrBackendCommands:
         ]
 
         backend.create_window(
-            "cao-test",
+            "museloop-test",
             "window-1",
             "tid2",
             extra_env={"AWS_REGION": "eu-central-1"},
@@ -540,19 +540,19 @@ class TestHerdrBackendCommands:
         tab_create_call = next(c[0][0] for c in mock_run.call_args_list if "create" in c[0][0])
         assert "--env" in tab_create_call
         assert "AWS_REGION=eu-central-1" in tab_create_call
-        # CAO identity vars ride along on the same tab create argv.
-        assert "CAO_TERMINAL_ID=tid2" in tab_create_call
+        # MUSELOOP identity vars ride along on the same tab create argv.
+        assert "MUSELOOP_TERMINAL_ID=tid2" in tab_create_call
 
     @patch("subprocess.run")
     def test_kill_session_calls_workspace_close(self, mock_run, backend):
         """kill_session should resolve workspace_id then call herdr workspace close <id>."""
-        ws = [{"label": "cao-test", "workspace_id": "w_abc123"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w_abc123"}]
         mock_run.side_effect = [
             _completed(_make_workspace_list_response(ws)),  # _resolve_workspace_id
             _completed(),  # workspace close
         ]
 
-        result = backend.kill_session("cao-test")
+        result = backend.kill_session("museloop-test")
 
         assert result is True
         close_call = mock_run.call_args_list[1][0][0]
@@ -565,7 +565,7 @@ class TestHerdrBackendCommands:
     def test_send_keys_calls_send_text_then_enter(self, mock_run, backend):
         """send_keys should call pane send-text then pane send-keys Enter."""
         # Resolution path: workspace list + tab list + pane list (3 calls)
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
 
@@ -577,7 +577,7 @@ class TestHerdrBackendCommands:
             _completed(),  # send-keys Enter
         ]
 
-        backend.send_keys("cao-test", "window-0", "hello world", enter_count=1)
+        backend.send_keys("museloop-test", "window-0", "hello world", enter_count=1)
 
         calls = [c[0][0] for c in mock_run.call_args_list]
         # After the 3 resolution calls: send-text then send-keys Enter
@@ -588,7 +588,7 @@ class TestHerdrBackendCommands:
 
     @patch("subprocess.run")
     def test_send_keys_force_bracketed_wraps_when_pane_runs_a_real_tui(self, mock_run, backend):
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
 
@@ -601,7 +601,7 @@ class TestHerdrBackendCommands:
         ]
 
         with patch.object(backend, "get_pane_current_command", return_value="node"):
-            backend.send_keys("cao-test", "window-0", "hello world", force_bracketed_paste=True)
+            backend.send_keys("museloop-test", "window-0", "hello world", force_bracketed_paste=True)
 
         send_text_call = mock_run.call_args_list[-2][0][0]
         text_arg = send_text_call[send_text_call.index("send-text") + 2]
@@ -609,7 +609,7 @@ class TestHerdrBackendCommands:
 
     @patch("subprocess.run")
     def test_send_keys_force_bracketed_skips_wrap_for_bare_shell(self, mock_run, backend):
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
 
@@ -623,7 +623,7 @@ class TestHerdrBackendCommands:
 
         with patch.object(backend, "get_pane_current_command", return_value="bash"):
             backend.send_keys(
-                "cao-test", "window-0", "claude --continue", force_bracketed_paste=True
+                "museloop-test", "window-0", "claude --continue", force_bracketed_paste=True
             )
 
         send_text_call = mock_run.call_args_list[-2][0][0]
@@ -634,7 +634,7 @@ class TestHerdrBackendCommands:
     def test_send_keys_non_forced_skips_the_pane_command_probe(self, mock_run, backend):
         """force_bracketed_paste=False (the default) never calls
         get_pane_current_command at all -- no wasted herdr round-trip."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
 
@@ -647,14 +647,14 @@ class TestHerdrBackendCommands:
         ]
 
         with patch.object(backend, "get_pane_current_command") as mock_get:
-            backend.send_keys("cao-test", "window-0", "hello world")
+            backend.send_keys("museloop-test", "window-0", "hello world")
 
         mock_get.assert_not_called()
 
     @patch("subprocess.run")
     def test_send_special_key_enter(self, mock_run, backend):
         """send_special_key with empty string sends Enter."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
 
@@ -665,7 +665,7 @@ class TestHerdrBackendCommands:
             _completed(),  # send-keys Enter
         ]
 
-        backend.send_special_key("cao-test", "window-0", "")
+        backend.send_special_key("museloop-test", "window-0", "")
 
         cmd = mock_run.call_args_list[-1][0][0]
         assert "send-keys" in cmd
@@ -674,7 +674,7 @@ class TestHerdrBackendCommands:
     @patch("subprocess.run")
     def test_get_history_calls_pane_read(self, mock_run, backend):
         """get_history should call herdr pane read with correct flags."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
 
@@ -685,7 +685,7 @@ class TestHerdrBackendCommands:
             _completed(stdout="pane output here"),  # pane read
         ]
 
-        result = backend.get_history("cao-test", "window-0", tail_lines=50)
+        result = backend.get_history("museloop-test", "window-0", tail_lines=50)
 
         assert result == "pane output here"
         cmd = mock_run.call_args_list[-1][0][0]
@@ -697,7 +697,7 @@ class TestHerdrBackendCommands:
     @patch("subprocess.run")
     def test_get_history_strip_escapes_requests_text_format(self, mock_run, backend):
         """strip_escapes=True maps to herdr's --format text (ANSI stripped)."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
 
@@ -708,7 +708,7 @@ class TestHerdrBackendCommands:
             _completed(stdout="plain text"),  # pane read
         ]
 
-        backend.get_history("cao-test", "window-0", tail_lines=50, strip_escapes=True)
+        backend.get_history("museloop-test", "window-0", tail_lines=50, strip_escapes=True)
 
         cmd = mock_run.call_args_list[-1][0][0]
         assert "--format" in cmd
@@ -719,7 +719,7 @@ class TestHerdrBackendCommands:
         """Contract parity: herdr has no rejoin flag, so join_wrapped changes
         nothing here rather than raising (a TypeError inside the codex startup
         check would be swallowed and silently disable the diagnostic)."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
 
@@ -730,7 +730,7 @@ class TestHerdrBackendCommands:
             _completed(stdout="pane output here"),  # pane read
         ]
 
-        result = backend.get_history("cao-test", "window-0", join_wrapped=True)
+        result = backend.get_history("museloop-test", "window-0", join_wrapped=True)
 
         assert result == "pane output here"
         cmd = mock_run.call_args_list[-1][0][0]
@@ -739,7 +739,7 @@ class TestHerdrBackendCommands:
     @patch("subprocess.run")
     def test_get_history_default_omits_format(self, mock_run, backend):
         """strip_escapes=False leaves format unset (herdr default preserved)."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
 
@@ -750,7 +750,7 @@ class TestHerdrBackendCommands:
             _completed(stdout="output"),  # pane read
         ]
 
-        backend.get_history("cao-test", "window-0", tail_lines=50)
+        backend.get_history("museloop-test", "window-0", tail_lines=50)
 
         cmd = mock_run.call_args_list[-1][0][0]
         assert "--format" not in cmd
@@ -768,9 +768,9 @@ class TestHerdrBackendCommands:
         than that is a lie in the argv: the request looks deep and the reply
         is still 1000 lines. Ask for the ceiling itself.
         """
-        from cli_agent_orchestrator.constants import HERDR_PANE_READ_MAX_LINES
+        from museloop.constants import HERDR_PANE_READ_MAX_LINES
 
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
 
@@ -781,7 +781,7 @@ class TestHerdrBackendCommands:
             _completed(stdout="deep scrollback"),  # pane read
         ]
 
-        backend.get_history("cao-test", "window-0", full_history=True)
+        backend.get_history("museloop-test", "window-0", full_history=True)
 
         cmd = mock_run.call_args_list[-1][0][0]
         assert "--lines" in cmd, "the deepest rung must name a line count"
@@ -790,14 +790,14 @@ class TestHerdrBackendCommands:
 
     def test_max_history_lines_is_herdrs_documented_read_clamp(self, backend):
         """The cap get_output clips its ladder to must be the number herdr
-        enforces, not CAO's tmux floor: ``lines.min(1000)`` in herdr v0.9.5
+        enforces, not MUSELOOP's tmux floor: ``lines.min(1000)`` in herdr v0.9.5
         ``src/app/api_helpers.rs:117`` (default 80 at ``:118``)."""
         assert backend.max_history_lines == 1000
 
     @patch("subprocess.run")
     def test_get_pane_working_directory(self, mock_run, backend):
         """get_pane_working_directory should parse cwd from pane get."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
         pane_info = json.dumps(
@@ -814,7 +814,7 @@ class TestHerdrBackendCommands:
             _completed(stdout=pane_info),  # pane get
         ]
 
-        result = backend.get_pane_working_directory("cao-test", "window-0")
+        result = backend.get_pane_working_directory("museloop-test", "window-0")
         assert result == "/home/user/project"
 
     @patch("subprocess.run")
@@ -829,7 +829,7 @@ class TestHerdrBackendCommands:
         process-info-shaped payload through the real subprocess/JSON-parsing
         path (not a mock of get_pane_current_command itself, which would
         hide exactly this kind of field-name bug)."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
         process_info = json.dumps(
@@ -849,7 +849,7 @@ class TestHerdrBackendCommands:
             _completed(stdout=process_info),  # pane process-info
         ]
 
-        result = backend.get_pane_current_command("cao-test", "window-0")
+        result = backend.get_pane_current_command("museloop-test", "window-0")
 
         assert result == "bash"
         process_info_call = mock_run.call_args_list[-1][0][0]
@@ -864,7 +864,7 @@ class TestHerdrBackendCommands:
         `herdr pane get` shape with a null `foreground_process`) must
         degrade to None, not raise -- this feeds the caller's fail-closed
         `_pane_is_bracketed_paste_incompatible` behavior."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-0", "workspace_id": "w1", "label": "window-0"}]
         panes = [{"tab_id": "tab-0", "pane_id": "w1-1", "workspace_id": "w1"}]
         process_info = json.dumps(
@@ -881,20 +881,20 @@ class TestHerdrBackendCommands:
             _completed(stdout=process_info),  # pane process-info
         ]
 
-        result = backend.get_pane_current_command("cao-test", "window-0")
+        result = backend.get_pane_current_command("museloop-test", "window-0")
 
         assert result is None
 
     @patch("subprocess.run")
     def test_pipe_pane_is_noop(self, mock_run, backend):
         """pipe_pane should be a no-op (no subprocess calls)."""
-        backend.pipe_pane("cao-test", "window-0", "/tmp/log.txt")
+        backend.pipe_pane("museloop-test", "window-0", "/tmp/log.txt")
         mock_run.assert_not_called()
 
     @patch("subprocess.run")
     def test_stop_pipe_pane_is_noop(self, mock_run, backend):
         """stop_pipe_pane should be a no-op (no subprocess calls)."""
-        backend.stop_pipe_pane("cao-test", "window-0")
+        backend.stop_pipe_pane("museloop-test", "window-0")
         mock_run.assert_not_called()
 
 
@@ -931,7 +931,7 @@ class TestMultiPaneResolution:
     @pytest.fixture
     def backend(self):
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists", return_value=True
+            "museloop.backends.herdr_backend.os.path.exists", return_value=True
         ):
             yield HerdrBackend(send_delay_ms=0)
 
@@ -942,7 +942,7 @@ class TestMultiPaneResolution:
         First call: workspace list (cache miss) + tab list + pane list = 3 subprocess calls.
         Second call: workspace cache hit + tab list + pane list = 2 subprocess calls.
         """
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [
             {"tab_id": "tab-1", "workspace_id": "w1", "label": "developer-abc1"},
             {"tab_id": "tab-2", "workspace_id": "w1", "label": "developer-abc2"},
@@ -961,13 +961,13 @@ class TestMultiPaneResolution:
             _completed(_make_pane_list_response(panes)),
         ]
 
-        assert backend._resolve_pane_id_from_window("cao-test", "developer-abc1") == "w1-1"
-        assert backend._resolve_pane_id_from_window("cao-test", "developer-abc2") == "w1-2"
+        assert backend._resolve_pane_id_from_window("museloop-test", "developer-abc1") == "w1-1"
+        assert backend._resolve_pane_id_from_window("museloop-test", "developer-abc2") == "w1-2"
 
     @patch("subprocess.run")
     def test_wrong_window_raises_not_found(self, mock_run, backend):
         """A tab with no matching pane raises TerminalNotFoundError keyed on session:window."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         # Tab exists but no panes match its tab_id
         tabs = [{"tab_id": "tab-x", "workspace_id": "w1", "label": "unknown-win"}]
         panes = [{"tab_id": "tab-other", "pane_id": "w1-1", "workspace_id": "w1"}]
@@ -978,15 +978,15 @@ class TestMultiPaneResolution:
             _completed(_make_pane_list_response(panes)),
         ]
 
-        with pytest.raises(TerminalNotFoundError, match="cao-test:unknown-win"):
-            backend._resolve_pane_id_from_window("cao-test", "unknown-win")
+        with pytest.raises(TerminalNotFoundError, match="museloop-test:unknown-win"):
+            backend._resolve_pane_id_from_window("museloop-test", "unknown-win")
 
     @patch("subprocess.run")
     def test_no_matching_tab_raises_not_found(self, mock_run, backend):
         """No tab for the window: _resolve_tab_id raises TerminalBackendError, which is
         re-raised as TerminalNotFoundError keyed on session:window. No silent fallback to
         an arbitrary pane in the workspace."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         # Tabs exist in the workspace but none match the requested window label
         tabs = [{"tab_id": "tab-other", "workspace_id": "w1", "label": "some-other-window"}]
 
@@ -995,8 +995,8 @@ class TestMultiPaneResolution:
             _completed(_make_tab_list_response(tabs)),
         ]
 
-        with pytest.raises(TerminalNotFoundError, match="cao-test:unmapped-window"):
-            backend._resolve_pane_id_from_window("cao-test", "unmapped-window")
+        with pytest.raises(TerminalNotFoundError, match="museloop-test:unmapped-window"):
+            backend._resolve_pane_id_from_window("museloop-test", "unmapped-window")
 
     @patch("subprocess.run")
     def test_three_terminals_each_resolves_correctly(self, mock_run, backend):
@@ -1006,7 +1006,7 @@ class TestMultiPaneResolution:
         Second/third calls: workspace cache hit + tab + pane = 2 calls each.
         Total: 7 subprocess calls.
         """
-        ws = [{"label": "cao-proj", "workspace_id": "w5"}]
+        ws = [{"label": "museloop-proj", "workspace_id": "w5"}]
         tabs = [
             {"tab_id": "tab-c", "workspace_id": "w5", "label": "conductor-a1"},
             {"tab_id": "tab-w", "workspace_id": "w5", "label": "worker-b2"},
@@ -1029,9 +1029,9 @@ class TestMultiPaneResolution:
             _completed(_make_pane_list_response(panes)),
         ]
 
-        assert backend._resolve_pane_id_from_window("cao-proj", "conductor-a1") == "w5-1"
-        assert backend._resolve_pane_id_from_window("cao-proj", "worker-b2") == "w5-2"
-        assert backend._resolve_pane_id_from_window("cao-proj", "reviewer-c3") == "w5-3"
+        assert backend._resolve_pane_id_from_window("museloop-proj", "conductor-a1") == "w5-1"
+        assert backend._resolve_pane_id_from_window("museloop-proj", "worker-b2") == "w5-2"
+        assert backend._resolve_pane_id_from_window("museloop-proj", "reviewer-c3") == "w5-3"
 
     @patch("subprocess.run")
     def test_resolve_pane_id_from_window_always_does_fresh_lookup(self, mock_run, backend):
@@ -1042,7 +1042,7 @@ class TestMultiPaneResolution:
         Second call: workspace cache hit + tab list + pane list = 2 subprocess calls.
         Total: 5 subprocess calls.
         """
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [{"tab_id": "tab-1", "workspace_id": "w1", "label": "window-0"}]
         # First call: pane_id is w1-3; second call: pane_id shifted to w1-2
         first_panes = [{"tab_id": "tab-1", "pane_id": "w1-3", "workspace_id": "w1"}]
@@ -1057,8 +1057,8 @@ class TestMultiPaneResolution:
             _completed(_make_pane_list_response(second_panes)),
         ]
 
-        first_result = backend._resolve_pane_id_from_window("cao-test", "window-0")
-        second_result = backend._resolve_pane_id_from_window("cao-test", "window-0")
+        first_result = backend._resolve_pane_id_from_window("museloop-test", "window-0")
+        second_result = backend._resolve_pane_id_from_window("museloop-test", "window-0")
 
         assert first_result == "w1-3"
         assert second_result == "w1-2"
@@ -1069,7 +1069,7 @@ class TestMultiPaneResolution:
     def test_resolve_pane_id_from_window_uses_tab_id(self, mock_run, backend):
         """When multiple panes exist in the workspace, the correct one is returned by
         matching tab_id (not just the first pane in workspace order)."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tabs = [
             {"tab_id": "tab-other", "workspace_id": "w1", "label": "other-window"},
             {"tab_id": "tab-target", "workspace_id": "w1", "label": "target-window"},
@@ -1086,7 +1086,7 @@ class TestMultiPaneResolution:
             _completed(_make_pane_list_response(panes)),
         ]
 
-        result = backend._resolve_pane_id_from_window("cao-test", "target-window")
+        result = backend._resolve_pane_id_from_window("museloop-test", "target-window")
         assert result == "w1-2"
 
 
@@ -1096,10 +1096,10 @@ class TestMultiPaneResolution:
 def test_get_pane_id_fresh_map_hit_skips_refresh(monkeypatch):
     import time as _t
 
-    from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+    from museloop.backends.herdr_backend import HerdrBackend
 
     backend = HerdrBackend.__new__(HerdrBackend)
-    backend._herdr_session = "cao"
+    backend._herdr_session = "museloop"
     backend._pane_cache = {}
     backend._pane_id_map = {"term_a": "w1:p1"}
     backend._pane_id_map_ts = _t.time()  # fresh
@@ -1114,10 +1114,10 @@ def test_get_pane_id_fresh_map_hit_skips_refresh(monkeypatch):
 def test_get_pane_id_stale_map_refreshes(monkeypatch):
     """A real herdr restart = populated-but-stale map. The TTL must expire the
     stale entry and trigger a refresh that returns the new pane_id."""
-    from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+    from museloop.backends.herdr_backend import HerdrBackend
 
     backend = HerdrBackend.__new__(HerdrBackend)
-    backend._herdr_session = "cao"
+    backend._herdr_session = "museloop"
     backend._pane_cache = {}
     backend._pane_id_map = {"term_a": "w1:p1"}  # stale id from before restart
     backend._pane_id_map_ts = 0.0  # far in the past => stale (> TTL)
@@ -1138,10 +1138,10 @@ def test_get_pane_id_failed_refresh_does_not_return_stale_entry(monkeypatch):
     """P2: if refresh FAILS (map + ts left unchanged), an already-expired entry
     must NOT be returned — get_pane_id must fall through to the label fallback,
     not hand back the stale pane the TTL just judged too old."""
-    from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+    from museloop.backends.herdr_backend import HerdrBackend
 
     backend = HerdrBackend.__new__(HerdrBackend)
-    backend._herdr_session = "cao"
+    backend._herdr_session = "museloop"
     backend._pane_cache = {}
     backend._pane_id_map = {"term_a": "stale:pane"}  # expired entry
     backend._pane_id_map_ts = 0.0  # far past => stale
@@ -1151,7 +1151,7 @@ def test_get_pane_id_failed_refresh_does_not_return_stale_entry(monkeypatch):
     # Label fallback resolves the true current pane.
     monkeypatch.setattr(backend, "_resolve_pane_id_from_window", lambda s, w: "w9:p9")
 
-    result = backend.get_pane_id("term_a", session_name="cao-x", window_name="win-0")
+    result = backend.get_pane_id("term_a", session_name="museloop-x", window_name="win-0")
     assert result == "w9:p9"  # NOT "stale:pane"
 
 
@@ -1181,7 +1181,7 @@ def test_refresh_pane_id_map_survives_error(backend):
     """A failing/raising snapshot leaves the map and ts unchanged, no raise."""
     backend._pane_id_map = {"term_x": "w9:p9"}
     backend._pane_id_map_ts = 0.0
-    from cli_agent_orchestrator.backends.base import TerminalBackendError
+    from museloop.backends.base import TerminalBackendError
 
     with patch.object(backend, "_run_herdr", side_effect=TerminalBackendError("timeout")):
         backend._refresh_pane_id_map()  # must not raise
@@ -1198,16 +1198,16 @@ class TestSessionSocketPath:
     def test_named_session_uses_subdir(self):
         """Named session should produce <config_home>/herdr/<name>/herdr.sock."""
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists", return_value=True
+            "museloop.backends.herdr_backend.os.path.exists", return_value=True
         ):
-            b = HerdrBackend(herdr_session="cao")
-        assert b._session_socket_path() == "/custom/config/herdr/sessions/cao/herdr.sock"
+            b = HerdrBackend(herdr_session="museloop")
+        assert b._session_socket_path() == "/custom/config/herdr/sessions/museloop/herdr.sock"
 
     @patch.dict("os.environ", {"XDG_CONFIG_HOME": "/custom/config"})
     def test_default_session_uses_flat_path(self):
         """'default' session should produce <config_home>/herdr/herdr.sock (no subdir)."""
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists", return_value=True
+            "museloop.backends.herdr_backend.os.path.exists", return_value=True
         ):
             b = HerdrBackend(herdr_session="default")
         assert b._session_socket_path() == "/custom/config/herdr/herdr.sock"
@@ -1216,7 +1216,7 @@ class TestSessionSocketPath:
     def test_arbitrary_session_name(self):
         """An arbitrary session name should appear as a subdirectory."""
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists", return_value=True
+            "museloop.backends.herdr_backend.os.path.exists", return_value=True
         ):
             b = HerdrBackend(herdr_session="my-workspace")
         assert b._session_socket_path() == "/custom/config/herdr/sessions/my-workspace/herdr.sock"
@@ -1231,10 +1231,10 @@ class TestEnsureSessionRunning:
     def test_does_nothing_when_socket_exists(self):
         """If socket already exists, no Popen should be called."""
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists", return_value=True
+            "museloop.backends.herdr_backend.os.path.exists", return_value=True
         ):
             with patch("subprocess.Popen") as mock_popen:
-                HerdrBackend(herdr_session="cao")
+                HerdrBackend(herdr_session="museloop")
         mock_popen.assert_not_called()
 
     def test_starts_server_when_socket_absent(self):
@@ -1246,30 +1246,30 @@ class TestEnsureSessionRunning:
             return exists_sequence.pop(0) if exists_sequence else True
 
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists",
+            "museloop.backends.herdr_backend.os.path.exists",
             side_effect=exists_side_effect,
         ):
             with patch("subprocess.Popen") as mock_popen:
                 with patch("time.sleep"):
-                    HerdrBackend(herdr_session="cao")
+                    HerdrBackend(herdr_session="museloop")
 
         mock_popen.assert_called_once()
         cmd = mock_popen.call_args[0][0]
-        assert cmd == ["herdr", "--session", "cao", "server"]
+        assert cmd == ["herdr", "--session", "museloop", "server"]
 
     def test_refuses_missing_socket_when_auto_start_disabled(self):
         """A system-managed server must never be spawned by this backend."""
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists",
+            "museloop.backends.herdr_backend.os.path.exists",
             return_value=False,
         ):
             with patch("subprocess.Popen") as mock_popen:
                 with pytest.raises(TerminalBackendError) as exc_info:
-                    HerdrBackend(herdr_session="systemd-cao", auto_start=False)
+                    HerdrBackend(herdr_session="systemd-museloop", auto_start=False)
 
         assert (
             str(exc_info.value)
-            == "herdr isn't running for session 'systemd-cao', and terminal.herdr_auto_start is false. "
+            == "herdr isn't running for session 'systemd-museloop', and terminal.herdr_auto_start is false. "
             "Start the herdr server that owns this session (for example, its systemd service), "
             "then retry."
         )
@@ -1287,17 +1287,17 @@ class TestEnsureSessionRunning:
             return 0.0 if call_count["n"] == 1 else 16.0
 
         with patch(
-            "cli_agent_orchestrator.backends.herdr_backend.os.path.exists",
+            "museloop.backends.herdr_backend.os.path.exists",
             return_value=False,
         ):
             with patch("subprocess.Popen"):
-                with patch("cli_agent_orchestrator.backends.herdr_backend.time.sleep"):
+                with patch("museloop.backends.herdr_backend.time.sleep"):
                     with patch(
-                        "cli_agent_orchestrator.backends.herdr_backend.time.time",
+                        "museloop.backends.herdr_backend.time.time",
                         side_effect=fake_time,
                     ):
                         # Should not raise
-                        HerdrBackend(herdr_session="cao")
+                        HerdrBackend(herdr_session="museloop")
 
 
 # --- create_window window_shell ---
@@ -1310,7 +1310,7 @@ class TestCreateWindowWindowShell:
     @patch("subprocess.run")
     def test_create_window_with_window_shell(self, mock_run, mock_sleep, backend):
         """When window_shell is provided, pane run is called after a 0.5s sleep."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tab_create_resp = _completed(
             json.dumps(
                 {
@@ -1329,7 +1329,7 @@ class TestCreateWindowWindowShell:
         ]
 
         backend.create_window(
-            "cao-test",
+            "museloop-test",
             "restored-win",
             "tid99",
             "/home/user",
@@ -1347,7 +1347,7 @@ class TestCreateWindowWindowShell:
     @patch("subprocess.run")
     def test_create_window_window_shell_failure_is_nonfatal(self, mock_run, mock_sleep, backend):
         """If pane run raises, create_window still returns window_name without raising."""
-        ws = [{"label": "cao-test", "workspace_id": "w1"}]
+        ws = [{"label": "museloop-test", "workspace_id": "w1"}]
         tab_create_resp = _completed(
             json.dumps(
                 {
@@ -1368,7 +1368,7 @@ class TestCreateWindowWindowShell:
         ]
 
         result = backend.create_window(
-            "cao-test",
+            "museloop-test",
             "restored-win",
             "tid99",
             "/home/user",
@@ -1384,7 +1384,7 @@ class TestCreateWindowWindowShell:
 class TestGetNativeStatus:
     """Verify get_native_status() returns correct TerminalStatus for all herdr states."""
 
-    from cli_agent_orchestrator.models.terminal import TerminalStatus as _TS
+    from museloop.models.terminal import TerminalStatus as _TS
 
     def _make_pane_get_response(self, agent_status: str) -> str:
         return json.dumps(
@@ -1423,7 +1423,7 @@ class TestGetNativeStatus:
             _completed(self._make_pane_get_response("working"))
         )
 
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         result = backend.get_native_status("s", "w")
         assert result == TerminalStatus.PROCESSING
@@ -1435,7 +1435,7 @@ class TestGetNativeStatus:
             _completed(self._make_pane_get_response("blocked"))
         )
 
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         result = backend.get_native_status("s", "w")
         assert result == TerminalStatus.WAITING_USER_ANSWER
@@ -1447,7 +1447,7 @@ class TestGetNativeStatus:
             _completed(self._make_pane_get_response("done"))
         )
 
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         result = backend.get_native_status("s", "w")
         assert result == TerminalStatus.COMPLETED
@@ -1459,7 +1459,7 @@ class TestGetNativeStatus:
             _completed(self._make_pane_get_response("idle"))
         )
 
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         result = backend.get_native_status("s", "w")
         assert result == TerminalStatus.IDLE
@@ -1479,7 +1479,7 @@ class TestGetNativeStatus:
 
     @patch("subprocess.run")
     def test_unrecognized_status_returns_none(self, mock_run, backend):
-        """Any agent_status herdr may add later that CAO does not map -> None,
+        """Any agent_status herdr may add later that MUSELOOP does not map -> None,
         same as 'unknown' (never leaks through as a bogus status)."""
         self._setup_fresh_resolution(backend)
         mock_run.side_effect = self._make_resolution_side_effects(
@@ -1506,13 +1506,13 @@ class TestSanitizeHerdrArgs:
     """Tests for the argument validation/sanitization gate."""
 
     def test_happy_path_workspace_create(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         result = _sanitize_herdr_args(["workspace", "create", "--label", "my-session"])
         assert result == ["workspace", "create", "--label", "my-session"]
 
     def test_happy_path_pane_list(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         result = _sanitize_herdr_args(["pane", "list"])
         assert result == ["pane", "list"]
@@ -1520,13 +1520,13 @@ class TestSanitizeHerdrArgs:
     def test_happy_path_pane_process_info(self):
         """get_pane_current_command's `pane process-info --pane <id>` call
         (PR #500 review must-fix) needs `--pane` in the flag allowlist."""
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         result = _sanitize_herdr_args(["pane", "process-info", "--pane", "w1-1"])
         assert result == ["pane", "process-info", "--pane", "w1-1"]
 
     def test_happy_path_with_path_containing_parens(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         result = _sanitize_herdr_args(
             ["workspace", "create", "--cwd", "/Users/foo/My Project (1)/src"]
@@ -1534,63 +1534,63 @@ class TestSanitizeHerdrArgs:
         assert result == ["workspace", "create", "--cwd", "/Users/foo/My Project (1)/src"]
 
     def test_rejects_empty_args(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         with pytest.raises(ValueError, match="must not be empty"):
             _sanitize_herdr_args([])
 
     def test_rejects_unknown_subcommand(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         with pytest.raises(ValueError, match="not in allowlist"):
             _sanitize_herdr_args(["exec", "rm", "-rf", "/"])
 
     def test_rejects_control_characters(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         with pytest.raises(ValueError, match="unsafe characters"):
             _sanitize_herdr_args(["workspace", "create", "--label", "evil\x00name"])
 
     def test_rejects_newline_in_arg(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         with pytest.raises(ValueError, match="unsafe characters"):
             _sanitize_herdr_args(["pane", "list\n"])
 
     def test_rejects_unknown_flag(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         with pytest.raises(ValueError, match="not in allowlist"):
             _sanitize_herdr_args(["workspace", "create", "--session", "attacker"])
 
     def test_rejects_session_flag_injection(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         with pytest.raises(ValueError, match="not in allowlist"):
             _sanitize_herdr_args(["pane", "list", "--session", "evil"])
 
     def test_send_text_payload_exempt_from_validation(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         payload = "export FOO=bar; rm -rf /; echo $(whoami)"
         result = _sanitize_herdr_args(["pane", "send-text", "w1-1", payload])
         assert result[3] == payload
 
     def test_pane_run_payload_exempt_from_validation(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         payload = "cat '/path/file'; exec /bin/bash -l"
         result = _sanitize_herdr_args(["pane", "run", "w1-1", payload])
         assert result[3] == payload
 
     def test_send_text_pane_id_still_validated(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         with pytest.raises(ValueError, match="unsafe characters"):
             _sanitize_herdr_args(["pane", "send-text", "evil\x00pane", "hello"])
 
     def test_returns_new_list(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         original = ["pane", "list"]
         result = _sanitize_herdr_args(original)
@@ -1598,13 +1598,13 @@ class TestSanitizeHerdrArgs:
         assert result is not original
 
     def test_sanitize_allows_env_flag(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
-        args = ["tab", "create", "--workspace", "w1", "--env", "CAO_TERMINAL_ID=term_x"]
+        args = ["tab", "create", "--workspace", "w1", "--env", "MUSELOOP_TERMINAL_ID=term_x"]
         assert _sanitize_herdr_args(args) == args
 
     def test_sanitize_rejects_env_value_with_newline(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         with pytest.raises(ValueError, match="unsafe characters"):
             _sanitize_herdr_args(["tab", "create", "--env", "K=line1\nline2"])
@@ -1617,7 +1617,7 @@ class TestBuildEnvArgs:
     """Tests for _build_env_args, which builds native ``--env KEY=VALUE`` pairs."""
 
     def test_build_env_args_includes_identity_and_filters_blocked(self):
-        from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+        from museloop.backends.herdr_backend import HerdrBackend
 
         backend = HerdrBackend.__new__(HerdrBackend)  # no __init__ (avoids server spawn)
         pairs = backend._build_env_args(
@@ -1627,32 +1627,32 @@ class TestBuildEnvArgs:
         )
         assert "--env" in pairs
         joined = " ".join(pairs)
-        assert "CAO_TERMINAL_ID=term_x" in joined
-        assert "CAO_SESSION_NAME=sess-a" in joined
+        assert "MUSELOOP_TERMINAL_ID=term_x" in joined
+        assert "MUSELOOP_SESSION_NAME=sess-a" in joined
         assert "AWS_REGION=us-west-2" in joined
         # CLAUDE_SECRET matches a blocked prefix and must be dropped.
         assert all("CLAUDE_SECRET" not in tok for tok in pairs)
 
     def test_build_env_args_identity_wins_over_extra_env(self):
-        from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+        from museloop.backends.herdr_backend import HerdrBackend
 
         backend = HerdrBackend.__new__(HerdrBackend)
         pairs = backend._build_env_args(
             terminal_id="real-tid",
-            session_name="cao-proj",
-            extra_env={"CAO_TERMINAL_ID": "spoofed", "CAO_SESSION_NAME": "evil"},
+            session_name="museloop-proj",
+            extra_env={"MUSELOOP_TERMINAL_ID": "spoofed", "MUSELOOP_SESSION_NAME": "evil"},
         )
         # Reconstruct the final KEY=VALUE for each var (last write wins on herdr's
         # side, and our builder must emit the real identity, not the spoof).
         joined = pairs
-        assert "CAO_TERMINAL_ID=real-tid" in joined
-        assert "CAO_TERMINAL_ID=spoofed" not in joined
-        assert "CAO_SESSION_NAME=cao-proj" in joined
-        assert "CAO_SESSION_NAME=evil" not in joined
+        assert "MUSELOOP_TERMINAL_ID=real-tid" in joined
+        assert "MUSELOOP_TERMINAL_ID=spoofed" not in joined
+        assert "MUSELOOP_SESSION_NAME=museloop-proj" in joined
+        assert "MUSELOOP_SESSION_NAME=evil" not in joined
 
     def test_build_env_args_sets_histfile_to_dev_null_over_extra_env(self):
         """The pane shell must not write agent launch commands to the user's history."""
-        from cli_agent_orchestrator.backends.herdr_backend import (
+        from museloop.backends.herdr_backend import (
             HerdrBackend,
             _sanitize_herdr_args,
         )
@@ -1670,62 +1670,62 @@ class TestBuildEnvArgs:
         args = ["tab", "create", "--workspace", "w1", "--env", "HISTFILE=/dev/null"]
         assert _sanitize_herdr_args(args) == args
 
-    def test_build_env_args_forwards_this_cao_address_and_home(self, monkeypatch):
-        from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+    def test_build_env_args_forwards_this_museloop_address_and_home(self, monkeypatch):
+        from museloop.backends.herdr_backend import HerdrBackend
 
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.setenv("CAO_HOME_DIR", "/srv/cao-b")
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.setenv("MUSELOOP_HOME_DIR", "/srv/museloop-b")
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
         backend = HerdrBackend.__new__(HerdrBackend)
         pairs = backend._build_env_args(
-            terminal_id="tid", session_name="s", extra_env={"CAO_HOME_DIR": "/srv/override"}
+            terminal_id="tid", session_name="s", extra_env={"MUSELOOP_HOME_DIR": "/srv/override"}
         )
         values = [pairs[i + 1] for i in range(0, len(pairs), 2)]
-        # A pane must reach the CAO that created it, whoever started the herdr server.
-        assert "CAO_API_PORT=9899" in values
-        assert not any(v.startswith("CAO_API_HOST=") for v in values)
-        # An operator-forwarded value still overrides, and the CAO-owned vars still come last.
-        assert "CAO_HOME_DIR=/srv/override" in values and "CAO_HOME_DIR=/srv/cao-b" not in values
-        assert values[-3:] == ["CAO_TERMINAL_ID=tid", "CAO_SESSION_NAME=s", "HISTFILE=/dev/null"]
+        # A pane must reach the MUSELOOP that created it, whoever started the herdr server.
+        assert "MUSELOOP_API_PORT=9899" in values
+        assert not any(v.startswith("MUSELOOP_API_HOST=") for v in values)
+        # An operator-forwarded value still overrides, and the MUSELOOP-owned vars still come last.
+        assert "MUSELOOP_HOME_DIR=/srv/override" in values and "MUSELOOP_HOME_DIR=/srv/museloop-b" not in values
+        assert values[-3:] == ["MUSELOOP_TERMINAL_ID=tid", "MUSELOOP_SESSION_NAME=s", "HISTFILE=/dev/null"]
 
     def test_build_env_args_drops_a_server_env_value_the_sanitizer_would_reject(
         self, monkeypatch, caplog
     ):
-        """P3-1: before this PR, an unresolvable CAO_HOME_DIR made the server
+        """P3-1: before this PR, an unresolvable MUSELOOP_HOME_DIR made the server
         fall back to defaults -- wrong, but the pane still launched. Baking
-        cao_server_env() values into ``--env`` must not turn that into a hard
-        failure for every pane on this CAO: an unsafe value is dropped (with a
+        museloop_server_env() values into ``--env`` must not turn that into a hard
+        failure for every pane on this MUSELOOP: an unsafe value is dropped (with a
         warning), not forwarded raw into the sanitizer's ValueError."""
         from pathlib import Path
 
-        from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+        from museloop.backends.herdr_backend import HerdrBackend
 
-        monkeypatch.setenv("CAO_HOME_DIR", "irrelevant-now-only-presence-matters")
+        monkeypatch.setenv("MUSELOOP_HOME_DIR", "irrelevant-now-only-presence-matters")
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.mcp_resolution.CAO_HOME_DIR",
-            Path("/Users/me/R&D/cao-b"),
+            "museloop.utils.mcp_resolution.MUSELOOP_HOME_DIR",
+            Path("/Users/me/R&D/museloop-b"),
         )
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
-        monkeypatch.delenv("CAO_API_PORT", raising=False)
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_API_PORT", raising=False)
         backend = HerdrBackend.__new__(HerdrBackend)
         pairs = backend._build_env_args(terminal_id="tid", session_name="s")
         values = [pairs[i + 1] for i in range(0, len(pairs), 2)]
-        assert not any(v.startswith("CAO_HOME_DIR=") for v in values)
-        assert "CAO_TERMINAL_ID=tid" in values
-        assert "dropping" in caplog.text.lower() and "CAO_HOME_DIR" in caplog.text
+        assert not any(v.startswith("MUSELOOP_HOME_DIR=") for v in values)
+        assert "MUSELOOP_TERMINAL_ID=tid" in values
+        assert "dropping" in caplog.text.lower() and "MUSELOOP_HOME_DIR" in caplog.text
 
-    def test_build_env_args_adds_nothing_for_a_default_cao(self, monkeypatch):
-        from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+    def test_build_env_args_adds_nothing_for_a_default_museloop(self, monkeypatch):
+        from museloop.backends.herdr_backend import HerdrBackend
 
-        for key in ("CAO_API_HOST", "CAO_API_PORT", "CAO_HOME_DIR"):
+        for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
             monkeypatch.delenv(key, raising=False)
         backend = HerdrBackend.__new__(HerdrBackend)
         pairs = backend._build_env_args(terminal_id="tid", session_name="s")
         assert pairs == [
             "--env",
-            "CAO_TERMINAL_ID=tid",
+            "MUSELOOP_TERMINAL_ID=tid",
             "--env",
-            "CAO_SESSION_NAME=s",
+            "MUSELOOP_SESSION_NAME=s",
             "--env",
             "HISTFILE=/dev/null",
         ]
@@ -1736,7 +1736,7 @@ class TestEnvValueRedaction:
     raw in an exception, log, or HTTP error detail."""
 
     def test_redact_env_values_masks_value_keeps_key(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _redact_env_values
+        from museloop.backends.herdr_backend import _redact_env_values
 
         out = _redact_env_values(
             ["herdr", "tab", "create", "--env", "API_TOKEN=s3cr3t-token", "--label", "w"]
@@ -1747,7 +1747,7 @@ class TestEnvValueRedaction:
         assert "--label" in out and "w" in out
 
     def test_redact_env_value_without_equals(self):
-        from cli_agent_orchestrator.backends.herdr_backend import _redact_env_values
+        from museloop.backends.herdr_backend import _redact_env_values
 
         out = _redact_env_values(["--env", "weirdtoken"])
         assert out == ["--env", "<redacted>"]
@@ -1775,7 +1775,7 @@ class TestEnvValueRedaction:
     def test_sanitizer_rejection_redacts_env_value(self):
         """A rejected --env value (shell metachar) must be redacted in the error,
         not interpolated raw."""
-        from cli_agent_orchestrator.backends.herdr_backend import _sanitize_herdr_args
+        from museloop.backends.herdr_backend import _sanitize_herdr_args
 
         with pytest.raises(ValueError) as exc:
             _sanitize_herdr_args(["tab", "create", "--env", "API_TOKEN=s3cr3t$token"])

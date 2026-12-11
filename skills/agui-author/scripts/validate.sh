@@ -10,7 +10,7 @@ echo "=== agui-author validation ==="
 
 # Check server is running
 if ! curl -sf http://localhost:9889/health > /dev/null 2>&1; then
-    echo "SKIP: cao-server not running at localhost:9889"
+    echo "SKIP: museloop-server not running at localhost:9889"
     exit 0
 fi
 
@@ -20,8 +20,8 @@ fi
 STREAM_STATUS=$(curl -s --max-time 2 -o /dev/null -w "%{http_code}" \
     http://localhost:9889/agui/v1/stream || true)
 if [ "$STREAM_STATUS" = "404" ]; then
-    echo "WARN: AG-UI surface disabled (CAO_AGUI_ENABLED not set)"
-    echo "  Fix: export CAO_AGUI_ENABLED=true and restart cao-server"
+    echo "WARN: AG-UI surface disabled (MUSELOOP_AGUI_ENABLED not set)"
+    echo "  Fix: export MUSELOOP_AGUI_ENABLED=true and restart museloop-server"
     exit 0
 fi
 

@@ -2,7 +2,7 @@
 
 import asyncio
 
-from cli_agent_orchestrator.mcp_server import server
+from museloop.mcp_server import server
 
 ENGINE_DESCRIPTION = "Explicit Kiro engine for the worker (v2 or v3; kas is an alias of v3)"
 

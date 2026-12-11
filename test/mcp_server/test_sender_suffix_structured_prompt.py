@@ -15,7 +15,7 @@ Code, Codex and the other providers read a leading ``@path`` as a file mention
 in prose and need the callback instruction exactly as much as any other task,
 so the guard is keyed on the receiver's provider at every send site.
 
-These tests pin the CAO-side contract: ``_assign_impl`` (local and remote) and
+These tests pin the MUSELOOP-side contract: ``_assign_impl`` (local and remote) and
 ``_send_message_impl`` deliver an ``@``-prefixed message byte-for-byte to a
 kiro_cli receiver and WITH the suffix to every other provider; the provider is
 looked up only when the text leads with ``@``; and every suffix is composed
@@ -32,11 +32,11 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 import requests
 
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.utils import orchestration
-from cli_agent_orchestrator.utils.orchestration import EphemeralClaim, HandoffContext
+from museloop.models.provider import ProviderType
+from museloop.utils import orchestration
+from museloop.utils.orchestration import EphemeralClaim, HandoffContext
 
-_ORCH = "cli_agent_orchestrator.utils.orchestration"
+_ORCH = "museloop.utils.orchestration"
 
 SOP_INVOCATION = '@agent-sop:code-analysis query="What is the project structure?"'
 # Declared arguments of the ``code-analysis`` SOP from the issue thread.
@@ -183,11 +183,11 @@ class TestAssignLocalWorker:
     one ``_create_terminal`` will resolve (claim, else profile with the
     supervisor's provider as fallback)."""
 
-    _ENV = {"CAO_TERMINAL_ID": "a1b2c3d4"}
+    _ENV = {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}
 
     def _ctx(self, provider):
         return HandoffContext(
-            provider=provider, session_name="cao-s", caller_id="a1b2c3d4", allowed_tools=None
+            provider=provider, session_name="museloop-s", caller_id="a1b2c3d4", allowed_tools=None
         )
 
     @patch(f"{_ORCH}._get_cleanup_nudge", return_value="")
@@ -279,14 +279,14 @@ class TestAssignRemoteWorker:
     pytestmark = pytest.mark.usefixtures("remote_ceiling_ready")
 
     _ENV = {
-        "CAO_TERMINAL_ID": "a1b2c3d4",
-        "CAO_ADVERTISED_URL": "http://cao-supervisor:9889",
+        "MUSELOOP_TERMINAL_ID": "a1b2c3d4",
+        "MUSELOOP_ADVERTISED_URL": "http://museloop-supervisor:9889",
     }
 
     def _post(self):
         resp = MagicMock()
         resp.status_code = 201
-        resp.json.return_value = {"id": "beef0001", "session_name": "cao-remote"}
+        resp.json.return_value = {"id": "beef0001", "session_name": "museloop-remote"}
         return resp
 
     @pytest.mark.parametrize(
@@ -309,13 +309,13 @@ class TestAssignRemoteWorker:
 
         with patch.dict(os.environ, self._ENV):
             result = orchestration._assign_impl(
-                "developer", SOP_INVOCATION, target_host="cao-worker-0"
+                "developer", SOP_INVOCATION, target_host="museloop-worker-0"
             )
 
         assert result["success"] is True
         body = mock_post.call_args.kwargs["json"]
         assert body["initial_message"] == expected
-        mock_provider.assert_called_once_with("http://cao-worker-0:9889", "developer")
+        mock_provider.assert_called_once_with("http://museloop-worker-0:9889", "developer")
 
     @patch(f"{_ORCH}.ENABLE_SENDER_ID_INJECTION", True)
     @patch(f"{_ORCH}._resolve_remote_provider")
@@ -324,7 +324,7 @@ class TestAssignRemoteWorker:
         mock_post.return_value = self._post()
 
         with patch.dict(os.environ, self._ENV):
-            orchestration._assign_impl("developer", "Analyze the logs", target_host="cao-worker-0")
+            orchestration._assign_impl("developer", "Analyze the logs", target_host="museloop-worker-0")
 
         body = mock_post.call_args.kwargs["json"]
         assert body["initial_message"].startswith(
@@ -339,7 +339,7 @@ class TestAssignRemoteWorker:
         mock_post.return_value = self._post()
 
         with patch.dict(os.environ, self._ENV):
-            orchestration._assign_impl("developer", "Analyze the logs", target_host="cao-worker-0")
+            orchestration._assign_impl("developer", "Analyze the logs", target_host="museloop-worker-0")
 
         assert mock_post.call_args.kwargs["json"]["initial_message"] == "Analyze the logs"
         mock_provider.assert_not_called()
@@ -348,7 +348,7 @@ class TestAssignRemoteWorker:
 class TestSendMessageReceiver:
     """``_send_message_impl``: the RECEIVER's row says which CLI reads the text."""
 
-    _ENV = {"CAO_TERMINAL_ID": "deadbeef"}
+    _ENV = {"MUSELOOP_TERMINAL_ID": "deadbeef"}
     _SUFFIX = "[Message from terminal deadbeef. Use send_message MCP tool for any follow-up work.]"
 
     @patch(f"{_ORCH}._target_binding_denial", return_value=None)
@@ -430,14 +430,14 @@ class TestSendMessageReceiver:
         mock_get.return_value = _row(KIRO)
         env = {
             **self._ENV,
-            "CAO_CALLBACK_URL": "http://cao-supervisor:9889/",
-            "CAO_CALLBACK_TERMINAL_ID": "a1b2c3d4",
+            "MUSELOOP_CALLBACK_URL": "http://museloop-supervisor:9889/",
+            "MUSELOOP_CALLBACK_TERMINAL_ID": "a1b2c3d4",
         }
 
         with patch.dict(os.environ, env):
             orchestration._send_message_impl(None, SOP_INVOCATION)
 
-        assert mock_get.call_args[0][0] == "http://cao-supervisor:9889/terminals/a1b2c3d4"
+        assert mock_get.call_args[0][0] == "http://museloop-supervisor:9889/terminals/a1b2c3d4"
         assert mock_inbox.call_args[0][1] == SOP_INVOCATION
 
 

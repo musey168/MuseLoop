@@ -3,8 +3,8 @@
 
 ``[tool.hatch.build] artifacts`` lists ``ext_apps/apps_static/**``. Hatchling treats an
 artifacts glob that matches nothing as a SILENT no-op, so a release job that never ran
-``cd cao_mcp_apps && npm run build:all`` still builds and uploads a green wheel with no
-``ui://cao/*`` views in it. This script reads the built wheels and sdist and fails when any
+``cd museloop_mcp_apps && npm run build:all`` still builds and uploads a green wheel with no
+``ui://museloop/*`` views in it. This script reads the built wheels and sdist and fails when any
 of the four bundles is missing or empty.
 
 It also fails when any artifact is over PyPI's default per-file limit, and when the sdist
@@ -25,11 +25,11 @@ import zipfile
 from pathlib import Path
 from typing import List
 
-# Must equal the values of `_RESOURCE_FILES` in src/cli_agent_orchestrator/ext_apps/apps.py;
+# Must equal the values of `_RESOURCE_FILES` in src/museloop/ext_apps/apps.py;
 # test/scripts/test_mcp_app_views_guard.py asserts that agreement.
 VIEW_FILES = ("dashboard.html", "agent.html", "event-stream.html", "graph.html")
-_WHEEL_DIR = "cli_agent_orchestrator/ext_apps/apps_static/"
-_SDIST_DIR = "src/cli_agent_orchestrator/ext_apps/apps_static/"
+_WHEEL_DIR = "museloop/ext_apps/apps_static/"
+_SDIST_DIR = "src/museloop/ext_apps/apps_static/"
 # PyPI's default per-file upload limit (https://docs.pypi.org/project-management/storage-limits/).
 MAX_ARTIFACT_BYTES = 100_000_000
 
@@ -81,7 +81,7 @@ def main(argv: List[str] | None = None) -> int:
         if missing:
             failed = True
             print(f"::error::{art.name} lacks MCP App views: {', '.join(missing)}")
-            print("  build them first: cd cao_mcp_apps && npm ci && npm run build:all")
+            print("  build them first: cd museloop_mcp_apps && npm ci && npm run build:all")
         else:
             print(f"ok {art.name}: all {len(VIEW_FILES)} MCP App views present")
         size = art.stat().st_size

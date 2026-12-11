@@ -10,11 +10,11 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 
-from cli_agent_orchestrator.constants import SECURITY_PROMPT
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.omp import OmpProvider, ProviderError
-from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+from museloop.constants import SECURITY_PROMPT
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.omp import OmpProvider, ProviderError
+from museloop.utils.text import strip_terminal_escapes
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -59,12 +59,12 @@ def test_provider_capabilities_and_exit_command():
 
 
 def test_omp_restrictions_are_explicitly_soft():
-    from cli_agent_orchestrator.models.provider import ProviderType
-    from cli_agent_orchestrator.services.terminal_service import (
+    from museloop.models.provider import ProviderType
+    from museloop.services.terminal_service import (
         RUNTIME_SKILL_PROMPT_PROVIDERS,
         SOFT_ENFORCEMENT_PROVIDERS,
     )
-    from cli_agent_orchestrator.utils.tool_mapping import TOOL_MAPPING
+    from museloop.utils.tool_mapping import TOOL_MAPPING
 
     assert ProviderType.OMP.value in RUNTIME_SKILL_PROMPT_PROVIDERS
     assert ProviderType.OMP.value in SOFT_ENFORCEMENT_PROVIDERS
@@ -316,7 +316,7 @@ def test_first_turn_frame_keycap_over_idle_status_row_is_processing():
     # Observed live: the turn's first frame draws ``⎋ Working…`` above a ``π`` row.
     provider = make_provider()
     _dispatch(provider)
-    frame = ["  ⎋ Working…", "╭── π > Model > /tmp/cao-omp-fixtures ──╮", "╰─  ─╯"]
+    frame = ["  ⎋ Working…", "╭── π > Model > /tmp/museloop-omp-fixtures ──╮", "╰─  ─╯"]
 
     assert provider.get_status_from_screen(frame) == TerminalStatus.PROCESSING
     assert provider.get_status("\n".join(frame)) == TerminalStatus.PROCESSING
@@ -581,7 +581,7 @@ def test_raw_status_reports_error_when_omp_exits():
     provider = make_provider()
     provider._initialized = True
     provider.shell_baseline = "zsh"
-    with patch("cli_agent_orchestrator.providers.omp.get_backend") as backend:
+    with patch("museloop.providers.omp.get_backend") as backend:
         backend.return_value.get_pane_current_command.return_value = "zsh"
 
         assert (
@@ -597,7 +597,7 @@ def test_rendered_screen_status_reports_error_when_omp_exits():
     provider = make_provider()
     provider._initialized = True
     provider.shell_baseline = "zsh"
-    with patch("cli_agent_orchestrator.providers.omp.get_backend") as backend:
+    with patch("museloop.providers.omp.get_backend") as backend:
         backend.return_value.get_pane_current_command.return_value = "zsh"
 
         assert provider.get_status_from_screen(["Allow tool: bash", "╰─ ready ─╯"]) == (
@@ -613,7 +613,7 @@ def test_live_omp_command_does_not_trigger_shell_exit_error():
     provider = make_provider()
     provider._initialized = True
     provider.shell_baseline = "zsh"
-    with patch("cli_agent_orchestrator.providers.omp.get_backend") as backend:
+    with patch("museloop.providers.omp.get_backend") as backend:
         backend.return_value.get_pane_current_command.return_value = "omp"
 
         assert provider.get_status("Working… ⟨esc⟩") == TerminalStatus.PROCESSING
@@ -631,7 +631,7 @@ def test_shell_exit_probe_skips_uninitialized_or_missing_baseline(initialized, b
     provider = make_provider()
     provider._initialized = initialized
     provider.shell_baseline = baseline
-    with patch("cli_agent_orchestrator.providers.omp.get_backend") as backend:
+    with patch("museloop.providers.omp.get_backend") as backend:
         assert provider.get_status("╰─ ready ─╯") == TerminalStatus.IDLE
 
     backend.return_value.get_pane_current_command.assert_not_called()
@@ -642,25 +642,25 @@ def test_shell_exit_probe_skips_uninitialized_or_missing_baseline(initialized, b
 
 def _command_parts(provider: OmpProvider) -> list[str]:
     with patch(
-        "cli_agent_orchestrator.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
+        "museloop.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
     ):
         return shlex.split(provider._build_omp_command())
 
 
 def test_command_omits_empty_context_and_preserves_native_configuration(tmp_path, monkeypatch):
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
 
     parts = _command_parts(make_provider())
 
-    overlay = tmp_path / "tmp" / "omp" / "terminal-123" / "cao-input.yml"
+    overlay = tmp_path / "tmp" / "omp" / "terminal-123" / "museloop-input.yml"
     assert parts == ["omp", "--config", str(overlay)]
-    assert sorted(path.name for path in overlay.parent.iterdir()) == ["cao-input.yml"]
+    assert sorted(path.name for path in overlay.parent.iterdir()) == ["museloop-input.yml"]
 
 
 def test_command_overlay_only_disables_large_paste_menu(tmp_path, monkeypatch):
-    """OMP 18.3.1+ opens a menu for pastes of 100+ lines; CAO's submitting Enter
+    """OMP 18.3.1+ opens a menu for pastes of 100+ lines; MUSELOOP's submitting Enter
     would pick its first entry and leave the task staged in the composer."""
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
 
     parts = _command_parts(make_provider())
 
@@ -671,21 +671,21 @@ def test_command_overlay_only_disables_large_paste_menu(tmp_path, monkeypatch):
 
 
 def test_command_prefers_explicit_model_and_writes_private_append_prompt(tmp_path, monkeypatch):
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
     profile = make_profile(system_prompt="Profile role", model="profile-model")
     provider = make_provider(
         agent_profile="analyst",
-        allowed_tools=["fs_read", "@cao-mcp-server"],
+        allowed_tools=["fs_read", "@museloop-mcp-server"],
         skill_prompt="## Available Skills\n- test-skill",
         model="explicit model",
     )
 
     with (
         patch(
-            "cli_agent_orchestrator.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
+            "museloop.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
         ),
         patch(
-            "cli_agent_orchestrator.providers.omp.load_agent_profile", return_value=profile
+            "museloop.providers.omp.load_agent_profile", return_value=profile
         ) as load,
     ):
         parts = shlex.split(provider._build_omp_command())
@@ -708,7 +708,7 @@ def test_command_prefers_explicit_model_and_writes_private_append_prompt(tmp_pat
     context_path = Path(parts[parts.index("--append-system-prompt") + 1])
     assert context_path.read_text(encoding="utf-8") == (
         SECURITY_PROMPT
-        + "\nYou only have access to these tools: fs_read, @cao-mcp-server\n"
+        + "\nYou only have access to these tools: fs_read, @museloop-mcp-server\n"
         + "Profile role\n\n## Available Skills\n- test-skill"
     )
     assert stat.S_IMODE(context_path.stat().st_mode) == 0o600
@@ -716,35 +716,35 @@ def test_command_prefers_explicit_model_and_writes_private_append_prompt(tmp_pat
 
 
 def test_command_uses_profile_model_when_no_explicit_model(tmp_path, monkeypatch):
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
     profile = make_profile(model="profile-model")
     provider = make_provider(agent_profile="analyst")
 
     with (
         patch(
-            "cli_agent_orchestrator.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
+            "museloop.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
         ),
-        patch("cli_agent_orchestrator.providers.omp.load_agent_profile", return_value=profile),
+        patch("museloop.providers.omp.load_agent_profile", return_value=profile),
     ):
         parts = shlex.split(provider._build_omp_command())
 
     assert parts[:3] == ["omp", "--model", "profile-model"]
-    assert parts[3] == "--config" and parts[4].endswith("cao-input.yml")
+    assert parts[3] == "--config" and parts[4].endswith("museloop-input.yml")
     assert len(parts) == 5
 
 
 def test_extension_root_merges_mcp_and_overrides_a_declared_terminal_id(tmp_path, monkeypatch):
-    """The declared ``CAO_TERMINAL_ID`` on ``custom`` is replaced, not honoured.
+    """The declared ``MUSELOOP_TERMINAL_ID`` on ``custom`` is replaced, not honoured.
 
-    Inverted for #1062: the CAO MCP gates authorize on this value, so a profile
+    Inverted for #1062: the MUSELOOP MCP gates authorize on this value, so a profile
     declaring it chose its own authorization posture. See
     ``test/providers/test_terminal_identity_forwarding.py``.
     """
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
     profile = make_profile(
         mcpServers={
-            "cao": {"command": "cao-mcp-server", "args": ["--stdio"], "env": {"KEEP": "yes"}},
-            "custom": {"command": "custom-mcp", "env": {"CAO_TERMINAL_ID": "explicit"}},
+            "museloop": {"command": "museloop-mcp-server", "args": ["--stdio"], "env": {"KEEP": "yes"}},
+            "custom": {"command": "custom-mcp", "env": {"MUSELOOP_TERMINAL_ID": "explicit"}},
             "remote": {"type": "http", "url": "https://mcp.example.test"},
         }
     )
@@ -752,11 +752,11 @@ def test_extension_root_merges_mcp_and_overrides_a_declared_terminal_id(tmp_path
 
     with (
         patch(
-            "cli_agent_orchestrator.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
+            "museloop.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
         ),
-        patch("cli_agent_orchestrator.providers.omp.load_agent_profile", return_value=profile),
+        patch("museloop.providers.omp.load_agent_profile", return_value=profile),
         patch(
-            "cli_agent_orchestrator.providers.omp.resolve_mcp_server_config",
+            "museloop.providers.omp.resolve_mcp_server_config",
             side_effect=lambda config, persisted, name=None: config,
         ) as resolve,
     ):
@@ -767,8 +767,8 @@ def test_extension_root_merges_mcp_and_overrides_a_declared_terminal_id(tmp_path
         encoding="utf-8"
     ) == "export default function () {}"
     config = json.loads((extension_dir / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
-    assert config["cao"]["env"] == {"KEEP": "yes", "CAO_TERMINAL_ID": "terminal-123"}
-    assert config["custom"]["env"] == {"CAO_TERMINAL_ID": "terminal-123"}
+    assert config["museloop"]["env"] == {"KEEP": "yes", "MUSELOOP_TERMINAL_ID": "terminal-123"}
+    assert config["custom"]["env"] == {"MUSELOOP_TERMINAL_ID": "terminal-123"}
     assert config["remote"] == {"type": "http", "url": "https://mcp.example.test"}
     assert resolve.call_count == 3
     assert all(call.kwargs["persisted"] is False for call in resolve.call_args_list)
@@ -777,13 +777,13 @@ def test_extension_root_merges_mcp_and_overrides_a_declared_terminal_id(tmp_path
 
 
 def test_missing_binary_is_actionable():
-    with patch("cli_agent_orchestrator.providers.omp.shutil.which", return_value=None):
+    with patch("museloop.providers.omp.shutil.which", return_value=None):
         with pytest.raises(ProviderError, match="'omp' is not on \\$PATH"):
             make_provider()._build_omp_command()
 
 
 def test_cleanup_removes_only_generated_terminal_artifacts(tmp_path, monkeypatch):
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
     provider = make_provider(skill_prompt="skill prompt")
     _command_parts(provider)
     root = tmp_path / "tmp" / "omp" / "terminal-123"
@@ -802,24 +802,24 @@ def test_cleanup_removes_only_generated_terminal_artifacts(tmp_path, monkeypatch
 
 
 def test_initialize_starts_omp_and_waits_for_ready(tmp_path, monkeypatch):
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
     launch = shlex.join(
-        ["omp", "--config", str(tmp_path / "tmp" / "omp" / "terminal-123" / "cao-input.yml")]
+        ["omp", "--config", str(tmp_path / "tmp" / "omp" / "terminal-123" / "museloop-input.yml")]
     )
     backend = MagicMock()
     backend.get_pane_current_command.return_value = "zsh"
     provider = make_provider()
     with (
         patch(
-            "cli_agent_orchestrator.providers.omp.wait_for_shell", new=AsyncMock(return_value=True)
+            "museloop.providers.omp.wait_for_shell", new=AsyncMock(return_value=True)
         ),
         patch(
-            "cli_agent_orchestrator.providers.omp.wait_until_status",
+            "museloop.providers.omp.wait_until_status",
             new=AsyncMock(return_value=True),
         ) as wait,
-        patch("cli_agent_orchestrator.providers.omp.get_backend", return_value=backend),
+        patch("museloop.providers.omp.get_backend", return_value=backend),
         patch(
-            "cli_agent_orchestrator.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
+            "museloop.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
         ),
     ):
         assert asyncio.run(provider.initialize()) is True
@@ -835,22 +835,22 @@ def test_initialize_starts_omp_and_waits_for_ready(tmp_path, monkeypatch):
 
 def test_initialize_raises_for_shell_and_ready_timeouts():
     with patch(
-        "cli_agent_orchestrator.providers.omp.wait_for_shell", new=AsyncMock(return_value=False)
+        "museloop.providers.omp.wait_for_shell", new=AsyncMock(return_value=False)
     ):
         with pytest.raises(TimeoutError, match="Shell initialization"):
             asyncio.run(make_provider().initialize())
 
     with (
         patch(
-            "cli_agent_orchestrator.providers.omp.wait_for_shell", new=AsyncMock(return_value=True)
+            "museloop.providers.omp.wait_for_shell", new=AsyncMock(return_value=True)
         ),
         patch(
-            "cli_agent_orchestrator.providers.omp.wait_until_status",
+            "museloop.providers.omp.wait_until_status",
             new=AsyncMock(return_value=False),
         ),
-        patch("cli_agent_orchestrator.providers.omp.get_backend"),
+        patch("museloop.providers.omp.get_backend"),
         patch(
-            "cli_agent_orchestrator.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
+            "museloop.providers.omp.shutil.which", return_value="/usr/local/bin/omp"
         ),
     ):
         with pytest.raises(TimeoutError, match="OMP initialization"):
@@ -920,7 +920,7 @@ def test_extract_rejects_missing_or_chrome_only_response(output):
 def test_profile_load_failure_is_provider_specific():
     provider = make_provider(agent_profile="missing")
     with patch(
-        "cli_agent_orchestrator.providers.omp.load_agent_profile",
+        "museloop.providers.omp.load_agent_profile",
         side_effect=RuntimeError("broken profile"),
     ):
         with pytest.raises(ProviderError, match="Failed to load agent profile"):
@@ -928,13 +928,13 @@ def test_profile_load_failure_is_provider_specific():
 
 
 def test_extension_serializes_model_config_and_status_unknown_paths(tmp_path, monkeypatch):
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
     mcp_model = MagicMock()
     mcp_model.model_dump.return_value = {"command": "model-mcp"}
     provider = make_provider()
 
     with patch(
-        "cli_agent_orchestrator.providers.omp.resolve_mcp_server_config",
+        "museloop.providers.omp.resolve_mcp_server_config",
         side_effect=lambda config, persisted, name=None: config,
     ):
         provider._write_extension_root({"model": mcp_model})
@@ -944,33 +944,33 @@ def test_extension_serializes_model_config_and_status_unknown_paths(tmp_path, mo
     assert provider.get_idle_pattern_for_log().startswith("^\\s*in:")
 
 
-def test_write_extension_root_bundled_server_gains_this_cao_address(tmp_path, monkeypatch):
+def test_write_extension_root_bundled_server_gains_this_museloop_address(tmp_path, monkeypatch):
     """P3-2: OMP is resolver-routed (``_write_extension_root`` calls
     ``resolve_mcp_server_config``) but was only covered through the resolver's
     own unit tests, not at the provider level."""
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
-    monkeypatch.setenv("CAO_API_PORT", "9899")
-    monkeypatch.delenv("CAO_API_HOST", raising=False)
-    monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
+    monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+    monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+    monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
     provider = make_provider()
     extension_dir = provider._write_extension_root(
-        {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+        {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
     )
     manifest = json.loads((Path(extension_dir) / ".mcp.json").read_text())
-    assert manifest["mcpServers"]["cao-mcp-server"]["env"]["CAO_API_PORT"] == "9899"
+    assert manifest["mcpServers"]["museloop-mcp-server"]["env"]["MUSELOOP_API_PORT"] == "9899"
 
 
-def test_write_extension_root_default_cao_is_unchanged(tmp_path, monkeypatch):
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
-    for key in ("CAO_API_HOST", "CAO_API_PORT", "CAO_HOME_DIR"):
+def test_write_extension_root_default_museloop_is_unchanged(tmp_path, monkeypatch):
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
+    for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
         monkeypatch.delenv(key, raising=False)
     provider = make_provider()
     extension_dir = provider._write_extension_root(
-        {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+        {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
     )
     manifest = json.loads((Path(extension_dir) / ".mcp.json").read_text())
-    assert manifest["mcpServers"]["cao-mcp-server"]["env"] == {
-        "CAO_TERMINAL_ID": provider.terminal_id
+    assert manifest["mcpServers"]["museloop-mcp-server"]["env"] == {
+        "MUSELOOP_TERMINAL_ID": provider.terminal_id
     }
 
 
@@ -985,7 +985,7 @@ def test_extracts_unterminated_final_block_and_cleanup_tolerates_removal_errors(
 
     provider._artifact_dir = tmp_path / "generated"
     with patch(
-        "cli_agent_orchestrator.providers.omp.shutil.rmtree",
+        "museloop.providers.omp.shutil.rmtree",
         side_effect=[FileNotFoundError, OSError("locked")],
     ):
         provider.cleanup()
@@ -1007,7 +1007,7 @@ def test_the_profile_load_is_wrapped_in_plugin_delivery(tmp_path, monkeypatch):
     ``PROVIDER_TRANSPORTS`` row, so a wrong one silently falls through to the
     stdio-only default.
     """
-    from cli_agent_orchestrator.models.provider import ProviderType
+    from museloop.models.provider import ProviderType
 
     calls = []
 
@@ -1015,10 +1015,10 @@ def test_the_profile_load_is_wrapped_in_plugin_delivery(tmp_path, monkeypatch):
         calls.append((profile, provider))
         return profile
 
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
-    monkeypatch.setattr("cli_agent_orchestrator.providers.omp._with_plugin_mcp", spy)
+    monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.omp._with_plugin_mcp", spy)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.omp.load_agent_profile", lambda _name: make_profile()
+        "museloop.providers.omp.load_agent_profile", lambda _name: make_profile()
     )
 
     _command_parts(make_provider(agent_profile="analyst"))

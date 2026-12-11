@@ -7,11 +7,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers import kimi_cli as kimi_module
-from cli_agent_orchestrator.providers import kimi_transcript as kt
-from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
-from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+from museloop.models.terminal import TerminalStatus
+from museloop.providers import kimi_cli as kimi_module
+from museloop.providers import kimi_transcript as kt
+from museloop.providers.kimi_cli import KimiCliProvider
+from museloop.services.status_monitor import StatusMonitor
 
 ECHO = " \x1b[38;5;222m✨ Run this batch.\x1b[39m\n\n"
 FINAL = " \x1b[38;5;253m● \x1b[39mThe main answer.\n"
@@ -46,10 +46,10 @@ def backend(provider, monkeypatch):
     instance.get_native_status.return_value = None
     instance.get_history.return_value = FOOTER
     monkeypatch.setattr(kimi_module, "get_backend", lambda: instance)
-    monkeypatch.setattr("cli_agent_orchestrator.backends.registry.get_backend", lambda: instance)
+    monkeypatch.setattr("museloop.backends.registry.get_backend", lambda: instance)
     manager = MagicMock()
     manager.get_provider.return_value = provider
-    monkeypatch.setattr("cli_agent_orchestrator.services.status_monitor.provider_manager", manager)
+    monkeypatch.setattr("museloop.services.status_monitor.provider_manager", manager)
     return instance
 
 
@@ -352,7 +352,7 @@ def test_later_batch_revokes_monitor_ready_latch_without_a_new_dispatch(provider
 def test_pending_batch_revokes_cached_completion_before_debounced_detection(
     provider, backend, monkeypatch
 ):
-    monkeypatch.setattr("cli_agent_orchestrator.services.status_monitor.CAO_PYTE_STATUS", False)
+    monkeypatch.setattr("museloop.services.status_monitor.MUSELOOP_PYTE_STATUS", False)
     begin(provider)
     monitor = processing_monitor(provider, "")
     complete = ECHO + panel("Completed.") + FINAL + FOOTER
@@ -382,7 +382,7 @@ def test_pending_batch_revokes_cached_completion_before_debounced_detection(
             assert executor.submit(lock_available_to_another_thread).result(timeout=2)
         events.append((topic, payload["status"]))
 
-    monkeypatch.setattr("cli_agent_orchestrator.services.status_monitor.bus.publish", publish)
+    monkeypatch.setattr("museloop.services.status_monitor.bus.publish", publish)
     assert monitor.get_status(provider.terminal_id) is TerminalStatus.PROCESSING
     assert (
         monitor._processing_generation[provider.terminal_id]
@@ -450,9 +450,9 @@ def test_evicted_fence_context_does_not_turn_quoted_final_into_completion(
     settings = lambda: {"state_buffer_max": 1024}
     monkeypatch.setattr(kimi_module, "get_server_settings", settings)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.status_monitor.get_server_settings", settings
+        "museloop.services.status_monitor.get_server_settings", settings
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.status_monitor.CAO_PYTE_STATUS", False)
+    monkeypatch.setattr("museloop.services.status_monitor.MUSELOOP_PYTE_STATUS", False)
     provider.mark_input_received()
     provider._last_dispatch_time = time.time() - 20
     monitor = processing_monitor(provider, "")
@@ -569,9 +569,9 @@ def test_chunked_submission_completes_after_monitor_crop(
     settings = lambda: {"state_buffer_max": state_buffer_max}
     monkeypatch.setattr(kimi_module, "get_server_settings", settings)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.status_monitor.get_server_settings", settings
+        "museloop.services.status_monitor.get_server_settings", settings
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.status_monitor.CAO_PYTE_STATUS", False)
+    monkeypatch.setattr("museloop.services.status_monitor.MUSELOOP_PYTE_STATUS", False)
     if not restored:
         provider.mark_input_received()
         provider._last_dispatch_time = time.time() - 20
@@ -611,9 +611,9 @@ def test_restored_chunked_submission_preserves_private_answer_ownership(
     settings = lambda: {"state_buffer_max": state_buffer_max}
     monkeypatch.setattr(kimi_module, "get_server_settings", settings)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.status_monitor.get_server_settings", settings
+        "museloop.services.status_monitor.get_server_settings", settings
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.status_monitor.CAO_PYTE_STATUS", False)
+    monkeypatch.setattr("museloop.services.status_monitor.MUSELOOP_PYTE_STATUS", False)
     monitor = processing_monitor(provider, "")
     monkeypatch.setattr(monitor, "_schedule_raw_detection", lambda *args: None)
     for chunk in (ECHO[:6], ECHO[6:], panel() + THINKING + FOOTER):
@@ -643,10 +643,10 @@ def test_exact_stream_preserves_quoted_final_across_escape_and_buffer_cuts(
     provider, backend, monkeypatch, fence
 ):
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.status_monitor.get_server_settings",
+        "museloop.services.status_monitor.get_server_settings",
         lambda: {"state_buffer_max": 1024},
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.status_monitor.CAO_PYTE_STATUS", False)
+    monkeypatch.setattr("museloop.services.status_monitor.MUSELOOP_PYTE_STATUS", False)
     provider.mark_input_received()
     provider._last_dispatch_time = time.time() - 20
     monitor = processing_monitor(provider, "")
@@ -706,10 +706,10 @@ def test_later_read_and_swarm_after_answer_crop_clears_cached_completion(
     provider, backend, monkeypatch
 ):
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.status_monitor.get_server_settings",
+        "museloop.services.status_monitor.get_server_settings",
         lambda: {"state_buffer_max": 1024},
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.status_monitor.CAO_PYTE_STATUS", False)
+    monkeypatch.setattr("museloop.services.status_monitor.MUSELOOP_PYTE_STATUS", False)
     begin(provider)
     complete = ECHO + panel("Completed.") + FINAL + FOOTER
     provider.record_status_chunk(complete, provider._status_buffer_epoch)
@@ -826,10 +826,10 @@ def test_retained_sgr_context_certifies_final_when_color_prefix_was_cropped(
     provider, backend, monkeypatch
 ):
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.status_monitor.get_server_settings",
+        "museloop.services.status_monitor.get_server_settings",
         lambda: {"state_buffer_max": 1024},
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.status_monitor.CAO_PYTE_STATUS", False)
+    monkeypatch.setattr("museloop.services.status_monitor.MUSELOOP_PYTE_STATUS", False)
     provider.mark_input_received()
     provider._last_dispatch_time = time.time() - 20
     monitor = processing_monitor(provider, "")

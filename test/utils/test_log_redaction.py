@@ -17,7 +17,7 @@ import logging
 
 import pytest
 
-from cli_agent_orchestrator.utils.logging import REDACTED, RedactQueryTokenFilter
+from museloop.utils.logging import REDACTED, RedactQueryTokenFilter
 
 
 def _record(msg: str, args: tuple = ()) -> logging.LogRecord:
@@ -127,7 +127,7 @@ class TestRedactQueryTokenFilter:
         # The filter must be attached by install_access_log_redaction() to BOTH
         # loggers uvicorn writes request lines on: HTTP requests on
         # ``uvicorn.access``, WebSocket handshakes on ``uvicorn.error``.
-        from cli_agent_orchestrator.utils.logging import install_access_log_redaction
+        from museloop.utils.logging import install_access_log_redaction
 
         install_access_log_redaction()
         logger_ = logging.getLogger(logger_name)
@@ -144,7 +144,7 @@ class TestRedactQueryTokenFilter:
         # only to ``uvicorn.access`` passes this class's other tests and fails
         # this one, because a logging.Filter never sees a sibling logger's
         # records.
-        from cli_agent_orchestrator.utils.logging import install_access_log_redaction
+        from museloop.utils.logging import install_access_log_redaction
 
         install_access_log_redaction()
         logger_ = logging.getLogger("uvicorn.error")

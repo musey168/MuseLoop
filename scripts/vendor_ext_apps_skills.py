@@ -18,9 +18,9 @@ Design notes
   identical output (each destination skill dir is replaced wholesale and the
   NOTICE is regenerated deterministically).
 * **Out of the default seed.** The vendored skills land under the **repo-root**
-  ``skills/`` tree, *not* inside the package ``src/cli_agent_orchestrator/skills/``
-  that ``seed_default_skills()`` reads from — so ``cao init`` is unaffected. They
-  are opt-in via ``cao skills add skills/vendor/ext-apps/<skill>``.
+  ``skills/`` tree, *not* inside the package ``src/museloop/skills/``
+  that ``seed_default_skills()`` reads from — so ``museloop init`` is unaffected. They
+  are opt-in via ``museloop skills add skills/vendor/ext-apps/<skill>``.
 * ``--check`` re-fetches the pin and verifies the on-disk vendored content
   matches; it exits non-zero on drift and degrades gracefully when the network
   (or ``git``) is unavailable.
@@ -280,7 +280,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     print("These skills are opt-in. Add one with:")
     for skill in SKILLS:
-        print(f"  cao skills add skills/vendor/ext-apps/{skill}")
+        print(f"  museloop skills add skills/vendor/ext-apps/{skill}")
     return 0
 
 

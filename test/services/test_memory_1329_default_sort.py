@@ -12,10 +12,10 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.services.memory_scoring import validate_default_sort
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services import settings_service
+from museloop.services.memory_scoring import validate_default_sort
+from museloop.services.memory_service import MemoryService
 
 
 def _run(coro):

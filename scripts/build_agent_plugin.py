@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Build CAO's own Agent Plugins packages, and guard them against drift.
+"""Build MUSELOOP's own Agent Plugins packages, and guard them against drift.
 
-CAO ships **four** packages, split by audience rather than cosmetically:
+MUSELOOP ships **four** packages, split by audience rather than cosmetically:
 
 ==============================  ===============================================
-``cao``                         **Operator** — someone driving CAO from a
+``museloop``                         **Operator** — someone driving MUSELOOP from a
                                 foreign Agent-Plugins-compatible client.
                                 "Install profiles, launch sessions, message a
                                 running fleet."
-``cao-contributor``             **Contributor** — someone extending CAO itself.
+``museloop-contributor``             **Contributor** — someone extending MUSELOOP itself.
                                 Authoring a provider, authoring an event plugin,
                                 working on the repo itself.
-``cao-agent-plugin-lifecycle``  **Package author** — someone authoring or
+``museloop-agent-plugin-lifecycle``  **Package author** — someone authoring or
                                 auditing an Agent Plugins 1.0.0 package.
-``cao-ag-ui-builder``           **AG-UI client builder** — someone building a UI
-                                or client on CAO's AG-UI surface. Its name is
-                                provisional, like ``cao-contributor``'s.
+``museloop-ag-ui-builder``           **AG-UI client builder** — someone building a UI
+                                or client on MUSELOOP's AG-UI surface. Its name is
+                                provisional, like ``museloop-contributor``'s.
 ==============================  ===============================================
 
 Shipping repo-development skills inside the operator package would enlarge the
@@ -24,10 +24,10 @@ never act on, so each package's skills all serve one story.
 
 Every package is **generated and committed**, following the canonical-source +
 generated-mirror + ``--check`` pattern ``scripts/sync_skills.py`` already uses.
-Committing them is what makes ``cao plugin add ./agent-plugin/cao`` work from a
+Committing them is what makes ``museloop plugin add ./agent-plugin/museloop`` work from a
 clone with no build step, and what lets a foreign client point at the
 subdirectory of this repository directly — which is how the ``git`` resolver's
-``--subdir`` support gets exercised by CAO's own packages rather than only
+``--subdir`` support gets exercised by MUSELOOP's own packages rather than only
 tested.
 
 Usage::
@@ -37,11 +37,11 @@ Usage::
 
 Naming caveats, both deliberate and both recorded rather than silently resolved:
 
-* The contributor package's name (``cao-contributor``) and the packaged name of
+* The contributor package's name (``museloop-contributor``) and the packaged name of
   the event-plugin authoring skill depend on **maintainer decision M4**. Both are
   provisional. Because each package's allowlist is *data*, a rename is a
   one-line edit here plus a rebuild — no restructuring.
-* ``cao-contributing`` ships in the contributor package. It was held back while
+* ``museloop-contributing`` ships in the contributor package. It was held back while
   PR #448 was a draft; #448 merged, and adding it was the one allowlist line this
   design promised (#1120).
 """
@@ -76,10 +76,10 @@ SPEC_URL = "https://agent-plugins.org/specification"
 
 # Absolute GitHub URLs for the generated files. A RELATIVE link is wrong in
 # anything this script renders: the whole point of a package is to be installed
-# somewhere else, and `cao plugin add <url> --subdir agent-plugin/<name>` copies
+# somewhere else, and `museloop plugin add <url> --subdir agent-plugin/<name>` copies
 # the directory out of the repository, leaving `../../docs/...` pointing at
 # nothing (audit follow-up 6).
-REPO_URL = "https://github.com/awslabs/cli-agent-orchestrator"
+REPO_URL = "https://github.com/musey168/museloop"
 # ``owner/repo``, the form a client's ``marketplace add`` takes.
 REPO_SLUG = REPO_URL.removeprefix("https://github.com/")
 AGENT_PLUGINS_DOC_URL = f"{REPO_URL}/blob/main/docs/agent-plugins.md"
@@ -91,9 +91,9 @@ RELEASE_NOTES_URL_TEMPLATE = f"{REPO_URL}/releases/tag/v{{version}}"
 
 # The distribution the packaged MCP server is launched from, and the console
 # script that server exposes.
-PYPI_DISTRIBUTION = "cli-agent-orchestrator"
-OPS_CONSOLE_SCRIPT = "cao-ops-mcp-server"
-OPS_SERVER_KEY = "cao-ops"
+PYPI_DISTRIBUTION = "museloop"
+OPS_CONSOLE_SCRIPT = "museloop-ops-mcp-server"
+OPS_SERVER_KEY = "museloop-ops"
 PYPI_TIMEOUT_S = 30
 
 # Files copied into every package alongside its generated manifest.
@@ -104,15 +104,15 @@ SHARED_FILES = ["LICENSE"]
 # from a repository reads its own catalog file at the repo root. Both are written
 # from the same ``PACKAGES`` list that writes the per-package manifests, so a
 # catalog cannot name a package that does not exist or disagree with it.
-MARKETPLACE_NAME = "cli-agent-orchestrator"
-MARKETPLACE_OWNER = "awslabs"
+MARKETPLACE_NAME = "museloop"
+MARKETPLACE_OWNER = "musey168"
 
 # The package author, from ``authors`` in pyproject.toml. Claude Code's
 # ``plugin validate --strict`` warns when a plugin declares none.
 PACKAGE_AUTHOR = {"name": "AWS Labs"}
 MARKETPLACE_DESCRIPTION = (
-    "CLI Agent Orchestrator (CAO) Agent Plugins: drive multi-agent sessions, "
-    "contribute to CAO, and author AG-UI and Agent Plugins packages."
+    "CLI Agent Orchestrator (MUSELOOP) Agent Plugins: drive multi-agent sessions, "
+    "contribute to MUSELOOP, and author AG-UI and Agent Plugins packages."
 )
 MARKETPLACE_DISPLAY_NAME = "CLI Agent Orchestrator"
 # Catalog locations relative to the directory that holds ``agent-plugin/``, so a
@@ -149,7 +149,7 @@ class PackageConfig:
 
     Operator package only. The contributor package ships none in either
     increment: authoring skills read and write repo files through the host
-    agent's own tools and need no CAO runtime, so the ``uv``/``cao-server``
+    agent's own tools and need no MUSELOOP runtime, so the ``uv``/``museloop-server``
     prerequisites do not apply to it at all.
     """
 
@@ -160,118 +160,118 @@ class PackageConfig:
 
 
 OPERATOR = PackageConfig(
-    name="cao",
+    name="museloop",
     description=(
         "Drive CLI Agent Orchestrator multi-agent sessions from any "
         "Agent-Plugins-compatible client. Prerequisites: the `uv` toolchain must be "
-        "on PATH (the MCP server is launched via `uvx`), and a CAO API server must be "
-        "running locally at http://127.0.0.1:9889 (`cao-server`). All communication "
+        "on PATH (the MCP server is launched via `uvx`), and a MUSELOOP API server must be "
+        "running locally at http://127.0.0.1:9889 (`museloop-server`). All communication "
         "is localhost-only."
     ),
-    keywords=["orchestration", "multi-agent", "cao", "tmux"],
+    keywords=["orchestration", "multi-agent", "museloop", "tmux"],
     ships_mcp=True,
     skills=[
         # The core capability: launch a session, check status, send instructions,
         # unblock, shut down. Without it the package does nothing.
-        "cao-session-management",
+        "museloop-session-management",
         # Choosing the right profile before delegating.
-        "cao-agent-routing",
+        "museloop-agent-routing",
         # MAINTAINER-TUNABLE, currently included. A foreign client that launches a
         # supervisor and then sends it work is acting as a supervisor's peer: it
         # needs the assign/handoff/idle-inbox semantics to phrase instructions the
-        # fleet will act on. The counter-argument — that CAO already injects these
+        # fleet will act on. The counter-argument — that MUSELOOP already injects these
         # into its own terminals, so shipping them again couples the portable
         # package to an internal contract that can change without a plugin version
         # bump — is recorded in design.md. Reversing this is one line.
-        "cao-supervisor-protocols",
-        "cao-worker-protocols",
+        "museloop-supervisor-protocols",
+        "museloop-worker-protocols",
     ],
     excluded_note=(
-        "Excluded: `cao-provider` and the event-plugin authoring skill (both moved to "
-        "cao-contributor, where they serve the contributor story); `cao-memory`, "
-        "`cao-learning`, `cao-workflow` (useful, but they expand the surface before the "
+        "Excluded: `museloop-provider` and the event-plugin authoring skill (both moved to "
+        "museloop-contributor, where they serve the contributor story); `museloop-memory`, "
+        "`museloop-learning`, `museloop-workflow` (useful, but they expand the surface before the "
         "delivery path is proven); `skills/vendor/ext-apps/*` (Apache-2.0 vendored content "
         "with its own NOTICE attribution obligations, which redistributing in a second "
-        "package would multiply for no benefit); `agui-author`, `cao-mcp-apps`, "
+        "package would multiply for no benefit); `agui-author`, `museloop-mcp-apps`, "
         "`mcp-apps-builder` (adjacent features with their own consumers)."
     ),
 )
 
 CONTRIBUTOR = PackageConfig(
-    name="cao-contributor",
+    name="museloop-contributor",
     description=(
         "Skills for extending CLI Agent Orchestrator: authoring providers and event "
         "plugins, and working on the repo itself (dev loop, CI gates, dependency and "
-        "lockfile rules). Development-facing; install the `cao` plugin instead to "
+        "lockfile rules). Development-facing; install the `museloop` plugin instead to "
         "drive sessions."
     ),
-    keywords=["cao", "development", "provider", "extension", "contributing", "ci"],
+    keywords=["museloop", "development", "provider", "extension", "contributing", "ci"],
     skills=[
         # Authoring a new provider: the skill encodes the provider contract that is
         # otherwise only discoverable by reading providers/.
-        "cao-provider",
-        # Authoring an *event* plugin (renamed from `cao-plugin`, decision M4); the
+        "museloop-provider",
+        # Authoring an *event* plugin (renamed from `museloop-plugin`, decision M4); the
         # packaged folder name must equal the frontmatter `name`.
-        "cao-event-plugin",
-        # Working on CAO itself: the dev loop, the CI gate map, dependency and
+        "museloop-event-plugin",
+        # Working on MUSELOOP itself: the dev loop, the CI gate map, dependency and
         # lockfile rules, and PR discipline. Added once PR #448 merged (#1120).
-        "cao-contributing",
+        "museloop-contributing",
     ],
     excluded_note=(
-        "Excluded: every operator-facing skill (they belong in the `cao` package), and "
+        "Excluded: every operator-facing skill (they belong in the `museloop` package), and "
         "the adjacent-feature and vendored skills excluded there for the same reasons."
     ),
 )
 
 LIFECYCLE = PackageConfig(
-    name="cao-agent-plugin-lifecycle",
+    name="museloop-agent-plugin-lifecycle",
     description=(
         "Skills for the Agent Plugins 1.0.0 package lifecycle: author a new package "
         "from an empty directory (the plugin.json manifest, skills/ and an optional "
         "mcp.json), and audit an existing one against the vendored schemas and the "
-        "Agent Skills limits that CAO's own validator only warns about. The audit "
-        "skill bundles a validator that needs no CAO install and opens no network "
+        "Agent Skills limits that MUSELOOP's own validator only warns about. The audit "
+        "skill bundles a validator that needs no MUSELOOP install and opens no network "
         "connection itself; its first run needs its dependencies available."
     ),
-    keywords=["cao", "agent-plugins", "authoring", "audit", "skills"],
+    keywords=["museloop", "agent-plugins", "authoring", "audit", "skills"],
     skills=[
         # Authoring an Agent Plugin from scratch: the manifest contract, read from
-        # the vendored schema, and CAO's validation gate.
-        "cao-agent-plugin-creator",
+        # the vendored schema, and MUSELOOP's validation gate.
+        "museloop-agent-plugin-creator",
         # Auditing an existing package. Ships its validator script and a bundled,
         # pin-checked copy of the vendored schema bytes it validates against.
-        "cao-agent-plugin-audit",
+        "museloop-agent-plugin-audit",
     ],
     excluded_note=(
-        "Excluded: every operator skill (in the `cao` package) and every contributor "
-        "skill (in `cao-contributor`). The event-plugin authoring skill is in "
-        "`cao-contributor`; it is unrelated to Agent Plugins."
+        "Excluded: every operator skill (in the `museloop` package) and every contributor "
+        "skill (in `museloop-contributor`). The event-plugin authoring skill is in "
+        "`museloop-contributor`; it is unrelated to Agent Plugins."
     ),
 )
 
 # The name is provisional (proposed in #1116's design, not final). A rename is
 # this one ``name`` edit plus `make agent-plugin-keep-pin`.
 AG_UI_BUILDER = PackageConfig(
-    name="cao-ag-ui-builder",
+    name="museloop-ag-ui-builder",
     description=(
         "Emit-side AG-UI vocabulary for CLI Agent Orchestrator: the six allow-listed "
         "generative-UI components (approval_card, choice_prompt, diff_summary, progress, "
         "metric, agent_card) an agent sends with emit_ui, carried as CUSTOM "
-        "`cao.generative_ui` frames. Describes CAO `main`; no released version carries "
-        "this yet (#1198). Needs a local cao-server with the [agui] extra. No mcp.json."
+        "`museloop.generative_ui` frames. Describes MUSELOOP `main`; no released version carries "
+        "this yet (#1198). Needs a local museloop-server with the [agui] extra. No mcp.json."
     ),
-    keywords=["cao", "ag-ui", "agui", "generative-ui", "approvals"],
+    keywords=["museloop", "ag-ui", "agui", "generative-ui", "approvals"],
     skills=[
         # Emit-side: the closed component vocabulary and the CUSTOM frame it rides
-        # in, which is also exactly what an AG-UI client built on CAO must render.
+        # in, which is also exactly what an AG-UI client built on MUSELOOP must render.
         # The operator package leaves it for "adjacent features with their own
         # consumers"; this package is that consumer.
         "agui-author",
     ],
     excluded_note=(
-        "Excluded: every operator skill (in the `cao` package), every contributor skill "
-        "(in `cao-contributor`) and the Agent Plugin lifecycle skills (in "
-        "`cao-agent-plugin-lifecycle`); `cao-mcp-apps` and `mcp-apps-builder` (MCP Apps is "
+        "Excluded: every operator skill (in the `museloop` package), every contributor skill "
+        "(in `museloop-contributor`) and the Agent Plugin lifecycle skills (in "
+        "`museloop-agent-plugin-lifecycle`); `museloop-mcp-apps` and `mcp-apps-builder` (MCP Apps is "
         "a different UI surface with its own consumers)."
     ),
 )
@@ -295,7 +295,7 @@ class ArtifactInspectionError(BuildError):
 
 
 def package_version() -> str:
-    """Read CAO's own version from ``pyproject.toml``.
+    """Read MUSELOOP's own version from ``pyproject.toml``.
 
     Single source of truth: syncing from package metadata is what makes it
     impossible for ``scripts/bump_version.py`` and a package manifest to drift
@@ -409,7 +409,7 @@ def render_manifest(config: PackageConfig, version: str) -> str:
         "version": version,
         "description": config.description,
         "author": dict(PACKAGE_AUTHOR),
-        "repository": "https://github.com/awslabs/cli-agent-orchestrator",
+        "repository": "https://github.com/musey168/museloop",
         "license": "Apache-2.0",
         "keywords": list(config.keywords),
     }
@@ -420,23 +420,23 @@ def render_manifest(config: PackageConfig, version: str) -> str:
 def render_mcp(version: str) -> str:
     """Render the operator package's ``mcp.json``.
 
-    **The packaged server is the *ops* server, not `cao-mcp-server`.** That is
-    not a preference: `cao-mcp-server` is the *in-session* surface and derives
-    its identity from `CAO_TERMINAL_ID`, which it validates and, on the
+    **The packaged server is the *ops* server, not `museloop-mcp-server`.** That is
+    not a preference: `museloop-mcp-server` is the *in-session* surface and derives
+    its identity from `MUSELOOP_TERMINAL_ID`, which it validates and, on the
     orchestration paths, raises without. A foreign client installing this
-    package has no terminal identity — it was not launched by CAO into a
-    CAO-managed terminal — so packaging `cao-mcp-server` would ship a manifest
-    whose tools fail on first call. `cao-ops-mcp-server` is the outside-a-session
+    package has no terminal identity — it was not launched by MUSELOOP into a
+    MUSELOOP-managed terminal — so packaging `museloop-mcp-server` would ship a manifest
+    whose tools fail on first call. `museloop-ops-mcp-server` is the outside-a-session
     surface, and its tool set is exactly the operator story.
 
     **`command` is the single token `uvx`** (§7.2.1 permits nothing richer), with
-    every other detail in `args`. CAO's own `resolve_cao_mcp_command` produces
+    every other detail in `args`. MUSELOOP's own `resolve_museloop_mcp_command` produces
     either a console-script path or `<python> -m ...`; neither is portable across
-    foreign clients, and neither can be bundled without shipping CAO itself. So
+    foreign clients, and neither can be bundled without shipping MUSELOOP itself. So
     `uvx` on PATH is a documented prerequisite rather than something the manifest
     can guarantee.
 
-    **The version is pinned exactly.** An unpinned `--from cli-agent-orchestrator`
+    **The version is pinned exactly.** An unpinned `--from museloop`
     lets `uvx` resolve the latest PyPI release at first run, so the plugin's
     declared version and the server it actually launches can skew. The pin is
     written by the same pass that syncs `plugin.json`'s `version`, so the two
@@ -469,7 +469,7 @@ def pin_changed(version: str) -> bool:
     committed. A missing or unreadable package counts as changed -- there are no
     bytes for "unchanged" to be true of.
     """
-    mcp_path = PACKAGES_DIR / "cao" / "mcp.json"
+    mcp_path = PACKAGES_DIR / "museloop" / "mcp.json"
     try:
         committed = json.loads(mcp_path.read_text(encoding="utf-8"))
         args = committed["mcpServers"][OPS_SERVER_KEY]["args"]
@@ -581,7 +581,7 @@ def should_check_boundedness(version: str, *, require: bool) -> bool:
 #: Where the ops server's module sits inside a published sdist. The sdist is a
 #: src-layout tree under a ``<dist>-<version>/`` prefix, so the suffix is matched
 #: rather than the whole path.
-OPS_SERVER_SDIST_SUFFIX = "src/cli_agent_orchestrator/ops_mcp_server/server.py"
+OPS_SERVER_SDIST_SUFFIX = "src/museloop/ops_mcp_server/server.py"
 
 #: The keyword whose presence at every ``requests.*`` call site IS boundedness.
 BOUNDED_REQUEST_KWARG = "timeout"
@@ -699,7 +699,7 @@ def release_bounds_its_requests(version: str) -> bool:
     """Whether the PUBLISHED ``version`` bounds its ops-server HTTP requests.
 
     Reported as review 5222539218 item 8 on #584: the packaged ``mcp.json`` runs
-    ``uvx --from cli-agent-orchestrator==<version> cao-ops-mcp-server``, so the
+    ``uvx --from museloop==<version> museloop-ops-mcp-server``, so the
     boundedness that matters is the RELEASE's, not this working tree's. Asking the
     tree would answer the wrong question and pass for the wrong reason.
 
@@ -738,7 +738,7 @@ def verify_bounded_client(version: str) -> None:
         f"{PYPI_DISTRIBUTION}=={version} does not bound its ops-server HTTP requests: its "
         f"published {OPS_SERVER_SDIST_SUFFIX} makes `requests.*` calls with no "
         f"`{BOUNDED_REQUEST_KWARG}=`, so the committed operator package would hand a "
-        f"foreign MCP client a server that can hang indefinitely on an unreachable CAO. "
+        f"foreign MCP client a server that can hang indefinitely on an unreachable MUSELOOP. "
         f"Pin a release whose published artifact carries the timeout. The release "
         f"workflow's `regenerate-agent-plugin` job is what advances the pin: it rebuilds "
         f"the packages AFTER publishing, so the pin moves to the release that contains "
@@ -798,7 +798,7 @@ any hand edit.
 Targets the [Agent Plugins {SPEC_VERSION}]({SPEC_URL})
 specification.
 
-This package is pinned to CAO v{version}; see
+This package is pinned to MUSELOOP v{version}; see
 [its release notes]({release_notes}).
 Between releases the skills here are rebuilt from `main`, so they can be newer
 than that release. The release workflow re-pins after publishing, which is why
@@ -816,7 +816,7 @@ def render_readme(config: PackageConfig, version: str) -> str:
     """Render the package README a foreign client's user reads first."""
     install_path = f"agent-plugin/{config.name}"
     return f"""\
-# `{config.name}` — a CAO Agent Plugin
+# `{config.name}` — a MUSELOOP Agent Plugin
 
 {config.description}
 
@@ -826,7 +826,7 @@ Generated by `scripts/build_agent_plugin.py` from the canonical skills in
 ## Install
 
 Installing an agent plugin runs untrusted code and content from its source. This
-package comes from the CAO repository itself, but the same statement applies to
+package comes from the MUSELOOP repository itself, but the same statement applies to
 every plugin you install from anywhere.
 
 From the marketplace, in Claude Code:
@@ -849,13 +849,13 @@ codex plugin add {config.name}@{MARKETPLACE_NAME}
 From a clone:
 
 ```bash
-cao plugin add ./{install_path}
+museloop plugin add ./{install_path}
 ```
 
 From GitHub, without cloning:
 
 ```bash
-cao plugin add {REPO_URL} --subdir {install_path}
+museloop plugin add {REPO_URL} --subdir {install_path}
 ```
 
 Any [Agent-Plugins-compatible]({SPEC_URL}) client can install this directory
@@ -863,7 +863,7 @@ the same way.
 
 ## Contents
 
-Version `{version}`, synced from CAO's package metadata.
+Version `{version}`, synced from MUSELOOP's package metadata.
 
 {chr(10).join(f"- `{skill}`" for skill in config.skills) or "- (none)"}
 
@@ -971,17 +971,17 @@ def check_package(config: PackageConfig, version: str, scratch: Path) -> List[st
 
 
 def validate_package(config: PackageConfig, version: str, package_dir: Path) -> List[str]:
-    """Run CAO's own validator over the committed package.
+    """Run MUSELOOP's own validator over the committed package.
 
     This is the conformance half of the guard, and the reason the CI step also
-    functions as the on-every-PR validation of CAO's manifests against the
+    functions as the on-every-PR validation of MUSELOOP's manifests against the
     pinned schemas that #573's AC1 requires.
     """
     problems: List[str] = []
     try:
-        from cli_agent_orchestrator.agent_plugins.validation import validate_plugin
+        from museloop.agent_plugins.validation import validate_plugin
     except ImportError as exc:  # pragma: no cover - only outside the venv
-        return [f"could not import the CAO validator ({exc}); run under `uv run`"]
+        return [f"could not import the MUSELOOP validator ({exc}); run under `uv run`"]
 
     report = validate_plugin(package_dir)
 
@@ -1054,10 +1054,10 @@ def _check_mcp(config: PackageConfig, version: str, package_dir: Path, report) -
         problems.append(f"agent-plugin/{config.name}/: `command` must be the single token 'uvx'")
     if OPS_CONSOLE_SCRIPT not in args:
         problems.append(f"agent-plugin/{config.name}/: mcp.json must invoke {OPS_CONSOLE_SCRIPT}")
-    if any("cao-mcp-server" == a for a in args):
+    if any("museloop-mcp-server" == a for a in args):
         problems.append(
             f"agent-plugin/{config.name}/: mcp.json must not invoke the in-session "
-            f"cao-mcp-server, which requires a CAO_TERMINAL_ID this package cannot provide"
+            f"museloop-mcp-server, which requires a MUSELOOP_TERMINAL_ID this package cannot provide"
         )
     if f"{PYPI_DISTRIBUTION}=={version}" not in args:
         problems.append(
@@ -1182,7 +1182,7 @@ def run_check(*, require_current_pin: bool = False) -> int:
 
     all_problems: Dict[str, List[str]] = {}
 
-    with tempfile.TemporaryDirectory(prefix="cao-agent-plugin-check-") as scratch_root:
+    with tempfile.TemporaryDirectory(prefix="museloop-agent-plugin-check-") as scratch_root:
         for config in PACKAGES:
             scratch = Path(scratch_root) / config.name
             scratch.mkdir()
@@ -1254,7 +1254,7 @@ def package_link_problems(config: PackageConfig, version: str, scratch: Path) ->
     that leaves its skill's own directory, is reported for that package by name.
     #1343 and #1365 each found such links by hand.
     """
-    from cli_agent_orchestrator.utils.markdown_links import validate_markdown_links
+    from museloop.utils.markdown_links import validate_markdown_links
 
     package_dir = build_package(config, version, scratch)
     markdown = sorted(package_dir.rglob("*.md"))
@@ -1279,7 +1279,7 @@ def run_check_links() -> int:
     version = committed_package_version() or package_version()
     failed: Dict[str, List[str]] = {}
     for config in PACKAGES:
-        with tempfile.TemporaryDirectory(prefix="cao-agent-plugin-links-") as scratch:
+        with tempfile.TemporaryDirectory(prefix="museloop-agent-plugin-links-") as scratch:
             try:
                 problems = package_link_problems(config, version, Path(scratch))
             except Exception as exc:  # keep going: the other packages still get checked

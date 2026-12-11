@@ -20,7 +20,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import build_agent_plugin as bap  # noqa: E402
 
 CONFIG = bap.PackageConfig(
-    name="cao-fixture",
+    name="museloop-fixture",
     description="fixture",
     keywords=["fixture"],
     skills=["linky"],
@@ -89,7 +89,7 @@ class TestABrokenLinkIsReported:
         monkeypatch.setattr(bap, "committed_package_version", lambda: "1.2.3")
         assert bap.main(["--check-links"]) == 1
         captured = capsys.readouterr()
-        assert "FAIL cao-fixture" in captured.out
+        assert "FAIL museloop-fixture" in captured.out
         assert "skills/linky/SKILL.md" in captured.err
 
 
@@ -113,7 +113,7 @@ class TestCheckLinksIsItsOwnMode:
 
 class TestTheContributingSkillNamesTheStep:
     def test_the_checklist_and_the_gate_map_mention_the_package_link_check(self):
-        text = (REPO_ROOT / "skills" / "cao-contributing" / "SKILL.md").read_text(encoding="utf-8")
+        text = (REPO_ROOT / "skills" / "museloop-contributing" / "SKILL.md").read_text(encoding="utf-8")
         assert text.count("make check-agent-plugin-links") >= 2, "checklist item 7 and the gate map"
         assert "Check links inside each built agent plugin package" in text
 
@@ -121,10 +121,10 @@ class TestTheContributingSkillNamesTheStep:
 class TestOnePackageAtATime:
     def test_a_package_is_not_satisfied_by_another_packages_files(self, tmp_path, monkeypatch):
         """Each package is built into its own directory, so a sibling package cannot resolve a link."""
-        skills = _skill(tmp_path, "[x](../../../cao-other/README.md)")
+        skills = _skill(tmp_path, "[x](../../../museloop-other/README.md)")
         monkeypatch.setattr(bap, "CANONICAL_SKILLS_DIR", skills)
         scratch = tmp_path / "scratch"
-        (scratch / "cao-other").mkdir(parents=True)
-        (scratch / "cao-other" / "README.md").write_text("# other\n", encoding="utf-8")
+        (scratch / "museloop-other").mkdir(parents=True)
+        (scratch / "museloop-other" / "README.md").write_text("# other\n", encoding="utf-8")
         problems = bap.package_link_problems(CONFIG, "1.2.3", scratch)
         assert len(problems) == 1 and "escapes" in problems[0], problems

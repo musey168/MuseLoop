@@ -5,9 +5,9 @@ E2E tests require:
   claude, kiro-cli, gemini, copilot, or grok)
 - tmux available on the system
 
-The CAO server is started automatically by the ``cao_server`` fixture from
-``test.fixtures.cao_server``. New tests should consume ``cao_server`` /
-``cao_terminal`` directly. The ``API_BASE_URL`` patch loop below is a
+The MUSELOOP server is started automatically by the ``museloop_server`` fixture from
+``test.fixtures.museloop_server``. New tests should consume ``museloop_server`` /
+``museloop_terminal`` directly. The ``API_BASE_URL`` patch loop below is a
 back-compat shim for the 12 older modules that import the constant at
 module top.
 
@@ -21,25 +21,25 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from test.fixtures.cao_server import CaoServer, _patch_api_base_url_for_e2e
+from test.fixtures.museloop_server import MuseloopServer, _patch_api_base_url_for_e2e
 
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import API_BASE_URL
+from museloop.constants import API_BASE_URL
 
 
 @pytest.fixture(scope="session", autouse=True)
-def require_cao_server(cao_server: CaoServer):
-    """Delegates to the managed ``cao_server`` subprocess fixture.
+def require_museloop_server(museloop_server: MuseloopServer):
+    """Delegates to the managed ``museloop_server`` subprocess fixture.
 
     Also patches ``API_BASE_URL`` everywhere it has been bound at import
     time by the 12 older e2e modules, so their helper f-strings resolve
     to the dynamically-allocated port. Originals are restored on teardown.
     """
-    restore = _patch_api_base_url_for_e2e(cao_server)
+    restore = _patch_api_base_url_for_e2e(museloop_server)
     try:
-        yield cao_server
+        yield museloop_server
     finally:
         restore()
 
@@ -77,9 +77,9 @@ def _kiro_logged_in() -> tuple[bool, str]:
     """``kiro-cli whoami`` in the developer's real HOME, once per session.
 
     The managed server seeds kiro's login into its redirected HOME by symlink
-    (``test.fixtures.cao_server._seed_kiro_e2e_state``), so a kiro that is
+    (``test.fixtures.museloop_server._seed_kiro_e2e_state``), so a kiro that is
     logged out here is logged out there too -- and there it would open the
-    SSO device-login flow and sit at "Opening browser..." until CAO's
+    SSO device-login flow and sit at "Opening browser..." until MUSELOOP's
     agent-prompt timeout. Skipping is the honest outcome for that machine.
     """
     if "result" not in _KIRO_LOGIN:
@@ -125,13 +125,13 @@ def require_kiro():
 
 @pytest.fixture()
 def kiro_profiles_in_server_home(
-    require_kiro, require_cao_server: CaoServer
+    require_kiro, require_museloop_server: MuseloopServer
 ) -> dict[str, dict[str, object]]:
     """Install the profiles the Kiro e2e cases launch INTO THE MANAGED SERVER'S HOME.
 
     The server runs with ``$HOME`` redirected to a per-session tmp dir, and the
     kiro-cli it spawns reads ``$HOME/.kiro/agents/<profile>.json`` from that
-    HOME. A profile a developer installs with ``cao install`` lands in the real
+    HOME. A profile a developer installs with ``museloop install`` lands in the real
     HOME and is never seen, so without this step ``--agent code_supervisor``
     resolves to no installed agent and a "restricted supervisor" case exercises
     Kiro's default agent instead: bash then runs because there was no
@@ -141,7 +141,7 @@ def kiro_profiles_in_server_home(
     returns the agent JSON each profile produced so the case can assert the
     policy it claims to exercise before launching anything.
     """
-    home = require_cao_server.home_dir
+    home = require_museloop_server.home_dir
     env = os.environ.copy()
     env["HOME"] = str(home)
     configs: dict[str, dict[str, object]] = {}
@@ -150,7 +150,7 @@ def kiro_profiles_in_server_home(
             [
                 sys.executable,
                 "-m",
-                "cli_agent_orchestrator.cli.main",
+                "museloop.cli.main",
                 "install",
                 name,
                 "--provider",
@@ -162,7 +162,7 @@ def kiro_profiles_in_server_home(
             timeout=180,
         )
         assert proc.returncode == 0, (
-            f"cao install {name} --provider kiro_cli failed in HOME={home}:\n"
+            f"museloop install {name} --provider kiro_cli failed in HOME={home}:\n"
             f"{proc.stdout}\n{proc.stderr}"
         )
         agent_file = home / ".kiro" / "agents" / f"{name}.json"
@@ -233,7 +233,7 @@ def require_cursor():
 
 
 @pytest.fixture()
-def require_grok(require_cao_server: CaoServer):
+def require_grok(require_museloop_server: MuseloopServer):
     """Skip unless the official Grok Build CLI is installed and authenticated."""
     if not _cli_available("grok"):
         pytest.skip("Grok Build CLI not installed; see docs/grok-cli.md for installation")
@@ -247,21 +247,21 @@ def require_grok(require_cao_server: CaoServer):
             "or set XAI_API_KEY before running Grok e2e tests"
         )
 
-    # The managed e2e server deliberately redirects HOME to isolate CAO state.
+    # The managed e2e server deliberately redirects HOME to isolate MUSELOOP state.
     # Mirror production's narrow auth reuse by linking only auth.json into that
     # disposable HOME; never copy credential contents into test artifacts.
     if auth_source.is_file():
-        isolated_grok_home = require_cao_server.home_dir / ".grok"
+        isolated_grok_home = require_museloop_server.home_dir / ".grok"
         isolated_grok_home.mkdir(mode=0o700, exist_ok=True)
         auth_link = isolated_grok_home / "auth.json"
         if not auth_link.exists():
             auth_link.symlink_to(auth_source)
 
     # Orchestration e2e tests use the repository's assign example profiles.
-    # Seed copies into the same disposable CAO home so the managed server can
+    # Seed copies into the same disposable MUSELOOP home so the managed server can
     # resolve them without reading or modifying the developer's real store.
     repo_root = Path(__file__).resolve().parents[2]
-    isolated_store = require_cao_server.home_dir / ".aws" / "cli-agent-orchestrator" / "agent-store"
+    isolated_store = require_museloop_server.home_dir / ".museloop" / "agent-store"
     isolated_store.mkdir(parents=True, mode=0o700, exist_ok=True)
     for profile_name in ("analysis_supervisor", "data_analyst", "report_generator"):
         source = repo_root / "examples" / "assign" / f"{profile_name}.md"
@@ -271,7 +271,7 @@ def require_grok(require_cao_server: CaoServer):
 
 
 @pytest.fixture()
-def require_minimax_code(require_cao_server: CaoServer):
+def require_minimax_code(require_museloop_server: MuseloopServer):
     """Skip unless MiniMax Code is installed and has reusable local authentication."""
     if not _cli_available("mcode"):
         pytest.skip("MiniMax Code CLI not installed; see docs/minimax-code.md for installation")
@@ -282,7 +282,7 @@ def require_minimax_code(require_cao_server: CaoServer):
     if not any((source_home / name).exists() for name in auth_names):
         pytest.skip("MiniMax Code is installed but not authenticated; run `mcode login`")
 
-    isolated_home = require_cao_server.home_dir / ".minimax"
+    isolated_home = require_museloop_server.home_dir / ".minimax"
     isolated_home.mkdir(mode=0o700, exist_ok=True)
     for name in ("config.yaml", "local-runtime.auth.json"):
         source = source_home / name
@@ -296,7 +296,7 @@ def require_minimax_code(require_cao_server: CaoServer):
         shutil.copytree(source_cli_auth, target_cli_auth)
 
     repo_root = Path(__file__).resolve().parents[2]
-    isolated_store = require_cao_server.home_dir / ".aws" / "cli-agent-orchestrator" / "agent-store"
+    isolated_store = require_museloop_server.home_dir / ".museloop" / "agent-store"
     isolated_store.mkdir(parents=True, mode=0o700, exist_ok=True)
     for profile_name in ("analysis_supervisor", "data_analyst", "report_generator"):
         source = repo_root / "examples" / "assign" / f"{profile_name}.md"
@@ -312,7 +312,7 @@ def create_terminal(
     retries: int = 1,
     retry_delay: float = 30.0,
 ):
-    """Create a CAO session + terminal via the API.
+    """Create a MUSELOOP session + terminal via the API.
 
     Returns (terminal_id, actual_session_name).
 
@@ -381,10 +381,10 @@ def wait_for_status(
 
 
 def send_handoff_message(terminal_id: str, message: str, provider: str) -> None:
-    """Send a message to the terminal, with [CAO Handoff] prefix for codex."""
+    """Send a message to the terminal, with [MUSELOOP Handoff] prefix for codex."""
     if provider == "codex":
         full_message = (
-            "[CAO Handoff] Supervisor terminal ID: test-supervisor-e2e. "
+            "[MUSELOOP Handoff] Supervisor terminal ID: test-supervisor-e2e. "
             "This is a blocking handoff \u2014 the orchestrator will automatically "
             "capture your response when you finish. Complete the task and output "
             "your results directly. Do NOT use send_message to notify the supervisor "
@@ -425,7 +425,7 @@ def cleanup_terminal(terminal_id: str, session_name: str) -> None:
 
 
 @pytest.fixture()
-def require_qwen_cli(require_cao_server: CaoServer):
+def require_qwen_cli(require_museloop_server: MuseloopServer):
     """Use one native auth store; never snapshot rotating subscription credentials."""
     if not _cli_available("qwen"):
         pytest.skip("Qwen Code (qwen) not installed")
@@ -437,7 +437,7 @@ def require_qwen_cli(require_cao_server: CaoServer):
         )
     if not (Path(native_home).expanduser() / "settings.json").is_file():
         pytest.skip("Authenticate Qwen before running its live tests")
-    store = require_cao_server.home_dir / ".aws" / "cli-agent-orchestrator" / "agent-store"
+    store = require_museloop_server.home_dir / ".museloop" / "agent-store"
     store.mkdir(mode=0o700, parents=True, exist_ok=True)
     repo = Path(__file__).resolve().parents[2]
     for name in ("analysis_supervisor", "data_analyst", "report_generator"):

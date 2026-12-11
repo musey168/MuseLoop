@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from cli_agent_orchestrator.services.vault import config as vault_config
-from cli_agent_orchestrator.services.vault.config import (
+from museloop.services.vault import config as vault_config
+from museloop.services.vault.config import (
     ALWAYS_EXCLUDED_PATTERNS,
     VaultConfig,
 )
@@ -23,11 +23,11 @@ def _document(root: str) -> dict:
             {
                 "id": "primary",
                 "root": root,
-                "managed_folder": "CAO",
+                "managed_folder": "MUSELOOP",
                 "exclude": ["Private/**"],
                 "mappings": [
                     {
-                        "folder": "CAO",
+                        "folder": "MUSELOOP",
                         "scope": "agent",
                         "scope_id": "writer",
                         "writable": True,
@@ -47,8 +47,8 @@ def _load(document: dict) -> VaultConfig:
 
 
 def _set_invalid_managed_folder(document: dict, root: Path) -> None:
-    document["vaults"][0]["managed_folder"] = "CAO Notes"
-    document["vaults"][0]["mappings"][0]["folder"] = "CAO Notes"
+    document["vaults"][0]["managed_folder"] = "MUSELOOP Notes"
+    document["vaults"][0]["mappings"][0]["folder"] = "MUSELOOP Notes"
 
 
 def test_folder_accepts_real_vault_characters(tmp_path):
@@ -100,7 +100,7 @@ def test_folder_accepts_real_vault_characters(tmp_path):
         ),
         (
             9,
-            lambda document, root: document["vaults"][0]["mappings"][1].update(folder="CAO/nested"),
+            lambda document, root: document["vaults"][0]["mappings"][1].update(folder="MUSELOOP/nested"),
             "must not overlap",
         ),
         (
@@ -175,7 +175,7 @@ def test_rule_5_rejects_memory_base_overlap(tmp_path, monkeypatch):
         _load(document)
 
 
-@pytest.mark.parametrize("folder", [".", "./CAO"])
+@pytest.mark.parametrize("folder", [".", "./MUSELOOP"])
 def test_rule_7_rejects_dot_segments_that_bypass_mapping_overlap(tmp_path, folder):
     document = _document(str(tmp_path))
     document["vaults"][0]["mappings"][1].update(folder=folder, inject=True)
@@ -185,7 +185,7 @@ def test_rule_7_rejects_dot_segments_that_bypass_mapping_overlap(tmp_path, folde
 
 
 def test_rule_9_casefolds_mapping_paths_before_prefix_comparison():
-    assert vault_config._is_path_prefix("CAO", "cao")
+    assert vault_config._is_path_prefix("MUSELOOP", "museloop")
     assert vault_config._is_path_prefix("Références", "Références")
 
 
@@ -289,7 +289,7 @@ def test_rule_18_rejects_values_over_every_ceiling(tmp_path, key, limit, target)
 
 
 def test_rule_19_always_excluded_paths_are_fixed_data():
-    assert ALWAYS_EXCLUDED_PATTERNS == (".obsidian/", ".trash/", ".git/", "_cao-*")
+    assert ALWAYS_EXCLUDED_PATTERNS == (".obsidian/", ".trash/", ".git/", "_museloop-*")
 
 
 def test_secret_gate_defaults_to_reject(tmp_path):

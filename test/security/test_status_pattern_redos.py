@@ -52,9 +52,9 @@ from typing import Optional, Union
 
 import pytest
 
-from cli_agent_orchestrator.providers import codex, kimi_cli, minimax_code
-from cli_agent_orchestrator.utils import text as text_utils
-from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+from museloop.providers import codex, kimi_cli, minimax_code
+from museloop.utils import text as text_utils
+from museloop.utils.text import strip_terminal_escapes
 
 # The forms before #771 (3fadf383^), so every growth check is shown to fail on them.
 OLD_COMPLETION = r"(?:^|\n)\s*└\s+Completed in\s+\d"

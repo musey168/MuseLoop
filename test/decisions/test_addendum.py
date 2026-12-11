@@ -12,19 +12,19 @@ import pytest
     [
         None,
         {},
-        {"CAO_WORKFLOW_STEP_ID": "step"},
-        {"CAO_WORKFLOW_RUN_ID": "live"},
-        {"CAO_WORKFLOW_RUN_ID": "unknown", "CAO_WORKFLOW_STEP_ID": "step"},
-        {"CAO_WORKFLOW_RUN_ID": "other", "CAO_WORKFLOW_STEP_ID": "step"},
-        {"CAO_WORKFLOW_RUN_ID": "live", "CAO_WORKFLOW_STEP_ID": "step"},
+        {"MUSELOOP_WORKFLOW_STEP_ID": "step"},
+        {"MUSELOOP_WORKFLOW_RUN_ID": "live"},
+        {"MUSELOOP_WORKFLOW_RUN_ID": "unknown", "MUSELOOP_WORKFLOW_STEP_ID": "step"},
+        {"MUSELOOP_WORKFLOW_RUN_ID": "other", "MUSELOOP_WORKFLOW_STEP_ID": "step"},
+        {"MUSELOOP_WORKFLOW_RUN_ID": "live", "MUSELOOP_WORKFLOW_STEP_ID": "step"},
     ],
 )
 def test_script_step_detector_and_recorders_agree(env, monkeypatch, tmp_path):
-    from cli_agent_orchestrator.decisions.owner import launch_owner
-    from cli_agent_orchestrator.services import script_runner
+    from museloop.decisions.owner import launch_owner
+    from museloop.services import script_runner
 
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
     monkeypatch.setattr(
         script_runner,
         "run_registry",
@@ -32,8 +32,8 @@ def test_script_step_detector_and_recorders_agree(env, monkeypatch, tmp_path):
     )
     expected = (
         env is not None
-        and env.get("CAO_WORKFLOW_RUN_ID") == "live"
-        and env.get("CAO_WORKFLOW_STEP_ID") == "step"
+        and env.get("MUSELOOP_WORKFLOW_RUN_ID") == "live"
+        and env.get("MUSELOOP_WORKFLOW_STEP_ID") == "step"
     )
     assert script_runner.script_step_of(env) == (("live", "step") if expected else None)
     owner = launch_owner("run_step", {"env_vars": env}) == "workflow_step"
@@ -49,8 +49,8 @@ def test_script_step_detector_and_recorders_agree(env, monkeypatch, tmp_path):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("target", ["ephemeral", "installed"])
 async def test_purpose_is_redacted_and_never_retained(setup_engine, target):
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import DecisionRequest
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import DecisionRequest
 
     engine, req, decider, store, events, settings = setup_engine
     secret = "ghp_" + "z" * 36
@@ -93,8 +93,8 @@ async def test_purpose_is_redacted_and_never_retained(setup_engine, target):
 
 @pytest.mark.asyncio
 async def test_fixed_table_receives_redacted_purpose_and_ignores_it(setup_engine):
-    from cli_agent_orchestrator.decisions.fixed_table import FixedTableDecider
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.fixed_table import FixedTableDecider
+    from museloop.decisions.targets import TargetKind
 
     engine, req, decider, store, events, settings = setup_engine
     table = FixedTableDecider()
@@ -124,10 +124,10 @@ async def test_fixed_table_receives_redacted_purpose_and_ignores_it(setup_engine
 async def test_conformance_adapter_carries_purpose(tmp_path, monkeypatch):
     from test.fixtures.decision_conformance import ConfidentDecider, EngineAdapter
 
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.targets import TargetKind
 
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path / "cao"))
+    monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path / "museloop"))
     adapter = EngineAdapter(tmp_path)
     adapter.target = TargetKind.EPHEMERAL
     decider = ConfidentDecider()
@@ -160,13 +160,13 @@ async def test_conformance_adapter_carries_purpose(tmp_path, monkeypatch):
 async def test_typed_policy_reason_matches_rejected_record(
     setup_engine, reason, expected_type, detail
 ):
-    from cli_agent_orchestrator.decisions.policy import (
+    from museloop.decisions.policy import (
         DecisionInputError,
         PolicyBounds,
         PolicyConfigError,
         PolicyViolation,
     )
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.targets import TargetKind
 
     engine, req, decider, store, events, settings = setup_engine
     request = replace(req, field_states={"model.route": "auto"})
@@ -204,12 +204,12 @@ async def test_typed_policy_reason_matches_rejected_record(
 
 @pytest.mark.asyncio
 async def test_malformed_input_has_no_policy_reason(setup_engine):
-    from cli_agent_orchestrator.decisions.policy import (
+    from museloop.decisions.policy import (
         DecisionInputError,
         PolicyConfigError,
         PolicyViolation,
     )
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.targets import TargetKind
 
     engine, req, _, store, _, _ = setup_engine
     with pytest.raises(DecisionInputError) as raised:

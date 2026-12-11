@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.services.terminal_service import (
+from museloop.services.terminal_service import (
     exit_terminal_cli,
     get_working_directory,
     list_siblings,
@@ -13,7 +13,7 @@ from cli_agent_orchestrator.services.terminal_service import (
 
 
 def test_grok_uses_runtime_skills_with_native_tool_enforcement():
-    from cli_agent_orchestrator.services.terminal_service import (
+    from museloop.services.terminal_service import (
         RUNTIME_SKILL_PROMPT_PROVIDERS,
         SOFT_ENFORCEMENT_PROVIDERS,
     )
@@ -26,10 +26,10 @@ def test_none_enforcement_providers_are_in_the_soft_set():
     """hermes and cursor_cli apply no restriction, so the create-terminal warning
     must fire for a restricted profile on them, and must not for a provider that
     enforces natively. kiro_cli (the default provider) left this set when
-    `cao install` started writing the policy into the agent JSON's `tools`; a
+    `museloop install` started writing the policy into the agent JSON's `tools`; a
     profile installed before that is caught by the stale-install warning instead
     (see kiro_install_predates_native_enforcement)."""
-    from cli_agent_orchestrator.services.terminal_service import SOFT_ENFORCEMENT_PROVIDERS
+    from museloop.services.terminal_service import SOFT_ENFORCEMENT_PROVIDERS
 
     assert {"hermes", "cursor_cli"} <= SOFT_ENFORCEMENT_PROVIDERS
     assert {"claude_code", "copilot_cli", "opencode_cli", "grok_cli", "kiro_cli"}.isdisjoint(
@@ -38,7 +38,7 @@ def test_none_enforcement_providers_are_in_the_soft_set():
 
 
 def test_minimax_code_uses_runtime_skills_with_soft_tool_enforcement():
-    from cli_agent_orchestrator.services.terminal_service import (
+    from museloop.services.terminal_service import (
         RUNTIME_SKILL_PROMPT_PROVIDERS,
         SOFT_ENFORCEMENT_PROVIDERS,
     )
@@ -47,14 +47,14 @@ def test_minimax_code_uses_runtime_skills_with_soft_tool_enforcement():
     assert "mcode" in SOFT_ENFORCEMENT_PROVIDERS
 
 
-_TS = "cli_agent_orchestrator.services.terminal_service"
+_TS = "museloop.services.terminal_service"
 
 
 class TestTerminalServiceWorkingDirectory:
     """Test terminal service working directory functionality."""
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_working_directory_success(self, mock_get_metadata, mock_tmux_client):
         """Test successful working directory retrieval."""
         # Arrange
@@ -76,8 +76,8 @@ class TestTerminalServiceWorkingDirectory:
             "test-session", "test-window"
         )
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_working_directory_terminal_not_found(self, mock_get_metadata, mock_tmux_client):
         """Test ValueError when terminal not found."""
         # Arrange
@@ -91,8 +91,8 @@ class TestTerminalServiceWorkingDirectory:
         mock_get_metadata.assert_called_once_with(terminal_id)
         mock_tmux_client.get_pane_working_directory.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_working_directory_returns_none(self, mock_get_metadata, mock_tmux_client):
         """Test when pane has no working directory."""
         # Arrange
@@ -113,8 +113,8 @@ class TestTerminalServiceWorkingDirectory:
             "test-session", "test-window"
         )
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_working_directory_returns_directory_from_tmux_pane(
         self, mock_get_metadata, mock_tmux_client
     ):
@@ -123,7 +123,7 @@ class TestTerminalServiceWorkingDirectory:
         terminal_id = "test-terminal-789"
         pane_dir = "/workspace/my-project/src"
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-workspace",
+            "tmux_session": "museloop-workspace",
             "tmux_window": "developer-xyz",
         }
         mock_tmux_client.get_pane_working_directory.return_value = pane_dir
@@ -134,11 +134,11 @@ class TestTerminalServiceWorkingDirectory:
         # Assert
         assert result == pane_dir
         mock_tmux_client.get_pane_working_directory.assert_called_once_with(
-            "cao-workspace", "developer-xyz"
+            "museloop-workspace", "developer-xyz"
         )
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_get_working_directory_raises_for_nonexistent_terminal(
         self, mock_get_metadata, mock_tmux_client
     ):
@@ -156,9 +156,9 @@ class TestTerminalServiceWorkingDirectory:
 class TestSendSpecialKey:
     """Tests for send_special_key function."""
 
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_special_key_sends_key_via_tmux_client(
         self, mock_get_metadata, mock_tmux_client, mock_update_last_active
     ):
@@ -166,7 +166,7 @@ class TestSendSpecialKey:
         # Arrange
         terminal_id = "test-terminal-001"
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
 
@@ -176,13 +176,13 @@ class TestSendSpecialKey:
         # Assert
         assert result is True
         mock_tmux_client.send_special_key.assert_called_once_with(
-            "cao-session", "developer-abcd", "C-d"
+            "museloop-session", "developer-abcd", "C-d"
         )
         mock_update_last_active.assert_called_once_with(terminal_id)
 
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_special_key_ctrl_c(
         self, mock_get_metadata, mock_tmux_client, mock_update_last_active
     ):
@@ -190,7 +190,7 @@ class TestSendSpecialKey:
         # Arrange
         terminal_id = "test-terminal-002"
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "reviewer-efgh",
         }
 
@@ -200,11 +200,11 @@ class TestSendSpecialKey:
         # Assert
         assert result is True
         mock_tmux_client.send_special_key.assert_called_once_with(
-            "cao-session", "reviewer-efgh", "C-c"
+            "museloop-session", "reviewer-efgh", "C-c"
         )
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_special_key_terminal_not_found(self, mock_get_metadata, mock_tmux_client):
         """Test that send_special_key raises ValueError when terminal not found."""
         # Arrange
@@ -216,14 +216,14 @@ class TestSendSpecialKey:
 
         mock_tmux_client.send_special_key.assert_not_called()
 
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_special_key_propagates_tmux_errors(self, mock_get_metadata, mock_tmux_client):
         """Test that send_special_key propagates exceptions from tmux client."""
         # Arrange
         terminal_id = "test-terminal-003"
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-ijkl",
         }
         mock_tmux_client.send_special_key.side_effect = Exception("Tmux send error")
@@ -232,9 +232,9 @@ class TestSendSpecialKey:
         with pytest.raises(Exception, match="Tmux send error"):
             send_special_key(terminal_id, "Escape")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_special_key_escape(
         self, mock_get_metadata, mock_tmux_client, mock_update_last_active
     ):
@@ -242,7 +242,7 @@ class TestSendSpecialKey:
         # Arrange
         terminal_id = "test-terminal-004"
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-mnop",
         }
 
@@ -252,7 +252,7 @@ class TestSendSpecialKey:
         # Assert
         assert result is True
         mock_tmux_client.send_special_key.assert_called_once_with(
-            "cao-session", "developer-mnop", "Escape"
+            "museloop-session", "developer-mnop", "Escape"
         )
 
 
@@ -327,7 +327,7 @@ class TestListSiblingsDepthClamping:
     ):
         """A caller with no group participates in no discovery (#432) --
         must short-circuit before ever calling the prefix-match query."""
-        mock_get_metadata.return_value = {"group": None, "tmux_session": "cao-sess"}
+        mock_get_metadata.return_value = {"group": None, "tmux_session": "museloop-sess"}
 
         result = list_siblings("caller-1", depth=2)
 
@@ -343,7 +343,7 @@ class TestListSiblingsDepthClamping:
         own full group."""
         mock_get_metadata.return_value = {
             "group": ["tenant_1", "project_5", "folder_9"],
-            "tmux_session": "cao-sess",
+            "tmux_session": "museloop-sess",
         }
         mock_list_prefix.return_value = []
 
@@ -352,7 +352,7 @@ class TestListSiblingsDepthClamping:
         mock_list_prefix.assert_called_once_with(
             "caller-1",
             ["tenant_1", "project_5", "folder_9"],
-            caller_session="cao-sess",
+            caller_session="museloop-sess",
             cross_session=False,
         )
 
@@ -363,14 +363,14 @@ class TestListSiblingsDepthClamping:
         its own scope by asking for more than it has (#432)."""
         mock_get_metadata.return_value = {
             "group": ["tenant_1", "project_5"],
-            "tmux_session": "cao-sess",
+            "tmux_session": "museloop-sess",
         }
         mock_list_prefix.return_value = []
 
         list_siblings("caller-1", depth=99)
 
         mock_list_prefix.assert_called_once_with(
-            "caller-1", ["tenant_1", "project_5"], caller_session="cao-sess", cross_session=False
+            "caller-1", ["tenant_1", "project_5"], caller_session="museloop-sess", cross_session=False
         )
 
     @patch(f"{_TS}.list_siblings_by_group_prefix")
@@ -378,14 +378,14 @@ class TestListSiblingsDepthClamping:
     def test_depth_within_range_uses_exact_prefix(self, mock_get_metadata, mock_list_prefix):
         mock_get_metadata.return_value = {
             "group": ["tenant_1", "project_5", "folder_9"],
-            "tmux_session": "cao-sess",
+            "tmux_session": "museloop-sess",
         }
         mock_list_prefix.return_value = []
 
         list_siblings("caller-1", depth=2)
 
         mock_list_prefix.assert_called_once_with(
-            "caller-1", ["tenant_1", "project_5"], caller_session="cao-sess", cross_session=False
+            "caller-1", ["tenant_1", "project_5"], caller_session="museloop-sess", cross_session=False
         )
 
     @patch(f"{_TS}.list_siblings_by_group_prefix")
@@ -399,14 +399,14 @@ class TestListSiblingsDepthClamping:
         defense in depth, not a documented public entry point for 0."""
         mock_get_metadata.return_value = {
             "group": ["tenant_1", "project_5"],
-            "tmux_session": "cao-sess",
+            "tmux_session": "museloop-sess",
         }
         mock_list_prefix.return_value = []
 
         list_siblings("caller-1", depth=0)
 
         mock_list_prefix.assert_called_once_with(
-            "caller-1", ["tenant_1"], caller_session="cao-sess", cross_session=False
+            "caller-1", ["tenant_1"], caller_session="museloop-sess", cross_session=False
         )
 
     @patch(f"{_TS}.list_siblings_by_group_prefix")
@@ -414,14 +414,14 @@ class TestListSiblingsDepthClamping:
     def test_negative_depth_is_clamped_up_to_one(self, mock_get_metadata, mock_list_prefix):
         mock_get_metadata.return_value = {
             "group": ["tenant_1", "project_5"],
-            "tmux_session": "cao-sess",
+            "tmux_session": "museloop-sess",
         }
         mock_list_prefix.return_value = []
 
         list_siblings("caller-1", depth=-5)
 
         mock_list_prefix.assert_called_once_with(
-            "caller-1", ["tenant_1"], caller_session="cao-sess", cross_session=False
+            "caller-1", ["tenant_1"], caller_session="museloop-sess", cross_session=False
         )
 
     @patch(f"{_TS}.status_monitor")
@@ -430,7 +430,7 @@ class TestListSiblingsDepthClamping:
     def test_returns_prefix_match_results_unchanged(
         self, mock_get_metadata, mock_list_prefix, mock_status_monitor
     ):
-        mock_get_metadata.return_value = {"group": ["tenant_1"], "tmux_session": "cao-sess"}
+        mock_get_metadata.return_value = {"group": ["tenant_1"], "tmux_session": "museloop-sess"}
         mock_list_prefix.return_value = [{"id": "sib-1", "group": ["tenant_1"], "metadata": None}]
         mock_status_monitor.get_status.return_value = MagicMock(value="idle")
 
@@ -453,7 +453,7 @@ class TestListSiblingsDepthClamping:
         (point-in-time, not a delivery guarantee -- see the docstring) so a
         discovering agent can skip an obviously-finished sibling. Each
         sibling's status is looked up individually, not assumed uniform."""
-        mock_get_metadata.return_value = {"group": ["tenant_1"], "tmux_session": "cao-sess"}
+        mock_get_metadata.return_value = {"group": ["tenant_1"], "tmux_session": "museloop-sess"}
         mock_list_prefix.return_value = [
             {"id": "sib-1", "group": ["tenant_1"], "metadata": None},
             {"id": "sib-2", "group": ["tenant_1"], "metadata": None},
@@ -473,23 +473,23 @@ class TestListSiblingsDepthClamping:
         """cross_session=True is an explicit opt-in the caller must pass
         through -- default is session-scoped (issue #432 design
         discussion)."""
-        mock_get_metadata.return_value = {"group": ["tenant_1"], "tmux_session": "cao-sess"}
+        mock_get_metadata.return_value = {"group": ["tenant_1"], "tmux_session": "museloop-sess"}
         mock_list_prefix.return_value = []
 
         list_siblings("caller-1", depth=1, cross_session=True)
 
         mock_list_prefix.assert_called_once_with(
-            "caller-1", ["tenant_1"], caller_session="cao-sess", cross_session=True
+            "caller-1", ["tenant_1"], caller_session="museloop-sess", cross_session=True
         )
 
     @patch(f"{_TS}.list_siblings_by_group_prefix")
     @patch(f"{_TS}.get_terminal_metadata")
     def test_cross_session_defaults_to_false(self, mock_get_metadata, mock_list_prefix):
-        mock_get_metadata.return_value = {"group": ["tenant_1"], "tmux_session": "cao-sess"}
+        mock_get_metadata.return_value = {"group": ["tenant_1"], "tmux_session": "museloop-sess"}
         mock_list_prefix.return_value = []
 
         list_siblings("caller-1", depth=1)
 
         mock_list_prefix.assert_called_once_with(
-            "caller-1", ["tenant_1"], caller_session="cao-sess", cross_session=False
+            "caller-1", ["tenant_1"], caller_session="museloop-sess", cross_session=False
         )

@@ -3,7 +3,7 @@
 One test (or more) per MUST row A-M1..A-M10 of the #1193 audit, plus the edge
 cases the design review added. Every conformant stream a test produces is checked
 by the Python pre-check (``test/_support/agui_conformance.py``) and, when
-``CAO_AGUI_CAPTURE_DIR`` is set, written there as ``<test>.sse`` so the pinned
+``MUSELOOP_AGUI_CAPTURE_DIR`` is set, written there as ``<test>.sse`` so the pinned
 ``@ag-ui/client`` ``verifyEvents`` gets the final word (``verify-ambient.mjs``).
 """
 
@@ -21,10 +21,10 @@ from typing import Any, Dict, List, Optional
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
+from museloop.api.main import app
 
 try:
-    from cli_agent_orchestrator.services.agui import ambient_run
+    from museloop.services.agui import ambient_run
 except ImportError:  # pragma: no cover - only before the conformant encoder existed (red run)
     ambient_run = None  # type: ignore[assignment]
 from test._support import agui_ambient_records as R
@@ -39,10 +39,10 @@ def _isolate_stop_and_incarnations(monkeypatch: pytest.MonkeyPatch):
     if ambient_run is not None:
         ambient_run.reset_stop()
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.get_session_incarnation",
+        "museloop.clients.database.get_session_incarnation",
         lambda name: f"inc-{name}",
     )
-    # No test reaches the real SessionLocal: by default CAO knows no terminal, and
+    # No test reaches the real SessionLocal: by default MUSELOOP knows no terminal, and
     # a test that needs one names it with _known_terminals().
     _known_terminals(monkeypatch)
     yield
@@ -51,7 +51,7 @@ def _isolate_stop_and_incarnations(monkeypatch: pytest.MonkeyPatch):
 
 
 def _capture(name: str, body: str) -> None:
-    out = os.environ.get("CAO_AGUI_CAPTURE_DIR")
+    out = os.environ.get("MUSELOOP_AGUI_CAPTURE_DIR")
     if out:
         Path(out).mkdir(parents=True, exist_ok=True)
         (Path(out) / f"{name}.sse").write_text(body, encoding="utf-8")
@@ -118,7 +118,7 @@ def test_every_frame_carries_type_in_data(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_every_frame_carries_type_in_data_on_post(monkeypatch: pytest.MonkeyPatch) -> None:
     install(monkeypatch, history=ALL[:6], live=ALL[6:])
-    code, body = _post(_run_input(forwardedProps={"cao": {"since": SINCE}}))
+    code, body = _post(_run_input(forwardedProps={"museloop": {"since": SINCE}}))
     assert code == 200
     events = _conformant("A-M1-post", body)
     assert all("type" in e for e in events)
@@ -179,17 +179,17 @@ def test_timestamp_is_integer_epoch_ms(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_two_sessions_do_not_open_two_runs(monkeypatch: pytest.MonkeyPatch) -> None:
-    other = dict(R.SESSION_LAUNCH, id="evt-x1", session_name="cao-other")
+    other = dict(R.SESSION_LAUNCH, id="evt-x1", session_name="museloop-other")
     # A terminal launch seen before its session's launch still gets the session first.
     early_terminal = dict(
-        R.TERMINAL_A_LAUNCH, id="evt-x2", session_name="cao-late", terminal_id="cccc3333"
+        R.TERMINAL_A_LAUNCH, id="evt-x2", session_name="museloop-late", terminal_id="cccc3333"
     )
     install(monkeypatch, live=[R.SESSION_LAUNCH, other, early_terminal])
     code, body = _get()
     events = _conformant("A-M5", body)
     assert _types(events).count("RUN_STARTED") == 1
     started = [e for e in events if e["type"] == "SUBAGENT_STARTED"]
-    late_session = next(i for i, e in enumerate(started) if e["name"] == "cao-late")
+    late_session = next(i for i, e in enumerate(started) if e["name"] == "museloop-late")
     late_terminal = next(
         i for i, e in enumerate(started) if e["subagentRunId"] == "terminal:cccc3333"
     )
@@ -206,7 +206,7 @@ def test_send_message_emits_no_text_message(monkeypatch: pytest.MonkeyPatch) -> 
     events = _conformant("A-M6", body)
     assert not [e for e in events if e["type"].startswith("TEXT_MESSAGE")]
     dispatched = [
-        e for e in events if e["type"] == "CUSTOM" and e["name"] == "cao.message_dispatched"
+        e for e in events if e["type"] == "CUSTOM" and e["name"] == "museloop.message_dispatched"
     ]
     assert len(dispatched) == 1 and dispatched[0]["value"]["receiver"] == "bbbb2222"
 
@@ -227,7 +227,7 @@ def test_ids_are_never_reused(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_relaunched_session_gets_a_new_subagent_run_id(monkeypatch: pytest.MonkeyPatch) -> None:
     incarnations = iter(["inc-1", "inc-2"])
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.get_session_incarnation",
+        "museloop.clients.database.get_session_incarnation",
         lambda name: next(incarnations),
     )
     relaunch = dict(R.SESSION_LAUNCH, id="evt-14", timestamp="2026-11-04T10:00:13.000000+00:00")
@@ -246,9 +246,9 @@ def test_relaunched_session_gets_a_new_subagent_run_id(monkeypatch: pytest.Monke
 def test_killed_session_finishes_its_subagents_and_leaves_the_run_open(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A kill is SUBAGENT_FINISHED with no outcome plus metadata.cao.endReason
+    # A kill is SUBAGENT_FINISHED with no outcome plus metadata.museloop.endReason
     # "killed". A stock 1.0 consumer reads an absent outcome as success (the 1.0
-    # subagent outcome has only success and suspended), so "killed" is CAO's
+    # subagent outcome has only success and suspended), so "killed" is MUSELOOP's
     # extension; this test pins that shape and that the run itself stays open.
     install(
         monkeypatch,
@@ -259,7 +259,7 @@ def test_killed_session_finishes_its_subagents_and_leaves_the_run_open(
     kill_at = [
         i
         for i, e in enumerate(events)
-        if e.get("metadata", {}).get("cao", {}).get("endReason") == "killed"
+        if e.get("metadata", {}).get("museloop", {}).get("endReason") == "killed"
     ]
     finished = [events[i] for i in kill_at]
     assert [e["type"] for e in finished] == ["SUBAGENT_FINISHED"] * 3
@@ -285,11 +285,11 @@ def test_killed_terminal_closes_its_tool_calls_first(monkeypatch: pytest.MonkeyP
         if e["type"] == "SUBAGENT_FINISHED" and e["subagentRunId"] == "terminal:aaaa1111"
     )
     assert end_i < fin_i
-    assert events[fin_i]["metadata"]["cao"]["endReason"] == "killed"
+    assert events[fin_i]["metadata"]["museloop"]["endReason"] == "killed"
 
 
 def _blocking_bus(monkeypatch: pytest.MonkeyPatch, live: List[Dict[str, Any]]) -> None:
-    import cli_agent_orchestrator.api.main as main  # noqa: F401  (installs the env via harness)
+    import museloop.api.main as main  # noqa: F401  (installs the env via harness)
 
     install(monkeypatch, live=live)
 
@@ -306,14 +306,14 @@ def _blocking_bus(monkeypatch: pytest.MonkeyPatch, live: List[Dict[str, Any]]) -
             await asyncio.Event().wait()  # never ends on its own
             yield {}  # pragma: no cover
 
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _Blocking())
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _Blocking())
 
 
 def test_server_stop_ends_run_cancelled(monkeypatch: pytest.MonkeyPatch) -> None:
     import uvicorn
 
     _blocking_bus(monkeypatch, [R.SESSION_LAUNCH, R.TERMINAL_A_LAUNCH, R.HANDOFF])
-    # The hook cao-server's main() installs before uvicorn.run; restored afterwards.
+    # The hook museloop-server's main() installs before uvicorn.run; restored afterwards.
     monkeypatch.setattr(uvicorn.Server, "handle_exit", uvicorn.Server.handle_exit)
     ambient_run.install_uvicorn_exit_hook()
     server = uvicorn.Server(uvicorn.Config(app))
@@ -330,7 +330,7 @@ def test_server_stop_ends_run_cancelled(monkeypatch: pytest.MonkeyPatch) -> None
     events = _conformant("A-M8-server-stop", body)
     last = events[-1]
     assert last["type"] == "RUN_FINISHED" and last["outcome"] == {"type": "cancelled"}
-    assert last["metadata"]["cao"]["endReason"] == "server_stop"
+    assert last["metadata"]["museloop"]["endReason"] == "server_stop"
     assert "TOOL_CALL_END" in _types(events)  # the open call was closed first
 
 
@@ -356,7 +356,7 @@ def _held_bus(monkeypatch: pytest.MonkeyPatch, live: List[Dict[str, Any]]) -> th
             while not released.is_set():
                 await asyncio.sleep(0.05)
 
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _Held())
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _Held())
     return released
 
 
@@ -380,14 +380,14 @@ def _get_timed(handler: Any, params: Dict[str, Any], released: threading.Event) 
 
 def test_server_stop_ends_a_legacy_stream(monkeypatch: pytest.MonkeyPatch) -> None:
     # Review note 2: the exit hook closed only the conformant streams, so an open
-    # framing=cao-legacy stream held uvicorn's shutdown until a second signal.
+    # framing=museloop-legacy stream held uvicorn's shutdown until a second signal.
     import uvicorn
 
     released = _held_bus(monkeypatch, [R.SESSION_LAUNCH])
     monkeypatch.setattr(uvicorn.Server, "handle_exit", uvicorn.Server.handle_exit)
     ambient_run.install_uvicorn_exit_hook()
     server = uvicorn.Server(uvicorn.Config(app))
-    code, body, elapsed = _get_timed(server.handle_exit, {"framing": "cao-legacy"}, released)
+    code, body, elapsed = _get_timed(server.handle_exit, {"framing": "museloop-legacy"}, released)
     assert code == 200
     assert elapsed < 4.0, f"the legacy stream ignored the stop signal ({elapsed:.1f} s)"
     assert server.should_exit
@@ -397,7 +397,7 @@ def test_server_stop_ends_a_legacy_stream(monkeypatch: pytest.MonkeyPatch) -> No
 def test_the_lifespan_hook_stops_streams_under_a_plain_uvicorn_launch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Review note 2: `uvicorn cli_agent_orchestrator.api.main:app` never runs
+    # Review note 2: `uvicorn museloop.api.main:app` never runs
     # main(), so install_uvicorn_exit_hook() never runs either. uvicorn installs
     # its own signal handler and then runs the lifespan, which wraps it.
     import uvicorn
@@ -418,7 +418,7 @@ def test_the_lifespan_hook_stops_streams_under_a_plain_uvicorn_launch(
     assert elapsed < 4.0, f"the stream ignored the stop signal ({elapsed:.1f} s)"
     assert server.should_exit  # uvicorn's own handler still ran
     events = _conformant("review-note2-plain-uvicorn", body)
-    assert events[-1]["metadata"]["cao"]["endReason"] == "server_stop"
+    assert events[-1]["metadata"]["museloop"]["endReason"] == "server_stop"
 
 
 def test_the_signal_stop_hook_wraps_once_and_only_a_callable_main_thread_handler() -> None:
@@ -455,7 +455,7 @@ def test_the_signal_stop_hook_wraps_once_and_only_a_callable_main_thread_handler
 def test_the_signal_stop_hook_leaves_the_patched_uvicorn_handler_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # cao-server's main() patches uvicorn.Server.handle_exit, so the handler
+    # museloop-server's main() patches uvicorn.Server.handle_exit, so the handler
     # uvicorn installs is a bound method of the patched function. The marker is
     # found through the bound method, so the lifespan does not wrap it again.
     import uvicorn
@@ -507,7 +507,7 @@ def test_max_seconds_ends_run_cancelled(monkeypatch: pytest.MonkeyPatch) -> None
     code, body = _get({"maxSeconds": 1})
     events = _conformant("A-M8-max-seconds", body)
     assert events[-1]["outcome"] == {"type": "cancelled"}
-    assert events[-1]["metadata"]["cao"]["endReason"] == "max_seconds"
+    assert events[-1]["metadata"]["museloop"]["endReason"] == "max_seconds"
 
 
 # --- A-M9 ---------------------------------------------------------------------
@@ -540,7 +540,7 @@ def test_unattributed_error_is_custom_and_run_continues(monkeypatch: pytest.Monk
     assert "RUN_ERROR" not in _types(events)
     types = _types(events)
     err_i = next(
-        i for i, e in enumerate(events) if e["type"] == "CUSTOM" and e["name"] == "cao.error"
+        i for i, e in enumerate(events) if e["type"] == "CUSTOM" and e["name"] == "museloop.error"
     )
     assert "RAW" in types[err_i + 1 :]  # the next record is still delivered: the run continues
     assert types[-1] == "RUN_FINISHED"
@@ -551,7 +551,7 @@ def test_overflow_ends_with_run_error_then_nothing(monkeypatch: pytest.MonkeyPat
     _, body = _get()
     events = _conformant("A-M9-overflow", body)
     assert events[-1]["type"] == "RUN_ERROR"
-    assert events[-1]["code"] == "cao.stream_overflow"
+    assert events[-1]["code"] == "museloop.stream_overflow"
 
 
 # --- A-M10 --------------------------------------------------------------------
@@ -699,7 +699,7 @@ def test_post_echoes_run_id_and_reads_protocol_version(
     ):
         install(monkeypatch)
         caplog.clear()
-        with caplog.at_level("WARNING", logger="cli_agent_orchestrator.api.main"):
+        with caplog.at_level("WARNING", logger="museloop.api.main"):
             code, body = _post(_run_input(protocolVersion=served))
         assert code == 200, served
         _conformant(f"added-post-version-{name}", body)
@@ -721,10 +721,10 @@ def test_post_rejects_resume_and_bad_input(monkeypatch: pytest.MonkeyPatch) -> N
     code, _ = _post({"threadId": "t"})  # missing required fields
     assert code == 422
     install(monkeypatch)
-    code, _ = _post(_run_input(forwardedProps={"cao": {"maxSeconds": 0}}))
+    code, _ = _post(_run_input(forwardedProps={"museloop": {"maxSeconds": 0}}))
     assert code == 400
     install(monkeypatch)
-    code, _ = _post(_run_input(forwardedProps={"cao": {"since": "yesterday"}}))
+    code, _ = _post(_run_input(forwardedProps={"museloop": {"since": "yesterday"}}))
     assert code == 400
 
 
@@ -732,7 +732,7 @@ def test_post_with_input_state_drops_replayed_deltas_before_the_snapshot(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     install(monkeypatch, history=[R.SESSION_LAUNCH, R.TERMINAL_B_LAUNCH, R.FILE_MOD])
-    _, body = _post(_run_input(state={"app": 1}, forwardedProps={"cao": {"since": SINCE}}))
+    _, body = _post(_run_input(state={"app": 1}, forwardedProps={"museloop": {"since": SINCE}}))
     events = _conformant("added-post-state", body)
     snap = _types(events).index("STATE_SNAPSHOT")
     assert "STATE_DELTA" not in _types(events)[:snap]
@@ -797,13 +797,13 @@ def test_max_seconds_holds_on_a_bus_that_never_drains(monkeypatch: pytest.Monkey
                 n += 1
                 yield dict(R.OTHER, id=f"busy-{n}")  # always ready: no idle pass
 
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _Busy())
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: _Busy())
     started = time.monotonic()
     _, body = _get({"maxSeconds": 1})
     elapsed = time.monotonic() - started
     events = _conformant("review-F3-busy-max-seconds", body)
     assert events[-1]["outcome"] == {"type": "cancelled"}
-    assert events[-1]["metadata"]["cao"]["endReason"] == "max_seconds"
+    assert events[-1]["metadata"]["museloop"]["endReason"] == "max_seconds"
     assert elapsed < 2.5, elapsed
 
 
@@ -825,9 +825,9 @@ def test_request_stop_is_reentrant_on_the_lock_holding_thread() -> None:
 
 
 # ---------------------------------------------------------------------------
-# #1232 review P3-1 / Note 3: only a terminal the run has open, or one CAO knows,
+# #1232 review P3-1 / Note 3: only a terminal the run has open, or one MUSELOOP knows,
 # owns an event. A label such as "operator" (MCP Apps operator tools) or
-# "supervisor" (cao-mcp-server without CAO_TERMINAL_ID) is not a subagent.
+# "supervisor" (museloop-mcp-server without MUSELOOP_TERMINAL_ID) is not a subagent.
 # ---------------------------------------------------------------------------
 
 
@@ -835,12 +835,12 @@ def _known_terminals(
     monkeypatch: pytest.MonkeyPatch, *known: str, labels: Optional[Dict[str, Dict[str, str]]] = None
 ) -> None:
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.terminal_exists",
+        "museloop.clients.database.terminal_exists",
         lambda terminal_id: terminal_id in known,
         raising=False,
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.get_terminal_label",
+        "museloop.clients.database.get_terminal_label",
         lambda terminal_id: (labels or {}).get(terminal_id) if terminal_id in known else None,
         raising=False,
     )
@@ -902,13 +902,13 @@ def test_a_sender_that_is_not_a_terminal_is_not_a_subagent(
     install(
         monkeypatch,
         live=[
-            _session_launch("p-1", "cao-a", "2026-11-04T10:00:00.000000+00:00"),
-            _terminal_launch("p-2", "cao-a", "abcd1234", "dev", "2026-11-04T10:00:01.000000+00:00"),
-            _assign("p-3", "cao-a", sender, "abcd1234", "2026-11-04T10:00:02.000000+00:00"),
-            _session_kill("p-4", "cao-a", "2026-11-04T10:00:03.000000+00:00"),
-            _session_launch("p-5", "cao-b", "2026-11-04T10:00:04.000000+00:00"),
-            _terminal_launch("p-6", "cao-b", "ef015678", "rev", "2026-11-04T10:00:05.000000+00:00"),
-            _assign("p-7", "cao-b", sender, "ef015678", "2026-11-04T10:00:06.000000+00:00"),
+            _session_launch("p-1", "museloop-a", "2026-11-04T10:00:00.000000+00:00"),
+            _terminal_launch("p-2", "museloop-a", "abcd1234", "dev", "2026-11-04T10:00:01.000000+00:00"),
+            _assign("p-3", "museloop-a", sender, "abcd1234", "2026-11-04T10:00:02.000000+00:00"),
+            _session_kill("p-4", "museloop-a", "2026-11-04T10:00:03.000000+00:00"),
+            _session_launch("p-5", "museloop-b", "2026-11-04T10:00:04.000000+00:00"),
+            _terminal_launch("p-6", "museloop-b", "ef015678", "rev", "2026-11-04T10:00:05.000000+00:00"),
+            _assign("p-7", "museloop-b", sender, "ef015678", "2026-11-04T10:00:06.000000+00:00"),
         ],
     )
     _, body = _get()
@@ -923,14 +923,14 @@ def test_a_sender_that_is_not_a_terminal_is_not_a_subagent(
     calls = [e for e in events if e["type"] == "TOOL_CALL_START"]
     assert [c["toolCallId"] for c in calls] == ["p-3", "p-7"]
     # Kept on the receiver's session, and the sender is still visible to a client.
-    assert [c.get("subagentRunId") for c in calls] == [sessions["cao-a"], sessions["cao-b"]]
-    assert [c["metadata"]["cao"]["sender"] for c in calls] == [sender, sender]
+    assert [c.get("subagentRunId") for c in calls] == [sessions["museloop-a"], sessions["museloop-b"]]
+    assert [c["metadata"]["museloop"]["sender"] for c in calls] == [sender, sender]
 
 
 def test_a_known_terminal_sender_owns_its_call_before_its_launch_is_seen(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The fix must not drop real terminals: one CAO knows (launched before this
+    # The fix must not drop real terminals: one MUSELOOP knows (launched before this
     # run's window) still owns its call.
     _known_terminals(monkeypatch, "cccc3333", "bbbb2222")
     install(
@@ -971,7 +971,7 @@ def test_a_replay_that_starts_after_a_launch_names_the_terminal(
     events = _conformant("review-note3-replay-names", body)
     started = {e["subagentRunId"]: e for e in events if e["type"] == "SUBAGENT_STARTED"}
     assert started["terminal:aaaa1111"]["name"] == "supervisor"
-    assert started["terminal:aaaa1111"]["metadata"]["cao"]["provider"] == "kiro_cli"
+    assert started["terminal:aaaa1111"]["metadata"]["museloop"]["provider"] == "kiro_cli"
     assert started["terminal:bbbb2222"]["name"] == "claude_code"  # no profile: the provider
 
 
@@ -981,7 +981,7 @@ def test_a_label_lookup_failure_keeps_the_generic_name(monkeypatch: pytest.Monke
     def broken(terminal_id: str) -> Dict[str, str]:
         raise RuntimeError("database is locked")
 
-    monkeypatch.setattr("cli_agent_orchestrator.clients.database.get_terminal_label", broken)
+    monkeypatch.setattr("museloop.clients.database.get_terminal_label", broken)
     install(monkeypatch, history=[R.SESSION_LAUNCH, R.HANDOFF])
     _, body = _get({"since": SINCE})
     events = _conformant("review-note3-label-failure", body)
@@ -1005,14 +1005,14 @@ def test_a_finished_terminal_owns_no_later_event(monkeypatch: pytest.MonkeyPatch
     _no_tag_outside_its_invocation(events)
     (call,) = [e for e in events if e["type"] == "TOOL_CALL_START"]
     assert call["subagentRunId"].startswith("session:")
-    assert call["metadata"]["cao"]["sender"] == "aaaa1111"
+    assert call["metadata"]["museloop"]["sender"] == "aaaa1111"
 
 
 def _call_to_an_unannounced_receiver(monkeypatch: pytest.MonkeyPatch) -> List[Dict[str, Any]]:
     """``operator`` assigns into a terminal of the same session that the run never
     announced (it started before the replay window), then the session ends.
 
-    The receiver is in the record's session, as CAO's one producer of these records
+    The receiver is in the record's session, as MUSELOOP's one producer of these records
     writes it. Because the run never opened the receiver, closing the session's
     open terminals does not reach the call; only the session's own close loop does.
     """
@@ -1020,10 +1020,10 @@ def _call_to_an_unannounced_receiver(monkeypatch: pytest.MonkeyPatch) -> List[Di
     install(
         monkeypatch,
         live=[
-            _session_launch("x-1", "cao-a", "2026-11-04T10:00:00.000000+00:00"),
-            _terminal_launch("x-2", "cao-a", "abcd1234", "dev", "2026-11-04T10:00:01.000000+00:00"),
-            _assign("x-3", "cao-a", "operator", "ef015678", "2026-11-04T10:00:02.000000+00:00"),
-            _session_kill("x-4", "cao-a", "2026-11-04T10:00:03.000000+00:00"),
+            _session_launch("x-1", "museloop-a", "2026-11-04T10:00:00.000000+00:00"),
+            _terminal_launch("x-2", "museloop-a", "abcd1234", "dev", "2026-11-04T10:00:01.000000+00:00"),
+            _assign("x-3", "museloop-a", "operator", "ef015678", "2026-11-04T10:00:02.000000+00:00"),
+            _session_kill("x-4", "museloop-a", "2026-11-04T10:00:03.000000+00:00"),
         ],
     )
     _, body = _get()
@@ -1042,7 +1042,7 @@ def test_a_session_owned_call_closes_before_its_session_finishes(
     session_a = next(
         e["subagentRunId"]
         for e in events
-        if e["type"] == "SUBAGENT_STARTED" and e["name"] == "cao-a"
+        if e["type"] == "SUBAGENT_STARTED" and e["name"] == "museloop-a"
     )
     assert "terminal:ef015678" not in {
         e["subagentRunId"] for e in events if e["type"] == "SUBAGENT_STARTED"
@@ -1060,18 +1060,18 @@ def test_a_call_the_session_close_ends_is_closed_by_completion(
     # closed: the stream is still open, and the run goes on.
     events = _call_to_an_unannounced_receiver(monkeypatch)
     (end,) = [e for e in events if e["type"] == "TOOL_CALL_END" and e["toolCallId"] == "x-3"]
-    assert end["metadata"]["cao"]["closedBy"] == "completion"
+    assert end["metadata"]["museloop"]["closedBy"] == "completion"
 
 
 def test_a_failing_terminal_lookup_keeps_the_event_on_the_session(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A DB error in the "does CAO know this terminal" check must not break the
+    # A DB error in the "does MUSELOOP know this terminal" check must not break the
     # stream: the event stays on the receiver's session and the run continues.
     def _boom(terminal_id: str) -> bool:
         raise RuntimeError("database unavailable")
 
-    monkeypatch.setattr("cli_agent_orchestrator.clients.database.terminal_exists", _boom)
+    monkeypatch.setattr("museloop.clients.database.terminal_exists", _boom)
     install(
         monkeypatch,
         live=[
@@ -1101,7 +1101,7 @@ def test_a_failing_terminal_lookup_keeps_the_event_on_the_session(
 def test_emit_ui_for_an_unknown_terminal_announces_no_subagent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Review Note 3: emit_ui with a terminal_id CAO does not know.
+    # Review Note 3: emit_ui with a terminal_id MUSELOOP does not know.
     _known_terminals(monkeypatch)
     ui = dict(R.GENERATIVE_UI, id="u-1", terminal_id="deadbeef")
     install(monkeypatch, live=[R.SESSION_LAUNCH, ui])
@@ -1110,7 +1110,7 @@ def test_emit_ui_for_an_unknown_terminal_announces_no_subagent(
     assert "terminal:deadbeef" not in {
         e["subagentRunId"] for e in events if e["type"] == "SUBAGENT_STARTED"
     }
-    (custom,) = [e for e in events if e["type"] == "CUSTOM" and e["name"] == "cao.generative_ui"]
+    (custom,) = [e for e in events if e["type"] == "CUSTOM" and e["name"] == "museloop.generative_ui"]
     assert custom.get("subagentRunId") != "terminal:deadbeef"
     _no_tag_outside_its_invocation(events)
 
@@ -1154,7 +1154,7 @@ def test_a_stream_opened_after_the_exit_signal_closes_at_once(
     _, body = _get()
     events = _conformant("review-note1-sticky-stop", body)
     assert events[-1]["type"] == "RUN_FINISHED"
-    assert events[-1]["metadata"]["cao"]["endReason"] == "server_stop"
+    assert events[-1]["metadata"]["museloop"]["endReason"] == "server_stop"
 
 
 def test_run_started_echoes_since_in_its_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1163,17 +1163,17 @@ def test_run_started_echoes_since_in_its_metadata(monkeypatch: pytest.MonkeyPatc
     _, body = _get({"since": since})
     events = _conformant("review-note1-since", body)
     assert events[0]["type"] == "RUN_STARTED"
-    assert events[0]["metadata"]["cao"]["since"] == since
+    assert events[0]["metadata"]["museloop"]["since"] == since
 
 
-def test_cao_server_main_installs_the_exit_hook_before_uvicorn_runs(
+def test_museloop_server_main_installs_the_exit_hook_before_uvicorn_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from unittest.mock import MagicMock, patch
 
     import uvicorn
 
-    import cli_agent_orchestrator.api.main as main_module
+    import museloop.api.main as main_module
 
     calls: List[str] = []
     monkeypatch.setattr(ambient_run, "install_uvicorn_exit_hook", lambda: calls.append("hook"))

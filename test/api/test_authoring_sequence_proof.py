@@ -50,9 +50,9 @@ from test.services.test_script_runner import _FakeProcess, _install_fake_spawn
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.mcp_server import server as mcp
-from cli_agent_orchestrator.services import (
+from museloop.api.main import app
+from museloop.mcp_server import server as mcp
+from museloop.services import (
     approval_store,
     script_runner,
     settings_service,
@@ -61,7 +61,7 @@ from cli_agent_orchestrator.services import (
 )
 
 CLEAN_SOURCE = '''"""summarize — a workflow an agent would author."""
-from cao_workflow import step, emit_output
+from museloop_workflow import step, emit_output
 
 handle = step(
     provider="claude_code",
@@ -74,7 +74,7 @@ emit_output({"summary": handle.output})
 '''
 
 UNRUNNABLE_SOURCE = '''"""A draft with a blocking lint error: step() without recovery=."""
-from cao_workflow import step
+from museloop_workflow import step
 
 step(provider="claude_code", agent="dev", prompt="go", step_id="s1")
 '''
@@ -99,10 +99,10 @@ def agent_world(tmp_path, monkeypatch):
     demonstrate the opposite of the requirement while showing green. Enforcement is switched on through
     the real setting, the way ``approval-enforcement-default`` established.
     """
-    from cli_agent_orchestrator import constants
-    from cli_agent_orchestrator.clients import database as database_client
+    from museloop import constants
+    from museloop.clients import database as database_client
 
-    db = tmp_path / "cao.db"
+    db = tmp_path / "museloop.db"
     monkeypatch.setattr(constants, "DATABASE_FILE", db)
     monkeypatch.setattr(database_client, "DATABASE_FILE", db, raising=False)
     monkeypatch.setattr(workflow_journal, "DATABASE_FILE", db, raising=False)
@@ -112,7 +112,7 @@ def agent_world(tmp_path, monkeypatch):
     settings = tmp_path / "settings.json"
     settings.write_text(json.dumps({"workflow": {"require_approval": True}}))
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
 
     specs = tmp_path / "workflows"
     specs.mkdir()
@@ -155,7 +155,7 @@ def _tool(name: str):
 def _approve_as_a_human_would(client: TestClient, plan_id: str) -> dict:
     """Grant the approval through the real route — the only sanctioned path.
 
-    NOT by disabling the gate and NOT by writing to the store directly. ``cao workflow approve`` is what
+    NOT by disabling the gate and NOT by writing to the store directly. ``museloop workflow approve`` is what
     a human runs, and this is the request it makes. There is deliberately no MCP tool that does this: an
     agent that could approve the plan it just wrote would make the gate decorative in exactly the case it
     was designed for.
@@ -186,7 +186,7 @@ def test_no_authoring_surface_accepts_a_format_parameter():
     """
     import inspect
 
-    from cli_agent_orchestrator.api.main import (
+    from museloop.api.main import (
         WorkflowCreateRequest,
         WorkflowUpdateRequest,
         WorkflowValidateRequest,
@@ -245,7 +245,7 @@ async def test_the_agent_tools_never_send_a_tier(agent_world, tmp_path, monkeypa
 
 def test_the_cli_authoring_verbs_offer_no_format_option():
     """The human surface, for the same reason — and ``--from-file`` is not a format choice."""
-    from cli_agent_orchestrator.cli.commands.workflow import create_cmd, update_cmd
+    from museloop.cli.commands.workflow import create_cmd, update_cmd
 
     for command in (create_cmd, update_cmd):
         names = {opt.name for opt in command.params}
@@ -284,7 +284,7 @@ async def test_an_agent_carries_a_workflow_from_a_draft_to_a_completed_run(
     assert created["content_hash"], "the hash comes back so a later update is a one-liner"
 
     # ── d. PRESENT THE PLAN: the first run of a new plan is refused BY DESIGN ─
-    proc = _FakeProcess(exit_rc=0, stdout=b'CAO_WORKFLOW_OUTPUT:{"summary": "ok"}\n')
+    proc = _FakeProcess(exit_rc=0, stdout=b'MUSELOOP_WORKFLOW_OUTPUT:{"summary": "ok"}\n')
     _install_fake_spawn(monkeypatch, proc)
     monkeypatch.setattr(script_runner, "_reconcile_orphans", _noop_sweep)
 

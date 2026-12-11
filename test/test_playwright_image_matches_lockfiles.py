@@ -1,7 +1,7 @@
 """The Playwright image in ci.yml must match the lockfile of each job that uses it, and be pinned by digest.
 
 The tag keeps the image in step with the locked playwright-core; the digest keeps a re-pushed tag from
-changing what CI runs. Refreshing both is described in skills/cao-contributing/SKILL.md."""
+changing what CI runs. Refreshing both is described in skills/museloop-contributing/SKILL.md."""
 
 import json
 import re
@@ -25,7 +25,7 @@ def test_playwright_image_matches_each_job_lockfile() -> None:
             continue
         assert match.group(2), (
             f"{name}: the Playwright image is pinned by tag only ({image}). "
-            "Pin it as <tag>@sha256:<digest>; see the refresh steps in skills/cao-contributing/SKILL.md."
+            "Pin it as <tag>@sha256:<digest>; see the refresh steps in skills/museloop-contributing/SKILL.md."
         )
         digests.add(match.group(2))
         default_dir = job.get("defaults", {}).get("run", {}).get("working-directory", ".")

@@ -19,7 +19,7 @@ from __future__ import annotations
 import pytest
 from starlette.routing import Match
 
-from cli_agent_orchestrator.api.main import app
+from museloop.api.main import app
 
 
 def _resolve(method: str, path: str):

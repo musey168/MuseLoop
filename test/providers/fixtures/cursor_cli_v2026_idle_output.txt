@@ -1,4 +1,4 @@
-[32m@ThePlenkov [39m➜ [1m[34m/workspaces/cli-agent-orchestrator [0m[36m([1m[31mfeat/cursor-cli-provider[0m[36m) [39m$ ag
+[32m@ThePlenkov [39m➜ [1m[34m/workspaces/museloop [0m[36m([1m[31mfeat/cursor-cli-provider[0m[36m) [39m$ ag
 ent --force
 
 
@@ -13,7 +13,7 @@ ent --force
  [48;5;233m                                                                              [49m
 
   [2mComposer 2.5 Fast[0m                                             [35mRun Everything[39m
-  [2m/workspaces/cli-agent-orchestrator · feat/cursor-cli-provider · ]8;;https://github.com/awslabs/cli-agent-orchestrator/pull/296\#296[0m]8;;\
+  [2m/workspaces/museloop · feat/cursor-cli-provider · ]8;;https://github.com/musey168/museloop/pull/296\#296[0m]8;;\
 
 
 

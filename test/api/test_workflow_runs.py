@@ -16,21 +16,21 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.models.workflow import (
+from museloop.models.workflow import (
     NotBuiltYetError,
     RunState,
     StepState,
     WorkflowSpec,
     WorkflowStep,
 )
-from cli_agent_orchestrator.models.workflow_runtime import (
+from museloop.models.workflow_runtime import (
     RunStatus,
     StepResult,
     StepStatus,
     WorkflowRunResult,
 )
-from cli_agent_orchestrator.services import workflow_service
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.services import workflow_service
+from museloop.utils.sqlite_connection import closing_transaction
 
 _SPEC = WorkflowSpec(
     version=2,
@@ -54,7 +54,7 @@ def _result(state=RunState.COMPLETED) -> WorkflowRunResult:
 def patch_engine(monkeypatch):
     """Patch the spec resolver + engine so the endpoint runs without terminals."""
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: _SPEC,
     )
     return monkeypatch
@@ -77,7 +77,7 @@ def test_run_unknown_spec_404(client, monkeypatch):
         raise KeyError("nope")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow", _raise
+        "museloop.services.workflow_spec_service.get_workflow", _raise
     )
     resp = client.post("/workflows/runs", json={"name_or_path": "ghost", "inputs": {}})
     assert resp.status_code == 404
@@ -199,12 +199,12 @@ def script_run_env(client, monkeypatch, tmp_path):
     validation/cap passed — the tests assert it is NOT called on rejection AND
     that no ``workflow_run`` row was written (the run route validates + caps the
     inputs BEFORE any journal write or registry entry, BR-A3 / ADR-6)."""
-    from cli_agent_orchestrator.clients.database import _migrate_workflow_run
-    from cli_agent_orchestrator.models.workflow import InputDecl, ScriptSpec
-    from cli_agent_orchestrator.services import script_runner, workflow_journal
+    from museloop.clients.database import _migrate_workflow_run
+    from museloop.models.workflow import InputDecl, ScriptSpec
+    from museloop.services import script_runner, workflow_journal
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
 
     spec = ScriptSpec(
@@ -218,7 +218,7 @@ def script_run_env(client, monkeypatch, tmp_path):
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: spec,
     )
 
@@ -303,7 +303,7 @@ def test_script_run_resolved_inputs_passed_to_runner(client, script_run_env, tmp
 def test_workflow_run_request_rejects_invalid_supplied_root(working_directory):
     from pydantic import ValidationError
 
-    from cli_agent_orchestrator.api.main import WorkflowRunRequest
+    from museloop.api.main import WorkflowRunRequest
 
     with pytest.raises(ValidationError):
         WorkflowRunRequest(name_or_path="scr", working_directory=working_directory)
@@ -397,8 +397,8 @@ def test_omitted_script_root_uses_server_working_directory(
 
 def test_blocking_script_start_returns_approval_refusal(client, monkeypatch):
     """A script approval refusal is actionable rather than an internal error."""
-    from cli_agent_orchestrator.models.workflow import ScriptSpec
-    from cli_agent_orchestrator.services import approval_gate, script_runner
+    from museloop.models.workflow import ScriptSpec
+    from museloop.services import approval_gate, script_runner
 
     spec = ScriptSpec(
         name="scr",
@@ -407,7 +407,7 @@ def test_blocking_script_start_returns_approval_refusal(client, monkeypatch):
         content_hash="deadbeef",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: spec,
     )
 
@@ -434,7 +434,7 @@ def test_blocking_script_start_returns_approval_refusal(client, monkeypatch):
     # first run of a new plan, which by design is every newly authored workflow.
     assert detail["kind"] == "approval_required"
     # BYTE-IDENTICAL round trip, not a substring match. The caller's next act is to pass this to
-    # ``cao workflow approve``, and that command records why a normalisation is dangerous: "a
+    # ``museloop workflow approve``, and that command records why a normalisation is dangerous: "a
     # normalisation is how two distinct plans could share one approval."
     assert detail["plan_id"] == "plan-v1:blocked"
     assert "plan-v1:blocked" in detail["message"], "the prose is kept verbatim alongside the field"
@@ -445,14 +445,14 @@ def test_blocking_script_start_returns_approval_refusal(client, monkeypatch):
 
 
 def test_script_start_returns_503_when_the_plan_identity_is_unavailable(client, monkeypatch):
-    """Issue #583 Bolt 3: a failed freeze is a CAO fault, not a permission problem.
+    """Issue #583 Bolt 3: a failed freeze is a MUSELOOP fault, not a permission problem.
 
     The status is the deliverable. Enforcement now defaults on, so this path is reachable in a default
     installation, and an operator or agent that reads 403 here will go looking for an approval to
     grant when the identifier they would approve was never readable.
     """
-    from cli_agent_orchestrator.models.workflow import ScriptSpec
-    from cli_agent_orchestrator.services import approval_gate, script_runner
+    from museloop.models.workflow import ScriptSpec
+    from museloop.services import approval_gate, script_runner
 
     spec = ScriptSpec(
         name="scr",
@@ -461,7 +461,7 @@ def test_script_start_returns_503_when_the_plan_identity_is_unavailable(client, 
         content_hash="deadbeef",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: spec,
     )
 
@@ -479,7 +479,7 @@ def test_script_start_returns_503_when_the_plan_identity_is_unavailable(client, 
 
     assert response.status_code == 503, (
         f"expected 503, got {response.status_code}: 403 would assert the caller lacked permission "
-        "for a freeze that CAO itself failed to complete"
+        "for a freeze that MUSELOOP itself failed to complete"
     )
     # REWRITTEN at issue #583 Bolt 3 (``authoring-sequence``), and the history matters because the
     # original was deliberate. It asserted ``isinstance(response.json()["detail"], str)`` with the
@@ -511,8 +511,8 @@ def test_script_start_returns_503_when_the_plan_identity_is_unavailable(client, 
 @pytest.mark.asyncio
 async def test_blocking_script_manifest_freeze_is_offloaded_from_event_loop(monkeypatch):
     """The blocking script start leaves the event loop schedulable while freezing."""
-    from cli_agent_orchestrator.models.workflow import ScriptSpec
-    from cli_agent_orchestrator.services import manifest_freeze, script_runner
+    from museloop.models.workflow import ScriptSpec
+    from museloop.services import manifest_freeze, script_runner
 
     probe_started = threading.Event()
     same_loop_sentinel = threading.Event()
@@ -572,7 +572,7 @@ async def test_blocking_script_manifest_freeze_is_offloaded_from_event_loop(monk
 # ---------------------------------------------------------------------------
 import sqlite3  # noqa: E402
 
-from cli_agent_orchestrator.services import workflow_journal  # noqa: E402
+from museloop.services import workflow_journal  # noqa: E402
 
 
 @pytest.fixture
@@ -584,13 +584,13 @@ def async_yaml_env(client, monkeypatch, tmp_path):
     observe convergence. The durable insert (``insert_run_with_steps``) is REAL, so
     the durable-before-ack invariant is exercised against a real DB.
     """
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
 
@@ -598,7 +598,7 @@ def async_yaml_env(client, monkeypatch, tmp_path):
     workflow_service._active_drives.clear()
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: _SPEC,
     )
 
@@ -665,7 +665,7 @@ def test_submit_omits_events_link_when_route_absent(client, async_yaml_env, monk
     MUTATION PROOF: make ``_run_links`` add ``events`` unconditionally and this goes
     RED.
     """
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     monkeypatch.setattr(api_main, "_events_route_registered", lambda: False)
     assert not api_main._events_route_registered()
@@ -694,7 +694,7 @@ def test_submit_includes_events_link_when_route_registered(client, async_yaml_en
     survives below as the explicit route-table assertion — corrupting
     ``_EVENTS_ROUTE_PATH`` to an unmatchable string still turns this RED.
     """
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     # #504's real route must be present in the live table at exactly the path the
     # constant names. This is the assertion the stand-in used to stand in for.
@@ -847,7 +847,7 @@ def test_submit_colliding_caller_id_with_missing_spec_is_409_not_404(client, mon
         raise KeyError("nope")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow", _missing
+        "museloop.services.workflow_spec_service.get_workflow", _missing
     )
     resp = client.post("/workflows/runs:submit", json={"name_or_path": "ghost", "run_id": "dup-id"})
     assert resp.status_code == 409
@@ -966,14 +966,14 @@ def test_submit_invalid_inputs_400_no_orphan_row(client, async_yaml_env):
 
 def test_submit_oversized_inputs_400_pre_journal(client, monkeypatch, tmp_path):
     """OR-1/NFR-4: inputs over the 32KiB cap -> 400 before any journal write."""
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
-    from cli_agent_orchestrator.models.workflow import InputDecl, WorkflowSpec, WorkflowStep
+    from museloop.models.workflow import InputDecl, WorkflowSpec, WorkflowStep
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
 
@@ -984,7 +984,7 @@ def test_submit_oversized_inputs_400_pre_journal(client, monkeypatch, tmp_path):
         steps=[WorkflowStep(id="s1", provider="claude_code", agent="dev", prompt="go", next=None)],
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: spec,
     )
     big = "x" * 40000
@@ -1000,15 +1000,15 @@ def test_submit_oversized_inputs_400_pre_journal(client, monkeypatch, tmp_path):
 @pytest.fixture
 def async_script_env(client, monkeypatch, tmp_path):
     """A ScriptSpec resolver + real journal DB + mocked script prepared drive."""
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
-    from cli_agent_orchestrator.models.workflow import ScriptSpec
-    from cli_agent_orchestrator.services import script_runner
+    from museloop.models.workflow import ScriptSpec
+    from museloop.services import script_runner
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_service.run_registry.clear()
@@ -1020,12 +1020,12 @@ def async_script_env(client, monkeypatch, tmp_path):
     # lint failure -- and none of them is about approval. Turned off through the REAL setting rather
     # than by patching ``ensure_plan_approved`` out, so the gate's disabled path is still genuinely
     # exercised here and a regression in it would surface rather than be hidden.
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     gate_off = tmp_path / "settings.json"
     gate_off.write_text(json.dumps({"workflow": {"require_approval": False}}))
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", gate_off)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
 
     spec = ScriptSpec(
         name="scr",
@@ -1034,7 +1034,7 @@ def async_script_env(client, monkeypatch, tmp_path):
         content_hash="deadbeef",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: spec,
     )
 
@@ -1063,7 +1063,7 @@ def test_submit_manifest_freeze_failure_runs_when_approval_is_disabled(
     client, async_script_env, monkeypatch
 ):
     """The explicit approval opt-out preserves manifest freeze's best-effort contract."""
-    from cli_agent_orchestrator.services import manifest_freeze
+    from museloop.services import manifest_freeze
 
     monkeypatch.setattr(
         manifest_freeze,
@@ -1091,7 +1091,7 @@ def test_submit_manifest_freeze_failure_is_503_when_approval_is_required(
     client, async_script_env, monkeypatch, tmp_path
 ):
     """A missing identity remains fail-closed under the default approval posture."""
-    from cli_agent_orchestrator.services import manifest_freeze, settings_service
+    from museloop.services import manifest_freeze, settings_service
 
     gate_on = tmp_path / "gate-on.json"
     gate_on.write_text(json.dumps({"workflow": {"require_approval": True}}))
@@ -1120,7 +1120,7 @@ def test_submit_manifest_freeze_failure_is_503_when_approval_is_required(
 def test_submit_script_tier_202_and_drives(client, async_script_env, monkeypatch):
     """CR-2: a script spec is submittable async, journals tier=script, and reaches
     its prepared entry."""
-    from cli_agent_orchestrator.services import manifest_freeze
+    from museloop.services import manifest_freeze
 
     manifest_cwds = []
     monkeypatch.setattr(
@@ -1154,7 +1154,7 @@ def test_submit_script_tier_202_and_drives(client, async_script_env, monkeypatch
 
 
 def test_submit_persists_launch_guard(client, async_script_env, monkeypatch):
-    from cli_agent_orchestrator.services import approval_gate, launch_guard
+    from museloop.services import approval_gate, launch_guard
 
     monkeypatch.setattr(approval_gate, "ensure_plan_approved", lambda **kwargs: None)
     monkeypatch.setattr(
@@ -1187,9 +1187,9 @@ def test_submit_persists_launch_guard(client, async_script_env, monkeypatch):
 
 def test_submit_script_manifest_freezes_resolved_inputs(client, async_script_env, monkeypatch):
     """The async script manifest, journal, and drive share resolved inputs."""
-    from cli_agent_orchestrator.api import main as api_main
-    from cli_agent_orchestrator.models.workflow import InputDecl
-    from cli_agent_orchestrator.services import manifest_freeze, workflow_spec_service
+    from museloop.api import main as api_main
+    from museloop.models.workflow import InputDecl
+    from museloop.services import manifest_freeze, workflow_spec_service
 
     resolved_inputs = {"topic": "default topic"}
     spec = async_script_env["spec"].model_copy(
@@ -1231,9 +1231,9 @@ def test_submit_script_manifest_freezes_resolved_inputs(client, async_script_env
 @pytest.mark.asyncio
 async def test_submit_script_manifest_freeze_is_offloaded_from_event_loop(monkeypatch):
     """The submit script start leaves the event loop schedulable while freezing."""
-    from cli_agent_orchestrator.api import main as api_main
-    from cli_agent_orchestrator.models.workflow import ScriptSpec
-    from cli_agent_orchestrator.services import (
+    from museloop.api import main as api_main
+    from museloop.models.workflow import ScriptSpec
+    from museloop.services import (
         manifest_freeze,
         script_runner,
         workflow_spec_service,
@@ -1298,7 +1298,7 @@ def test_submit_script_lint_fail_422_no_row(client, async_script_env):
     """OR-2: a lint-failing script -> 422 with a findings body, NO row, NO 202."""
     bad = async_script_env["spec"].model_copy(update={"source": "def main(:\n"})
     # Re-point the resolver at the lint-failing spec.
-    from cli_agent_orchestrator.services import workflow_spec_service
+    from museloop.services import workflow_spec_service
 
     workflow_spec_service.get_workflow = lambda name_or_path, scan_dir=None: bad  # type: ignore[assignment]
     resp = client.post(
@@ -1313,14 +1313,14 @@ def test_submit_script_lint_fail_422_no_row(client, async_script_env):
 
 def test_submit_reserved_mode_501_no_row(client, monkeypatch, tmp_path):
     """OR-3: a reserved (non-sequential) YAML mode -> 501 pre-journal, NO row."""
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
-    from cli_agent_orchestrator.models.workflow import WorkflowSpec, WorkflowStep
+    from museloop.models.workflow import WorkflowSpec, WorkflowStep
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
 
@@ -1331,7 +1331,7 @@ def test_submit_reserved_mode_501_no_row(client, monkeypatch, tmp_path):
         steps=[WorkflowStep(id="s1", provider="claude_code", agent="dev", prompt="go", next=None)],
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: spec,
     )
     resp = client.post(
@@ -1347,14 +1347,14 @@ async def test_run_in_background_never_reraises_and_marks_failed(monkeypatch, tm
     """BR-1/BR-2: if the prepared drive raises BEFORE settling the row,
     ``_run_in_background`` does NOT propagate (never re-raises into the loop) and
     best-effort marks the run FAILED so no run is left stuck RUNNING."""
-    from cli_agent_orchestrator.api.main import _run_in_background
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.api.main import _run_in_background
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     # Seed the run row as RUNNING (as the submit handler would have).
@@ -1399,10 +1399,10 @@ async def test_run_in_background_backstop_write_failure_swallowed(monkeypatch, t
     "did not re-raise" about a path where no exception was ever thrown: green, and
     proving nothing. Patching the real callee restores the failure it is here to catch.
     """
-    from cli_agent_orchestrator.api.main import _run_in_background
+    from museloop.api.main import _run_in_background
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
 
     async def _boom(record):
         raise RuntimeError("drive failed")
@@ -1445,7 +1445,7 @@ async def test_background_drive_task_is_strongly_referenced(monkeypatch, tmp_pat
     """
     import asyncio as _asyncio
 
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     started = _asyncio.Event()
     release = _asyncio.Event()
@@ -1491,14 +1491,14 @@ async def test_background_drive_cancellation_marks_failed_and_reraises(monkeypat
     """
     import asyncio as _asyncio
 
-    from cli_agent_orchestrator.api.main import _run_in_background
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.api.main import _run_in_background
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_journal.insert_run(
@@ -1552,14 +1552,14 @@ async def test_backstop_does_not_overwrite_a_settled_completed_row(monkeypatch, 
     MUTATION PROOF: point ``_failed_backstop`` back at the unconditional
     ``workflow_journal.update_run_state`` and this fails with ``state == 'failed'``.
     """
-    from cli_agent_orchestrator.api.main import _run_in_background
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.api.main import _run_in_background
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_journal.insert_run(
@@ -1611,14 +1611,14 @@ async def test_backstop_does_not_overwrite_a_journalled_cancelled_row(monkeypatc
     """
     import asyncio as _asyncio
 
-    from cli_agent_orchestrator.api.main import _run_in_background
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.api.main import _run_in_background
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_journal.insert_run(
@@ -1677,7 +1677,7 @@ async def test_background_drives_are_admission_bounded(monkeypatch, tmp_path):
     """
     import asyncio as _asyncio
 
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     # Cap of 2 so the test does not depend on the shipped constant's value.
     monkeypatch.setattr(api_main, "_drive_semaphore", _asyncio.Semaphore(2), raising=False)
@@ -1732,13 +1732,13 @@ async def test_background_drives_are_admission_bounded(monkeypatch, tmp_path):
 def read_surface_db(client, monkeypatch, tmp_path):
     """A real temp journal DB for the U4 read routes, with an EMPTY run_registry
     so every assertion proves the read is answerable from the journal alone."""
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_service.run_registry.clear()
@@ -1979,7 +1979,7 @@ def test_workflow_run_result_model_still_carries_output(client):
     field would break a working contract. This guards against "fixing" the finding by
     deleting the field outright.
     """
-    from cli_agent_orchestrator.models.workflow_runtime import WorkflowRunResult
+    from museloop.models.workflow_runtime import WorkflowRunResult
 
     result = WorkflowRunResult(
         run_id="live",
@@ -2079,7 +2079,7 @@ class _FakeStep:
 
 def test_resolve_error_kind_cancelled_branch():
     """U9-T1 (RP-3): a CANCELLED run resolves to 'cancelled'."""
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
+    from museloop.api.main import _resolve_error_kind
 
     assert _resolve_error_kind(_FakeRow(RunState.CANCELLED.value), []) == "cancelled"
 
@@ -2087,7 +2087,7 @@ def test_resolve_error_kind_cancelled_branch():
 def test_resolve_error_kind_timeout_branch_case_insensitive():
     """U9-T1 (RP-3/RP-4): a FAILED run with a /timeout/i step error -> 'timeout'
     (case-insensitive substring, not a parse)."""
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
+    from museloop.api.main import _resolve_error_kind
 
     steps = [_FakeStep(state="failed", error="step TIMEOUT after 60s")]
     assert _resolve_error_kind(_FakeRow(RunState.FAILED.value), steps) == "timeout"
@@ -2095,7 +2095,7 @@ def test_resolve_error_kind_timeout_branch_case_insensitive():
 
 def test_resolve_error_kind_error_branch():
     """U9-T1 (RP-3): a FAILED run with a non-timeout error -> 'error'."""
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
+    from museloop.api.main import _resolve_error_kind
 
     steps = [_FakeStep(state="failed", error="provider returned 500")]
     assert _resolve_error_kind(_FakeRow(RunState.FAILED.value), steps) == "error"
@@ -2103,7 +2103,7 @@ def test_resolve_error_kind_error_branch():
 
 def test_resolve_error_kind_ignores_empty_run_kind():
     """Legacy/empty run kinds fall through to the step kind instead of winning."""
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
+    from museloop.api.main import _resolve_error_kind
 
     row = _FakeRow(RunState.FAILED.value)
     row.kind = ""
@@ -2113,7 +2113,7 @@ def test_resolve_error_kind_ignores_empty_run_kind():
 
 def test_resolve_error_kind_completed_is_none():
     """U9-T1 (RP-3): a COMPLETED run resolves to None (no kind)."""
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
+    from museloop.api.main import _resolve_error_kind
 
     assert _resolve_error_kind(_FakeRow(RunState.COMPLETED.value), []) is None
 
@@ -2122,7 +2122,7 @@ def test_resolve_error_kind_never_fabricates_on_completed_with_stray_error():
     """U9-T2 (RP-4, conservative): a COMPLETED run with a stray step error string
     still resolves to None — the resolver never fabricates a kind for a
     completed/non-terminal run."""
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
+    from museloop.api.main import _resolve_error_kind
 
     steps = [_FakeStep(state="completed", error="timeout mentioned but run is done")]
     assert _resolve_error_kind(_FakeRow(RunState.COMPLETED.value), steps) is None
@@ -2137,7 +2137,7 @@ def test_resolve_error_kind_completed_ignores_durable_failure_kind():
     failed step keeps its per-step ``error_kind`` for diagnostics, but the RUN is
     completed and must not acquire a run-level failure kind from that row.
     """
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
+    from museloop.api.main import _resolve_error_kind
 
     steps = [_FakeStep(state="failed", error_kind="provider_error")]
     assert _resolve_error_kind(_FakeRow(RunState.COMPLETED.value), steps) is None
@@ -2145,7 +2145,7 @@ def test_resolve_error_kind_completed_ignores_durable_failure_kind():
 
 def test_resolve_error_kind_cancelled_ignores_durable_failure_kind():
     """Cancellation is the run-level verdict even when an earlier step failed."""
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
+    from museloop.api.main import _resolve_error_kind
 
     steps = [_FakeStep(state="failed", error_kind="provider_error")]
     assert _resolve_error_kind(_FakeRow(RunState.CANCELLED.value), steps) == "cancelled"
@@ -2157,7 +2157,7 @@ def test_resolve_error_kind_column_first_precedence_when_present():
     #504's post-rebase column via a step object carrying ``error_kind``; without it
     the resolver falls back to inference (proving the swap is confined to the one
     function). Activates automatically once ``StepRow`` surfaces ``error_kind``."""
-    from cli_agent_orchestrator.api.main import _resolve_error_kind
+    from museloop.api.main import _resolve_error_kind
 
     # A FAILED run whose step carries a durable kind that DISAGREES with what the
     # inference would produce — the durable value must win (RP-1).
@@ -2185,8 +2185,8 @@ def test_durable_error_kind_is_column_first_after_504_merge():
     - a row whose durable column is NULL still yields None, leaving the inference
       floor in force for pre-U1 rows (RP-2).
     """
-    from cli_agent_orchestrator.api.main import _durable_error_kind
-    from cli_agent_orchestrator.services.workflow_journal import StepRow
+    from museloop.api.main import _durable_error_kind
+    from museloop.services.workflow_journal import StepRow
 
     def _row(**kw):
         return StepRow(
@@ -2232,7 +2232,7 @@ def test_failure_envelope_assembled_for_failed_run_from_journal(client, read_sur
     assert env["attempt"] == 3
     assert env["error_kind"] == "error"
     assert env["terminal_reference"] == "failrun"
-    assert env["next_command"] == "cao workflow result failrun"
+    assert env["next_command"] == "museloop workflow result failrun"
 
 
 def test_retained_result_surfaces_durable_run_error_as_warning(client, monkeypatch):
@@ -2269,7 +2269,7 @@ def test_failure_envelope_timeout_kind_and_hint(client, read_surface_db):
     assert env["error_kind"] == "timeout"
     assert env["failing_step"] == "s1"
     assert env["attempt"] == 2
-    assert env["next_command"] == "cao workflow result torun"
+    assert env["next_command"] == "museloop workflow result torun"
 
 
 def test_failure_envelope_cancelled_falls_back_to_current_step(client, read_surface_db):
@@ -2324,7 +2324,7 @@ def test_failure_envelope_adds_no_persisted_column(client, read_surface_db):
         steps=[{"id": "s1", "state": StepState.FAILED.value, "attempts": 1, "error": "x"}],
     )
     client.get("/workflows/runs/nocol/result")  # assembles the envelope
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     with closing_transaction(sqlite3.connect(str(DATABASE_FILE))) as conn:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(workflow_run_step)")}
@@ -2371,7 +2371,7 @@ def test_failure_envelope_json_shape_stable_across_surfaces(client, read_surface
         "terminal_reference",
         "next_command",
     }
-    assert env["next_command"] == "cao workflow result shape"
+    assert env["next_command"] == "museloop workflow result shape"
 
 
 _ROOT_POLICY_CASES = ("root", "etc", "private-etc", "usr-lib", "subtree", "symlink")
@@ -2427,8 +2427,8 @@ def test_script_root_shared_policy_refuses_before_drive_and_journal(
 def test_script_root_policy_matches_shared_validator(tmp_path, case):
     from fastapi import HTTPException
 
-    from cli_agent_orchestrator.api.main import _script_root
-    from cli_agent_orchestrator.utils.path_validation import resolve_and_validate_path
+    from museloop.api.main import _script_root
+    from museloop.utils.path_validation import resolve_and_validate_path
 
     root = _root_policy_path(tmp_path, case)
     try:
@@ -2446,7 +2446,7 @@ def test_script_root_policy_matches_shared_validator(tmp_path, case):
 def test_script_root_any_validator_valueerror_is_path_free(
     client, script_run_env, tmp_path, monkeypatch
 ):
-    import cli_agent_orchestrator.api.main as api_main
+    import museloop.api.main as api_main
 
     root = tmp_path / "normal"
     root.mkdir()
@@ -2513,13 +2513,13 @@ async def test_submit_queued_run_executes_admitted_bytes(monkeypatch, tmp_path):
 
     import httpx
 
-    from cli_agent_orchestrator.api import main as api_main
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.api import main as api_main
+    from museloop.clients.database import (
         _migrate_workflow_index,
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
-    from cli_agent_orchestrator.services import (
+    from museloop.services import (
         approval_store,
         launch_guard,
         script_runner,
@@ -2529,7 +2529,7 @@ async def test_submit_queued_run_executes_admitted_bytes(monkeypatch, tmp_path):
     )
 
     db = tmp_path / "queued.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db)
     monkeypatch.setattr(approval_store, "DATABASE_FILE", db)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
@@ -2541,8 +2541,8 @@ async def test_submit_queued_run_executes_admitted_bytes(monkeypatch, tmp_path):
     specs.mkdir()
     monkeypatch.setattr(workflow_spec_service, "WORKFLOW_SPEC_DIR", specs)
     monkeypatch.setattr(script_runner, "WORKFLOW_SCRIPT_SCRATCH_DIR", tmp_path / "scratch")
-    source_a = 'print(\'CAO_WORKFLOW_OUTPUT:{"ran": "A"}\')\n'
-    source_b = 'print(\'CAO_WORKFLOW_OUTPUT:{"ran": "B"}\')\n'
+    source_a = 'print(\'MUSELOOP_WORKFLOW_OUTPUT:{"ran": "A"}\')\n'
+    source_b = 'print(\'MUSELOOP_WORKFLOW_OUTPUT:{"ran": "B"}\')\n'
     spec = workflow_spec_service.create_workflow("queued", source_a)
     semaphore = asyncio.Semaphore(1)
     await semaphore.acquire()
@@ -2619,7 +2619,7 @@ async def test_submit_queued_run_executes_admitted_bytes(monkeypatch, tmp_path):
 def test_non_git_approval_cannot_transfer_to_another_root(
     client, async_script_env, tmp_path, monkeypatch, endpoint
 ):
-    from cli_agent_orchestrator.services import (
+    from museloop.services import (
         approval_gate,
         approval_store,
         launch_guard,
@@ -2689,7 +2689,7 @@ def test_non_git_approval_cannot_transfer_to_a_replacement_at_the_same_path(
     byte-identical and the replacement inherits the approval. The run must be refused with a 403
     carrying a plan_id the operator has not approved.
     """
-    from cli_agent_orchestrator.services import (
+    from museloop.services import (
         approval_gate,
         approval_store,
         launch_guard,
@@ -2751,8 +2751,8 @@ def test_untracked_budget_503_has_no_retry_or_path(
 ):
     import subprocess
 
-    from cli_agent_orchestrator.services import approval_gate
-    from cli_agent_orchestrator.utils import git_baseline
+    from museloop.services import approval_gate
+    from museloop.utils import git_baseline
 
     root = tmp_path / "repo"
     root.mkdir()
@@ -2817,7 +2817,7 @@ def test_untracked_budget_503_has_no_retry_or_path(
 def test_each_freeze_reason_has_fixed_path_free_503(
     client, async_script_env, tmp_path, monkeypatch, endpoint, reason
 ):
-    from cli_agent_orchestrator.services import approval_gate, manifest_freeze
+    from museloop.services import approval_gate, manifest_freeze
 
     monkeypatch.setattr(approval_gate, "is_workflow_approval_required", lambda: True)
     monkeypatch.setattr(
@@ -2852,8 +2852,8 @@ def test_unreadable_untracked_file_is_deterministic_path_free_503(
 ):
     import subprocess
 
-    from cli_agent_orchestrator.services import approval_gate
-    from cli_agent_orchestrator.utils import git_baseline
+    from museloop.services import approval_gate
+    from museloop.utils import git_baseline
 
     root = tmp_path / "permission-repo"
     root.mkdir()
@@ -2933,8 +2933,8 @@ def test_admission_guard_refuses_profile_edited_during_gate(
     """Both starts must retain the profile state from before the gate returns."""
     from unittest.mock import AsyncMock
 
-    from cli_agent_orchestrator.constants import TERMINALS_RUN_STEP_ROUTE
-    from cli_agent_orchestrator.services import (
+    from museloop.constants import TERMINALS_RUN_STEP_ROUTE
+    from museloop.services import (
         agent_step,
         approval_gate,
         launch_guard,
@@ -2993,7 +2993,7 @@ def test_admission_guard_refuses_profile_edited_during_gate(
             "provider": "kiro_cli",
             "agent": "developer",
             "prompt": "work",
-            "env_vars": {"CAO_WORKFLOW_RUN_ID": "admission-edit", "CAO_WORKFLOW_GENERATION": "1"},
+            "env_vars": {"MUSELOOP_WORKFLOW_RUN_ID": "admission-edit", "MUSELOOP_WORKFLOW_GENERATION": "1"},
         },
     )
     assert response.status_code == 409, response.text
@@ -3018,7 +3018,7 @@ def test_admission_capture_failure_preserves_gate_precedence(
     ``profiles_unreadable`` reason (PR #1000, P2-1). The ``approved`` axis is kept to show the answer no
     longer depends on approval state. The refusal still writes no run row and leaks no path.
     """
-    from cli_agent_orchestrator.services import approval_gate, launch_guard, settings_service
+    from museloop.services import approval_gate, launch_guard, settings_service
 
     settings_service.SETTINGS_FILE.write_text('{"workflow":{"require_approval":true}}')
     monkeypatch.setattr(
@@ -3077,13 +3077,13 @@ def _reserved_call_spec(call: str) -> WorkflowSpec:
 @pytest.fixture
 def reserved_call_env(monkeypatch, tmp_path):
     """A real journal and the REAL engine entry, with terminals and the background drive stubbed."""
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_service.run_registry.clear()
@@ -3103,7 +3103,7 @@ def reserved_call_env(monkeypatch, tmp_path):
 
     def _use(call: str) -> None:
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: _reserved_call_spec(call),
         )
 
@@ -3147,7 +3147,7 @@ def test_a_handoff_call_still_reaches_the_drive(client, reserved_call_env, route
         ],
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: spec,
     )
 
@@ -3189,7 +3189,7 @@ def _loop_spec() -> WorkflowSpec:
 @pytest.mark.parametrize("route", ["/workflows/runs", "/workflows/runs:submit"])
 def test_a_loop_field_is_501_before_any_journal_row(client, reserved_call_env, route, monkeypatch):
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: _loop_spec(),
     )
     run_id = "reserved-loop"
@@ -3253,7 +3253,7 @@ def test_a_spec_that_uses_when_is_admitted(client, reserved_call_env, route, mon
         ],
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: spec,
     )
 

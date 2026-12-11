@@ -22,14 +22,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.projection import (
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.projection import (
     rebuild_projection,
     sweep_dangling_projections,
 )
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
+from museloop.clients import database
+from museloop.models.agent_profile import AgentProfile
 
 from .conftest import build_plugin
 
@@ -44,7 +44,7 @@ def projected(store, skills_dir, tmp_path, monkeypatch):
         skills_dir=skills_dir,
         refresh_agents=False,
     )
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
     return store, skills_dir
 
 
@@ -58,7 +58,7 @@ class TestDeliveryPathsToleratesBrokenLinks:
         import shutil
 
         store, skills_dir = projected
-        from cli_agent_orchestrator.utils.skills import build_skill_catalog
+        from museloop.utils.skills import build_skill_catalog
 
         shutil.rmtree(store.plugin_root("demo") / "skills" / "alpha")
 
@@ -70,7 +70,7 @@ class TestDeliveryPathsToleratesBrokenLinks:
         import shutil
 
         store, skills_dir = projected
-        from cli_agent_orchestrator.utils.skills import build_skill_catalog
+        from museloop.utils.skills import build_skill_catalog
 
         shutil.rmtree(store.plugins_dir)
 
@@ -83,19 +83,19 @@ class TestCreateTerminalUnderConcurrentSweep:
 
     Creation now reads stale rows before persisting a new session incarnation.
     Use a per-test database for both operations, independent of the developer's
-    initialized CAO home, rather than mocking only the old bulk-delete boundary.
+    initialized MUSELOOP home, rather than mocking only the old bulk-delete boundary.
     """
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_terminal_still_launches_while_a_projection_breaks(
         self,
         mock_load_profile,
@@ -111,12 +111,12 @@ class TestCreateTerminalUnderConcurrentSweep:
     ):
         import shutil
 
-        from cli_agent_orchestrator.services.terminal_service import create_terminal
+        from museloop.services.terminal_service import create_terminal
 
         store, skills_dir = projected
 
         mock_gen_id.return_value = "test1234"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_backend.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -147,18 +147,18 @@ class TestCreateTerminalUnderConcurrentSweep:
         assert database.get_terminal_metadata(terminal.id)["session_incarnation_id"] == (
             terminal.session_incarnation_id
         )
-        assert database.get_session_incarnation("cao-session") == terminal.session_incarnation_id
+        assert database.get_session_incarnation("museloop-session") == terminal.session_incarnation_id
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_session_name")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.services.terminal_service.generate_session_name")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_terminal_launches_with_an_already_dangling_link(
         self,
         mock_load_profile,
@@ -174,13 +174,13 @@ class TestCreateTerminalUnderConcurrentSweep:
     ):
         import shutil
 
-        from cli_agent_orchestrator.services.terminal_service import create_terminal
+        from museloop.services.terminal_service import create_terminal
 
         store, skills_dir = projected
         shutil.rmtree(store.plugin_root("demo"))
 
         mock_gen_id.return_value = "test5678"
-        mock_gen_session.return_value = "cao-session"
+        mock_gen_session.return_value = "museloop-session"
         mock_gen_window.return_value = "developer-abcd"
         mock_backend.session_exists.return_value = False
         mock_load_profile.return_value = AgentProfile(name="developer", description="Developer")
@@ -197,7 +197,7 @@ class TestCreateTerminalUnderConcurrentSweep:
         assert database.get_terminal_metadata(terminal.id)["session_incarnation_id"] == (
             terminal.session_incarnation_id
         )
-        assert database.get_session_incarnation("cao-session") == terminal.session_incarnation_id
+        assert database.get_session_incarnation("museloop-session") == terminal.session_incarnation_id
 
 
 class TestSweepNeverRaises:
@@ -212,10 +212,10 @@ class TestSweepNeverRaises:
             raise OSError("filesystem is on fire")
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.store.InstalledPluginStore.list_installed",
+            "museloop.agent_plugins.store.InstalledPluginStore.list_installed",
             lambda self: [],
         )
-        monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection._sweep", boom)
+        monkeypatch.setattr("museloop.agent_plugins.projection._sweep", boom)
         with pytest.raises(OSError):
             # Guard the guard: `_sweep` really is the thing being stubbed, so
             # the tolerance asserted below is the wrapper's, not a no-op.

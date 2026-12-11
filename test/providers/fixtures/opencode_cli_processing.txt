@@ -36,7 +36,7 @@
   ┃                                                                                                                                               Connect provider        /connect
   ┃
   ┃
-  ┃  Build · Big Pickle OpenCode Zen                                                                                                          /tmp/cao-opencode-probe-cwd
+  ┃  Build · Big Pickle OpenCode Zen                                                                                                          /tmp/museloop-opencode-probe-cwd
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
    ⬝⬝⬝⬝⬝⬝⬝⬝  esc interrupt                                                                                     tab agents  ctrl+p commands    • OpenCode 1.14.19
 

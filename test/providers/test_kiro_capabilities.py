@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.providers.kiro_capabilities import (
+from museloop.models.kiro_engine import KiroEngine
+from museloop.providers.kiro_capabilities import (
     KiroCapabilityError,
     _flags_from_help,
     build_kiro_command,
@@ -420,7 +420,7 @@ def test_legacy_ui_is_not_a_requested_capability():
     """--legacy-ui is no longer probed for: there is no legacy retry to verify.
 
     Requiring it would also reject wrappers that dropped the flag but are
-    otherwise fully usable by CAO.
+    otherwise fully usable by MUSELOOP.
     """
     for yolo in (False, True):
         requested = requested_kiro_capabilities(KiroEngine.V2, model=None, yolo=yolo)

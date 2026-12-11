@@ -7,7 +7,7 @@ import pytest
 import requests
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.session import session
+from museloop.cli.commands.session import session
 
 
 @pytest.fixture
@@ -16,11 +16,11 @@ def runner():
 
 
 class TestListSessions:
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_list_sessions_success(self, mock_get, runner):
         """Test listing sessions with conductor info."""
         sessions_resp = MagicMock(status_code=200)
-        sessions_resp.json.return_value = [{"name": "cao-test"}]
+        sessions_resp.json.return_value = [{"name": "museloop-test"}]
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = [{"id": "abc12345"}]
         terminal_resp = MagicMock(status_code=200)
@@ -37,10 +37,10 @@ class TestListSessions:
         result = runner.invoke(session, ["list"])
 
         assert result.exit_code == 0
-        assert "cao-test" in result.output
+        assert "museloop-test" in result.output
         assert "idle" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_list_sessions_empty(self, mock_get, runner):
         mock_get.return_value = MagicMock(status_code=200, json=lambda: [])
 
@@ -49,7 +49,7 @@ class TestListSessions:
         assert result.exit_code == 0
         assert "No active sessions" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_list_sessions_empty_json(self, mock_get, runner):
         mock_get.return_value = MagicMock(status_code=200, json=lambda: [])
 
@@ -58,10 +58,10 @@ class TestListSessions:
         assert result.exit_code == 0
         assert result.output.strip() == "[]"
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_list_sessions_json(self, mock_get, runner):
         sessions_resp = MagicMock(status_code=200)
-        sessions_resp.json.return_value = [{"name": "cao-test"}]
+        sessions_resp.json.return_value = [{"name": "museloop-test"}]
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = [{"id": "abc12345"}]
         terminal_resp = MagicMock(status_code=200)
@@ -76,31 +76,31 @@ class TestListSessions:
         result = runner.invoke(session, ["list", "--json"])
 
         assert result.exit_code == 0
-        assert '"session": "cao-test"' in result.output
+        assert '"session": "museloop-test"' in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_list_sessions_server_down(self, mock_get, runner):
         mock_get.side_effect = requests.exceptions.ConnectionError("refused")
 
         result = runner.invoke(session, ["list"])
 
         assert result.exit_code != 0
-        assert "Failed to connect to cao-server" in result.output
+        assert "Failed to connect to museloop-server" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_list_sessions_terminal_fetch_error_skips_session(self, mock_get, runner):
         sessions_resp = MagicMock(status_code=200)
-        sessions_resp.json.return_value = [{"name": "cao-test"}]
+        sessions_resp.json.return_value = [{"name": "museloop-test"}]
         mock_get.side_effect = [sessions_resp, requests.exceptions.ConnectionError("refused")]
 
         result = runner.invoke(session, ["list"])
 
         assert result.exit_code == 0
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_list_sessions_no_conductor(self, mock_get, runner):
         sessions_resp = MagicMock(status_code=200)
-        sessions_resp.json.return_value = [{"name": "cao-test"}]
+        sessions_resp.json.return_value = [{"name": "museloop-test"}]
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = []
         mock_get.side_effect = [sessions_resp, terminals_resp]
@@ -113,7 +113,7 @@ class TestListSessions:
 
 class TestStatus:
     @pytest.mark.parametrize("ephemeral", [True, False, None])
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_specific_terminal_ephemeral_marker(self, mock_get, runner, ephemeral):
         terminal = {
             "id": "ephe1234",
@@ -128,12 +128,12 @@ class TestStatus:
             MagicMock(status_code=200, json=lambda: {"output": None}),
         ]
 
-        result = runner.invoke(session, ["status", "cao-test", "--terminal", "ephe1234"])
+        result = runner.invoke(session, ["status", "museloop-test", "--terminal", "ephe1234"])
 
         assert result.exit_code == 0, result.output
         assert ("Ephemeral: yes" in result.output) is (ephemeral is True)
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_ephemeral_and_kept_until_column_layout(self, mock_get, runner):
         terminals = [
             {"id": "cond1234"},
@@ -169,7 +169,7 @@ class TestStatus:
             MagicMock(status_code=200, json=lambda: {"output": None}),
         ]
 
-        result = runner.invoke(session, ["status", "cao-test", "--workers"])
+        result = runner.invoke(session, ["status", "museloop-test", "--workers"])
 
         assert result.exit_code == 0, result.output
         assert result.output.splitlines()[-4:] == [
@@ -179,7 +179,7 @@ class TestStatus:
             f"{'inst1234':<12} {'developer':<20} {'kiro_cli':<15} {'unknown':<20} {'unknown':<8} {'idle':<15} {'':<9} {'2026-12-10 12:30 UTC':<20}",
         ]
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_ephemeral_workers(self, mock_get, runner):
         terminals = [
             {"id": "cond1234"},
@@ -220,7 +220,7 @@ class TestStatus:
             *(MagicMock(status_code=200, json=lambda detail=detail: detail) for detail in details),
             MagicMock(status_code=200, json=lambda: {"output": None}),
         ]
-        table = runner.invoke(session, ["status", "cao-test", "--workers"])
+        table = runner.invoke(session, ["status", "museloop-test", "--workers"])
         assert table.exit_code == 0, table.output
         assert "EPHEMERAL" in table.output
         assert "yes" in next(line for line in table.output.splitlines() if "ephe1234" in line)
@@ -231,13 +231,13 @@ class TestStatus:
             *(MagicMock(status_code=200, json=lambda detail=detail: detail) for detail in details),
             MagicMock(status_code=200, json=lambda: {"output": None}),
         ]
-        result = runner.invoke(session, ["status", "cao-test", "--workers", "--json"])
+        result = runner.invoke(session, ["status", "museloop-test", "--workers", "--json"])
         assert result.exit_code == 0, result.output
         data = json.loads(result.output)
         assert data["conductor"]["ephemeral"] is False
         assert [worker["ephemeral"] for worker in data["workers"]] == [True, False, False]
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_workers_without_ephemeral_keeps_table(self, mock_get, runner):
         terminal = {
             "id": "cond1234",
@@ -258,10 +258,10 @@ class TestStatus:
             MagicMock(status_code=200, json=lambda: worker),
             MagicMock(status_code=200, json=lambda: {"output": None}),
         ]
-        result = runner.invoke(session, ["status", "cao-test", "--workers"])
+        result = runner.invoke(session, ["status", "museloop-test", "--workers"])
         assert result.exit_code == 0, result.output
         assert result.output == (
-            "Session:  cao-test\nTerminal: cond1234\nAgent:    conductor\n"
+            "Session:  museloop-test\nTerminal: cond1234\nAgent:    conductor\n"
             "Provider: kiro_cli\nModel:    unknown\nHonored:  unknown\nStatus:   idle\n"
             "\nNo last response available\n\n"
             f"{'ID':<12} {'AGENT':<20} {'PROVIDER':<15} {'MODEL':<20} {'HONORED':<8} {'STATUS':<15}\n"
@@ -270,7 +270,7 @@ class TestStatus:
             + f"{'inst1234':<12} {'developer':<20} {'kiro_cli':<15} {'unknown':<20} {'unknown':<8} {'idle':<15}\n"
         )
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_success(self, mock_get, runner):
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = [{"id": "abc12345"}]
@@ -287,7 +287,7 @@ class TestStatus:
         output_resp.json.return_value = {"output": "Hello world"}
         mock_get.side_effect = [terminals_resp, terminal_resp, output_resp]
 
-        result = runner.invoke(session, ["status", "cao-test"])
+        result = runner.invoke(session, ["status", "museloop-test"])
 
         assert result.exit_code == 0
         assert "abc12345" in result.output
@@ -296,7 +296,7 @@ class TestStatus:
         assert "Honored:  yes" in result.output
         assert "Hello world" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_renders_unknown_for_legacy_launch_model(self, mock_get, runner):
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = [{"id": "abc12345"}]
@@ -313,14 +313,14 @@ class TestStatus:
         output_resp.json.return_value = {"output": None}
         mock_get.side_effect = [terminals_resp, terminal_resp, output_resp]
 
-        result = runner.invoke(session, ["status", "cao-test"])
+        result = runner.invoke(session, ["status", "museloop-test"])
 
         assert result.exit_code == 0
         assert "Model:    unknown" in result.output
         assert "Honored:  unknown" in result.output
         assert "provider default" not in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_json(self, mock_get, runner):
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = [{"id": "abc12345"}]
@@ -337,7 +337,7 @@ class TestStatus:
         output_resp.json.return_value = {"output": "test output"}
         mock_get.side_effect = [terminals_resp, terminal_resp, output_resp]
 
-        result = runner.invoke(session, ["status", "cao-test", "--json"])
+        result = runner.invoke(session, ["status", "museloop-test", "--json"])
 
         assert result.exit_code == 0
         payload = json.loads(result.output)
@@ -345,7 +345,7 @@ class TestStatus:
         assert payload["conductor"]["model"] == "model-x"
         assert payload["conductor"]["model_honored"] is True
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_specific_terminal(self, mock_get, runner):
         terminal_resp = MagicMock(status_code=200)
         terminal_resp.json.return_value = {
@@ -360,12 +360,12 @@ class TestStatus:
         output_resp.json.return_value = {"output": None}
         mock_get.side_effect = [terminal_resp, output_resp]
 
-        result = runner.invoke(session, ["status", "cao-test", "--terminal", "xyz99999"])
+        result = runner.invoke(session, ["status", "museloop-test", "--terminal", "xyz99999"])
 
         assert result.exit_code == 0
         assert "xyz99999" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_specific_terminal_json(self, mock_get, runner):
         """--terminal --json: workers key absent (--workers not set)."""
         terminal_resp = MagicMock(status_code=200)
@@ -379,7 +379,7 @@ class TestStatus:
         output_resp.json.return_value = {"output": "some output"}
         mock_get.side_effect = [terminal_resp, output_resp]
 
-        result = runner.invoke(session, ["status", "cao-test", "--terminal", "xyz99999", "--json"])
+        result = runner.invoke(session, ["status", "museloop-test", "--terminal", "xyz99999", "--json"])
 
         assert result.exit_code == 0
         data = __import__("json").loads(result.output)
@@ -388,7 +388,7 @@ class TestStatus:
         assert data["conductor"]["model_honored"] is None
         assert "workers" not in data
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_with_workers(self, mock_get, runner):
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = [
@@ -418,12 +418,12 @@ class TestStatus:
         worker_resp.json.return_value = terminals_resp.json.return_value[1]
         mock_get.side_effect = [terminals_resp, terminal_resp, worker_resp, output_resp]
 
-        result = runner.invoke(session, ["status", "cao-test", "--workers"])
+        result = runner.invoke(session, ["status", "museloop-test", "--workers"])
 
         assert result.exit_code == 0
         assert "work5678" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_workers_render_unknown_for_legacy_launch_model(self, mock_get, runner):
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = [
@@ -452,7 +452,7 @@ class TestStatus:
         worker_resp.json.return_value = terminals_resp.json.return_value[1]
         mock_get.side_effect = [terminals_resp, terminal_resp, worker_resp, output_resp]
 
-        result = runner.invoke(session, ["status", "cao-test", "--workers"])
+        result = runner.invoke(session, ["status", "museloop-test", "--workers"])
 
         assert result.exit_code == 0
         worker_row = next(line for line in result.output.splitlines() if "work5678" in line)
@@ -460,7 +460,7 @@ class TestStatus:
         assert "provider default" not in worker_row
         assert "None" not in worker_row
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_resolves_the_conductor_from_index_zero(self, mock_get, runner):
         """``status`` must label index 0 as the Conductor, not any other terminal.
 
@@ -504,7 +504,7 @@ class TestStatus:
 
         mock_get.side_effect = _route
 
-        result = runner.invoke(session, ["status", "cao-test", "--json"])
+        result = runner.invoke(session, ["status", "museloop-test", "--json"])
 
         assert result.exit_code == 0, result.output
         payload = json.loads(result.output)
@@ -513,7 +513,7 @@ class TestStatus:
             conductor["id"] == "cond1234"
         ), f"conductor must be terminals[0]; got {conductor['id']}"
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_workers_json(self, mock_get, runner):
         """--workers --json includes workers array in output."""
         terminals_resp = MagicMock(status_code=200)
@@ -544,14 +544,14 @@ class TestStatus:
         worker_resp.json.return_value = terminals_resp.json.return_value[1]
         mock_get.side_effect = [terminals_resp, terminal_resp, worker_resp, output_resp]
 
-        result = runner.invoke(session, ["status", "cao-test", "--workers", "--json"])
+        result = runner.invoke(session, ["status", "museloop-test", "--workers", "--json"])
 
         assert result.exit_code == 0
         data = __import__("json").loads(result.output)
         assert "workers" in data
         assert data["workers"][0]["id"] == "work5678"
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     @pytest.mark.parametrize("status_code", [404, 503])
     def test_status_worker_detail_error(self, mock_get, runner, status_code):
         """Missing/unavailable worker details must not look like a successful read."""
@@ -563,13 +563,13 @@ class TestStatus:
         worker_resp.raise_for_status.side_effect = requests.exceptions.HTTPError(str(status_code))
         mock_get.side_effect = [terminals_resp, conductor_resp, worker_resp]
 
-        result = runner.invoke(session, ["status", "cao-test", "--workers", "--json"])
+        result = runner.invoke(session, ["status", "museloop-test", "--workers", "--json"])
 
         assert result.exit_code != 0
         assert str(status_code) in result.output
         assert '"workers"' not in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_no_workers(self, mock_get, runner):
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = [
@@ -591,12 +591,12 @@ class TestStatus:
         output_resp.json.return_value = {"output": None}
         mock_get.side_effect = [terminals_resp, terminal_resp, output_resp]
 
-        result = runner.invoke(session, ["status", "cao-test", "--workers"])
+        result = runner.invoke(session, ["status", "museloop-test", "--workers"])
 
         assert result.exit_code == 0
         assert "No worker terminals" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_output_fetch_error(self, mock_get, runner):
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = [{"id": "abc12345"}]
@@ -613,12 +613,12 @@ class TestStatus:
             requests.exceptions.ConnectionError("refused"),
         ]
 
-        result = runner.invoke(session, ["status", "cao-test"])
+        result = runner.invoke(session, ["status", "museloop-test"])
 
         assert result.exit_code == 0
         assert "No last response available" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_status_output_truncated(self, mock_get, runner):
         terminals_resp = MagicMock(status_code=200)
         terminals_resp.json.return_value = [{"id": "abc12345"}]
@@ -634,15 +634,15 @@ class TestStatus:
         output_resp.json.return_value = {"output": long_output}
         mock_get.side_effect = [terminals_resp, terminal_resp, output_resp]
 
-        result = runner.invoke(session, ["status", "cao-test"])
+        result = runner.invoke(session, ["status", "museloop-test"])
 
         assert result.exit_code == 0
         assert "5 more lines" in result.output
 
 
 class TestSend:
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_async(self, mock_get, mock_post, runner):
         resolve_resp = MagicMock(status_code=200, json=lambda: [{"id": "abc12345"}])
         status_resp = MagicMock(status_code=200)
@@ -650,13 +650,13 @@ class TestSend:
         mock_get.side_effect = [resolve_resp, status_resp]
         mock_post.return_value = MagicMock(status_code=200)
 
-        result = runner.invoke(session, ["send", "cao-test", "hello", "--async"])
+        result = runner.invoke(session, ["send", "museloop-test", "hello", "--async"])
 
         assert result.exit_code == 0
         assert "Message sent" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_specific_terminal(self, mock_get, mock_post, runner):
         status_resp = MagicMock(status_code=200)
         status_resp.json.return_value = {"status": "idle"}
@@ -664,14 +664,14 @@ class TestSend:
         mock_post.return_value = MagicMock(status_code=200)
 
         result = runner.invoke(
-            session, ["send", "cao-test", "hello", "--terminal", "xyz99999", "--async"]
+            session, ["send", "museloop-test", "hello", "--terminal", "xyz99999", "--async"]
         )
 
         assert result.exit_code == 0
         assert "Message sent" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_server_down(self, mock_get, mock_post, runner):
         resolve_resp = MagicMock(status_code=200, json=lambda: [{"id": "abc12345"}])
         status_resp = MagicMock(status_code=200)
@@ -679,38 +679,38 @@ class TestSend:
         mock_get.side_effect = [resolve_resp, status_resp]
         mock_post.side_effect = requests.exceptions.ConnectionError("refused")
 
-        result = runner.invoke(session, ["send", "cao-test", "hello"])
+        result = runner.invoke(session, ["send", "museloop-test", "hello"])
 
         assert result.exit_code != 0
-        assert "Failed to connect to cao-server" in result.output
+        assert "Failed to connect to museloop-server" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_terminal_not_idle(self, mock_get, runner):
         resolve_resp = MagicMock(status_code=200, json=lambda: [{"id": "abc12345"}])
         status_resp = MagicMock(status_code=200)
         status_resp.json.return_value = {"status": "processing"}
         mock_get.side_effect = [resolve_resp, status_resp]
 
-        result = runner.invoke(session, ["send", "cao-test", "hello"])
+        result = runner.invoke(session, ["send", "museloop-test", "hello"])
 
         assert result.exit_code != 0
         assert "processing" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_resolve_conductor_no_terminals(self, mock_get, runner):
         resolve_resp = MagicMock(status_code=200, json=lambda: [])
         mock_get.return_value = resolve_resp
 
-        result = runner.invoke(session, ["send", "cao-test", "hello"])
+        result = runner.invoke(session, ["send", "museloop-test", "hello"])
 
         assert result.exit_code != 0
         assert "No terminals found" in result.output
 
 
 class TestSendSync:
-    @patch("cli_agent_orchestrator.cli.commands.session.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.time")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_sync_completed(self, mock_get, mock_post, mock_time, runner):
         """Default (sync) mode polls until completed, then prints output."""
         resolve_resp = MagicMock(status_code=200, json=lambda: [{"id": "abc12345"}])
@@ -725,15 +725,15 @@ class TestSendSync:
         mock_time.time.return_value = 0
         mock_time.sleep = MagicMock()
 
-        result = runner.invoke(session, ["send", "cao-test", "question"])
+        result = runner.invoke(session, ["send", "museloop-test", "question"])
 
         assert result.exit_code == 0
         assert "The answer is 42" in result.output
         assert "Message sent" not in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.time")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_sync_error_status(self, mock_get, mock_post, mock_time, runner):
         """Default (sync) mode detects error status and raises."""
         resolve_resp = MagicMock(status_code=200, json=lambda: [{"id": "abc12345"}])
@@ -746,15 +746,15 @@ class TestSendSync:
         mock_time.time.return_value = 0
         mock_time.sleep = MagicMock()
 
-        result = runner.invoke(session, ["send", "cao-test", "question"])
+        result = runner.invoke(session, ["send", "museloop-test", "question"])
 
         assert result.exit_code != 0
         assert "ERROR" in result.output
 
-    @patch("cli_agent_orchestrator.utils.terminal.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.utils.terminal.time")
+    @patch("museloop.cli.commands.session.time")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_sync_timeout(
         self, mock_get, mock_post, mock_session_time, mock_terminal_time, runner
     ):
@@ -771,14 +771,14 @@ class TestSendSync:
         mock_terminal_time.time.side_effect = [0, 31]
         mock_terminal_time.sleep = MagicMock()
 
-        result = runner.invoke(session, ["send", "cao-test", "question", "--timeout", "30"])
+        result = runner.invoke(session, ["send", "museloop-test", "question", "--timeout", "30"])
 
         assert result.exit_code != 0
         assert "Timed out" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.time")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_sync_timeout_completes_before_expiry(
         self, mock_get, mock_post, mock_time, runner
     ):
@@ -795,14 +795,14 @@ class TestSendSync:
         mock_time.time.return_value = 0
         mock_time.sleep = MagicMock()
 
-        result = runner.invoke(session, ["send", "cao-test", "question", "--timeout", "60"])
+        result = runner.invoke(session, ["send", "museloop-test", "question", "--timeout", "60"])
 
         assert result.exit_code == 0
         assert "done" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.time")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_sync_poll_request_exception(self, mock_get, mock_post, mock_time, runner):
         """A poll failure that will not clear on retry (a 4xx) raises ClickException.
 
@@ -821,14 +821,14 @@ class TestSendSync:
         mock_time.time.return_value = 0
         mock_time.sleep = MagicMock()
 
-        result = runner.invoke(session, ["send", "cao-test", "question"])
+        result = runner.invoke(session, ["send", "museloop-test", "question"])
 
         assert result.exit_code != 0
         assert "Failed to poll terminal status" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.time")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_sync_output_fetch_error(self, mock_get, mock_post, mock_time, runner):
         """A completed status cannot turn an output-fetch failure into success."""
         resolve_resp = MagicMock(status_code=200, json=lambda: [{"id": "abc12345"}])
@@ -846,16 +846,16 @@ class TestSendSync:
         mock_time.time.return_value = 0
         mock_time.sleep = MagicMock()
 
-        result = runner.invoke(session, ["send", "cao-test", "question"])
+        result = runner.invoke(session, ["send", "museloop-test", "question"])
 
         assert result.exit_code == 1
         assert "Failed to retrieve the agent response" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.session.sys.exit")
-    @patch("cli_agent_orchestrator.utils.terminal.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.sys.exit")
+    @patch("museloop.utils.terminal.time")
+    @patch("museloop.cli.commands.session.time")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_sync_keyboard_interrupt(
         self, mock_get, mock_post, mock_session_time, mock_terminal_time, mock_exit, runner
     ):
@@ -875,7 +875,7 @@ class TestSendSync:
         # sleep(1) in poll loop raises KeyboardInterrupt
         mock_terminal_time.sleep.side_effect = KeyboardInterrupt()
 
-        runner.invoke(session, ["send", "cao-test", "question"])
+        runner.invoke(session, ["send", "museloop-test", "question"])
 
         mock_exit.assert_any_call(130)
 
@@ -883,10 +883,10 @@ class TestSendSync:
 class TestSendDispatchBoundary:
     """#735: `send` must keep the dispatch boundary and forward it as evidence."""
 
-    @patch("cli_agent_orchestrator.cli.commands.session.poll_until_done")
-    @patch("cli_agent_orchestrator.cli.commands.session.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.poll_until_done")
+    @patch("museloop.cli.commands.session.time")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_forwards_dispatch_boundary_and_skips_sleep(
         self, mock_get, mock_post, mock_time, mock_poll, runner
     ):
@@ -904,7 +904,7 @@ class TestSendDispatchBoundary:
         mock_post.return_value = post_resp
         mock_time.sleep = MagicMock()
 
-        result = runner.invoke(session, ["send", "cao-test", "question"])
+        result = runner.invoke(session, ["send", "museloop-test", "question"])
 
         assert result.exit_code == 0
         mock_poll.assert_called_once()
@@ -912,14 +912,14 @@ class TestSendDispatchBoundary:
         assert kwargs["min_generation"] == 42
         mock_time.sleep.assert_not_called()
 
-    @patch("cli_agent_orchestrator.cli.commands.session.poll_until_done")
-    @patch("cli_agent_orchestrator.cli.commands.session.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.poll_until_done")
+    @patch("museloop.cli.commands.session.time")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_sleeps_and_forwards_none_when_no_boundary_named(
         self, mock_get, mock_post, mock_time, mock_poll, runner
     ):
-        """An older cao-server (or herdr) answers with no ``dispatch_boundary``:
+        """An older museloop-server (or herdr) answers with no ``dispatch_boundary``:
         `send` must fall back to the flat 3s sleep and pass no generation."""
         resolve_resp = MagicMock(status_code=200, json=lambda: [{"id": "abc12345"}])
         pre_send_status_resp = MagicMock(status_code=200)
@@ -932,7 +932,7 @@ class TestSendDispatchBoundary:
         mock_post.return_value = post_resp
         mock_time.sleep = MagicMock()
 
-        result = runner.invoke(session, ["send", "cao-test", "question"])
+        result = runner.invoke(session, ["send", "museloop-test", "question"])
 
         assert result.exit_code == 0
         mock_poll.assert_called_once()
@@ -940,10 +940,10 @@ class TestSendDispatchBoundary:
         assert kwargs["min_generation"] is None
         mock_time.sleep.assert_called_once_with(3)
 
-    @patch("cli_agent_orchestrator.cli.commands.session.poll_until_done")
-    @patch("cli_agent_orchestrator.cli.commands.session.time")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.post")
-    @patch("cli_agent_orchestrator.cli.commands.session.api_http.get")
+    @patch("museloop.cli.commands.session.poll_until_done")
+    @patch("museloop.cli.commands.session.time")
+    @patch("museloop.cli.commands.session.api_http.post")
+    @patch("museloop.cli.commands.session.api_http.get")
     def test_send_handles_a_non_dict_json_body(
         self, mock_get, mock_post, mock_time, mock_poll, runner
     ):
@@ -960,7 +960,7 @@ class TestSendDispatchBoundary:
         mock_post.return_value = post_resp
         mock_time.sleep = MagicMock()
 
-        result = runner.invoke(session, ["send", "cao-test", "question"])
+        result = runner.invoke(session, ["send", "museloop-test", "question"])
 
         assert result.exit_code == 0
         mock_poll.assert_called_once()

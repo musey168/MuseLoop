@@ -24,8 +24,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
-from cli_agent_orchestrator.services.agui.handoff_approval import (
+from museloop.services.agui.approval_bridge import ApprovalBridge
+from museloop.services.agui.handoff_approval import (
     AgentHandoffWithApproval,
     classify_reason,
 )

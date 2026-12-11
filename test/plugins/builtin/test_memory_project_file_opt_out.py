@@ -7,8 +7,8 @@ from types import ModuleType
 
 import pytest
 
-from cli_agent_orchestrator.plugins import PostCreateTerminalEvent
-from cli_agent_orchestrator.plugins.builtin import (
+from museloop.plugins import PostCreateTerminalEvent
+from museloop.plugins.builtin import (
     claude_code_memory,
     codex_memory,
     kiro_cli_memory,
@@ -35,7 +35,7 @@ CASES = (
         "kiro_cli",
         kiro_cli_memory,
         kiro_cli_memory.KiroCliMemoryPlugin,
-        Path(".kiro/steering/cao-memory.md"),
+        Path(".kiro/steering/museloop-memory.md"),
     ),
 )
 
@@ -45,7 +45,7 @@ def _event(case: ProviderCase) -> PostCreateTerminalEvent:
         terminal_id="t1",
         agent_name="developer",
         provider=case.provider,
-        session_id="cao-test-session",
+        session_id="museloop-test-session",
     )
 
 
@@ -54,7 +54,7 @@ def _install_cwd(monkeypatch: pytest.MonkeyPatch, case: ProviderCase, cwd: Path)
         case.module,
         "get_terminal_metadata",
         lambda _terminal_id: {
-            "tmux_session": "cao-test-session",
+            "tmux_session": "museloop-test-session",
             "tmux_window": "developer-abcd",
         },
     )
@@ -77,11 +77,11 @@ async def test_memory_off_does_not_touch_existing_project_file(
     target = tmp_path / case.relative_target
     target.parent.mkdir(parents=True, exist_ok=True)
     original = (
-        b"<cao-memory>released content</cao-memory>\n"
+        b"<museloop-memory>released content</museloop-memory>\n"
         if case.provider == "kiro_cli"
         else (
             f"{case.module.BEGIN_MARKER}\n"
-            "<cao-memory>released content</cao-memory>\n"
+            "<museloop-memory>released content</museloop-memory>\n"
             f"{case.module.END_MARKER}\n"
         ).encode()
     )
@@ -112,7 +112,7 @@ async def test_default_does_not_create_project_file_or_fetch_memory(
                 "get_memory_context_for_terminal": lambda self, terminal_id: calls.append(
                     terminal_id
                 )
-                or "<cao-memory>memory</cao-memory>"
+                or "<museloop-memory>memory</museloop-memory>"
             },
         )(),
     )
@@ -132,12 +132,12 @@ async def test_default_does_not_create_project_file_or_fetch_memory(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", CASES[:2], ids=lambda case: case.provider)
-async def test_default_removes_only_cao_block_and_deletes_cao_only_file(
+async def test_default_removes_only_museloop_block_and_deletes_museloop_only_file(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: ProviderCase
 ) -> None:
     target = tmp_path / case.relative_target
     target.parent.mkdir(parents=True, exist_ok=True)
-    block = "<!-- cao-memory:begin -->\n<cao-memory>old</cao-memory>\n<!-- cao-memory:end -->"
+    block = "<!-- museloop-memory:begin -->\n<museloop-memory>old</museloop-memory>\n<!-- museloop-memory:end -->"
     target.write_text(f"before\n{block}\nafter\n", encoding="utf-8")
     _install_cwd(monkeypatch, case, tmp_path)
 
@@ -173,7 +173,7 @@ async def test_write_then_default_cleanup_restores_user_file(
     _install_cwd(monkeypatch, case, tmp_path)
 
     plugin = case.plugin_type()
-    plugin._write_block(target, "<cao-memory>new</cao-memory>")
+    plugin._write_block(target, "<museloop-memory>new</museloop-memory>")
     await plugin.on_post_create_terminal(_event(case))
 
     assert target.read_bytes() == expected
@@ -187,7 +187,7 @@ async def test_default_removes_recognizable_kiro_file_but_not_user_file(
     target = tmp_path / case.relative_target
     target.parent.mkdir(parents=True, exist_ok=True)
     _install_cwd(monkeypatch, case, tmp_path)
-    target.write_text('<cao-memory generated="2000-01-01T00:00:00Z">old</cao-memory>\n')
+    target.write_text('<museloop-memory generated="2000-01-01T00:00:00Z">old</museloop-memory>\n')
 
     await case.plugin_type().on_post_create_terminal(_event(case))
 
@@ -210,10 +210,10 @@ async def test_default_removes_unstamped_v254_kiro_file(
     target = tmp_path / case.relative_target
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        "<cao-memory>\n"
-        "## Context from CAO Memory\n"
+        "<museloop-memory>\n"
+        "## Context from MUSELOOP Memory\n"
         "- [project] released content\n"
-        "</cao-memory>\n",
+        "</museloop-memory>\n",
         encoding="utf-8",
     )
     _install_cwd(monkeypatch, case, tmp_path)
@@ -233,10 +233,10 @@ async def test_default_removes_unstamped_v254_claude_and_codex_block(
     target.write_text(
         "before\n"
         f"{case.module.BEGIN_MARKER}\n"
-        "<cao-memory>\n"
-        "## Context from CAO Memory\n"
+        "<museloop-memory>\n"
+        "## Context from MUSELOOP Memory\n"
         "- [project] released content\n"
-        "</cao-memory>\n"
+        "</museloop-memory>\n"
         f"{case.module.END_MARKER}\n"
         "after\n",
         encoding="utf-8",
@@ -262,7 +262,7 @@ async def test_opt_in_write_matches_e5b708fd_output(
             (
                 "before\n\n"
                 f"{case.module.BEGIN_MARKER}\n"
-                "<cao-memory>old</cao-memory>\n"
+                "<museloop-memory>old</museloop-memory>\n"
                 f"{case.module.END_MARKER}\n\n"
                 "after\n"
             ).encode()
@@ -270,7 +270,7 @@ async def test_opt_in_write_matches_e5b708fd_output(
     _install_cwd(monkeypatch, case, tmp_path)
     monkeypatch.setattr(case.module, "memory_injection_write_project_files_enabled", lambda: True)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.memory_injection._generated_at",
+        "museloop.services.memory_injection._generated_at",
         lambda: "2000-01-01T00:00:00Z",
     )
     monkeypatch.setattr(
@@ -281,7 +281,7 @@ async def test_opt_in_write_matches_e5b708fd_output(
             (),
             {
                 "get_memory_context_for_terminal": lambda self, _terminal_id: (
-                    "<cao-memory>memory</cao-memory>"
+                    "<museloop-memory>memory</museloop-memory>"
                 )
             },
         )(),
@@ -289,12 +289,12 @@ async def test_opt_in_write_matches_e5b708fd_output(
 
     await case.plugin_type().on_post_create_terminal(_event(case))
 
-    memory = b'<cao-memory generated="2000-01-01T00:00:00Z">memory</cao-memory>'
+    memory = b'<museloop-memory generated="2000-01-01T00:00:00Z">memory</museloop-memory>'
     expected = (
         memory + b"\n"
         if case.provider == "kiro_cli"
         else (
-            b"before\nafter\n<!-- cao-memory:begin -->\n" + memory + b"\n<!-- cao-memory:end -->\n"
+            b"before\nafter\n<!-- museloop-memory:begin -->\n" + memory + b"\n<!-- museloop-memory:end -->\n"
         )
     )
     assert target.read_bytes() == expected

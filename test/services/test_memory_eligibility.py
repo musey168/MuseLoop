@@ -14,9 +14,9 @@ from test.services.vault.test_vault_injection_renderer import _counter_values, _
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.clients.database import MemoryMetadataModel
-from cli_agent_orchestrator.services import memory_relationship_service
+from museloop.clients import database
+from museloop.clients.database import MemoryMetadataModel
+from museloop.services import memory_relationship_service
 
 
 class FixtureSource:
@@ -40,7 +40,7 @@ class FixtureSource:
 
 @pytest.fixture
 def registry(monkeypatch):
-    from cli_agent_orchestrator.services import memory_eligibility as eligibility
+    from museloop.services import memory_eligibility as eligibility
 
     monkeypatch.setattr(eligibility, "_SOURCES", {})
     return eligibility
@@ -315,8 +315,8 @@ def test_explain_reports_verdict_and_errors(seeded, registry):
 def test_vault_clip_counter_ignores_excluded(tmp_path, monkeypatch, isolated_memory_db, registry):
     service, factory, root, config = _injectable_renderer(tmp_path, monkeypatch)
     note = root / "Projects" / "CAO Design" / "Design.md"
-    note.write_text("---\ncao:\n  key: design\n---\n" + "x" * 4096)
-    from cli_agent_orchestrator.services.vault.reconcile import reconcile
+    note.write_text("---\nmuseloop:\n  key: design\n---\n" + "x" * 4096)
+    from museloop.services.vault.reconcile import reconcile
 
     reconcile(config.vaults[0], apply=True, run_id="eligibility-clip")
     registry.register_source(FixtureSource(keys=("design",)))
@@ -356,7 +356,7 @@ def test_excluded_related_target_does_not_consume_fanout_cap(seeded, registry):
 def test_curated_purpose_by_policy_or_profile(seeded, registry, monkeypatch, identified_by):
     from dataclasses import replace
 
-    from cli_agent_orchestrator.services import memory_service
+    from museloop.services import memory_service
 
     service, _, ctx = seeded
     source = FixtureSource()
@@ -382,7 +382,7 @@ def test_curated_purpose_by_policy_or_profile(seeded, registry, monkeypatch, ide
 def test_internal_context_supplies_same_request_fields(seeded, registry, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api import main
+    from museloop.api import main
 
     service, _, ctx = seeded
     source = FixtureSource()
@@ -465,7 +465,7 @@ def test_known_exclusion_precedes_unknown_supersedes_group(seeded, registry, mon
     service, _, ctx = seeded
     registry.register_source(FixtureSource())
     registry.register_source(registry.SupersedesSource())
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "true")
 
     def broken(*args, **kwargs):
         raise OSError("/PATH_SENTINEL/KEY_SENTINEL.md")

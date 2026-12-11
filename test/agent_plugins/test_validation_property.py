@@ -46,9 +46,9 @@ from typing import Any, Dict
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.agent_plugins.containment import resolve_within_root
-from cli_agent_orchestrator.agent_plugins.models import PluginValidationReport, Severity
-from cli_agent_orchestrator.agent_plugins.validation import validate_plugin
+from museloop.agent_plugins.containment import resolve_within_root
+from museloop.agent_plugins.models import PluginValidationReport, Severity
+from museloop.agent_plugins.validation import validate_plugin
 
 from .conftest import PLUGIN_SCHEMA_ID, build_plugin, write_skill
 
@@ -464,7 +464,7 @@ class TestFatalityLattice:
     def test_an_unimplemented_extension_namespace_is_never_validated(
         self, tmp_path: Path, namespace: str, payload: Any
     ) -> None:
-        """§8.1 — CAO implements no namespace, so no namespace's contents are checked.
+        """§8.1 — MUSELOOP implements no namespace, so no namespace's contents are checked.
 
         The property form matters here because the failure mode is *accidental
         validation*: the pinned schema would happily constrain these values, so the

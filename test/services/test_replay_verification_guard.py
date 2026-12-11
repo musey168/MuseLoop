@@ -72,24 +72,24 @@ from typing import Dict, List, Optional, Tuple
 
 import pytest
 
-import cli_agent_orchestrator.constants as constants
-from cli_agent_orchestrator.clients.database import (
+import museloop.constants as constants
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.workflow import RecoveryPolicy, StepResultEnvelope
-from cli_agent_orchestrator.models.workflow_runtime import RunState, StepState
-from cli_agent_orchestrator.services import (
+from museloop.models.workflow import RecoveryPolicy, StepResultEnvelope
+from museloop.models.workflow_runtime import RunState, StepState
+from museloop.services import (
     script_runner,
     step_replay,
     workflow_journal,
     workflow_service,
 )
-from cli_agent_orchestrator.services.script_runner import ScriptRunRecord
-from cli_agent_orchestrator.services.step_fingerprint import StepCallFields, compute, scheme_of
-from cli_agent_orchestrator.services.step_replay import ReplayVerdict, decide
-from cli_agent_orchestrator.services.step_result import parse_envelope, serialise_envelope
-from cli_agent_orchestrator.services.workflow_errors import HaltRule
+from museloop.services.script_runner import ScriptRunRecord
+from museloop.services.step_fingerprint import StepCallFields, compute, scheme_of
+from museloop.services.step_replay import ReplayVerdict, decide
+from museloop.services.step_result import parse_envelope, serialise_envelope
+from museloop.services.workflow_errors import HaltRule
 
 # CAPTURED AT IMPORT, BEFORE ANY FIXTURE CAN PATCH IT — the developer's real database path.
 # pytest imports every test module during collection, ahead of running any fixture, so this
@@ -154,7 +154,7 @@ def _isolated_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     scoped to journal calls would protect the safe writes and miss the two dangerous ones.
     """
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_service.run_registry.clear()
@@ -171,7 +171,7 @@ def _assert_tmp_db(db_path: Path) -> None:
     relying on, so this asserts three of them: the live value is the fixture's path, it is not
     the production path captured at import, and it really is the file the migrators created.
     """
-    from cli_agent_orchestrator.constants import DATABASE_FILE as live
+    from museloop.constants import DATABASE_FILE as live
 
     assert Path(live) == db_path, f"journal points at {live}, not the tmp_path database"
     assert (
@@ -186,7 +186,7 @@ def _direct_connect() -> sqlite3.Connection:
     FIXTURES ONLY (SR-2). The path is read at call time, never captured, so it always follows
     the active fixture rather than an import-time snapshot.
     """
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     return sqlite3.connect(str(DATABASE_FILE))
 
@@ -278,7 +278,7 @@ def _script_callbacks(run_id: str, step_id: str):
         finished_at=None,
     )
     workflow_service.run_registry[run_id] = record
-    env = {"CAO_WORKFLOW_RUN_ID": run_id, "CAO_WORKFLOW_STEP_ID": step_id}
+    env = {"MUSELOOP_WORKFLOW_RUN_ID": run_id, "MUSELOOP_WORKFLOW_STEP_ID": step_id}
     on_ready = script_runner.make_step_terminal_recorder(env)
     on_settled = script_runner.record_step_completion(env)
     assert on_ready is not None, "the terminal-ready hook must exist for a live script record"
@@ -305,7 +305,7 @@ class TestIsolation:
         path it compares against is the real one. A captured value that had already been
         patched would make every isolation assertion vacuously true."""
         _assert_tmp_db(_isolated_journal)
-        assert _PRODUCTION_DATABASE_FILE.name == "cli-agent-orchestrator.db"
+        assert _PRODUCTION_DATABASE_FILE.name == "museloop.db"
         assert _PRODUCTION_DATABASE_FILE != _isolated_journal
         assert _isolated_journal.parent != _PRODUCTION_DATABASE_FILE.parent
 

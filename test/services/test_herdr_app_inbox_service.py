@@ -5,20 +5,20 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import herdr_app_inbox_service as mod
-from cli_agent_orchestrator.services.herdr_app_inbox_service import HerdrAppInboxService
+from museloop.models.terminal import TerminalStatus
+from museloop.services import herdr_app_inbox_service as mod
+from museloop.services.herdr_app_inbox_service import HerdrAppInboxService
 
 HOME = "a" * 16
 FOREIGN = "f" * 16
-MANAGED = {"cao.managed": "1", "cao.home": HOME, "cao.session": "cao-a", "cao.window": "w1"}
+MANAGED = {"museloop.managed": "1", "museloop.home": HOME, "museloop.session": "museloop-a", "museloop.window": "w1"}
 
 
 def rec(address, tid, **labels):
     return {
         "address": address,
         "state": "live",
-        "labels": {**MANAGED, "cao.terminal_id": tid, **labels},
+        "labels": {**MANAGED, "museloop.terminal_id": tid, **labels},
     }
 
 
@@ -38,7 +38,7 @@ def status(seq, terminal, state):
 @pytest.fixture
 def env(monkeypatch):
     backend = MagicMock()
-    backend.herdr_app_session = "cao"
+    backend.herdr_app_session = "museloop"
     backend.home_label = HOME
     backend.list_managed.return_value = []
     deliver = MagicMock()
@@ -55,7 +55,7 @@ def env(monkeypatch):
             "terminals": [
                 rec("t1", "aaaa0001"),
                 {"address": "t9", "labels": {}},
-                rec("t8", "ffff0008", **{"cao.home": FOREIGN}),
+                rec("t8", "ffff0008", **{"museloop.home": FOREIGN}),
             ],
         }
     )
@@ -251,7 +251,7 @@ def test_restarted_shell_after_teardown_is_killed(env):
 
 def test_restarted_foreign_terminal_is_left_alone(env):
     svc, backend, *_ = env
-    run(svc, ev(1, "restarted", "t8", **rec("t8", "ffff0008", **{"cao.home": FOREIGN})))
+    run(svc, ev(1, "restarted", "t8", **rec("t8", "ffff0008", **{"museloop.home": FOREIGN})))
     backend.kill_address.assert_not_called()
     assert "t8" not in svc.mapped()
 
@@ -264,7 +264,7 @@ def test_created_maps_new_terminal(env):
 
 def test_created_foreign_terminal_is_not_mapped(env):
     svc = env[0]
-    run(svc, ev(1, "created", "t3", **rec("t3", "ffff0003", **{"cao.home": FOREIGN})))
+    run(svc, ev(1, "created", "t3", **rec("t3", "ffff0003", **{"museloop.home": FOREIGN})))
     assert "t3" not in svc.mapped()
 
 
@@ -278,7 +278,7 @@ def test_removed_drops_mapping(env):
     svc, backend = env[0], env[1]
     run(svc, ev(1, "removed", "t1"))
     assert svc.mapped() == {}
-    # Removed outside CAO: its input connection (an `hc connect` child) is closed.
+    # Removed outside MUSELOOP: its input connection (an `hc connect` child) is closed.
     backend.release_input.assert_called_once_with("t1")
 
 
@@ -562,10 +562,10 @@ class TestReconcile:
         svc, backend, _, deleted, _, _ = env
         core_with(backend, rec("t1", "aaaa0001"), rec("t5", "orphan01"), finished("t6", "ghost001"))
         rows = [
-            {"id": "aaaa0001", "tmux_session": "cao-a"},
-            {"id": "ghost001", "tmux_session": "cao-a"},
+            {"id": "aaaa0001", "tmux_session": "museloop-a"},
+            {"id": "ghost001", "tmux_session": "museloop-a"},
         ]
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-a": rows})
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-a": rows})
         monkeypatch.setattr(mod, "_rows_for", lambda s: rows)
         ghosts = []
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: ghosts.append(tid))
@@ -575,10 +575,10 @@ class TestReconcile:
 
     def test_session_with_only_finished_terminals(self, env, monkeypatch):
         svc, backend, *_ = env
-        core_with(backend, finished("t7", "ghost002", **{"cao.session": "cao-gone"}))
-        rows = [{"id": "ghost002", "tmux_session": "cao-gone"}]
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-gone": rows})
-        monkeypatch.setattr(mod, "_rows_for", lambda s: rows if s == "cao-gone" else [])
+        core_with(backend, finished("t7", "ghost002", **{"museloop.session": "museloop-gone"}))
+        rows = [{"id": "ghost002", "tmux_session": "museloop-gone"}]
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-gone": rows})
+        monkeypatch.setattr(mod, "_rows_for", lambda s: rows if s == "museloop-gone" else [])
         ghosts = []
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: ghosts.append(tid))
         svc._reconcile()
@@ -591,11 +591,11 @@ class TestReconcile:
         svc, backend, *_ = env
         core_with(backend, rec("t1", "aaaa0001"))
         rows = [
-            {"id": "aaaa0001", "tmux_session": "cao-a"},
-            {"id": "tmux0001", "tmux_session": "cao-a"},
+            {"id": "aaaa0001", "tmux_session": "museloop-a"},
+            {"id": "tmux0001", "tmux_session": "museloop-a"},
         ]
-        tui = [{"id": "tui00001", "tmux_session": "cao-tui"}]
-        by_session = {"cao-a": rows, "cao-tui": tui}
+        tui = [{"id": "tui00001", "tmux_session": "museloop-tui"}]
+        by_session = {"museloop-a": rows, "museloop-tui": tui}
         monkeypatch.setattr(mod, "_rows_by_session", lambda: by_session)
         monkeypatch.setattr(mod, "_rows_for", lambda s: by_session.get(s, []))
         ghosts = []
@@ -606,9 +606,9 @@ class TestReconcile:
 
     def test_finished_record_of_another_home_does_not_count(self, env, monkeypatch):
         svc, backend, *_ = env
-        core_with(backend, finished("t8", "ghost003", **{"cao.home": FOREIGN}))
-        rows = [{"id": "ghost003", "tmux_session": "cao-a"}]
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-a": rows})
+        core_with(backend, finished("t8", "ghost003", **{"museloop.home": FOREIGN}))
+        rows = [{"id": "ghost003", "tmux_session": "museloop-a"}]
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-a": rows})
         monkeypatch.setattr(mod, "_rows_for", lambda s: rows)
         ghosts = []
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: ghosts.append(tid))
@@ -618,8 +618,8 @@ class TestReconcile:
     def test_row_with_a_live_record_among_finished_ones_stays(self, env, monkeypatch):
         svc, backend, *_ = env
         core_with(backend, finished("t2", "aaaa0001"), rec("t3", "aaaa0001"))
-        rows = [{"id": "aaaa0001", "tmux_session": "cao-a"}]
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-a": rows})
+        rows = [{"id": "aaaa0001", "tmux_session": "museloop-a"}]
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-a": rows})
         monkeypatch.setattr(mod, "_rows_for", lambda s: rows)
         ghosts = []
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: ghosts.append(tid))
@@ -629,8 +629,8 @@ class TestReconcile:
     def test_finished_and_unknown_state_records_keep_the_row(self, env, monkeypatch):
         svc, backend, *_ = env
         core_with(backend, finished("t2", "aaaa0001"), {**rec("t3", "aaaa0001"), "state": "parked"})
-        rows = [{"id": "aaaa0001", "tmux_session": "cao-a"}]
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-a": rows})
+        rows = [{"id": "aaaa0001", "tmux_session": "museloop-a"}]
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-a": rows})
         monkeypatch.setattr(mod, "_rows_for", lambda s: rows)
         ghosts = []
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: ghosts.append(tid))
@@ -640,8 +640,8 @@ class TestReconcile:
     def test_record_in_an_unknown_state_is_not_finished(self, env, monkeypatch):
         svc, backend, *_ = env
         core_with(backend, {**rec("t2", "aaaa0001"), "state": "parked"})
-        rows = [{"id": "aaaa0001", "tmux_session": "cao-a"}]
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-a": rows})
+        rows = [{"id": "aaaa0001", "tmux_session": "museloop-a"}]
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-a": rows})
         monkeypatch.setattr(mod, "_rows_for", lambda s: rows)
         ghosts = []
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: ghosts.append(tid))
@@ -657,8 +657,8 @@ class TestReconcile:
             return [rec("t5", "orphan01")]
 
         backend.list_managed.side_effect = list_managed
-        rows = [{"id": "ghost001", "tmux_session": "cao-a"}]
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-a": rows})
+        rows = [{"id": "ghost001", "tmux_session": "museloop-a"}]
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-a": rows})
         monkeypatch.setattr(mod, "_rows_for", lambda s: rows)
         ghosts = []
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: ghosts.append(tid))
@@ -669,9 +669,9 @@ class TestReconcile:
         "role_labels",
         [
             {},
-            {"cao.profile": "developer"},
-            {"cao.profile": "reviewer", "cao.caller": "aaaa0001"},
-            {"cao.caller": "gone0000"},
+            {"museloop.profile": "developer"},
+            {"museloop.profile": "reviewer", "museloop.caller": "aaaa0001"},
+            {"museloop.caller": "gone0000"},
         ],
         ids=["none", "root", "worker", "caller-only"],
     )
@@ -685,10 +685,10 @@ class TestReconcile:
             finished("t6", "ghost001", **role_labels),  # finished with a row: dropped
         )
         rows = [
-            {"id": "aaaa0001", "tmux_session": "cao-a"},
-            {"id": "ghost001", "tmux_session": "cao-a"},
+            {"id": "aaaa0001", "tmux_session": "museloop-a"},
+            {"id": "ghost001", "tmux_session": "museloop-a"},
         ]
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-a": rows})
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-a": rows})
         monkeypatch.setattr(mod, "_rows_for", lambda s: rows)
         ghosts = []
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: ghosts.append(tid))
@@ -699,10 +699,10 @@ class TestReconcile:
     def test_holds_the_session_lock(self, env, monkeypatch):
         svc, backend, *_ = env
         held = []
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-a": []})
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-a": []})
 
         def rows_for(session):
-            from cli_agent_orchestrator.services import session_lock
+            from museloop.services import session_lock
 
             entry = session_lock._session_locks.get(session)
             held.append(entry is not None and entry[0].locked())
@@ -715,7 +715,7 @@ class TestReconcile:
     def test_skips_on_lookup_failure(self, env, monkeypatch):
         svc, backend, *_ = env
         backend.list_managed.side_effect = RuntimeError("down")
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-a": [{"id": "ghost001"}]})
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-a": [{"id": "ghost001"}]})
         monkeypatch.setattr(mod, "_rows_for", lambda s: [{"id": "ghost001"}])
         ghosts = []
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: ghosts.append(tid))
@@ -725,7 +725,7 @@ class TestReconcile:
     def test_skips_session_when_fresh_lookup_fails(self, env, monkeypatch):
         svc, backend, *_ = env
         backend.list_managed.side_effect = [[], RuntimeError("down")]
-        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"cao-a": [{"id": "ghost001"}]})
+        monkeypatch.setattr(mod, "_rows_by_session", lambda: {"museloop-a": [{"id": "ghost001"}]})
         monkeypatch.setattr(mod, "_rows_for", lambda s: [{"id": "ghost001"}])
         ghosts = []
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: ghosts.append(tid))
@@ -733,10 +733,10 @@ class TestReconcile:
         assert ghosts == []
 
     def test_foreign_terminals_are_never_orphans(self, env, monkeypatch):
-        # list_managed already filters by cao.home; a record that slipped
+        # list_managed already filters by museloop.home; a record that slipped
         # through with another home is still not ours to kill.
         svc, backend, *_ = env
-        backend.list_managed.return_value = [rec("t8", "ffff0008", **{"cao.home": FOREIGN})]
+        backend.list_managed.return_value = [rec("t8", "ffff0008", **{"museloop.home": FOREIGN})]
         monkeypatch.setattr(mod, "_rows_by_session", lambda: {})
         monkeypatch.setattr(mod, "_rows_for", lambda s: [])
         monkeypatch.setattr(mod, "_drop_ghost_row", lambda tid: None)
@@ -749,10 +749,10 @@ class TestTeardown:
 
     @pytest.fixture
     def db(self, monkeypatch):
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.services import herdr_inbox_service, terminal_service
+        from museloop.clients import database
+        from museloop.services import herdr_inbox_service, terminal_service
 
-        rows = {"aaaa0001": {"id": "aaaa0001", "tmux_session": "cao-a"}}
+        rows = {"aaaa0001": {"id": "aaaa0001", "tmux_session": "museloop-a"}}
         monkeypatch.setattr(database, "terminal_exists", lambda tid: tid in rows)
         monkeypatch.setattr(database, "get_terminal_metadata", lambda tid: rows.get(tid))
         retained = []
@@ -764,9 +764,9 @@ class TestTeardown:
         deleted = []
 
         def delete_terminal(tid, **kwargs):
-            from cli_agent_orchestrator.services import session_lock
+            from museloop.services import session_lock
 
-            entry = session_lock._session_locks.get("cao-a")
+            entry = session_lock._session_locks.get("museloop-a")
             deleted.append((tid, kwargs, entry is not None and entry[0].locked()))
 
         # _teardown holds the session lock, so it calls the unlocked inner
@@ -786,7 +786,7 @@ class TestTeardown:
         assert deleted == [("aaaa0001", {"end_reason": "terminal_lost"}, True)]
 
     def test_row_already_gone_is_left_alone(self, db):
-        # CAO deleted the terminal itself (its own kill produced the event).
+        # MUSELOOP deleted the terminal itself (its own kill produced the event).
         rows, _, deleted = db
         rows.clear()
         mod._teardown("aaaa0001", "terminal_finished")
@@ -797,11 +797,11 @@ class TestTeardown:
         # `finished` event) until it has deleted the session's rows.
         import threading
 
-        from cli_agent_orchestrator.services.session_lock import session_lifecycle_lock
+        from museloop.services.session_lock import session_lifecycle_lock
 
         rows, _, deleted = db
         done = threading.Event()
-        with session_lifecycle_lock("cao-a"):
+        with session_lifecycle_lock("museloop-a"):
             worker = threading.Thread(
                 target=lambda: (mod._teardown("aaaa0001", "terminal_finished"), done.set())
             )
@@ -822,15 +822,15 @@ class TestTeardownUnderTheLockDoesNotDeadlock:
     def test_the_real_inner_teardown_runs_under_the_held_lock(self, monkeypatch):
         import threading
 
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.services import (
+        from museloop.clients import database
+        from museloop.services import (
             delegation_callback_service,
             herdr_inbox_service,
             session_lock,
             terminal_service,
         )
 
-        rows = {"aaaa0002": {"id": "aaaa0002", "tmux_session": "cao-b"}}
+        rows = {"aaaa0002": {"id": "aaaa0002", "tmux_session": "museloop-b"}}
         monkeypatch.setattr(database, "terminal_exists", lambda tid: tid in rows)
         monkeypatch.setattr(database, "get_terminal_metadata", lambda tid: rows.get(tid))
         monkeypatch.setattr(terminal_service, "get_terminal_metadata", lambda tid: rows.get(tid))
@@ -845,7 +845,7 @@ class TestTeardownUnderTheLockDoesNotDeadlock:
         held_during_row_delete = []
 
         def _delete_row(tid, metadata, registry=None, end_reason=None):
-            entry = session_lock._session_locks.get("cao-b")
+            entry = session_lock._session_locks.get("museloop-b")
             held_during_row_delete.append(entry is not None and entry[0].locked())
             rows.pop(tid, None)
             return True

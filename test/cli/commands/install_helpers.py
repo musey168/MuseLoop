@@ -1,4 +1,4 @@
-"""Plain helpers for driving ``cao install`` against the ``workspace`` fixture."""
+"""Plain helpers for driving ``museloop install`` against the ``workspace`` fixture."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.install import install
+from museloop.cli.commands.install import install
 
 
 def _write_profile(path: Path, *, name: str, body: str = "You are a helpful agent.") -> None:

@@ -1,22 +1,22 @@
 # CLI Agent Orchestrator Codebase
 
-This guide maps CAO's principal runtime surfaces and implementation areas for
+This guide maps MUSELOOP's principal runtime surfaces and implementation areas for
 contributors. First-time setup belongs in [README.md](README.md); focused
 operator contracts remain in their owning documents.
 
 ## Runtime surfaces
 
-CAO is a local client-server application with several entry points:
+MUSELOOP is a local client-server application with several entry points:
 
-- `cao` is the Click CLI in `src/cli_agent_orchestrator/cli/`.
-- `cao-server` is the FastAPI application in
+- `museloop` is the Click CLI in `src/cli_agent_orchestrator/cli/`.
+- `museloop-server` is the FastAPI application in
   `src/cli_agent_orchestrator/api/main.py`.
-- `cao-mcp-server` exposes in-session supervisor/worker tools from
+- `museloop-mcp-server` exposes in-session supervisor/worker tools from
   `src/cli_agent_orchestrator/mcp_server/`.
-- `cao-ops-mcp-server` exposes external fleet-management tools from
+- `museloop-ops-mcp-server` exposes external fleet-management tools from
   `src/cli_agent_orchestrator/ops_mcp_server/`.
 - The bundled browser client is built from `web/`; MCP App views are built
-  from `cao_mcp_apps/` and served through `ext_apps/` and the built-in plugin.
+  from `museloop_mcp_apps/` and served through `ext_apps/` and the built-in plugin.
 
 Console-script and plugin entry points are declared in `pyproject.toml`.
 [Control Planes](docs/control-planes.md) explains which operator-facing surface
@@ -27,7 +27,7 @@ to use.
 | Path | Ownership |
 |---|---|
 | `src/cli_agent_orchestrator/api/` | FastAPI HTTP, SSE, AG-UI, and PTY WebSocket endpoints |
-| `src/cli_agent_orchestrator/cli/` | `cao` commands and command-line validation |
+| `src/cli_agent_orchestrator/cli/` | `museloop` commands and command-line validation |
 | `src/cli_agent_orchestrator/mcp_server/` | In-session orchestration MCP tools |
 | `src/cli_agent_orchestrator/ops_mcp_server/` | External operations MCP tools |
 | `src/cli_agent_orchestrator/services/` | Session, terminal, inbox, workflow, memory, event, configuration, and plugin services |
@@ -47,10 +47,10 @@ to use.
 | `src/cli_agent_orchestrator/graph/` | Graph providers, cache, models, and export sinks |
 | `src/cli_agent_orchestrator/ext_apps/` | MCP App resources and built-in topology assets |
 | `src/cli_agent_orchestrator/templates/` | Agent-scaffolding templates and schemas |
-| `src/cao_workflow/` | Standalone workflow authoring/runtime package shipped by the project |
+| `src/museloop_workflow/` | Standalone workflow authoring/runtime package shipped by the project |
 | `web/` | React browser UI source and build configuration |
-| `cao_mcp_apps/` | MCP App React views and build tooling |
-| `agent-plugin/` | CAO's own Agent Plugins 1.0.0 packages (`cao`, `cao-contributor`, `cao-agent-plugin-lifecycle`, `cao-ag-ui-builder`), generated and checked by `make check-agent-plugin` |
+| `museloop_mcp_apps/` | MCP App React views and build tooling |
+| `agent-plugin/` | MUSELOOP's own Agent Plugins 1.0.0 packages (`museloop`, `museloop-contributor`, `museloop-agent-plugin-lifecycle`, `museloop-ag-ui-builder`), generated and checked by `make check-agent-plugin` |
 | `test/` | Unit, API, CLI, documentation, and integration tests |
 
 ## Request and service flow
@@ -106,14 +106,14 @@ event-driven and reconciliation paths. Focused behavior is documented in
 [Inbox Delivery](docs/inbox-delivery.md).
 
 Workflow specifications and runs are handled by the workflow services and the
-separate `src/cao_workflow/` package. Scheduled flows are handled by
+separate `src/museloop_workflow/` package. Scheduled flows are handled by
 `services/flow_service.py`. Memory, archive, wiki, and graph modules own their
 respective persistence and projection behavior.
 
 ## Plugins, security, and telemetry
 
 `plugins/base.py` and `plugins/events.py` define the extension contract;
-`plugins/registry.py` discovers entry points from the `cao.plugins` group.
+`plugins/registry.py` discovers entry points from the `museloop.plugins` group.
 Built-in integrations live under `plugins/builtin/`. See
 [Event Plugins](docs/plugins.md) before changing hook behavior.
 
@@ -129,13 +129,13 @@ usable without OpenTelemetry extras; exporters and deployment guidance are in
 ## Frontend and build components
 
 `web/` contains the browser UI source, tests, and Vite build. Built assets are
-packaged for `cao-server`; operators do not need a frontend toolchain for a
+packaged for `museloop-server`; operators do not need a frontend toolchain for a
 normal installation. See [web/README.md](web/README.md) for development.
 
-`cao_mcp_apps/` contains the MCP App views and their build. Python resources
+`museloop_mcp_apps/` contains the MCP App views and their build. Python resources
 under `ext_apps/` and `plugins/builtin/mcp_apps.py` connect those assets to the
 MCP surface. See [MCP Apps](docs/mcp-apps.md) and
-[cao_mcp_apps/README.md](cao_mcp_apps/README.md).
+[museloop_mcp_apps/README.md](museloop_mcp_apps/README.md).
 
 Packaging, console scripts, optional dependencies, package inclusion, and
 plugin entry points are controlled by `pyproject.toml`.

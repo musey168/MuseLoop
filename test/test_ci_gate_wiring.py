@@ -14,7 +14,7 @@ from scripts.ci_changed_paths import FILTERS
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
-UPSTREAM_REPOSITORY = "awslabs/cli-agent-orchestrator"
+UPSTREAM_REPOSITORY = "musey168/museloop"
 
 
 def _ci_jobs(workflow: Path = CI_WORKFLOW) -> dict[str, dict]:
@@ -117,7 +117,7 @@ GATE_CASE_DATA = [
         for event_name, repository in (
             ("push", UPSTREAM_REPOSITORY),
             ("pull_request", UPSTREAM_REPOSITORY),
-            ("pull_request", "fork-owner/cli-agent-orchestrator"),
+            ("pull_request", "fork-owner/museloop"),
         )
     ],
 ]
@@ -252,8 +252,8 @@ def test_changed_paths_failure_never_allows_a_skip():
     [
         (
             "dependency-review condition requires both exceptions",
-            'or repository != "awslabs/cli-agent-orchestrator"',
-            'and repository != "awslabs/cli-agent-orchestrator"',
+            'or repository != "musey168/museloop"',
+            'and repository != "musey168/museloop"',
         ),
         ("failures exit nonzero", "sys.exit(1)", "sys.exit(0)"),
         (

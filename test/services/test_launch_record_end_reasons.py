@@ -20,9 +20,9 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services import ephemeral_service, terminal_service
-from cli_agent_orchestrator.utils import atomic_file
+from museloop.clients import database
+from museloop.services import ephemeral_service, terminal_service
+from museloop.utils import atomic_file
 
 
 def _ended(reason):
@@ -45,8 +45,8 @@ async def test_launch_record_of_a_real_ephemeral_launch(release_runtime):
 
 @pytest.mark.asyncio
 async def test_api_delete_records_deleted(release_runtime, monkeypatch):
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.plugins.registry import PluginRegistry
+    from museloop.api import main
+    from museloop.plugins.registry import PluginRegistry
 
     monkeypatch.setitem(app_state_items(main.app), "plugin_registry", PluginRegistry())
     await launch_runtime(release_runtime)
@@ -59,7 +59,7 @@ async def test_api_delete_records_deleted(release_runtime, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_agent_step_teardown_records_deleted(release_runtime, monkeypatch):
-    from cli_agent_orchestrator.services import agent_step
+    from museloop.services import agent_step
 
     env, name, _, _ = release_runtime
     token = claim(env, name)["claim_id"]
@@ -70,7 +70,7 @@ async def test_agent_step_teardown_records_deleted(release_runtime, monkeypatch)
     monkeypatch.setattr(terminal_service, "get_output", lambda *args: "done")
 
     result = await agent_step.run_agent_step(
-        "claude_code", name, "inspect", session_name="cao-session", caller_id=CALLER, claim_id=token
+        "claude_code", name, "inspect", session_name="museloop-session", caller_id=CALLER, claim_id=token
     )
 
     assert result.last_message == "done"
@@ -79,17 +79,17 @@ async def test_agent_step_teardown_records_deleted(release_runtime, monkeypatch)
 
 @pytest.mark.asyncio
 async def test_session_delete_records_session_teardown(release_runtime):
-    from cli_agent_orchestrator.services import session_service
+    from museloop.services import session_service
 
     await launch_runtime(release_runtime)
-    assert "cao-session" in session_service.delete_session("cao-session")["deleted"]
+    assert "museloop-session" in session_service.delete_session("museloop-session")["deleted"]
     _ended("session_teardown")
 
 
 @pytest.mark.asyncio
 async def test_flow_recycle_records_session_teardown(release_runtime):
     """Flow recycling tears down through ``delete_terminals_by_ids`` only."""
-    from cli_agent_orchestrator.services import flow_service
+    from museloop.services import flow_service
 
     await launch_runtime(release_runtime)
     flow_service._delete_recycled_terminal_rows([CHILD])
@@ -99,7 +99,7 @@ async def test_flow_recycle_records_session_teardown(release_runtime):
 
 @pytest.mark.asyncio
 async def test_herdr_pane_closed_records_pane_closed(release_runtime, monkeypatch):
-    from cli_agent_orchestrator.services import herdr_inbox_service
+    from museloop.services import herdr_inbox_service
 
     env, _, _, _ = release_runtime
     await launch_runtime(release_runtime)
@@ -121,8 +121,8 @@ async def test_herdr_pane_closed_db_outage_confirmed_loss_records_pane_closed(
     ``get_terminal_metadata`` raises, herdr's own snapshot confirms the pane
     is really gone, and there is no deferred-failure tombstone to retain --
     tears the terminal down with the same reason as the normal path."""
-    from cli_agent_orchestrator.clients import database as database_module
-    from cli_agent_orchestrator.services import herdr_inbox_service
+    from museloop.clients import database as database_module
+    from museloop.services import herdr_inbox_service
 
     env, _, _, _ = release_runtime
     await launch_runtime(release_runtime)
@@ -149,7 +149,7 @@ async def test_herdr_pane_closed_db_outage_confirmed_loss_records_pane_closed(
 
 @pytest.mark.asyncio
 async def test_herdr_ghost_delete_records_pane_closed(release_runtime):
-    from cli_agent_orchestrator.services import herdr_inbox_service
+    from museloop.services import herdr_inbox_service
 
     await launch_runtime(release_runtime)
     herdr_inbox_service._delete_ghost_terminal_row(CHILD)
@@ -162,8 +162,8 @@ async def test_retention_sweep_records_stale_cleanup(release_runtime, monkeypatc
 
     from sqlalchemy import update
 
-    from cli_agent_orchestrator.backends.base import TerminalCleanupOutcome
-    from cli_agent_orchestrator.services import cleanup_service
+    from museloop.backends.base import TerminalCleanupOutcome
+    from museloop.services import cleanup_service
 
     env, _, backend, _ = release_runtime
     # The sweep only ages out a row whose runtime is provably gone; answer
@@ -190,7 +190,7 @@ async def test_retention_sweep_records_stale_cleanup(release_runtime, monkeypatc
 @pytest.mark.asyncio
 async def test_session_recreate_purge_records_stale_cleanup(release_runtime):
     await launch_runtime(release_runtime)
-    terminal_service._purge_stale_session_rows_for_recreate("cao-session")
+    terminal_service._purge_stale_session_rows_for_recreate("museloop-session")
     _ended("stale_cleanup")
 
 
@@ -213,7 +213,7 @@ async def test_deferred_init_failure_records_launch_failed(release_runtime, monk
     await terminal_service.create_terminal(
         "claude_code",
         name,
-        session_name="cao-session",
+        session_name="museloop-session",
         caller_id=CALLER,
         initial_message="inspect",
         defer_init=True,
@@ -256,7 +256,7 @@ async def test_teardown_before_the_record_write_on_the_deferred_path_finalizes_t
     await terminal_service.create_terminal(
         "claude_code",
         name,
-        session_name="cao-session",
+        session_name="museloop-session",
         caller_id=CALLER,
         initial_message="inspect",
         defer_init=True,
@@ -333,7 +333,7 @@ async def test_sync_init_failure_writes_no_record(release_runtime):
     factory.return_value.initialize.side_effect = RuntimeError("launch failed")
     with pytest.raises(RuntimeError):
         await terminal_service.create_terminal(
-            "claude_code", name, session_name="cao-session", caller_id=CALLER, claim_id=token
+            "claude_code", name, session_name="museloop-session", caller_id=CALLER, claim_id=token
         )
     assert database.get_launch_record(CHILD) is None
 

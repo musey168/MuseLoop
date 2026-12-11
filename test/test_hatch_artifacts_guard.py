@@ -12,7 +12,7 @@ entries (pyproject.toml:349-373) and before this file NO test read that list at 
 
   * `ext_apps/apps_static/**` and `ext_apps/static/**` had no wheel-contents assertion
     anywhere (`grep -rn apps_static test/ .github/` was empty);
-  * `cao-tui*` is asserted only at RELEASE time (`publish-to-pypi.yml:272`), not in CI;
+  * `museloop-tui*` is asserted only at RELEASE time (`publish-to-pypi.yml:272`), not in CI;
   * a fifth entry added later would inherit zero coverage.
 
 THREE DIRECTIONS, so the class is closed rather than one more instance:
@@ -42,14 +42,14 @@ from __future__ import annotations
 from pathlib import Path
 
 # Reuses test_wheel_contents.py's `uv build` invocation so there is a single definition of
-# "how this repo builds a wheel for a packaging assertion" (CAO_TUI_AUTOBUILD=0 so no cargo
+# "how this repo builds a wheel for a packaging assertion" (MUSELOOP_TUI_AUTOBUILD=0 so no cargo
 # compile, 300s timeout, exit-code and .whl-produced checks).
 from test.test_wheel_contents import _build_wheel_members, _shippable_files
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 
-# `packages = ["src/cli_agent_orchestrator", ...]` (pyproject.toml:155) strips the `src/`
+# `packages = ["src/museloop", ...]` (pyproject.toml:155) strips the `src/`
 # prefix inside the wheel.
 _SRC_PREFIX = "src/"
 
@@ -57,11 +57,11 @@ _SRC_PREFIX = "src/"
 # them. Keyed by repo-relative source path. Adding a `[tool.hatch.build] artifacts` entry
 # without adding its root here fails test (2).
 FORCE_INCLUDE_ROOTS = {
-    "src/cli_agent_orchestrator/web_ui": "web dashboard; `cd web && npm run build` (#610, #705)",
-    "src/cli_agent_orchestrator/ext_apps/apps_static": (
-        "MCP App single-file bundles; `cd cao_mcp_apps && npm run build:all`"
+    "src/museloop/web_ui": "web dashboard; `cd web && npm run build` (#610, #705)",
+    "src/museloop/ext_apps/apps_static": (
+        "MCP App single-file bundles; `cd museloop_mcp_apps && npm run build:all`"
     ),
-    "src/cli_agent_orchestrator/ext_apps/static": "topology widget; committed, no build step",
+    "src/museloop/ext_apps/static": "topology widget; committed, no build step",
 }
 
 # Entries deliberately NOT root-globbed, with the guard that covers them instead. These are
@@ -69,7 +69,7 @@ FORCE_INCLUDE_ROOTS = {
 OTHERWISE_GUARDED = {
     # Asserted by `scripts/build_tui.py check --wheel` in publish-to-pypi.yml. Release-time
     # only, which is a known gap tracked with #321 — not this file's class to close.
-    "src/cli_agent_orchestrator/cao-tui*": "scripts/build_tui.py check --wheel (#321)",
+    "src/museloop/museloop-tui*": "scripts/build_tui.py check --wheel (#321)",
 }
 
 
@@ -148,7 +148,7 @@ def test_force_include_roots_ship_whole_into_the_wheel(tmp_path: Path) -> None:
     assert expected, (
         "no force-include root has any file on disk, so this test would pass vacuously: "
         "'everything was absent' must not look like 'everything shipped'. At least "
-        "src/cli_agent_orchestrator/ext_apps/static/ is committed and should be present — "
+        "src/museloop/ext_apps/static/ is committed and should be present — "
         "has it moved or been deleted?"
     )
 
@@ -166,7 +166,7 @@ def test_force_include_roots_ship_whole_into_the_wheel(tmp_path: Path) -> None:
     )
 
 
-def test_cao_tui_entry_still_matches_its_documented_shape() -> None:
+def test_museloop_tui_entry_still_matches_its_documented_shape() -> None:
     """`OTHERWISE_GUARDED` must stay honest: the entry it excuses has to still be there.
 
     Without this, renaming the TUI glob would silently move it into the unguarded set that

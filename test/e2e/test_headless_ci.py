@@ -8,11 +8,11 @@ Requires:
 - tmux
 - A working CLI provider on PATH and authenticated (defaults to kiro_cli)
 - ``ci_developer`` agent profile installed
-  (``cao install examples/headless-ci/ci_developer.md``)
+  (``museloop install examples/headless-ci/ci_developer.md``)
 
-The CAO server itself is started automatically by the session-scoped
-``require_cao_server`` fixture in ``test/e2e/conftest.py`` — no manual
-``cao-server`` is needed.
+The MUSELOOP server itself is started automatically by the session-scoped
+``require_museloop_server`` fixture in ``test/e2e/conftest.py`` — no manual
+``museloop-server`` is needed.
 
 Run:
     uv run pytest -m e2e test/e2e/test_headless_ci.py -v
@@ -34,11 +34,11 @@ def test_headless_ci_run_script_exits_clean() -> None:
     """The runner script should exit 0 when the agent reaches a terminal state."""
     assert RUN_SCRIPT.exists(), f"missing {RUN_SCRIPT}"
     assert os.access(RUN_SCRIPT, os.X_OK), f"{RUN_SCRIPT} is not executable"
-    assert shutil.which("cao") is not None, "cao CLI not on PATH"
+    assert shutil.which("museloop") is not None, "museloop CLI not on PATH"
 
     env = os.environ.copy()
-    env.setdefault("CAO_CI_TIMEOUT", "180")
-    env.setdefault("CAO_CI_POLL_INTERVAL", "3")
+    env.setdefault("MUSELOOP_CI_TIMEOUT", "180")
+    env.setdefault("MUSELOOP_CI_POLL_INTERVAL", "3")
 
     result = subprocess.run(
         [str(RUN_SCRIPT), "Print the literal text HEADLESS_CI_OK and end your turn."],

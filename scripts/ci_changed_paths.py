@@ -8,40 +8,40 @@ from pathlib import Path
 
 FILTERS = {
     "antigravity": (
-        "src/cli_agent_orchestrator/providers/antigravity_cli.py",
+        "src/museloop/providers/antigravity_cli.py",
         "test/providers/test_antigravity_cli_*.py",
         "test/providers/fixtures/agy_*.txt",
         "pyproject.toml",
     ),
     "claude": (
-        "src/cli_agent_orchestrator/providers/claude_code.py",
+        "src/museloop/providers/claude_code.py",
         "test/providers/test_claude_code_*.py",
         "test/providers/test_busy_pattern_settled_output_guard.py",
         "pyproject.toml",
     ),
     "codex": (
-        "src/cli_agent_orchestrator/providers/codex.py",
+        "src/museloop/providers/codex.py",
         "test/providers/test_codex_*.py",
         "test/providers/fixtures/codex_*.txt",
         "pyproject.toml",
     ),
     "kiro": (
-        "src/cli_agent_orchestrator/providers/kiro_cli.py",
+        "src/museloop/providers/kiro_cli.py",
         "test/providers/test_kiro_cli_*.py",
         "test/providers/fixtures/kiro_cli_*.txt",
         "pyproject.toml",
     ),
     "transport": (
         "examples/robotics/cross-zone-transport/**",
-        "src/cli_agent_orchestrator/schemas/agent_profile.schema.json",
-        "src/cli_agent_orchestrator/models/provider.py",
-        "src/cli_agent_orchestrator/utils/enforcement.py",
+        "src/museloop/schemas/agent_profile.schema.json",
+        "src/museloop/models/provider.py",
+        "src/museloop/utils/enforcement.py",
     ),
     "factory": (
         "examples/robotics/hierarchical-factory/**",
-        "src/cli_agent_orchestrator/schemas/agent_profile.schema.json",
-        "src/cli_agent_orchestrator/models/provider.py",
-        "src/cli_agent_orchestrator/utils/enforcement.py",
+        "src/museloop/schemas/agent_profile.schema.json",
+        "src/museloop/models/provider.py",
+        "src/museloop/utils/enforcement.py",
     ),
     "docs": (
         "docusaurus/**",

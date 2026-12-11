@@ -1,4 +1,4 @@
-"""JWTFactory — canonical JWT minting fixture for the CAO test suite.
+"""JWTFactory — canonical JWT minting fixture for the MUSELOOP test suite.
 
 Why this module exists
 ----------------------
@@ -6,23 +6,23 @@ The RSA-2048 keypair generation and RS256 JWT minting logic was previously
 duplicated in three places:
 
 - ``test/conftest.py`` (``rsa_keys`` + ``mint_test_token`` — function-scoped)
-- ``test/fixtures/cao_server.py`` (``_session_rsa_keys`` — session-scoped)
+- ``test/fixtures/museloop_server.py`` (``_session_rsa_keys`` — session-scoped)
 - Any future test module that needs tokens (e.g. Playwright helpers, MCP
   iframe scripts)
 
 ``JWTFactory`` is the single-source-of-truth for this logic. Both the Python
 test suite and the TypeScript helpers (``web/e2e/helpers/jwt.ts``,
-``cao_mcp_apps/e2e/helpers/jwt.ts``) document the same RS256 wire shape so
+``museloop_mcp_apps/e2e/helpers/jwt.ts``) document the same RS256 wire shape so
 tokens minted in any language are accepted by the same server.
 
 Fixture scopes available
 ------------------------
 - ``jwt_factory`` (session-scoped) — one keypair per pytest session; matches
-  the ``cao_server_with_auth`` lifetime so tokens are valid for the session.
+  the ``museloop_server_with_auth`` lifetime so tokens are valid for the session.
 - ``jwt_factory_fn`` (function-scoped) — fresh keypair per test; use when
   isolation between tests matters more than startup speed.
 
-The ``AuthCaoServer`` bundle in ``test/fixtures/cao_server.py`` already
+The ``AuthMuseloopServer`` bundle in ``test/fixtures/museloop_server.py`` already
 generates its own session keypair internally; this module does not replace
 that path. Instead it exposes the same capability to tests that need to mint
 tokens *without* spinning up a subprocess (unit tests, security tests,
@@ -38,13 +38,13 @@ from typing import Any, Optional
 import pytest
 
 # ---------------------------------------------------------------------------
-# Constants (match test/conftest.py and test/fixtures/cao_server.py)
+# Constants (match test/conftest.py and test/fixtures/museloop_server.py)
 # ---------------------------------------------------------------------------
 
 DEFAULT_DOMAIN = "test.local"
-DEFAULT_AUDIENCE = "cao://test"
+DEFAULT_AUDIENCE = "museloop://test"
 DEFAULT_KID = "test-kid"
-DEFAULT_SCOPES = "cao:read cao:write cao:admin"
+DEFAULT_SCOPES = "museloop:read museloop:write museloop:admin"
 
 
 # ---------------------------------------------------------------------------
@@ -59,12 +59,12 @@ class JWTFactory:
     Usage::
 
         factory = JWTFactory.generate()
-        token = factory.mint(scopes="cao:read")
+        token = factory.mint(scopes="museloop:read")
         jwks = factory.jwks()   # dict ready to serve as /.well-known/jwks.json body
 
     The ``domain`` and ``audience`` fields match the ``AUTH0_DOMAIN`` /
-    ``AUTH0_AUDIENCE`` env vars that cao-server reads; tests must set those
-    vars (or use ``cao_server_with_auth`` which does it automatically).
+    ``AUTH0_AUDIENCE`` env vars that museloop-server reads; tests must set those
+    vars (or use ``museloop_server_with_auth`` which does it automatically).
     """
 
     private_pem: bytes
@@ -123,7 +123,7 @@ class JWTFactory:
         """Mint an RS256 JWT signed with this factory's private key.
 
         Args:
-            scopes: Space-separated scope string (e.g. ``"cao:read cao:write"``).
+            scopes: Space-separated scope string (e.g. ``"museloop:read museloop:write"``).
             audience: Override the factory's default audience.
             exp_offset: Seconds from now until expiry (default 5 min).
             iat_offset: Seconds to add/subtract from ``iat`` (useful for
@@ -164,16 +164,16 @@ class JWTFactory:
     # Convenience aliases matching the old conftest API surface.
 
     def mint_admin(self) -> str:
-        """Mint a full admin token (``cao:read cao:write cao:admin``)."""
-        return self.mint(scopes="cao:read cao:write cao:admin")
+        """Mint a full admin token (``museloop:read museloop:write museloop:admin``)."""
+        return self.mint(scopes="museloop:read museloop:write museloop:admin")
 
     def mint_operator(self) -> str:
-        """Mint an operator token (``cao:read cao:write``)."""
-        return self.mint(scopes="cao:read cao:write")
+        """Mint an operator token (``museloop:read museloop:write``)."""
+        return self.mint(scopes="museloop:read museloop:write")
 
     def mint_viewer(self) -> str:
-        """Mint a read-only viewer token (``cao:read`` only)."""
-        return self.mint(scopes="cao:read")
+        """Mint a read-only viewer token (``museloop:read`` only)."""
+        return self.mint(scopes="museloop:read")
 
     def mint_expired(self) -> str:
         """Mint a token that is already expired (``exp`` 10 s in the past)."""
@@ -191,7 +191,7 @@ def jwt_factory() -> JWTFactory:
 
     One keypair per pytest session. The matching JWKS document is accessible
     via ``jwt_factory.jwks()`` — pass it to a ``JWKSServer`` or
-    ``cao_server_with_auth`` when you need an authed subprocess.
+    ``museloop_server_with_auth`` when you need an authed subprocess.
 
     Use ``jwt_factory_fn`` when test isolation requires a fresh keypair.
     """

@@ -2,7 +2,7 @@
 
 Issue #644 follow-up. ``VaultConfig.model_validate`` used to resolve project
 aliases through ``clients.database`` from inside a ``model_validator``, so
-validating a document with a project mapping failed on a CAO home whose
+validating a document with a project mapping failed on a MUSELOOP home whose
 database had never been initialised, and the outcome of validation depended on
 runtime state. Alias canonicalisation now lives on the loading path
 (``settings_service.get_vault_config``), which is where a database exists.
@@ -19,11 +19,11 @@ from pathlib import Path
 
 import pytest
 
-import cli_agent_orchestrator
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services import config_service, settings_service
-from cli_agent_orchestrator.services.vault import binding
-from cli_agent_orchestrator.services.vault.config import VaultConfig
+import museloop
+from museloop.clients import database
+from museloop.services import config_service, settings_service
+from museloop.services.vault import binding
+from museloop.services.vault.config import VaultConfig
 
 
 def _document(root: str) -> dict:
@@ -33,9 +33,9 @@ def _document(root: str) -> dict:
             {
                 "id": "primary",
                 "root": root,
-                "managed_folder": "CAO",
+                "managed_folder": "MUSELOOP",
                 "mappings": [
-                    {"folder": "CAO", "scope": "agent", "scope_id": "writer", "writable": True},
+                    {"folder": "MUSELOOP", "scope": "agent", "scope_id": "writer", "writable": True},
                     {"folder": "Projects", "scope": "project", "scope_id": "old-project"},
                 ],
             }
@@ -48,24 +48,24 @@ def _unavailable_session_local():
 
 
 # ---------------------------------------------------------------------------
-# Reproduction: a clean CAO_HOME_DIR has no database and validation must not care
+# Reproduction: a clean MUSELOOP_HOME_DIR has no database and validation must not care
 # ---------------------------------------------------------------------------
 
 
-def test_vault_config_validates_on_a_clean_cao_home_without_a_database(tmp_path):
+def test_vault_config_validates_on_a_clean_museloop_home_without_a_database(tmp_path):
     """Validate a project-mapped document in a subprocess whose home has never run init_db()."""
     home = tmp_path / "home"
     vault_root = tmp_path / "vault"
-    (vault_root / "CAO").mkdir(parents=True)
+    (vault_root / "MUSELOOP").mkdir(parents=True)
     (vault_root / "Projects").mkdir()
     script = (
         "import json, sys\n"
-        "from cli_agent_orchestrator.services.vault.config import VaultConfig\n"
+        "from museloop.services.vault.config import VaultConfig\n"
         "config = VaultConfig.model_validate(json.loads(sys.argv[1]))\n"
         "print(json.dumps([m.scope_id for m in config.vaults[0].mappings]))\n"
     )
-    env = {**os.environ, "CAO_HOME_DIR": str(home)}
-    env.pop("CAO_MEMORY_VAULT_ENABLED", None)
+    env = {**os.environ, "MUSELOOP_HOME_DIR": str(home)}
+    env.pop("MUSELOOP_MEMORY_VAULT_ENABLED", None)
     result = subprocess.run(
         [sys.executable, "-c", script, json.dumps(_document(str(vault_root)))],
         env=env,
@@ -76,13 +76,13 @@ def test_vault_config_validates_on_a_clean_cao_home_without_a_database(tmp_path)
 
     assert result.returncode == 0, result.stderr[-2000:]
     assert json.loads(result.stdout.strip()) == ["writer", "old-project"]
-    assert not (home / "db" / "cli-agent-orchestrator.db").exists() or (
-        (home / "db" / "cli-agent-orchestrator.db").stat().st_size == 0
+    assert not (home / "db" / "museloop.db").exists() or (
+        (home / "db" / "museloop.db").stat().st_size == 0
     ), "pure validation must not create or populate the database"
 
 
 def test_vault_config_validation_never_opens_a_database_session(tmp_path, monkeypatch):
-    (tmp_path / "CAO").mkdir()
+    (tmp_path / "MUSELOOP").mkdir()
     monkeypatch.setattr(database, "SessionLocal", _unavailable_session_local)
 
     config = VaultConfig.model_validate(_document(str(tmp_path)))
@@ -102,8 +102,8 @@ def test_literal_duplicate_mapping_identity_is_still_rejected_purely(tmp_path, m
 
 
 def test_config_list_lookup_works_without_a_database(tmp_path, monkeypatch):
-    """``cao config list`` is introspection and must not need the alias table."""
-    (tmp_path / "CAO").mkdir()
+    """``museloop config list`` is introspection and must not need the alias table."""
+    (tmp_path / "MUSELOOP").mkdir()
     monkeypatch.setattr(database, "SessionLocal", _unavailable_session_local)
     monkeypatch.setattr(
         settings_service, "_load", lambda: {"memory": {"vault": _document(str(tmp_path))}}
@@ -125,7 +125,7 @@ def _settings(monkeypatch, document: dict) -> None:
 
 
 def test_loader_canonicalises_configured_project_aliases(tmp_path, monkeypatch):
-    (tmp_path / "CAO").mkdir()
+    (tmp_path / "MUSELOOP").mkdir()
     _settings(monkeypatch, _document(str(tmp_path)))
     monkeypatch.setattr(
         binding,
@@ -173,7 +173,7 @@ def test_loader_keeps_warnings_and_env_gate_after_canonicalisation(tmp_path, mon
     document["vaults"][0]["mappings"][1].update(secret_gate="warn", inject=True)
     _settings(monkeypatch, document)
     monkeypatch.setattr(binding, "get_project_id_by_alias", lambda *_a, **_k: "canonical-project")
-    monkeypatch.setenv("CAO_MEMORY_VAULT_ENABLED", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_VAULT_ENABLED", "false")
 
     config = settings_service.get_vault_config()
 
@@ -197,7 +197,7 @@ def test_loader_can_skip_canonicalisation_for_pure_introspection(tmp_path, monke
 # Structural guard: no validator under services/vault may reach the database
 # ---------------------------------------------------------------------------
 
-_VAULT_DIR = Path(cli_agent_orchestrator.__file__).parent / "services" / "vault"
+_VAULT_DIR = Path(museloop.__file__).parent / "services" / "vault"
 _DATABASE_MODULE_SUFFIX = "clients.database"
 _VALIDATOR_DECORATORS = {"model_validator", "field_validator"}
 # Names that reach the database regardless of how they were imported.
@@ -339,7 +339,7 @@ def test_no_vault_validator_reaches_the_database_client():
 
 _ORIGINAL_SHAPE = """
 from pydantic import BaseModel, model_validator
-from cli_agent_orchestrator.clients.database import get_project_id_by_alias
+from museloop.clients.database import get_project_id_by_alias
 
 def canonical_scope_id(scope, scope_id):
     if scope != "project" or scope_id is None:
@@ -367,12 +367,12 @@ class FolderMapping(BaseModel):
     @field_validator("scope_id")
     @classmethod
     def validate_scope_id(cls, value):
-        from cli_agent_orchestrator.clients.database import get_db
+        from museloop.clients.database import get_db
         return value
 """
 
 _MODULE_ALIAS_SHAPE = """
-import cli_agent_orchestrator.clients.database as db
+import museloop.clients.database as db
 from pydantic import BaseModel, model_validator
 
 class VaultConfig(BaseModel):
@@ -387,7 +387,7 @@ class VaultConfig(BaseModel):
 
 _CLEAN_SHAPE = """
 from pydantic import BaseModel, model_validator
-from cli_agent_orchestrator.clients.database import get_project_id_by_alias
+from museloop.clients.database import get_project_id_by_alias
 
 def canonicalize(config):
     return get_project_id_by_alias(config, fail_closed=True)

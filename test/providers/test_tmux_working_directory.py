@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, Mock, PropertyMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.clients.tmux import TmuxClient
+from museloop.clients.tmux import TmuxClient
 
 
 class TestTmuxClientWorkingDirectory:
@@ -14,7 +14,7 @@ class TestTmuxClientWorkingDirectory:
     @pytest.fixture(autouse=True)
     def mock_tmux_server(self):
         """Mock libtmux.Server for all tests in this class."""
-        with patch("cli_agent_orchestrator.clients.tmux.libtmux.Server") as mock_server_class:
+        with patch("museloop.clients.tmux.libtmux.Server") as mock_server_class:
             self.mock_server_class = mock_server_class
             self.mock_server = MagicMock()
             mock_server_class.return_value = self.mock_server
@@ -238,17 +238,17 @@ class TestTmuxClientWorkingDirectory:
                 client._resolve_and_validate_working_directory("/some/link")
 
     def test_resolve_symlinked_home_directory(self, tmp_path):
-        """Test that a symlinked home directory works (AWS /local/home pattern)."""
+        """Test that a symlinked home directory works (museloop /local/home pattern)."""
         client = TmuxClient()
 
-        # Simulate AWS layout: /local/home/user is real, /home/user is a symlink
+        # Simulate museloop layout: /local/home/user is real, /home/user is a symlink
         real_home = tmp_path / "local" / "home" / "user"
         real_home.mkdir(parents=True)
         symlink_home = tmp_path / "home" / "user"
         symlink_home.parent.mkdir(parents=True)
         symlink_home.symlink_to(real_home)
 
-        project_dir = real_home / "cli-agent-orchestrator"
+        project_dir = real_home / "museloop"
         project_dir.mkdir()
 
         result = client._resolve_and_validate_working_directory(str(project_dir))

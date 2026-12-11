@@ -9,20 +9,20 @@ from importlib import resources
 
 import pytest
 
-from cli_agent_orchestrator.constants import ROLE_TOOL_DEFAULTS
-from cli_agent_orchestrator.utils.agent_profiles import parse_agent_profile_text
-from cli_agent_orchestrator.utils.tool_mapping import resolve_allowed_tools
+from museloop.constants import ROLE_TOOL_DEFAULTS
+from museloop.utils.agent_profiles import parse_agent_profile_text
+from museloop.utils.tool_mapping import resolve_allowed_tools
 
 BUNDLED_PROFILES = sorted(
     item.name[: -len(".md")]
-    for item in resources.files("cli_agent_orchestrator.agent_store").iterdir()
+    for item in resources.files("museloop.agent_store").iterdir()
     if item.name.endswith(".md")
 )
 
-_SETTINGS_LOAD = "cli_agent_orchestrator.services.settings_service._load"
+_SETTINGS_LOAD = "museloop.services.settings_service._load"
 
-WORKFLOW_SCOUT_TOOLS = ["@builtin", "fs_read", "execute_bash", "@cao-mcp-server"]
-CUSTOM_ROLE_TOOLS = ["fs_read", "execute_bash", "@cao-mcp-server"]
+WORKFLOW_SCOUT_TOOLS = ["@builtin", "fs_read", "execute_bash", "@museloop-mcp-server"]
+CUSTOM_ROLE_TOOLS = ["fs_read", "execute_bash", "@museloop-mcp-server"]
 
 # Two policies an operator might have saved under the scout's name before it
 # became a built-in. Neither grants execute_bash; each withholds something the
@@ -42,7 +42,7 @@ def _fresh_settings(monkeypatch) -> None:
 
 
 def _resolve_bundled(name: str) -> list[str]:
-    text = (resources.files("cli_agent_orchestrator.agent_store") / f"{name}.md").read_text()
+    text = (resources.files("museloop.agent_store") / f"{name}.md").read_text()
     profile = parse_agent_profile_text(text, name)
     mcp_server_names = list(profile.mcpServers.keys()) if profile.mcpServers else None
     return resolve_allowed_tools(profile.allowedTools, profile.role, mcp_server_names)
@@ -104,7 +104,7 @@ def test_settings_role_shadowing_builtin_is_logged_by_name(shape, monkeypatch, c
     monkeypatch.setattr(
         _SETTINGS_LOAD, lambda: _settings_with_role(shape, "workflow_scout", ["fs_read", "fs_list"])
     )
-    with caplog.at_level("WARNING", logger="cli_agent_orchestrator.utils.tool_mapping"):
+    with caplog.at_level("WARNING", logger="museloop.utils.tool_mapping"):
         resolve_allowed_tools(None, "workflow_scout")
     shadow_lines = [
         r.getMessage() for r in caplog.records if "shadows the built-in" in r.getMessage()
@@ -132,7 +132,7 @@ def test_noncolliding_custom_role_still_resolves_beside_saved_scout(monkeypatch)
 def test_settings_supervisor_overrides_builtin_supervisor(monkeypatch, caplog):
     """The precedence change is deliberate for every built-in name, not only the scout."""
     monkeypatch.setattr(_SETTINGS_LOAD, lambda: {"roles": {"supervisor": ["fs_read"]}})
-    with caplog.at_level("WARNING", logger="cli_agent_orchestrator.utils.tool_mapping"):
+    with caplog.at_level("WARNING", logger="museloop.utils.tool_mapping"):
         assert resolve_allowed_tools(None, "supervisor") == ["fs_read"]
     assert any("'supervisor'" in r.getMessage() for r in caplog.records)
 
@@ -141,6 +141,6 @@ def test_builtin_resolves_without_warning_when_settings_has_other_roles(monkeypa
     monkeypatch.setattr(
         _SETTINGS_LOAD, lambda: {"roles": {"data_analyst": list(CUSTOM_ROLE_TOOLS)}}
     )
-    with caplog.at_level("WARNING", logger="cli_agent_orchestrator.utils.tool_mapping"):
+    with caplog.at_level("WARNING", logger="museloop.utils.tool_mapping"):
         assert resolve_allowed_tools(None, "workflow_scout") == WORKFLOW_SCOUT_TOOLS
     assert not [r for r in caplog.records if "shadows the built-in" in r.getMessage()]

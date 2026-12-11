@@ -10,14 +10,14 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database as db_mod
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients import database as db_mod
+from museloop.clients.database import (
     Base,
     delete_old_handoff_results,
     get_handoff_result,
     upsert_handoff_result,
 )
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 @pytest.fixture(autouse=True)
@@ -26,7 +26,7 @@ def _use_test_db(monkeypatch):
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=engine)
     TestSession = sessionmaker(bind=engine, autocommit=False, autoflush=False)
-    monkeypatch.setattr("cli_agent_orchestrator.clients.database.SessionLocal", TestSession)
+    monkeypatch.setattr("museloop.clients.database.SessionLocal", TestSession)
     yield
 
 
@@ -90,7 +90,7 @@ class TestDeleteOldHandoffResults:
         upsert_handoff_result("old-2", "error")
         upsert_handoff_result("new-1", "running")
         # Backdate old-1 and old-2 by reaching into the DB directly.
-        from cli_agent_orchestrator.clients.database import HandoffResultModel, SessionLocal
+        from museloop.clients.database import HandoffResultModel, SessionLocal
 
         past = _utcnow() - timedelta(days=20)
         with SessionLocal() as db:
@@ -129,7 +129,7 @@ class TestMigrateAddHandoffResults:
     def legacy_db(self, tmp_path, monkeypatch):
         """A sqlite file with SOME schema but no handoff_results -- an existing
         install upgrading into this change."""
-        import cli_agent_orchestrator.constants as consts
+        import museloop.constants as consts
 
         db_path = tmp_path / "legacy.db"
         with closing_transaction(sqlite3.connect(str(db_path))) as conn:

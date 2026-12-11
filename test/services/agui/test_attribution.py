@@ -14,8 +14,8 @@ from typing import Any, Dict, List
 
 import pytest
 
-from cli_agent_orchestrator.services.agui import ambient_run
-from cli_agent_orchestrator.services.agui.attribution import (
+from museloop.services.agui import ambient_run
+from museloop.services.agui.attribution import (
     subagent_run_id_for_session,
     subagent_run_id_for_terminal,
 )
@@ -63,7 +63,7 @@ def _events(run: ambient_run.AmbientRun, records: List[Dict[str, Any]]) -> List[
 
 
 def test_sessions_of_one_run_get_distinct_ids_and_their_terminals_point_at_them() -> None:
-    names = [f"cao-s{n}" for n in range(50)]
+    names = [f"museloop-s{n}" for n in range(50)]
     records: List[Dict[str, Any]] = []
     for n, name in enumerate(names):
         records.append(dict(R.SESSION_LAUNCH, id=f"s-{n}", session_name=name))
@@ -142,7 +142,7 @@ def test_without_a_terminal_lookup_an_unseen_terminal_stays_on_its_session() -> 
     """No ``terminal_known`` callback: a terminal the run has not seen is never announced.
 
     The event falls back to its session invocation, so no phantom subagent appears
-    when the caller cannot ask CAO which terminals exist.
+    when the caller cannot ask MUSELOOP which terminals exist.
     """
     run = _run({R.SESSION_LAUNCH["session_name"]: "inc-1"})
     ui = dict(R.GENERATIVE_UI, id="u-1", terminal_id="deadbeef")
@@ -150,5 +150,5 @@ def test_without_a_terminal_lookup_an_unseen_terminal_stays_on_its_session() -> 
 
     started = [e["subagentRunId"] for e in events if e["type"] == "SUBAGENT_STARTED"]
     assert started == [subagent_run_id_for_session("inc-1")]
-    (custom,) = [e for e in events if e["type"] == "CUSTOM" and e["name"] == "cao.generative_ui"]
+    (custom,) = [e for e in events if e["type"] == "CUSTOM" and e["name"] == "museloop.generative_ui"]
     assert custom["subagentRunId"] == subagent_run_id_for_session("inc-1")

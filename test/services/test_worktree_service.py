@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.services.worktree_service import (
+from museloop.services.worktree_service import (
     WorktreeError,
     branch_for,
     create_worktree,
@@ -134,18 +134,18 @@ class TestCreateAndRemoveWorktree:
         # `git add -A` there (agents do this constantly) stages it.
         create_worktree(str(repo), "term_first")
 
-        gitignore = repo / ".cao" / "worktrees" / ".gitignore"
+        gitignore = repo / ".museloop" / "worktrees" / ".gitignore"
         assert gitignore.is_file()
         assert gitignore.read_text() == "*\n"
 
         status = subprocess.run(
             ["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True, check=True
         )
-        assert ".cao" not in status.stdout
+        assert ".museloop" not in status.stdout
 
     def test_create_worktree_does_not_clobber_an_existing_gitignore(self, repo: Path) -> None:
         create_worktree(str(repo), "term_first")
-        gitignore = repo / ".cao" / "worktrees" / ".gitignore"
+        gitignore = repo / ".museloop" / "worktrees" / ".gitignore"
         gitignore.write_text("custom\n")
 
         create_worktree(str(repo), "term_second")
@@ -270,18 +270,18 @@ class TestParseWorktreePath:
         assert parse_worktree_path(None) is None
 
     def test_returns_none_for_the_worktrees_dir_itself_with_no_terminal_segment(self) -> None:
-        assert parse_worktree_path("/home/user/myrepo/.cao/worktrees/") is None
+        assert parse_worktree_path("/home/user/myrepo/.museloop/worktrees/") is None
 
     def test_accepts_a_subdirectory_of_the_worktree(self) -> None:
         # tmux reports the pane's CURRENT directory (pane_current_path); a
         # worker that `cd`s into a subdirectory of its own worktree (very
         # likely) must still be recognized as worktree-backed at teardown,
         # or the worktree/branch leaks silently.
-        assert parse_worktree_path("/home/user/myrepo/.cao/worktrees/term_x/extra") == (
+        assert parse_worktree_path("/home/user/myrepo/.museloop/worktrees/term_x/extra") == (
             "/home/user/myrepo",
             "term_x",
         )
-        assert parse_worktree_path("/home/user/myrepo/.cao/worktrees/term_x/deeply/nested/dir") == (
+        assert parse_worktree_path("/home/user/myrepo/.museloop/worktrees/term_x/deeply/nested/dir") == (
             "/home/user/myrepo",
             "term_x",
         )
@@ -289,13 +289,13 @@ class TestParseWorktreePath:
     def test_resolves_the_innermost_worktree_under_nesting(self) -> None:
         # A worktree-backed supervisor (terminal A) spawning a worktree-backed
         # worker (terminal B) nests B's worktree under A's:
-        # <repo_root>/.cao/worktrees/A/.cao/worktrees/B. `rfind` (last
+        # <repo_root>/.museloop/worktrees/A/.museloop/worktrees/B. `rfind` (last
         # marker occurrence) must resolve to B's own (repo_root, terminal_id)
         # -- repo_root being A's worktree root -- not fail to parse (`find`,
-        # first occurrence, would yield terminal_id "A/.cao/worktrees/B",
+        # first occurrence, would yield terminal_id "A/.museloop/worktrees/B",
         # rejected for containing a path separator, leaking B).
-        nested = "/home/user/myrepo/.cao/worktrees/term_a/.cao/worktrees/term_b"
+        nested = "/home/user/myrepo/.museloop/worktrees/term_a/.museloop/worktrees/term_b"
         assert parse_worktree_path(nested) == (
-            "/home/user/myrepo/.cao/worktrees/term_a",
+            "/home/user/myrepo/.museloop/worktrees/term_a",
             "term_b",
         )

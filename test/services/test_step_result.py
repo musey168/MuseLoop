@@ -29,15 +29,15 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import _migrate_workflow_run_step
-from cli_agent_orchestrator.constants import WORKFLOW_JOURNAL_RESULT_MAX_BYTES as BOUND
-from cli_agent_orchestrator.models.workflow import StepResultEnvelope
-from cli_agent_orchestrator.services.step_result import (
+from museloop.clients.database import _migrate_workflow_run_step
+from museloop.constants import WORKFLOW_JOURNAL_RESULT_MAX_BYTES as BOUND
+from museloop.models.workflow import StepResultEnvelope
+from museloop.services.step_result import (
     build_envelope,
     parse_envelope,
     serialise_envelope,
 )
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.utils.sqlite_connection import closing_transaction
 
 # A synthetic value matching ``secret_gate``'s ``aws_access_key`` pattern
 # (``(?:AKIA|ASIA)[0-9A-Z]{16}``). NOT a real credential: the body spells TESTONLY and the
@@ -157,7 +157,7 @@ def test_credential_straddling_the_bound_is_still_redacted() -> None:
     The credential starts 10 bytes before the bound, so a bound-first implementation would
     persist its first 10 characters (``AKIATESTON``) while the regex, seeing only that
     fragment, would not match — the match defeated and the remainder kept. A partial
-    credential is not safe merely for being partial: an AWS key prefix is itself a signal.
+    credential is not safe merely for being partial: an museloop key prefix is itself a signal.
     """
     message = "a" * (BOUND - 10) + _FAKE_AWS_KEY
     env = build_envelope(message, "FAILED", None)
@@ -260,7 +260,7 @@ def test_model_default_flags_are_false() -> None:
 def patched_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Point the migrator at a fresh temp DB (repo idiom, test_workflow_run_migration.py)."""
     db_path = tmp_path / "t.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     return db_path
 
 

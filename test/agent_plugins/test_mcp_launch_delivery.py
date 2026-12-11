@@ -28,10 +28,10 @@ from typing import NamedTuple
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.mcp_mapping import PROVIDER_TRANSPORTS
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.models.provider import ProviderType
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.mcp_mapping import PROVIDER_TRANSPORTS
+from museloop.agent_plugins.models import PluginSource
+from museloop.models.provider import ProviderType
 
 from .conftest import build_plugin
 
@@ -49,9 +49,9 @@ MCP_DOC = json.dumps(
 @pytest.fixture
 def installed_plugin(store, skills_dir, tmp_path, monkeypatch):
     """Install a plugin declaring one stdio MCP server, with stores redirected."""
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path)
 
     source = build_plugin(
         tmp_path / "plugin-src", "mcpdonor", skills=["donor-skill"], mcp_text=MCP_DOC
@@ -64,7 +64,7 @@ def installed_plugin(store, skills_dir, tmp_path, monkeypatch):
     )
     # The delivery seam resolves the store from module state, so point it at ours.
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.mcp_delivery.InstalledPluginStore",
+        "museloop.agent_plugins.mcp_delivery.InstalledPluginStore",
         lambda *a, **k: store,
     )
     return store
@@ -72,7 +72,7 @@ def installed_plugin(store, skills_dir, tmp_path, monkeypatch):
 
 def _profile_stub(name: str = "worker"):
     """A minimal real AgentProfile — not a MagicMock, so serializers behave."""
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     return AgentProfile(name=name, description="d", system_prompt="p")
 
@@ -115,7 +115,7 @@ def _omp_artifact(provider, command: str) -> str:
 
 
 def _grok_artifact(provider, command: str) -> str:
-    """Grok writes a TOML config into its CAO-managed private home."""
+    """Grok writes a TOML config into its MUSELOOP-managed private home."""
     assert provider.grok_home is not None, "grok built no managed home"
     return (provider.grok_home / "config.toml").read_text(encoding="utf-8")
 
@@ -123,7 +123,7 @@ def _grok_artifact(provider, command: str) -> str:
 def _minimax_artifact(provider, command: str) -> str:
     """MiniMax writes a plugin manifest plus a servers document under its data dir."""
     data_dir = provider._data_dir_path()
-    return (data_dir / "plugins" / "cao-orchestrator" / "servers.mcp.json").read_text(
+    return (data_dir / "plugins" / "museloop-orchestrator" / "servers.mcp.json").read_text(
         encoding="utf-8"
     )
 
@@ -191,7 +191,7 @@ LAUNCH_CASES: dict[str, _LaunchCase] = {
 #: their artifact is not a command string.
 BESPOKE_LAUNCH_CASES = frozenset({"copilot_cli", "antigravity_cli"})
 
-#: Delivering providers that persist MCP config at ``cao install`` time and never
+#: Delivering providers that persist MCP config at ``museloop install`` time and never
 #: re-read the profile at launch, so there is no launch artifact to inspect.
 #: Covered by ``test_mcp_delivery.py`` against the real written config file.
 INSTALL_TIME_DELIVERY = frozenset({"kiro_cli", "opencode_cli"})
@@ -317,7 +317,7 @@ class TestEveryProfileLoadIsWrapped:
 
     def _violations(self) -> list[str]:
         providers_dir = (
-            Path(__file__).resolve().parents[2] / "src" / "cli_agent_orchestrator" / "providers"
+            Path(__file__).resolve().parents[2] / "src" / "museloop" / "providers"
         )
         problems: list[str] = []
 
@@ -380,7 +380,7 @@ class TestTheLaunchCommandCarriesThePluginServer:
         import importlib
 
         case = LAUNCH_CASES[provider_key]
-        mod = importlib.import_module(f"cli_agent_orchestrator.providers.{case.module}")
+        mod = importlib.import_module(f"museloop.providers.{case.module}")
         provider_cls = getattr(mod, case.cls)
 
         monkeypatch.setattr(
@@ -392,10 +392,10 @@ class TestTheLaunchCommandCarriesThePluginServer:
         # which is how three unwired providers stayed hidden. Give the provider a
         # private home and a resolvable binary; anything still raising is a real
         # failure and is reported as one.
-        home = tmp_path / "cao-home" / provider_key
+        home = tmp_path / "museloop-home" / provider_key
         home.mkdir(parents=True)
-        if hasattr(mod, "CAO_HOME_DIR"):
-            monkeypatch.setattr(mod, "CAO_HOME_DIR", home)
+        if hasattr(mod, "MUSELOOP_HOME_DIR"):
+            monkeypatch.setattr(mod, "MUSELOOP_HOME_DIR", home)
         if hasattr(mod, "shutil"):
             monkeypatch.setattr(mod.shutil, "which", lambda _name: f"/usr/bin/{_name}")
 
@@ -431,7 +431,7 @@ class TestTheLaunchCommandCarriesThePluginServer:
         self, installed_plugin, monkeypatch
     ):
         """Copilot's runtime config is the only MCP config it reads."""
-        from cli_agent_orchestrator.providers import copilot_cli as mod
+        from museloop.providers import copilot_cli as mod
 
         monkeypatch.setattr(
             getattr(mod, "agent_profiles", mod), "load_agent_profile", lambda _name: _profile_stub()
@@ -441,7 +441,7 @@ class TestTheLaunchCommandCarriesThePluginServer:
         raw = provider._build_runtime_mcp_config()
         servers = json.loads(raw)["mcpServers"]
 
-        assert "cao-mcp-server" in servers, "CAO's own in-session server must remain"
+        assert "museloop-mcp-server" in servers, "MUSELOOP's own in-session server must remain"
         assert PLUGIN_SERVER in servers, (
             "Copilot's runtime MCP config omitted the plugin server, so plugin "
             "MCP delivery never reaches Copilot"
@@ -451,7 +451,7 @@ class TestTheLaunchCommandCarriesThePluginServer:
         self, installed_plugin, monkeypatch, tmp_path
     ):
         """Antigravity delivers via a config file rather than the command line."""
-        from cli_agent_orchestrator.providers import antigravity_cli as mod
+        from museloop.providers import antigravity_cli as mod
 
         config_path = tmp_path / "gemini" / "config" / "mcp_config.json"
         monkeypatch.setattr(
@@ -477,7 +477,7 @@ class TestGrokCarriesAnHttpPluginServer:
     """The transport-vocabulary mismatch, at the real artifact.
 
     Listing ``grok_cli`` as carrying all transports is only safe because
-    ``GROK_URL_TRANSPORTS`` translates CAO's ``streamable-http`` into Grok's
+    ``GROK_URL_TRANSPORTS`` translates MUSELOOP's ``streamable-http`` into Grok's
     ``http``. Without it, a schema-valid plugin server raises ``ProviderError``
     out of ``_render_mcp_config`` — during terminal creation, so the agent does
     not launch at all. The stdio fixture used by the matrix above cannot see this,
@@ -488,11 +488,11 @@ class TestGrokCarriesAnHttpPluginServer:
         self, store, skills_dir, tmp_path, monkeypatch
     ):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir
+            "museloop.agent_plugins.projection.SKILLS_DIR", skills_dir
         )
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path
+            "museloop.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path
         )
 
         http_doc = json.dumps(
@@ -516,13 +516,13 @@ class TestGrokCarriesAnHttpPluginServer:
             refresh_agents=False,
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.mcp_delivery.InstalledPluginStore",
+            "museloop.agent_plugins.mcp_delivery.InstalledPluginStore",
             lambda *a, **k: store,
         )
 
-        from cli_agent_orchestrator.providers import grok_cli as mod
+        from museloop.providers import grok_cli as mod
 
-        monkeypatch.setattr(mod, "CAO_HOME_DIR", tmp_path / "cao-home")
+        monkeypatch.setattr(mod, "MUSELOOP_HOME_DIR", tmp_path / "museloop-home")
         monkeypatch.setattr(
             getattr(mod, "agent_profiles", mod), "load_agent_profile", lambda _name: _profile_stub()
         )
@@ -554,11 +554,11 @@ class TestKimiCarriesTheDeclaredTransport:
         self, store, skills_dir, tmp_path, monkeypatch
     ):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir
+            "museloop.agent_plugins.projection.SKILLS_DIR", skills_dir
         )
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path
+            "museloop.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path
         )
 
         sse_doc = json.dumps(
@@ -579,11 +579,11 @@ class TestKimiCarriesTheDeclaredTransport:
             refresh_agents=False,
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.mcp_delivery.InstalledPluginStore",
+            "museloop.agent_plugins.mcp_delivery.InstalledPluginStore",
             lambda *a, **k: store,
         )
 
-        from cli_agent_orchestrator.providers import kimi_cli as mod
+        from museloop.providers import kimi_cli as mod
 
         monkeypatch.setattr(
             getattr(mod, "agent_profiles", mod), "load_agent_profile", lambda _name: _profile_stub()
@@ -606,7 +606,7 @@ class TestTheProfileItselfIsUnchangedOnDisk:
         The whole reason delivery is applied on read: a persisted copy of the
         expanded ``${PLUGIN_ROOT}`` paths goes stale when the store moves.
         """
-        from cli_agent_orchestrator.agent_plugins.mcp_delivery import with_plugin_mcp
+        from museloop.agent_plugins.mcp_delivery import with_plugin_mcp
 
         profile = with_plugin_mcp(_profile_stub(), "claude_code")
         assert PLUGIN_SERVER in (profile.mcpServers or {})
@@ -647,11 +647,11 @@ class TestCopilotCarriesAnHttpPluginServer:
         self, store, skills_dir, tmp_path, monkeypatch
     ):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir
+            "museloop.agent_plugins.projection.SKILLS_DIR", skills_dir
         )
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path
+            "museloop.agent_plugins.store.AGENT_PLUGINS_DIR", tmp_path
         )
 
         http_doc = json.dumps(
@@ -678,11 +678,11 @@ class TestCopilotCarriesAnHttpPluginServer:
             refresh_agents=False,
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.mcp_delivery.InstalledPluginStore",
+            "museloop.agent_plugins.mcp_delivery.InstalledPluginStore",
             lambda *a, **k: store,
         )
 
-        from cli_agent_orchestrator.providers import copilot_cli as mod
+        from museloop.providers import copilot_cli as mod
 
         monkeypatch.setattr(
             getattr(mod, "agent_profiles", mod), "load_agent_profile", lambda _name: _profile_stub()
@@ -712,7 +712,7 @@ class TestCopilotCarriesAnHttpPluginServer:
         one and gain nothing, so this pins the pass-through as deliberate rather
         than as an oversight of the ``streamable-http`` fix.
         """
-        from cli_agent_orchestrator.providers import copilot_cli as mod
+        from museloop.providers import copilot_cli as mod
 
         monkeypatch.setattr(
             getattr(mod, "agent_profiles", mod), "load_agent_profile", lambda _name: _profile_stub()
@@ -724,17 +724,17 @@ class TestCopilotCarriesAnHttpPluginServer:
         assert PLUGIN_SERVER in servers, sorted(servers)
         assert servers[PLUGIN_SERVER].get("type") == "stdio", servers[PLUGIN_SERVER]
 
-    def test_cao_own_server_is_not_given_a_transport_it_never_had(
+    def test_museloop_own_server_is_not_given_a_transport_it_never_had(
         self, installed_plugin, monkeypatch
     ):
-        """CAO's in-session entry carries no ``type`` and must keep carrying none.
+        """MUSELOOP's in-session entry carries no ``type`` and must keep carrying none.
 
         It works today precisely because Copilot infers a command-based server
         from ``command``. A translation pass that invented a ``type`` for a
         type-less entry would be a behaviour change beyond this finding — the
         same boundary ``KIMI_TRANSPORTS`` draws.
         """
-        from cli_agent_orchestrator.providers import copilot_cli as mod
+        from museloop.providers import copilot_cli as mod
 
         monkeypatch.setattr(
             getattr(mod, "agent_profiles", mod), "load_agent_profile", lambda _name: _profile_stub()
@@ -743,5 +743,5 @@ class TestCopilotCarriesAnHttpPluginServer:
 
         servers = json.loads(provider._build_runtime_mcp_config())["mcpServers"]
 
-        assert "cao-mcp-server" in servers
-        assert "type" not in servers["cao-mcp-server"], servers["cao-mcp-server"]
+        assert "museloop-mcp-server" in servers
+        assert "type" not in servers["museloop-mcp-server"], servers["museloop-mcp-server"]

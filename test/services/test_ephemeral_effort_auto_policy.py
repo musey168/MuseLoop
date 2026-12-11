@@ -16,8 +16,8 @@ from test.services.test_ephemeral_tier_policy import assert_no_create, mapped
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.ephemeral import EphemeralSpec
+from museloop.clients import database
+from museloop.models.ephemeral import EphemeralSpec
 
 AUTO = {**SPEC, "effort": "auto"}
 BOTH = {**AUTO, "model_tier": "auto"}

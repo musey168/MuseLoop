@@ -9,17 +9,17 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import create_terminal as db_create_terminal
-from cli_agent_orchestrator.clients.database import get_terminal_metadata
-from cli_agent_orchestrator.constants import ROLE_TOOL_DEFAULTS
-from cli_agent_orchestrator.decisions.types import LaunchPlan
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.services.terminal_service import create_terminal
-from cli_agent_orchestrator.utils.delegation import DelegationCeilingError
+from museloop.clients.database import create_terminal as db_create_terminal
+from museloop.clients.database import get_terminal_metadata
+from museloop.constants import ROLE_TOOL_DEFAULTS
+from museloop.decisions.types import LaunchPlan
+from museloop.models.agent_profile import AgentProfile
+from museloop.services.terminal_service import create_terminal
+from museloop.utils.delegation import DelegationCeilingError
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
-_TS = "cli_agent_orchestrator.services.terminal_service"
+_TS = "museloop.services.terminal_service"
 REVIEWER = ROLE_TOOL_DEFAULTS["reviewer"]
 SUPERVISOR = ROLE_TOOL_DEFAULTS["supervisor"]
 DEVELOPER = ROLE_TOOL_DEFAULTS["developer"]
@@ -48,7 +48,7 @@ def launch(monkeypatch):
     ids = iter(f"{n:08x}" for n in range(0xA0000000, 0xA00000FF))
     monkeypatch.setattr(f"{_TS}.generate_terminal_id", lambda: next(ids))
     monkeypatch.setattr(f"{_TS}.generate_window_name", lambda p: f"{p}-win")
-    monkeypatch.setattr(f"{_TS}.generate_session_name", lambda: "cao-sess")
+    monkeypatch.setattr(f"{_TS}.generate_session_name", lambda: "museloop-sess")
     monkeypatch.setattr(f"{_TS}.agent_profiles.load_agent_profile", lambda name: PROFILES[name])
     monkeypatch.setattr(f"{_TS}.status_monitor", MagicMock())
     monkeypatch.setattr(f"{_TS}.fifo_manager", MagicMock())
@@ -65,11 +65,11 @@ def launch(monkeypatch):
     backend.session_exists.return_value = True
     backend.create_window.return_value = "win"
     backend.supports_event_inbox.return_value = True
-    monkeypatch.setattr("cli_agent_orchestrator.backends.registry._backend", backend)
+    monkeypatch.setattr("museloop.backends.registry._backend", backend)
 
     async def _create(profile, **kw):
         return await create_terminal(
-            "claude_code", profile, session_name="cao-sess", new_session=False, **kw
+            "claude_code", profile, session_name="museloop-sess", new_session=False, **kw
         )
 
     return _create
@@ -78,7 +78,7 @@ def launch(monkeypatch):
 def _seed(terminal_id, profile, allowed, ceiling):
     db_create_terminal(
         terminal_id,
-        "cao-sess",
+        "museloop-sess",
         f"{profile}-win",
         "claude_code",
         profile,
@@ -223,7 +223,7 @@ async def test_operator_launch_records_the_declared_ceiling(launch):
 # Review B, F3(b): a remote-shaped create (callback terminal in env) must carry
 # the supervisor's ceiling, and a local callback row bounds the assertion.
 # ---------------------------------------------------------------------------
-from cli_agent_orchestrator.constants import (  # noqa: E402
+from museloop.constants import (  # noqa: E402
     CALLBACK_TERMINAL_ID_ENV,
     CALLBACK_URL_ENV,
 )
@@ -278,8 +278,8 @@ async def test_double_null_legacy_caller_refuses_without_reading_the_profile(lau
 def kiro_install(tmp_path, monkeypatch):
     import json
 
-    from cli_agent_orchestrator.services import install_service
-    from cli_agent_orchestrator.utils.tool_mapping import kiro_agent_tools
+    from museloop.services import install_service
+    from museloop.utils.tool_mapping import kiro_agent_tools
 
     monkeypatch.setattr(install_service, "KIRO_AGENTS_DIR", str(tmp_path))
     monkeypatch.setattr(f"{_TS}.probe_kiro_capabilities", lambda engine, requested: MagicMock())
@@ -292,37 +292,37 @@ def kiro_install(tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_kiro_installed_policy_wider_than_the_row_is_refused(launch, kiro_install):
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
-    kiro_install("developer", ["execute_bash", "fs_*", "@cao-mcp-server"])
+    kiro_install("developer", ["execute_bash", "fs_*", "@museloop-mcp-server"])
 
     with pytest.raises(InstalledPolicyExceedsAllowlistError) as excinfo:
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
         )
     assert "shell" in excinfo.value.excess
-    assert "cao install developer" in str(excinfo.value)
+    assert "museloop install developer" in str(excinfo.value)
     assert excinfo.value.status_code == 403
 
 
 @pytest.mark.asyncio
 async def test_kiro_installed_callback_tools_are_not_wider_than_the_row(launch, kiro_install):
-    """A Kiro install adds the CAO callback tools to ``tools``. The tool gate allows them
+    """A Kiro install adds the MUSELOOP callback tools to ``tools``. The tool gate allows them
     to every bound terminal, so a row that omits them is not exceeded."""
-    from cli_agent_orchestrator.utils.tool_mapping import with_cao_callback_tools
+    from museloop.utils.tool_mapping import with_museloop_callback_tools
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
-    kiro_install("developer", with_cao_callback_tools(["fs_read"], ["cao-mcp-server"]))
+    kiro_install("developer", with_museloop_callback_tools(["fs_read"], ["museloop-mcp-server"]))
     child = await create_terminal(
         "kiro_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         caller_id="0000beef",
         allowed_tools=["fs_read"],
@@ -331,21 +331,21 @@ async def test_kiro_installed_callback_tools_are_not_wider_than_the_row(launch, 
 
 
 @pytest.mark.asyncio
-async def test_kiro_installed_cao_tool_beyond_the_callbacks_is_still_refused(launch, kiro_install):
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+async def test_kiro_installed_museloop_tool_beyond_the_callbacks_is_still_refused(launch, kiro_install):
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
-    kiro_install("developer", ["fs_read", "@cao-mcp-server/handoff"])
+    kiro_install("developer", ["fs_read", "@museloop-mcp-server/handoff"])
     with pytest.raises(InstalledPolicyExceedsAllowlistError) as excinfo:
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
         )
-    assert excinfo.value.excess == ["@cao-mcp-server/handoff"]
+    assert excinfo.value.excess == ["@museloop-mcp-server/handoff"]
 
 
 @pytest.mark.asyncio
@@ -355,7 +355,7 @@ async def test_kiro_installed_policy_within_the_row_launches(launch, kiro_instal
     child = await create_terminal(
         "kiro_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         caller_id="0000beef",
         allowed_tools=["fs_read"],
@@ -368,8 +368,8 @@ def kiro_universal_install(tmp_path, monkeypatch):
     """A v3-enabled install's universal file (#1167): v2 names plus v3 ids, and permissions."""
     import json
 
-    from cli_agent_orchestrator.services import install_service
-    from cli_agent_orchestrator.utils.tool_mapping import kiro_universal_tools
+    from museloop.services import install_service
+    from museloop.utils.tool_mapping import kiro_universal_tools
 
     monkeypatch.setattr(install_service, "KIRO_AGENTS_DIR", str(tmp_path))
     monkeypatch.setattr(f"{_TS}.probe_kiro_capabilities", lambda engine, requested: MagicMock())
@@ -395,7 +395,7 @@ async def test_kiro_universal_file_within_the_row_is_not_falsely_refused(
     child = await create_terminal(
         "kiro_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         caller_id="0000beef",
         allowed_tools=["fs_read"],
@@ -407,7 +407,7 @@ async def test_kiro_universal_file_within_the_row_is_not_falsely_refused(
 async def test_kiro_universal_file_wider_than_the_row_is_still_refused(
     launch, kiro_universal_install
 ):
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
     kiro_universal_install("developer", ["fs_read"], extra=["read", "execute_bash"])
@@ -415,7 +415,7 @@ async def test_kiro_universal_file_wider_than_the_row_is_still_refused(
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
@@ -432,7 +432,7 @@ async def test_kiro_upgraded_v2_file_is_compared_with_the_v2_map(launch, kiro_un
     import shutil
     from pathlib import Path
 
-    from cli_agent_orchestrator.services import install_service
+    from museloop.services import install_service
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
     upgraded = Path(__file__).parent / "fixtures" / "kiro_v3_agents" / "upgraded-v2ro.json"
@@ -440,7 +440,7 @@ async def test_kiro_upgraded_v2_file_is_compared_with_the_v2_map(launch, kiro_un
     child = await create_terminal(
         "kiro_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         caller_id="0000beef",
         allowed_tools=REVIEWER,
@@ -452,11 +452,11 @@ async def test_kiro_upgraded_v2_file_is_compared_with_the_v2_map(launch, kiro_un
 async def test_kiro_operator_launch_keeps_the_warning_path(launch, kiro_install):
     """No caller: the operator is the authority; the installed-vs-requested mismatch
     stays the launch-time warning, not a refusal."""
-    kiro_install("developer", ["execute_bash", "fs_*", "@cao-mcp-server"])
+    kiro_install("developer", ["execute_bash", "fs_*", "@museloop-mcp-server"])
     child = await create_terminal(
         "kiro_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         allowed_tools=["fs_read"],
     )
@@ -499,8 +499,8 @@ async def test_glob_shaped_child_cannot_widen_to_a_grandchild(launch):
 def opencode_install(tmp_path, monkeypatch):
     import frontmatter
 
-    from cli_agent_orchestrator.providers import opencode_cli
-    from cli_agent_orchestrator.utils.opencode_permissions import cao_tools_to_opencode_permission
+    from museloop.providers import opencode_cli
+    from museloop.utils.opencode_permissions import museloop_tools_to_opencode_permission
 
     config = tmp_path / "opencode"
     (config / "agents").mkdir(parents=True)
@@ -513,7 +513,7 @@ def opencode_install(tmp_path, monkeypatch):
                     "x",
                     description="d",
                     mode="all",
-                    permission=cao_tools_to_opencode_permission(allowed),
+                    permission=museloop_tools_to_opencode_permission(allowed),
                 )
             )
         )
@@ -523,7 +523,7 @@ def opencode_install(tmp_path, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_opencode_installed_policy_wider_than_the_row_is_refused(launch, opencode_install):
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
     opencode_install("developer", ["fs_*", "execute_bash"])
@@ -531,13 +531,13 @@ async def test_opencode_installed_policy_wider_than_the_row_is_refused(launch, o
         await create_terminal(
             "opencode_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
         )
     assert "bash" in excinfo.value.excess
-    assert "cao install developer --provider opencode_cli" in str(excinfo.value)
+    assert "museloop install developer --provider opencode_cli" in str(excinfo.value)
 
 
 @pytest.mark.asyncio
@@ -547,7 +547,7 @@ async def test_opencode_installed_policy_within_the_row_launches(launch, opencod
     child = await create_terminal(
         "opencode_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         caller_id="0000beef",
         allowed_tools=["fs_read"],
@@ -561,7 +561,7 @@ async def test_opencode_operator_launch_keeps_the_warning_path(launch, opencode_
     child = await create_terminal(
         "opencode_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         allowed_tools=["fs_read"],
     )
@@ -571,7 +571,7 @@ async def test_opencode_operator_launch_keeps_the_warning_path(launch, opencode_
 def test_installed_opencode_permission_reader(tmp_path):
     import frontmatter
 
-    from cli_agent_orchestrator.services.install_service import installed_opencode_permission
+    from museloop.services.install_service import installed_opencode_permission
 
     agents = tmp_path / "agents"
     agents.mkdir()
@@ -585,7 +585,7 @@ def test_installed_opencode_permission_reader(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Round 5: OpenCode Step 0d fails closed when CAO cannot read the installed
+# Round 5: OpenCode Step 0d fails closed when MUSELOOP cannot read the installed
 # policy, mirroring the Kiro fail-closed tests below. @haofeif re-review at
 # fc4af221, P2.
 # ---------------------------------------------------------------------------
@@ -598,7 +598,7 @@ async def test_opencode_bounded_launch_without_an_installed_agent_file_is_refuse
     """``installed_opencode_permission`` answers None for a missing agent file. On
     OpenCode the installed file IS the policy, so a bounded create that cannot read
     it is refused with the install remedy rather than skipping the comparison."""
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
     # No opencode_install(...): the agents directory holds no developer.md.
@@ -606,14 +606,14 @@ async def test_opencode_bounded_launch_without_an_installed_agent_file_is_refuse
         await create_terminal(
             "opencode_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
         )
     message = str(excinfo.value)
     assert "no installed OpenCode agent file" in message
-    assert "cao install developer --provider opencode_cli" in message
+    assert "museloop install developer --provider opencode_cli" in message
     assert excinfo.value.status_code == 403
     assert excinfo.value.parent_id == "0000beef"
 
@@ -627,8 +627,8 @@ async def test_opencode_bounded_launch_without_a_permission_block_is_refused(
     read, so the create must refuse rather than skip Step 0d."""
     import frontmatter
 
-    from cli_agent_orchestrator.providers import opencode_cli
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+    from museloop.providers import opencode_cli
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
     (opencode_cli.OPENCODE_CONFIG_DIR / "agents" / "developer.md").write_text(
@@ -638,7 +638,7 @@ async def test_opencode_bounded_launch_without_a_permission_block_is_refused(
         await create_terminal(
             "opencode_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
@@ -654,7 +654,7 @@ async def test_opencode_operator_launch_without_an_installed_file_is_not_refused
     child = await create_terminal(
         "opencode_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         allowed_tools=["fs_read"],
     )
@@ -670,7 +670,7 @@ async def test_opencode_unrestricted_delegator_without_an_installed_file_is_not_
     child = await create_terminal(
         "opencode_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         caller_id="0000beef",
         allowed_tools=["fs_read"],
@@ -695,8 +695,8 @@ async def test_opencode_empty_permission_block_defaults_every_tool_to_allow(
     still be refused rather than treated as "nothing wider"."""
     import frontmatter
 
-    from cli_agent_orchestrator.providers import opencode_cli
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+    from museloop.providers import opencode_cli
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     config = tmp_path / "opencode"
     agents = config / "agents"
@@ -710,7 +710,7 @@ async def test_opencode_empty_permission_block_defaults_every_tool_to_allow(
         await create_terminal(
             "opencode_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
@@ -727,8 +727,8 @@ async def test_opencode_partial_permission_block_defaults_omitted_tools_to_allow
     allowlist of only ``fs_read``."""
     import frontmatter
 
-    from cli_agent_orchestrator.providers import opencode_cli
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+    from museloop.providers import opencode_cli
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     config = tmp_path / "opencode"
     agents = config / "agents"
@@ -744,7 +744,7 @@ async def test_opencode_partial_permission_block_defaults_omitted_tools_to_allow
         await create_terminal(
             "opencode_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
@@ -767,8 +767,8 @@ async def test_opencode_bounded_launch_with_unparseable_front_matter_is_refused(
     ``ValueError``. Before the fix that escaped ``installed_opencode_permission``
     and Step 0d, so the API answered 500 instead of the refusal with the install
     remedy. The reader must answer None so the same fail-closed path applies."""
-    from cli_agent_orchestrator.providers import opencode_cli
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+    from museloop.providers import opencode_cli
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
     (opencode_cli.OPENCODE_CONFIG_DIR / "agents" / "developer.md").write_text(
@@ -778,18 +778,18 @@ async def test_opencode_bounded_launch_with_unparseable_front_matter_is_refused(
         await create_terminal(
             "opencode_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
         )
     message = str(excinfo.value)
     assert "no installed OpenCode agent file" in message
-    assert "cao install developer --provider opencode_cli" in message
+    assert "museloop install developer --provider opencode_cli" in message
     assert excinfo.value.status_code == 403
 
 
-# The class behind that P3: "CAO cannot read the installed policy" is not one
+# The class behind that P3: "MUSELOOP cannot read the installed policy" is not one
 # exception type per reader but every way a file on disk can fail to yield a
 # policy. Both readers must answer None for all of them, because an exception
 # escaping either one turns the fail-closed refusal into a 500 with no remedy.
@@ -820,7 +820,7 @@ _CORRUPT_KIRO_FILES = {
 
 @pytest.mark.parametrize("shape", sorted(_CORRUPT_OPENCODE_FILES))
 def test_installed_opencode_permission_answers_none_for_every_corrupt_file(tmp_path, shape):
-    from cli_agent_orchestrator.services.install_service import installed_opencode_permission
+    from museloop.services.install_service import installed_opencode_permission
 
     agents = tmp_path / "agents"
     agents.mkdir()
@@ -829,7 +829,7 @@ def test_installed_opencode_permission_answers_none_for_every_corrupt_file(tmp_p
 
 
 def test_installed_opencode_permission_answers_none_for_a_directory(tmp_path):
-    from cli_agent_orchestrator.services.install_service import installed_opencode_permission
+    from museloop.services.install_service import installed_opencode_permission
 
     agents = tmp_path / "agents"
     (agents / "developer.md").mkdir(parents=True)
@@ -838,7 +838,7 @@ def test_installed_opencode_permission_answers_none_for_a_directory(tmp_path):
 
 @pytest.mark.parametrize("shape", sorted(_CORRUPT_KIRO_FILES))
 def test_installed_kiro_tools_answers_none_for_every_corrupt_file(tmp_path, monkeypatch, shape):
-    from cli_agent_orchestrator.services import install_service
+    from museloop.services import install_service
 
     monkeypatch.setattr(install_service, "KIRO_AGENTS_DIR", str(tmp_path))
     (tmp_path / "developer.json").write_bytes(_CORRUPT_KIRO_FILES[shape])
@@ -846,7 +846,7 @@ def test_installed_kiro_tools_answers_none_for_every_corrupt_file(tmp_path, monk
 
 
 def test_installed_kiro_tools_answers_none_for_a_directory(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services import install_service
+    from museloop.services import install_service
 
     monkeypatch.setattr(install_service, "KIRO_AGENTS_DIR", str(tmp_path))
     (tmp_path / "developer.json").mkdir()
@@ -864,7 +864,7 @@ async def test_kiro_bounded_launch_without_an_installed_agent_file_is_refused(la
     """``installed_kiro_tools`` answers None for a missing or unreadable file. On Kiro
     the installed file IS the policy, so a bounded create that cannot read it is
     refused with the install remedy rather than skipping the comparison."""
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
     # No kiro_install(...): the agent directory holds no developer.json.
@@ -872,14 +872,14 @@ async def test_kiro_bounded_launch_without_an_installed_agent_file_is_refused(la
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
         )
     message = str(excinfo.value)
     assert "no installed Kiro agent file" in message
-    assert "cao install developer --provider kiro_cli" in message
+    assert "museloop install developer --provider kiro_cli" in message
     assert excinfo.value.status_code == 403
     assert excinfo.value.parent_id == "0000beef"
 
@@ -888,7 +888,7 @@ async def test_kiro_bounded_launch_without_an_installed_agent_file_is_refused(la
 async def test_kiro_bounded_launch_with_an_unreadable_agent_file_is_refused(
     launch, kiro_install, tmp_path
 ):
-    from cli_agent_orchestrator.utils.delegation import InstalledPolicyExceedsAllowlistError
+    from museloop.utils.delegation import InstalledPolicyExceedsAllowlistError
 
     _seed("0000beef", "reviewer", REVIEWER, REVIEWER)
     (tmp_path / "developer.json").write_text("{not json")
@@ -896,7 +896,7 @@ async def test_kiro_bounded_launch_with_an_unreadable_agent_file_is_refused(
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
@@ -910,13 +910,13 @@ async def test_kiro_operator_launch_without_an_installed_file_is_refused_as_unre
     """No caller, so no ceiling comparison; but kiro-cli would not fail on the missing
     agent, it would start its built-in kiro_default with every built-in tool (#1074).
     The agent check refuses it, and the same launch goes ahead once installed."""
-    from cli_agent_orchestrator.providers.kiro_identity import KiroAgentIdentityError
+    from museloop.providers.kiro_identity import KiroAgentIdentityError
 
     with pytest.raises(KiroAgentIdentityError) as excinfo:
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             allowed_tools=["fs_read"],
         )
@@ -927,7 +927,7 @@ async def test_kiro_operator_launch_without_an_installed_file_is_refused_as_unre
     child = await create_terminal(
         "kiro_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         allowed_tools=["fs_read"],
     )
@@ -940,14 +940,14 @@ async def test_kiro_unrestricted_delegator_without_an_installed_file_is_refused_
 ):
     """A ``*`` ceiling has nothing the installed file could exceed, so no delegation
     refusal; the missing agent is still refused by the agent check (#1074)."""
-    from cli_agent_orchestrator.providers.kiro_identity import KiroAgentIdentityError
+    from museloop.providers.kiro_identity import KiroAgentIdentityError
 
     _seed("0000beef", "sup", SUPERVISOR, ["*"])
     with pytest.raises(KiroAgentIdentityError) as excinfo:
         await create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-sess",
+            session_name="museloop-sess",
             new_session=False,
             caller_id="0000beef",
             allowed_tools=["fs_read"],
@@ -958,7 +958,7 @@ async def test_kiro_unrestricted_delegator_without_an_installed_file_is_refused_
     child = await create_terminal(
         "kiro_cli",
         "developer",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         new_session=False,
         caller_id="0000beef",
         allowed_tools=["fs_read"],
@@ -970,12 +970,12 @@ def test_fingerprint_hashes_the_delegating_terminal():
     """Two keyed creates differing only in the bounding terminal must not resolve to
     one terminal: the bound decides the recorded ceiling, a privilege, like
     ``allowed_tools``. Requests without the field keep their pre-existing digest."""
-    from cli_agent_orchestrator.services.terminal_service import _request_fingerprint
+    from museloop.services.terminal_service import _request_fingerprint
 
     base = dict(
         provider="claude_code",
         agent_profile="memory_manager",
-        session_name="cao-sess",
+        session_name="museloop-sess",
         working_directory=None,
         caller_id=None,
         model=None,

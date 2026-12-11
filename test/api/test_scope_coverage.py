@@ -5,8 +5,8 @@ Two layers of assurance:
 * a **guard test** that enumerates the live FastAPI route table and asserts every
   mutating route (POST/PUT/PATCH/DELETE) carries a ``require_any_scope``
   dependency, so a future route cannot silently regress the coverage;
-* **enforcement tests** that, with auth enabled, a ``cao:read`` token is 403'd on
-  a write route and a ``cao:write`` token is 403'd on an admin (delete) route,
+* **enforcement tests** that, with auth enabled, a ``museloop:read`` token is 403'd on
+  a write route and a ``museloop:write`` token is 403'd on an admin (delete) route,
   while the matching scope is admitted past the dependency.
 
 Default-off behavior (the dependency returns the full scope set and enforces
@@ -18,8 +18,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.security import auth
+from museloop.api.main import app
+from museloop.security import auth
 
 # Mutating HTTP methods that must be scope-gated when present on a route.
 _MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -99,7 +99,7 @@ def test_every_mutating_route_is_scope_gated():
 # --------------------------------------------------------------------------- #
 _OPEN_READS = {
     # Protocol/discovery surfaces that must answer before a caller can hold a
-    # token at all, and CAO's liveness probe.
+    # token at all, and MUSELOOP's liveness probe.
     "/.well-known/oauth-protected-resource",
     "/health",
     # Static profile schema/template metadata, identical on every install. The
@@ -198,7 +198,7 @@ def _override_scopes(scopes):
 @pytest.fixture
 def auth_on(monkeypatch):
     """Enable the auth layer for enforcement tests."""
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
 
 
 @pytest.fixture(autouse=True)
@@ -208,7 +208,7 @@ def _clear_overrides():
 
 
 def test_read_token_forbidden_on_write_route(client, auth_on):
-    """A cao:read token is 403'd on a write-gated route (POST /settings/skill-dirs)."""
+    """A museloop:read token is 403'd on a write-gated route (POST /settings/skill-dirs)."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_READ])
     resp = client.post("/settings/skill-dirs", json={"extra_dirs": []})
     assert resp.status_code == 403
@@ -220,27 +220,27 @@ def test_prompt_answer_requires_write_scope(client, auth_on):
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_READ])
     assert client.post("/terminals/abcd1234/answer", json=payload).status_code == 403
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_WRITE])
-    with patch("cli_agent_orchestrator.api.main.terminal_service.get_terminal") as get_terminal:
+    with patch("museloop.api.main.terminal_service.get_terminal") as get_terminal:
         get_terminal.return_value = {"status": "idle", "status_generation": 7}
         assert client.post("/terminals/abcd1234/answer", json=payload).status_code == 409
 
 
 def test_write_token_admitted_on_write_route(client, auth_on):
-    """A cao:write token passes the dependency on a write-gated route (not 403)."""
+    """A museloop:write token passes the dependency on a write-gated route (not 403)."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_WRITE])
     resp = client.post("/settings/skill-dirs", json={"extra_dirs": []})
     assert resp.status_code != 403
 
 
 def test_write_token_forbidden_on_admin_route(client, auth_on):
-    """A cao:write token is 403'd on an admin (delete) route (DELETE /memory/{key})."""
+    """A museloop:write token is 403'd on an admin (delete) route (DELETE /memory/{key})."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_WRITE])
     resp = client.delete("/memory/some-key")
     assert resp.status_code == 403
 
 
 def test_admin_token_admitted_on_admin_route(client, auth_on):
-    """A cao:admin token passes the admin-gated dependency (not 403)."""
+    """A museloop:admin token passes the admin-gated dependency (not 403)."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_ADMIN])
     resp = client.delete("/memory/some-key")
     assert resp.status_code != 403
@@ -273,7 +273,7 @@ def test_unscoped_token_forbidden_on_diagnostics(client, auth_on):
 
 
 def test_read_token_admitted_on_diagnostics(client, auth_on):
-    """A cao:read token passes the dependency (404 for an unknown run, not 403)."""
+    """A museloop:read token passes the dependency (404 for an unknown run, not 403)."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_READ])
     resp = client.get("/workflows/runs/r1/diagnostics")
     assert resp.status_code != 403
@@ -368,7 +368,7 @@ def test_unscoped_token_forbidden_on_compare(client, auth_on):
 
 @pytest.mark.parametrize("url", ["/workflows/runs/r1", "/workflows/runs/r1/events"])
 def test_read_token_admitted_on_run_read_routes(client, auth_on, url):
-    """A cao:read token passes the gate on inspect and events (404/200, never 403)."""
+    """A museloop:read token passes the gate on inspect and events (404/200, never 403)."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_READ])
     resp = client.get(url)
     assert resp.status_code != 403
@@ -400,7 +400,7 @@ def test_new_505_read_routes_declare_a_scope_dependency(method, path):
     """Structural guard: the dependency is present on the route object.
 
     This is the half that CANNOT be faked by ambient config. ``is_auth_enabled()`` is
-    default-off (true only when ``AUTH0_DOMAIN`` or ``CAO_AUTH_JWKS_URI`` is set) and
+    default-off (true only when ``AUTH0_DOMAIN`` or ``MUSELOOP_AUTH_JWKS_URI`` is set) and
     ``require_any_scope`` hands back the full scope set when auth is off — so a plain
     "the route still returns 200" test passes whether or not the dependency exists at
     all. Asserting on the route table instead makes the guard real.
@@ -434,7 +434,7 @@ def test_scopeless_token_forbidden_on_run_result(client, auth_on):
 
 
 def test_read_token_admitted_on_run_list(client, auth_on):
-    """A cao:read token PASSES the gate (not 403) — the point of including SCOPE_READ.
+    """A museloop:read token PASSES the gate (not 403) — the point of including SCOPE_READ.
 
     Guards the over-restriction failure mode: gating these reads on write/admin only
     would lock out exactly the read-only callers they exist for.
@@ -445,7 +445,7 @@ def test_read_token_admitted_on_run_list(client, auth_on):
 
 
 def test_write_token_still_admitted_on_run_list(client, auth_on):
-    """A cao:write token keeps working — existing write-scoped callers must not break."""
+    """A museloop:write token keeps working — existing write-scoped callers must not break."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_WRITE])
     resp = client.get("/workflows/runs")
     assert resp.status_code != 403
@@ -454,10 +454,10 @@ def test_write_token_still_admitted_on_run_list(client, auth_on):
 # --------------------------------------------------------------------------
 # Profile write routes (#510 PR B)
 #
-# All three mutating routes accept cao:write or cao:admin, so a single credential
+# All three mutating routes accept museloop:write or museloop:admin, so a single credential
 # covers the create/edit/delete cycle #510 specifies. Scopes are a flat set, not
 # a hierarchy — ``require_any_scope`` tests membership — so gating DELETE on
-# admin alone would 403 a caller holding exactly cao:write and leave a client
+# admin alone would 403 a caller holding exactly museloop:write and leave a client
 # able to create and edit a profile unable to remove it. Most other DELETE
 # routes here are admin-only, but they remove running or generated state
 # (sessions, terminals, workflows, flows, bulk memory); a profile is an authored
@@ -466,40 +466,40 @@ def test_write_token_still_admitted_on_run_list(client, auth_on):
 
 
 def test_read_token_forbidden_on_profile_create(client, auth_on):
-    """A cao:read token cannot create a profile."""
+    """A museloop:read token cannot create a profile."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_READ])
     resp = client.post("/agents/profiles", json={"name": "x", "content": "---\nname: x\n---\n"})
     assert resp.status_code == 403
 
 
 def test_write_token_admitted_on_profile_create(client, auth_on):
-    """A cao:write token passes the create dependency."""
+    """A museloop:write token passes the create dependency."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_WRITE])
     resp = client.post("/agents/profiles", json={"name": "x", "content": "---\nname: x\n---\n"})
     assert resp.status_code != 403
 
 
 def test_write_token_admitted_on_profile_replace(client, auth_on):
-    """A cao:write token passes the replace dependency."""
+    """A museloop:write token passes the replace dependency."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_WRITE])
     resp = client.put("/agents/profiles/x", json={"content": "---\nname: x\n---\n"})
     assert resp.status_code != 403
 
 
 def test_read_token_forbidden_on_profile_delete(client, auth_on):
-    """A cao:read token cannot delete a profile — deletion is still a mutation."""
+    """A museloop:read token cannot delete a profile — deletion is still a mutation."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_READ])
     resp = client.delete("/agents/profiles/x")
     assert resp.status_code == 403
 
 
 def test_write_token_admitted_on_profile_delete(client, auth_on):
-    """A cao:write token passes the deletion dependency.
+    """A museloop:write token passes the deletion dependency.
 
     Changed during the PR #585 review. DELETE was briefly admin-only, which
     contradicted the contract published in #510 and would have broken the
     documented create/edit/delete workflow for a write-scoped client, since
-    holding cao:write grants no admin privilege under a flat scope set.
+    holding museloop:write grants no admin privilege under a flat scope set.
     """
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_WRITE])
     resp = client.delete("/agents/profiles/x")
@@ -507,7 +507,7 @@ def test_write_token_admitted_on_profile_delete(client, auth_on):
 
 
 def test_admin_token_admitted_on_profile_delete(client, auth_on):
-    """A cao:admin token passes the deletion dependency."""
+    """A museloop:admin token passes the deletion dependency."""
     app.dependency_overrides[auth.get_current_scopes] = _override_scopes([auth.SCOPE_ADMIN])
     resp = client.delete("/agents/profiles/x")
     assert resp.status_code != 403
@@ -559,7 +559,7 @@ def test_scopeless_token_forbidden_on_profile_source(client, auth_on):
 
 
 def test_read_token_admitted_on_profile_source(client, auth_on):
-    """A cao:read token PASSES the gate — this is an authoring read, not a mutation.
+    """A museloop:read token PASSES the gate — this is an authoring read, not a mutation.
 
     Guards the over-restriction failure mode: gating on write/admin only would
     lock out a read-only client that legitimately needs the unresolved document,

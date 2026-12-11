@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from cli_agent_orchestrator.services.vault.config import FolderMapping, VaultSpec
+from museloop.services.vault.config import FolderMapping, VaultSpec
 
 
 @dataclass(frozen=True)
@@ -46,16 +46,16 @@ def build_vault_fixture(
         path.write_bytes(content)
 
     entries = (
-        ("CAO/.keep", b""),
+        ("MUSELOOP/.keep", b""),
         ("Projects/CAO Design/.obsidian/app.json", b"{}"),
         ("Projects/CAO Design/.trash/Deleted.md", b"deleted"),
         ("Projects/CAO Design/.git/config", b"[core]"),
-        ("Projects/CAO Design/_cao-private.md", b"private"),
-        ("Projects/CAO Design/Design.md", b"---\ncao:\n  key: design\n---\nDesign"),
+        ("Projects/CAO Design/_museloop-private.md", b"private"),
+        ("Projects/CAO Design/Design.md", b"---\nmuseloop:\n  key: design\n---\nDesign"),
         ("Projects/CAO Design/Don't Panic.md", b"Don't panic."),
         ("Projects/CAO Design/Notes, drafts (v2).md", b"Draft"),
         ("Projects/CAO Design/R\u00e9f\u00e9rences.md", b"References"),
-        ("Projects/CAO Design/Malformed.md", b"---\ncao: [\n---\n"),
+        ("Projects/CAO Design/Malformed.md", b"---\nmuseloop: [\n---\n"),
         ("Projects/CAO Design/Dangling.md", b"[[No Such Note]]"),
         ("Projects/CAO Design/Credential.md", b"AKIA1234567890ABCDEF"),
         ("Projects/CAO Design/NotUtf8.md", b"\xff"),
@@ -76,7 +76,7 @@ def build_vault_fixture(
     vault = VaultSpec(
         id="fixture",
         root=str(root),
-        managed_folder="CAO",
+        managed_folder="MUSELOOP",
         exclude=["Private/**"],
         max_note_bytes=4096,
         max_notes=100,
@@ -95,7 +95,7 @@ def build_vault_fixture(
                 inject=True,
             ),
             FolderMapping(folder="Private", scope="agent", scope_id="private"),
-            FolderMapping(folder="CAO", scope="global", writable=True),
+            FolderMapping(folder="MUSELOOP", scope="global", writable=True),
         ],
     )
     return VaultFixture(root=root, vault=vault)

@@ -7,8 +7,8 @@ THE DEFECT
 The wheel built from this branch was tagged ``py3-none-any`` while carrying a
 ``Mach-O 64-bit arm64`` executable (both facts read from a real built artifact, not
 inferred). ``py3-none-any`` asserts "pure Python, runs anywhere", so ``pip`` happily
-installs that wheel on Linux and Windows — where the bundled ``cao-tui`` cannot execute.
-The operator then gets an exec failure at ``cao tui`` time, long after every build,
+installs that wheel on Linux and Windows — where the bundled ``museloop-tui`` cannot execute.
+The operator then gets an exec failure at ``museloop tui`` time, long after every build,
 publish, and smoke-test job reported success.
 
 A wheel carrying a native binary must declare the platform that binary targets, so pip
@@ -59,7 +59,7 @@ WHY THE OPT-IN IS AN ENVIRONMENT VARIABLE
 -----------------------------------------
 The tag must be platform-specific ONLY when the binary is actually in the tree. A plain
 ``uv build`` by a contributor with no Rust toolchain must still produce an installable
-pure-Python wheel — otherwise every existing source workflow breaks, and `cao tui` already
+pure-Python wheel — otherwise every existing source workflow breaks, and `museloop tui` already
 degrades with a clear operator message when the binary is absent.
 
 So the hook is inert unless it can see the staged binary. It also refuses to guess: if the
@@ -73,12 +73,12 @@ Tagging alone left a hole: the binary only ever reached a wheel via cibuildwheel
 ``before-build``, which runs at RELEASE time. Every source install — ``pip install .``,
 ``pip install <sdist>``, ``uv tool install <git-url>`` — shipped no TUI, because the
 ``artifacts`` glob matched nothing and hatchling treats that as a silent no-op. An operator
-installed from git and got "the TUI binary 'cao-tui' is not present in this installation".
+installed from git and got "the TUI binary 'museloop-tui' is not present in this installation".
 
 So ``autobuild_binary()`` runs ``scripts/build_tui.py build`` when no binary is staged, making
-a working ``cao tui`` a property of the BUILD rather than of the release pipeline. It degrades
+a working ``museloop tui`` a property of the BUILD rather than of the release pipeline. It degrades
 quietly — no cargo, or a failed compile, means a pure wheel and the existing clear message from
-``cao tui``, never a failed install. See that function's docstring for why None, not raise.
+``museloop tui``, never a failed install. See that function's docstring for why None, not raise.
 
 A failed build also DISCARDS whatever it staged before failing (``_discard_new_binaries``).
 That is not tidiness: ``build_tui.py`` copies the binary into place and only afterwards
@@ -100,11 +100,11 @@ from typing import Any, Dict, List, Optional
 # scripts/build_tui.py's BINARY_STEM, and cli/commands/tui.py's _BINARY_STEM.
 # scripts/build_tui.py cross-checks the Cargo manifest against its own copy and fails
 # the build if they diverge; test/scripts/test_wheel_matrix.py asserts all five agree.
-BINARY_STEM = "cao-tui"
+BINARY_STEM = "museloop-tui"
 
 # Relative to the project root — the directory the wheel's fourth artifacts glob points
 # at, and where scripts/build_tui.py stages the compiled binary.
-PACKAGE_RELATIVE_DIR = "src/cli_agent_orchestrator"
+PACKAGE_RELATIVE_DIR = "src/museloop"
 
 # Set by cibuildwheel for every build it drives (cibuildwheel/__main__.py:370
 # `os.environ["CIBUILDWHEEL"] = "1"`). Used only as a signal that a platform wheel is
@@ -114,13 +114,13 @@ CIBUILDWHEEL_ENV = "CIBUILDWHEEL"
 
 # Explicit local override, for building a platform wheel outside cibuildwheel (which is
 # how the macOS path was proven locally). "1"/"true"/"yes"/"on" enable it.
-FORCE_ENV = "CAO_TUI_PLATFORM_WHEEL"
+FORCE_ENV = "MUSELOOP_TUI_PLATFORM_WHEEL"
 
 # Opt OUT of the automatic cargo build below. Set falsey to get the pre-#560 behaviour: the
 # binary is staged only by an explicit `python scripts/build_tui.py build`. Exists for a
 # build that must not spend time on cargo (or must not touch the network) even where a
 # toolchain is present.
-AUTOBUILD_ENV = "CAO_TUI_AUTOBUILD"
+AUTOBUILD_ENV = "MUSELOOP_TUI_AUTOBUILD"
 
 # Relative to the project root — the staging script this hook shells out to.
 BUILD_SCRIPT_RELATIVE = "scripts/build_tui.py"
@@ -150,9 +150,9 @@ def _env_flag(name: str) -> bool | None:
 
 
 def staged_binaries(root: str) -> List[Path]:
-    """Every staged TUI binary in the package dir (``cao-tui`` and/or ``cao-tui.exe``).
+    """Every staged TUI binary in the package dir (``museloop-tui`` and/or ``museloop-tui.exe``).
 
-    Globbed rather than checked by exact name so a Windows build (``cao-tui.exe``) is
+    Globbed rather than checked by exact name so a Windows build (``museloop-tui.exe``) is
     detected by the same code path as a POSIX one, matching the trailing ``*`` in the
     pyproject artifacts glob this mirrors.
     """
@@ -197,15 +197,15 @@ def _discard_new_binaries(root: str, preexisting: List[Path]) -> None:
 def autobuild_binary(root: str) -> Optional[Path]:
     """Compile and stage the TUI binary at build time, or return None if that is not possible.
 
-    THIS IS WHAT MAKES ``cao tui`` WORK FROM A SOURCE INSTALL. (#560)
+    THIS IS WHAT MAKES ``museloop tui`` WORK FROM A SOURCE INSTALL. (#560)
 
     Before this existed, the binary reached the wheel by exactly ONE route: cibuildwheel's
     ``before-build`` hook, which runs only in ``publish-to-pypi.yml`` at release time. Every
     other path — ``pip install .``, ``pip install <sdist>``, ``uv tool install <git-url>`` —
     produced a wheel with no binary, because the ``artifacts`` glob pointing at the staging
     directory matched nothing and hatchling treats that as a SILENT no-op. Measured on a clean
-    clone of ``main``: ``uv build --wheel`` emitted ``py3-none-any`` with no ``cao-tui`` member,
-    and the operator only discovered it at ``cao tui`` time. An operator hit exactly this after
+    clone of ``main``: ``uv build --wheel`` emitted ``py3-none-any`` with no ``museloop-tui`` member,
+    and the operator only discovered it at ``museloop tui`` time. An operator hit exactly this after
     a ``uv tool install`` from git.
 
     So the staging step moves from "something the release pipeline remembers to do" to
@@ -215,7 +215,7 @@ def autobuild_binary(root: str) -> Optional[Path]:
 
     RETURNS None RATHER THAN RAISING, AND THAT IS THE POINT
     ------------------------------------------------------
-    A missing Rust toolchain must NOT fail the install. ``cao`` is a Python tool whose TUI is
+    A missing Rust toolchain must NOT fail the install. ``museloop`` is a Python tool whose TUI is
     one subcommand of many; a contributor with no cargo, and every existing CI job that builds
     without Rust, must keep working. ``cli/commands/tui.py`` already degrades with a clear,
     actionable operator message when the binary is absent, so the graceful path is genuinely
@@ -223,7 +223,7 @@ def autobuild_binary(root: str) -> Optional[Path]:
     pure wheel" — the pre-existing behaviour, unchanged.
 
     A cargo build that FAILS is treated the same way, deliberately: a compile error in the
-    crate should not make ``pip install cli-agent-orchestrator`` impossible. It prints cargo's
+    crate should not make ``pip install museloop`` impossible. It prints cargo's
     own output (this does not capture it), so the failure is visible in the build log rather
     than swallowed.
 
@@ -251,7 +251,7 @@ def autobuild_binary(root: str) -> Optional[Path]:
     if shutil.which("cargo") is None:
         print(
             "cargo not found — building without the bundled TUI binary. Everything except "
-            "`cao tui` works; install the Rust toolchain (https://rustup.rs) and reinstall "
+            "`museloop tui` works; install the Rust toolchain (https://rustup.rs) and reinstall "
             "to enable it."
         )
         return None
@@ -273,7 +273,7 @@ def autobuild_binary(root: str) -> Optional[Path]:
         # forever. Bounded, then degraded like any other failure.
         print(
             f"{script.name} build exceeded {BUILD_TIMEOUT_SECONDS}s and was terminated — "
-            "building without the bundled TUI binary. `cao tui` will report it is unavailable."
+            "building without the bundled TUI binary. `museloop tui` will report it is unavailable."
         )
         _discard_new_binaries(root, preexisting)
         return None
@@ -286,7 +286,7 @@ def autobuild_binary(root: str) -> Optional[Path]:
         # Loud but non-fatal: cargo's own diagnostics already went to the build log.
         print(
             f"{script.name} build failed (exit {result.returncode}) — building without the "
-            "bundled TUI binary. `cao tui` will report it is unavailable."
+            "bundled TUI binary. `museloop tui` will report it is unavailable."
         )
         # The build may have copied the binary into place before failing its own size/glob
         # assertions. Leaving it would let hatchling's artifacts glob package a payload the
@@ -337,7 +337,7 @@ def resolve_build_data(
     binaries = staged_binaries(root)
 
     # Build the binary if nobody staged one. This is what turns `pip install .` /
-    # `uv tool install <git-url>` into installs that actually carry a working `cao tui`,
+    # `uv tool install <git-url>` into installs that actually carry a working `museloop tui`,
     # instead of only the release pipeline producing one. (#560)
     #
     # ORDERING IS LOAD-BEARING: this must run BEFORE the tag decision below, because that
@@ -346,7 +346,7 @@ def resolve_build_data(
     #
     # SKIPPED when the caller explicitly asked for a pure wheel: compiling a binary only to
     # raise the contradiction error below would waste a cargo build to produce a failure, and
-    # `CAO_TUI_PLATFORM_WHEEL=0` is how a caller asks for a genuinely pure wheel.
+    # `MUSELOOP_TUI_PLATFORM_WHEEL=0` is how a caller asks for a genuinely pure wheel.
     if not binaries and requested is not False:
         autobuild_binary(root)
         binaries = staged_binaries(root)
@@ -360,7 +360,7 @@ def resolve_build_data(
             f"{FORCE_ENV} is set falsey but a native TUI binary is staged in "
             f"{PACKAGE_RELATIVE_DIR} ({names}). Building a py3-none-any wheel around a "
             "native executable is exactly issue #321's defect: pip would install it on "
-            "an incompatible platform and `cao tui` would fail at exec time. Either "
+            "an incompatible platform and `museloop tui` would fail at exec time. Either "
             f"remove the staged binary to build a genuinely pure wheel, or unset {FORCE_ENV}."
         )
         raise ValueError(msg)
@@ -397,7 +397,7 @@ def resolve_build_data(
     #
     #   * `cp312-cp312` pins the wheel to CPython 3.12's ABI, but this project declares
     #     `requires-python = ">=3.10"` and contains NO CPython extension module — the bundled
-    #     `cao-tui` is a standalone executable, not a linked `.so`. Verified: the built wheel
+    #     `museloop-tui` is a standalone executable, not a linked `.so`. Verified: the built wheel
     #     contains zero `.so`/`.pyd` files.
     #   * Under cibuildwheel the build runs on cp310, so the tag would be
     #     `cp310-cp310-<plat>` — which pip REFUSES to install on 3.11, 3.12, 3.13 and 3.14.
@@ -436,7 +436,7 @@ from hatchling.builders.hooks.plugin.interface import BuildHookInterface  # noqa
 class TuiPlatformTagBuildHook(BuildHookInterface):
     """Thin hatchling adapter: read the platform tag, delegate the decision."""
 
-    PLUGIN_NAME = "cao-tui-platform-tag"
+    PLUGIN_NAME = "museloop-tui-platform-tag"
 
     def initialize(self, version: str, build_data: dict[str, Any]) -> None:
         """Set ``tag``/``pure_python`` before hatchling computes the wheel filename."""

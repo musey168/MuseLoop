@@ -6,10 +6,10 @@ inside a venv where the just-built wheel is already installed.
 
 WHY THIS EXISTS AS AN EXECUTION AND NOT AN IMPORT CHECK
 -------------------------------------------------------
-The existing TestPyPI smoke test in ``publish-to-pypi.yml`` runs ``cao --help`` and imports
-``cao_workflow``. Both pass with **no TUI binary in the wheel at all** — hatchling silently
+The existing TestPyPI smoke test in ``publish-to-pypi.yml`` runs ``museloop --help`` and imports
+``museloop_workflow``. Both pass with **no TUI binary in the wheel at all** — hatchling silently
 drops an ``artifacts`` glob that matched nothing (defect D1's failure mode), so the wheel
-installs cleanly and only fails when the operator runs ``cao tui``. An import check would
+installs cleanly and only fails when the operator runs ``museloop tui``. An import check would
 also pass for a wheel whose binary was built for the *wrong architecture*, because nothing
 ever execs it.
 
@@ -23,7 +23,7 @@ failure this unit exists to prevent:
 2. **The bundled binary is under NFR-2's 10 MB ceiling.** Asserted against the binary
    *inside the wheel*, not the source tree, so it attests the shipped artifact. The ceiling
    catches a step change — debug symbols retained, LTO disabled — rather than creep.
-3. **``cao tui`` execs and exits 0.** This is the only assertion that can fail for an
+3. **``museloop tui`` execs and exits 0.** This is the only assertion that can fail for an
    architecture mismatch, a non-executable mode bit, or a missing dynamic loader.
 
 Each assertion prints what it measured, so a CI log records the numbers rather than just
@@ -47,7 +47,7 @@ from typing import List, Optional, Sequence
 
 # Must match `[[bin]] name` in tui/Cargo.toml, the pyproject artifacts glob,
 # scripts/build_tui.py's BINARY_STEM, and cli/commands/tui.py's _BINARY_STEM.
-BINARY_STEM = "cao-tui"
+BINARY_STEM = "museloop-tui"
 
 # NFR-2, pinned at nfr-requirements 3.2 Q5. Binary MEBIbytes: the ceiling is stated as
 # "10 MB" and read strictly here as 10 * 1024 * 1024, the stricter of the two readings.
@@ -81,7 +81,7 @@ def _wheel_tag(wheel: Path) -> str:
 
 
 def _binary_members(wheel: Path) -> List[zipfile.ZipInfo]:
-    """Every bundled TUI binary entry inside the wheel (``cao-tui`` / ``cao-tui.exe``)."""
+    """Every bundled TUI binary entry inside the wheel (``museloop-tui`` / ``museloop-tui.exe``)."""
     try:
         with zipfile.ZipFile(wheel) as zf:
             return [
@@ -121,7 +121,7 @@ def assert_binary_size(wheel: Path, max_bytes: int) -> None:
         raise SmokeTestError(
             f"{wheel.name} contains no {BINARY_STEM}* binary. hatchling treats an artifacts "
             "glob matching nothing as a silent no-op, so this wheel would install cleanly and "
-            "fail only when an operator runs `cao tui`"
+            "fail only when an operator runs `museloop tui`"
         )
     for info in members:
         pct = 100.0 * info.file_size / max_bytes
@@ -138,14 +138,14 @@ def assert_binary_size(wheel: Path, max_bytes: int) -> None:
         )
 
 
-def assert_cao_tui_runs() -> None:
-    """Assert ``cao tui`` execs the bundled binary and exits 0.
+def assert_museloop_tui_runs() -> None:
+    """Assert ``museloop tui`` execs the bundled binary and exits 0.
 
     Invoked as an argv VECTOR with ``shell=False`` — the same rule the production
     ``cli/commands/tui.py`` follows, so this test cannot pass via a shell path that
     production never takes.
     """
-    command: Sequence[str] = ["cao", "tui"]
+    command: Sequence[str] = ["museloop", "tui"]
     try:
         result = subprocess.run(
             command,
@@ -157,25 +157,25 @@ def assert_cao_tui_runs() -> None:
         )
     except FileNotFoundError as exc:
         raise SmokeTestError(
-            f"`cao` is not on PATH in the test environment: {exc}. cibuildwheel runs "
-            "test-command inside a venv with the wheel installed; if `cao` is missing, the "
+            f"`museloop` is not on PATH in the test environment: {exc}. cibuildwheel runs "
+            "test-command inside a venv with the wheel installed; if `museloop` is missing, the "
             "wheel's entry points did not install"
         ) from exc
     except subprocess.TimeoutExpired as exc:
         raise SmokeTestError(
-            f"`cao tui` did not exit within {exc.timeout}s. The skeleton binary prints one "
+            f"`museloop tui` did not exit within {exc.timeout}s. The skeleton binary prints one "
             "line and exits, so a hang means it is blocking on something — fail fast rather "
             "than let CI time out at the job level"
         ) from exc
 
     if result.returncode != 0:
         raise SmokeTestError(
-            f"`cao tui` exited {result.returncode} — the bundled binary did not run on this "
+            f"`museloop tui` exited {result.returncode} — the bundled binary did not run on this "
             f"platform. This is the failure a per-platform wheel exists to prevent.\n"
             f"  stdout: {result.stdout.strip()!r}\n"
             f"  stderr: {result.stderr.strip()!r}"
         )
-    print(f"  [OK] `cao tui` ran and exited 0; stdout: {result.stdout.strip()!r}")
+    print(f"  [OK] `museloop tui` ran and exited 0; stdout: {result.stdout.strip()!r}")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -207,7 +207,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"smoke-testing {args.wheel.name}")
         assert_platform_tag(args.wheel)
         assert_binary_size(args.wheel, args.max_binary_bytes)
-        assert_cao_tui_runs()
+        assert_museloop_tui_runs()
     except SmokeTestError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

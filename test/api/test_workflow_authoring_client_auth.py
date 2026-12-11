@@ -20,13 +20,13 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api import main as api_main
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.cli.commands import workflow as cli_workflow
-from cli_agent_orchestrator.mcp_server import server as mcp_server
-from cli_agent_orchestrator.models.workflow import ScriptSpec, ScriptValidationResult
-from cli_agent_orchestrator.security import auth as auth_module
-from cli_agent_orchestrator.services import (
+from museloop.api import main as api_main
+from museloop.api.main import app
+from museloop.cli.commands import workflow as cli_workflow
+from museloop.mcp_server import server as mcp_server
+from museloop.models.workflow import ScriptSpec, ScriptValidationResult
+from museloop.security import auth as auth_module
+from museloop.services import (
     approval_store,
     script_lint,
     script_runner,
@@ -190,7 +190,7 @@ def jwks_boundary(mock_jwks, rsa_keys, monkeypatch):
 
 def _set_token(monkeypatch, rsa_keys, scopes: str) -> str:
     token = mint_test_token(rsa_keys[0], scopes=scopes)
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", token)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", token)
     return token
 
 
@@ -201,14 +201,14 @@ def _split_client_from_authenticated_server(client_boundary, monkeypatch) -> Non
         for key in (
             "AUTH0_DOMAIN",
             "AUTH0_AUDIENCE",
-            "CAO_AUTH_JWKS_URI",
-            "CAO_AUTH_AUDIENCE",
-            "CAO_AUTH_ISSUER",
+            "MUSELOOP_AUTH_JWKS_URI",
+            "MUSELOOP_AUTH_AUDIENCE",
+            "MUSELOOP_AUTH_ISSUER",
         )
         if key in os.environ
     }
     monkeypatch.delenv("AUTH0_DOMAIN", raising=False)
-    monkeypatch.delenv("CAO_AUTH_JWKS_URI", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_JWKS_URI", raising=False)
     assert auth_module.is_auth_enabled() is False
 
 
@@ -227,14 +227,14 @@ def test_valid_tokens_cross_all_authoring_client_boundaries(
 ):
     """Each named client reaches its real route with the minimum accepted scope."""
     _split_client_from_authenticated_server(client_boundary, monkeypatch)
-    read_token = _set_token(monkeypatch, rsa_keys, "cao:read")
+    read_token = _set_token(monkeypatch, rsa_keys, "museloop:read")
     assert auth_module.get_local_bearer() == read_token
     got = asyncio.run(_mcp_tool("workflow_get")(name="wf"))
     validated = asyncio.run(_mcp_tool("workflow_validate")(source=SOURCE))
     assert got["ok"] is True
     assert validated["ok"] is True
 
-    write_token = _set_token(monkeypatch, rsa_keys, "cao:write")
+    write_token = _set_token(monkeypatch, rsa_keys, "museloop:write")
     created = asyncio.run(_mcp_tool("workflow_create")(name="wf", source=SOURCE))
     updated = asyncio.run(
         _mcp_tool("workflow_update")(
@@ -271,7 +271,7 @@ def test_valid_tokens_cross_all_authoring_client_boundaries(
     assert cli_got.exit_code == 0, cli_got.output
     assert cli_validated.exit_code == 0, cli_validated.output
 
-    admin_token = _set_token(monkeypatch, rsa_keys, "cao:admin")
+    admin_token = _set_token(monkeypatch, rsa_keys, "museloop:admin")
     approved = runner.invoke(cli_workflow.workflow, ["approve", PLAN_ID])
     deleted = runner.invoke(cli_workflow.workflow, ["delete", "wf", "--yes"])
     assert approved.exit_code == 0, approved.output
@@ -318,7 +318,7 @@ def test_valid_tokens_cross_all_authoring_client_boundaries(
 
 def test_local_token_crosses_cli_and_mcp_run_and_start_boundaries(monkeypatch):
     token = "run-client-local-token"
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", token)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", token)
     calls: list[tuple[str, dict[str, str] | None, float]] = []
 
     def _post(url: str, **kwargs: Any):
@@ -547,7 +547,7 @@ def test_every_workflow_cli_http_hop_forwards_auth():
 )
 def test_remaining_workflow_cli_verbs_forward_auth(monkeypatch, args):
     token = "remaining-cli-token"
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", token)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", token)
     seen: list[dict[str, str] | None] = []
 
     def _response(url: str, **kwargs: Any):
@@ -585,8 +585,8 @@ def test_mcp_run_authenticates_terminal_root_lookup_and_first_post(
     tmp_path,
 ):
     _split_client_from_authenticated_server(client_boundary, monkeypatch)
-    token = _set_token(monkeypatch, rsa_keys, "cao:write")
-    monkeypatch.setenv("CAO_TERMINAL_ID", "abcd1234")
+    token = _set_token(monkeypatch, rsa_keys, "museloop:write")
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", "abcd1234")
     monkeypatch.setattr(
         api_main.terminal_service, "get_working_directory", lambda tid: str(tmp_path)
     )
@@ -594,7 +594,7 @@ def test_mcp_run_authenticates_terminal_root_lookup_and_first_post(
     async def _run(spec, inputs, run_id, caller_id=None, *, working_directory=None):
         assert working_directory == str(tmp_path)
         # The MCP tool names its terminal; the route forwards it (delegation ceiling).
-        assert caller_id == os.environ["CAO_TERMINAL_ID"]
+        assert caller_id == os.environ["MUSELOOP_TERMINAL_ID"]
         return SimpleNamespace(
             model_dump=lambda: {
                 "run_id": run_id,
@@ -612,7 +612,7 @@ def test_mcp_run_authenticates_terminal_root_lookup_and_first_post(
             "name": "tester",
             "agent_profile": "tester",
             "provider": "codex",
-            "session_name": "cao-test",
+            "session_name": "museloop-test",
             "allowed_tools": ["*"],
         },
     )
@@ -632,8 +632,8 @@ def test_auth_off_sends_no_header_and_both_client_types_still_work(
     monkeypatch,
 ):
     monkeypatch.delenv("AUTH0_DOMAIN", raising=False)
-    monkeypatch.delenv("CAO_AUTH_JWKS_URI", raising=False)
-    monkeypatch.delenv("CAO_AUTH_LOCAL_TOKEN", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_JWKS_URI", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_LOCAL_TOKEN", raising=False)
     assert auth_module.is_auth_enabled() is False
     assert auth_module.get_local_bearer() is None
 
@@ -683,7 +683,7 @@ def test_missing_token_401_is_actionable_without_becoming_unreachable(
     monkeypatch,
     as_json,
 ):
-    monkeypatch.delenv("CAO_AUTH_LOCAL_TOKEN", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_LOCAL_TOKEN", raising=False)
 
     mcp_result = asyncio.run(_mcp_tool("workflow_validate")(source=SOURCE))
     cli_result = CliRunner().invoke(
@@ -693,9 +693,9 @@ def test_missing_token_401_is_actionable_without_becoming_unreachable(
 
     assert mcp_result["ok"] is False
     assert mcp_result["class"] != "unreachable"
-    assert "CAO_AUTH_LOCAL_TOKEN" in mcp_result["error"]
+    assert "MUSELOOP_AUTH_LOCAL_TOKEN" in mcp_result["error"]
     assert cli_result.exit_code == 1
-    assert "CAO_AUTH_LOCAL_TOKEN" in cli_result.output
+    assert "MUSELOOP_AUTH_LOCAL_TOKEN" in cli_result.output
     assert "unreachable" not in cli_result.output.lower()
     assert "could not reach" not in cli_result.output.lower()
     if as_json:
@@ -714,7 +714,7 @@ def test_invalid_token_401_is_distinct_and_never_discloses_the_token(
     caplog,
 ):
     _split_client_from_authenticated_server(client_boundary, monkeypatch)
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", INVALID_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", INVALID_TOKEN)
     assert auth_module.get_local_bearer() == INVALID_TOKEN
     caplog.set_level(logging.DEBUG)
 
@@ -749,7 +749,7 @@ def test_valid_read_token_gets_403_from_write_clients(
     source_file,
     monkeypatch,
 ):
-    token = _set_token(monkeypatch, rsa_keys, "cao:read")
+    token = _set_token(monkeypatch, rsa_keys, "museloop:read")
 
     mcp_result = asyncio.run(_mcp_tool("workflow_create")(name="wf", source=SOURCE))
     cli_result = CliRunner().invoke(
@@ -767,10 +767,10 @@ def test_valid_read_token_gets_403_from_write_clients(
     assert mcp_result["ok"] is False
     assert mcp_result["class"] == "error"
     assert "forbidden" in mcp_result["error"].lower()
-    assert "cao:write" in mcp_result["error"]
+    assert "museloop:write" in mcp_result["error"]
     assert cli_result.exit_code == 1
     assert "forbidden" in cli_result.output.lower()
-    assert "cao:write" in cli_result.output
+    assert "museloop:write" in cli_result.output
     assert "unreachable" not in cli_result.output.lower()
     _assert_secret_absent(token, mcp_result, cli_result.output, cli_result.exception)
 
@@ -782,12 +782,12 @@ def test_valid_write_token_gets_403_from_admin_only_approval(
     client_boundary,
     monkeypatch,
 ):
-    token = _set_token(monkeypatch, rsa_keys, "cao:write")
+    token = _set_token(monkeypatch, rsa_keys, "museloop:write")
 
     result = CliRunner().invoke(cli_workflow.workflow, ["approve", PLAN_ID])
 
     assert result.exit_code == 1
-    assert "cao:admin" in result.output
+    assert "museloop:admin" in result.output
     assert "unreachable" not in result.output.lower()
     _assert_secret_absent(token, result.output, result.stderr, result.exception)
 

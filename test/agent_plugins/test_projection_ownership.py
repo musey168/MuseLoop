@@ -1,8 +1,8 @@
 """A user skill that replaced a projected one must survive plugin removal.
 
 Reproduced by review on #584: the previous projection was reconstructed from the
-install records, so after ``cao skills add <folder> --force`` replaced a copied
-plugin projection, the record still claimed the name. A later ``cao plugin
+install records, so after ``museloop skills add <folder> --force`` replaced a copied
+plugin projection, the record still claimed the name. A later ``museloop plugin
 remove`` then recursively deleted the *user's* directory, and any intervening
 projection rebuild overwrote it with the plugin's copy.
 
@@ -18,9 +18,9 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.installer import install, uninstall
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.projection import (
+from museloop.agent_plugins.installer import install, uninstall
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.projection import (
     rebuild_projection,
     release_projection_claim,
 )
@@ -43,22 +43,22 @@ def _write_user_skill(folder: Path, name: str) -> Path:
 @pytest.fixture
 def world(tmp_path, monkeypatch):
     """Copy-mode projection over a tmp-path store, as the defect requires."""
-    from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+    from museloop.agent_plugins.store import InstalledPluginStore
 
     plugins_dir = tmp_path / "agent-plugins"
     data_dir = tmp_path / "agent-plugin-data"
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
 
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.cli.commands.skills.SKILLS_DIR", skills_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+        "museloop.services.settings_service.get_skill_projection_mode",
         lambda: "copy",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+        "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
     )
 
     store = InstalledPluginStore(plugins_dir, data_dir)

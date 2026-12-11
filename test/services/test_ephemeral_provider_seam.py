@@ -13,12 +13,12 @@ from test.services.test_ephemeral_service import CALLER, SPEC, create, create_st
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.ephemeral import TOOL_ATOMS, EphemeralSpec
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.providers.manager import ProviderManager
-from cli_agent_orchestrator.utils import agent_profiles
-from cli_agent_orchestrator.utils import ephemeral_capabilities as caps
+from museloop.clients import database
+from museloop.models.ephemeral import TOOL_ATOMS, EphemeralSpec
+from museloop.models.provider import ProviderType
+from museloop.providers.manager import ProviderManager
+from museloop.utils import agent_profiles
+from museloop.utils import ephemeral_capabilities as caps
 
 NOW = datetime(2026, 10, 27, 12, tzinfo=timezone.utc)
 ALL_ATOMS = {**SPEC, "tools": list(TOOL_ATOMS)}
@@ -143,7 +143,7 @@ def test_kiro_is_an_operator_opt_in(create_store):
     error = refusal(env, {**SPEC, "purpose": "kiro_refused", "provider": "kiro_cli"})
     assert error.rule == "provider_not_allowed"
     # A Kiro creator with no provider in the spec resolves to kiro_cli.
-    grant_creator(env, ["@cao-mcp-server", "fs_read"], provider="kiro_cli")
+    grant_creator(env, ["@museloop-mcp-server", "fs_read"], provider="kiro_cli")
     env[4]["ephemeral"]["allowed_providers"] = ["kiro_cli"]
     assert create(env, {**SPEC, "purpose": "kiro_default"})["provider"] == "kiro_cli"
 
@@ -151,7 +151,7 @@ def test_kiro_is_an_operator_opt_in(create_store):
 def test_the_label_follows_the_resolved_provider_not_the_spec_field(create_store):
     env = create_store
     env[4]["ephemeral"]["allowed_providers"] = ["codex"]
-    grant_creator(env, ["@cao-mcp-server", "fs_read"], provider="codex")
+    grant_creator(env, ["@museloop-mcp-server", "fs_read"], provider="codex")
     result = create(env)
     assert result["provider"] == "codex" and result["enforcement"] == caps.ADVISORY
 
@@ -209,7 +209,7 @@ def test_default_tools_are_checked_too(create_store, monkeypatch):
             ["*"],
             "tool_unsupported_on_provider:web_fetch",
         ),
-        ({}, {}, ["@cao-mcp-server"], "tool_unsupported_on_provider:web_fetch"),
+        ({}, {}, ["@museloop-mcp-server"], "tool_unsupported_on_provider:web_fetch"),
         # Without the atom, the later checks run as before.
         ({"tools": ["fs_read"], "model_tier": "large"}, {}, ["*"], "tier_unmapped"),
     ],
@@ -277,7 +277,7 @@ def test_claim_with_unchanged_capabilities_still_succeeds(pending_name):
     env, name = pending_name
     result = env[0].claim_ephemeral_agent(name, {}, CALLER)
     assert result["provider"] == "codex" and result["replayed"] is False
-    assert result["effective_tools"] == ["fs_read", "web_fetch", "@cao-mcp-server"]
+    assert result["effective_tools"] == ["fs_read", "web_fetch", "@museloop-mcp-server"]
 
 
 @pytest.mark.parametrize("provider", ["claude_code", "codex"])
@@ -295,7 +295,7 @@ def test_honors_model_matches_the_provider_class(create_store, provider):
 def test_rendered_effort_is_exactly_the_capability_mapping(create_store, provider):
     service = create_store[0]
     spec = EphemeralSpec.model_validate({**SPEC})
-    tools = ["fs_read", "@cao-mcp-server"]
+    tools = ["fs_read", "@museloop-mcp-server"]
     with_effort = frontmatter.loads(
         service.render_profile("n", spec, provider, tools, CALLER, effort="high").decode()
     ).metadata
@@ -312,7 +312,7 @@ def test_rendered_effort_is_exactly_the_capability_mapping(create_store, provide
 
 
 def test_mcp_schema_advertises_the_table_providers():
-    from cli_agent_orchestrator.mcp_server import server
+    from museloop.mcp_server import server
 
     advertised = server.Tool.from_function(server.create_ephemeral_agent).parameters
     choices = advertised["properties"]["provider"]["anyOf"][0]["enum"]

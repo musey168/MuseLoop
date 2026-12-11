@@ -17,8 +17,8 @@ import pytest
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services.memory_reconciliation import (
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services.memory_reconciliation import (
     DEFAULTED_METADATA_FIELDS,
     MemoryIdentity,
     MemoryReconciliationError,
@@ -27,7 +27,7 @@ from cli_agent_orchestrator.services.memory_reconciliation import (
     RepairRecord,
     RepairReport,
 )
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.services.memory_service import MemoryService
 
 
 @pytest.fixture
@@ -261,7 +261,7 @@ def test_rebuilds_only_matching_index_entry_and_collapses_duplicates(
     topic = _write_topic(base, "agent", "developer", "target", tags="new")
     index = base / "global" / "wiki" / "index.md"
     index.write_text(
-        "# CAO Memory Index\n<!-- Updated: old -->\n\n"
+        "# MUSELOOP Memory Index\n<!-- Updated: old -->\n\n"
         "## agent\n"
         "- [target](agent/developer/target.md) — type:user tags:old ~1tok updated:old\n"
         "- [target](agent/developer/target.md) — type:user tags:old ~1tok updated:old\n"
@@ -285,7 +285,7 @@ def test_shared_index_is_read_and_written_constant_times(
     for number in range(12):
         _write_topic(base, "global", None, f"topic-{number}")
     index = base / "global" / "wiki" / "index.md"
-    index.write_text("# CAO Memory Index\n<!-- Updated: old -->\n", encoding="utf-8")
+    index.write_text("# MUSELOOP Memory Index\n<!-- Updated: old -->\n", encoding="utf-8")
     reads = 0
     writes = 0
     original_read = Path.read_text

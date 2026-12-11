@@ -1,8 +1,8 @@
-"""`cao --help` and `cao --skill` must be self-contained.
+"""`museloop --help` and `museloop --skill` must be self-contained.
 
-An agent that has never seen CAO runs these first, often on a machine where
-CAO is not set up. They must not import application code, create files, or
-need cao-server.
+An agent that has never seen MUSELOOP runs these first, often on a machine where
+MUSELOOP is not set up. They must not import application code, create files, or
+need museloop-server.
 """
 
 import json
@@ -15,25 +15,25 @@ from pathlib import Path
 import click
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli import main as cli_main
-from cli_agent_orchestrator.cli.agent_guide import AGENT_GUIDE, FOOTER
-from cli_agent_orchestrator.cli.main import cli
+from museloop.cli import main as cli_main
+from museloop.cli.agent_guide import AGENT_GUIDE, FOOTER
+from museloop.cli.main import cli
 
 _PROBE = """
 import json, sys
-from cli_agent_orchestrator.cli.main import cli
+from museloop.cli.main import cli
 try:
-    cli.main(sys.argv[1:], prog_name="cao", standalone_mode=True)
+    cli.main(sys.argv[1:], prog_name="museloop", standalone_mode=True)
 except SystemExit:
     pass
 heavy = sorted(
     m for m in sys.modules
     if m.startswith((
-        "cli_agent_orchestrator.api",
-        "cli_agent_orchestrator.mcp_server",
-        "cli_agent_orchestrator.services",
-        "cli_agent_orchestrator.clients",
-        "cli_agent_orchestrator.constants",
+        "museloop.api",
+        "museloop.mcp_server",
+        "museloop.services",
+        "museloop.clients",
+        "museloop.constants",
         "fastapi",
         "sqlalchemy",
         "libtmux",
@@ -44,7 +44,7 @@ print("\\nHEAVY=" + json.dumps(heavy))
 
 
 def _probe(args: list[str], home: Path) -> tuple[subprocess.CompletedProcess, list[str]]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CAO_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MUSELOOP_")}
     env["HOME"] = str(home)
     proc = subprocess.run(
         [sys.executable, "-c", _PROBE, *args],
@@ -75,19 +75,19 @@ class TestFooter:
     def test_root_help_ends_with_footer(self):
         result = CliRunner().invoke(cli, ["--help"])
         assert result.exit_code == 0
-        assert result.output.rstrip().endswith("Otherwise run: cao --skill")
+        assert result.output.rstrip().endswith("Otherwise run: museloop --skill")
 
     def test_nested_group_help_has_footer(self):
         result = CliRunner().invoke(cli, ["memory", "relationships", "--help"])
         assert result.exit_code == 0
-        assert "cao --skill" in result.output
+        assert "museloop --skill" in result.output
 
     def test_footer_is_not_duplicated_on_repeat_lookup(self):
         cli.get_command(None, "agent")
         group = cli.get_command(None, "agent")
         assert isinstance(group, click.Group)
         assert group.epilog is not None
-        assert group.epilog.count("cao --skill") == 1
+        assert group.epilog.count("museloop --skill") == 1
 
     def test_footer_is_appended_to_an_existing_epilog(self):
         group = click.Group("demo", epilog="Existing epilog.")
@@ -116,9 +116,9 @@ class TestCommandTable:
         assert CliRunner().invoke(cli, ["unknown-command"]).exit_code != 0
 
 
-# `cao <word> [<word>]` at the start of a line (code blocks) or right after a
-# backtick (inline code). Prose never starts a line with "cao ".
-_GUIDE_COMMAND = re.compile(r"(?:^|`)cao ([a-z][a-z-]*(?: [a-z][a-z-]*)?)", re.M)
+# `museloop <word> [<word>]` at the start of a line (code blocks) or right after a
+# backtick (inline code). Prose never starts a line with "museloop ".
+_GUIDE_COMMAND = re.compile(r"(?:^|`)museloop ([a-z][a-z-]*(?: [a-z][a-z-]*)?)", re.M)
 
 
 class TestSkillFlag:
@@ -129,7 +129,7 @@ class TestSkillFlag:
 
     def test_skill_imports_no_app_modules_and_creates_no_files(self, tmp_path):
         proc, heavy = _probe(["--skill"], tmp_path)
-        assert proc.stdout.startswith("---\nname: cao\n")
+        assert proc.stdout.startswith("---\nname: museloop\n")
         assert heavy == []
         assert list(tmp_path.rglob("*")) == []
 
@@ -142,7 +142,7 @@ class TestSkillFlag:
 class TestGuideContent:
     def test_frontmatter(self):
         head = AGENT_GUIDE.split("---\n")[1]
-        assert "name: cao\n" in head
+        assert "name: museloop\n" in head
         assert "description: " in head
 
     def test_size_budget(self):
@@ -155,9 +155,9 @@ class TestGuideContent:
         for path in sorted(named):
             words = path.split()
             cmd = cli.get_command(None, words[0])
-            assert cmd is not None, f"cao {path}"
+            assert cmd is not None, f"museloop {path}"
             if isinstance(cmd, click.Group) and len(words) > 1:
-                assert cmd.get_command(None, words[1]) is not None, f"cao {path}"
+                assert cmd.get_command(None, words[1]) is not None, f"museloop {path}"
 
     def test_lists_every_terminal_status(self):
         for status in (
@@ -171,8 +171,8 @@ class TestGuideContent:
             assert f"`{status}`" in AGENT_GUIDE, status
 
     def test_every_named_flag_exists(self):
-        spans = re.findall(r"`(cao [^`]+)`", AGENT_GUIDE) + re.findall(
-            r"^(cao .+)$", AGENT_GUIDE, re.M
+        spans = re.findall(r"`(museloop [^`]+)`", AGENT_GUIDE) + re.findall(
+            r"^(museloop .+)$", AGENT_GUIDE, re.M
         )
         all_opts: set[str] = {"--help"}
         for span in spans:

@@ -30,13 +30,13 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.services import workflow_journal
-from cli_agent_orchestrator.services.workflow_journal import RunRow
-from cli_agent_orchestrator.services.workflow_service import (
+from museloop.services import workflow_journal
+from museloop.services.workflow_journal import RunRow
+from museloop.services.workflow_service import (
     ReplayDivergenceError,
     StaleGenerationError,
     _is_resumable_for_tier,
@@ -49,14 +49,14 @@ from cli_agent_orchestrator.services.workflow_service import (
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point the journal at a temp DB and create the tables (U3 migrators included)."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     yield db_path
 
 
 def _direct_connect() -> sqlite3.Connection:
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     return sqlite3.connect(str(DATABASE_FILE))
 

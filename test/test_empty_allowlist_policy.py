@@ -1,7 +1,7 @@
 """Regression for the #803 review: an explicit ``allowedTools: []`` is a restriction.
 
 Skipping the MCP append for an explicit list (issue #772) made ``allowedTools: []``
-resolve to ``[]`` rather than to ``['@cao-mcp-server']``. ``[]`` is falsy, and the
+resolve to ``[]`` rather than to ``['@museloop-mcp-server']``. ``[]`` is falsy, and the
 consumers below tested the recorded policy for truth instead of for ``None``, so a
 deliberate deny-all arrived looking like "nothing was resolved", which every one of
 them treats as unrestricted. The resolver assertion cannot see any of this, because
@@ -17,8 +17,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, create_terminal, get_terminal_metadata
-from cli_agent_orchestrator.mcp_server import server as S
+from museloop.clients.database import Base, create_terminal, get_terminal_metadata
+from museloop.mcp_server import server as S
 
 SRC = Path(S.__file__).resolve().parents[1]
 
@@ -35,12 +35,12 @@ class TestEmptyPolicySurvivesThePersistenceBoundary:
         )
         Base.metadata.create_all(bind=engine)
         local_session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-        monkeypatch.setattr("cli_agent_orchestrator.clients.database.SessionLocal", local_session)
+        monkeypatch.setattr("museloop.clients.database.SessionLocal", local_session)
         return local_session
 
     @staticmethod
     def _roundtrip(tid, allowed):
-        create_terminal(tid, "cao-session", "window-0", "codex", "narrow", allowed_tools=allowed)
+        create_terminal(tid, "museloop-session", "window-0", "codex", "narrow", allowed_tools=allowed)
         return get_terminal_metadata(tid)["allowed_tools"]
 
     def test_a_deny_all_reads_back_as_a_deny_all(self, db):
@@ -110,7 +110,7 @@ class TestSoftProvidersKeepAZeroToolInstruction:
     NO_TOOLS = "You may not use any tools."
 
     def test_codex_emits_it(self, tmp_path):
-        from cli_agent_orchestrator.providers.codex import CodexProvider
+        from museloop.providers.codex import CodexProvider
 
         profile = MagicMock(
             model=None, system_prompt="Original.", mcpServers=None, codexProfile=None
@@ -118,20 +118,20 @@ class TestSoftProvidersKeepAZeroToolInstruction:
         provider = CodexProvider("tid", "sess", "win", "agent", allowed_tools=[])
         with (
             patch(
-                "cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile",
+                "museloop.providers.codex.agent_profiles.load_agent_profile",
                 return_value=profile,
             ),
-            patch("cli_agent_orchestrator.providers.codex.CAO_HOME_DIR", tmp_path),
+            patch("museloop.providers.codex.MUSELOOP_HOME_DIR", tmp_path),
         ):
             command = provider._build_codex_command()
         path = Path(command.split("$(cat ")[1].split(")")[0])
         assert self.NO_TOOLS in path.read_text(encoding="utf-8")
 
     def test_omp_emits_it(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.models.agent_profile import AgentProfile
-        from cli_agent_orchestrator.providers.omp import OmpProvider
+        from museloop.models.agent_profile import AgentProfile
+        from museloop.providers.omp import OmpProvider
 
-        monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
+        monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
         profile = AgentProfile(name="analyst", description="t", system_prompt="Role")
         provider = OmpProvider(
             terminal_id="t",
@@ -141,16 +141,16 @@ class TestSoftProvidersKeepAZeroToolInstruction:
             allowed_tools=[],
         )
         with (
-            patch("cli_agent_orchestrator.providers.omp.shutil.which", return_value="/usr/bin/omp"),
-            patch("cli_agent_orchestrator.providers.omp.load_agent_profile", return_value=profile),
+            patch("museloop.providers.omp.shutil.which", return_value="/usr/bin/omp"),
+            patch("museloop.providers.omp.load_agent_profile", return_value=profile),
         ):
             parts = shlex.split(provider._build_omp_command())
         context = Path(parts[parts.index("--append-system-prompt") + 1])
         assert self.NO_TOOLS in context.read_text(encoding="utf-8")
 
     def test_minimax_emits_it(self, tmp_path):
-        from cli_agent_orchestrator.models.agent_profile import AgentProfile
-        from cli_agent_orchestrator.providers.minimax_code import MiniMaxCodeProvider
+        from museloop.models.agent_profile import AgentProfile
+        from museloop.providers.minimax_code import MiniMaxCodeProvider
 
         profile = AgentProfile(name="reviewer", description="t", system_prompt="Review.")
         provider = MiniMaxCodeProvider(
@@ -161,13 +161,13 @@ class TestSoftProvidersKeepAZeroToolInstruction:
             allowed_tools=[],
         )
         with (
-            patch("cli_agent_orchestrator.providers.minimax_code.CAO_HOME_DIR", tmp_path),
+            patch("museloop.providers.minimax_code.MUSELOOP_HOME_DIR", tmp_path),
             patch(
-                "cli_agent_orchestrator.providers.minimax_code.load_agent_profile",
+                "museloop.providers.minimax_code.load_agent_profile",
                 return_value=profile,
             ),
             patch(
-                "cli_agent_orchestrator.providers.minimax_code.shutil.which",
+                "museloop.providers.minimax_code.shutil.which",
                 return_value="/usr/local/bin/mcode",
             ),
         ):
@@ -180,7 +180,7 @@ class TestSoftProvidersKeepAZeroToolInstruction:
         `_render_markdown_agent` is not reached by `_build_kimi_command`, so the
         legacy-path test below says nothing about it.
         """
-        from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
+        from museloop.providers.kimi_cli import KimiCliProvider
 
         profile = MagicMock(model=None, system_prompt="Custom.", mcpServers=None)
         provider = KimiCliProvider("t", "s", "w", agent_profile="dev", allowed_tools=[])
@@ -189,7 +189,7 @@ class TestSoftProvidersKeepAZeroToolInstruction:
         assert self.NO_TOOLS in rendered
 
     def test_kimi_code_markdown_agent_keeps_the_existing_wording(self):
-        from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
+        from museloop.providers.kimi_cli import KimiCliProvider
 
         profile = MagicMock(model=None, system_prompt="Custom.", mcpServers=None)
         provider = KimiCliProvider("t", "s", "w", agent_profile="dev", allowed_tools=["fs_read"])
@@ -197,13 +197,13 @@ class TestSoftProvidersKeepAZeroToolInstruction:
         assert "You only have access to these tools: fs_read" in rendered
 
     def test_kimi_emits_it(self):
-        from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
+        from museloop.providers.kimi_cli import KimiCliProvider
 
         profile = MagicMock(model=None, system_prompt="Custom.", mcpServers=None)
         provider = KimiCliProvider("t", "s", "w", agent_profile="dev", allowed_tools=[])
         try:
             with patch(
-                "cli_agent_orchestrator.providers.kimi_cli.load_agent_profile",
+                "museloop.providers.kimi_cli.load_agent_profile",
                 return_value=profile,
             ):
                 provider._build_kimi_command()
@@ -221,11 +221,11 @@ class TestHermesWarnsOnADenyAll:
     nothing enforces it.
     """
 
-    WARNING = "no CAO-native tool restriction flag"
+    WARNING = "no MUSELOOP-native tool restriction flag"
 
     @staticmethod
     def _warnings(allowed, caplog):
-        from cli_agent_orchestrator.providers.hermes import HermesProvider
+        from museloop.providers.hermes import HermesProvider
 
         provider = HermesProvider("t", "s", "w", allowed_tools=allowed)
         with caplog.at_level(logging.WARNING):

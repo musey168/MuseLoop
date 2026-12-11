@@ -65,29 +65,29 @@ def install(
     sessions: Optional[List[Dict[str, Any]]] = None,
     terminals: Optional[Dict[str, List[Dict[str, Any]]]] = None,
 ) -> FakeBus:
-    import cli_agent_orchestrator.api.main as main
+    import museloop.api.main as main
 
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
     bus = FakeBus(live, overflowed=overflowed)
     log = FakeLog(history)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: log
+        "museloop.services.event_log_service.get_event_log", lambda: log
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.sse_bus.get_bus", lambda: bus)
+    monkeypatch.setattr("museloop.services.sse_bus.get_bus", lambda: bus)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_sessions",
+        "museloop.services.session_service.list_sessions",
         lambda: list(sessions or []),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+        "museloop.services.session_service.list_current_session_terminals",
         lambda name, **_: list((terminals or {}).get(name, [])),
     )
     return bus
 
 
 class LegacyFramingClient:
-    """A ``TestClient`` stand-in that pins ``GET /agui/v1/stream`` to ``framing=cao-legacy``.
+    """A ``TestClient`` stand-in that pins ``GET /agui/v1/stream`` to ``framing=museloop-legacy``.
 
     For test modules that pin the deprecated legacy wire (named SSE events,
     snake_case fields). The conformant stream has its own tests in
@@ -103,7 +103,7 @@ class LegacyFramingClient:
     def _pin(method: str, url: str, kwargs: Dict[str, Any]) -> Dict[str, Any]:
         if method.upper() == "GET" and str(url).split("?")[0].endswith("/agui/v1/stream"):
             params = dict(kwargs.get("params") or {})
-            params.setdefault("framing", "cao-legacy")
+            params.setdefault("framing", "museloop-legacy")
             kwargs = {**kwargs, "params": params}
         return kwargs
 

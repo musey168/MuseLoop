@@ -14,7 +14,7 @@ import logging
 
 from fastapi.testclient import TestClient
 
-import cli_agent_orchestrator.api.main as main
+import museloop.api.main as main
 
 
 def test_otel_init_failure_is_isolated(monkeypatch, caplog):

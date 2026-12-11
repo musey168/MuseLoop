@@ -98,7 +98,7 @@ def assert_no_decision_imports(source: str, package: str) -> None:
             targets.append(base)
             targets.extend(f"{base}.{alias.name}" if base else alias.name for alias in node.names)
         assert not any(
-            target == "cli_agent_orchestrator.decisions"
-            or target.startswith("cli_agent_orchestrator.decisions.")
+            target == "museloop.decisions"
+            or target.startswith("museloop.decisions.")
             for target in targets
         ), "forbidden decision import"

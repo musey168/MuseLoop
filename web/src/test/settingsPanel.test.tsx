@@ -7,7 +7,7 @@ const DEFAULTS = {
   kiro_cli: '/home/u/.kiro/agents',
   claude_code: AGENT_STORE,
   codex: AGENT_STORE, // shares a path with claude_code -> must render once
-  cao_installed: '/home/u/.aws/cli-agent-orchestrator/agent-context',
+  museloop_installed: '/home/u/.aws/cli-agent-orchestrator/agent-context',
 }
 
 // fetchJSON reads the body via res.text() and parses it itself (so an

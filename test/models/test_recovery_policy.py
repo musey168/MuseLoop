@@ -28,8 +28,8 @@ from typing import Optional
 
 import pytest
 
-from cli_agent_orchestrator.models import workflow as workflow_models
-from cli_agent_orchestrator.models.workflow import RecoveryPolicy, parse_policy
+from museloop.models import workflow as workflow_models
+from museloop.models.workflow import RecoveryPolicy, parse_policy
 
 # Inputs a "detect side effects" helper would reach for. FR-7 makes inferring a step's
 # external effects an explicit Fail, and this module is where such a helper would land.

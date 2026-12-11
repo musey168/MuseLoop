@@ -12,10 +12,10 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from cli_agent_orchestrator.models.flow import Flow
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services.flow_service import (
+from museloop.models.flow import Flow
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.terminal import TerminalStatus
+from museloop.services.flow_service import (
     _get_next_run_time,
     _parse_flow_file,
     add_flow,
@@ -107,7 +107,7 @@ Prompt with [[variable]].
             assert metadata["script"] == "./check.sh"
             assert "[[variable]]" in content
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_create_flow")
+    @patch("museloop.services.flow_service.db_create_flow")
     def test_add_flow_validates_explicit_engine_during_model_construction(self, mock_db_create):
         mock_db_create.return_value = Flow(
             name="kas-flow",
@@ -134,7 +134,7 @@ Prompt.
         assert flow.engine == KiroEngine.KAS
         mock_db_create.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_create_flow")
+    @patch("museloop.services.flow_service.db_create_flow")
     def test_add_flow_omitted_engine_remains_none(self, mock_db_create):
         mock_db_create.return_value = Flow(
             name="v2-default-flow",
@@ -160,7 +160,7 @@ Prompt.
         assert flow.engine is None
         mock_db_create.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_create_flow")
+    @patch("museloop.services.flow_service.db_create_flow")
     def test_add_flow_rejects_invalid_engine_before_registration(self, mock_db_create):
         with tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False) as f:
             f.write("""---
@@ -183,7 +183,7 @@ Prompt.
 class TestAddFlow:
     """Tests for add_flow function."""
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_create_flow")
+    @patch("museloop.services.flow_service.db_create_flow")
     def test_add_flow_success(self, mock_db_create):
         """Test adding a valid flow."""
         mock_flow = Flow(
@@ -213,7 +213,7 @@ Test prompt.
             assert result.name == "test-flow"
             mock_db_create.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_create_flow")
+    @patch("museloop.services.flow_service.db_create_flow")
     def test_add_flow_accepts_api_safe_dump_frontmatter(self, mock_db_create, tmp_path):
         """A flow file serialized with yaml.safe_dump (the API's new format)
         registers cleanly with a single-line schedule and no script key."""
@@ -289,7 +289,7 @@ Test prompt.
             with pytest.raises(ValueError, match="Invalid cron expression"):
                 add_flow(f.name)
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_create_flow")
+    @patch("museloop.services.flow_service.db_create_flow")
     def test_add_flow_with_optional_provider(self, mock_db_create):
         """Test adding flow with custom provider."""
         mock_flow = Flow(
@@ -322,7 +322,7 @@ Test prompt.
 class TestListFlows:
     """Tests for list_flows function."""
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_list_flows")
+    @patch("museloop.services.flow_service.db_list_flows")
     def test_list_flows_returns_all(self, mock_db_list):
         """Test that list_flows returns all flows."""
         mock_flows = [
@@ -353,7 +353,7 @@ class TestListFlows:
         assert result[0].name == "flow1"
         assert result[1].name == "flow2"
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_list_flows")
+    @patch("museloop.services.flow_service.db_list_flows")
     def test_list_flows_empty(self, mock_db_list):
         """Test list_flows with no flows."""
         mock_db_list.return_value = []
@@ -362,7 +362,7 @@ class TestListFlows:
 
         assert result == []
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_list_flows")
+    @patch("museloop.services.flow_service.db_list_flows")
     def test_list_flows_isolates_invalid_engine_metadata(self, mock_db_list, tmp_path, caplog):
         """Invalid engine metadata must not prevent other flows from loading."""
         flows = []
@@ -398,7 +398,7 @@ class TestListFlows:
 class TestGetFlow:
     """Tests for get_flow function."""
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.db_get_flow")
     def test_get_flow_exists(self, mock_db_get):
         """Test getting an existing flow."""
         mock_flow = Flow(
@@ -417,7 +417,7 @@ class TestGetFlow:
         assert result.name == "test-flow"
         mock_db_get.assert_called_once_with("test-flow")
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.db_get_flow")
     def test_get_flow_not_found(self, mock_db_get):
         """Test getting a non-existent flow raises error."""
         mock_db_get.return_value = None
@@ -429,7 +429,7 @@ class TestGetFlow:
 class TestRemoveFlow:
     """Tests for remove_flow function."""
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_delete_flow")
+    @patch("museloop.services.flow_service.db_delete_flow")
     def test_remove_flow_success(self, mock_db_delete):
         """Test removing an existing flow."""
         mock_db_delete.return_value = True
@@ -439,7 +439,7 @@ class TestRemoveFlow:
         assert result is True
         mock_db_delete.assert_called_once_with("test-flow")
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_delete_flow")
+    @patch("museloop.services.flow_service.db_delete_flow")
     def test_remove_flow_not_found(self, mock_db_delete):
         """Test removing a non-existent flow raises error."""
         mock_db_delete.return_value = False
@@ -451,7 +451,7 @@ class TestRemoveFlow:
 class TestDisableFlow:
     """Tests for disable_flow function."""
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_enabled")
+    @patch("museloop.services.flow_service.db_update_flow_enabled")
     def test_disable_flow_success(self, mock_db_update):
         """Test disabling an existing flow."""
         mock_db_update.return_value = True
@@ -461,7 +461,7 @@ class TestDisableFlow:
         assert result is True
         mock_db_update.assert_called_once_with("test-flow", enabled=False)
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_enabled")
+    @patch("museloop.services.flow_service.db_update_flow_enabled")
     def test_disable_flow_not_found(self, mock_db_update):
         """Test disabling a non-existent flow raises error."""
         mock_db_update.return_value = False
@@ -473,8 +473,8 @@ class TestDisableFlow:
 class TestEnableFlow:
     """Tests for enable_flow function."""
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_enabled")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.db_update_flow_enabled")
+    @patch("museloop.services.flow_service.db_get_flow")
     def test_enable_flow_success(self, mock_db_get, mock_db_update):
         """Test enabling an existing flow."""
         mock_flow = Flow(
@@ -497,7 +497,7 @@ class TestEnableFlow:
         call_args = mock_db_update.call_args
         assert call_args[1]["enabled"] is True
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.db_get_flow")
     def test_enable_flow_not_found(self, mock_db_get):
         """Test enabling a non-existent flow raises error."""
         mock_db_get.return_value = None
@@ -510,11 +510,11 @@ class TestExecuteFlow:
     """Tests for execute_flow function."""
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_rejects_invalid_engine_instead_of_running_v2(
         self,
         mock_db_get,
@@ -557,12 +557,12 @@ Prompt body.
         mock_send_input.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.list_current_session_terminals")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.list_current_session_terminals")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_without_script(
         self,
         mock_db_get,
@@ -610,13 +610,13 @@ Simple prompt without variables.
         mock_send_input.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.subprocess.run")
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.list_current_session_terminals")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.subprocess.run")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.list_current_session_terminals")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_with_script_execute_true(
         self,
         mock_db_get,
@@ -679,9 +679,9 @@ Value is [[value]].
             assert "42" in call_args[0][1]
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.subprocess.run")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.subprocess.run")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_with_script_execute_false(
         self, mock_db_get, mock_update_times, mock_subprocess
     ):
@@ -726,7 +726,7 @@ Prompt.
             assert result is False  # Flow was skipped
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_not_found(self, mock_db_get):
         """Test executing a non-existent flow raises error."""
         mock_db_get.return_value = None
@@ -735,8 +735,8 @@ Prompt.
             await execute_flow("nonexistent")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.subprocess.run")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.subprocess.run")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_script_fails(self, mock_db_get, mock_subprocess):
         """Test that script failure raises error."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -773,8 +773,8 @@ Prompt.
                 await execute_flow("fail-flow")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.subprocess.run")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.subprocess.run")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_script_invalid_json(self, mock_db_get, mock_subprocess):
         """Test that invalid JSON from script raises error."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -813,16 +813,16 @@ Prompt.
                 await execute_flow("bad-json-flow")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.subprocess.run")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.subprocess.run")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_script_dispatches_via_to_thread(
         self, mock_db_get, mock_update_times, mock_subprocess, tmp_path
     ):
         """#874: the flow script can run for up to its 30s timeout, and execute_flow
         runs on the shared event loop. Pin the asyncio.to_thread dispatch so a slow or
-        hanging script cannot stall every other request to cao-server."""
-        from cli_agent_orchestrator.services import flow_service
+        hanging script cannot stall every other request to museloop-server."""
+        from museloop.services import flow_service
 
         flow_path = tmp_path / "flow.md"
         flow_path.write_text(
@@ -845,7 +845,7 @@ Prompt.
         )
 
         with patch(
-            "cli_agent_orchestrator.services.flow_service.asyncio.to_thread",
+            "museloop.services.flow_service.asyncio.to_thread",
             wraps=asyncio.to_thread,
         ) as mock_to_thread:
             result = await execute_flow("pin-script")
@@ -858,13 +858,13 @@ Prompt.
         assert script_calls[0].args[1] == [str(tmp_path / "check.sh")]
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.flow_service.list_current_session_terminals")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.status_monitor")
+    @patch("museloop.services.flow_service.list_current_session_terminals")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_skips_when_session_busy(
         self,
         mock_db_get,
@@ -904,13 +904,13 @@ Prompt.
         mock_get_backend.return_value.kill_session.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.flow_service.list_current_session_terminals")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.status_monitor")
+    @patch("museloop.services.flow_service.list_current_session_terminals")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_busy_check_consults_the_conductor_not_a_worker(
         self,
         mock_db_get,
@@ -968,13 +968,13 @@ Prompt.
         mock_status_monitor.get_status.assert_called_once_with("conductor")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.flow_service.list_current_session_terminals")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.status_monitor")
+    @patch("museloop.services.flow_service.list_current_session_terminals")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_busy_check_dispatches_via_to_thread(
         self,
         mock_db_get,
@@ -990,7 +990,7 @@ Prompt.
         stale-PROCESSING fallback), and execute_flow runs on the shared event loop. Pin
         the asyncio.to_thread dispatch -- the busy tests above mock the status monitor
         and cannot see HOW the check was called."""
-        from cli_agent_orchestrator.services import flow_service
+        from museloop.services import flow_service
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False) as f:
             f.write(
@@ -1013,7 +1013,7 @@ Prompt.
         mock_status_monitor.get_status.return_value = TerminalStatus.PROCESSING
 
         with patch(
-            "cli_agent_orchestrator.services.flow_service.asyncio.to_thread",
+            "museloop.services.flow_service.asyncio.to_thread",
             wraps=asyncio.to_thread,
         ) as mock_to_thread:
             result = await execute_flow("pin-flow")
@@ -1028,15 +1028,15 @@ Prompt.
         assert busy_calls[0].args[1] == "t1"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.flow_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.flow_service.list_current_session_terminals")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.delete_terminals_by_ids")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.provider_manager")
+    @patch("museloop.services.flow_service.status_monitor")
+    @patch("museloop.services.flow_service.list_current_session_terminals")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_kills_idle_session_and_proceeds(
         self,
         mock_db_get,
@@ -1086,15 +1086,15 @@ Prompt.
         mock_create_terminal.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.flow_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.flow_service.list_current_session_terminals")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.delete_terminals_by_ids")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.provider_manager")
+    @patch("museloop.services.flow_service.status_monitor")
+    @patch("museloop.services.flow_service.list_current_session_terminals")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_retains_rows_when_cleanup_is_deferred(
         self,
         mock_db_get,
@@ -1133,15 +1133,15 @@ Prompt.
         mock_create_terminal.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.flow_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.flow_service.list_current_session_terminals")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.delete_terminals_by_ids")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.provider_manager")
+    @patch("museloop.services.flow_service.status_monitor")
+    @patch("museloop.services.flow_service.list_current_session_terminals")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_retries_retained_rows_before_recreating_missing_session(
         self,
         mock_db_get,
@@ -1180,15 +1180,15 @@ Prompt.
         mock_create_terminal.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.flow_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.flow_service.list_current_session_terminals")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.delete_terminals_by_ids")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.provider_manager")
+    @patch("museloop.services.flow_service.status_monitor")
+    @patch("museloop.services.flow_service.list_current_session_terminals")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_handles_unknown_provider_as_non_busy(
         self,
         mock_db_get,
@@ -1234,15 +1234,15 @@ Prompt.
         mock_create_terminal.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.flow_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.flow_service.send_input")
-    @patch("cli_agent_orchestrator.services.flow_service.create_terminal")
-    @patch("cli_agent_orchestrator.services.flow_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.flow_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.flow_service.list_current_session_terminals")
-    @patch("cli_agent_orchestrator.services.flow_service.get_backend")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.delete_terminals_by_ids")
+    @patch("museloop.services.flow_service.send_input")
+    @patch("museloop.services.flow_service.create_terminal")
+    @patch("museloop.services.flow_service.provider_manager")
+    @patch("museloop.services.flow_service.status_monitor")
+    @patch("museloop.services.flow_service.list_current_session_terminals")
+    @patch("museloop.services.flow_service.get_backend")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_execute_flow_kills_orphaned_session(
         self,
         mock_db_get,
@@ -1315,9 +1315,9 @@ class TestExecuteFlowAdvancesScheduleOnFailure:
             "invalid_engine",
         ],
     )
-    @patch("cli_agent_orchestrator.services.flow_service.subprocess.run")
-    @patch("cli_agent_orchestrator.services.flow_service.db_update_flow_run_times")
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flow")
+    @patch("museloop.services.flow_service.subprocess.run")
+    @patch("museloop.services.flow_service.db_update_flow_run_times")
+    @patch("museloop.services.flow_service.db_get_flow")
     async def test_failed_run_advances_next_run(
         self, mock_db_get, mock_update_times, mock_subprocess, case, tmp_path
     ):
@@ -1360,7 +1360,7 @@ class TestExecuteFlowAdvancesScheduleOnFailure:
 class TestGetFlowsToRun:
     """Tests for get_flows_to_run function."""
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flows_to_run")
+    @patch("museloop.services.flow_service.db_get_flows_to_run")
     def test_get_flows_to_run_returns_due_flows(self, mock_db_get):
         """Test that get_flows_to_run returns flows that are due."""
         mock_flows = [
@@ -1381,7 +1381,7 @@ class TestGetFlowsToRun:
         assert len(result) == 1
         assert result[0].name == "due-flow"
 
-    @patch("cli_agent_orchestrator.services.flow_service.db_get_flows_to_run")
+    @patch("museloop.services.flow_service.db_get_flows_to_run")
     def test_get_flows_to_run_empty(self, mock_db_get):
         """Test get_flows_to_run with no due flows."""
         mock_db_get.return_value = []

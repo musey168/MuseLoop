@@ -1,6 +1,6 @@
 """Unit tests for strip_terminal_escapes."""
 
-from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+from museloop.utils.text import strip_terminal_escapes
 
 
 class TestStripTerminalEscapes:

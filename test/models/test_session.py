@@ -2,7 +2,7 @@
 
 import pytest
 
-from cli_agent_orchestrator.models.session import Session, SessionStatus
+from museloop.models.session import Session, SessionStatus
 
 
 class TestSessionStatus:

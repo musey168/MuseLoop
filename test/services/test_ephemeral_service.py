@@ -14,10 +14,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.utils import agent_profiles
+from museloop.clients import database
+from museloop.models.provider import ProviderType
+from museloop.services import settings_service
+from museloop.utils import agent_profiles
 
 CALLER = "abcd1234"
 SPEC = {"spec_version": 1, "purpose": "log_triage", "brief": "Inspect logs.", "tools": ["fs_read"]}
@@ -25,7 +25,7 @@ SPEC = {"spec_version": 1, "purpose": "log_triage", "brief": "Inspect logs.", "t
 
 @pytest.fixture
 def create_store(tmp_path, monkeypatch, request):
-    from cli_agent_orchestrator.services import ephemeral_service as service
+    from museloop.services import ephemeral_service as service
 
     # HTTP tests with a live lifespan opt into independent SQLite connections.
     if getattr(request, "param", None) == "file":
@@ -42,13 +42,13 @@ def create_store(tmp_path, monkeypatch, request):
     monkeypatch.setattr(database, "SessionLocal", factory)
     database.create_terminal(
         CALLER,
-        "cao-session",
+        "museloop-session",
         "window",
         "claude_code",
         agent_profile="reviewer",
-        allowed_tools=["@cao-mcp-server", "fs_read", "fs_list"],
+        allowed_tools=["@museloop-mcp-server", "fs_read", "fs_list"],
     )
-    home = tmp_path / "cao"
+    home = tmp_path / "museloop"
     home.mkdir()
     installed = tmp_path / "installed"
     installed.mkdir()
@@ -85,7 +85,7 @@ def test_create_files_hashes_and_response(create_store):
         "spec_sha256",
         "notes",
     }
-    assert result["effective_tools"] == ["fs_read", "@cao-mcp-server"]
+    assert result["effective_tools"] == ["fs_read", "@museloop-mcp-server"]
     assert result["model_tier"] is None and result["effort"] is None
     assert result["provider"] == "claude_code" and result["enforcement"] == "hard"
     assert datetime.fromisoformat(result["expires_at"]).utcoffset().total_seconds() == 0
@@ -95,7 +95,7 @@ def test_create_files_hashes_and_response(create_store):
     ]
     row = database.get_ephemeral_agent(result["name"])
     assert row["owner_kind"] == "terminal" and row["owner_id"] == CALLER
-    assert row["session_name"] == "cao-session" and row["state"] == "pending"
+    assert row["session_name"] == "museloop-session" and row["state"] == "pending"
     assert row["launched_terminal_id"] is None
     live = home / "ephemeral" / "live"
     stored = live / (result["name"] + ".spec.json")
@@ -141,7 +141,7 @@ def test_create_files_hashes_and_response(create_store):
     assert audit["creator"] == {
         "terminal_id": CALLER,
         "agent_profile": "reviewer",
-        "tools": ["@cao-mcp-server", "fs_read", "fs_list"],
+        "tools": ["@museloop-mcp-server", "fs_read", "fs_list"],
     }
     assert audit["runtime_unapproved"] is False
     assert audit["events"] == [{"at": audit["created_at"], "event": "created"}]
@@ -176,7 +176,7 @@ def test_brief_is_internal_verbatim_prompt_structure(create_store, brief):
         "mcpServers",
     }
     assert parsed.skills == []
-    assert set(parsed.mcpServers) == {"cao-mcp-server"}
+    assert set(parsed.mcpServers) == {"museloop-mcp-server"}
     assert parsed.native_agent is None and parsed.hooks is None
 
 
@@ -241,9 +241,9 @@ def test_creator_required(create_store, caller):
     "allowed,requested,rule",
     [
         (["fs_read"], ["fs_read"], "tool_exceeds_creator"),
-        (["@builtin", "@cao-mcp-server"], ["fs_read"], "tool_exceeds_creator"),
-        (["@unknown", "@cao-mcp-server"], ["fs_list"], "tool_exceeds_creator"),
-        (["@cao-mcp-server", "fs_*"], ["fs_write", "fs_read"], None),
+        (["@builtin", "@museloop-mcp-server"], ["fs_read"], "tool_exceeds_creator"),
+        (["@unknown", "@museloop-mcp-server"], ["fs_list"], "tool_exceeds_creator"),
+        (["@museloop-mcp-server", "fs_*"], ["fs_write", "fs_read"], None),
         (["*"], ["web_fetch", "fs_read"], None),
     ],
 )
@@ -260,7 +260,7 @@ def test_literal_creator_ceiling(create_store, allowed, requested, rule):
         result = create(create_store, {**SPEC, "tools": requested})
         assert result["effective_tools"] == [
             atom for atom in service.TOOL_ATOMS if atom in requested
-        ] + ["@cao-mcp-server"]
+        ] + ["@museloop-mcp-server"]
 
 
 @pytest.mark.parametrize(
@@ -279,15 +279,15 @@ def test_literal_creator_ceiling(create_store, allowed, requested, rule):
 def test_spec_rejects_extra_and_invalid_fields(field, value):
     from pydantic import ValidationError
 
-    from cli_agent_orchestrator.models.ephemeral import EphemeralSpec
+    from museloop.models.ephemeral import EphemeralSpec
 
     with pytest.raises(ValidationError):
         EphemeralSpec.model_validate({**SPEC, field: value})
 
 
 def test_hash_golden_and_normalization():
-    from cli_agent_orchestrator.models.ephemeral import EphemeralSpec
-    from cli_agent_orchestrator.services import ephemeral_service as service
+    from museloop.models.ephemeral import EphemeralSpec
+    from museloop.services import ephemeral_service as service
 
     base = {
         "spec_version": 1,
@@ -367,7 +367,7 @@ def test_symlinked_store_refused(create_store, directory):
         root.mkdir()
         if directory == "session":
             (root / "audit").mkdir()
-            link = root / "audit" / "cao-session"
+            link = root / "audit" / "museloop-session"
         else:
             link = root / directory
     link.symlink_to(outside, target_is_directory=True)
@@ -377,7 +377,7 @@ def test_symlinked_store_refused(create_store, directory):
 
 
 def test_closed_atom_order_and_default_declared_hash(create_store):
-    from cli_agent_orchestrator.models.ephemeral import EphemeralSpec
+    from museloop.models.ephemeral import EphemeralSpec
 
     service, factory, _, _, _ = create_store
     with factory() as db:
@@ -387,7 +387,7 @@ def test_closed_atom_order_and_default_declared_hash(create_store):
     spec = EphemeralSpec.model_validate({**SPEC, "tools": all_atoms})
     assert json.loads(service.canonical_spec_bytes(spec))["tools"] == list(service.TOOL_ATOMS)
     result = create(create_store, {**SPEC, "tools": all_atoms})
-    assert result["effective_tools"] == list(service.TOOL_ATOMS) + ["@cao-mcp-server"]
+    assert result["effective_tools"] == list(service.TOOL_ATOMS) + ["@museloop-mcp-server"]
     omitted = EphemeralSpec.model_validate({"purpose": "log_triage", "brief": "Inspect logs."})
     explicit = EphemeralSpec.model_validate({**omitted.model_dump(), "provider": "claude_code"})
     assert service.canonical_spec_bytes(omitted) != service.canonical_spec_bytes(explicit)
@@ -442,7 +442,7 @@ def test_invalid_config_precedes_creator(create_store, key, value):
         (["*"], {"effort": "low"}, {}, "kimi_cli", False, "provider_unsupported"),
         (["*"], {}, {"allowed_providers": ["codex"]}, "kimi_cli", False, "provider_unsupported"),
         (
-            ["@cao-mcp-server"],
+            ["@museloop-mcp-server"],
             {"tools": ["execute_bash"], "brief": "AKIAIOSFODNN7EXAMPLE"},
             {"max_brief_bytes": 1},
             "claude_code",
@@ -502,9 +502,9 @@ def test_exclusive_collision_preserves_existing_file(create_store, monkeypatch, 
     service, factory, home, _, _ = create_store
     root = home / "ephemeral"
     (root / "live").mkdir(parents=True)
-    (root / "audit" / "cao-session").mkdir(parents=True)
+    (root / "audit" / "museloop-session").mkdir(parents=True)
     name = "Ramones-log_triage-3f9a"
-    occupied = (root / "audit" / "cao-session" if suffix == ".json" else root / "live") / (
+    occupied = (root / "audit" / "museloop-session" if suffix == ".json" else root / "live") / (
         name + suffix
     )
     occupied.write_bytes(b"occupied")
@@ -590,10 +590,10 @@ def test_primary_key_collision_retries_and_cleans(create_store, monkeypatch):
 def test_future_profile_source_contract(create_store, monkeypatch, case):
     import importlib
 
-    target = Path(__file__).parents[2] / "src/cli_agent_orchestrator/decisions/targets.py"
+    target = Path(__file__).parents[2] / "src/museloop/decisions/targets.py"
     if not target.exists():
         pytest.skip("decisions/targets.py absent: #810 classification contract pending")
-    targets = importlib.import_module("cli_agent_orchestrator.decisions.targets")
+    targets = importlib.import_module("museloop.decisions.targets")
     service, _, home, installed, _ = create_store
     name = create(create_store)["name"]
 
@@ -624,19 +624,19 @@ def test_future_profile_source_contract(create_store, monkeypatch, case):
         # Decision mode defaults off. Errors must still belong to the create path.
         import asyncio
 
-        from cli_agent_orchestrator.api import main
-        from cli_agent_orchestrator.plugins.registry import PluginRegistry
-        from cli_agent_orchestrator.services import terminal_service
-        from cli_agent_orchestrator.utils import orchestration
+        from museloop.api import main
+        from museloop.plugins.registry import PluginRegistry
+        from museloop.services import terminal_service
+        from museloop.utils import orchestration
 
         def fail_create(*args, **kwargs):
             raise ValueError("create path refused installed profile")
 
-        monkeypatch.setenv("CAO_TERMINAL_ID", CALLER)
+        monkeypatch.setenv("MUSELOOP_TERMINAL_ID", CALLER)
         monkeypatch.setattr(
             orchestration,
             "_resolve_handoff_provider",
-            lambda _: orchestration.HandoffContext("claude_code", "cao-session", CALLER, None),
+            lambda _: orchestration.HandoffContext("claude_code", "museloop-session", CALLER, None),
         )
         monkeypatch.setattr(terminal_service, "get_max_terminals", lambda: None)
         monkeypatch.setattr(terminal_service, "get_backend", lambda: Mock())
@@ -647,7 +647,7 @@ def test_future_profile_source_contract(create_store, monkeypatch, case):
             with pytest.raises(ValueError) as create_error:
                 asyncio.run(
                     terminal_service.create_terminal(
-                        "claude_code", value, session_name="cao-session"
+                        "claude_code", value, session_name="museloop-session"
                     )
                 )
             expected = str(create_error.value)
@@ -663,7 +663,7 @@ def test_future_profile_source_contract(create_store, monkeypatch, case):
                     "provider": "claude_code",
                     "agent": value,
                     "prompt": "Inspect logs.",
-                    "session_name": "cao-session",
+                    "session_name": "museloop-session",
                 },
             )
             assert response.status_code == 404 and response.json()["detail"] == expected
@@ -697,7 +697,7 @@ def test_non_primary_integrity_failure_is_unexpected(create_store, monkeypatch):
         ("description", "x" * 281),
         ("provider", "kimi_cli"),
         ("purpose", "valid_name\n"),
-        ("tools", ["@cao-mcp-server"]),
+        ("tools", ["@museloop-mcp-server"]),
     ],
 )
 def test_additional_shape_refusals(create_store, field, value):
@@ -720,12 +720,12 @@ def test_registry_collision_preserves_existing_attempt(create_store):
     assert err.value.rule == "name_space_exhausted"
     assert {p: p.read_bytes() for p in snapshots} == snapshots
     assert database.get_ephemeral_agent(result["name"])["state"] == "pending"
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     assert terminal_service.get_terminal(CALLER)["ephemeral"] is False
     assert database.get_terminal_metadata(CALLER)["ephemeral"] is False
     assert all(
-        not terminal["ephemeral"] for terminal in database.list_terminals_by_session("cao-session")
+        not terminal["ephemeral"] for terminal in database.list_terminals_by_session("museloop-session")
     )
 
 

@@ -13,16 +13,16 @@ import psutil
 import pytest
 from wcwidth import wcswidth
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.grok_cli import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.grok_cli import (
     _STATUS_TAIL_CHARS,
     DIRECTORY_TRUST_PATTERN,
     GrokCliProvider,
     ProviderError,
 )
-from cli_agent_orchestrator.services.status_monitor import StatusMonitor, status_monitor
-from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+from museloop.services.status_monitor import StatusMonitor, status_monitor
+from museloop.utils.text import strip_terminal_escapes
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -150,8 +150,8 @@ def test_cell_redrawn_dispatch_echo_binds_only_matching_current_completion(pane_
     assert provider.probe_stale_processing_capture(completed) == expected
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
-@patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+@patch("museloop.backends.registry.get_backend")
+@patch("museloop.services.status_monitor.provider_manager")
 @pytest.mark.parametrize("observed_query", ["first query", "second query", "third query"])
 def test_two_captures_attribute_busy_query_to_recorded_dispatch(
     mock_pm, mock_get_backend, observed_query
@@ -742,7 +742,7 @@ def test_identical_completion_marker_survives_rolling_buffer_eviction():
     assert "second question" not in second
 
     with patch(
-        "cli_agent_orchestrator.services.settings_service.get_server_settings",
+        "museloop.services.settings_service.get_server_settings",
         return_value={"state_buffer_max": buffer_limit},
     ):
         provider.mark_input_received()
@@ -782,7 +782,7 @@ def test_buffer_clear_generation_rejects_coalesced_identical_completion_replay()
     completed = _completed_turn("repeat exactly", "same response")
     coalesced = f"Waiting for response…\nEsc:cancel\n{completed}"
 
-    with patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as manager:
+    with patch("museloop.services.status_monitor.provider_manager") as manager:
         manager.get_provider.return_value = provider
 
         provider.mark_input_received()
@@ -804,7 +804,7 @@ def test_buffer_clear_generation_rejects_stale_identical_completion_without_acti
     monitor = StatusMonitor()
     completed = _completed_turn("repeat exactly", "same response")
 
-    with patch("cli_agent_orchestrator.services.status_monitor.provider_manager") as manager:
+    with patch("museloop.services.status_monitor.provider_manager") as manager:
         manager.get_provider.return_value = provider
 
         provider.mark_input_received()
@@ -819,8 +819,8 @@ def test_buffer_clear_generation_rejects_stale_identical_completion_without_acti
     assert monitor._last_status["test-terminal"] == TerminalStatus.PROCESSING
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
-@patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+@patch("museloop.backends.registry.get_backend")
+@patch("museloop.services.status_monitor.provider_manager")
 def test_stale_processing_direct_probe_recovers_rendered_completion(mock_pm, mock_get_backend):
     """A quiet stale raw PROCESSING buffer self-heals from the live Grok pane.
 
@@ -875,8 +875,8 @@ def test_stale_processing_direct_probe_recovers_rendered_completion(mock_pm, moc
     )
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
-@patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+@patch("museloop.backends.registry.get_backend")
+@patch("museloop.services.status_monitor.provider_manager")
 def test_direct_probe_does_not_complete_new_turn_from_previous_rendered_completion(
     mock_pm, mock_get_backend
 ):
@@ -910,8 +910,8 @@ def test_direct_probe_does_not_complete_new_turn_from_previous_rendered_completi
     assert monitor._last_status["test-terminal"] == TerminalStatus.PROCESSING
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
-@patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+@patch("museloop.backends.registry.get_backend")
+@patch("museloop.services.status_monitor.provider_manager")
 def test_monitor_pane_fallback_rejects_identical_turn_after_fresh_processing(
     mock_pm, mock_get_backend
 ):
@@ -966,7 +966,7 @@ def test_stale_processing_capture_opt_in_does_not_certify_deferred_task_pickup()
     remain separate from terminal_service's deferred-init direct probe.
     """
 
-    from cli_agent_orchestrator.services import terminal_service as ts
+    from museloop.services import terminal_service as ts
 
     provider = make_provider()
     completed = load_fixture("grok_cli_completed.txt")
@@ -986,8 +986,8 @@ def test_stale_processing_capture_opt_in_does_not_certify_deferred_task_pickup()
     resend.assert_called_once()
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
-@patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+@patch("museloop.backends.registry.get_backend")
+@patch("museloop.services.status_monitor.provider_manager")
 def test_unparsed_previous_completion_cannot_complete_new_dropped_turn(mock_pm, mock_get_backend):
     """A PROCESSING latch from turn 1 cannot heal turn 2 from turn-1's pane.
 
@@ -1037,8 +1037,8 @@ def test_unparsed_previous_completion_cannot_complete_new_dropped_turn(mock_pm, 
     backend.get_history.assert_not_called()
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
-@patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+@patch("museloop.backends.registry.get_backend")
+@patch("museloop.services.status_monitor.provider_manager")
 def test_unparsed_previous_completion_stays_blocked_after_fresh_processing_redetect(
     mock_pm, mock_get_backend
 ):
@@ -1117,7 +1117,7 @@ def test_unparsed_previous_completion_cannot_complete_new_turn_via_raw_redraw():
 def test_full_redelivery_is_not_a_new_logical_turn():
     """A redelivered dropped paste must complete its own first turn.
 
-    First delivery of turn 1 is dropped, then CAO re-delivers the SAME dispatch
+    First delivery of turn 1 is dropped, then MUSELOOP re-delivers the SAME dispatch
     via ``send_input()``.  The second delivery is another *attempt*, not a new
     logical turn: counting it as one would leave ``_turns == 2`` with no
     predecessor completion identity, which the fail-closed guards then treat as
@@ -1148,8 +1148,8 @@ def test_full_redelivery_is_not_a_new_logical_turn():
     assert provider._last_completion_identity is not None
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
-@patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+@patch("museloop.backends.registry.get_backend")
+@patch("museloop.services.status_monitor.provider_manager")
 def test_redelivered_turn_recovers_stale_processing_from_rendered_pane(mock_pm, mock_get_backend):
     """The redelivered first turn still self-heals a stale PROCESSING latch.
 
@@ -1283,8 +1283,8 @@ def test_raw_completion_replayed_as_rendered_pane_stays_processing(rendered_quer
     assert provider._awaiting_turn_activity is True
 
 
-@patch("cli_agent_orchestrator.backends.registry.get_backend")
-@patch("cli_agent_orchestrator.services.status_monitor.provider_manager")
+@patch("museloop.backends.registry.get_backend")
+@patch("museloop.services.status_monitor.provider_manager")
 @pytest.mark.parametrize("raw_busy_chrome", [False, True])
 @pytest.mark.parametrize(
     "rendered_query", ["repeat query", "repeat\n       query", "repeat que\nry"]
@@ -1497,7 +1497,7 @@ def test_redeliver_dropped_message_full_resend_preserves_logical_turn(monkeypatc
     count alone while the redelivered turn really running still completes.
     """
 
-    from cli_agent_orchestrator.services import terminal_service as ts
+    from museloop.services import terminal_service as ts
 
     processing = load_fixture("grok_cli_processing.txt")
     completed = load_fixture("grok_cli_completed.txt")
@@ -1686,7 +1686,7 @@ def _profile(**kwargs) -> AgentProfile:
 
 
 def test_build_command_requires_official_binary():
-    with patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value=None):
+    with patch("museloop.providers.grok_cli.shutil.which", return_value=None):
         with pytest.raises(ProviderError, match=r"not on \$PATH"):
             make_provider()._build_grok_command()
 
@@ -1694,9 +1694,9 @@ def test_build_command_requires_official_binary():
 def test_build_command_required_flags_and_unrestricted_tools(tmp_path):
     provider = make_provider(allowed_tools=["*"])
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.shutil.which",
+            "museloop.providers.grok_cli.shutil.which",
             return_value="/opt/grok/bin/grok",
         ),
     ):
@@ -1718,8 +1718,8 @@ def test_build_command_required_flags_and_unrestricted_tools(tmp_path):
 def test_default_command_disables_every_native_worker_route(tmp_path):
     provider = make_provider()
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
     ):
         parts = shlex.split(provider._build_grok_command())
     assert "--no-subagents" in parts
@@ -1732,10 +1732,10 @@ def test_default_command_disables_every_native_worker_route(tmp_path):
 def test_profile_can_explicitly_enable_native_grok_workflows(tmp_path):
     provider = make_provider(agent_profile="grok-native")
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.load_agent_profile",
+            "museloop.providers.grok_cli.load_agent_profile",
             return_value=_profile(grokNativeWorkflows=True),
         ),
     ):
@@ -1761,13 +1761,13 @@ def test_build_command_model_precedence_rules_and_skill_prompt(tmp_path):
     provider = make_provider(
         agent_profile="grok-worker",
         model="explicit-model",
-        skill_prompt="## Available Skills\n- cao-supervisor",
+        skill_prompt="## Available Skills\n- museloop-supervisor",
     )
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.load_agent_profile",
+            "museloop.providers.grok_cli.load_agent_profile",
             return_value=profile,
         ),
     ):
@@ -1777,7 +1777,7 @@ def test_build_command_model_precedence_rules_and_skill_prompt(tmp_path):
         rules = _rules_text(command, provider)
     assert "You are a careful worker." in rules
     assert "## Available Skills" in rules
-    assert "cao-supervisor" in rules
+    assert "museloop-supervisor" in rules
     provider.cleanup()
 
 
@@ -1798,14 +1798,14 @@ def test_rules_ride_a_file_so_the_launch_line_stays_short_and_denies_come_first(
     )
     provider = make_provider(
         agent_profile="grok-worker",
-        allowed_tools=["fs_read", "fs_list", "@cao-mcp-server"],
+        allowed_tools=["fs_read", "fs_list", "@museloop-mcp-server"],
         skill_prompt=long_skills,
     )
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.load_agent_profile",
+            "museloop.providers.grok_cli.load_agent_profile",
             return_value=_profile(),
         ),
     ):
@@ -1825,8 +1825,8 @@ def test_rules_ride_a_file_so_the_launch_line_stays_short_and_denies_come_first(
 def test_no_rules_means_no_rules_flag_and_no_file(tmp_path):
     provider = make_provider(allowed_tools=["*"])
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
     ):
         command = provider._build_grok_command()
     assert "--rules" not in command
@@ -1837,10 +1837,10 @@ def test_no_rules_means_no_rules_flag_and_no_file(tmp_path):
 def test_profile_model_is_fallback(tmp_path):
     provider = make_provider(agent_profile="grok-worker")
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.load_agent_profile",
+            "museloop.providers.grok_cli.load_agent_profile",
             return_value=_profile(model="profile-model"),
         ),
     ):
@@ -1850,10 +1850,10 @@ def test_profile_model_is_fallback(tmp_path):
 
 
 def test_restricted_command_uses_deny_by_default_with_native_denies(tmp_path):
-    provider = make_provider(allowed_tools=["fs_read", "fs_list", "@cao-mcp-server"])
+    provider = make_provider(allowed_tools=["fs_read", "fs_list", "@museloop-mcp-server"])
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
     ):
         parts = shlex.split(provider._build_grok_command())
     denied = [parts[index + 1] for index, part in enumerate(parts) if part == "--deny"]
@@ -1865,7 +1865,7 @@ def test_restricted_command_uses_deny_by_default_with_native_denies(tmp_path):
     assert "--always-approve" not in parts
     assert parts[parts.index("--permission-mode") + 1] == "dontAsk"
     allowed = [parts[index + 1] for index, part in enumerate(parts) if part == "--allow"]
-    assert {"Read", "NotebookRead", "Grep", "Glob", "MCPTool(cao-mcp-server__*)"} <= set(allowed)
+    assert {"Read", "NotebookRead", "Grep", "Glob", "MCPTool(museloop-mcp-server__*)"} <= set(allowed)
     assert "Bash" not in allowed
     # Live Grok 1.0.0 probing showed --deny WebSearch alone is insufficient.
     assert "--disable-web-search" in parts
@@ -1884,7 +1884,7 @@ def test_restricted_command_allows_only_valid_configured_mcp_servers(tmp_path):
     provider = make_provider(
         agent_profile="grok-worker",
         allowed_tools=[
-            "@cao-mcp-server",
+            "@museloop-mcp-server",
             "@inventory",
             "@github.com",
             "@1password",
@@ -1897,10 +1897,10 @@ def test_restricted_command_allows_only_valid_configured_mcp_servers(tmp_path):
         ],
     )
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.load_agent_profile",
+            "museloop.providers.grok_cli.load_agent_profile",
             return_value=profile,
         ),
     ):
@@ -1908,7 +1908,7 @@ def test_restricted_command_allows_only_valid_configured_mcp_servers(tmp_path):
 
     allowed = [parts[index + 1] for index, part in enumerate(parts) if part == "--allow"]
     expected_mcp_rules = {
-        "MCPTool(cao-mcp-server__*)",
+        "MCPTool(museloop-mcp-server__*)",
         "MCPTool(inventory__*)",
         "MCPTool(github.com__*)",
         "MCPTool(1password__*)",
@@ -1937,10 +1937,10 @@ def _grok_mcp_rules(provider, profile, tmp_path) -> set[str]:
     """Return the ``MCPTool(...)`` rules in the launch command Grok is given."""
 
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.load_agent_profile",
+            "museloop.providers.grok_cli.load_agent_profile",
             return_value=profile,
         ),
     ):
@@ -2015,12 +2015,12 @@ def test_grok_glob_grant_never_invents_an_unconfigured_server(tmp_path):
 
     provider = make_provider(
         agent_profile="grok-worker",
-        allowed_tools=["fs_read", "@cao-mcp-server", "@ghost-*"],
+        allowed_tools=["fs_read", "@museloop-mcp-server", "@ghost-*"],
     )
 
     rules = _grok_mcp_rules(provider, _plugin_profile(), tmp_path)
 
-    assert rules == {"MCPTool(cao-mcp-server__*)"}, sorted(rules)
+    assert rules == {"MCPTool(museloop-mcp-server__*)"}, sorted(rules)
 
 
 def test_grok_exact_and_star_grants_are_unchanged(tmp_path):
@@ -2031,8 +2031,8 @@ def test_grok_exact_and_star_grants_are_unchanged(tmp_path):
 
     unrestricted = make_provider(allowed_tools=["*"])
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
     ):
         parts = shlex.split(unrestricted._build_grok_command())
     # "*" takes the unrestricted branch, which emits no permission rules at all.
@@ -2044,8 +2044,8 @@ def test_grok_exact_and_star_grants_are_unchanged(tmp_path):
 def test_web_capability_omits_disable_flag(tmp_path):
     provider = make_provider(allowed_tools=["web_fetch"])
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
     ):
         parts = shlex.split(provider._build_grok_command())
     assert "--disable-web-search" not in parts
@@ -2055,8 +2055,8 @@ def test_web_capability_omits_disable_flag(tmp_path):
 def test_explicit_empty_allowlist_denies_every_native_surface(tmp_path):
     provider = make_provider(allowed_tools=[])
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
     ):
         parts = shlex.split(provider._build_grok_command())
     denied = [parts[index + 1] for index, part in enumerate(parts) if part == "--deny"]
@@ -2069,7 +2069,7 @@ def test_explicit_empty_allowlist_denies_every_native_surface(tmp_path):
 
 def test_missing_profile_is_not_wrapped():
     with patch(
-        "cli_agent_orchestrator.providers.grok_cli.load_agent_profile",
+        "museloop.providers.grok_cli.load_agent_profile",
         side_effect=FileNotFoundError("missing"),
     ):
         with pytest.raises(FileNotFoundError, match="missing"):
@@ -2078,7 +2078,7 @@ def test_missing_profile_is_not_wrapped():
 
 def test_malformed_profile_is_wrapped():
     with patch(
-        "cli_agent_orchestrator.providers.grok_cli.load_agent_profile",
+        "museloop.providers.grok_cli.load_agent_profile",
         side_effect=ValueError("bad yaml"),
     ):
         with pytest.raises(ProviderError, match="bad yaml"):
@@ -2088,8 +2088,8 @@ def test_malformed_profile_is_wrapped():
 def test_private_home_and_atomic_mcp_config(tmp_path):
     provider = make_provider(terminal_id="terminal/with traversal ..")
     servers = {
-        "cao-mcp-server": {
-            "command": "/usr/bin/cao-mcp-server",
+        "museloop-mcp-server": {
+            "command": "/usr/bin/museloop-mcp-server",
             "args": ["--flag", "unicode-✓"],
             "env": {"EXISTING": "value"},
             "timeout": 321,
@@ -2104,7 +2104,7 @@ def test_private_home_and_atomic_mcp_config(tmp_path):
             "type": "sse",
         },
     }
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         home = provider._prepare_grok_home(servers)
 
     home.relative_to(tmp_path / "grok" / "terminals")
@@ -2112,8 +2112,8 @@ def test_private_home_and_atomic_mcp_config(tmp_path):
     config = home / "config.toml"
     assert stat.S_IMODE(config.stat().st_mode) == 0o600
     text = config.read_text(encoding="utf-8")
-    assert '[mcp_servers."cao-mcp-server"]' in text
-    assert '"CAO_TERMINAL_ID" = "terminal/with traversal .."' in text
+    assert '[mcp_servers."museloop-mcp-server"]' in text
+    assert '"MUSELOOP_TERMINAL_ID" = "terminal/with traversal .."' in text
     assert '"EXISTING" = "value"' in text
     assert "startup_timeout_sec = 321" in text
     assert "tool_timeout_sec = 321" in text
@@ -2130,11 +2130,11 @@ def test_auth_is_symlinked_not_copied(tmp_path):
     auth = fake_user_home / ".grok" / "auth.json"
     auth.parent.mkdir(parents=True)
     auth.write_text('{"secret":"not-copied"}', encoding="utf-8")
-    cao_home = tmp_path / "cao"
+    museloop_home = tmp_path / "museloop"
     provider = make_provider()
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", cao_home),
-        patch("cli_agent_orchestrator.providers.grok_cli.Path.home", return_value=fake_user_home),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", museloop_home),
+        patch("museloop.providers.grok_cli.Path.home", return_value=fake_user_home),
     ):
         home = provider._prepare_grok_home(None)
     link = home / "auth.json"
@@ -2151,7 +2151,7 @@ def test_auth_honors_existing_custom_grok_home(tmp_path, monkeypatch):
     auth.write_text('{"credential":"placeholder"}', encoding="utf-8")
     monkeypatch.setenv("GROK_HOME", str(source_home))
     provider = make_provider()
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path / "cao"):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path / "museloop"):
         isolated_home = provider._prepare_grok_home(None)
     assert (isolated_home / "auth.json").resolve() == auth.resolve()
     provider.cleanup()
@@ -2160,7 +2160,7 @@ def test_auth_honors_existing_custom_grok_home(tmp_path, monkeypatch):
 def test_distinct_terminals_get_distinct_homes(tmp_path):
     first = make_provider(terminal_id="one")
     second = make_provider(terminal_id="two")
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         first_home = first._prepare_grok_home(None)
         second_home = second._prepare_grok_home(None)
     assert first_home != second_home
@@ -2174,7 +2174,7 @@ def test_distinct_terminals_get_distinct_homes(tmp_path):
 
 def test_cleanup_is_idempotent(tmp_path):
     provider = make_provider()
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         provider._prepare_grok_home(None)
     provider.cleanup()
     provider.cleanup()
@@ -2183,7 +2183,7 @@ def test_cleanup_is_idempotent(tmp_path):
 
 def test_cleanup_reconstructs_deterministic_home_after_restart(tmp_path):
     original = make_provider(terminal_id="restored-terminal")
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         home = original._prepare_grok_home(None)
         restored = make_provider(terminal_id="restored-terminal")
         assert restored.grok_home is None
@@ -2196,7 +2196,7 @@ def test_cleanup_refuses_tampered_path_outside_managed_root(tmp_path):
     provider = make_provider()
     outside = tmp_path / "outside"
     outside.mkdir()
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         provider._grok_home = outside
         provider.cleanup()
     assert outside.exists()
@@ -2208,7 +2208,7 @@ def test_cleanup_unlinks_managed_home_symlink_without_following_target(tmp_path)
     target.mkdir()
     target_file = target / "keep.txt"
     target_file.write_text("keep", encoding="utf-8")
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         home = provider._home_path()
         home.parent.mkdir(parents=True)
         home.symlink_to(target, target_is_directory=True)
@@ -2217,17 +2217,17 @@ def test_cleanup_unlinks_managed_home_symlink_without_following_target(tmp_path)
     assert target_file.read_text(encoding="utf-8") == "keep"
 
 
-@pytest.mark.parametrize("symlinked_ancestor", ["cao_home", "grok", "terminals"])
+@pytest.mark.parametrize("symlinked_ancestor", ["museloop_home", "grok", "terminals"])
 def test_cleanup_refuses_symlinked_managed_ancestor(tmp_path, symlinked_ancestor):
-    """Never let a lexical CAO path escape through a symlinked ancestor."""
+    """Never let a lexical MUSELOOP path escape through a symlinked ancestor."""
 
     provider = make_provider(terminal_id=f"symlinked-{symlinked_ancestor}")
-    configured_home = tmp_path / "configured-cao-home"
+    configured_home = tmp_path / "configured-museloop-home"
     outside = tmp_path / "outside"
     outside.mkdir()
 
-    if symlinked_ancestor == "cao_home":
-        real_home = outside / "real-cao-home"
+    if symlinked_ancestor == "museloop_home":
+        real_home = outside / "real-museloop-home"
         real_home.mkdir()
         configured_home.symlink_to(real_home, target_is_directory=True)
         managed_root = real_home / "grok" / "terminals"
@@ -2246,7 +2246,7 @@ def test_cleanup_refuses_symlinked_managed_ancestor(tmp_path, symlinked_ancestor
         )
         managed_root = terminals_target
 
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", configured_home):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", configured_home):
         escaped_home = managed_root / provider._home_path().name
         escaped_home.mkdir(parents=True)
         sentinel = escaped_home / "must-not-delete"
@@ -2257,27 +2257,27 @@ def test_cleanup_refuses_symlinked_managed_ancestor(tmp_path, symlinked_ancestor
     assert sentinel.read_text(encoding="utf-8") == "keep"
 
 
-def test_bundled_server_gains_this_cao_address(monkeypatch):
+def test_bundled_server_gains_this_museloop_address(monkeypatch):
     """P3-2: Grok is resolver-routed (``_render_mcp_config`` calls
     ``resolve_mcp_server_config``) but was only covered through the resolver's
     own unit tests, not at the provider level."""
-    monkeypatch.setenv("CAO_API_PORT", "9899")
-    monkeypatch.delenv("CAO_API_HOST", raising=False)
-    monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+    monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+    monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+    monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
     rendered = make_provider()._render_mcp_config(
-        {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+        {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
     )
-    assert 'CAO_API_PORT" = "9899"' in rendered
+    assert 'MUSELOOP_API_PORT" = "9899"' in rendered
 
 
-def test_default_cao_mcp_config_is_unchanged(monkeypatch):
-    for key in ("CAO_API_HOST", "CAO_API_PORT", "CAO_HOME_DIR"):
+def test_default_museloop_mcp_config_is_unchanged(monkeypatch):
+    for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
         monkeypatch.delenv(key, raising=False)
     rendered = make_provider()._render_mcp_config(
-        {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+        {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
     )
-    assert "CAO_API_PORT" not in rendered
-    assert "CAO_HOME_DIR" not in rendered
+    assert "MUSELOOP_API_PORT" not in rendered
+    assert "MUSELOOP_HOME_DIR" not in rendered
 
 
 def test_url_mcp_rejects_unknown_transport():
@@ -2289,10 +2289,10 @@ def test_url_mcp_rejects_unknown_transport():
 
 def test_cleanup_failure_keeps_home_retryable(tmp_path):
     provider = make_provider()
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         home = provider._prepare_grok_home(None)
     with patch(
-        "cli_agent_orchestrator.providers.grok_cli.shutil.rmtree",
+        "museloop.providers.grok_cli.shutil.rmtree",
         side_effect=OSError("busy"),
     ):
         provider.cleanup()
@@ -2305,7 +2305,7 @@ def test_cleanup_failure_keeps_home_retryable(tmp_path):
 def test_cleanup_stops_residual_process_before_removing_home(tmp_path):
     provider = make_provider()
     proc = MagicMock()
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         home = provider._prepare_grok_home(None)
         with (
             patch.object(GrokCliProvider, "_pids_using_home", side_effect=[{12345}, set()]),
@@ -2319,7 +2319,7 @@ def test_cleanup_stops_residual_process_before_removing_home(tmp_path):
 
 def test_cleanup_retains_home_when_residual_process_cannot_stop(tmp_path):
     provider = make_provider()
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         home = provider._prepare_grok_home(None)
         with patch.object(provider, "_stop_home_processes", return_value=False):
             provider.cleanup()
@@ -2330,15 +2330,15 @@ def test_cleanup_retains_home_when_residual_process_cannot_stop(tmp_path):
 
 def test_cleanup_retains_home_when_process_scan_is_unavailable(tmp_path):
     provider = make_provider()
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         home = provider._prepare_grok_home(None)
         with (
             patch(
-                "cli_agent_orchestrator.providers.grok_cli.psutil.pids",
+                "museloop.providers.grok_cli.psutil.pids",
                 side_effect=psutil.Error("blocked"),
             ),
-            patch("cli_agent_orchestrator.providers.grok_cli.os.kill") as kill,
-            patch("cli_agent_orchestrator.providers.grok_cli.shutil.rmtree") as rmtree,
+            patch("museloop.providers.grok_cli.os.kill") as kill,
+            patch("museloop.providers.grok_cli.shutil.rmtree") as rmtree,
         ):
             provider.cleanup()
 
@@ -2352,7 +2352,7 @@ def test_cleanup_is_retryable_when_portable_process_inspection_is_unavailable(tm
     """Simulate a macOS/permission failure without depending on Linux ``/proc``."""
 
     provider = make_provider()
-    with patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path):
+    with patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path):
         home = provider._prepare_grok_home(None)
         with patch.object(GrokCliProvider, "_pids_using_home", side_effect=[None, set()]):
             assert provider.cleanup() is False
@@ -2365,7 +2365,7 @@ def test_cleanup_is_retryable_when_portable_process_inspection_is_unavailable(tm
 
 def test_home_process_scan_fails_closed_for_unreadable_same_user_environment(tmp_path):
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.psutil.pids", return_value=[987654]),
+        patch("museloop.providers.grok_cli.psutil.pids", return_value=[987654]),
         patch.object(GrokCliProvider, "_pid_uses_home", return_value=None),
     ):
         assert GrokCliProvider._pids_using_home(tmp_path) is None
@@ -2378,7 +2378,7 @@ def test_home_process_fails_closed_when_candidate_environment_is_protected(tmp_p
     proc.exe.return_value = "/usr/local/bin/grok"
     proc.cmdline.return_value = ["grok"]
     proc.environ.side_effect = psutil.AccessDenied(pid=12345)
-    with patch("cli_agent_orchestrator.providers.grok_cli.psutil.Process", return_value=proc):
+    with patch("museloop.providers.grok_cli.psutil.Process", return_value=proc):
         assert GrokCliProvider._pid_uses_home(12345, tmp_path) is None
 
 
@@ -2397,10 +2397,10 @@ def test_cleanup_retains_home_when_process_identity_inspection_is_protected(
     getattr(proc, blocked_attribute).side_effect = psutil.AccessDenied(pid=12345)
 
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.psutil.pids", return_value=[12345]),
-        patch("cli_agent_orchestrator.providers.grok_cli.psutil.Process", return_value=proc),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.rmtree") as rmtree,
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.psutil.pids", return_value=[12345]),
+        patch("museloop.providers.grok_cli.psutil.Process", return_value=proc),
+        patch("museloop.providers.grok_cli.shutil.rmtree") as rmtree,
     ):
         home = provider._prepare_grok_home(None)
         assert provider.cleanup() is False
@@ -2414,7 +2414,7 @@ def test_home_process_ignores_different_uid_before_environment_inspection(tmp_pa
     proc = MagicMock()
     proc.uids.return_value.effective = os.geteuid() + 1
 
-    with patch("cli_agent_orchestrator.providers.grok_cli.psutil.Process", return_value=proc):
+    with patch("museloop.providers.grok_cli.psutil.Process", return_value=proc):
         assert GrokCliProvider._pid_uses_home(12345, tmp_path) is False
 
     proc.exe.assert_not_called()
@@ -2422,7 +2422,7 @@ def test_home_process_ignores_different_uid_before_environment_inspection(tmp_pa
 
 def test_home_process_ignores_process_that_exited_before_inspection(tmp_path):
     with patch(
-        "cli_agent_orchestrator.providers.grok_cli.psutil.Process",
+        "museloop.providers.grok_cli.psutil.Process",
         side_effect=psutil.NoSuchProcess(pid=12345),
     ):
         assert GrokCliProvider._pid_uses_home(12345, tmp_path) is False
@@ -2443,7 +2443,7 @@ def test_home_process_stop_does_not_signal_reused_pid_after_identity_verificatio
     with (
         patch.object(GrokCliProvider, "_pids_using_home", side_effect=[{12345}, set()]),
         patch.object(GrokCliProvider, "_inspect_home_process", return_value=proc),
-        patch("cli_agent_orchestrator.providers.grok_cli.os.kill") as raw_kill,
+        patch("museloop.providers.grok_cli.os.kill") as raw_kill,
     ):
         assert GrokCliProvider._stop_home_processes(tmp_path) is True
 
@@ -2451,31 +2451,31 @@ def test_home_process_stop_does_not_signal_reused_pid_after_identity_verificatio
     raw_kill.assert_not_called()
 
 
-def test_home_process_recognizes_exact_cao_mcp_argv_with_private_home(tmp_path):
+def test_home_process_recognizes_exact_museloop_mcp_argv_with_private_home(tmp_path):
     proc = MagicMock()
     proc.uids.return_value.effective = os.geteuid()
     proc.name.return_value = "python3"
     proc.exe.return_value = "/usr/bin/python3"
-    proc.cmdline.return_value = ["python3", "/usr/local/bin/cao-mcp-server"]
+    proc.cmdline.return_value = ["python3", "/usr/local/bin/museloop-mcp-server"]
     proc.environ.return_value = {"GROK_HOME": str(tmp_path)}
-    with (patch("cli_agent_orchestrator.providers.grok_cli.psutil.Process", return_value=proc),):
+    with (patch("museloop.providers.grok_cli.psutil.Process", return_value=proc),):
         assert GrokCliProvider._pid_uses_home(12345, tmp_path) is True
 
 
 @pytest.mark.parametrize(
     "cmdline",
     [
-        b"python3\0/tmp/cao-mcp-server-evil\0",
-        b"python3\0-c\0cao-mcp-server\0",
+        b"python3\0/tmp/museloop-mcp-server-evil\0",
+        b"python3\0-c\0museloop-mcp-server\0",
     ],
 )
-def test_home_process_rejects_nonexact_cao_mcp_argv_token(tmp_path, cmdline):
+def test_home_process_rejects_nonexact_museloop_mcp_argv_token(tmp_path, cmdline):
     proc = MagicMock()
     proc.uids.return_value.effective = os.geteuid()
     proc.name.return_value = "python3"
     proc.exe.return_value = "/usr/bin/python3"
     proc.cmdline.return_value = [item.decode() for item in cmdline.split(b"\0") if item]
-    with (patch("cli_agent_orchestrator.providers.grok_cli.psutil.Process", return_value=proc),):
+    with (patch("museloop.providers.grok_cli.psutil.Process", return_value=proc),):
         assert GrokCliProvider._pid_uses_home(12345, tmp_path) is False
 
 
@@ -2485,7 +2485,7 @@ def test_home_process_rejects_arbitrary_python_even_with_matching_home(tmp_path)
     proc.name.return_value = "python3"
     proc.exe.return_value = "/usr/bin/python3"
     proc.cmdline.return_value = ["python3", "-c"]
-    with (patch("cli_agent_orchestrator.providers.grok_cli.psutil.Process", return_value=proc),):
+    with (patch("museloop.providers.grok_cli.psutil.Process", return_value=proc),):
         assert GrokCliProvider._pid_uses_home(12345, tmp_path) is False
 
 
@@ -2495,7 +2495,7 @@ def test_home_process_rejects_non_grok_executable_with_matching_home(tmp_path):
     proc.exe.return_value = "/tmp/notgrok-helper"
     proc.cmdline.return_value = ["notgrok-helper"]
     proc.environ.return_value = {"GROK_HOME": str(tmp_path)}
-    with patch("cli_agent_orchestrator.providers.grok_cli.psutil.Process", return_value=proc):
+    with patch("museloop.providers.grok_cli.psutil.Process", return_value=proc):
         assert GrokCliProvider._pid_uses_home(12345, tmp_path) is False
 
 
@@ -2537,15 +2537,15 @@ async def test_initialize_success_is_async_and_repairs_config_mode(tmp_path):
         event_loop_progressed = True
 
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.wait_for_shell",
+            "museloop.providers.grok_cli.wait_for_shell",
             new=AsyncMock(return_value=True),
         ),
         patch.object(provider, "_wait_for_startup_ready", new=AsyncMock()),
-        patch("cli_agent_orchestrator.providers.grok_cli.get_backend", return_value=backend),
-        patch("cli_agent_orchestrator.services.status_monitor.status_monitor.notify_input_sent"),
+        patch("museloop.providers.grok_cli.get_backend", return_value=backend),
+        patch("museloop.services.status_monitor.status_monitor.notify_input_sent"),
     ):
         result, _ = await asyncio.gather(provider.initialize(), progress_loop())
     assert result is True
@@ -2562,9 +2562,9 @@ async def test_initialize_success_is_async_and_repairs_config_mode(tmp_path):
 async def test_initialize_shell_timeout_cleans_partial_state(tmp_path):
     provider = make_provider()
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.wait_for_shell",
+            "museloop.providers.grok_cli.wait_for_shell",
             new=AsyncMock(return_value=False),
         ),
     ):
@@ -2578,10 +2578,10 @@ async def test_initialize_cli_timeout_removes_generated_home(tmp_path):
     provider = make_provider()
     backend = MagicMock()
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.wait_for_shell",
+            "museloop.providers.grok_cli.wait_for_shell",
             new=AsyncMock(return_value=True),
         ),
         patch.object(
@@ -2589,8 +2589,8 @@ async def test_initialize_cli_timeout_removes_generated_home(tmp_path):
             "_wait_for_startup_ready",
             new=AsyncMock(side_effect=TimeoutError("Grok CLI initialization timed out after 60s")),
         ),
-        patch("cli_agent_orchestrator.providers.grok_cli.get_backend", return_value=backend),
-        patch("cli_agent_orchestrator.services.status_monitor.status_monitor.notify_input_sent"),
+        patch("museloop.providers.grok_cli.get_backend", return_value=backend),
+        patch("museloop.services.status_monitor.status_monitor.notify_input_sent"),
     ):
         with pytest.raises(TimeoutError, match="Grok CLI initialization"):
             await provider.initialize()
@@ -2611,10 +2611,10 @@ async def test_initialize_failure_offloads_recursive_cleanup(tmp_path):
         return function(*args, **kwargs)
 
     with (
-        patch("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path),
-        patch("cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/bin/grok"),
+        patch("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path),
+        patch("museloop.providers.grok_cli.shutil.which", return_value="/bin/grok"),
         patch(
-            "cli_agent_orchestrator.providers.grok_cli.wait_for_shell",
+            "museloop.providers.grok_cli.wait_for_shell",
             new=AsyncMock(return_value=True),
         ),
         patch.object(
@@ -2622,9 +2622,9 @@ async def test_initialize_failure_offloads_recursive_cleanup(tmp_path):
             "_wait_for_startup_ready",
             new=AsyncMock(side_effect=TimeoutError("Grok CLI initialization timed out after 60s")),
         ),
-        patch("cli_agent_orchestrator.providers.grok_cli.get_backend", return_value=backend),
-        patch("cli_agent_orchestrator.providers.grok_cli.asyncio.to_thread", observing_to_thread),
-        patch("cli_agent_orchestrator.services.status_monitor.status_monitor.notify_input_sent"),
+        patch("museloop.providers.grok_cli.get_backend", return_value=backend),
+        patch("museloop.providers.grok_cli.asyncio.to_thread", observing_to_thread),
+        patch("museloop.services.status_monitor.status_monitor.notify_input_sent"),
     ):
         with pytest.raises(TimeoutError, match="Grok CLI initialization"):
             await provider.initialize()
@@ -2641,9 +2641,9 @@ def test_atomic_write_repairs_existing_permissive_mode(tmp_path):
 
 
 def test_streamable_http_is_written_as_grok_http():
-    """Reproduced by review 3 on #584: CAO and Grok name the same transport differently.
+    """Reproduced by review 3 on #584: MUSELOOP and Grok name the same transport differently.
 
-    The Agent Plugins ``mcp.json`` schema and CAO's mapper use the MCP spec's
+    The Agent Plugins ``mcp.json`` schema and MUSELOOP's mapper use the MCP spec's
     ``streamable-http``; Grok's TOML calls it ``http``. Before the alias, wiring
     Grok into plugin delivery meant a schema-valid plugin server raised
     ``ProviderError`` out of ``_render_mcp_config`` — during terminal creation,
@@ -2671,7 +2671,7 @@ def test_the_profile_load_is_wrapped_in_plugin_delivery(tmp_path, monkeypatch):
     transport row — passing the module name instead of the ``ProviderType`` value
     would silently fall through to the stdio-only default.
     """
-    from cli_agent_orchestrator.models.provider import ProviderType
+    from museloop.models.provider import ProviderType
 
     calls = []
 
@@ -2679,16 +2679,16 @@ def test_the_profile_load_is_wrapped_in_plugin_delivery(tmp_path, monkeypatch):
         calls.append((profile, provider))
         return profile
 
-    monkeypatch.setattr("cli_agent_orchestrator.providers.grok_cli.CAO_HOME_DIR", tmp_path)
-    monkeypatch.setattr("cli_agent_orchestrator.providers.grok_cli._with_plugin_mcp", spy)
+    monkeypatch.setattr("museloop.providers.grok_cli.MUSELOOP_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.grok_cli._with_plugin_mcp", spy)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.providers.grok_cli.load_agent_profile",
+        "museloop.providers.grok_cli.load_agent_profile",
         lambda _name: _profile(),
     )
 
     provider = make_provider(agent_profile="analyst")
     with patch(
-        "cli_agent_orchestrator.providers.grok_cli.shutil.which", return_value="/usr/bin/grok"
+        "museloop.providers.grok_cli.shutil.which", return_value="/usr/bin/grok"
     ):
         provider._build_grok_command()
 

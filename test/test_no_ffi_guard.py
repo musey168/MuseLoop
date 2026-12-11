@@ -52,7 +52,7 @@ def _fake_graph(extra_packages: list[dict] | None = None) -> dict:
     rather than the "implausibly small graph" refusal.
     """
     packages = [
-        {"name": "cao-tui", "version": "0.1.0", "dependencies": []},
+        {"name": "museloop-tui", "version": "0.1.0", "dependencies": []},
         {"name": "thiserror", "version": "2.0.19", "dependencies": []},
         {"name": "serde", "version": "1.0.229", "dependencies": []},
     ]
@@ -63,7 +63,7 @@ def _fake_graph(extra_packages: list[dict] | None = None) -> dict:
 def _run_main(monkeypatch, graph: dict, tmp_path: Path) -> int:
     """Run the real ``main()`` against a synthetic graph, stubbing only the cargo call."""
     manifest = tmp_path / "Cargo.toml"
-    manifest.write_text('[package]\nname = "cao-tui"\n')
+    manifest.write_text('[package]\nname = "museloop-tui"\n')
     monkeypatch.setattr(assert_no_ffi, "load_graph", lambda _path: graph)
     return assert_no_ffi.main(["--manifest-path", str(manifest)])
 
@@ -158,16 +158,16 @@ def test_implausibly_small_graph_is_refused_even_with_the_root_crate(monkeypatch
     Separate from the empty-graph case on purpose. An empty graph is caught twice over — by
     the floor AND by the missing-root check — so it cannot tell the two guards apart: setting
     ``MIN_PLAUSIBLE_PACKAGES = 0`` leaves the empty-graph test green, which was measured.
-    This graph contains ``cao-tui``, so the root check is satisfied and only the floor can
+    This graph contains ``museloop-tui``, so the root check is satisfied and only the floor can
     reject it. That makes the floor independently load-bearing rather than incidentally
     shadowed. (#321)
     """
-    graph = {"packages": [{"name": "cao-tui", "version": "0.1.0", "dependencies": []}]}
+    graph = {"packages": [{"name": "museloop-tui", "version": "0.1.0", "dependencies": []}]}
     assert _run_main(monkeypatch, graph, tmp_path) == 2
 
 
 def test_graph_without_the_root_crate_is_refused(monkeypatch, tmp_path):
-    """A graph that does not contain ``cao-tui`` is the wrong graph — refuse to judge it."""
+    """A graph that does not contain ``museloop-tui`` is the wrong graph — refuse to judge it."""
     graph = {
         "packages": [
             {"name": "some-other-project", "version": "1.0.0", "dependencies": []},
@@ -181,7 +181,7 @@ def test_graph_without_the_root_crate_is_refused(monkeypatch, tmp_path):
 def test_cargo_metadata_failure_is_a_failed_check(monkeypatch, tmp_path):
     """If ``cargo metadata`` errors, the check must fail — never green on missing data."""
     manifest = tmp_path / "Cargo.toml"
-    manifest.write_text('[package]\nname = "cao-tui"\n')
+    manifest.write_text('[package]\nname = "museloop-tui"\n')
 
     def _boom(_path):
         raise RuntimeError("cargo metadata exited 101")
@@ -197,7 +197,7 @@ def test_missing_manifest_is_a_failed_check(tmp_path):
 def test_unparseable_metadata_json_fails(monkeypatch, tmp_path):
     """Unparseable JSON from cargo must fail closed, exercising the real ``load_graph``."""
     manifest = tmp_path / "Cargo.toml"
-    manifest.write_text('[package]\nname = "cao-tui"\n')
+    manifest.write_text('[package]\nname = "museloop-tui"\n')
 
     class _Proc:
         returncode = 0
@@ -213,7 +213,7 @@ def test_unparseable_metadata_json_fails(monkeypatch, tmp_path):
 def test_nonzero_cargo_exit_raises(monkeypatch, tmp_path):
     """A non-zero ``cargo metadata`` exit must raise, not return a partial graph."""
     manifest = tmp_path / "Cargo.toml"
-    manifest.write_text('[package]\nname = "cao-tui"\n')
+    manifest.write_text('[package]\nname = "museloop-tui"\n')
 
     class _Proc:
         returncode = 101
@@ -232,7 +232,7 @@ def test_load_graph_passes_locked(monkeypatch, tmp_path):
     Without it cargo may re-resolve, and the graph checked would not be the graph built.
     """
     manifest = tmp_path / "Cargo.toml"
-    manifest.write_text('[package]\nname = "cao-tui"\n')
+    manifest.write_text('[package]\nname = "museloop-tui"\n')
     seen: dict = {}
 
     class _Proc:
@@ -255,7 +255,7 @@ def test_load_graph_passes_locked(monkeypatch, tmp_path):
 
 def test_no_cargo_on_path_is_a_failed_check(monkeypatch, tmp_path):
     manifest = tmp_path / "Cargo.toml"
-    manifest.write_text('[package]\nname = "cao-tui"\n')
+    manifest.write_text('[package]\nname = "museloop-tui"\n')
     monkeypatch.setattr(assert_no_ffi.shutil, "which", lambda _n: None)
     with pytest.raises(RuntimeError, match="cargo not found"):
         assert_no_ffi.load_graph(manifest)

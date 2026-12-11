@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from cli_agent_orchestrator.services.agui.refusal import (
+from museloop.services.agui.refusal import (
     REFUSAL_EVENT_TYPE,
     RefusalLimiter,
     get_refusal_limiter,
@@ -16,7 +16,7 @@ from cli_agent_orchestrator.services.agui.refusal import (
     reset_refusal_limiter,
     ring_share_reached,
 )
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     AGUI_RAW,
     GENERATIVE_UI_COMPONENTS,
     to_agui_event,
@@ -153,7 +153,7 @@ def test_the_singleton_resets() -> None:
 def test_a_second_creator_waiting_on_the_lock_reuses_the_first_limiter(monkeypatch) -> None:
     """The double-checked lock: a caller that saw no limiter, then waited on the
     lock while another created one, must reuse it, not replace it."""
-    from cli_agent_orchestrator.services.agui import refusal
+    from museloop.services.agui import refusal
 
     reset_refusal_limiter()
     created = RefusalLimiter()
@@ -178,7 +178,7 @@ def test_the_ring_share_is_a_tenth_of_the_ring() -> None:
 
 
 def test_the_event_log_counts_refusal_rows_in_its_ring() -> None:
-    from cli_agent_orchestrator.services.event_log_service import EventLog
+    from museloop.services.event_log_service import EventLog
 
     log = EventLog()
     for i in range(3):
@@ -206,7 +206,7 @@ def test_folding_keeps_the_buckets_bounded() -> None:
 def test_the_visible_prefix_is_short_and_the_hash_keeps_names_apart() -> None:
     """#1295 review (P3): the cleaned prefix is caller text and is kept short; the hash keeps
     names that share a long prefix apart."""
-    from cli_agent_orchestrator.services.agui.refusal import (
+    from museloop.services.agui.refusal import (
         REFUSAL_NAME_PREFIX_CHARS,
         refusal_name,
     )

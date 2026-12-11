@@ -21,7 +21,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from cli_agent_orchestrator.services import (
+from museloop.services import (
     execution_manifest,
     frozen_run_memory,
     plan_identifier,
@@ -32,10 +32,10 @@ from cli_agent_orchestrator.services import (
 @pytest.fixture()
 def journalled_run(tmp_path, monkeypatch):
     """A script run with a frozen manifest whose memory record is EMPTY, as the freeze leaves it."""
-    from cli_agent_orchestrator import constants
-    from cli_agent_orchestrator.clients import database as database_client
+    from museloop import constants
+    from museloop.clients import database as database_client
 
-    path = tmp_path / "cao.db"
+    path = tmp_path / "museloop.db"
     monkeypatch.setattr(constants, "DATABASE_FILE", path)
     monkeypatch.setattr(database_client, "DATABASE_FILE", path, raising=False)
     monkeypatch.setattr(workflow_journal, "DATABASE_FILE", path, raising=False)
@@ -68,7 +68,7 @@ def resolves(monkeypatch):
 
     def _resolve(terminal_id, task_description):
         calls.append((terminal_id, task_description))
-        return "<cao-memory>LIVE BLOCK</cao-memory>"
+        return "<museloop-memory>LIVE BLOCK</museloop-memory>"
 
     monkeypatch.setattr(frozen_run_memory, "_resolve_live", _resolve)
     return calls
@@ -80,16 +80,16 @@ def resolves(monkeypatch):
 
 
 def test_v2_live_resolution_keeps_first_1000_task_characters(monkeypatch):
-    from cli_agent_orchestrator.services import memory_gateway, settings_service
+    from museloop.services import memory_gateway, settings_service
 
-    gateway = Mock(return_value="<cao-memory>synthetic</cao-memory>")
+    gateway = Mock(return_value="<museloop-memory>synthetic</museloop-memory>")
     monkeypatch.setattr(memory_gateway, "memory_context_for_terminal", gateway)
     monkeypatch.setattr(
         settings_service, "get_memory_injection_v2_settings", lambda: {"mode": "v2"}
     )
     assert (
         frozen_run_memory._resolve_live("worker", "x" * 1100)
-        == "<cao-memory>synthetic</cao-memory>"
+        == "<museloop-memory>synthetic</museloop-memory>"
     )
     gateway.assert_called_once_with("worker", task_description="x" * 1000)
 
@@ -181,7 +181,7 @@ def test_filling_the_record_does_not_change_the_plan_id(journalled_run, resolves
 def test_the_first_terminal_resolves_and_records(journalled_run, resolves):
     block = frozen_run_memory.frozen_memory_for(journalled_run, "term-1", "do the task")
 
-    assert block == "<cao-memory>LIVE BLOCK</cao-memory>"
+    assert block == "<museloop-memory>LIVE BLOCK</museloop-memory>"
     stored = execution_manifest.parse(workflow_journal.get_run(journalled_run).manifest_json)
     assert stored is not None
     assert stored.memory.content == block
@@ -203,7 +203,7 @@ def test_concurrent_first_fills_return_the_persisted_winner(journalled_run, monk
 
     def _resolve(terminal_id, task_description):
         both_resolvers_started.wait(timeout=2)
-        return f"<cao-memory>{terminal_id}</cao-memory>"
+        return f"<museloop-memory>{terminal_id}</museloop-memory>"
 
     monkeypatch.setattr(frozen_run_memory, "_resolve_live", _resolve)
 
@@ -247,7 +247,7 @@ def test_a_resume_reads_the_record_and_never_resolves(journalled_run, resolves):
 
     replayed = frozen_run_memory.frozen_memory_for(journalled_run, "term-fresh", "task")
 
-    assert replayed == "<cao-memory>LIVE BLOCK</cao-memory>"
+    assert replayed == "<museloop-memory>LIVE BLOCK</museloop-memory>"
     assert resolves == [], "a resume must never re-resolve — that is FR-9's whole point"
 
 
@@ -341,7 +341,7 @@ def test_with_memory_does_not_clear_a_redaction_flag_the_freeze_set():
 
 def test_with_memory_bounds_an_oversized_block_and_flags_it():
     """The freeze measured a document with NO memory, so filling it can exceed a bound that passed."""
-    from cli_agent_orchestrator.constants import WORKFLOW_MANIFEST_MAX_BYTES
+    from museloop.constants import WORKFLOW_MANIFEST_MAX_BYTES
 
     envelope = execution_manifest.build(
         plan_id="plan-v1:x", source_hash="s", inputs={}, repo_baseline={}
@@ -379,7 +379,7 @@ def test_missing_row_never_selects_live_memory_for_known_script(
     import logging
     from types import SimpleNamespace
 
-    from cli_agent_orchestrator.services import settings_service, workflow_service
+    from museloop.services import settings_service, workflow_service
 
     monkeypatch.setattr(workflow_journal, "get_run", lambda key: None)
     monkeypatch.setattr(
@@ -392,7 +392,7 @@ def test_missing_row_never_selects_live_memory_for_known_script(
     )
     settings = tmp_path / "settings.json"
     monkeypatch.setattr(settings_service, "SETTINGS_FILE", settings)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     for enforced in (False, True):
         settings.write_text(json.dumps({"workflow": {"require_approval": enforced}}))
         caplog.clear()
@@ -416,9 +416,9 @@ def test_remote_memory_resolution_uses_gateway_not_local_service(
     journalled_run, monkeypatch, mocker
 ):
     """F5: the frozen path must select the same remote owner as live terminals."""
-    from cli_agent_orchestrator.services import memory_gateway, memory_service
+    from museloop.services import memory_gateway, memory_service
 
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner.invalid")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner.invalid")
     gateway = mocker.patch.object(
         memory_gateway, "memory_context_for_terminal", return_value="REMOTE BLOCK"
     )
@@ -443,9 +443,9 @@ def test_remote_gateway_freezes_owner_context_without_local_curator(
     journalled_run, monkeypatch, mocker
 ):
     """Exercise the real gateway branch, stubbing only context lookup and HTTP."""
-    from cli_agent_orchestrator.services import memory_gateway
+    from museloop.services import memory_gateway
 
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner.invalid")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner.invalid")
     context = {"terminal_id": "term-remote", "cwd": "/project"}
     mocker.patch.object(memory_gateway.MemoryService, "_get_terminal_context", return_value=context)
     local_curator = mocker.patch.object(
@@ -472,7 +472,7 @@ def test_journal_read_failure_withholds_only_known_script_memory(
     import logging
     from types import SimpleNamespace
 
-    from cli_agent_orchestrator.services import workflow_service
+    from museloop.services import workflow_service
 
     def fail_read(_run_id):
         raise RuntimeError("journal unavailable")
@@ -504,9 +504,9 @@ def test_journal_read_failure_withholds_only_known_script_memory(
 @pytest.fixture()
 def remote_gateway(monkeypatch, mocker):
     """Route resolution through the real gateway, with only HTTP and terminal-context lookup stubbed."""
-    from cli_agent_orchestrator.services import memory_gateway, memory_service
+    from museloop.services import memory_gateway, memory_service
 
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner.invalid")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner.invalid")
     context = {"terminal_id": "term-remote", "session_name": "s", "cwd": "/project"}
     mocker.patch.object(memory_service.MemoryService, "_get_terminal_context", return_value=context)
     curator = mocker.patch.object(
@@ -566,9 +566,9 @@ def test_remote_owner_failure_withholds_memory_without_raising(
 def test_local_switch_off_withholds_remote_memory_without_calling_owner(
     journalled_run, monkeypatch, mocker
 ):
-    from cli_agent_orchestrator.services import memory_gateway, memory_service, settings_service
+    from museloop.services import memory_gateway, memory_service, settings_service
 
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner.invalid")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner.invalid")
     monkeypatch.setattr(settings_service, "is_memory_enabled", lambda: False)
     post = mocker.patch.object(memory_gateway, "_post")
     context_lookup = mocker.patch.object(memory_service.MemoryService, "_get_terminal_context")
@@ -592,8 +592,8 @@ def test_e2e_run_agent_step_completes_on_remote_owner_404(journalled_run, remote
     import asyncio
     from unittest.mock import AsyncMock, MagicMock
 
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
-    from cli_agent_orchestrator.services import agent_step
+    from museloop.models.terminal import TerminalStatus
+    from museloop.services import agent_step
 
     memory_gateway, _ = remote_gateway
     mocker.patch.object(memory_gateway.requests, "post", return_value=_http_error_response(404))
@@ -618,7 +618,7 @@ def test_e2e_run_agent_step_completes_on_remote_owner_404(journalled_run, remote
             "kiro_cli",
             "dev",
             "x",
-            env_vars={"CAO_WORKFLOW_RUN_ID": journalled_run, "CAO_WORKFLOW_GENERATION": "1"},
+            env_vars={"MUSELOOP_WORKFLOW_RUN_ID": journalled_run, "MUSELOOP_WORKFLOW_GENERATION": "1"},
         )
     )
 

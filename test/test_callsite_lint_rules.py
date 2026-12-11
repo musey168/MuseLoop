@@ -66,47 +66,47 @@ ENUM_SUBSET_ALLOWLIST = {
     # "settled, safe to act" pair. ERROR/UNKNOWN/PROCESSING/WAITING_USER_ANSWER
     # are all deliberately excluded: acting on them is the bug.
     (
-        "cli_agent_orchestrator/cli/commands/session.py",
+        "museloop/cli/commands/session.py",
         "TerminalStatus",
         "COMPLETED, IDLE",
     ): "settled-status pair; a session is reported done only when not busy",
     (
-        "cli_agent_orchestrator/providers/codex.py",
+        "museloop/providers/codex.py",
         "TerminalStatus",
         "COMPLETED, IDLE",
     ): "launch readiness gate: the CLI has reached a prompt",
     (
-        "cli_agent_orchestrator/providers/copilot_cli.py",
+        "museloop/providers/copilot_cli.py",
         "TerminalStatus",
         "COMPLETED, IDLE",
     ): "launch readiness gate: the CLI has reached a prompt",
     (
-        "cli_agent_orchestrator/providers/grok_cli.py",
+        "museloop/providers/grok_cli.py",
         "TerminalStatus",
         "COMPLETED, IDLE",
     ): "launch readiness gate: the CLI has reached a prompt",
     (
-        "cli_agent_orchestrator/providers/kimi_cli.py",
+        "museloop/providers/kimi_cli.py",
         "TerminalStatus",
         "COMPLETED, IDLE",
     ): "launch readiness gate: the CLI has reached a prompt",
     (
-        "cli_agent_orchestrator/providers/minimax_code.py",
+        "museloop/providers/minimax_code.py",
         "TerminalStatus",
         "COMPLETED, IDLE",
     ): "launch readiness gate: the CLI has reached a prompt",
     (
-        "cli_agent_orchestrator/services/inbox_service.py",
+        "museloop/services/inbox_service.py",
         "TerminalStatus",
         "COMPLETED, IDLE",
     ): (2, "delivery is allowed only into a settled terminal"),
     (
-        "cli_agent_orchestrator/services/memory_service.py",
+        "museloop/services/memory_service.py",
         "TerminalStatus",
         "COMPLETED, IDLE",
     ): "settled-status pair; memory capture waits for a quiet terminal",
     (
-        "cli_agent_orchestrator/services/status_monitor.py",
+        "museloop/services/status_monitor.py",
         "TerminalStatus",
         "COMPLETED, IDLE",
     ): (4, "settled-status pair; the monitor's idle/completed transitions"),
@@ -114,22 +114,22 @@ ENUM_SUBSET_ALLOWLIST = {
     # The complement pair. #896 lives here: WAITING_USER_ANSWER must never be
     # treated as merely slow, so it is named alongside PROCESSING on purpose.
     (
-        "cli_agent_orchestrator/services/inbox_service.py",
+        "museloop/services/inbox_service.py",
         "TerminalStatus",
         "PROCESSING, WAITING_USER_ANSWER",
     ): "busy pair (#896): a dialog is not a delivery window",
     (
-        "cli_agent_orchestrator/services/status_monitor.py",
+        "museloop/services/status_monitor.py",
         "TerminalStatus",
         "PROCESSING, WAITING_USER_ANSWER",
     ): (2, "busy pair (#896): a dialog is not a delivery window"),
     (
-        "cli_agent_orchestrator/utils/terminal.py",
+        "museloop/utils/terminal.py",
         "TerminalStatus",
         "PROCESSING, WAITING_USER_ANSWER",
     ): "busy pair (#896): keep polling rather than declaring done",
     (
-        "cli_agent_orchestrator/services/status_monitor.py",
+        "museloop/services/status_monitor.py",
         "TerminalStatus",
         "PROCESSING, UNKNOWN",
     ): "not-yet-settled pair: UNKNOWN is treated as still-starting, not as done",
@@ -138,7 +138,7 @@ ENUM_SUBSET_ALLOWLIST = {
     # a later delivery can clear; PROVIDER_ERROR and INIT_FAILED are permanent, and
     # a member added later is failed too until someone decides it is transient.
     (
-        "cli_agent_orchestrator/services/inbox_service.py",
+        "museloop/services/inbox_service.py",
         "TerminalInputBlockedReason",
         "IDENTITY_PENDING, WAITING_USER_ANSWER",
     ): "transient refusals (#896, #1074): a dialog closes, an identity check completes",
@@ -147,76 +147,76 @@ ENUM_SUBSET_ALLOWLIST = {
     # subset below is the complement of RUNNING in some combination, which is
     # exactly the "terminal state" question these sites ask.
     (
-        "cli_agent_orchestrator/api/main.py",
+        "museloop/api/main.py",
         "RunState",
         "CANCELLED, COMPLETED, FAILED",
     ): (2, "every terminal RunState (the complement of RUNNING)"),
     (
-        "cli_agent_orchestrator/api/main.py",
+        "museloop/api/main.py",
         "RunState",
         "CANCELLED, FAILED",
     ): "unsuccessful terminal states; COMPLETED is handled separately",
     (
-        "cli_agent_orchestrator/services/script_runner.py",
+        "museloop/services/script_runner.py",
         "RunState",
         "CANCELLED, COMPLETED, FAILED",
     ): "every terminal RunState (the complement of RUNNING)",
     (
-        "cli_agent_orchestrator/services/workflow_service.py",
+        "museloop/services/workflow_service.py",
         "RunState",
         "CANCELLED, COMPLETED, FAILED",
     ): "every terminal RunState (the complement of RUNNING)",
     (
-        "cli_agent_orchestrator/services/workflow_service.py",
+        "museloop/services/workflow_service.py",
         "RunState",
         "CANCELLED, COMPLETED",
     ): "states that stop further step dispatch without being a failure",
     (
-        "cli_agent_orchestrator/services/workflow_service.py",
+        "museloop/services/workflow_service.py",
         "RunState",
         "CANCELLED, FAILED",
     ): (2, "unsuccessful terminal states; COMPLETED is handled separately"),
     (
-        "cli_agent_orchestrator/services/workflow_service.py",
+        "museloop/services/workflow_service.py",
         "StepState",
         "COMPLETED, COMPLETED_UNVALIDATED",
     ): (3, "both 'the step ran' states; validation status is a separate axis"),
     # ---- memory scope ----
     # MemoryScope has five members. Both subsets are real partitions of it.
     (
-        "cli_agent_orchestrator/api/main.py",
+        "museloop/api/main.py",
         "MemoryScope",
         "AGENT, SESSION",
     ): (2, "the two scopes that require an owning id in the request"),
     (
-        "cli_agent_orchestrator/services/memory_service.py",
+        "museloop/services/memory_service.py",
         "MemoryScope",
         "AGENT, SESSION",
     ): (7, "the two scopes that require an owning id"),
     (
-        "cli_agent_orchestrator/services/memory_service.py",
+        "museloop/services/memory_service.py",
         "MemoryScope",
         "GLOBAL, PROJECT, SESSION",
     ): "the complement of {AGENT, FEDERATED}: scopes with no agent owner",
     # ---- provider parsing ----
     (
-        "cli_agent_orchestrator/providers/kimi_cli.py",
+        "museloop/providers/kimi_cli.py",
         "KimiDialect",
         "CODE, LEGACY",
     ): "the two recognised dialects; UNKNOWN is the fallthrough by design",
     (
-        "cli_agent_orchestrator/providers/kimi_transcript.py",
+        "museloop/providers/kimi_transcript.py",
         "KimiLineKind",
         "FINAL_BULLET, USER_INPUT",
     ): "the two line kinds that bound an answer region",
     (
-        "cli_agent_orchestrator/providers/kimi_transcript.py",
+        "museloop/providers/kimi_transcript.py",
         "KimiLineKind",
         "LIVE_SWARM_PROGRESS, SWARM_PROGRESS",
     ): (4, "both swarm-progress spellings; neither is transcript content"),
     # ---- misc ----
     (
-        "cli_agent_orchestrator/backends/base.py",
+        "museloop/backends/base.py",
         "TerminalCleanupOutcome",
         "ABSENT, DELETED",
     ): "the two outcomes that mean the terminal is gone",
@@ -271,24 +271,24 @@ def test_enum_subset_literals_are_deliberate() -> None:
 BARE_TIMEOUT_ALLOWLIST = {
     # ---- subprocess calls: a wall-clock cap on a local binary ----
     (
-        "cli_agent_orchestrator/clients/tmux.py",
+        "museloop/clients/tmux.py",
         "run(timeout=5)",
     ): "`ps` on the local host; 5s is a liveness cap, not a derived bound",
     (
-        "cli_agent_orchestrator/providers/cursor_cli.py",
+        "museloop/providers/cursor_cli.py",
         "run(timeout=3)",
     ): "`cursor --version` probe; the comment above it states the intent",
     (
-        "cli_agent_orchestrator/services/memory_service.py",
+        "museloop/services/memory_service.py",
         "run(timeout=2)",
     ): "`git config --get remote.origin.url`; docstring cites laggy NFS",
     (
-        "cli_agent_orchestrator/backends/herdr_backend.py",
+        "museloop/backends/herdr_backend.py",
         "run(timeout=30)",
     ): "SUSPECT: one 30s cap for every `herdr` subcommand, from snapshot to "
     "session create. No stated derivation and no per-command differentiation.",
     (
-        "cli_agent_orchestrator/services/herdr_inbox_service.py",
+        "museloop/services/herdr_inbox_service.py",
         "run(timeout=10)",
     ): (
         3,
@@ -296,21 +296,21 @@ BARE_TIMEOUT_ALLOWLIST = {
         "independent literals in one module with no shared constant.",
     ),
     (
-        "cli_agent_orchestrator/services/herdr_inbox_service.py",
+        "museloop/services/herdr_inbox_service.py",
         "run(timeout=5)",
     ): "SUSPECT: a fourth herdr literal in the same module, a different number "
     "again. These four want one module-level constant.",
     (
-        "cli_agent_orchestrator/services/flow_service.py",
+        "museloop/services/flow_service.py",
         "to_thread(timeout=30)",
     ): "flow script cap; the comment above derives the off-loop hop from it",
-    # ---- HTTP calls to the CAO API from the CLI ----
+    # ---- HTTP calls to the MUSELOOP API from the CLI ----
     (
-        "cli_agent_orchestrator/utils/terminal.py",
+        "museloop/utils/terminal.py",
         "get(timeout=2)",
     ): "/health probe; short on purpose so backend selection cannot hang",
     (
-        "cli_agent_orchestrator/utils/terminal.py",
+        "museloop/utils/terminal.py",
         "get(timeout=5)",
     ): (
         3,
@@ -318,17 +318,17 @@ BARE_TIMEOUT_ALLOWLIST = {
         "the comment at the first site states the relationship",
     ),
     (
-        "cli_agent_orchestrator/cli/commands/launch.py",
+        "museloop/cli/commands/launch.py",
         "get(timeout=5)",
     ): "single status read on the launch path",
     (
-        "cli_agent_orchestrator/services/agui/base.py",
+        "museloop/services/agui/base.py",
         "post(timeout=10)",
     ): "SUSPECT: AG-UI emit to the local API. This is the #787 shape -- a "
     "hard-coded HTTP timeout with a settings-driven sibling elsewhere in the "
     "tree. Worth checking against server.mcp_request_timeout's precedent.",
     (
-        "cli_agent_orchestrator/services/terminal_service.py",
+        "museloop/services/terminal_service.py",
         "post(timeout=5)",
     ): "elastic-broker release notify; best-effort and already in try/except",
     # ---- provider launch readiness ----
@@ -336,56 +336,56 @@ BARE_TIMEOUT_ALLOWLIST = {
     # made that literal the module constant SHELL_WAIT_TIMEOUT_S, which
     # utils.init_allowance reads to size the client wait.
     (
-        "cli_agent_orchestrator/providers/mock_cli.py",
+        "museloop/providers/mock_cli.py",
         "wait_for_shell(timeout=10)",
     ): "test-double provider; the number has no production consequence",
     (
-        "cli_agent_orchestrator/providers/mock_cli.py",
+        "museloop/providers/mock_cli.py",
         "wait_until_status(timeout=15)",
     ): "test-double provider; the number has no production consequence",
     (
-        "cli_agent_orchestrator/providers/copilot_cli.py",
+        "museloop/providers/copilot_cli.py",
         "_accept_trust_prompts(timeout=10)",
     ): "first trust-dialog pass, longer than the retry below it",
     (
-        "cli_agent_orchestrator/providers/copilot_cli.py",
+        "museloop/providers/copilot_cli.py",
         "_accept_trust_prompts(timeout=5)",
     ): "second trust-dialog pass; shorter because the dialog is already up",
     (
-        "cli_agent_orchestrator/providers/opencode_cli.py",
+        "museloop/providers/opencode_cli.py",
         "wait_until_status(timeout=120)",
     ): "the comment above derives 120s from first-run npm install plus "
     "concurrent multi-agent launches -- this is the shape the rule wants, "
     "except the number is still a literal rather than a named constant",
     (
-        "cli_agent_orchestrator/providers/hermes.py",
+        "museloop/providers/hermes.py",
         "wait_until_status(timeout=120)",
     ): "SUSPECT: the same 120s as opencode_cli but with no comment and no "
     "shared constant. If both derive from provider_init_timeout (#710 raised "
     "that allowance), neither should be reading a literal.",
     # ---- in-process waits ----
     (
-        "cli_agent_orchestrator/api/main.py",
+        "museloop/api/main.py",
         "wait_for(timeout=1)",
     ): "asyncio.wait_for on a local queue; bounds a single request handler",
     (
-        "cli_agent_orchestrator/api/main.py",
+        "museloop/api/main.py",
         "wait_for(timeout=3)",
     ): "asyncio.wait_for on a local queue; bounds a single request handler",
     (
-        "cli_agent_orchestrator/cli/commands/agent.py",
+        "museloop/cli/commands/agent.py",
         "join(timeout=1)",
     ): "thread join on shutdown; a join timeout is a give-up, not a budget",
     (
-        "cli_agent_orchestrator/services/fifo_reader.py",
+        "museloop/services/fifo_reader.py",
         "join(timeout=2)",
     ): (2, "thread join on shutdown; a join timeout is a give-up, not a budget"),
     (
-        "cli_agent_orchestrator/decisions/shadow.py",
+        "museloop/decisions/shadow.py",
         "wait(timeout=0.5)",
     ): "grace period for cancelled shadow tasks; shadow work is discardable",
     (
-        "cli_agent_orchestrator/services/vault/writer.py",
+        "museloop/services/vault/writer.py",
         "_file_lock(timeout=10)",
     ): "advisory file-lock acquisition for one vault write",
 }
@@ -452,13 +452,13 @@ STALENESS_MARKER = "staleness-ok"
 STALENESS_OPT_OUT: dict = {}
 
 STALENESS_CALL_SITES = {
-    ("cli_agent_orchestrator/cli/commands/launch.py", STALENESS_FUNC): (
+    ("museloop/cli/commands/launch.py", STALENESS_FUNC): (
         "initial-delivery wait after launch"
     ),
-    ("cli_agent_orchestrator/cli/commands/session.py", STALENESS_FUNC): (
-        "`cao session send` wait for the agent to settle"
+    ("museloop/cli/commands/session.py", STALENESS_FUNC): (
+        "`museloop session send` wait for the agent to settle"
     ),
-    ("cli_agent_orchestrator/cli/commands/worker.py", STALENESS_FUNC): (
+    ("museloop/cli/commands/worker.py", STALENESS_FUNC): (
         2,
         "worker-loop waits (two sites, `send` and the interactive loop) for "
         "the assigned turn to finish -- reviewed as exactly two; a third "
@@ -502,7 +502,7 @@ def test_every_poll_until_done_passes_a_generation_floor() -> None:
     """Every ``poll_until_done`` call site passes ``min_generation`` or opts out (#735).
 
     The parameter landed with PR #999 (``POST /terminals/{id}/input`` returns the
-    turn's ``dispatch_boundary``; ``cao session send`` passes it here), so this
+    turn's ``dispatch_boundary``; ``museloop session send`` passes it here), so this
     rule is ARMED: it used to skip while the contract was absent, and now fails
     outright if the parameter ever disappears again, because the call sites
     that pass it would then be broken rather than merely ungated. A site that
@@ -552,7 +552,7 @@ def _admission_kwargs() -> tuple:
     """
     from dataclasses import fields
 
-    from cli_agent_orchestrator.services.manifest_freeze import FrozenManifest
+    from museloop.services.manifest_freeze import FrozenManifest
 
     frozen_fields = {field.name for field in fields(FrozenManifest)}
     return tuple(sorted(frozen_fields & cl.declared_parameters(ADMISSION_FUNC)))
@@ -564,10 +564,10 @@ ADMISSION_KWARGS = _admission_kwargs()
 #: that admits a script run has to be reviewed for the same obligation, so a
 #: new caller fails here first.
 ADMISSION_CALL_SITES = {
-    ("cli_agent_orchestrator/services/script_runner.py", ADMISSION_FUNC): (
+    ("museloop/services/script_runner.py", ADMISSION_FUNC): (
         "blocking script-run start (Step 0b): guard built from frozen.profile_set"
     ),
-    ("cli_agent_orchestrator/api/main.py", ADMISSION_FUNC): (
+    ("museloop/api/main.py", ADMISSION_FUNC): (
         "async script-run submit (Step 4b): guard built from frozen.profile_set"
     ),
 }

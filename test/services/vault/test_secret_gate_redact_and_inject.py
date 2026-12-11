@@ -4,7 +4,7 @@ Ruling (maintainer, 2026-10-21): under ``warn`` a secret-bearing note is indexed
 and recallable, but every credential-shaped span is replaced by
 ``[REDACTED:<pattern>]`` before note text reaches an agent, by injection or by
 recall. Raw bytes pass only through a per-finding acceptance in the note's own
-frontmatter, ``cao.secret_ok: [{pattern, sha256}]``, bound to the pattern name
+frontmatter, ``museloop.secret_ok: [{pattern, sha256}]``, bound to the pattern name
 and the SHA-256 of the exact matched span. A boolean or pattern-only acceptance
 is refused. Acceptances are reported in status so the record is never silent.
 
@@ -28,9 +28,9 @@ from test.services.vault.test_vault_injection_renderer import (
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.clients.database import VaultFindingModel, VaultNoteModel
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.services.secret_gate import (
+from museloop.clients.database import VaultFindingModel, VaultNoteModel
+from museloop.services import settings_service
+from museloop.services.secret_gate import (
     fingerprint_secrets,
     normalize_line_endings,
     pattern_names,
@@ -38,23 +38,23 @@ from cli_agent_orchestrator.services.secret_gate import (
     redact_secrets_with_acceptances,
     span_sha256,
 )
-from cli_agent_orchestrator.services.vault.binding import VaultBinding, resolve
-from cli_agent_orchestrator.services.vault.config import VaultConfig
-from cli_agent_orchestrator.services.vault.parser import (
+from museloop.services.vault.binding import VaultBinding, resolve
+from museloop.services.vault.config import VaultConfig
+from museloop.services.vault.parser import (
     frontmatter_boundary,
     parse_note,
     secret_acceptances,
     secret_scan_text,
     split_frontmatter,
 )
-from cli_agent_orchestrator.services.vault.reader import (
+from museloop.services.vault.reader import (
     NO_REQUESTER_IDENTITY,
     load_candidate,
     resolve_candidates,
 )
-from cli_agent_orchestrator.services.vault.reconcile import reconcile
+from museloop.services.vault.reconcile import reconcile
 
-SOURCE_ROOT = Path(__file__).parents[3] / "src" / "cli_agent_orchestrator"
+SOURCE_ROOT = Path(__file__).parents[3] / "src" / "museloop"
 NOTE_RELPATH = "Projects/CAO Design/Design.md"
 
 _AWS_DOC_SAMPLE = "wJalrXUtn" + "FEMI/K7MD" + "ENG/bPxRf" + "iCYEXAMPL" + "EKEY"
@@ -201,9 +201,9 @@ def _warn_renderer(tmp_path, monkeypatch):
     return service, session_factory, vault_root, warn_config, vault
 
 
-def _write_note(vault_root, body: str, *, cao_extra: str = "") -> Path:
+def _write_note(vault_root, body: str, *, museloop_extra: str = "") -> Path:
     note = vault_root / "Projects" / "CAO Design" / "Design.md"
-    note.write_text(f"---\ncao:\n  key: design\n{cao_extra}---\n{body}", encoding="utf-8")
+    note.write_text(f"---\nmuseloop:\n  key: design\n{museloop_extra}---\n{body}", encoding="utf-8")
     return note
 
 
@@ -412,7 +412,7 @@ def test_three_level_nesting_blames_the_nearest_unaccepted_match():
 
 def test_reader_parses_frontmatter_only_when_the_body_has_a_match(tmp_path, monkeypatch):
     """P3: a clean note costs one cascade; frontmatter is parsed only to apply acceptances."""
-    from cli_agent_orchestrator.services.vault import reader as reader_module
+    from museloop.services.vault import reader as reader_module
 
     _service, _session_factory, vault_root, warn_config, vault = _warn_renderer(
         tmp_path, monkeypatch
@@ -452,7 +452,7 @@ def test_fingerprint_is_independent_of_line_endings_inside_the_span():
 
 def test_crlf_note_accepts_the_fingerprint_scan_printed(tmp_path, monkeypatch):
     """A span that crosses a CRLF line break is served raw with the printed fingerprint."""
-    from cli_agent_orchestrator.cli.commands import memory as memory_cli
+    from museloop.cli.commands import memory as memory_cli
 
     _service, session_factory, vault_root, warn_config, vault = _warn_renderer(
         tmp_path, monkeypatch
@@ -461,7 +461,7 @@ def test_crlf_note_accepts_the_fingerprint_scan_printed(tmp_path, monkeypatch):
     printed = _printed_fingerprints(memory_cli, monkeypatch, warn_config, vault)
     assert [p for p, _h, _i in printed] == ["bearer_token"]
     _write_note(
-        vault_root, _CRLF_SPAN_BODY, cao_extra=_acceptances_yaml([(p, h) for p, h, _i in printed])
+        vault_root, _CRLF_SPAN_BODY, museloop_extra=_acceptances_yaml([(p, h) for p, h, _i in printed])
     )
     _reconcile(vault, "warn-crlf")
 
@@ -492,7 +492,7 @@ def test_a_match_starting_in_the_h1_is_redacted_on_every_model_bound_path(
     first, leaving the value alone with nothing to match it, so the note was
     indexed ``secret_detected`` while the agent was served the raw bytes.
     """
-    from cli_agent_orchestrator.cli.commands import memory as memory_cli
+    from museloop.cli.commands import memory as memory_cli
 
     body, pattern, must_not_leak, served = _H1_SPAN_ROWS[name]
     service, session_factory, vault_root, warn_config, vault = _warn_renderer(tmp_path, monkeypatch)
@@ -529,7 +529,7 @@ def test_a_marker_spanning_the_h1_fails_safe_and_an_acceptance_restores_the_line
     the note holds, never the credential. Accepting the printed fingerprint puts
     the line break back, so only the H1 line goes.
     """
-    from cli_agent_orchestrator.cli.commands import memory as memory_cli
+    from museloop.cli.commands import memory as memory_cli
 
     body = f"# Deploy token\n{_BEARER_VALUE}"
     _service, _session_factory, vault_root, warn_config, vault = _warn_renderer(
@@ -541,7 +541,7 @@ def test_a_marker_spanning_the_h1_fails_safe_and_an_acceptance_restores_the_line
 
     assert _recall(warn_config).content == ""
 
-    _write_note(vault_root, body, cao_extra=_acceptances_yaml([(p, h) for p, h, _i in printed]))
+    _write_note(vault_root, body, museloop_extra=_acceptances_yaml([(p, h) for p, h, _i in printed]))
     accepted = _recall(warn_config)
 
     assert accepted is not None
@@ -561,7 +561,7 @@ def test_the_reader_scans_exactly_the_text_the_scanner_fingerprints():
         f"# Notes\r\nAPI token\r\n{_BEARER_VALUE}\r\n"
         f"aws{_LINE_SEPARATOR}access: {_AWS_DOC_SAMPLE}\r\n"
     )
-    text = f"---\r\ncao:\r\n  key: design\r\n---\r\n{body}"
+    text = f"---\r\nmuseloop:\r\n  key: design\r\n---\r\n{body}"
 
     scanned = secret_scan_text(split_frontmatter(normalize_line_endings(text), 4096))
     read = secret_scan_text(split_frontmatter(text, 4096))
@@ -585,7 +585,7 @@ def test_strip_leading_h1_leaves_every_byte_but_one_lf_delimited_line():
     had fingerprinted. Splitting on LF keeps the transform to what it is for:
     dropping one leading heading line.
     """
-    from cli_agent_orchestrator.services.vault.reader import _strip_leading_h1
+    from museloop.services.vault.reader import _strip_leading_h1
 
     for separator in ("\u2028", "\u2029", "\v", "\f", "\x85"):
         assert _strip_leading_h1(f"# Title\nkept{separator}text") == f"kept{separator}text"
@@ -662,7 +662,7 @@ def test_presentation_transforms_run_only_on_the_redacted_text():
 def test_acceptance_with_matching_pattern_and_hash_passes_raw_bytes(tmp_path, monkeypatch):
     service, session_factory, vault_root, warn_config, vault = _warn_renderer(tmp_path, monkeypatch)
     digest = span_sha256(_SECRET_BODY)
-    _write_note(vault_root, _SECRET_BODY, cao_extra=_acceptance_yaml("secret_assignment", digest))
+    _write_note(vault_root, _SECRET_BODY, museloop_extra=_acceptance_yaml("secret_assignment", digest))
     _reconcile(vault, "warn-accept")
 
     recalled = _recall(warn_config)
@@ -687,7 +687,7 @@ def test_acceptance_with_wrong_hash_is_not_honoured(tmp_path, monkeypatch):
         tmp_path, monkeypatch
     )
     wrong = span_sha256(_SECRET_BODY + "x")
-    _write_note(vault_root, _SECRET_BODY, cao_extra=_acceptance_yaml("secret_assignment", wrong))
+    _write_note(vault_root, _SECRET_BODY, museloop_extra=_acceptance_yaml("secret_assignment", wrong))
     _reconcile(vault, "warn-wrong-hash")
 
     recalled = _recall(warn_config)
@@ -705,7 +705,7 @@ def test_acceptance_with_right_hash_but_wrong_pattern_is_not_honoured(tmp_path, 
         tmp_path, monkeypatch
     )
     digest = span_sha256(_SECRET_BODY)
-    _write_note(vault_root, _SECRET_BODY, cao_extra=_acceptance_yaml("bearer_token", digest))
+    _write_note(vault_root, _SECRET_BODY, museloop_extra=_acceptance_yaml("bearer_token", digest))
     _reconcile(vault, "warn-wrong-pattern")
 
     recalled = _recall(warn_config)
@@ -718,7 +718,7 @@ def test_nested_credential_passes_raw_when_every_printed_fingerprint_is_accepted
     tmp_path, monkeypatch
 ):
     """The P2-2 scenario end to end: accept exactly what ``--fingerprints`` printed."""
-    from cli_agent_orchestrator.cli.commands import memory as memory_cli
+    from museloop.cli.commands import memory as memory_cli
 
     service, session_factory, vault_root, warn_config, vault = _warn_renderer(tmp_path, monkeypatch)
     _write_note(vault_root, _ENV_TOKEN_BODY)
@@ -728,7 +728,7 @@ def test_nested_credential_passes_raw_when_every_printed_fingerprint_is_accepted
         ("bearer_token", ""),
     ]
     _write_note(
-        vault_root, _ENV_TOKEN_BODY, cao_extra=_acceptances_yaml([(p, h) for p, h, _i in printed])
+        vault_root, _ENV_TOKEN_BODY, museloop_extra=_acceptances_yaml([(p, h) for p, h, _i in printed])
     )
     _reconcile(vault, "warn-nested-accept-all")
 
@@ -756,7 +756,7 @@ def test_nested_credential_with_only_the_inner_acceptance_is_redacted_and_report
     """An accepted span inside an unaccepted match is redacted, and status does not call it served."""
     service, session_factory, vault_root, warn_config, vault = _warn_renderer(tmp_path, monkeypatch)
     inner_pair = fingerprint_secrets(_ENV_TOKEN_BODY).fingerprints[0]
-    _write_note(vault_root, _ENV_TOKEN_BODY, cao_extra=_acceptances_yaml([inner_pair]))
+    _write_note(vault_root, _ENV_TOKEN_BODY, museloop_extra=_acceptances_yaml([inner_pair]))
     _reconcile(vault, "warn-nested-inner-only")
 
     recalled = _recall(warn_config)
@@ -790,15 +790,15 @@ def test_nested_credential_with_only_the_inner_acceptance_is_redacted_and_report
     ids=["boolean", "pattern_only", "bare_name", "sha_not_hex", "unknown_pattern", "short_hash"],
 )
 def test_malformed_acceptance_quarantines_the_note(secret_ok, tmp_path, monkeypatch):
-    """Anything but a list of {pattern, sha256} is an invalid cao block, not a bypass."""
+    """Anything but a list of {pattern, sha256} is an invalid museloop block, not a bypass."""
     _service, session_factory, vault_root, warn_config, vault = _warn_renderer(
         tmp_path, monkeypatch
     )
-    _write_note(vault_root, _SECRET_BODY, cao_extra=secret_ok)
+    _write_note(vault_root, _SECRET_BODY, museloop_extra=secret_ok)
     _reconcile(vault, "warn-malformed")
 
     assert _note_status(session_factory) == "quarantined"
-    assert "invalid_cao_block" in _findings(session_factory)
+    assert "invalid_museloop_block" in _findings(session_factory)
     assert _recall(warn_config) is None
 
 
@@ -806,7 +806,7 @@ def test_acceptance_is_inert_on_a_reject_mapping(tmp_path, monkeypatch):
     """reject is unchanged: the note is quarantined and the acceptance is reported inert."""
     _service, session_factory, vault_root, config = _injectable_renderer(tmp_path, monkeypatch)
     digest = span_sha256(_SECRET_BODY)
-    _write_note(vault_root, _SECRET_BODY, cao_extra=_acceptance_yaml("secret_assignment", digest))
+    _write_note(vault_root, _SECRET_BODY, museloop_extra=_acceptance_yaml("secret_assignment", digest))
     _reconcile(config.vaults[0], "reject-accept")
 
     assert _note_status(session_factory) == "quarantined"
@@ -824,14 +824,14 @@ def test_acceptance_is_read_from_the_note_so_a_changed_secret_is_redacted(tmp_pa
         tmp_path, monkeypatch
     )
     digest = span_sha256(_SECRET_BODY)
-    _write_note(vault_root, _SECRET_BODY, cao_extra=_acceptance_yaml("secret_assignment", digest))
+    _write_note(vault_root, _SECRET_BODY, museloop_extra=_acceptance_yaml("secret_assignment", digest))
     _reconcile(vault, "warn-drift")
     assert _recall(warn_config).content.strip() == _SECRET_BODY
 
     _write_note(
         vault_root,
         "password: rotatedvalue99",
-        cao_extra=_acceptance_yaml("secret_assignment", digest),
+        museloop_extra=_acceptance_yaml("secret_assignment", digest),
     )
     recalled = _recall(warn_config)
 
@@ -850,12 +850,12 @@ def test_secret_acceptances_parser_is_fail_closed():
         {"secret_ok": [{"pattern": "secret_assignment", "sha256": digest}]}
     ) == (("secret_assignment", digest),)
     parsed = parse_note(
-        "---\ncao:\n  key: k\n  secret_ok: true\n---\nbody",
+        "---\nmuseloop:\n  key: k\n  secret_ok: true\n---\nbody",
         max_frontmatter_bytes=4096,
         secret_gate="warn",
     )
     assert parsed.finding_code is not None
-    assert parsed.finding_code.value == "invalid_cao_block"
+    assert parsed.finding_code.value == "invalid_museloop_block"
 
 
 # ---------------------------------------------------------------------------
@@ -864,15 +864,15 @@ def test_secret_acceptances_parser_is_fail_closed():
 
 
 def test_status_reports_acceptances(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import status as status_module
-    from cli_agent_orchestrator.services.vault.status import get_vault_status
+    from museloop.services.vault import status as status_module
+    from museloop.services.vault.status import get_vault_status
 
     _service, session_factory, vault_root, warn_config, vault = _warn_renderer(
         tmp_path, monkeypatch
     )
     monkeypatch.setattr(status_module, "SessionLocal", session_factory)
     digest = span_sha256(_SECRET_BODY)
-    _write_note(vault_root, _SECRET_BODY, cao_extra=_acceptance_yaml("secret_assignment", digest))
+    _write_note(vault_root, _SECRET_BODY, museloop_extra=_acceptance_yaml("secret_assignment", digest))
     _reconcile(vault, "warn-status")
 
     result = get_vault_status(warn_config)[0]
@@ -885,7 +885,7 @@ def test_status_reports_acceptances(tmp_path, monkeypatch):
 
 
 def test_scan_fingerprints_shows_pattern_and_hash_without_persisting(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.cli.commands import memory as memory_cli
+    from museloop.cli.commands import memory as memory_cli
 
     _service, session_factory, vault_root, warn_config, vault = _warn_renderer(
         tmp_path, monkeypatch
@@ -906,13 +906,13 @@ def test_scan_fingerprints_shows_pattern_and_hash_without_persisting(tmp_path, m
 
 
 def test_writer_merge_retains_authored_secret_ok():
-    from cli_agent_orchestrator.services.vault.writer import _merge_cao_fields
+    from museloop.services.vault.writer import _merge_museloop_fields
 
     existing = (
-        "---\ncao:\n  key: design\n  managed: true\n  secret_ok:\n"
+        "---\nmuseloop:\n  key: design\n  managed: true\n  secret_ok:\n"
         "    - pattern: secret_assignment\n      sha256: " + "b" * 64 + "\n---\nbody"
     )
-    merged = _merge_cao_fields(existing, {"type": "project"}, frontmatter_boundary(existing))
+    merged = _merge_museloop_fields(existing, {"type": "project"}, frontmatter_boundary(existing))
 
     assert merged["secret_ok"] == [{"pattern": "secret_assignment", "sha256": "b" * 64}]
 

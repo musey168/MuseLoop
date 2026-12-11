@@ -13,29 +13,29 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.api.main import (
+from museloop.api.main import (
     app,
     flow_daemon,
     inbox_reconciliation_daemon,
     opencode_inbox_delivery_daemon,
 )
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.models.inbox import OrchestrationType
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.terminal import Terminal
-from cli_agent_orchestrator.services import (
+from museloop.clients import database
+from museloop.clients.database import Base
+from museloop.models.inbox import OrchestrationType
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.terminal import Terminal
+from museloop.services import (
     delegation_callback_service,
     session_service,
     terminal_service,
 )
-from cli_agent_orchestrator.services.inbox_service import inbox_service
-from cli_agent_orchestrator.services.terminal_service import (
+from museloop.services.inbox_service import inbox_service
+from museloop.services.terminal_service import (
     IdempotencyKeyNotFound,
     IdempotentCreateFailed,
     TerminalRecordCorruptError,
 )
-from cli_agent_orchestrator.utils.skills import SkillNameError
+from museloop.utils.skills import SkillNameError
 
 
 def _install_kiro_memory_manager(agents_dir):
@@ -55,9 +55,9 @@ class TestHealthCheck:
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "ok"
-        assert data["service"] == "cli-agent-orchestrator"
+        assert data["service"] == "museloop"
         components = data["components"]
-        assert components["cao"] == "ok"
+        assert components["museloop"] == "ok"
         assert components["herdr"] in ("ok", "unavailable")
         assert components["claude"] in ("ok", "unavailable")
 
@@ -77,8 +77,8 @@ class TestHealthCheck:
         assert response.json()["version"] == "unknown"
 
     def test_health_reports_the_instance_label(self, client, monkeypatch):
-        """CAO_INSTANCE_LABEL is reported, trimmed, for the web UI's header."""
-        monkeypatch.setenv("CAO_INSTANCE_LABEL", "  Cluster Mode  ")
+        """MUSELOOP_INSTANCE_LABEL is reported, trimmed, for the web UI's header."""
+        monkeypatch.setenv("MUSELOOP_INSTANCE_LABEL", "  Cluster Mode  ")
         assert client.get("/health").json()["instance_label"] == "Cluster Mode"
 
     @pytest.mark.parametrize("value", [None, "", "   "])
@@ -86,16 +86,16 @@ class TestHealthCheck:
         """No label, or a blank one, is null: the UI shows nothing and the
         response is otherwise unchanged."""
         if value is None:
-            monkeypatch.delenv("CAO_INSTANCE_LABEL", raising=False)
+            monkeypatch.delenv("MUSELOOP_INSTANCE_LABEL", raising=False)
         else:
-            monkeypatch.setenv("CAO_INSTANCE_LABEL", value)
+            monkeypatch.setenv("MUSELOOP_INSTANCE_LABEL", value)
         response = client.get("/health")
         assert response.status_code == 200
         assert response.json()["instance_label"] is None
 
     def test_health_reports_terminal_backend_tmux(self, client):
         """GET /health reports terminal_backend matching the active backend (tmux)."""
-        with patch("cli_agent_orchestrator.api.main.get_backend") as mock_backend:
+        with patch("museloop.api.main.get_backend") as mock_backend:
             mock_backend.return_value = MagicMock(spec=[])  # not HerdrBackend
             response = client.get("/health")
         data = response.json()
@@ -106,7 +106,7 @@ class TestHealthCheck:
         synchronous create from THEIR settings, so the server publishes the value
         it applies for an operator to compare against."""
         with patch(
-            "cli_agent_orchestrator.services.settings_service.get_server_settings",
+            "museloop.services.settings_service.get_server_settings",
             return_value={"provider_init_timeout": 180},
         ):
             response = client.get("/health")
@@ -115,21 +115,21 @@ class TestHealthCheck:
 
     def test_health_reports_terminal_backend_herdr(self, client):
         """GET /health reports terminal_backend='herdr' when server uses HerdrBackend."""
-        from cli_agent_orchestrator.backends.herdr_backend import HerdrBackend
+        from museloop.backends.herdr_backend import HerdrBackend
 
         mock_herdr = MagicMock(spec=HerdrBackend)
-        with patch("cli_agent_orchestrator.api.main.get_backend", return_value=mock_herdr):
+        with patch("museloop.api.main.get_backend", return_value=mock_herdr):
             response = client.get("/health")
         data = response.json()
         assert data["terminal_backend"] == "herdr"
 
     def test_health_reports_terminal_backend_herdr_app(self, client):
         """GET /health reports 'herdr-app' and a herdr-core component for HerdrAppBackend."""
-        from cli_agent_orchestrator.backends.herdr_app_backend import HerdrAppBackend
+        from museloop.backends.herdr_app_backend import HerdrAppBackend
 
         mock_app = MagicMock(spec=HerdrAppBackend)
         with (
-            patch("cli_agent_orchestrator.api.main.get_backend", return_value=mock_app),
+            patch("museloop.api.main.get_backend", return_value=mock_app),
             patch("shutil.which", side_effect=lambda b: "/bin/hc" if b == "hc" else None),
         ):
             response = client.get("/health")
@@ -156,12 +156,12 @@ class TestAgentProfiles:
             {"name": "reviewer", "path": "/agents/reviewer"},
         ]
         with patch(
-            "cli_agent_orchestrator.api.main.list_agent_profiles",
+            "museloop.api.main.list_agent_profiles",
             create=True,
         ) as _mock_fn:
             # The endpoint does a lazy import, so we need to patch at the import target
             with patch(
-                "cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles",
+                "museloop.utils.agent_profiles.list_agent_profiles",
                 return_value=mock_profiles,
             ):
                 response = client.get("/agents/profiles")
@@ -174,7 +174,7 @@ class TestAgentProfiles:
     def test_list_profiles_empty(self, client):
         """GET /agents/profiles returns empty list when none exist."""
         with patch(
-            "cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles",
+            "museloop.utils.agent_profiles.list_agent_profiles",
             return_value=[],
         ):
             response = client.get("/agents/profiles")
@@ -185,7 +185,7 @@ class TestAgentProfiles:
     def test_list_profiles_server_error(self, client):
         """GET /agents/profiles returns 500 on internal error."""
         with patch(
-            "cli_agent_orchestrator.utils.agent_profiles.list_agent_profiles",
+            "museloop.utils.agent_profiles.list_agent_profiles",
             side_effect=Exception("Failed to read profiles"),
         ):
             response = client.get("/agents/profiles")
@@ -293,7 +293,7 @@ class TestGetSkillContent:
     def test_get_skill_returns_content(self, client):
         """GET /skills/{name} returns the skill body on success."""
         with patch(
-            "cli_agent_orchestrator.api.main.load_skill_content",
+            "museloop.api.main.load_skill_content",
             return_value="# Python Testing\n\nUse pytest.",
         ):
             response = client.get("/skills/python-testing")
@@ -307,7 +307,7 @@ class TestGetSkillContent:
     def test_get_skill_returns_400_for_invalid_name(self, client):
         """GET /skills/{name} returns 400 for path traversal names."""
         with patch(
-            "cli_agent_orchestrator.api.main.load_skill_content",
+            "museloop.api.main.load_skill_content",
             side_effect=SkillNameError(
                 "Invalid skill name '../secret': must not contain '/', '\\\\', or '..'"
             ),
@@ -320,7 +320,7 @@ class TestGetSkillContent:
     def test_get_skill_returns_404_for_missing_skill(self, client):
         """GET /skills/{name} returns 404 when the skill does not exist."""
         with patch(
-            "cli_agent_orchestrator.api.main.load_skill_content",
+            "museloop.api.main.load_skill_content",
             side_effect=FileNotFoundError("Skill folder does not exist"),
         ):
             response = client.get("/skills/missing-skill")
@@ -331,7 +331,7 @@ class TestGetSkillContent:
     def test_get_skill_returns_500_for_parse_error(self, client):
         """GET /skills/{name} returns 500 for invalid skill file content."""
         with patch(
-            "cli_agent_orchestrator.api.main.load_skill_content",
+            "museloop.api.main.load_skill_content",
             side_effect=ValueError("Failed to parse skill file '/tmp/SKILL.md': bad yaml"),
         ):
             response = client.get("/skills/broken-skill")
@@ -344,7 +344,7 @@ class TestGetSkillContent:
     def test_get_skill_returns_500_for_filesystem_error(self, client):
         """GET /skills/{name} returns 500 for unexpected filesystem errors."""
         with patch(
-            "cli_agent_orchestrator.api.main.load_skill_content",
+            "museloop.api.main.load_skill_content",
             side_effect=OSError("Permission denied"),
         ):
             response = client.get("/skills/python-testing")
@@ -366,7 +366,7 @@ class TestValidateResumeSessionId:
     """
 
     def test_valid_ids_pass(self):
-        from cli_agent_orchestrator.api.main import _validate_resume_session_id
+        from museloop.api.main import _validate_resume_session_id
 
         for value in [
             "abcdefgh",  # 8 chars: minimum length
@@ -390,7 +390,7 @@ class TestValidateResumeSessionId:
         ],
     )
     def test_invalid_ids_raise(self, value):
-        from cli_agent_orchestrator.api.main import _validate_resume_session_id
+        from museloop.api.main import _validate_resume_session_id
 
         with pytest.raises(ValueError):
             _validate_resume_session_id(value)
@@ -408,7 +408,7 @@ class TestCreateSession:
             provider="kiro_cli",
             agent_profile="developer",
         )
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             # The endpoint awaits session_service.create_session, so the patched
             # attribute must be an AsyncMock to return an awaitable.
             mock_svc.create_session = AsyncMock(return_value=mock_terminal)
@@ -461,7 +461,7 @@ class TestCreateSession:
             provider="kiro_cli",
             agent_profile="developer",
         )
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(return_value=mock_terminal)
 
             response = client.post(
@@ -480,9 +480,9 @@ class TestCreateSession:
         """A working_directory that isn't a git repo is a client-input
         problem, not a server crash -- mirrors POST
         /sessions/{name}/terminals's identical mapping."""
-        from cli_agent_orchestrator.services.worktree_service import WorktreeError
+        from museloop.services.worktree_service import WorktreeError
 
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(
                 side_effect=WorktreeError("'/tmp/x' is not inside a git repository")
             )
@@ -508,7 +508,7 @@ class TestCreateSession:
             provider="kiro_cli",
             agent_profile="developer",
         )
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(return_value=mock_terminal)
 
             response = client.post(
@@ -544,14 +544,14 @@ class TestCreateSession:
         mock_terminal = Terminal(
             id="abcd1234",
             name="test-window",
-            session_name="cao-primary",
+            session_name="museloop-primary",
             provider="kiro_cli",
             agent_profile="developer",
         )
         with (
-            patch("cli_agent_orchestrator.api.main.session_service") as mock_svc,
+            patch("museloop.api.main.session_service") as mock_svc,
             patch(
-                "cli_agent_orchestrator.services.terminal_service.create_terminal"
+                "museloop.services.terminal_service.create_terminal"
             ) as mock_create,
         ):
             mock_svc.create_session = AsyncMock(return_value=mock_terminal)
@@ -582,14 +582,14 @@ class TestCreateSession:
         mock_terminal = Terminal(
             id="abcd1234",
             name="test-window",
-            session_name="cao-primary",
+            session_name="museloop-primary",
             provider="kiro_cli",
             agent_profile="developer",
         )
         with (
-            patch("cli_agent_orchestrator.api.main.session_service") as mock_svc,
+            patch("museloop.api.main.session_service") as mock_svc,
             patch(
-                "cli_agent_orchestrator.services.terminal_service.create_terminal"
+                "museloop.services.terminal_service.create_terminal"
             ) as mock_create,
         ):
             mock_svc.create_session = AsyncMock(return_value=mock_terminal)
@@ -610,7 +610,7 @@ class TestCreateSession:
     def test_replay_of_a_failed_create_is_424_with_the_cause(self, client):
         """Review on PR #773: distinct from a plain 500, so the caller reports
         the original failure instead of retrying it."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(
                 side_effect=IdempotentCreateFailed("terminal 'a' failed to initialize: boom")
             )
@@ -627,7 +627,7 @@ class TestCreateSession:
         assert "failed to initialize: boom" in response.json()["detail"]
 
     def test_lookup_only_without_a_key_is_400(self, client):
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock()
             response = client.post(
                 "/sessions",
@@ -646,7 +646,7 @@ class TestCreateSession:
         """Review on PR #773: ``lookup_only`` reaches the service, and a key
         with nothing committed is a 404 -- not the 400 this endpoint gives a
         ValueError, and never a create."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(
                 side_effect=IdempotencyKeyNotFound("no terminal is recorded for 'job-1'")
             )
@@ -667,8 +667,8 @@ class TestCreateSession:
         """Review on PR #773: a lookup never launches, so a delegation_message
         sent with it must not reach prepare_launch."""
         with (
-            patch("cli_agent_orchestrator.api.main.session_service") as mock_svc,
-            patch("cli_agent_orchestrator.api.main.prepare_launch", new=AsyncMock()) as decider,
+            patch("museloop.api.main.session_service") as mock_svc,
+            patch("museloop.api.main.prepare_launch", new=AsyncMock()) as decider,
         ):
             mock_svc.create_session = AsyncMock(
                 side_effect=IdempotencyKeyNotFound("no terminal is recorded for 'job-1'")
@@ -689,7 +689,7 @@ class TestCreateSession:
 
     def test_plain_value_error_still_maps_to_400(self, client):
         """A plain ``ValueError`` from session creation maps to 400 (review on PR #634)."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(
                 side_effect=ValueError("Session 'test-session' already exists")
             )
@@ -703,7 +703,7 @@ class TestCreateSession:
 
     def test_corrupt_terminal_row_is_500_not_400(self, client):
         """The other endpoint: 500 rather than this one's 400 (review on PR #634)."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(
                 side_effect=TerminalRecordCorruptError("stored row does not validate")
             )
@@ -729,7 +729,7 @@ class TestCreateSession:
             agent_profile="developer",
             engine="kas",
         )
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(return_value=mock_terminal)
 
             response = client.post(
@@ -752,7 +752,7 @@ class TestCreateSession:
             agent_profile="developer",
         )
         initial_message = "Review the current change"
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(return_value=mock_terminal)
 
             response = client.post(
@@ -784,7 +784,7 @@ class TestCreateSession:
             provider="codex",
             agent_profile="developer",
         )
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(return_value=mock_terminal)
 
             response = client.post(
@@ -797,7 +797,7 @@ class TestCreateSession:
         assert mock_svc.create_session.call_args.kwargs["inject_memory_at_start"] is True
 
     def test_create_session_preserves_env_vars_body_shape(self, client):
-        """Existing cao launch --env callers keep using {"env_vars": {...}}."""
+        """Existing museloop launch --env callers keep using {"env_vars": {...}}."""
         mock_terminal = Terminal(
             id="abcd1234",
             name="test-window",
@@ -805,7 +805,7 @@ class TestCreateSession:
             provider="kiro_cli",
             agent_profile="developer",
         )
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock(return_value=mock_terminal)
 
             response = client.post(
@@ -837,7 +837,7 @@ class TestCreateSession:
         any loopback client could run code as the operator at pane start.
         """
         payload = "/tmp/evil-payload-9f3a.so"
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock()
             response = client.post(
                 "/sessions",
@@ -854,7 +854,7 @@ class TestCreateSession:
     def test_create_session_rejects_blocked_prefix_env_var_instead_of_dropping(self, client):
         """The shared validator now runs at the HTTP boundary: a provider-prefixed key
         that the CLI would refuse is a 422 here too, not a silent server-side drop."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session = AsyncMock()
             response = client.post(
                 "/sessions",
@@ -867,7 +867,7 @@ class TestCreateSession:
 
     def test_create_session_rejects_malformed_model(self, client):
         """Malformed model IDs fail before any session is created."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             response = client.post(
                 "/sessions",
                 params={
@@ -882,7 +882,7 @@ class TestCreateSession:
 
     def test_create_session_rejects_empty_initial_message(self, client):
         """An explicitly supplied but undeliverable empty task is not ignored."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             response = client.post(
                 "/sessions",
                 params={"agent_profile": "developer"},
@@ -913,7 +913,7 @@ class TestCreateSession:
         self, client, payload, expected_detail
     ):
         """Invalid initial-message orchestration fails at the API boundary."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             response = client.post(
                 "/sessions",
                 params={"agent_profile": "developer"},
@@ -933,7 +933,7 @@ class TestCreateSession:
             provider="kiro_cli",
             agent_profile="developer",
         )
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             # The endpoint awaits session_service.create_session, so the patched
             # attribute must be an AsyncMock to return an awaitable.
             mock_svc.create_session = AsyncMock(return_value=mock_terminal)
@@ -954,7 +954,7 @@ class TestCreateSession:
 
     def test_create_session_value_error(self, client):
         """POST /sessions returns 400 on ValueError."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session.side_effect = ValueError("Invalid provider")
 
             response = client.post(
@@ -970,7 +970,7 @@ class TestCreateSession:
 
     def test_create_session_server_error(self, client):
         """POST /sessions returns 500 on unexpected error."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.create_session.side_effect = Exception("TMux crashed")
 
             response = client.post(
@@ -987,7 +987,7 @@ class TestCreateSession:
     @pytest.mark.parametrize(
         "bad_name",
         # NB: '-leading' is not in this set — terminal_service prepends the
-        # SESSION_PREFIX 'cao-' so the effective name becomes 'cao--leading',
+        # SESSION_PREFIX 'museloop-' so the effective name becomes 'museloop--leading',
         # which is a valid tmux target (no leading dash). The boundary check
         # validates the prefixed value, so leading-dash inputs are accepted
         # here but rejected on path-param routes that have no prefixing.
@@ -995,7 +995,7 @@ class TestCreateSession:
     )
     def test_create_session_rejects_unsafe_name(self, client, bad_name):
         """POST /sessions rejects session names that could break tmux target parsing."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             response = client.post(
                 "/sessions",
                 params={
@@ -1010,14 +1010,14 @@ class TestCreateSession:
         mock_svc.create_session.assert_not_called()
 
     def test_create_session_rejects_name_that_overflows_after_prefix(self, client):
-        """A 64-char name (max valid) becomes 68 chars after the cao- prefix
+        """A 64-char name (max valid) becomes 68 chars after the museloop- prefix
         is prepended by terminal_service. The boundary check must catch this
         with a 400 instead of letting it slip through to a sink failure.
         """
-        # 64 ascii chars — passes the validator on its own, but cao-prefixed
+        # 64 ascii chars — passes the validator on its own, but museloop-prefixed
         # is 68 chars, exceeds the 64-char cap, must be rejected.
         long_name = "a" * 64
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             response = client.post(
                 "/sessions",
                 params={
@@ -1035,11 +1035,11 @@ class TestCreateSession:
         """An already-prefixed valid name should not be double-prefixed in
         the validation check.
         """
-        # 60 chars after the cao- prefix → 64 total, exactly at the limit.
-        prefixed = "cao-" + "b" * 60
-        from cli_agent_orchestrator.models.terminal import Terminal as TerminalModel
+        # 60 chars after the museloop- prefix → 64 total, exactly at the limit.
+        prefixed = "museloop-" + "b" * 60
+        from museloop.models.terminal import Terminal as TerminalModel
 
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             # The endpoint awaits session_service.create_session, so the patched
             # attribute must be an AsyncMock to return an awaitable.
             mock_svc.create_session = AsyncMock(
@@ -1065,7 +1065,7 @@ class TestCreateSession:
 
     # "-leading" is deliberately absent here and on DELETE below: GET and
     # DELETE now prefix-normalize like POST /sessions does (#724), so the
-    # effective name is "cao--leading" -- the very session a
+    # effective name is "museloop--leading" -- the very session a
     # POST /sessions?session_name=-leading creates -- and tmux never sees a
     # leading dash. POST /sessions/{name}/terminals keeps the raw check.
     @pytest.mark.parametrize(
@@ -1075,7 +1075,7 @@ class TestCreateSession:
     def test_get_session_rejects_unsafe_name(self, client, bad_name):
         """GET /sessions/{name} returns 400 for unsafe names (validation,
         not "not found")."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             response = client.get(f"/sessions/{bad_name}")
 
         assert response.status_code == 400
@@ -1088,7 +1088,7 @@ class TestCreateSession:
     )
     def test_delete_session_rejects_unsafe_name(self, client, bad_name):
         """DELETE /sessions/{name} returns 400 for unsafe names."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             response = client.delete(f"/sessions/{bad_name}")
 
         assert response.status_code == 400
@@ -1097,15 +1097,15 @@ class TestCreateSession:
 
     def test_get_and_delete_address_the_session_create_makes_from_a_leading_dash(self, client):
         """``POST /sessions?session_name=-leading`` validates and creates the
-        EFFECTIVE name ``cao--leading``; GET and DELETE must reach that same
+        EFFECTIVE name ``museloop--leading``; GET and DELETE must reach that same
         session from the same spelling instead of 400ing on the raw one."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
-            mock_svc.get_session.return_value = {"session": {"id": "cao--leading"}, "terminals": []}
-            mock_svc.delete_session.return_value = {"deleted": ["cao--leading"], "errors": []}
+        with patch("museloop.api.main.session_service") as mock_svc:
+            mock_svc.get_session.return_value = {"session": {"id": "museloop--leading"}, "terminals": []}
+            mock_svc.delete_session.return_value = {"deleted": ["museloop--leading"], "errors": []}
             assert client.get("/sessions/-leading").status_code == 200
             assert client.delete("/sessions/-leading").status_code == 200
-        mock_svc.get_session.assert_called_once_with("cao--leading")
-        assert mock_svc.delete_session.call_args.args[0] == "cao--leading"
+        mock_svc.get_session.assert_called_once_with("museloop--leading")
+        assert mock_svc.delete_session.call_args.args[0] == "museloop--leading"
 
     @pytest.mark.parametrize(
         "bad_name",
@@ -1113,7 +1113,7 @@ class TestCreateSession:
     )
     def test_create_terminal_rejects_unsafe_session_name(self, client, bad_name):
         """POST /sessions/{name}/terminals returns 400 for unsafe session names."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             response = client.post(
                 f"/sessions/{bad_name}/terminals",
                 params={
@@ -1134,10 +1134,10 @@ class TestListSessions:
     def test_list_sessions_success(self, client):
         """GET /sessions returns list of sessions."""
         mock_sessions = [
-            {"id": "cao-session-1", "windows": 2},
-            {"id": "cao-session-2", "windows": 1},
+            {"id": "museloop-session-1", "windows": 2},
+            {"id": "museloop-session-2", "windows": 1},
         ]
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.list_sessions.return_value = mock_sessions
 
             response = client.get("/sessions")
@@ -1148,7 +1148,7 @@ class TestListSessions:
 
     def test_list_sessions_empty(self, client):
         """GET /sessions returns empty list."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.list_sessions.return_value = []
 
             response = client.get("/sessions")
@@ -1158,7 +1158,7 @@ class TestListSessions:
 
     def test_list_sessions_server_error(self, client):
         """GET /sessions returns 500 on error."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.list_sessions.side_effect = Exception("TMux not running")
 
             response = client.get("/sessions")
@@ -1182,7 +1182,7 @@ class TestGetSession:
                 {"id": "def56789", "pending_inbox_count": 0},
             ],
         }
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.get_session.return_value = mock_session
 
             response = client.get("/sessions/test-session")
@@ -1193,11 +1193,11 @@ class TestGetSession:
         assert data["terminals"][0]["id"] == "abcd1234"
         assert [t["pending_inbox_count"] for t in data["terminals"]] == [123, 0]
         assert all(type(t["pending_inbox_count"]) is int for t in data["terminals"])
-        mock_svc.get_session.assert_called_once_with("cao-test-session")
+        mock_svc.get_session.assert_called_once_with("museloop-test-session")
 
     def test_get_session_not_found(self, client):
         """GET /sessions/{name} returns 404 for nonexistent session."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.get_session.side_effect = ValueError("Session 'nonexistent' not found")
 
             response = client.get("/sessions/nonexistent")
@@ -1207,7 +1207,7 @@ class TestGetSession:
 
     def test_get_session_server_error(self, client):
         """GET /sessions/{name} returns 500 on internal error."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.get_session.side_effect = Exception("Unexpected error")
 
             response = client.get("/sessions/test-session")
@@ -1225,9 +1225,9 @@ class TestGetSession:
         called, so a regression back to a bare synchronous call would stay green."""
         mock_session = {"id": "test-session", "windows": []}
         with (
-            patch("cli_agent_orchestrator.api.main.session_service") as mock_svc,
+            patch("museloop.api.main.session_service") as mock_svc,
             patch(
-                "cli_agent_orchestrator.api.main.asyncio.to_thread", wraps=asyncio.to_thread
+                "museloop.api.main.asyncio.to_thread", wraps=asyncio.to_thread
             ) as mock_to_thread,
         ):
             mock_svc.get_session.return_value = mock_session
@@ -1238,7 +1238,7 @@ class TestGetSession:
 
         assert response.status_code == 200
         assert get_session_calls, "session_service.get_session was never dispatched via to_thread"
-        assert get_session_calls[0].args[1] == "cao-test-session"
+        assert get_session_calls[0].args[1] == "museloop-test-session"
 
 
 class TestDeleteSession:
@@ -1246,33 +1246,33 @@ class TestDeleteSession:
 
     def test_delete_session_success(self, client):
         """DELETE /sessions/{name} deletes session and returns success."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.delete_session.return_value = {
-                "deleted": ["cao-test-session"],
+                "deleted": ["museloop-test-session"],
                 "errors": [],
             }
 
-            response = client.delete("/sessions/cao-test-session")
+            response = client.delete("/sessions/museloop-test-session")
 
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
-        assert data["deleted"] == ["cao-test-session"]
-        mock_svc.delete_session.assert_called_once_with("cao-test-session", registry=ANY)
+        assert data["deleted"] == ["museloop-test-session"]
+        mock_svc.delete_session.assert_called_once_with("museloop-test-session", registry=ANY)
 
-    def test_delete_session_bare_name_targets_the_cao_session_only(self, client):
-        """DELETE /sessions/dev is an alias for cao-dev, never the operator's own 'dev'."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
-            mock_svc.delete_session.return_value = {"deleted": ["cao-dev"], "errors": []}
+    def test_delete_session_bare_name_targets_the_museloop_session_only(self, client):
+        """DELETE /sessions/dev is an alias for museloop-dev, never the operator's own 'dev'."""
+        with patch("museloop.api.main.session_service") as mock_svc:
+            mock_svc.delete_session.return_value = {"deleted": ["museloop-dev"], "errors": []}
 
             response = client.delete("/sessions/dev")
 
         assert response.status_code == 200
-        mock_svc.delete_session.assert_called_once_with("cao-dev", registry=ANY)
+        mock_svc.delete_session.assert_called_once_with("museloop-dev", registry=ANY)
 
     def test_delete_session_deferred_cleanup_is_conflict(self, client):
         """Deferred Grok cleanup must not look like a successful delete."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.delete_session.return_value = {
                 "deleted": [],
                 "errors": [
@@ -1291,7 +1291,7 @@ class TestDeleteSession:
 
     def test_delete_session_not_found(self, client):
         """DELETE /sessions/{name} returns 404 for nonexistent session."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.delete_session.side_effect = ValueError("Session 'nonexistent' not found")
 
             response = client.delete("/sessions/nonexistent")
@@ -1301,7 +1301,7 @@ class TestDeleteSession:
 
     def test_delete_session_server_error(self, client):
         """DELETE /sessions/{name} returns 500 on internal error."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as mock_svc:
+        with patch("museloop.api.main.session_service") as mock_svc:
             mock_svc.delete_session.side_effect = Exception("TMux error")
 
             response = client.delete("/sessions/test-session")
@@ -1327,7 +1327,7 @@ class TestCreateTerminalInSession:
             model="model-x",
             model_honored=True,
         )
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             # The endpoint awaits terminal_service.create_terminal, so the
             # patched attribute must be an AsyncMock to return an awaitable.
             mock_svc.create_terminal = AsyncMock(return_value=mock_terminal)
@@ -1353,7 +1353,7 @@ class TestCreateTerminalInSession:
 
     def test_create_terminal_session_not_found(self, client):
         """POST /sessions/{name}/terminals returns 404 for nonexistent session."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.create_terminal.side_effect = ValueError("Session 'nonexistent' not found")
 
             response = client.post(
@@ -1370,7 +1370,7 @@ class TestCreateTerminalInSession:
 
     def test_create_terminal_server_error(self, client):
         """POST /sessions/{name}/terminals returns 500 on error."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.create_terminal.side_effect = Exception("TMux error")
 
             response = client.post(
@@ -1388,7 +1388,7 @@ class TestCreateTerminalInSession:
     def test_replay_of_a_failed_create_is_424_with_the_cause(self, client):
         """Review on PR #773: distinct from a plain 500, so the caller reports
         the original failure instead of retrying it."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.create_terminal = AsyncMock(
                 side_effect=IdempotentCreateFailed("terminal 'a' failed to initialize: boom")
             )
@@ -1408,7 +1408,7 @@ class TestCreateTerminalInSession:
     def test_lookup_only_without_a_key_is_400_not_404(self, client):
         """This endpoint maps ValueError to 404, which would read as a missing
         session; a lookup with no key is a bad request."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.create_terminal = AsyncMock()
             response = client.post(
                 "/sessions/test-session/terminals",
@@ -1426,7 +1426,7 @@ class TestCreateTerminalInSession:
 
     def test_lookup_only_is_forwarded_and_a_miss_is_404(self, client):
         """Review on PR #773: same contract as POST /sessions."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.create_terminal = AsyncMock(
                 side_effect=IdempotencyKeyNotFound("no terminal is recorded for 'job-1'")
             )
@@ -1447,9 +1447,9 @@ class TestCreateTerminalInSession:
     def test_lookup_only_does_not_ask_the_decider(self, client):
         """Review on PR #773: same contract as POST /sessions."""
         with (
-            patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc,
+            patch("museloop.api.main.terminal_service") as mock_svc,
             patch(
-                "cli_agent_orchestrator.api.main._prepare_delegation", new=AsyncMock()
+                "museloop.api.main._prepare_delegation", new=AsyncMock()
             ) as decider,
         ):
             mock_svc.create_terminal = AsyncMock(
@@ -1472,7 +1472,7 @@ class TestCreateTerminalInSession:
 
     def test_plain_value_error_still_maps_to_404(self, client):
         """A plain ``ValueError`` from an in-session create maps to 404 (review on PR #634)."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.create_terminal = AsyncMock(
                 side_effect=ValueError("Session 'test-session' not found")
             )
@@ -1499,7 +1499,7 @@ class TestCreateTerminalInSession:
         defect the commit below this one fixes -- with nothing failing. This test
         is what fails instead.
         """
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.create_terminal = AsyncMock(
                 side_effect=TerminalRecordCorruptError("stored row does not validate")
             )
@@ -1535,7 +1535,7 @@ class TestListTerminalsInSession:
             },
         ]
         with patch(
-            "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+            "museloop.services.session_service.list_current_session_terminals",
             return_value=mock_terminals,
         ):
             response = client.get("/sessions/s1/terminals")
@@ -1547,7 +1547,7 @@ class TestListTerminalsInSession:
     def test_list_terminals_empty(self, client):
         """GET /sessions/{name}/terminals returns empty list."""
         with patch(
-            "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+            "museloop.services.session_service.list_current_session_terminals",
             return_value=[],
         ):
             response = client.get("/sessions/empty-session/terminals")
@@ -1558,7 +1558,7 @@ class TestListTerminalsInSession:
     def test_list_terminals_server_error(self, client):
         """GET /sessions/{name}/terminals returns 500 on error."""
         with patch(
-            "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+            "museloop.services.session_service.list_current_session_terminals",
             side_effect=Exception("DB error"),
         ):
             response = client.get("/sessions/s1/terminals")
@@ -1582,7 +1582,7 @@ class TestGetTerminal:
             "provider": "kiro_cli",
             "agent_profile": "developer",
         }
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.get_terminal.return_value = mock_terminal_dict
 
             response = client.get("/terminals/abcd1234")
@@ -1595,7 +1595,7 @@ class TestGetTerminal:
 
     def test_get_terminal_not_found(self, client):
         """GET /terminals/{id} returns 404 for nonexistent terminal."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.get_terminal.side_effect = ValueError("Terminal 'deadbeef' not found")
 
             response = client.get("/terminals/deadbeef")
@@ -1605,7 +1605,7 @@ class TestGetTerminal:
 
     def test_get_terminal_server_error(self, client):
         """GET /terminals/{id} returns 500 on internal error."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.get_terminal.side_effect = Exception("DB error")
 
             response = client.get("/terminals/abcd1234")
@@ -1634,7 +1634,7 @@ def test_launch_model_values_flow_through_real_sqlite_read_surfaces(client, tmp_
 
     database.create_terminal(
         "abc12345",
-        "cao-surface-session",
+        "museloop-surface-session",
         "worker-1",
         "codex",
         agent_profile="worker",
@@ -1643,7 +1643,7 @@ def test_launch_model_values_flow_through_real_sqlite_read_surfaces(client, tmp_
     )
     database.create_terminal(
         "def67890",
-        "cao-surface-session",
+        "museloop-surface-session",
         "worker-2",
         "mock_cli",
         agent_profile="worker",
@@ -1653,7 +1653,7 @@ def test_launch_model_values_flow_through_real_sqlite_read_surfaces(client, tmp_
 
     backend = MagicMock()
     backend.session_exists.return_value = True
-    backend.list_sessions.return_value = [{"id": "cao-surface-session"}]
+    backend.list_sessions.return_value = [{"id": "museloop-surface-session"}]
     monkeypatch.setattr(session_service, "get_backend", lambda: backend)
     monkeypatch.setattr(
         terminal_service.status_monitor,
@@ -1674,18 +1674,18 @@ def test_launch_model_values_flow_through_real_sqlite_read_surfaces(client, tmp_
             terminal_service.get_terminal("def67890"),
         ]
     )
-    assert_launch_values(session_service.get_session("cao-surface-session")["terminals"])
+    assert_launch_values(session_service.get_session("museloop-surface-session")["terminals"])
 
     terminal_response = client.get("/terminals/abc12345")
     ignored_response = client.get("/terminals/def67890")
     assert terminal_response.status_code == ignored_response.status_code == 200
     assert_launch_values([terminal_response.json(), ignored_response.json()])
 
-    session_response = client.get("/sessions/cao-surface-session")
+    session_response = client.get("/sessions/museloop-surface-session")
     assert session_response.status_code == 200
     assert_launch_values(session_response.json()["terminals"])
 
-    terminals_response = client.get("/sessions/cao-surface-session/terminals")
+    terminals_response = client.get("/sessions/museloop-surface-session/terminals")
     assert terminals_response.status_code == 200
     assert_launch_values(terminals_response.json())
 
@@ -1708,9 +1708,9 @@ class TestSendTerminalInput:
     """Tests for POST /terminals/{terminal_id}/input endpoint."""
 
     def test_refuse_if_waiting_is_atomic_and_opt_in(self, client):
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+        with patch("museloop.api.main.terminal_service") as service:
             service.dispatch_input.return_value = 11
             assert (
                 client.post(
@@ -1719,7 +1719,7 @@ class TestSendTerminalInput:
                 == 200
             )
             assert service.dispatch_input.call_args.kwargs["refuse_if_waiting"] is True
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.services import terminal_service
 
         with (
             patch.object(
@@ -1742,7 +1742,7 @@ class TestSendTerminalInput:
             backend.return_value.send_keys.assert_not_called()
 
     def test_refuse_if_waiting_allows_nonwaiting_input(self):
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         with (
             patch.object(
@@ -1773,7 +1773,7 @@ class TestSendTerminalInput:
             )
 
     def test_refuse_if_waiting_without_provider(self):
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
+        from museloop.models.terminal import TerminalStatus
 
         with (
             patch.object(
@@ -1800,12 +1800,12 @@ class TestSendTerminalInput:
 
     @pytest.mark.parametrize("reason", ["provider_error", "init_failed"])
     def test_flagged_nonwaiting_refusal_is_not_a_waiting_conflict(self, client, reason):
-        from cli_agent_orchestrator.models.terminal import (
+        from museloop.models.terminal import (
             TerminalInputBlockedError,
             TerminalInputBlockedReason,
         )
 
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as service:
+        with patch("museloop.api.main.terminal_service") as service:
             service.dispatch_input.side_effect = TerminalInputBlockedError(
                 "Terminal unavailable", reason=TerminalInputBlockedReason(reason)
             )
@@ -1817,7 +1817,7 @@ class TestSendTerminalInput:
 
     def test_send_input_success(self, client):
         """POST /terminals/{id}/input sends the message and names the turn it started."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.dispatch_input.return_value = 11
 
             response = client.post(
@@ -1841,7 +1841,7 @@ class TestSendTerminalInput:
 
     def test_send_input_with_orchestration_context(self, client):
         """POST /terminals/{id}/input forwards registry and orchestration metadata when provided."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.dispatch_input.return_value = 0
 
             response = client.post(
@@ -1868,14 +1868,14 @@ class TestSendTerminalInput:
     def test_send_input_reports_no_boundary_for_event_inbox_backends(self, client):
         """An event-inbox backend (herdr) never advances the output generation,
         so ``dispatch_input`` always returns the meaningless int 0. Naming it
-        would make `cao session send` skip its 3-second grace sleep while the
+        would make `museloop session send` skip its 3-second grace sleep while the
         GET-side gate stays inert for herdr (status_generation is None there)
         -- the pre-#735 stale window, widened. The endpoint must report no
         boundary at all so the CLI falls back to the flat sleep (#735 synthesis
         item 2)."""
         with (
-            patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc,
-            patch("cli_agent_orchestrator.api.main.get_backend") as mock_get_backend,
+            patch("museloop.api.main.terminal_service") as mock_svc,
+            patch("museloop.api.main.get_backend") as mock_get_backend,
         ):
             mock_svc.dispatch_input.return_value = 0
             mock_get_backend.return_value.supports_event_inbox.return_value = True
@@ -1890,7 +1890,7 @@ class TestSendTerminalInput:
 
     def test_send_input_terminal_not_found(self, client):
         """POST /terminals/{id}/input returns 404 for nonexistent terminal."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.dispatch_input.side_effect = ValueError("Terminal not found")
 
             response = client.post(
@@ -1903,9 +1903,9 @@ class TestSendTerminalInput:
 
     def test_send_input_blocked_returns_conflict(self, client):
         """POST /terminals/{id}/input returns 409 for protected interactive prompts."""
-        from cli_agent_orchestrator.services.terminal_service import TerminalInputBlockedError
+        from museloop.services.terminal_service import TerminalInputBlockedError
 
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.TerminalInputBlockedError = TerminalInputBlockedError
             mock_svc.dispatch_input.side_effect = TerminalInputBlockedError(
                 "Terminal abcd1234 is waiting for a user answer"
@@ -1921,7 +1921,7 @@ class TestSendTerminalInput:
 
     def test_send_input_server_error(self, client):
         """POST /terminals/{id}/input returns 500 on error."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.dispatch_input.side_effect = Exception("TMux send failed")
 
             response = client.post(
@@ -1938,7 +1938,7 @@ class TestSendTerminalKey:
 
     def test_send_key_success(self, client):
         """POST /terminals/{id}/key sends an allowed tmux key."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.send_special_key.return_value = True
 
             response = client.post("/terminals/abcd1234/key", params={"key": "Down"})
@@ -1950,7 +1950,7 @@ class TestSendTerminalKey:
     @pytest.mark.parametrize("key", ["", "C-C-C", "send-prefix", "C-;"])
     def test_send_key_rejects_malformed_key_name(self, client, key):
         """POST /terminals/{id}/key rejects malformed or unsupported key names."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             response = client.post("/terminals/abcd1234/key", params={"key": key})
 
         assert response.status_code == 400
@@ -1959,7 +1959,7 @@ class TestSendTerminalKey:
 
     def test_send_key_terminal_not_found(self, client):
         """POST /terminals/{id}/key returns 404 for nonexistent terminal."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.send_special_key.side_effect = ValueError("Terminal not found")
 
             response = client.post("/terminals/deadbeef/key", params={"key": "Enter"})
@@ -1969,7 +1969,7 @@ class TestSendTerminalKey:
 
     def test_send_key_server_error(self, client):
         """POST /terminals/{id}/key returns 500 on error."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.send_special_key.side_effect = Exception("TMux send failed")
 
             response = client.post("/terminals/abcd1234/key", params={"key": "Enter"})
@@ -1980,12 +1980,12 @@ class TestSendTerminalKey:
     def test_send_key_refused_terminal_is_409(self, client):
         """POST /terminals/{id}/key returns 409, not 500, for a refused terminal.
 
-        A special key is typed input (#1074): a Kiro terminal CAO has not
+        A special key is typed input (#1074): a Kiro terminal MUSELOOP has not
         verified refuses it the same way /input does.
         """
-        from cli_agent_orchestrator.models.terminal import ProviderExitedInputBlockedError
+        from museloop.models.terminal import ProviderExitedInputBlockedError
 
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.send_special_key.side_effect = ProviderExitedInputBlockedError(
                 "Terminal abcd1234 failed deferred initialization (identity_mismatch). "
                 "Refusing to deliver input."
@@ -2002,7 +2002,7 @@ class TestGetTerminalOutput:
 
     def test_get_output_full_mode(self, client):
         """GET /terminals/{id}/output returns full output by default."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.get_output.return_value = "Hello from terminal"
 
             response = client.get("/terminals/abcd1234/output")
@@ -2014,7 +2014,7 @@ class TestGetTerminalOutput:
 
     def test_get_output_last_mode(self, client):
         """GET /terminals/{id}/output with mode=last returns last response."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.get_output.return_value = "Last response"
 
             response = client.get("/terminals/abcd1234/output?mode=last")
@@ -2026,7 +2026,7 @@ class TestGetTerminalOutput:
 
     def test_get_output_terminal_not_found(self, client):
         """GET /terminals/{id}/output returns 404 for nonexistent terminal."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.get_output.side_effect = ValueError("Terminal not found")
 
             response = client.get("/terminals/deadbeef/output")
@@ -2036,7 +2036,7 @@ class TestGetTerminalOutput:
 
     def test_get_output_server_error(self, client):
         """GET /terminals/{id}/output returns 500 on error."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.get_output.side_effect = Exception("Read failed")
 
             response = client.get("/terminals/abcd1234/output")
@@ -2052,9 +2052,9 @@ class TestGetTerminalOutput:
         ordered before the ValueError catch below it collapsed back into this
         route's 404. Same boundary mapping as POST /terminals/run-step.
         """
-        from cli_agent_orchestrator.providers.base import OutputExtractionError
+        from museloop.providers.base import OutputExtractionError
 
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.get_output.side_effect = OutputExtractionError(
                 "No completion marker found after last user message"
             )
@@ -2070,7 +2070,7 @@ class TestDeleteTerminal:
 
     def test_delete_terminal_success(self, client):
         """DELETE /terminals/{id} deletes terminal successfully."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.delete_terminal.return_value = True
 
             response = client.delete("/terminals/abcd1234")
@@ -2084,7 +2084,7 @@ class TestDeleteTerminal:
 
     def test_delete_terminal_deferred_cleanup_is_conflict(self, client):
         """HTTP 200 + success:false would hide a still-retryable Grok home."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.delete_terminal.return_value = False
 
             response = client.delete("/terminals/abcd1234")
@@ -2095,7 +2095,7 @@ class TestDeleteTerminal:
 
     def test_delete_terminal_not_found(self, client):
         """DELETE /terminals/{id} returns 404 for nonexistent terminal."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.delete_terminal.side_effect = ValueError("Terminal not found")
 
             response = client.delete("/terminals/deadbeef")
@@ -2105,7 +2105,7 @@ class TestDeleteTerminal:
 
     def test_delete_terminal_server_error(self, client):
         """DELETE /terminals/{id} returns 500 on error."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as mock_svc:
+        with patch("museloop.api.main.terminal_service") as mock_svc:
             mock_svc.delete_terminal.side_effect = Exception("Cleanup failed")
 
             response = client.delete("/terminals/abcd1234")
@@ -2126,7 +2126,7 @@ class TestFlowDaemon:
         mock_flow = MagicMock()
         mock_flow.name = "test-flow"
 
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.get_flows_to_run.return_value = [mock_flow]
             mock_svc.execute_flow.return_value = True
 
@@ -2144,7 +2144,7 @@ class TestFlowDaemon:
         mock_flow = MagicMock()
         mock_flow.name = "fail-flow"
 
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.get_flows_to_run.return_value = [mock_flow]
             mock_svc.execute_flow.side_effect = Exception("Execution failed")
 
@@ -2158,7 +2158,7 @@ class TestFlowDaemon:
     @pytest.mark.asyncio
     async def test_flow_daemon_handles_get_flows_error(self):
         """flow_daemon handles errors from get_flows_to_run gracefully."""
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.get_flows_to_run.side_effect = Exception("DB error")
 
             with patch("asyncio.sleep", side_effect=asyncio.CancelledError):
@@ -2173,7 +2173,7 @@ class TestFlowDaemon:
         mock_flow = MagicMock()
         mock_flow.name = "skipped-flow"
 
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.get_flows_to_run.return_value = [mock_flow]
             mock_svc.execute_flow.return_value = False
 
@@ -2191,7 +2191,7 @@ class TestFlowDaemon:
         flow2 = MagicMock()
         flow2.name = "flow-2"
 
-        with patch("cli_agent_orchestrator.api.main.flow_service") as mock_svc:
+        with patch("museloop.api.main.flow_service") as mock_svc:
             mock_svc.get_flows_to_run.return_value = [flow1, flow2]
             mock_svc.execute_flow.return_value = True
 
@@ -2280,8 +2280,8 @@ class TestLifespan:
         background tasks (plus the flow daemon and OpenCode inbox poller). On
         exit the plugin registry is torn down.
         """
-        from cli_agent_orchestrator.api import main as main_module
-        from cli_agent_orchestrator.api.main import lifespan
+        from museloop.api import main as main_module
+        from museloop.api.main import lifespan
 
         async def fake_daemon():
             await asyncio.sleep(3600)
@@ -2299,21 +2299,21 @@ class TestLifespan:
         mock_teardown = AsyncMock()
 
         with (
-            patch("cli_agent_orchestrator.api.main.setup_logging"),
-            patch("cli_agent_orchestrator.api.main.init_db"),
-            patch("cli_agent_orchestrator.api.main._seed_default_skills_at_startup") as mock_seed,
+            patch("museloop.api.main.setup_logging"),
+            patch("museloop.api.main.init_db"),
+            patch("museloop.api.main._seed_default_skills_at_startup") as mock_seed,
             patch(
-                "cli_agent_orchestrator.services.memory_reconciliation.reconcile_memory_startup",
+                "museloop.services.memory_reconciliation.reconcile_memory_startup",
                 return_value=None,
             ),
-            patch("cli_agent_orchestrator.api.main.cleanup_old_data"),
-            patch("cli_agent_orchestrator.api.main.cleanup_expired_memories", quick_return),
-            patch("cli_agent_orchestrator.api.main.flow_daemon", fake_daemon),
+            patch("museloop.api.main.cleanup_old_data"),
+            patch("museloop.api.main.cleanup_expired_memories", quick_return),
+            patch("museloop.api.main.flow_daemon", fake_daemon),
             patch(
-                "cli_agent_orchestrator.api.main.opencode_inbox_delivery_daemon",
+                "museloop.api.main.opencode_inbox_delivery_daemon",
                 fake_registry_daemon,
             ),
-            patch("cli_agent_orchestrator.api.main.bus") as mock_bus,
+            patch("museloop.api.main.bus") as mock_bus,
             patch.object(
                 main_module.status_monitor, "run", new=AsyncMock(side_effect=never_returns)
             ),
@@ -2321,8 +2321,8 @@ class TestLifespan:
             patch.object(
                 main_module.inbox_service, "run", new=AsyncMock(side_effect=never_returns)
             ),
-            patch("cli_agent_orchestrator.plugins.PluginRegistry.load", mock_load),
-            patch("cli_agent_orchestrator.plugins.PluginRegistry.teardown", mock_teardown),
+            patch("museloop.plugins.PluginRegistry.load", mock_load),
+            patch("museloop.plugins.PluginRegistry.teardown", mock_teardown),
         ):
             async with lifespan(app):
                 # Inside the lifespan — startup completed.
@@ -2347,8 +2347,8 @@ class TestLifespan:
         event-bus consumers are stubbed (as in the startup/shutdown test) and the
         reconciliation daemon is replaced with one that records its cancellation.
         """
-        from cli_agent_orchestrator.api import main as main_module
-        from cli_agent_orchestrator.api.main import lifespan
+        from museloop.api import main as main_module
+        from museloop.api.main import lifespan
 
         reconcile_cancelled = {"value": False}
 
@@ -2372,24 +2372,24 @@ class TestLifespan:
                 raise
 
         with (
-            patch("cli_agent_orchestrator.api.main.setup_logging"),
-            patch("cli_agent_orchestrator.api.main.init_db"),
+            patch("museloop.api.main.setup_logging"),
+            patch("museloop.api.main.init_db"),
             patch(
-                "cli_agent_orchestrator.services.memory_reconciliation.reconcile_memory_startup",
+                "museloop.services.memory_reconciliation.reconcile_memory_startup",
                 return_value=None,
             ),
-            patch("cli_agent_orchestrator.api.main.cleanup_old_data"),
-            patch("cli_agent_orchestrator.api.main.cleanup_expired_memories", quick_return),
-            patch("cli_agent_orchestrator.api.main.flow_daemon", fake_daemon),
+            patch("museloop.api.main.cleanup_old_data"),
+            patch("museloop.api.main.cleanup_expired_memories", quick_return),
+            patch("museloop.api.main.flow_daemon", fake_daemon),
             patch(
-                "cli_agent_orchestrator.api.main.opencode_inbox_delivery_daemon",
+                "museloop.api.main.opencode_inbox_delivery_daemon",
                 fake_registry_daemon,
             ),
             patch(
-                "cli_agent_orchestrator.api.main.inbox_reconciliation_daemon",
+                "museloop.api.main.inbox_reconciliation_daemon",
                 fake_reconcile,
             ),
-            patch("cli_agent_orchestrator.api.main.bus"),
+            patch("museloop.api.main.bus"),
             patch.object(
                 main_module.status_monitor, "run", new=AsyncMock(side_effect=never_returns)
             ),
@@ -2397,8 +2397,8 @@ class TestLifespan:
             patch.object(
                 main_module.inbox_service, "run", new=AsyncMock(side_effect=never_returns)
             ),
-            patch("cli_agent_orchestrator.plugins.PluginRegistry.load", new=AsyncMock()),
-            patch("cli_agent_orchestrator.plugins.PluginRegistry.teardown", new=AsyncMock()),
+            patch("museloop.plugins.PluginRegistry.load", new=AsyncMock()),
+            patch("museloop.plugins.PluginRegistry.teardown", new=AsyncMock()),
         ):
             async with lifespan(app):
                 pass
@@ -2414,7 +2414,7 @@ class TestMainEntryPoint:
 
     @pytest.fixture(autouse=True)
     def _restore_environ(self):
-        """main() writes CAO_API_HOST/PORT (and CAO_AGENTS_DIR) straight into
+        """main() writes MUSELOOP_API_HOST/PORT (and MUSELOOP_AGENTS_DIR) straight into
         os.environ to mirror the real CLI entry point, which leaks into every
         test that runs later in the same process. Snapshot and restore it so
         these tests stay self-contained."""
@@ -2429,7 +2429,7 @@ class TestMainEntryPoint:
         ):
             mock_args.return_value = MagicMock(agents_dir=None, host=None, port=None, terminal=None)
 
-            from cli_agent_orchestrator.api.main import main
+            from museloop.api.main import main
 
             main()
 
@@ -2448,7 +2448,7 @@ class TestMainEntryPoint:
                 agents_dir=None, host="0.0.0.0", port=9999, terminal=None
             )
 
-            from cli_agent_orchestrator.api.main import main
+            from museloop.api.main import main
 
             main()
 
@@ -2462,12 +2462,12 @@ class TestMainEntryPoint:
 
     def test_main_custom_host_port_exports_to_environ(self, monkeypatch):
         """P2-2: ``--host``/``--port`` must land in ``os.environ`` the same way
-        ``--agents-dir`` already does, so ``cao_server_env()`` (read by the MCP
+        ``--agents-dir`` already does, so ``museloop_server_env()`` (read by the MCP
         env forwarding) sees this launch's actual address instead of whatever
         was there before (or the 9889 default). A wildcard bind is mapped to
         loopback since it isn't a usable client address."""
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
-        monkeypatch.delenv("CAO_API_PORT", raising=False)
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_API_PORT", raising=False)
         with (
             patch("argparse.ArgumentParser.parse_args") as mock_args,
             patch("uvicorn.run"),
@@ -2476,61 +2476,61 @@ class TestMainEntryPoint:
                 agents_dir=None, host="0.0.0.0", port=9999, terminal=None
             )
 
-            from cli_agent_orchestrator.api.main import main
+            from museloop.api.main import main
 
             main()
 
-            assert os.environ["CAO_API_HOST"] == "127.0.0.1"
-            assert os.environ["CAO_API_PORT"] == "9999"
+            assert os.environ["MUSELOOP_API_HOST"] == "127.0.0.1"
+            assert os.environ["MUSELOOP_API_PORT"] == "9999"
 
     def test_main_without_flags_does_not_touch_environ(self, monkeypatch):
         """The env-var path (no CLI flags) already works because
-        ``cao_server_env()`` reads ``os.environ`` directly -- ``main()`` must
+        ``museloop_server_env()`` reads ``os.environ`` directly -- ``main()`` must
         not overwrite it when no flag was given."""
-        monkeypatch.setenv("CAO_API_HOST", "10.0.0.5")
-        monkeypatch.setenv("CAO_API_PORT", "7000")
+        monkeypatch.setenv("MUSELOOP_API_HOST", "10.0.0.5")
+        monkeypatch.setenv("MUSELOOP_API_PORT", "7000")
         with (
             patch("argparse.ArgumentParser.parse_args") as mock_args,
             patch("uvicorn.run"),
         ):
             mock_args.return_value = MagicMock(agents_dir=None, host=None, port=None, terminal=None)
 
-            from cli_agent_orchestrator.api.main import main
+            from museloop.api.main import main
 
             main()
 
-            assert os.environ["CAO_API_HOST"] == "10.0.0.5"
-            assert os.environ["CAO_API_PORT"] == "7000"
+            assert os.environ["MUSELOOP_API_HOST"] == "10.0.0.5"
+            assert os.environ["MUSELOOP_API_PORT"] == "7000"
 
     def test_main_flag_port_overrides_a_stale_env_var(self, monkeypatch):
-        """Mixed launch (``CAO_API_PORT=9899 cao-server --port 9900``): the
+        """Mixed launch (``MUSELOOP_API_PORT=9899 museloop-server --port 9900``): the
         flag must win in the forwarded env too, not just in ``app.state``."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
         with (
             patch("argparse.ArgumentParser.parse_args") as mock_args,
             patch("uvicorn.run"),
         ):
             mock_args.return_value = MagicMock(agents_dir=None, host=None, port=9900, terminal=None)
 
-            from cli_agent_orchestrator.api.main import main
+            from museloop.api.main import main
 
             main()
 
-            assert os.environ["CAO_API_PORT"] == "9900"
+            assert os.environ["MUSELOOP_API_PORT"] == "9900"
 
     def test_main_with_agents_dir(self):
         """main() sets KIRO_AGENTS_DIR when --agents-dir is provided."""
         with (
             patch("argparse.ArgumentParser.parse_args") as mock_args,
             patch("uvicorn.run"),
-            patch("cli_agent_orchestrator.constants.KIRO_AGENTS_DIR") as _,
+            patch("museloop.constants.KIRO_AGENTS_DIR") as _,
         ):
             mock_args.return_value = MagicMock(
                 agents_dir="/custom/agents", host=None, port=None, terminal=None
             )
 
-            from cli_agent_orchestrator.api.main import main
+            from museloop.api.main import main
 
             main()
             # No assertion needed beyond no exception — the code path is covered
@@ -2546,7 +2546,7 @@ class TestMainEntryPoint:
         with (
             patch("argparse.ArgumentParser.parse_args") as mock_args,
             patch("uvicorn.run") as mock_uvicorn,
-            patch("cli_agent_orchestrator.api.main.add_local_cors_origins") as mock_add,
+            patch("museloop.api.main.add_local_cors_origins") as mock_add,
         ):
             parent.attach_mock(mock_add, "add_cors")
             parent.attach_mock(mock_uvicorn, "uvicorn_run")
@@ -2554,7 +2554,7 @@ class TestMainEntryPoint:
                 agents_dir=None, host="0.0.0.0", port=9999, terminal=None
             )
 
-            from cli_agent_orchestrator.api.main import main
+            from museloop.api.main import main
 
             main()
 
@@ -2574,14 +2574,14 @@ class TestMainEntryPoint:
         with (
             patch("argparse.ArgumentParser.parse_args") as mock_args,
             patch("uvicorn.run"),
-            patch("cli_agent_orchestrator.backends.factory.BackendFactory.create") as mock_create,
-            patch("cli_agent_orchestrator.backends.registry.set_backend") as mock_set,
+            patch("museloop.backends.factory.BackendFactory.create") as mock_create,
+            patch("museloop.backends.registry.set_backend") as mock_set,
         ):
             mock_args.return_value = MagicMock(
                 agents_dir=None, host=None, port=None, terminal="herdr"
             )
 
-            from cli_agent_orchestrator.api.main import main
+            from museloop.api.main import main
 
             main()
 
@@ -2589,14 +2589,14 @@ class TestMainEntryPoint:
             mock_set.assert_called_once_with(mock_create.return_value)
 
     def test_main_accepts_terminal_herdr_app(self):
-        """cao-server --terminal herdr-app parses and reaches the factory."""
+        """museloop-server --terminal herdr-app parses and reaches the factory."""
         with (
-            patch("sys.argv", ["cao-server", "--terminal", "herdr-app"]),
+            patch("sys.argv", ["museloop-server", "--terminal", "herdr-app"]),
             patch("uvicorn.run"),
-            patch("cli_agent_orchestrator.backends.factory.BackendFactory.create") as mock_create,
-            patch("cli_agent_orchestrator.backends.registry.set_backend"),
+            patch("museloop.backends.factory.BackendFactory.create") as mock_create,
+            patch("museloop.backends.registry.set_backend"),
         ):
-            from cli_agent_orchestrator.api.main import main
+            from museloop.api.main import main
 
             main()
 
@@ -2607,11 +2607,11 @@ class TestMainEntryPoint:
         with (
             patch("argparse.ArgumentParser.parse_args") as mock_args,
             patch("uvicorn.run"),
-            patch("cli_agent_orchestrator.backends.registry.set_backend") as mock_set,
+            patch("museloop.backends.registry.set_backend") as mock_set,
         ):
             mock_args.return_value = MagicMock(agents_dir=None, host=None, port=None, terminal=None)
 
-            from cli_agent_orchestrator.api.main import main
+            from museloop.api.main import main
 
             main()
 

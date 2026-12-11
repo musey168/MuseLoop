@@ -39,11 +39,11 @@ limitation, concrete maintenance checkpoints, and eventual replacement policy.
 
 ## Guarded picomatch backport
 
-`cao-picomatch-guard-4.0.7-cao.3.tgz` is built from the **official npm
+`museloop-picomatch-guard-4.0.7-museloop.3.tgz` is built from the **official npm
 `picomatch@4.0.7` archive**, corresponding to [tag `4.0.7` at `6bb40679`](https://github.com/micromatch/picomatch/tree/6bb40679c218cefba5d4e9662408c5fdf699a8bb).
 It retains the original MIT license and copyright notice. No runtime source file
 except `lib/parse.js` differs from the release. The package metadata marks this
-as a private CAO backport, not an upstream fix.
+as a private MUSELOOP backport, not an upstream fix.
 
 [The complete patch](picomatch-4.0.7.patch) backports the three single-branch
 guard changes from [the MIT-licensed fix at `3ab5a762`](https://github.com/ryotsu-kankichi/secured-picomatch/commit/3ab5a7627d480259e3d9ca67fbc14c125d374f0e)
@@ -66,7 +66,7 @@ tar -xzf upstream.tgz
 cd package
 git apply -p1 "$vendor/picomatch-4.0.7.patch"
 corepack npm@10.9.4 pack --ignore-scripts --pack-destination "$work"
-cmp "$work/cao-picomatch-guard-4.0.7-cao.3.tgz" "$vendor/cao-picomatch-guard-4.0.7-cao.3.tgz"
+cmp "$work/museloop-picomatch-guard-4.0.7-museloop.3.tgz" "$vendor/museloop-picomatch-guard-4.0.7-museloop.3.tgz"
 ```
 
 The four lockfiles record the archive SHA-512. The separate postinstall patch for

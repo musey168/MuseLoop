@@ -36,7 +36,7 @@ verified against herdr 0.9.5: a command exiting in a pane does not fire it
 (``agent_status`` tracks detected agents, not command exits), ``pane.report_agent``
 does not emit on an agent-less pane, and ``agent.start`` spawns a real agent
 process. So a behavioural end-to-end smoke requires launching a real agent CLI
-and belongs in a dedicated "CAO against a live herdr" CI job, tracked as a
+and belongs in a dedicated "MUSELOOP against a live herdr" CI job, tracked as a
 follow-up. This schema contract is the deterministic, agent-free guard that runs
 in the normal suite.
 
@@ -50,7 +50,7 @@ import subprocess
 
 import pytest
 
-from cli_agent_orchestrator.services.herdr_inbox_service import (
+from museloop.services.herdr_inbox_service import (
     _HERDR_TESTED_PROTOCOL_MAX,
     _HERDR_TESTED_PROTOCOL_MIN,
 )

@@ -120,8 +120,8 @@ def outside_servers():
     ``tmpdir`` holds a ``default`` server, which is what a bare command reaches
     once ``TMUX`` is gone but ``TMUX_TMPDIR`` is still the inherited one.
     """
-    named_dir = tempfile.mkdtemp(prefix="cao-out-", dir="/tmp")
-    default_dir = tempfile.mkdtemp(prefix="cao-out-", dir="/tmp")
+    named_dir = tempfile.mkdtemp(prefix="museloop-out-", dir="/tmp")
+    default_dir = tempfile.mkdtemp(prefix="museloop-out-", dir="/tmp")
     socket_dir = os.path.join(default_dir, f"tmux-{os.getuid()}")
     os.mkdir(socket_dir, 0o700)
     named = os.path.join(named_dir, "outside")
@@ -144,8 +144,8 @@ def outside_servers():
 def _child_env(probe: str) -> dict:
     """The current environment minus pytest's, tmux's and the outer gates' variables.
 
-    ``CAO_MUST_RUN`` names the assurance gates of the outer session (CI sets it),
-    and ``CAO_TEST_SHUFFLE_SEED`` controls only the outer run's collection
+    ``MUSELOOP_MUST_RUN`` names the assurance gates of the outer session (CI sets it),
+    and ``MUSELOOP_TEST_SHUFFLE_SEED`` controls only the outer run's collection
     order. The child runs only a probe, so either inherited setting would weaken
     or fail it for an unrelated reason.
     """
@@ -153,20 +153,20 @@ def _child_env(probe: str) -> dict:
         k: v
         for k, v in os.environ.items()
         if not k.startswith(("PYTEST_", "COV_CORE_", "TMUX"))
-        and k not in ("_CAO_TEST_HOME_ISOLATION", "CAO_MUST_RUN", "CAO_TEST_SHUFFLE_SEED")
+        and k not in ("_MUSELOOP_TEST_HOME_ISOLATION", "MUSELOOP_MUST_RUN", "MUSELOOP_TEST_SHUFFLE_SEED")
     }
-    env["CAO_TEST_TMUX_PROBE"] = probe
+    env["MUSELOOP_TEST_TMUX_PROBE"] = probe
     return env
 
 
 def test_child_env_drops_outer_assurance_settings(monkeypatch):
-    monkeypatch.setenv("CAO_MUST_RUN", "unit")
-    monkeypatch.setenv("CAO_TEST_SHUFFLE_SEED", "1")
+    monkeypatch.setenv("MUSELOOP_MUST_RUN", "unit")
+    monkeypatch.setenv("MUSELOOP_TEST_SHUFFLE_SEED", "1")
 
     child = _child_env("report-env")
 
-    assert "CAO_MUST_RUN" not in child
-    assert "CAO_TEST_SHUFFLE_SEED" not in child
+    assert "MUSELOOP_MUST_RUN" not in child
+    assert "MUSELOOP_TEST_SHUFFLE_SEED" not in child
 
 
 def _run_probe(env: dict, *test_names: str) -> None:
@@ -246,11 +246,11 @@ def test_a_session_leaves_no_tmux_server_or_dir_behind(tmp_path):
     The child gets its own throwaway ``TMUX_TMPDIR``, so without the harness the
     leftover server lives there and this test stops it by explicit socket.
     """
-    fallback = tempfile.mkdtemp(prefix="cao-out-", dir="/tmp")
+    fallback = tempfile.mkdtemp(prefix="museloop-out-", dir="/tmp")
     report_path = tmp_path / "report.json"
     env = _child_env("leave-server")
     env["TMUX_TMPDIR"] = fallback
-    env["CAO_TEST_TMUX_PROBE_REPORT"] = str(report_path)
+    env["MUSELOOP_TEST_TMUX_PROBE_REPORT"] = str(report_path)
     report = {}
     try:
         _run_probe(env, "test_leave_a_server_running")
@@ -271,11 +271,11 @@ def test_a_leaked_tmux_env_is_gone_by_the_next_test_and_after_teardown(tmp_path)
     teardown, which runs after the last test's teardown, must not see the second
     one's. A child keeps both tests in one process, which ``pytest -n`` would not.
     """
-    fallback = tempfile.mkdtemp(prefix="cao-out-", dir="/tmp")
+    fallback = tempfile.mkdtemp(prefix="museloop-out-", dir="/tmp")
     report_path = tmp_path / "report.json"
     env = _child_env("leak-env")
     env["TMUX_TMPDIR"] = fallback
-    env["CAO_TEST_TMUX_PROBE_REPORT"] = str(report_path)
+    env["MUSELOOP_TEST_TMUX_PROBE_REPORT"] = str(report_path)
     try:
         _run_probe(env, "test_leak_tmux_env", "test_after_a_leak")
         report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -300,12 +300,12 @@ def test_a_real_home_marker_does_not_opt_a_test_out_of_tmux_isolation():
 
 
 def test_a_session_that_keeps_the_real_home_leaves_the_tmux_env_alone(tmp_path):
-    """``CAO_TEST_REAL_HOME=1`` opts the whole session out of tmux isolation too.
+    """``MUSELOOP_TEST_REAL_HOME=1`` opts the whole session out of tmux isolation too.
 
     A child pytest runs with that flag and with ``TMUX``, ``TMUX_PANE`` and
     ``TMUX_TMPDIR`` set. Its probe reports that ``_ISOLATED_TMUX`` is empty and
     the three values are exactly as given. The values name no server, and the
-    probe starts no tmux. The child's "real" HOME and CAO home are throwaway dirs.
+    probe starts no tmux. The child's "real" HOME and MUSELOOP home are throwaway dirs.
     """
     scratch = tmp_path / "real-home-session"
     (scratch / "home").mkdir(parents=True)
@@ -318,10 +318,10 @@ def test_a_session_that_keeps_the_real_home_leaves_the_tmux_env_alone(tmp_path):
     env = _child_env("report-env")
     env.update(given)
     env.update(
-        CAO_TEST_REAL_HOME="1",
+        MUSELOOP_TEST_REAL_HOME="1",
         HOME=str(scratch / "home"),
-        CAO_HOME_DIR=str(scratch / "cao-home"),
-        CAO_TEST_TMUX_PROBE_REPORT=str(report_path),
+        MUSELOOP_HOME_DIR=str(scratch / "museloop-home"),
+        MUSELOOP_TEST_TMUX_PROBE_REPORT=str(report_path),
     )
     _run_probe(env, "test_report_tmux_env")
     report = json.loads(report_path.read_text(encoding="utf-8"))

@@ -26,9 +26,9 @@ from typing import Any
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.constants import MEMORY_MAX_PER_SCOPE
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.clients.database import Base
+from museloop.constants import MEMORY_MAX_PER_SCOPE
+from museloop.services.memory_service import MemoryService
 
 
 def _ctx(terminal_id: str = "term-u4", cwd: str = "/home/user/proj-u4") -> dict:
@@ -292,7 +292,7 @@ def test_per_scope_sort_returns_newest_n(tmp_path: Path) -> None:
     block = svc.get_memory_context_for_terminal("term-u4", budget_chars=100_000)
     assert block, "context block must not be empty"
 
-    inner = block.split(">", 1)[1].split("</cao-memory>")[0]
+    inner = block.split(">", 1)[1].split("</museloop-memory>")[0]
     global_line_keys: list[str] = []
     for line in inner.splitlines():
         if not line.startswith("- [global] "):

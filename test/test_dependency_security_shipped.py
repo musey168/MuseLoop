@@ -1,4 +1,4 @@
-"""#1398: Dependency Security blocks only on what CAO ships; toolchain findings are reported.
+"""#1398: Dependency Security blocks only on what MUSELOOP ships; toolchain findings are reported.
 
 Written against the interface in ``scripts/dependency_security.py`` (module docstring).
 Every rule has a control case, so a test cannot pass by doing nothing:
@@ -41,7 +41,7 @@ def _no_ci_event(monkeypatch):
     These tests choose their mode explicitly, so the runner's own event must not leak in.
     """
     monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
-    monkeypatch.delenv("CAO_DEPSEC_BASE_REV", raising=False)
+    monkeypatch.delenv("MUSELOOP_DEPSEC_BASE_REV", raising=False)
 
 
 TODAY = "2026-11-17"
@@ -356,7 +356,7 @@ def test_name_matching_rules(
 
 
 PICOMATCH_WEB = [
-    pkg("cao-web", "0.0.0", [("vite", "7.0.0"), ("vitest", "4.0.0"), ("patch-package", "8.0.1")]),
+    pkg("museloop-web", "0.0.0", [("vite", "7.0.0"), ("vitest", "4.0.0"), ("patch-package", "8.0.1")]),
     pkg("react", "18.3.1"),
     pkg("vite", "7.0.0", [("picomatch", "4.0.7"), ("tinyglobby", "0.2.15")]),
     pkg("vitest", "4.0.0", [("picomatch", "4.0.7")]),
@@ -368,7 +368,7 @@ PICOMATCH_WEB = [
     pkg("picomatch", "2.3.2"),
 ]
 PICOMATCH_DOCS = [
-    pkg("cao-docs", "0.0.0", [("chokidar", "3.6.0")]),
+    pkg("museloop-docs", "0.0.0", [("chokidar", "3.6.0")]),
     pkg("react", "18.3.1"),
     pkg("chokidar", "3.6.0", [("picomatch", "2.3.2")]),
     pkg("picomatch", "2.3.2"),
@@ -495,7 +495,7 @@ def _write_bundled(project: Path, config: str, packages, schema=1):
 
 
 def test_bundled_packages_union_every_config(tmp_path):
-    project = tmp_path / "cao_mcp_apps"
+    project = tmp_path / "museloop_mcp_apps"
     _write_bundled(project, "vite.a", [{"name": "react", "version": "18.3.1"}])
     _write_bundled(project, "vite.b", [{"name": "zustand", "version": "5.0.0"}])
     assert audit.load_bundled_packages(project) == {("react", "18.3.1"), ("zustand", "5.0.0")}
@@ -612,7 +612,7 @@ def _all_producers(monkeypatch, **override):
 
 INPUTS = [Path(p) for p in TRACKED] + [
     Path("tui/Cargo.lock"),
-    Path("cao_mcp_apps/package-lock.json"),
+    Path("museloop_mcp_apps/package-lock.json"),
 ]
 
 
@@ -844,7 +844,7 @@ def _finding(advisory, classification, severity="HIGH"):
         "fixed_version": "",
         "classification": classification,
         "reason": "test",
-        "dependency_paths": [["cao-web", "example"]],
+        "dependency_paths": [["museloop-web", "example"]],
         "ignore": None,
     }
 
@@ -891,7 +891,7 @@ def test_sarif_file_matches_the_report(repository, tmp_path, monkeypatch):
 POLICY = ROOT / ".github" / "dependency-security" / "policy.json"
 EXPECTED_SENTINELS = {
     "web/package-lock.json": {"react"},
-    "cao_mcp_apps/package-lock.json": {"react", "sigma"},
+    "museloop_mcp_apps/package-lock.json": {"react", "sigma"},
     "docusaurus/package-lock.json": {"react", "@docusaurus/core"},
     "uv.lock": {"fastapi"},
     "tui/Cargo.lock": {"serde", "ratatui"},

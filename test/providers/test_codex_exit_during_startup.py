@@ -1,4 +1,4 @@
-"""Codex exits back to the shell while CAO is still initializing (#1018).
+"""Codex exits back to the shell while MUSELOOP is still initializing (#1018).
 
 The reporter's pane, verbatim apart from the user and host names::
 
@@ -26,9 +26,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.base import ProviderExitedError
-from cli_agent_orchestrator.providers.codex import CodexProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.base import ProviderExitedError
+from museloop.providers.codex import CodexProvider
 
 BANNER = "  >_ OpenAI Codex (v0.162.1)\n"
 # The composer Codex drew before the account read failed. The startup handler
@@ -72,10 +72,10 @@ class TestCodexExitDuringInitialize:
     """``initialize()`` must fail, and type nothing, when codex is gone at readiness."""
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_exit_after_readiness_wait_raises_and_does_not_mark_initialized(
         self, mock_backend, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -106,11 +106,11 @@ class TestCodexExitDuringInitialize:
         [TerminalStatus.IDLE, TerminalStatus.PROCESSING],
         ids=["monitor-misread-idle", "monitor-never-ready"],
     )
-    @patch("cli_agent_orchestrator.utils.terminal.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.status_monitor.status_monitor")
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.utils.terminal.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.services.status_monitor.status_monitor")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_exit_while_waiting_fails_on_the_first_poll(
         self,
         mock_backend,
@@ -144,10 +144,10 @@ class TestCodexExitDuringInitialize:
         assert backend.send_keys.call_count == 2
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_slow_but_alive_codex_still_times_out_with_the_old_message(
         self, mock_backend, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -171,10 +171,10 @@ class TestCodexExitDuringInitialize:
         assert hook.__name__ == "_raise_if_exited_during_startup"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_alive_codex_initializes(
         self, mock_backend, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -195,7 +195,7 @@ class TestCodexExitDuringInitialize:
 class TestCodexReadinessVerdictOnBareShell:
     """A ready verdict is vetoed by the pane's foreground process, initialized or not."""
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_exited_pane_is_error_before_initialization_completes(self, mock_backend):
         """The reporter's pane with the pane command back at bash: ERROR, not IDLE.
 
@@ -210,7 +210,7 @@ class TestCodexReadinessVerdictOnBareShell:
 
         assert provider.get_status(EXITED_FRAME) == TerminalStatus.ERROR
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_live_composer_before_initialization_is_still_idle(self, mock_backend):
         """The veto needs the pane command to match the baseline; a running codex is not vetoed."""
         mock_backend.return_value.get_pane_current_command.return_value = "codex"
@@ -224,7 +224,7 @@ class TestCodexReadinessVerdictOnBareShell:
     # composer glyph, so the shell's own prompt reads as a ready frame.
     FANCY_PROMPT_FRAME = "$ echo ready\nready\n~/proj on main\n❯ \n"
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_fancy_shell_prompt_before_launch_is_not_a_false_error(self, mock_backend):
         """Before the codex command is sent the pane IS the shell; the veto must stay off.
 
@@ -240,7 +240,7 @@ class TestCodexReadinessVerdictOnBareShell:
         assert provider.get_status(self.FANCY_PROMPT_FRAME) == TerminalStatus.IDLE
         mock_backend.return_value.get_pane_current_command.assert_not_called()
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_fancy_shell_prompt_after_launch_is_an_exit(self, mock_backend):
         """The same frame after the codex command was sent is a codex that exited."""
         mock_backend.return_value.get_pane_current_command.return_value = "zsh"
@@ -251,10 +251,10 @@ class TestCodexReadinessVerdictOnBareShell:
         assert provider.get_status(self.FANCY_PROMPT_FRAME) == TerminalStatus.ERROR
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_marks_launched_when_the_codex_command_is_sent(
         self, mock_backend, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -277,7 +277,7 @@ class TestCodexReadinessVerdictOnBareShell:
         assert seen == [False, False]
         assert provider._launched is True
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_pre_launch_non_ready_verdict_does_not_read_the_pane(self, mock_backend):
         """Before codex is exec'd the pane IS the shell by construction.
 
@@ -292,7 +292,7 @@ class TestCodexReadinessVerdictOnBareShell:
         assert status not in (TerminalStatus.IDLE, TerminalStatus.COMPLETED)
         mock_backend.return_value.get_pane_current_command.assert_not_called()
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_exited_pane_is_error_after_initialization_too(self, mock_backend):
         """The post-init behaviour main already had is unchanged."""
         mock_backend.return_value.get_pane_current_command.return_value = "bash"

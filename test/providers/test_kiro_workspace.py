@@ -7,7 +7,7 @@ from test.providers.kiro_helper_support import operator_home  # noqa: F401
 
 import pytest
 
-from cli_agent_orchestrator.providers.kiro_workspace import (
+from museloop.providers.kiro_workspace import (
     HELPER_REMEDY,
     KiroWorkspaceError,
     KiroWorkspaceHomeError,
@@ -52,7 +52,7 @@ def test_an_unknown_file_refuses(tree):
 def test_content_entries_pass(tree):
     home, repo = tree
     (repo / ".kiro" / "steering").mkdir(parents=True)
-    (repo / ".kiro" / "steering" / "cao-memory.md").write_text("memory")
+    (repo / ".kiro" / "steering" / "museloop-memory.md").write_text("memory")
     (repo / ".kiro" / "specs" / "feature").mkdir(parents=True)
     (repo / ".kiro" / "skills" / "s").mkdir(parents=True)
     (repo / ".kiro" / "AGENTS.md").write_text("notes")

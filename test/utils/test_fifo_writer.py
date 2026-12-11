@@ -16,7 +16,7 @@ import threading
 
 import pytest
 
-from cli_agent_orchestrator.utils import fifo_writer
+from museloop.utils import fifo_writer
 
 # How long an in-process writer may take before a test calls it hung. The fixed
 # writer returns in milliseconds; this only has to beat the CI job's timeout.
@@ -253,7 +253,7 @@ class TestWaitBranchesInProcess:
         import tempfile
 
         # Short directory: tmp_path can exceed the 104-byte AF_UNIX path limit on macOS.
-        short_dir = tempfile.mkdtemp(prefix="cao-fw-", dir="/tmp")
+        short_dir = tempfile.mkdtemp(prefix="museloop-fw-", dir="/tmp")
         path = os.path.join(short_dir, "t.fifo")
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
@@ -395,7 +395,7 @@ class TestAsPipePaneRunsIt:
         import tempfile
 
         # Short directory: tmp_path can exceed the 104-byte AF_UNIX path limit on macOS.
-        short_dir = tempfile.mkdtemp(prefix="cao-fw-", dir="/tmp")
+        short_dir = tempfile.mkdtemp(prefix="museloop-fw-", dir="/tmp")
         path = os.path.join(short_dir, "t.fifo")
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
@@ -411,8 +411,8 @@ class TestAsPipePaneRunsIt:
     def test_module_has_no_project_imports(self):
         """Started by file path on every pipe re-arm: it must not pull the package in."""
         source = open(fifo_writer.__file__, encoding="utf-8").read()
-        assert "cli_agent_orchestrator" not in source.replace(
-            "``cli_agent_orchestrator`` package", ""
+        assert "museloop" not in source.replace(
+            "``museloop`` package", ""
         )
         mode = os.stat(fifo_writer.__file__).st_mode
         assert stat.S_ISREG(mode)

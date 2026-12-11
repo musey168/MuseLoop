@@ -6,17 +6,17 @@ hex IDs rather than short names.
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from cli_agent_orchestrator.models.delegation import EdgeSource
-from cli_agent_orchestrator.models.terminal import Terminal
+from museloop.models.delegation import EdgeSource
+from museloop.models.terminal import Terminal
 
-MAIN = "cli_agent_orchestrator.api.main"
+MAIN = "museloop.api.main"
 CALLER = "a1b2c3d4"
 WORKER = "aa11bb22"
 RECEIVER = "bb22cc33"
 
 
 def _terminal() -> Terminal:
-    return Terminal(id=WORKER, name="developer", provider="claude_code", session_name="cao-s")
+    return Terminal(id=WORKER, name="developer", provider="claude_code", session_name="museloop-s")
 
 
 def test_create_terminal_with_expect_callback_opens_edge(client):
@@ -27,7 +27,7 @@ def test_create_terminal_with_expect_callback_opens_edge(client):
         patch(f"{MAIN}.find_any_edge", return_value=None),
     ):
         client.post(
-            "/sessions/cao-s/terminals",
+            "/sessions/museloop-s/terminals",
             params={
                 "agent_profile": "developer",
                 "provider": "claude_code",
@@ -46,7 +46,7 @@ def test_create_terminal_default_opens_no_edge(client):
         patch(f"{MAIN}.find_any_edge", return_value=None),
     ):
         client.post(
-            "/sessions/cao-s/terminals",
+            "/sessions/museloop-s/terminals",
             params={"agent_profile": "developer", "provider": "claude_code", "caller_id": CALLER},
         )
     create_edge.assert_not_called()
@@ -60,7 +60,7 @@ def test_create_terminal_replay_does_not_duplicate_edge(client):
         patch(f"{MAIN}.find_any_edge", return_value=MagicMock()),
     ):
         client.post(
-            "/sessions/cao-s/terminals",
+            "/sessions/museloop-s/terminals",
             params={
                 "agent_profile": "developer",
                 "provider": "claude_code",

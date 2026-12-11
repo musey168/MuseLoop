@@ -12,10 +12,10 @@ from test._support.agui_stream_harness import LegacyFramingClient
 
 import pytest
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
+import museloop.api.main as main
+from museloop.api.main import app
 
-# These tests pin the deprecated legacy wire (?framing=cao-legacy); the conformant
+# These tests pin the deprecated legacy wire (?framing=museloop-legacy); the conformant
 # AG-UI 1.0 stream is covered by test_agui_stream_conformance.py.
 client = LegacyFramingClient(app, base_url="http://localhost")
 
@@ -45,7 +45,7 @@ class _FakeBus:
 
 @pytest.fixture(autouse=True)
 def _agui_on(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
 
 
 def test_stream_requires_token_when_auth_enabled(monkeypatch):
@@ -123,11 +123,11 @@ def test_stream_replays_history_and_emits_state_frames(monkeypatch):
     }
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log",
+        "museloop.services.event_log_service.get_event_log",
         lambda: _FakeLog(),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.sse_bus.get_bus",
+        "museloop.services.sse_bus.get_bus",
         lambda: _FakeBus([live_event]),
     )
 
@@ -156,7 +156,7 @@ def test_stream_fleet_snapshot_with_terminals_emits_delta(monkeypatch):
 
     # A live session so the terminal-listing loop inside _fleet_snapshot runs.
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_sessions",
+        "museloop.services.session_service.list_sessions",
         lambda: [{"id": "sess-1", "name": "sess-1"}],
     )
 
@@ -188,7 +188,7 @@ def test_stream_fleet_snapshot_with_terminals_emits_delta(monkeypatch):
         return terms
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+        "museloop.services.session_service.list_current_session_terminals",
         _terms,
     )
 
@@ -206,10 +206,10 @@ def test_stream_fleet_snapshot_with_terminals_emits_delta(monkeypatch):
             return []
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.sse_bus.get_bus", lambda: _FakeBus([live_event])
+        "museloop.services.sse_bus.get_bus", lambda: _FakeBus([live_event])
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _Log()
+        "museloop.services.event_log_service.get_event_log", lambda: _Log()
     )
 
     with client.stream("GET", "/agui/v1/stream") as resp:

@@ -22,12 +22,12 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator import constants
-from cli_agent_orchestrator.api import main
-from cli_agent_orchestrator.api.main import app, lifespan
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services import ephemeral_service
-from cli_agent_orchestrator.utils import agent_profiles, atomic_file
+from museloop import constants
+from museloop.api import main
+from museloop.api.main import app, lifespan
+from museloop.clients import database
+from museloop.services import ephemeral_service
+from museloop.utils import agent_profiles, atomic_file
 
 REPO = Path(__file__).resolve().parents[2]
 PROBE = Path(__file__).with_name("_lifespan_home_probe.py")
@@ -123,19 +123,19 @@ async def test_daemon_survives_a_failing_interval_read_and_shutdown_completes(mo
         await task
 
 
-# The suite's own hermeticity: no test may sweep or lock in the startup CAO home.
+# The suite's own hermeticity: no test may sweep or lock in the startup MUSELOOP home.
 
 
 def test_every_test_gets_a_private_ephemeral_store_and_lock_dir():
     assert agent_profiles.EPHEMERAL_LIVE_DIR == ephemeral_service.EPHEMERAL_DIR / "live"
     for path in (ephemeral_service.EPHEMERAL_DIR, atomic_file.LOCK_DIR):
-        assert constants.CAO_HOME_DIR not in path.parents
+        assert constants.MUSELOOP_HOME_DIR not in path.parents
 
 
-def _seed_home(cao_home: Path) -> None:
+def _seed_home(museloop_home: Path) -> None:
     """A running agent with day-old live files, and a 30-day-old collected record."""
-    store = cao_home / "ephemeral"
-    audit = store / "audit" / "cao-real"
+    store = museloop_home / "ephemeral"
+    audit = store / "audit" / "museloop-real"
     for folder in (store, store / "live", store / "audit", audit):
         folder.mkdir(mode=0o700)
     running, old = "ACDC-real_task-1a2b", "Queen-old_task-3c4d"
@@ -148,14 +148,14 @@ def _seed_home(cao_home: Path) -> None:
         path = audit / (name + ".json")
         path.write_text(json.dumps({"events": [{"event": "created"}]}))
         os.utime(path, (when.timestamp(),) * 2)
-    db_file = cao_home / constants.DATABASE_FILE.relative_to(constants.CAO_HOME_DIR)
+    db_file = museloop_home / constants.DATABASE_FILE.relative_to(constants.MUSELOOP_HOME_DIR)
     db_file.parent.mkdir()
     engine = create_engine(f"sqlite:///{db_file}")
     database.Base.metadata.create_all(engine)
     common = dict(
         owner_kind="terminal",
         owner_id="aaaaaaaa",
-        session_name="cao-real",
+        session_name="museloop-real",
         provider="claude_code",
         effective_tools="[]",
         spec_sha256="x",
@@ -166,7 +166,7 @@ def _seed_home(cao_home: Path) -> None:
         for terminal in ("aaaaaaaa", "cccccccc"):
             db.add(
                 database.TerminalModel(
-                    id=terminal, tmux_session="cao-real", tmux_window="w", provider="claude_code"
+                    id=terminal, tmux_session="museloop-real", tmux_window="w", provider="claude_code"
                 )
             )
         db.add(
@@ -199,10 +199,10 @@ def _seed_home(cao_home: Path) -> None:
     engine.dispose()
 
 
-def _home_state(cao_home: Path) -> dict:
+def _home_state(museloop_home: Path) -> dict:
     """Every entry under the store and lock dir, plus the registry's ephemeral rows."""
     found: dict = {}
-    for root in (cao_home / "ephemeral", cao_home / "locks"):
+    for root in (museloop_home / "ephemeral", museloop_home / "locks"):
         for folder, dirs, files in os.walk(root):
             for entry in dirs + files:
                 path = Path(folder) / entry
@@ -210,7 +210,7 @@ def _home_state(cao_home: Path) -> dict:
                 digest = hashlib.sha256(path.read_bytes()).hexdigest() if entry in files else None
                 found[str(path)] = (info.st_mode, info.st_mtime_ns, digest)
     engine = create_engine(
-        f"sqlite:///{cao_home / constants.DATABASE_FILE.relative_to(constants.CAO_HOME_DIR)}"
+        f"sqlite:///{museloop_home / constants.DATABASE_FILE.relative_to(constants.MUSELOOP_HOME_DIR)}"
     )
     with sessionmaker(bind=engine)() as db:
         table = database.EphemeralAgentModel
@@ -221,28 +221,28 @@ def _home_state(cao_home: Path) -> dict:
     return found
 
 
-def test_lifespans_and_creates_under_test_leave_the_startup_cao_home_alone(tmp_path):
+def test_lifespans_and_creates_under_test_leave_the_startup_museloop_home_alone(tmp_path):
     """Run lifespans and a create under a stand-in home; the seeded store must not change.
 
-    The probes run in a subprocess, so its CAO home is the stand-in, and they load the
+    The probes run in a subprocess, so its MUSELOOP home is the stand-in, and they load the
     repo's conftest, which is what keeps each test's ephemeral store and lock dir
     private. Without that, the startup sweep deletes the running agent's files (they
     look rowless to a replacement database) and prunes the aged record, and the create
     leaves a lock file in the home.
     """
     home = tmp_path / "home"
-    cao_home = (home / "cao").resolve(strict=False)
-    cao_home.mkdir(parents=True)
-    _seed_home(cao_home)
-    before = _home_state(cao_home)
+    museloop_home = (home / "museloop").resolve(strict=False)
+    museloop_home.mkdir(parents=True)
+    _seed_home(museloop_home)
+    before = _home_state(museloop_home)
     env = {
         "PATH": "/usr/bin:/bin",
         "HOME": str(home),
-        "CAO_HOME_DIR": str(cao_home),
+        "MUSELOOP_HOME_DIR": str(museloop_home),
         "TMPDIR": str(tmp_path),
         "PYTHONDONTWRITEBYTECODE": "1",
         # Forward src first, so the probe always imports this checkout's code, never
-        # whatever cli_agent_orchestrator happens to be installed in the running env.
+        # whatever museloop happens to be installed in the running env.
         "PYTHONPATH": str(REPO / "src"),
     }
     result = subprocess.run(
@@ -268,4 +268,4 @@ def test_lifespans_and_creates_under_test_leave_the_startup_cao_home_alone(tmp_p
     assert result.returncode == 0 and re.search(r"\b3 passed\b", result.stdout), (
         result.stdout[-4000:] + result.stderr[-2000:]
     )
-    assert _home_state(cao_home) == before
+    assert _home_state(museloop_home) == before

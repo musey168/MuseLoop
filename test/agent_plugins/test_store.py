@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.models import (
+from museloop.agent_plugins.models import (
     Finding,
     PluginRecord,
     PluginSource,
     Severity,
 )
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore, PluginStoreError
+from museloop.agent_plugins.store import InstalledPluginStore, PluginStoreError
 
 from .conftest import PLUGIN_SCHEMA_ID, build_plugin
 
@@ -65,7 +65,7 @@ class TestRecordRoundTrip:
         store.write_record(make_record("good"))
         (store.state_dir / "broken.json").write_text("{ not json", encoding="utf-8")
 
-        # Listing feeds `cao plugin list`, the panel, and every rebuild. One
+        # Listing feeds `museloop plugin list`, the panel, and every rebuild. One
         # corrupt record must not take all of them down.
         assert [r.name for r in store.list_installed()] == ["good"]
         assert store.get("broken") is None

@@ -11,8 +11,8 @@ from sqlalchemy import create_engine, event, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database as db_mod
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients import database as db_mod
+from museloop.clients.database import (
     Base,
     IdempotencyKeyModel,
     InboxModel,
@@ -50,8 +50,8 @@ from cli_agent_orchestrator.clients.database import (
     update_terminal_metadata,
     update_terminal_shell_command,
 )
-from cli_agent_orchestrator.models.inbox import MessageStatus
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.models.inbox import MessageStatus
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 @pytest.fixture
@@ -67,7 +67,7 @@ def test_db():
 class TestTerminalOperations:
     """Tests for terminal database operations."""
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_create_terminal(self, mock_session_class):
         """Test creating a terminal record."""
         mock_session = MagicMock()
@@ -75,16 +75,16 @@ class TestTerminalOperations:
         mock_session.__exit__ = MagicMock(return_value=False)
         mock_session_class.return_value = mock_session
 
-        result = create_terminal("test123", "cao-session", "window-0", "kiro_cli", "developer")
+        result = create_terminal("test123", "museloop-session", "window-0", "kiro_cli", "developer")
 
         assert result["id"] == "test123"
         mock_session.add.assert_called_once()
         mock_session.commit.assert_called_once()
 
     def test_runtime_capacity_excludes_reclaimed_deferred_tombstone(self, test_db):
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
-            create_terminal("live0001", "cao-live", "w-live", "kimi_cli")
-            create_terminal("dead0001", "cao-dead", "w-dead", "kimi_cli")
+        with patch("museloop.clients.database.SessionLocal", test_db):
+            create_terminal("live0001", "museloop-live", "w-live", "kimi_cli")
+            create_terminal("dead0001", "museloop-dead", "w-dead", "kimi_cli")
             assert count_runtime_allocated_terminals() == 2
 
             assert update_terminal_deferred_init_runtime_reclaimed("dead0001", True)
@@ -94,8 +94,8 @@ class TestTerminalOperations:
     def test_terminal_exists_is_true_only_for_a_terminal_row(self, test_db):
         # The AG-UI ambient stream asks this before announcing a sender as a
         # subagent; labels such as "operator" and "supervisor" are not terminals.
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
-            create_terminal("live0001", "cao-live", "w-live", "kimi_cli")
+        with patch("museloop.clients.database.SessionLocal", test_db):
+            create_terminal("live0001", "museloop-live", "w-live", "kimi_cli")
             assert db_mod.terminal_exists("live0001") is True
             assert db_mod.terminal_exists("operator") is False
             assert db_mod.terminal_exists("supervisor") is False
@@ -104,8 +104,8 @@ class TestTerminalOperations:
     def test_get_terminal_label_names_only_a_terminal_row(self, test_db):
         # The AG-UI ambient stream names a terminal it first meets mid-replay
         # from this, instead of the generic "terminal".
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
-            create_terminal("live0001", "cao-live", "w-live", "kimi_cli", agent_profile="developer")
+        with patch("museloop.clients.database.SessionLocal", test_db):
+            create_terminal("live0001", "museloop-live", "w-live", "kimi_cli", agent_profile="developer")
             assert db_mod.get_terminal_label("live0001") == {
                 "agent_profile": "developer",
                 "provider": "kimi_cli",
@@ -114,8 +114,8 @@ class TestTerminalOperations:
             assert db_mod.get_terminal_label("") is None
 
     def test_session_incarnation_backfill_is_atomic_when_any_row_is_missing(self, test_db):
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
-            create_terminal("live0001", "cao-live", "w-live", "kimi_cli")
+        with patch("museloop.clients.database.SessionLocal", test_db):
+            create_terminal("live0001", "museloop-live", "w-live", "kimi_cli")
 
             assert (
                 db_mod.update_terminals_session_incarnation(["live0001", "missing1"], "inc-current")
@@ -126,7 +126,7 @@ class TestTerminalOperations:
             assert db_mod.update_terminals_session_incarnation(["live0001"], "inc-current") is True
             assert get_terminal_metadata("live0001")["session_incarnation_id"] == "inc-current"
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_get_terminal_metadata_found(self, mock_session_class):
         """Test getting terminal metadata that exists."""
         mock_session = MagicMock()
@@ -135,7 +135,7 @@ class TestTerminalOperations:
 
         mock_terminal = MagicMock()
         mock_terminal.id = "test123"
-        mock_terminal.tmux_session = "cao-session"
+        mock_terminal.tmux_session = "museloop-session"
         mock_terminal.tmux_window = "window-0"
         mock_terminal.provider = "kiro_cli"
         mock_terminal.agent_profile = "developer"
@@ -158,7 +158,7 @@ class TestTerminalOperations:
         assert result["metadata"] is None
         assert result["working_directory"] == "/workspace/project"
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_get_terminal_metadata_not_found(self, mock_session_class):
         """Test getting terminal metadata that doesn't exist."""
         mock_session = MagicMock()
@@ -174,7 +174,7 @@ class TestTerminalOperations:
 
         assert result is None
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_last_active(self, mock_session_class):
         """Test updating last active timestamp."""
         mock_session = MagicMock()
@@ -191,7 +191,7 @@ class TestTerminalOperations:
 
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_terminal_shell_command(self, mock_session_class):
         """Test updating shell_command baseline for a terminal."""
         mock_session = MagicMock()
@@ -210,7 +210,7 @@ class TestTerminalOperations:
         assert mock_terminal.shell_command == "bash"
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_terminal_shell_command_not_found(self, mock_session_class):
         """Test updating shell_command for a terminal that doesn't exist."""
         mock_session = MagicMock()
@@ -226,8 +226,8 @@ class TestTerminalOperations:
 
         assert result is False
 
-    @patch("cli_agent_orchestrator.clients.database._finalize_launch_records_best_effort")
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database._finalize_launch_records_best_effort")
+    @patch("museloop.clients.database.SessionLocal")
     def test_delete_terminal(self, mock_session_class, mock_finalize):
         """Test deleting a terminal.
 
@@ -252,7 +252,7 @@ class TestTerminalOperations:
         mock_session.commit.assert_called_once()
         mock_finalize.assert_called_once_with(["test123"], "deleted")
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_delete_terminal_not_found(self, mock_session_class):
         """Test deleting a terminal that doesn't exist."""
         mock_session = MagicMock()
@@ -268,7 +268,7 @@ class TestTerminalOperations:
 
         assert result is False
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_list_terminals_by_session(self, mock_session_class):
         """Test listing terminals by session."""
         mock_session = MagicMock()
@@ -277,7 +277,7 @@ class TestTerminalOperations:
 
         mock_terminal = MagicMock()
         mock_terminal.id = "test123"
-        mock_terminal.tmux_session = "cao-session"
+        mock_terminal.tmux_session = "museloop-session"
         mock_terminal.tmux_window = "window-0"
         mock_terminal.provider = "kiro_cli"
         mock_terminal.agent_profile = "developer"
@@ -294,13 +294,13 @@ class TestTerminalOperations:
         mock_session.query.return_value = mock_query
         mock_session_class.return_value = mock_session
 
-        result = list_terminals_by_session("cao-session")
+        result = list_terminals_by_session("museloop-session")
 
         assert len(result) == 1
         assert result[0]["id"] == "test123"
         assert result[0]["working_directory"] == "/workspace/project"
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_list_pending_receiver_ids_by_provider(self, mock_session_class):
         """Test listing pending receivers for a specific provider."""
         mock_session = MagicMock()
@@ -335,13 +335,13 @@ class TestTerminalOperations:
                 [
                     TerminalModel(
                         id="term-old",
-                        tmux_session="cao-s",
+                        tmux_session="museloop-s",
                         tmux_window="w",
                         provider="kiro_cli",
                     ),
                     TerminalModel(
                         id="term-fresh",
-                        tmux_session="cao-s",
+                        tmux_session="museloop-s",
                         tmux_window="w",
                         provider="kiro_cli",
                     ),
@@ -381,7 +381,7 @@ class TestTerminalOperations:
             )
             seed.commit()
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_pending_receiver_ids_older_than(30)
 
         assert result == ["term-old"]
@@ -402,7 +402,7 @@ class TestTerminalOperations:
                 [
                     TerminalModel(
                         id="term-alive",
-                        tmux_session="cao-s",
+                        tmux_session="museloop-s",
                         tmux_window="w",
                         provider="kiro_cli",
                     ),
@@ -442,7 +442,7 @@ class TestTerminalOperations:
             )
             seed.commit()
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             failed_ids = fail_orphaned_pending_messages(30)
 
         with test_db() as check:
@@ -459,7 +459,7 @@ class TestTerminalOperations:
         with test_db() as seed:
             seed.add(
                 TerminalModel(
-                    id="term-alive", tmux_session="cao-s", tmux_window="w", provider="kiro_cli"
+                    id="term-alive", tmux_session="museloop-s", tmux_window="w", provider="kiro_cli"
                 )
             )
             seed.add(
@@ -473,10 +473,10 @@ class TestTerminalOperations:
             )
             seed.commit()
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             assert fail_orphaned_pending_messages(30) == []
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_delete_terminals_by_session(self, mock_session_class):
         """Test deleting all terminals in a session."""
         mock_session = MagicMock()
@@ -488,7 +488,7 @@ class TestTerminalOperations:
         mock_session.query.return_value = mock_query
         mock_session_class.return_value = mock_session
 
-        result = delete_terminals_by_session("cao-session", end_reason="session_teardown")
+        result = delete_terminals_by_session("museloop-session", end_reason="session_teardown")
 
         assert result == 2
 
@@ -496,12 +496,12 @@ class TestTerminalOperations:
 class TestIdempotencyKey:
     """Tests for the idempotency-key mapping (review on PR #634, issue #616).
 
-    A caller-supplied key lets a retry (e.g. a killed ``cao agent handoff``)
+    A caller-supplied key lets a retry (e.g. a killed ``museloop agent handoff``)
     reattach to the terminal a prior, already-committed call already
     produced instead of creating a second one.
     """
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_create_terminal_with_key_persists_both_rows(self, mock_session_class):
         """The idempotency row is added in the SAME session as the terminal
         row -- one extra add(), the SAME shared commit()."""
@@ -512,7 +512,7 @@ class TestIdempotencyKey:
 
         create_terminal(
             "test123",
-            "cao-session",
+            "museloop-session",
             "window-0",
             "kiro_cli",
             "developer",
@@ -528,7 +528,7 @@ class TestIdempotencyKey:
         assert added_key_row.terminal_id == "test123"
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_create_terminal_without_key_adds_only_the_terminal_row(self, mock_session_class):
         """Default (no key): today's exact behavior, unchanged -- a single add()."""
         mock_session = MagicMock()
@@ -536,13 +536,13 @@ class TestIdempotencyKey:
         mock_session.__exit__ = MagicMock(return_value=False)
         mock_session_class.return_value = mock_session
 
-        create_terminal("test123", "cao-session", "window-0", "kiro_cli", "developer")
+        create_terminal("test123", "museloop-session", "window-0", "kiro_cli", "developer")
 
         mock_session.add.assert_called_once()
 
     def test_get_idempotency_record_returns_none_for_an_unused_key(self, test_db):
         """The DB layer's own contract for a miss (review on PR #634)."""
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             assert get_idempotency_record("never-seen") is None
 
     def test_fingerprint_round_trips_through_a_real_database(self, test_db):
@@ -557,10 +557,10 @@ class TestIdempotencyKey:
         while both halves' own tests stayed green. A mock cannot catch that;
         only a real write followed by a real read can.
         """
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             create_terminal(
                 "term-fp",
-                "cao-session",
+                "museloop-session",
                 "window-0",
                 "kiro_cli",
                 "developer",
@@ -585,10 +585,10 @@ class TestIdempotencyKey:
         real comparison then mismatches -- the deliberate fail-loud choice
         (there is no skip-on-blank branch to test).
         """
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             create_terminal(
                 "term-blank",
-                "cao-session",
+                "museloop-session",
                 "window-0",
                 "kiro_cli",
                 "developer",
@@ -608,10 +608,10 @@ class TestIdempotencyKey:
         conflicting one. Needs a REAL in-memory SQLite engine (not a mock):
         a mock has no transaction to roll back, so this is exactly the
         property a mock-based test cannot exercise."""
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             create_terminal(
                 "term-first",
-                "cao-session",
+                "museloop-session",
                 "window-0",
                 "kiro_cli",
                 "developer",
@@ -621,7 +621,7 @@ class TestIdempotencyKey:
             with pytest.raises(IntegrityError):
                 create_terminal(
                     "term-second",
-                    "cao-session",
+                    "museloop-session",
                     "window-1",
                     "kiro_cli",
                     "developer",
@@ -639,10 +639,10 @@ class TestIdempotencyKey:
             assert get_terminal_metadata("term-second") is None
 
     def test_different_keys_create_independent_terminals(self, test_db):
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             create_terminal(
                 "term-a",
-                "cao-session",
+                "museloop-session",
                 "window-0",
                 "kiro_cli",
                 "developer",
@@ -650,7 +650,7 @@ class TestIdempotencyKey:
             )
             create_terminal(
                 "term-b",
-                "cao-session",
+                "museloop-session",
                 "window-1",
                 "kiro_cli",
                 "developer",
@@ -662,7 +662,7 @@ class TestIdempotencyKey:
             assert get_terminal_metadata("term-a") is not None
             assert get_terminal_metadata("term-b") is not None
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_delete_idempotency_key_matching_terminal_id(self, mock_session_class):
         """Review on PR #634: this is what lets create_terminal's
         stale-mapping fallthrough clear a dangling row before recreating,
@@ -678,7 +678,7 @@ class TestIdempotencyKey:
         assert delete_idempotency_key("stale-key", "long-gone-terminal") is True
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_delete_idempotency_key_no_match_returns_false(self, mock_session_class):
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -695,10 +695,10 @@ class TestIdempotencyKey:
         terminal_id the caller expected (a concurrent winner already
         replaced it), this must delete nothing -- NOT blindly remove
         whatever the current mapping is."""
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             create_terminal(
                 "term-winner",
-                "cao-session",
+                "museloop-session",
                 "window-0",
                 "kiro_cli",
                 "developer",
@@ -710,10 +710,10 @@ class TestIdempotencyKey:
             assert get_idempotency_record("shared-key").terminal_id == "term-winner"
 
     def test_delete_idempotency_key_removes_a_real_row(self, test_db):
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             create_terminal(
                 "term-old",
-                "cao-session",
+                "museloop-session",
                 "window-0",
                 "kiro_cli",
                 "developer",
@@ -727,7 +727,7 @@ class TestIdempotencyKey:
 class TestGroupAndMetadata:
     """Tests for the #432 group/metadata columns and their CRUD helpers."""
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_create_terminal_persists_group_and_metadata(self, mock_session_class):
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -736,7 +736,7 @@ class TestGroupAndMetadata:
 
         result = create_terminal(
             "test123",
-            "cao-session",
+            "museloop-session",
             "window-0",
             "kiro_cli",
             "developer",
@@ -750,7 +750,7 @@ class TestGroupAndMetadata:
         assert added_terminal.group == '["tenant_1", "project_5"]'
         assert added_terminal.metadata_json == '{"task": "reviewing PR"}'
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_create_terminal_no_group_or_metadata_stores_null(self, mock_session_class):
         """Omitting group/metadata must not write the literal string 'null'."""
         mock_session = MagicMock()
@@ -758,7 +758,7 @@ class TestGroupAndMetadata:
         mock_session.__exit__ = MagicMock(return_value=False)
         mock_session_class.return_value = mock_session
 
-        result = create_terminal("test123", "cao-session", "window-0", "kiro_cli", "developer")
+        result = create_terminal("test123", "museloop-session", "window-0", "kiro_cli", "developer")
 
         assert result["group"] is None
         assert result["metadata"] is None
@@ -766,7 +766,7 @@ class TestGroupAndMetadata:
         assert added_terminal.group is None
         assert added_terminal.metadata_json is None
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_create_terminal_explicit_empty_group_and_metadata_normalized_to_none(
         self, mock_session_class
     ):
@@ -781,13 +781,13 @@ class TestGroupAndMetadata:
         mock_session_class.return_value = mock_session
 
         result = create_terminal(
-            "test123", "cao-session", "window-0", "kiro_cli", "developer", group=[], metadata={}
+            "test123", "museloop-session", "window-0", "kiro_cli", "developer", group=[], metadata={}
         )
 
         assert result["group"] is None
         assert result["metadata"] is None
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_get_terminal_metadata_decodes_group_and_metadata(self, mock_session_class):
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -795,7 +795,7 @@ class TestGroupAndMetadata:
 
         mock_terminal = MagicMock()
         mock_terminal.id = "test123"
-        mock_terminal.tmux_session = "cao-session"
+        mock_terminal.tmux_session = "museloop-session"
         mock_terminal.tmux_window = "window-0"
         mock_terminal.provider = "kiro_cli"
         mock_terminal.agent_profile = "developer"
@@ -822,7 +822,7 @@ class TestGroupAndMetadata:
             "message": "failed",
         }
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_terminal_group(self, mock_session_class):
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -840,7 +840,7 @@ class TestGroupAndMetadata:
         assert mock_terminal.group == '["tenant_1", "project_9"]'
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_terminal_group_empty_list_clears(self, mock_session_class):
         """An empty list clears the group column (opts back out of discovery)."""
         mock_session = MagicMock()
@@ -859,7 +859,7 @@ class TestGroupAndMetadata:
         assert result is True
         assert mock_terminal.group is None
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_terminal_group_not_found(self, mock_session_class):
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -874,7 +874,7 @@ class TestGroupAndMetadata:
 
         assert result is False
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_terminal_metadata(self, mock_session_class):
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -892,7 +892,7 @@ class TestGroupAndMetadata:
         assert mock_terminal.metadata_json == '{"task": "writing tests"}'
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_terminal_metadata_not_found(self, mock_session_class):
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -907,7 +907,7 @@ class TestGroupAndMetadata:
 
         assert result is False
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_terminal_deferred_init_failure_is_separate_from_metadata(
         self, mock_session_class
     ):
@@ -937,7 +937,7 @@ class TestGroupAndMetadata:
         assert mock_terminal.metadata_json == '{"origin":"bridge"}'
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_get_terminal_group_returns_decoded_list(self, mock_session_class):
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -952,7 +952,7 @@ class TestGroupAndMetadata:
 
         assert get_terminal_group("test123") == ["tenant_1", "project_5"]
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_get_terminal_group_none_when_unset(self, mock_session_class):
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -967,7 +967,7 @@ class TestGroupAndMetadata:
 
         assert get_terminal_group("test123") is None
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_get_terminal_group_none_when_terminal_missing(self, mock_session_class):
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -1027,7 +1027,7 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix("caller-1", ["tenant_1", "project_5"])
 
         ids = {r["id"] for r in result}
@@ -1059,7 +1059,7 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix("caller-1", ["tenant_1", "project_5"])
 
         assert {r["id"] for r in result} == {"sib-1"}
@@ -1081,7 +1081,7 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix("caller-1", ["tenant_1", "project_5"])
 
         assert result == []
@@ -1102,7 +1102,7 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix("caller-1", ["tenant_1", "project_5"])
 
         assert [r["id"] for r in result] == ["deep"]
@@ -1130,7 +1130,7 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix("caller-1", ["tenant_1"])
 
         assert [r["id"] for r in result] == ["has-group"]
@@ -1149,7 +1149,7 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix("caller-1", ["tenant_1", "project_5"])
 
         assert result == []
@@ -1192,7 +1192,7 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             with patch("json.loads", wraps=real_json.loads) as mock_loads:
                 result = list_siblings_by_group_prefix("caller-1", ["tenant_1", "project_5"])
 
@@ -1227,7 +1227,7 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix("caller-1", ["tenant_1", "project_5"])
 
         assert [r["id"] for r in result] == ["exact"]
@@ -1267,8 +1267,8 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.clients.database"):
-            with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with caplog.at_level(logging.WARNING, logger="museloop.clients.database"):
+            with patch("museloop.clients.database.SessionLocal", test_db):
                 result = list_siblings_by_group_prefix("caller-1", ["tenant_1", "project_5"])
 
         assert {r["id"] for r in result} == {"good-1", "good-2"}
@@ -1316,8 +1316,8 @@ class TestListSiblingsByGroupPrefix:
                 return {"tenant_1": "project_5"}  # decodes fine, but not a list
             return _orig_loads(text)
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.clients.database"):
-            with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with caplog.at_level(logging.WARNING, logger="museloop.clients.database"):
+            with patch("museloop.clients.database.SessionLocal", test_db):
                 with patch("json.loads", side_effect=fake_loads):
                     result = list_siblings_by_group_prefix("caller-1", ["tenant_1", "project_5"])
 
@@ -1344,8 +1344,8 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.clients.database"):
-            with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with caplog.at_level(logging.WARNING, logger="museloop.clients.database"):
+            with patch("museloop.clients.database.SessionLocal", test_db):
                 result = list_siblings_by_group_prefix("caller-1", ["tenant_1", "project_5"])
 
         assert len(result) == 1
@@ -1379,7 +1379,7 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix("caller-1", ["50%_off"])
 
         assert [r["id"] for r in result] == ["literal-match"]
@@ -1396,14 +1396,14 @@ class TestListSiblingsByGroupPrefix:
             [
                 TerminalModel(
                     id="same-session-sibling",
-                    tmux_session="cao-session-a",
+                    tmux_session="museloop-session-a",
                     tmux_window="w",
                     provider="kiro_cli",
                     group='["tenant_1", "project_5"]',
                 ),
                 TerminalModel(
                     id="other-session-sibling",
-                    tmux_session="cao-session-b",
+                    tmux_session="museloop-session-b",
                     tmux_window="w",
                     provider="kiro_cli",
                     group='["tenant_1", "project_5"]',
@@ -1411,9 +1411,9 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix(
-                "caller-1", ["tenant_1", "project_5"], caller_session="cao-session-a"
+                "caller-1", ["tenant_1", "project_5"], caller_session="museloop-session-a"
             )
 
         assert [r["id"] for r in result] == ["same-session-sibling"]
@@ -1426,14 +1426,14 @@ class TestListSiblingsByGroupPrefix:
             [
                 TerminalModel(
                     id="same-session-sibling",
-                    tmux_session="cao-session-a",
+                    tmux_session="museloop-session-a",
                     tmux_window="w",
                     provider="kiro_cli",
                     group='["tenant_1", "project_5"]',
                 ),
                 TerminalModel(
                     id="other-session-sibling",
-                    tmux_session="cao-session-b",
+                    tmux_session="museloop-session-b",
                     tmux_window="w",
                     provider="kiro_cli",
                     group='["tenant_1", "project_5"]',
@@ -1441,11 +1441,11 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix(
                 "caller-1",
                 ["tenant_1", "project_5"],
-                caller_session="cao-session-a",
+                caller_session="museloop-session-a",
                 cross_session=True,
             )
 
@@ -1461,14 +1461,14 @@ class TestListSiblingsByGroupPrefix:
             [
                 TerminalModel(
                     id="session-a-sibling",
-                    tmux_session="cao-session-a",
+                    tmux_session="museloop-session-a",
                     tmux_window="w",
                     provider="kiro_cli",
                     group='["tenant_1"]',
                 ),
                 TerminalModel(
                     id="session-b-sibling",
-                    tmux_session="cao-session-b",
+                    tmux_session="museloop-session-b",
                     tmux_window="w",
                     provider="kiro_cli",
                     group='["tenant_1"]',
@@ -1476,7 +1476,7 @@ class TestListSiblingsByGroupPrefix:
             ],
         )
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             result = list_siblings_by_group_prefix("caller-1", ["tenant_1"])
 
         assert {r["id"] for r in result} == {"session-a-sibling", "session-b-sibling"}
@@ -1485,7 +1485,7 @@ class TestListSiblingsByGroupPrefix:
 class TestInboxOperations:
     """Tests for inbox database operations."""
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_message_status(self, mock_session_class):
         """Test updating message status."""
         mock_session = MagicMock()
@@ -1613,7 +1613,7 @@ class TestInboxOperations:
 class TestFlowOperations:
     """Tests for flow database operations."""
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_get_flow_not_found(self, mock_session_class):
         """Test getting a flow that doesn't exist."""
         mock_session = MagicMock()
@@ -1629,7 +1629,7 @@ class TestFlowOperations:
 
         assert result is None
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_flow_enabled(self, mock_session_class):
         """Test updating flow enabled status."""
         mock_session = MagicMock()
@@ -1646,7 +1646,7 @@ class TestFlowOperations:
 
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_flow_run_times(self, mock_session_class):
         """Test updating flow run times."""
         mock_session = MagicMock()
@@ -1664,7 +1664,7 @@ class TestFlowOperations:
         assert result is True
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_flow_run_times_not_found(self, mock_session_class):
         """Test updating flow run times when flow doesn't exist."""
         mock_session = MagicMock()
@@ -1680,7 +1680,7 @@ class TestFlowOperations:
 
         assert result is False
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_flow_enabled_not_found(self, mock_session_class):
         """Test updating flow enabled when flow doesn't exist."""
         mock_session = MagicMock()
@@ -1696,7 +1696,7 @@ class TestFlowOperations:
 
         assert result is False
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_flow_enabled_with_next_run(self, mock_session_class):
         """Test updating flow enabled with next_run."""
         mock_session = MagicMock()
@@ -1715,7 +1715,7 @@ class TestFlowOperations:
         assert result is True
         assert mock_flow.next_run == next_run
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_create_flow(self, mock_session_class):
         """Test creating a flow."""
         mock_session = MagicMock()
@@ -1752,7 +1752,7 @@ class TestFlowOperations:
         mock_session.add.assert_called_once()
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_get_flow_found(self, mock_session_class):
         """Test getting a flow that exists."""
         mock_session = MagicMock()
@@ -1780,7 +1780,7 @@ class TestFlowOperations:
         assert result is not None
         assert result.name == "test-flow"
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_list_flows(self, mock_session_class):
         """Test listing all flows."""
         mock_session = MagicMock()
@@ -1808,7 +1808,7 @@ class TestFlowOperations:
         assert len(result) == 1
         assert result[0].name == "test-flow"
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_delete_flow(self, mock_session_class):
         """Test deleting a flow."""
         mock_session = MagicMock()
@@ -1825,7 +1825,7 @@ class TestFlowOperations:
         assert result is True
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_delete_flow_not_found(self, mock_session_class):
         """Test deleting a flow that doesn't exist."""
         mock_session = MagicMock()
@@ -1841,10 +1841,10 @@ class TestFlowOperations:
 
         assert result is False
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_get_flows_to_run(self, mock_session_class):
         """Test getting flows that are due to run."""
-        from cli_agent_orchestrator.clients.database import get_flows_to_run
+        from museloop.clients.database import get_flows_to_run
 
         mock_session = MagicMock()
         mock_session.__enter__ = MagicMock(return_value=mock_session)
@@ -1871,7 +1871,7 @@ class TestFlowOperations:
         assert len(result) == 1
         assert result[0].name == "due-flow"
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_last_active_not_found(self, mock_session_class):
         """Test updating last active when terminal doesn't exist."""
         mock_session = MagicMock()
@@ -1887,7 +1887,7 @@ class TestFlowOperations:
 
         assert result is False
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_update_message_status_not_found(self, mock_session_class):
         """Test updating message status when message doesn't exist."""
         mock_session = MagicMock()
@@ -1903,7 +1903,7 @@ class TestFlowOperations:
 
         assert result is False
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_create_inbox_message(self, mock_session_class):
         """Test creating an inbox message when receiver terminal exists."""
         mock_session = MagicMock()
@@ -1933,7 +1933,7 @@ class TestFlowOperations:
         mock_session.add.assert_called_once()
         mock_session.commit.assert_called_once()
 
-    @patch("cli_agent_orchestrator.clients.database.SessionLocal")
+    @patch("museloop.clients.database.SessionLocal")
     def test_create_inbox_message_receiver_not_found(self, mock_session_class):
         """create_inbox_message raises ValueError when receiver terminal does not exist."""
         mock_session = MagicMock()
@@ -1990,7 +1990,7 @@ class TestGetInboxMessagesOrdering:
     def test_default_order_is_oldest_first(self, test_db):
         """The default stays oldest-first and does not cross receivers."""
         self._seed(test_db)
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             messages = get_inbox_messages("supervisor")
 
         assert [message.message for message in messages] == ["oldest", "middle", "newest-a"]
@@ -1998,7 +1998,7 @@ class TestGetInboxMessagesOrdering:
     def test_newest_first_applies_limit_after_ordering(self, test_db):
         """newest_first returns the latest row when limit is 1."""
         self._seed(test_db)
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             messages = get_inbox_messages("supervisor", limit=1, newest_first=True)
 
         assert [message.message for message in messages] == ["newest-a"]
@@ -2006,7 +2006,7 @@ class TestGetInboxMessagesOrdering:
     def test_explicit_oldest_first_still_limits_from_the_start(self, test_db):
         """newest_first=False keeps limit applied to the oldest rows."""
         self._seed(test_db)
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             messages = get_inbox_messages("supervisor", limit=1, newest_first=False)
 
         assert [message.message for message in messages] == ["oldest"]
@@ -2014,7 +2014,7 @@ class TestGetInboxMessagesOrdering:
     def test_sender_filter_excludes_other_senders(self, test_db):
         """sender_id returns only that sender's messages for the receiver."""
         self._seed(test_db)
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             messages = get_inbox_messages("supervisor", sender_id="worker-b")
 
         assert [message.message for message in messages] == ["middle"]
@@ -2023,7 +2023,7 @@ class TestGetInboxMessagesOrdering:
     def test_sender_filter_combines_with_status_order_and_limit(self, test_db):
         """sender_id, status, newest_first, and limit apply together."""
         self._seed(test_db)
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             messages = get_inbox_messages(
                 "supervisor",
                 limit=1,
@@ -2038,7 +2038,7 @@ class TestGetInboxMessagesOrdering:
     def test_pending_messages_stay_oldest_first(self, test_db):
         """get_pending_messages keeps delivering the oldest pending message."""
         self._seed(test_db)
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal", test_db):
+        with patch("museloop.clients.database.SessionLocal", test_db):
             messages = get_pending_messages("supervisor", limit=1)
 
         assert [message.message for message in messages] == ["oldest"]
@@ -2048,8 +2048,8 @@ class TestGetInboxMessagesOrdering:
 class TestInitDb:
     """Tests for init_db function."""
 
-    @patch("cli_agent_orchestrator.clients.database.Base")
-    @patch("cli_agent_orchestrator.clients.database._migrate_project_aliases_schema")
+    @patch("museloop.clients.database.Base")
+    @patch("museloop.clients.database._migrate_project_aliases_schema")
     def test_init_db(self, mock_alias_migrate, mock_base):
         """Test database initialization."""
         init_db()
@@ -2064,7 +2064,7 @@ class TestTerminalsSchemaMigration:
         """A legacy terminals table gains nullable metadata columns."""
         import sqlite3
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         db_file = tmp_path / "legacy.db"
         with closing_transaction(sqlite3.connect(str(db_file))) as conn:
@@ -2077,13 +2077,13 @@ class TestTerminalsSchemaMigration:
             )
             conn.execute(
                 "INSERT INTO terminals (id, tmux_session, tmux_window, provider) "
-                "VALUES ('abc12345', 'cao-s', 'w-0', 'kiro_cli')"
+                "VALUES ('abc12345', 'museloop-s', 'w-0', 'kiro_cli')"
             )
             conn.commit()
 
         # _migrate_terminals_schema reads DATABASE_FILE from constants at call time
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE", db_file, raising=False
+            "museloop.constants.DATABASE_FILE", db_file, raising=False
         )
 
         db_mod._migrate_terminals_schema()
@@ -2113,7 +2113,7 @@ class TestTerminalsSchemaMigration:
         """Running the migration twice must not fail or duplicate columns."""
         import sqlite3
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         db_file = tmp_path / "current.db"
         with closing_transaction(sqlite3.connect(str(db_file))) as conn:
@@ -2126,7 +2126,7 @@ class TestTerminalsSchemaMigration:
 
         # _migrate_terminals_schema reads DATABASE_FILE from constants at call time
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE", db_file, raising=False
+            "museloop.constants.DATABASE_FILE", db_file, raising=False
         )
 
         db_mod._migrate_terminals_schema()
@@ -2152,7 +2152,7 @@ class TestTerminalsSchemaMigration:
         columns, and existing rows get NULL rather than erroring."""
         import sqlite3
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         db_file = tmp_path / "pre432.db"
         with closing_transaction(sqlite3.connect(str(db_file))) as conn:
@@ -2165,12 +2165,12 @@ class TestTerminalsSchemaMigration:
             )
             conn.execute(
                 "INSERT INTO terminals (id, tmux_session, tmux_window, provider) "
-                "VALUES ('abc12345', 'cao-s', 'w-0', 'kiro_cli')"
+                "VALUES ('abc12345', 'museloop-s', 'w-0', 'kiro_cli')"
             )
             conn.commit()
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE", db_file, raising=False
+            "museloop.constants.DATABASE_FILE", db_file, raising=False
         )
 
         db_mod._migrate_terminals_schema()
@@ -2185,7 +2185,7 @@ class TestTerminalsSchemaMigration:
         """Running the migration twice must not fail or duplicate the new columns."""
         import sqlite3
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         db_file = tmp_path / "pre432_twice.db"
         with closing_transaction(sqlite3.connect(str(db_file))) as conn:
@@ -2197,7 +2197,7 @@ class TestTerminalsSchemaMigration:
             conn.commit()
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE", db_file, raising=False
+            "museloop.constants.DATABASE_FILE", db_file, raising=False
         )
 
         db_mod._migrate_terminals_schema()
@@ -2226,7 +2226,7 @@ class TestTerminalsSchemaMigration:
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         db_file = tmp_path / "prod_upgrade.db"
         with closing_transaction(sqlite3.connect(str(db_file))) as conn:
@@ -2244,7 +2244,7 @@ class TestTerminalsSchemaMigration:
                 [
                     (
                         "aaaa1111",
-                        "cao-sess-1",
+                        "museloop-sess-1",
                         "developer-0",
                         "kiro_cli",
                         "developer",
@@ -2254,7 +2254,7 @@ class TestTerminalsSchemaMigration:
                     ),
                     (
                         "bbbb2222",
-                        "cao-sess-1",
+                        "museloop-sess-1",
                         "reviewer-0",
                         "claude_code",
                         "reviewer",
@@ -2264,7 +2264,7 @@ class TestTerminalsSchemaMigration:
                     ),
                     (
                         "cccc3333",
-                        "cao-sess-2",
+                        "museloop-sess-2",
                         "developer-1",
                         "codex",
                         None,
@@ -2287,7 +2287,7 @@ class TestTerminalsSchemaMigration:
         monkeypatch.setattr(db_mod, "engine", new_engine)
         monkeypatch.setattr(db_mod, "SessionLocal", sessionmaker(bind=new_engine))
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE", db_file, raising=False
+            "museloop.constants.DATABASE_FILE", db_file, raising=False
         )
 
         def assert_seeded_rows_intact():
@@ -2306,7 +2306,7 @@ class TestTerminalsSchemaMigration:
                 assert row["identity_verified"] is None
 
             # Original pre-migration data must survive untouched.
-            assert aaaa["tmux_session"] == "cao-sess-1"
+            assert aaaa["tmux_session"] == "museloop-sess-1"
             assert aaaa["agent_profile"] == "developer"
             assert aaaa["allowed_tools"] == ["send_message", "handoff"]
             assert bbbb["caller_id"] == "aaaa1111"
@@ -2348,7 +2348,7 @@ class TestTerminalMetadataRoundTrip:
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         engine = create_engine(f"sqlite:///{tmp_path / 'rt.db'}")
         request.addfinalizer(engine.dispose)
@@ -2357,7 +2357,7 @@ class TestTerminalMetadataRoundTrip:
 
         created = create_terminal(
             "abc12345",
-            "cao-s",
+            "museloop-s",
             "w-0",
             "kiro_cli",
             "developer",
@@ -2377,14 +2377,14 @@ class TestTerminalMetadataRoundTrip:
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         engine = create_engine(f"sqlite:///{tmp_path / 'rt2.db'}")
         request.addfinalizer(engine.dispose)
         Base.metadata.create_all(bind=engine)
         monkeypatch.setattr(db_mod, "SessionLocal", sessionmaker(bind=engine))
 
-        created = create_terminal("abc12345", "cao-s", "w-0", "kiro_cli")
+        created = create_terminal("abc12345", "museloop-s", "w-0", "kiro_cli")
         assert created["caller_id"] is None
         assert created["working_directory"] is None
 
@@ -2400,7 +2400,7 @@ class TestTerminalMetadataRoundTrip:
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         engine = create_engine(f"sqlite:///{tmp_path / 'incarnation.db'}")
         request.addfinalizer(engine.dispose)
@@ -2409,7 +2409,7 @@ class TestTerminalMetadataRoundTrip:
 
         created = create_terminal(
             "abc12345",
-            "cao-s",
+            "museloop-s",
             "w-0",
             "kiro_cli",
             session_incarnation_id="inc-123",
@@ -2419,8 +2419,8 @@ class TestTerminalMetadataRoundTrip:
         fetched = get_terminal_metadata("abc12345")
         assert fetched is not None
         assert fetched["session_incarnation_id"] == "inc-123"
-        assert list_terminals_by_session("cao-s")[0]["session_incarnation_id"] == "inc-123"
-        assert list_terminals_in_sessions(["cao-s"])[0]["session_incarnation_id"] == "inc-123"
+        assert list_terminals_by_session("museloop-s")[0]["session_incarnation_id"] == "inc-123"
+        assert list_terminals_in_sessions(["museloop-s"])[0]["session_incarnation_id"] == "inc-123"
 
     @pytest.mark.parametrize("model_honored", [True, False])
     def test_launch_model_round_trips_through_terminal_record(
@@ -2429,7 +2429,7 @@ class TestTerminalMetadataRoundTrip:
         from sqlalchemy import create_engine
         from sqlalchemy.orm import sessionmaker
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         engine = create_engine(f"sqlite:///{tmp_path / 'model.db'}")
         request.addfinalizer(engine.dispose)
@@ -2438,14 +2438,14 @@ class TestTerminalMetadataRoundTrip:
 
         created = create_terminal(
             "abc12345",
-            "cao-s",
+            "museloop-s",
             "w-0",
             "mock_cli" if not model_honored else "codex",
             model="model-x",
             model_honored=model_honored,
         )
         fetched = get_terminal_metadata("abc12345")
-        listed = list_terminals_by_session("cao-s")
+        listed = list_terminals_by_session("museloop-s")
 
         assert created["model"] == "model-x"
         assert created["model_honored"] is model_honored
@@ -2463,7 +2463,7 @@ class TestProjectAliasMigration:
         """A legacy table with composite PK (project_id, alias) is dropped."""
         import sqlite3
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         db_file = tmp_path / "legacy.db"
         with closing_transaction(sqlite3.connect(str(db_file))) as conn:
@@ -2477,7 +2477,7 @@ class TestProjectAliasMigration:
 
         monkeypatch.setattr(db_mod, "DATABASE_FILE", db_file, raising=False)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE", db_file, raising=False
+            "museloop.constants.DATABASE_FILE", db_file, raising=False
         )
 
         db_mod._migrate_project_aliases_schema()
@@ -2492,7 +2492,7 @@ class TestProjectAliasMigration:
         """A table already keyed on alias alone is not touched."""
         import sqlite3
 
-        from cli_agent_orchestrator.clients import database as db_mod
+        from museloop.clients import database as db_mod
 
         db_file = tmp_path / "current.db"
         with closing_transaction(sqlite3.connect(str(db_file))) as conn:
@@ -2506,7 +2506,7 @@ class TestProjectAliasMigration:
 
         monkeypatch.setattr(db_mod, "DATABASE_FILE", db_file, raising=False)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE", db_file, raising=False
+            "museloop.constants.DATABASE_FILE", db_file, raising=False
         )
 
         db_mod._migrate_project_aliases_schema()
@@ -2553,7 +2553,7 @@ class TestMemoryScopeNullUniquenessMigration:
                 )
             conn.commit()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE", db_file, raising=False
+            "museloop.constants.DATABASE_FILE", db_file, raising=False
         )
         return db_file
 
@@ -2589,24 +2589,24 @@ class TestMemoryScopeNullUniquenessMigration:
     ):
         """Fail-soft path (both seeded-duplicate cases from the issue): with
         duplicates present the index is skipped with a warning naming them
-        and pointing at cao memory repair, and rows are kept; re-running
+        and pointing at museloop memory repair, and rows are kept; re-running
         after the repair creates the index."""
         db_file = self._legacy_db(tmp_path, monkeypatch, dupe_paths=("/1.md", "/2.md"))
         with caplog.at_level("WARNING"):
             db_mod._migrate_memory_scope_null_uniqueness()  # skips, warns
 
         assert any("uq_memory_key_scope_null" in r.message for r in caplog.records)
-        assert any("cao memory repair" in r.message for r in caplog.records)
+        assert any("museloop memory repair" in r.message for r in caplog.records)
         with closing_transaction(sqlite3.connect(str(db_file))) as conn:
             names = {r[1] for r in conn.execute("PRAGMA index_list('memory_metadata')")}
             rows = conn.execute("SELECT COUNT(*) FROM memory_metadata").fetchone()[0]
         assert "uq_memory_key_scope_null" not in names
-        assert rows == 2, "duplicates must be left for `cao memory repair`, never deleted here"
+        assert rows == 2, "duplicates must be left for `museloop memory repair`, never deleted here"
 
         # The repair the warning advertises: the reconciliation service's
         # dedupe path clears the stale sibling, then re-invokes the migrator.
         # The seeded rows carry key='d', so the canonical topic is 'd.md'.
-        from cli_agent_orchestrator.services.memory_reconciliation import (
+        from museloop.services.memory_reconciliation import (
             MemoryReconciliationService,
         )
 
@@ -2656,7 +2656,7 @@ class TestListTerminalsInSessions:
         Base.metadata.create_all(bind=engine)
         Local = sessionmaker(autocommit=False, autoflush=False, bind=engine)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.clients.database.SessionLocal",
+            "museloop.clients.database.SessionLocal",
             Local,
         )
         yield Local
@@ -2686,15 +2686,15 @@ class TestListTerminalsInSessions:
         server they accumulate. A whole-table read would make every caller pay
         for them.
         """
-        self._add(db, "a1", "cao-alpha")
-        self._add(db, "b1", "cao-beta")
+        self._add(db, "a1", "museloop-alpha")
+        self._add(db, "b1", "museloop-beta")
         for n in range(25):
-            self._add(db, f"dead{n:02d}", f"cao-dead-{n}")
+            self._add(db, f"dead{n:02d}", f"museloop-dead-{n}")
 
-        result = list_terminals_in_sessions(["cao-alpha", "cao-beta"])
+        result = list_terminals_in_sessions(["museloop-alpha", "museloop-beta"])
 
         assert {t["id"] for t in result} == {"a1", "b1"}
-        assert {t["tmux_session"] for t in result} == {"cao-alpha", "cao-beta"}
+        assert {t["tmux_session"] for t in result} == {"museloop-alpha", "museloop-beta"}
 
     def test_no_session_names_does_not_query(self, db):
         """An empty request short-circuits rather than degenerating to a scan.
@@ -2702,9 +2702,9 @@ class TestListTerminalsInSessions:
         ``IN ()`` is a SQLAlchemy warning and an empty result anyway; the guard
         makes it explicit and free.
         """
-        self._add(db, "a1", "cao-alpha")
+        self._add(db, "a1", "museloop-alpha")
 
-        with patch("cli_agent_orchestrator.clients.database.SessionLocal") as mock_local:
+        with patch("museloop.clients.database.SessionLocal") as mock_local:
             assert list_terminals_in_sessions([]) == []
             mock_local.assert_not_called()
 
@@ -2730,8 +2730,8 @@ class TestListTerminalsInSessions:
         ``GET /terminals/{caller_id}``) but its uuid sorts ABOVE the child's. So
         ``ORDER BY id`` fails this, and with ``indexed`` so does no ORDER BY.
         """
-        self._add(db, "f0000000", "cao-alpha", agent_profile="supervisor")
-        self._add(db, "10000000", "cao-alpha", agent_profile="developer")
+        self._add(db, "f0000000", "museloop-alpha", agent_profile="supervisor")
+        self._add(db, "10000000", "museloop-alpha", agent_profile="developer")
         if indexed:
             with db() as s:
                 s.execute(text("CREATE INDEX ix_probe ON terminals (tmux_session, id)"))
@@ -2755,7 +2755,7 @@ class TestListTerminalsInSessions:
                         text(
                             "SELECT id, tmux_session, tmux_window, provider, agent_profile, "
                             "working_directory, engine, last_active FROM terminals "
-                            "WHERE tmux_session = 'cao-alpha'"
+                            "WHERE tmux_session = 'museloop-alpha'"
                         )
                     )
                 ]
@@ -2764,8 +2764,8 @@ class TestListTerminalsInSessions:
             ), "index no longer reorders; case has stopped discriminating"
 
         for read in (
-            list_terminals_in_sessions(["cao-alpha"]),
-            list_terminals_by_session("cao-alpha"),
+            list_terminals_in_sessions(["museloop-alpha"]),
+            list_terminals_by_session("museloop-alpha"),
         ):
             assert [t["id"] for t in read] == ["f0000000", "10000000"]
             assert read[0]["agent_profile"] == "supervisor"
@@ -2788,14 +2788,14 @@ class TestListTerminalsInSessions:
         than updating it in place (a delete-plus-insert reassigns rowid), which
         the source-level upsert guard cannot see.
         """
-        self._add(db, "f0000000", "cao-alpha", agent_profile="supervisor")
-        self._add(db, "10000000", "cao-alpha", agent_profile="developer")
+        self._add(db, "f0000000", "museloop-alpha", agent_profile="supervisor")
+        self._add(db, "10000000", "museloop-alpha", agent_profile="developer")
 
         update_last_active("f0000000")  # the conductor receives one keystroke
 
         for read in (
-            list_terminals_in_sessions(["cao-alpha"]),
-            list_terminals_by_session("cao-alpha"),
+            list_terminals_in_sessions(["museloop-alpha"]),
+            list_terminals_by_session("museloop-alpha"),
         ):
             assert [t["id"] for t in read] == ["f0000000", "10000000"]
             assert read[0]["agent_profile"] == "supervisor"
@@ -2809,12 +2809,12 @@ class TestListTerminalsInSessions:
         ``max(rowid)+1`` over the whole table and so a new row outranks every
         LIVE row, including all of its own session's.
         """
-        self._add(db, "f0000000", "cao-alpha", agent_profile="supervisor")
-        self._add(db, "20000000", "cao-alpha", agent_profile="developer")
+        self._add(db, "f0000000", "museloop-alpha", agent_profile="supervisor")
+        self._add(db, "20000000", "museloop-alpha", agent_profile="developer")
         delete_terminal("20000000", end_reason="deleted")  # frees the max rowid
-        self._add(db, "10000000", "cao-alpha", agent_profile="developer")
+        self._add(db, "10000000", "museloop-alpha", agent_profile="developer")
 
-        result = list_terminals_in_sessions(["cao-alpha"])
+        result = list_terminals_in_sessions(["museloop-alpha"])
 
         assert [t["id"] for t in result] == ["f0000000", "10000000"]
         assert result[0]["agent_profile"] == "supervisor"
@@ -2828,15 +2828,15 @@ class TestListTerminalsInSessions:
         order disagrees with id order, so a single-row check cannot pass this by
         proving nothing.
         """
-        self._add(db, "zzz", "cao-alpha", agent_profile="supervisor")
-        self._add(db, "aaa", "cao-alpha")
+        self._add(db, "zzz", "museloop-alpha", agent_profile="supervisor")
+        self._add(db, "aaa", "museloop-alpha")
         # A row in ANOTHER session, so "same result" is a real claim: without it,
         # dropping either read's session filter is indistinguishable from keeping
         # it, and only a mock call-shape assertion elsewhere notices.
-        self._add(db, "other", "cao-beta")
+        self._add(db, "other", "museloop-beta")
 
-        batched = list_terminals_in_sessions(["cao-alpha"])
-        per_session = list_terminals_by_session("cao-alpha")
+        batched = list_terminals_in_sessions(["museloop-alpha"])
+        per_session = list_terminals_by_session("museloop-alpha")
 
         assert batched == per_session
         assert [t["id"] for t in batched] == ["zzz", "aaa"]
@@ -2878,9 +2878,9 @@ class TestListTerminalsInSessions:
         The companion guard below is what actually prevents it: this test shows
         WHY that guard exists.
         """
-        self._add(db, "f0000000", "cao-alpha", agent_profile="supervisor")
-        self._add(db, "10000000", "cao-alpha", agent_profile="developer")
-        assert [t["id"] for t in list_terminals_by_session("cao-alpha")] == [
+        self._add(db, "f0000000", "museloop-alpha", agent_profile="supervisor")
+        self._add(db, "10000000", "museloop-alpha", agent_profile="developer")
+        assert [t["id"] for t in list_terminals_by_session("museloop-alpha")] == [
             "f0000000",
             "10000000",
         ]
@@ -2890,12 +2890,12 @@ class TestListTerminalsInSessions:
                 text(
                     "INSERT OR REPLACE INTO terminals "
                     "(id, tmux_session, tmux_window, provider, agent_profile) "
-                    "VALUES ('f0000000', 'cao-alpha', 'win-f0000000', 'kiro_cli', 'supervisor')"
+                    "VALUES ('f0000000', 'museloop-alpha', 'win-f0000000', 'kiro_cli', 'supervisor')"
                 )
             )
             s.commit()
 
-        assert [t["id"] for t in list_terminals_by_session("cao-alpha")] == [
+        assert [t["id"] for t in list_terminals_by_session("museloop-alpha")] == [
             "10000000",
             "f0000000",
         ], "an upsert must be understood to move the row; if this ever passes unchanged, re-read the contract"

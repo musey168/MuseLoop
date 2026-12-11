@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
+from museloop.clients import database
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 

@@ -35,7 +35,7 @@ This command:
 
 ```bash
 # Check that the CLI is available
-uv run cao --help
+uv run museloop --help
 
 # Run a quick test to ensure everything is working
 uv run pytest test/providers/test_kiro_cli_unit.py -v -k "test_initialization"
@@ -62,7 +62,7 @@ npm run build
 ```
 
 > **Important:** The build step is required before installing the package with
-> `uv tool install .`. Skipping it leaves `web_ui/` empty and causes `cao-server`
+> `uv tool install .`. Skipping it leaves `web_ui/` empty and causes `museloop-server`
 > to return `404 Not Found` on every request to the web UI.
 > Run `npm run build` from `web/` first, then reinstall:
 > ```bash
@@ -70,7 +70,7 @@ npm run build
 > uv tool install --reinstall .
 > ```
 
-The Vite dev server proxies API calls to the backend at `localhost:9889`. Make sure `cao-server` is running before starting the frontend.
+The Vite dev server proxies API calls to the backend at `localhost:9889`. Make sure `museloop-server` is running before starting the frontend.
 
 ## Running Tests
 
@@ -82,19 +82,19 @@ The Vite dev server proxies API calls to the backend at `localhost:9889`. Make s
 
 **The suite never touches your real home.** `test/conftest.py` points `HOME` at a
 throwaway directory for the whole session and unsets the variables that relocate
-CAO's or a provider's config root (`CAO_HOME_DIR`, `CAO_TMP_DIR`, `KIRO_HOME`,
+MUSELOOP's or a provider's config root (`MUSELOOP_HOME_DIR`, `MUSELOOP_TMP_DIR`, `KIRO_HOME`,
 `CODEX_HOME`, `GROK_HOME`, the `XDG_*_HOME` dirs and others), so
 `~/.aws/cli-agent-orchestrator`, `~/.gemini`, `~/.kiro` and the rest resolve under
 it, as on a fresh CI runner. Exactly two things are kept:
 
 - a root variable that already points under the system temp directory, such as
-  `CAO_HOME_DIR=$(mktemp -d) uv run pytest ...`; a root anywhere else, inside or
+  `MUSELOOP_HOME_DIR=$(mktemp -d) uv run pytest ...`; a root anywhere else, inside or
   outside your home, is unset;
 - `RUSTUP_HOME` and `CARGO_HOME`, which keep pointing at your `~/.rustup` and
   `~/.cargo` so `test_no_ffi_guard` can run `cargo metadata`. cargo may update its
   own `~/.cargo/.global-cache` while it does.
 
-**The suite never reaches your tmux server either.** CAO's agents run inside tmux,
+**The suite never reaches your tmux server either.** MUSELOOP's agents run inside tmux,
 so pytest is often started from a tmux pane, where `TMUX` names that pane's
 server. `test/conftest.py` removes `TMUX` and `TMUX_PANE` and points `TMUX_TMPDIR`
 at a fresh directory under `/tmp` (short, because macOS caps a socket path at
@@ -115,25 +115,25 @@ harness. `test/test_tmux_isolation.py` checks the harness side of this.
 
 **A session that keeps the real `HOME` keeps the real tmux environment, and the
 harness stops no tmux server for it.** That is any session with
-`CAO_TEST_REAL_HOME=1` (which overrides the rest; `=0` forces isolation), an `-m`
+`MUSELOOP_TEST_REAL_HOME=1` (which overrides the rest; `=0` forces isolation), an `-m`
 expression that selects `e2e` (`-m e2e`, `-m "e2e or x"`), or a test path with a
 component named exactly `e2e` (`test/e2e/...`, even with `-m "not e2e"`;
-`test_e2e_x.py` does not count) or `test_kiro_cli_integration.py`. CAO starts
+`test_e2e_x.py` does not count) or `test_kiro_cli_integration.py`. MUSELOOP starts
 every tmux server with `exit-empty off`, so a server a test starts there keeps
 running after pytest exits. To run such a session on a private tmux, give it a
 private `TMUX_TMPDIR` with `TMUX` and `TMUX_PANE` cleared
 (`env -u TMUX -u TMUX_PANE`); otherwise the tests reach your own server. Before
 removing that directory, stop its server, in the same `EXIT` trap, kill first
 and then `rm` (the directory is under `/tmp` because of the socket-path cap):
-`export TMUX_TMPDIR="$(mktemp -d /tmp/cao-tmux.XXXXXX)"`, then
+`export TMUX_TMPDIR="$(mktemp -d /tmp/museloop-tmux.XXXXXX)"`, then
 `trap 'env -u TMUX -u TMUX_PANE tmux -S "$TMUX_TMPDIR/tmux-$(id -u)/default" kill-server 2>/dev/null; rm -rf "$TMUX_TMPDIR"' EXIT`.
 
 The suite also never runs a coding-agent CLI for memory compilation or lint: the
 LLM client is stubbed to "none" unless a test installs its own.
 
 Sessions that select E2E tests or `test_kiro_cli_integration.py` keep the real
-`HOME`, because they drive authenticated provider CLIs. `CAO_TEST_REAL_HOME=1`
-keeps it for any session and `CAO_TEST_REAL_HOME=0` forces isolation; a single
+`HOME`, because they drive authenticated provider CLIs. `MUSELOOP_TEST_REAL_HOME=1`
+keeps it for any session and `MUSELOOP_TEST_REAL_HOME=0` forces isolation; a single
 test opts out with `@pytest.mark.real_home`. Under `pytest -n`, each worker takes
 the controller's decision, so `-n` with E2E keeps the real `HOME` too.
 
@@ -141,7 +141,7 @@ the controller's decision, so `-n` with E2E keeps the real `HOME` too.
 
 Most tests mock external dependencies, but the default invocation is not unit-only: its
 marker filter matches CI's (`-m "not e2e"`), so it also collects every `integration`-marked
-test, including ones that spawn a real `cao-server` subprocess or drive real tmux. See
+test, including ones that spawn a real `museloop-server` subprocess or drive real tmux. See
 [Integration Tests](#integration-tests) below.
 
 ```bash
@@ -186,7 +186,7 @@ if you want the narrower, mocked-only loop.
 
 ### E2E Tests
 
-E2E tests require a running CAO server, authenticated CLI tools, and tmux:
+E2E tests require a running MUSELOOP server, authenticated CLI tools, and tmux:
 
 ```bash
 # Run all E2E tests
@@ -361,7 +361,7 @@ Create a pull request on GitHub. CI will automatically run tests and code qualit
 
 Runs on pushes to `main`, PRs targeting `main`, and merge queue groups:
 - **Unit tests**: Python 3.11, 3.12 matrix with coverage
-- **Code quality**: black, isort, ruff, mypy — all blocking; mypy via a per-file ratchet (see [SKILL.md](skills/cao-contributing/SKILL.md))
+- **Code quality**: black, isort, ruff, mypy — all blocking; mypy via a per-file ratchet (see [SKILL.md](skills/museloop-contributing/SKILL.md))
 - **Security scan**: Trivy filesystem scan — fails on a committed secret of any severity, or on a fixable CRITICAL, HIGH or UNKNOWN (not yet scored) vulnerability; fixable MEDIUM and LOW vulnerabilities are uploaded to the Security tab without failing (see [SECURITY.md](SECURITY.md#running-security-scans-locally))
 - **Dependency Security**: Full locked npm, Bun, uv, and Cargo graphs, including dev dependencies and unfixed advisories, scanned; every HIGH/CRITICAL finding in the shipped set (measured from the builds) a malware advisory anywhere, a toolchain HIGH/CRITICAL with a fix that the PR adds or changes, or any scan/producer/completeness error blocks, while other toolchain-only findings are reported without blocking. Also verifies the installed dependency mitigations. The Python 3.12 unit job runs a real-Trivy dev-inventory regression; see [SECURITY.md](SECURITY.md#full-dependency-gate).
 - **Dependency review**: License and vulnerability checks on PRs
@@ -414,7 +414,7 @@ The same pattern applies to every provider that ships an `<provider>_integration
 ### Web UI Shows "404 Not Found"
 
 The web UI assets are not committed to the repository — they are a build artifact.
-If `cao-server` starts successfully but the browser shows `{"detail":"Not Found"}`,
+If `museloop-server` starts successfully but the browser shows `{"detail":"Not Found"}`,
 the `web_ui/` bundle is missing from the installed package.
 
 ```bash
@@ -500,7 +500,7 @@ cli-agent-orchestrator/
 │   ├── api/                       # API endpoint tests
 │   ├── cli/                       # CLI command tests
 │   ├── clients/                   # Client tests (database, tmux)
-│   ├── e2e/                       # End-to-end tests (require running CAO server)
+│   ├── e2e/                       # End-to-end tests (require running MUSELOOP server)
 │   ├── mcp_server/                # MCP server tests
 │   ├── models/                    # Data model tests
 │   ├── providers/                 # Provider tests (unit + integration)

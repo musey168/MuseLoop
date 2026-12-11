@@ -9,9 +9,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import MemoryMetadataModel
-from cli_agent_orchestrator.services import audit_log, settings_service, wiki_compiler
-from cli_agent_orchestrator.services.memory_service import (
+from museloop.clients.database import MemoryMetadataModel
+from museloop.services import audit_log, settings_service, wiki_compiler
+from museloop.services.memory_service import (
     MemoryPartialWriteError,
     MemoryRestoreConflict,
     MemoryService,
@@ -398,7 +398,7 @@ def test_llm_mode_does_not_promise_undo(service, monkeypatch):
 def test_previously_compiled_topic_does_not_promise_undo(service):
     first = run(service.store("A.", key="relay", scope="global"))
     path = Path(first.file_path)
-    path.write_text(path.read_text() + "\n<!-- cao-compiled: 2026-01-01T00:00:00Z entries=1 -->\n")
+    path.write_text(path.read_text() + "\n<!-- museloop-compiled: 2026-01-01T00:00:00Z entries=1 -->\n")
     revised = run(service.store("B.", key="relay", scope="global"))
     assert revised.superseded == []
 
@@ -439,7 +439,7 @@ def test_unchanged_restore_keeps_earlier_hint(service):
 
 
 def test_metadata_is_bounded_and_never_in_compiled_content(service, monkeypatch):
-    from cli_agent_orchestrator.services.wiki_compiler import _postprocess_compiled
+    from museloop.services.wiki_compiler import _postprocess_compiled
 
     first = run(service.store("Compiled body.", key="relay", scope="global"))
     path = Path(first.file_path)
@@ -538,7 +538,7 @@ def test_see_also_only_change_is_not_supersede(service):
 def test_compiled_topic_restore_has_nothing_to_restore(service):
     first = run(service.store("A.", key="relay", scope="global"))
     path = Path(first.file_path)
-    path.write_text(path.read_text() + "\n<!-- cao-compiled: 2026-01-01T00:00:00Z entries=1 -->\n")
+    path.write_text(path.read_text() + "\n<!-- museloop-compiled: 2026-01-01T00:00:00Z entries=1 -->\n")
     run(service.store("B.", key="relay", scope="global"))
     text = path.read_text()
     version = service._section_version(
@@ -578,13 +578,13 @@ def test_concurrent_restore_retry_does_not_append_twice(service):
 
 
 def test_setting_default_off(monkeypatch):
-    from cli_agent_orchestrator.services.config_service import MemoryConfig
+    from museloop.services.config_service import MemoryConfig
 
-    monkeypatch.delenv("CAO_MEMORY_SUPERSEDE_AUTO", raising=False)
+    monkeypatch.delenv("MUSELOOP_MEMORY_SUPERSEDE_AUTO", raising=False)
     monkeypatch.setattr(settings_service, "get_memory_settings", lambda: {})
     assert MemoryConfig().supersede.auto is False
     assert settings_service.is_memory_auto_supersede_enabled() is False
-    monkeypatch.setenv("CAO_MEMORY_SUPERSEDE_AUTO", "true")
+    monkeypatch.setenv("MUSELOOP_MEMORY_SUPERSEDE_AUTO", "true")
     assert settings_service.is_memory_auto_supersede_enabled() is True
 
 
@@ -779,8 +779,8 @@ def test_compact_never_exposes_version_metadata(service, monkeypatch):
     seen = []
 
     async def keep_every_line(client, system, user, *, timeout_s):
-        article = user.split("<<<CAO_EXISTING_ARTICLE_BEGIN_v1>>>\n", 1)[1].split(
-            "\n<<<CAO_EXISTING_ARTICLE_END_v1>>>"
+        article = user.split("<<<MUSELOOP_EXISTING_ARTICLE_BEGIN_v1>>>\n", 1)[1].split(
+            "\n<<<MUSELOOP_EXISTING_ARTICLE_END_v1>>>"
         )[0]
         seen.append(article)
         return article
@@ -798,14 +798,14 @@ def test_compact_never_exposes_version_metadata(service, monkeypatch):
 
 def test_compact_off_mode_keeps_user_version_lookalike(service, monkeypatch):
     monkeypatch.setattr(settings_service, "is_memory_auto_supersede_enabled", lambda: False)
-    comment = "<!-- memory-version: example of the CAO format -->"
+    comment = "<!-- memory-version: example of the MUSELOOP format -->"
     original = run(service.store("A.\n" + comment, key="relay", scope="global"))
     path = Path(original.file_path)
     monkeypatch.setattr(wiki_compiler, "_build_llm_client", lambda *args, **kwargs: object())
 
     async def keep_every_line(client, system, user, *, timeout_s):
-        return user.split("<<<CAO_EXISTING_ARTICLE_BEGIN_v1>>>\n", 1)[1].split(
-            "\n<<<CAO_EXISTING_ARTICLE_END_v1>>>"
+        return user.split("<<<MUSELOOP_EXISTING_ARTICLE_BEGIN_v1>>>\n", 1)[1].split(
+            "\n<<<MUSELOOP_EXISTING_ARTICLE_END_v1>>>"
         )[0]
 
     monkeypatch.setattr(wiki_compiler, "_llm_call", keep_every_line)
@@ -841,7 +841,7 @@ def test_restore_clamped_entry_removes_provenance_from_content(service):
 
 
 def test_restore_resolves_project_alias_before_native_lookup(service, tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import binding as vault_binding
+    from museloop.services.vault import binding as vault_binding
 
     context = {"cwd": str(tmp_path / "real-project")}
     monkeypatch.setattr(service, "resolve_scope_id", lambda scope, context: "old-alias")
@@ -880,8 +880,8 @@ def test_index_failure_after_replacement_keeps_undo_hint(service, monkeypatch):
 
 
 def test_restore_refuses_vault_mapped_scope(service, tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import binding as vault_binding
-    from cli_agent_orchestrator.services.vault.config import FolderMapping
+    from museloop.services.vault import binding as vault_binding
+    from museloop.services.vault.config import FolderMapping
 
     mapped = vault_binding.VaultBinding(
         scope="global",

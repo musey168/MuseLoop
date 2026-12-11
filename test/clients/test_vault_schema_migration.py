@@ -12,21 +12,21 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database as db_mod
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients import database as db_mod
+from museloop.clients.database import (
     VAULT_NOTE_SCOPE_ID_SENTINEL,
     MemoryMetadataModel,
     VaultExclusionModel,
     VaultNoteModel,
 )
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 @pytest.fixture
 def isolated_db(tmp_path, monkeypatch):
     db_path = tmp_path / "vault-schema.db"
     engine = create_engine(f"sqlite:///{db_path}", connect_args={"check_same_thread": False})
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     monkeypatch.setattr(db_mod, "engine", engine)
     monkeypatch.setattr(db_mod, "SessionLocal", sessionmaker(bind=engine))
     yield db_path, engine
@@ -262,7 +262,7 @@ def test_vault_note_global_identity_uses_non_null_scope_id_sentinel(isolated_db)
                 vault_id="primary",
                 scope="global",
                 scope_id=VAULT_NOTE_SCOPE_ID_SENTINEL,
-                cao_key="glossary",
+                museloop_key="glossary",
                 vault_relpath="Reference/Glossary.md",
                 managed=False,
                 status="indexed",
@@ -278,7 +278,7 @@ def test_vault_note_global_identity_uses_non_null_scope_id_sentinel(isolated_db)
                     vault_id="primary",
                     scope="global",
                     scope_id=VAULT_NOTE_SCOPE_ID_SENTINEL,
-                    cao_key="glossary",
+                    museloop_key="glossary",
                     vault_relpath="Reference/Glossary-duplicate.md",
                     managed=False,
                     status="indexed",
@@ -297,7 +297,7 @@ def test_vault_exclusion_migration_backfills_excluded_notes_idempotently(isolate
                 vault_id="primary",
                 scope="project",
                 scope_id="demo",
-                cao_key="private-plan",
+                museloop_key="private-plan",
                 vault_relpath="Projects/Private.md",
                 managed=False,
                 content_sha256="abc123",
@@ -320,7 +320,7 @@ def test_vault_exclusion_migration_backfills_excluded_notes_idempotently(isolate
         "vault_id",
         "scope",
         "scope_id",
-        "cao_key",
+        "museloop_key",
         "last_known_relpath",
         "content_sha256",
         "key_source",
@@ -332,7 +332,7 @@ def test_vault_exclusion_migration_backfills_excluded_notes_idempotently(isolate
             row.vault_id,
             row.scope,
             row.scope_id,
-            row.cao_key,
+            row.museloop_key,
             row.last_known_relpath,
             row.content_sha256,
             row.key_source,
@@ -365,7 +365,7 @@ def test_vault_exclusion_helper_fallback_ddl_has_nullable_provenance_columns(iso
         "vault_id",
         "scope",
         "scope_id",
-        "cao_key",
+        "museloop_key",
         "last_known_relpath",
         "content_sha256",
         "key_source",
@@ -394,7 +394,7 @@ def test_fresh_database_has_exact_vault_migration_receipt_schema(isolated_db):
         "receipt_id",
         "scope",
         "scope_id",
-        "cao_key",
+        "museloop_key",
         "native_relpath",
         "native_snapshot_sha256",
         "vault_id",
@@ -416,11 +416,11 @@ def test_fresh_database_has_exact_vault_migration_receipt_schema(isolated_db):
                 receipt_id="receipt",
                 scope="global",
                 scope_id=VAULT_NOTE_SCOPE_ID_SENTINEL,
-                cao_key="migrated",
+                museloop_key="migrated",
                 native_relpath="global/wiki/global/migrated.md",
                 native_snapshot_sha256="a" * 64,
                 vault_id="primary",
-                managed_relpath="CAO/migrated.md",
+                managed_relpath="MUSELOOP/migrated.md",
                 vault_note_uid="note",
                 published_content_sha256="b" * 64,
                 superseded_edges="[]",
@@ -448,7 +448,7 @@ def test_legacy_database_adds_vault_migration_receipt_idempotently(isolated_db):
         "receipt_id",
         "scope",
         "scope_id",
-        "cao_key",
+        "museloop_key",
         "native_relpath",
         "native_snapshot_sha256",
         "vault_id",
@@ -471,7 +471,7 @@ def test_legacy_vault_provenance_columns_are_nullable_lossless_and_idempotent(is
                 vault_id VARCHAR NOT NULL,
                 scope VARCHAR NOT NULL,
                 scope_id VARCHAR NOT NULL DEFAULT '',
-                cao_key VARCHAR NOT NULL,
+                museloop_key VARCHAR NOT NULL,
                 vault_relpath VARCHAR NOT NULL,
                 managed BOOLEAN NOT NULL,
                 content_sha256 VARCHAR,
@@ -487,23 +487,23 @@ def test_legacy_vault_provenance_columns_are_nullable_lossless_and_idempotent(is
                 vault_id VARCHAR NOT NULL,
                 scope VARCHAR NOT NULL,
                 scope_id VARCHAR NOT NULL DEFAULT '',
-                cao_key VARCHAR NOT NULL,
+                museloop_key VARCHAR NOT NULL,
                 last_known_relpath VARCHAR NOT NULL,
                 content_sha256 VARCHAR,
                 created_at DATETIME NOT NULL,
                 key_source VARCHAR,
-                PRIMARY KEY (vault_id, scope, scope_id, cao_key)
+                PRIMARY KEY (vault_id, scope, scope_id, museloop_key)
             )
             """)
         conn.execute(
             "INSERT INTO vault_note "
-            "(note_uid, vault_id, scope, scope_id, cao_key, vault_relpath, managed, status) "
+            "(note_uid, vault_id, scope, scope_id, museloop_key, vault_relpath, managed, status) "
             "VALUES ('legacy-note', 'vault', 'global', '', 'legacy', 'Mapped/Legacy.md', 0, "
             "'indexed')"
         )
         conn.execute(
             "INSERT INTO vault_exclusion "
-            "(vault_id, scope, scope_id, cao_key, last_known_relpath, created_at) "
+            "(vault_id, scope, scope_id, museloop_key, last_known_relpath, created_at) "
             "VALUES ('vault', 'global', '', 'forgotten', 'Mapped/Forgotten.md', "
             "CURRENT_TIMESTAMP)"
         )
@@ -517,10 +517,10 @@ def test_legacy_vault_provenance_columns_are_nullable_lossless_and_idempotent(is
             row[1]: row for row in conn.execute("PRAGMA table_info(vault_exclusion)")
         }
         note = conn.execute(
-            "SELECT note_uid, cao_key, status, key_source, key_source_reason FROM vault_note"
+            "SELECT note_uid, museloop_key, status, key_source, key_source_reason FROM vault_note"
         ).fetchone()
         exclusion = conn.execute(
-            "SELECT cao_key, last_known_relpath, key_source, key_source_reason "
+            "SELECT museloop_key, last_known_relpath, key_source, key_source_reason "
             "FROM vault_exclusion"
         ).fetchone()
 
@@ -627,7 +627,7 @@ def _has_source_kind_equality(owner) -> bool:
 
 
 def test_all_key_and_scope_queries_filter_source_kind():
-    from cli_agent_orchestrator.services import (
+    from museloop.services import (
         memory_reconciliation,
         memory_relationship_service,
         memory_service,
@@ -666,7 +666,7 @@ def test_all_key_and_scope_queries_filter_source_kind():
 
 
 def test_binding_aware_query_helpers_default_to_native_without_call_site_changes():
-    from cli_agent_orchestrator.services import (
+    from museloop.services import (
         memory_relationship_service,
         memory_service,
     )
@@ -685,12 +685,12 @@ def test_binding_aware_query_helpers_default_to_native_without_call_site_changes
         assert parameter.default == "native"
 
     for path, helper_names in {
-        "src/cli_agent_orchestrator/services/memory_service.py": {
+        "src/museloop/services/memory_service.py": {
             "_upsert_metadata",
             "_delete_metadata",
             "_related_keys_lookup",
         },
-        "src/cli_agent_orchestrator/services/memory_relationship_service.py": {
+        "src/museloop/services/memory_relationship_service.py": {
             "_assert_endpoint_exists",
             "_source_updated_map",
         },
@@ -784,7 +784,7 @@ def test_binding_aware_query_helpers_default_to_native_without_call_site_changes
             assert forwards_kwonly or derives_from_memory
 
     relationship_tree = ast.parse(
-        Path("src/cli_agent_orchestrator/services/memory_relationship_service.py").read_text(
+        Path("src/museloop/services/memory_relationship_service.py").read_text(
             encoding="utf-8"
         )
     )

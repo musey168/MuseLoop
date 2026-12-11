@@ -156,11 +156,11 @@ test('the bottom bar is inert while the Sessions spawn dialog covers it', async 
 
 test('Add Agent inline form never traps the bottom bar, even after deselecting', async ({ page }) => {
   await page.goto('/#/agents')
-  await page.getByText('cao-demo-alpha', { exact: true }).first().tap()
+  await page.getByText('museloop-demo-alpha', { exact: true }).first().tap()
   await page.getByRole('button', { name: 'Add Agent' }).tap()
   const bar = page.locator('nav[aria-label="Primary"]')
   await expect(bar.locator('..')).not.toHaveAttribute('inert', '')
-  await page.getByText('cao-demo-alpha', { exact: true }).first().tap()
+  await page.getByText('museloop-demo-alpha', { exact: true }).first().tap()
   await expect(page.getByRole('button', { name: 'Add Agent' })).toHaveCount(0)
   await expect(bar.locator('..')).not.toHaveAttribute('inert', '')
   await bar.getByRole('button', { name: 'Inbox' }).tap()
@@ -177,7 +177,7 @@ test('Inbox stops fetching while hidden and refreshes on return', async ({ page 
   const shownAt = Date.now()
   await page.evaluate(() => (window as unknown as { __setHidden: (h: boolean) => void }).__setHidden(false))
   await expect.poll(() => api.calls.filter(call => call.at > shownAt).map(call => call.what), { timeout: 2000 })
-    .toEqual(expect.arrayContaining(['GET /sessions/cao-demo-alpha']))
+    .toEqual(expect.arrayContaining(['GET /sessions/museloop-demo-alpha']))
 })
 
 test('reply: open an agent from Home, read its latest output, and send a message', async ({ page }) => {

@@ -33,9 +33,9 @@ import re
 
 import pytest
 
-import cli_agent_orchestrator.providers as providers_pkg
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+import museloop.providers as providers_pkg
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.claude_code import ClaudeCodeProvider
 
 # A module-level regex is a live-status pattern if its name says so. Restricted
 # to names that end in PATTERN/_RE so shared sub-expressions (_SPINNER_VERB, a
@@ -57,7 +57,7 @@ _STRING_PATTERN_FLAGS = re.MULTILINE | re.IGNORECASE
 # any of them on its own.
 SETTLED_LINES = [
     # The MCP tool-call line: parentheses, but no spinner status.
-    "● Calling cao-mcp-server… (ctrl+o to expand)",
+    "● Calling museloop-mcp-server… (ctrl+o to expand)",
     # The completed-response marker, same shape.
     "⏺ Ran the suite… (12s)",
     # Settled bullets that open with a hyphenated or contracted -ing compound
@@ -307,7 +307,7 @@ class TestSingleConversationRowWalker:
         import ast
         import inspect
 
-        import cli_agent_orchestrator.providers.claude_code as cc
+        import museloop.providers.claude_code as cc
 
         tree = ast.parse(inspect.getsource(cc))
         hits: dict = {name: set() for name in names}
@@ -349,7 +349,7 @@ class TestSingleConversationRowWalker:
         import ast
         import inspect
 
-        import cli_agent_orchestrator.providers.claude_code as cc
+        import museloop.providers.claude_code as cc
 
         found: set = set()
         for node in ast.walk(ast.parse(inspect.getsource(cc))):

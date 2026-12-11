@@ -5,20 +5,20 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.inbox import MessageStatus, OrchestrationType
-from cli_agent_orchestrator.models.terminal import Terminal, TerminalStatus
-from cli_agent_orchestrator.plugins import (
+from museloop.clients import database
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.inbox import MessageStatus, OrchestrationType
+from museloop.models.terminal import Terminal, TerminalStatus
+from museloop.plugins import (
     PostCreateSessionEvent,
     PostCreateTerminalEvent,
     PostKillSessionEvent,
     PostKillTerminalEvent,
     PostSendMessageEvent,
 )
-from cli_agent_orchestrator.services.inbox_service import inbox_service
-from cli_agent_orchestrator.services.session_service import create_session, delete_session
-from cli_agent_orchestrator.services.terminal_service import (
+from museloop.services.inbox_service import inbox_service
+from museloop.services.session_service import create_session, delete_session
+from museloop.services.terminal_service import (
     TerminalRecordCorruptError,
     create_terminal,
     delete_terminal,
@@ -45,7 +45,7 @@ def _persist_session_terminals(*terminal_ids: str) -> None:
     for terminal_id in terminal_ids:
         database.create_terminal(
             terminal_id,
-            "cao-demo",
+            "museloop-demo",
             f"developer-{terminal_id[:4]}",
             "kiro_cli",
             agent_profile="developer",
@@ -57,7 +57,7 @@ class TestSessionPluginEvents:
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.services.session_service.create_terminal",
+        "museloop.services.session_service.create_terminal",
         new_callable=AsyncMock,
     )
     async def test_create_session_dispatches_post_create_session_event(self, mock_create_terminal):
@@ -66,7 +66,7 @@ class TestSessionPluginEvents:
         mock_create_terminal.return_value = Terminal(
             id="abcd1234",
             name="developer-abcd",
-            session_name="cao-demo",
+            session_name="museloop-demo",
             provider="kiro_cli",
             agent_profile="developer",
         )
@@ -74,7 +74,7 @@ class TestSessionPluginEvents:
         result = await create_session(
             provider="kiro_cli",
             agent_profile="developer",
-            session_name="cao-demo",
+            session_name="museloop-demo",
             registry=registry,
         )
 
@@ -83,17 +83,17 @@ class TestSessionPluginEvents:
         # before we assert it fired.
         await asyncio.sleep(0)
 
-        assert result.session_name == "cao-demo"
+        assert result.session_name == "museloop-demo"
         registry.dispatch.assert_awaited_once()
         event_type, event = registry.dispatch.await_args.args
         assert event_type == "post_create_session"
         assert isinstance(event, PostCreateSessionEvent)
-        assert event.session_id == "cao-demo"
-        assert event.session_name == "cao-demo"
+        assert event.session_id == "museloop-demo"
+        assert event.session_name == "museloop-demo"
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.services.session_service.create_terminal",
+        "museloop.services.session_service.create_terminal",
         new_callable=AsyncMock,
     )
     async def test_create_session_does_not_dispatch_on_failure(self, mock_create_terminal):
@@ -106,11 +106,11 @@ class TestSessionPluginEvents:
 
         registry.dispatch.assert_not_awaited()
 
-    @patch("cli_agent_orchestrator.services.session_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.dismantle_terminal_runtime")
-    @patch("cli_agent_orchestrator.services.terminal_service.capture_terminal_snapshot")
-    @patch("cli_agent_orchestrator.services.session_service.get_backend")
+    @patch("museloop.services.session_service.delete_terminals_by_ids")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.dismantle_terminal_runtime")
+    @patch("museloop.services.terminal_service.capture_terminal_snapshot")
+    @patch("museloop.services.session_service.get_backend")
     def test_delete_session_dispatches_post_kill_session_event_after_cleanup(
         self,
         mock_tmux,
@@ -145,14 +145,14 @@ class TestSessionPluginEvents:
 
         def record_snapshot(terminal_id):
             # Legacy membership must be durably bound before snapshot or kill.
-            incarnation = database.get_session_incarnation("cao-demo")
+            incarnation = database.get_session_incarnation("museloop-demo")
             assert incarnation is not None
             assert database.get_terminal_metadata(terminal_id)["session_incarnation_id"] == (
                 incarnation
             )
             call_order.append("capture_snapshot")
             return {
-                "tmux_session": "cao-demo",
+                "tmux_session": "museloop-demo",
                 "tmux_window": "developer-abcd",
                 "id": terminal_id,
             }
@@ -164,9 +164,9 @@ class TestSessionPluginEvents:
         )
         registry.dispatch.side_effect = record_dispatch
 
-        result = delete_session("cao-demo", registry=registry)
+        result = delete_session("museloop-demo", registry=registry)
 
-        assert result == {"deleted": ["cao-demo"], "errors": []}
+        assert result == {"deleted": ["museloop-demo"], "errors": []}
         # Nothing destructive happens before the kill is confirmed, and both
         # events fire only after the rows are gone.
         assert call_order == [
@@ -184,14 +184,14 @@ class TestSessionPluginEvents:
         event_type, event = registry.dispatch.await_args.args
         assert event_type == "post_kill_session"
         assert isinstance(event, PostKillSessionEvent)
-        assert event.session_id == "cao-demo"
-        assert event.session_name == "cao-demo"
+        assert event.session_id == "museloop-demo"
+        assert event.session_name == "museloop-demo"
 
-    @patch("cli_agent_orchestrator.services.session_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.dismantle_terminal_runtime")
-    @patch("cli_agent_orchestrator.services.terminal_service.capture_terminal_snapshot")
-    @patch("cli_agent_orchestrator.services.session_service.get_backend")
+    @patch("museloop.services.session_service.delete_terminals_by_ids")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.dismantle_terminal_runtime")
+    @patch("museloop.services.terminal_service.capture_terminal_snapshot")
+    @patch("museloop.services.session_service.get_backend")
     def test_delete_session_emits_post_kill_terminal_for_each_contained_terminal(
         self, mock_tmux, mock_capture, _dismantle, _db_delete, _sweep
     ):
@@ -212,26 +212,26 @@ class TestSessionPluginEvents:
         mock_tmux.return_value.kill_session.return_value = True
         _persist_session_terminals("aaaa1111", "bbbb2222")
         mock_capture.side_effect = lambda tid: {
-            "tmux_session": "cao-demo",
+            "tmux_session": "museloop-demo",
             "tmux_window": f"developer-{tid[:4]}",
             "agent_profile": "developer",
         }
         registry.dispatch.side_effect = record_dispatch
 
-        delete_session("cao-demo", registry=registry)
+        delete_session("museloop-demo", registry=registry)
 
         terminal_events = [e for kind, e in dispatched if kind == "post_kill_terminal"]
         assert [e.terminal_id for e in terminal_events] == ["aaaa1111", "bbbb2222"]
         assert all(isinstance(e, PostKillTerminalEvent) for e in terminal_events)
-        assert all(e.session_id == "cao-demo" for e in terminal_events)
+        assert all(e.session_id == "museloop-demo" for e in terminal_events)
         assert all(e.agent_name == "developer" for e in terminal_events)
         assert [kind for kind, _ in dispatched][-1] == "post_kill_session"
 
-    @patch("cli_agent_orchestrator.services.session_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.dismantle_terminal_runtime")
-    @patch("cli_agent_orchestrator.services.terminal_service.capture_terminal_snapshot")
-    @patch("cli_agent_orchestrator.services.session_service.get_backend")
+    @patch("museloop.services.session_service.delete_terminals_by_ids")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.dismantle_terminal_runtime")
+    @patch("museloop.services.terminal_service.capture_terminal_snapshot")
+    @patch("museloop.services.session_service.get_backend")
     def test_one_unusable_terminal_does_not_abort_the_completed_teardown(
         self, mock_tmux, mock_capture, _dismantle, _db_delete, _sweep
     ):
@@ -261,7 +261,7 @@ class TestSessionPluginEvents:
         mock_tmux.return_value.kill_session.return_value = True
         _persist_session_terminals("aaaa1111", "bbbb2222")
         mock_capture.side_effect = lambda tid: {
-            "tmux_session": "cao-demo",
+            "tmux_session": "museloop-demo",
             "agent_profile": "developer",
             "id": tid,
         }
@@ -273,22 +273,22 @@ class TestSessionPluginEvents:
             return PostKillTerminalEvent(terminal_id=terminal_id, **kwargs)
 
         with patch(
-            "cli_agent_orchestrator.services.session_service.PostKillTerminalEvent",
+            "museloop.services.session_service.PostKillTerminalEvent",
             side_effect=explode_for_the_first_terminal,
         ):
-            result = delete_session("cao-demo", registry=registry)
+            result = delete_session("museloop-demo", registry=registry)
 
-        assert result == {"deleted": ["cao-demo"], "errors": []}
+        assert result == {"deleted": ["museloop-demo"], "errors": []}
         assert [kind for kind, _ in dispatched] == [
             "post_kill_terminal",
             "post_kill_session",
         ]
         assert dispatched[0][1].terminal_id == "bbbb2222"
 
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.dismantle_terminal_runtime")
-    @patch("cli_agent_orchestrator.services.terminal_service.capture_terminal_snapshot")
-    @patch("cli_agent_orchestrator.services.session_service.get_backend")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.dismantle_terminal_runtime")
+    @patch("museloop.services.terminal_service.capture_terminal_snapshot")
+    @patch("museloop.services.session_service.get_backend")
     def test_delete_session_does_not_dispatch_when_the_kill_is_unconfirmed(
         self, mock_tmux, mock_capture, mock_dismantle, mock_db_delete_terminal
     ):
@@ -304,24 +304,24 @@ class TestSessionPluginEvents:
         mock_tmux.return_value.kill_session.return_value = False
         _persist_session_terminals("abcd1234")
         mock_capture.return_value = {
-            "tmux_session": "cao-demo",
+            "tmux_session": "museloop-demo",
             "tmux_window": "developer-abcd",
         }
 
         with pytest.raises(RuntimeError, match="still exists after kill_session"):
-            delete_session("cao-demo", registry=registry)
+            delete_session("museloop-demo", registry=registry)
 
         registry.dispatch.assert_not_awaited()
         mock_dismantle.assert_not_called()
         mock_db_delete_terminal.assert_not_called()
 
-    @pytest.mark.parametrize("persisted_session", [None, "cao-other"])
-    @patch("cli_agent_orchestrator.services.session_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.dismantle_terminal_runtime")
-    @patch("cli_agent_orchestrator.services.terminal_service.capture_terminal_snapshot")
-    @patch("cli_agent_orchestrator.services.session_service.list_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.session_service.get_backend")
+    @pytest.mark.parametrize("persisted_session", [None, "museloop-other"])
+    @patch("museloop.services.session_service.delete_terminals_by_ids")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.dismantle_terminal_runtime")
+    @patch("museloop.services.terminal_service.capture_terminal_snapshot")
+    @patch("museloop.services.session_service.list_terminals_by_session")
+    @patch("museloop.services.session_service.get_backend")
     def test_delete_session_does_not_dispatch_when_incarnation_binding_fails(
         self,
         mock_tmux,
@@ -346,9 +346,9 @@ class TestSessionPluginEvents:
         mock_tmux.return_value.kill_session.return_value = True
 
         with pytest.raises(TerminalRecordCorruptError, match="Could not bind teardown incarnation"):
-            delete_session("cao-demo", registry=registry)
+            delete_session("museloop-demo", registry=registry)
 
-        assert database.get_session_incarnation("cao-demo") is None
+        assert database.get_session_incarnation("museloop-demo") is None
         if persisted_session is not None:
             metadata = database.get_terminal_metadata("abcd1234")
             assert metadata["tmux_session"] == persisted_session
@@ -360,8 +360,8 @@ class TestSessionPluginEvents:
         mock_sweep.assert_not_called()
         registry.dispatch.assert_not_awaited()
 
-    @patch("cli_agent_orchestrator.services.session_service.list_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.session_service.get_backend")
+    @patch("museloop.services.session_service.list_terminals_by_session")
+    @patch("museloop.services.session_service.get_backend")
     def test_delete_session_does_not_dispatch_on_failure(self, mock_tmux, mock_list_terminals):
         """Session deletion failures must not emit events."""
         registry = _registry_mock()
@@ -369,15 +369,15 @@ class TestSessionPluginEvents:
         mock_list_terminals.side_effect = RuntimeError("db error")
 
         with pytest.raises(RuntimeError, match="db error"):
-            delete_session("cao-missing", registry=registry)
+            delete_session("museloop-missing", registry=registry)
 
         registry.dispatch.assert_not_awaited()
 
-    @patch("cli_agent_orchestrator.services.session_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.dismantle_terminal_runtime")
-    @patch("cli_agent_orchestrator.services.terminal_service.capture_terminal_snapshot")
-    @patch("cli_agent_orchestrator.services.session_service.get_backend")
+    @patch("museloop.services.session_service.delete_terminals_by_ids")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.dismantle_terminal_runtime")
+    @patch("museloop.services.terminal_service.capture_terminal_snapshot")
+    @patch("museloop.services.session_service.get_backend")
     def test_sweep_recovered_row_still_gets_post_kill_terminal(
         self, mock_tmux, mock_capture, _dismantle, mock_db_delete, mock_sweep
     ):
@@ -401,7 +401,7 @@ class TestSessionPluginEvents:
         mock_tmux.return_value.kill_session.return_value = True
         _persist_session_terminals("aaaa1111", "bbbb2222")
         mock_capture.side_effect = lambda tid: {
-            "tmux_session": "cao-demo",
+            "tmux_session": "museloop-demo",
             "tmux_window": f"developer-{tid[:4]}",
             "agent_profile": "developer",
         }
@@ -412,20 +412,20 @@ class TestSessionPluginEvents:
         mock_sweep.return_value = None  # the sweep succeeds
         registry.dispatch.side_effect = record_dispatch
 
-        result = delete_session("cao-demo", registry=registry)
+        result = delete_session("museloop-demo", registry=registry)
 
-        assert result["deleted"] == ["cao-demo"]
+        assert result["deleted"] == ["museloop-demo"]
         # The sweep was given the failed row's id (with the peer's, idempotent).
         assert mock_sweep.call_args.args[0] == ["aaaa1111", "bbbb2222"]
         terminal_events = [e for kind, e in dispatched if kind == "post_kill_terminal"]
         assert {e.terminal_id for e in terminal_events} == {"aaaa1111", "bbbb2222"}
         assert [kind for kind, _ in dispatched][-1] == "post_kill_session"
 
-    @patch("cli_agent_orchestrator.services.session_service.delete_terminals_by_ids")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.dismantle_terminal_runtime")
-    @patch("cli_agent_orchestrator.services.terminal_service.capture_terminal_snapshot")
-    @patch("cli_agent_orchestrator.services.session_service.get_backend")
+    @patch("museloop.services.session_service.delete_terminals_by_ids")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.dismantle_terminal_runtime")
+    @patch("museloop.services.terminal_service.capture_terminal_snapshot")
+    @patch("museloop.services.session_service.get_backend")
     def test_row_that_survives_the_sweep_too_gets_no_event(
         self, mock_tmux, mock_capture, _dismantle, mock_db_delete, mock_sweep
     ):
@@ -443,7 +443,7 @@ class TestSessionPluginEvents:
         mock_tmux.return_value.kill_session.return_value = True
         _persist_session_terminals("aaaa1111")
         mock_capture.return_value = {
-            "tmux_session": "cao-demo",
+            "tmux_session": "museloop-demo",
             "tmux_window": "developer-aaaa",
             "agent_profile": "developer",
         }
@@ -451,7 +451,7 @@ class TestSessionPluginEvents:
         mock_sweep.side_effect = RuntimeError("database is locked")
         registry.dispatch.side_effect = record_dispatch
 
-        result = delete_session("cao-demo", registry=registry)
+        result = delete_session("museloop-demo", registry=registry)
 
         assert any(e.get("step") == "delete_terminals_by_ids" for e in result["errors"])
         assert [kind for kind, _ in dispatched] == ["post_kill_session"]
@@ -461,18 +461,18 @@ class TestTerminalPluginEvents:
     """Verify terminal lifecycle events are emitted correctly."""
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.build_skill_catalog", return_value="")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.terminal_service.build_skill_catalog", return_value="")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
     async def test_create_terminal_dispatches_post_create_terminal_event_after_setup(
         self,
         mock_status_monitor,
@@ -542,25 +542,25 @@ class TestTerminalPluginEvents:
         event_type, event = registry.dispatch.await_args.args
         assert event_type == "post_create_terminal"
         assert isinstance(event, PostCreateTerminalEvent)
-        assert event.session_id == "cao-demo"
+        assert event.session_id == "museloop-demo"
         assert event.terminal_id == "abcd1234"
         assert event.agent_name == "developer"
         assert event.provider == "kiro_cli"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.build_skill_catalog", return_value="")
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id")
-    @patch("cli_agent_orchestrator.services.terminal_service.generate_window_name")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.services.terminal_service.build_skill_catalog", return_value="")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.generate_terminal_id")
+    @patch("museloop.services.terminal_service.generate_window_name")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.FIFO_DIR")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.status_monitor")
     async def test_create_terminal_does_not_dispatch_on_failure(
         self,
         mock_status_monitor,
@@ -603,10 +603,10 @@ class TestTerminalPluginEvents:
 
         registry.dispatch.assert_not_awaited()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal", return_value=True)
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.db_delete_terminal", return_value=True)
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_delete_terminal_dispatches_post_kill_terminal_event_after_delete(
         self, mock_get_metadata, mock_tmux, mock_provider_manager, mock_db_delete_terminal
     ):
@@ -618,7 +618,7 @@ class TestTerminalPluginEvents:
             call_order.append("dispatch")
 
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-demo",
+            "tmux_session": "museloop-demo",
             "tmux_window": "developer-abcd",
             "agent_profile": "developer",
         }
@@ -635,21 +635,21 @@ class TestTerminalPluginEvents:
         event_type, event = registry.dispatch.await_args.args
         assert event_type == "post_kill_terminal"
         assert isinstance(event, PostKillTerminalEvent)
-        assert event.session_id == "cao-demo"
+        assert event.session_id == "museloop-demo"
         assert event.terminal_id == "abcd1234"
         assert event.agent_name == "developer"
 
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_delete_terminal_does_not_dispatch_on_failure(
         self, mock_get_metadata, mock_tmux, mock_provider_manager, mock_db_delete_terminal
     ):
         """Deletion failures must not emit post_kill_terminal."""
         registry = _registry_mock()
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-demo",
+            "tmux_session": "museloop-demo",
             "tmux_window": "developer-abcd",
             "agent_profile": "developer",
         }
@@ -665,12 +665,12 @@ class TestMessagePluginEvents:
     """Verify message delivery emits the correct event payloads."""
 
     @pytest.mark.parametrize("orchestration_type", ["send_message", "assign", "handoff"])
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.update_last_active")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.update_last_active")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_dispatches_post_send_message_event_for_each_orchestration_mode(
         self,
         mock_get_metadata,
@@ -690,7 +690,7 @@ class TestMessagePluginEvents:
             call_order.append("dispatch")
 
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-demo",
+            "tmux_session": "museloop-demo",
             "tmux_window": "developer-abcd",
         }
         provider = MagicMock()
@@ -714,17 +714,17 @@ class TestMessagePluginEvents:
         event_type, event = registry.dispatch.await_args.args
         assert event_type == "post_send_message"
         assert isinstance(event, PostSendMessageEvent)
-        assert event.session_id == "cao-demo"
+        assert event.session_id == "museloop-demo"
         assert event.sender == "supervisor-1"
         assert event.receiver == "abcd1234"
         assert event.message == "Hello from supervisor"
         assert event.orchestration_type == orchestration_type
 
-    @patch("cli_agent_orchestrator.services.terminal_service.MemoryService")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.MemoryService")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_send_input_does_not_dispatch_on_failure(
         self,
         mock_get_metadata,
@@ -736,7 +736,7 @@ class TestMessagePluginEvents:
         """Message delivery failures must not emit post_send_message."""
         registry = _registry_mock()
         mock_get_metadata.return_value = {
-            "tmux_session": "cao-demo",
+            "tmux_session": "museloop-demo",
             "tmux_window": "developer-abcd",
         }
         provider = MagicMock()
@@ -755,11 +755,11 @@ class TestMessagePluginEvents:
 
         registry.dispatch.assert_not_awaited()
 
-    @patch("cli_agent_orchestrator.services.inbox_service.update_message_status")
-    @patch("cli_agent_orchestrator.services.inbox_service.terminal_service")
-    @patch("cli_agent_orchestrator.services.inbox_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.inbox_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.inbox_service.get_pending_messages")
+    @patch("museloop.services.inbox_service.update_message_status")
+    @patch("museloop.services.inbox_service.terminal_service")
+    @patch("museloop.services.inbox_service.status_monitor")
+    @patch("museloop.services.inbox_service.provider_manager")
+    @patch("museloop.services.inbox_service.get_pending_messages")
     def test_inbox_delivery_threads_send_message_context_to_terminal_service(
         self,
         mock_get_pending_messages,
@@ -783,7 +783,7 @@ class TestMessagePluginEvents:
         # it forever and burn the real 8s timeout; this test is about event
         # attribution, not that confirmation path.
         with patch(
-            "cli_agent_orchestrator.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False
+            "museloop.services.inbox_service.INBOX_SUBMIT_CONFIRMATION", False
         ):
             inbox_service.deliver_pending("abcd1234", registry=registry)
 

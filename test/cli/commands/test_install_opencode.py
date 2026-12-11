@@ -11,9 +11,9 @@ import frontmatter
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.install import install
-from cli_agent_orchestrator.cli.commands.profile import profile as profile_cmd
-from cli_agent_orchestrator.utils.opencode_cli import detect_opencode_major
+from museloop.cli.commands.install import install
+from museloop.cli.commands.profile import profile as profile_cmd
+from museloop.utils.opencode_cli import detect_opencode_major
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
@@ -38,22 +38,22 @@ def install_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Dict[s
     # opencode_agents intentionally NOT pre-created — install must mkdir it.
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", local_store
+        "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", local_store
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store
+        "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.AGENT_CONTEXT_DIR", context_dir
+        "museloop.services.install_service.AGENT_CONTEXT_DIR", context_dir
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.OPENCODE_AGENTS_DIR", opencode_agents
+        "museloop.services.install_service.OPENCODE_AGENTS_DIR", opencode_agents
     )
     # Redirect the config file used by opencode_config helpers
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.opencode_config.OPENCODE_CONFIG_FILE", opencode_config
+        "museloop.utils.opencode_config.OPENCODE_CONFIG_FILE", opencode_config
     )
-    # ``cao_installed`` must point at this workspace's context dir, not be absent.
+    # ``museloop_installed`` must point at this workspace's context dir, not be absent.
     # Its real default IS ``AGENT_CONTEXT_DIR`` (see settings_service._DEFAULTS), so
     # an empty dict is not a neutral stub -- it is a configuration production never
     # has, in which discovery surfaces no ``source == "installed"`` profiles at all.
@@ -61,16 +61,16 @@ def install_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Dict[s
     # agent id), so leaving this empty silently disables the guard and every
     # collision test passes for the wrong reason.
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
-        lambda: {"cao_installed": str(context_dir)},
+        "museloop.services.settings_service.get_agent_dirs",
+        lambda: {"museloop_installed": str(context_dir)},
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+        "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
     )
     # Suppress ensure_skills_symlink filesystem side-effects in install unit tests.
     # The symlink helper's own behaviour is covered by test_opencode_config.py.
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.ensure_skills_symlink", lambda: None
+        "museloop.services.install_service.ensure_skills_symlink", lambda: None
     )
 
     return {
@@ -95,38 +95,38 @@ def install_workspace_with_installed_dir(
     context_dir.mkdir(parents=True)
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", local_store
+        "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", local_store
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store
+        "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.profile.LOCAL_AGENT_STORE_DIR", local_store
+        "museloop.cli.commands.profile.LOCAL_AGENT_STORE_DIR", local_store
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.AGENT_CONTEXT_DIR", context_dir
+        "museloop.services.install_service.AGENT_CONTEXT_DIR", context_dir
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.OPENCODE_AGENTS_DIR", opencode_agents
+        "museloop.services.install_service.OPENCODE_AGENTS_DIR", opencode_agents
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.opencode_config.OPENCODE_CONFIG_FILE", opencode_config
+        "museloop.utils.opencode_config.OPENCODE_CONFIG_FILE", opencode_config
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.SETTINGS_FILE",
+        "museloop.services.settings_service.SETTINGS_FILE",
         tmp_path / "settings.json",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service._DEFAULTS",
+        "museloop.services.settings_service._DEFAULTS",
         {
             "kiro_cli": str(tmp_path / "kiro" / "agents"),
             "claude_code": str(local_store),
             "codex": str(local_store),
-            "cao_installed": str(context_dir),
+            "museloop_installed": str(context_dir),
         },
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.ensure_skills_symlink", lambda: None
+        "museloop.services.install_service.ensure_skills_symlink", lambda: None
     )
 
     return {
@@ -211,7 +211,7 @@ class TestFreshInstall:
         """ensure_skills_symlink() must be called once per opencode_cli install."""
         calls: list[int] = []
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.install_service.ensure_skills_symlink",
+            "museloop.services.install_service.ensure_skills_symlink",
             lambda: calls.append(1),
         )
         _write_profile(install_workspace["local_store"] / "test-agent.md")
@@ -283,7 +283,7 @@ class TestIdempotentInstall:
     ):
         _write_profile(
             install_workspace["local_store"] / "test-agent.md",
-            mcp_servers="  cao-mcp-server:\n    command: cao-mcp-server\n",
+            mcp_servers="  museloop-mcp-server:\n    command: museloop-mcp-server\n",
         )
 
         runner.invoke(install, ["test-agent", "--provider", "opencode_cli"])
@@ -315,7 +315,7 @@ class TestPermissionTranslation:
         assert perm["bash"] == "allow"
 
     def test_never_emits_ask(self, runner: CliRunner, install_workspace: Dict[str, Any]):
-        """CAO owns the permission decision — ``ask`` must never be written."""
+        """MUSELOOP owns the permission decision — ``ask`` must never be written."""
         _write_profile(
             install_workspace["local_store"] / "test-agent.md",
             extra_frontmatter="allowedTools:\n  - fs_read\n",
@@ -379,7 +379,7 @@ class TestPermissionTranslation:
         assert perm["write"] == "deny"
         assert perm["edit"] == "deny"
 
-    def test_unpermitted_cao_tools_emit_deny(
+    def test_unpermitted_museloop_tools_emit_deny(
         self, runner: CliRunner, install_workspace: Dict[str, Any]
     ):
         _write_profile(
@@ -406,7 +406,7 @@ class TestMcpWiring:
         _write_profile(
             profile_path,
             name="test-agent",
-            mcp_servers=("  cao-mcp-server:\n" "    command: cao-mcp-server\n" "    type: local\n"),
+            mcp_servers=("  museloop-mcp-server:\n" "    command: museloop-mcp-server\n" "    type: local\n"),
         )
 
     def test_mcp_server_added_to_top_level_mcp(
@@ -417,7 +417,7 @@ class TestMcpWiring:
         runner.invoke(install, ["test-agent", "--provider", "opencode_cli"])
 
         data = json.loads(install_workspace["config_file"].read_text())
-        assert "cao-mcp-server" in data["mcp"]
+        assert "museloop-mcp-server" in data["mcp"]
 
     def test_mcp_server_default_denied_in_top_level_tools(
         self, runner: CliRunner, install_workspace: Dict[str, Any]
@@ -427,7 +427,7 @@ class TestMcpWiring:
         runner.invoke(install, ["test-agent", "--provider", "opencode_cli"])
 
         data = json.loads(install_workspace["config_file"].read_text())
-        assert data["tools"]["cao-mcp-server*"] is False
+        assert data["tools"]["museloop-mcp-server*"] is False
 
     def test_mcp_server_re_enabled_per_agent(
         self, runner: CliRunner, install_workspace: Dict[str, Any]
@@ -437,7 +437,7 @@ class TestMcpWiring:
         runner.invoke(install, ["test-agent", "--provider", "opencode_cli"])
 
         data = json.loads(install_workspace["config_file"].read_text())
-        assert data["agent"]["test-agent"]["tools"]["cao-mcp-server*"] is True
+        assert data["agent"]["test-agent"]["tools"]["museloop-mcp-server*"] is True
 
     def test_multiple_mcp_servers(self, runner: CliRunner, install_workspace: Dict[str, Any]):
         _write_profile(
@@ -481,7 +481,7 @@ class TestPreserveExistingConfig:
         )
         _write_profile(
             install_workspace["local_store"] / "test-agent.md",
-            mcp_servers="  cao-mcp-server:\n    command: cao-mcp-server\n",
+            mcp_servers="  museloop-mcp-server:\n    command: museloop-mcp-server\n",
         )
 
         runner.invoke(install, ["test-agent", "--provider", "opencode_cli"])
@@ -489,17 +489,17 @@ class TestPreserveExistingConfig:
         data = json.loads(install_workspace["config_file"].read_text())
         assert "user-server" in data["mcp"], "user-authored MCP entry must survive"
         assert data["tools"]["user-server*"] is False, "user tools entry must survive"
-        assert "cao-mcp-server" in data["mcp"], "new entry must also be present"
+        assert "museloop-mcp-server" in data["mcp"], "new entry must also be present"
 
     def test_user_agent_entry_preserved(self, runner: CliRunner, install_workspace: Dict[str, Any]):
         install_workspace["config_file"].parent.mkdir(parents=True, exist_ok=True)
         install_workspace["config_file"].write_text(
             json.dumps(
                 {
-                    "mcp": {"cao-mcp-server": {"command": "cao-mcp-server"}},
-                    "tools": {"cao-mcp-server*": False},
+                    "mcp": {"museloop-mcp-server": {"command": "museloop-mcp-server"}},
+                    "tools": {"museloop-mcp-server*": False},
                     "agent": {
-                        "other-agent": {"tools": {"cao-mcp-server*": True}},
+                        "other-agent": {"tools": {"museloop-mcp-server*": True}},
                     },
                 }
             ),
@@ -507,7 +507,7 @@ class TestPreserveExistingConfig:
         )
         _write_profile(
             install_workspace["local_store"] / "test-agent.md",
-            mcp_servers="  cao-mcp-server:\n    command: cao-mcp-server\n",
+            mcp_servers="  museloop-mcp-server:\n    command: museloop-mcp-server\n",
         )
 
         runner.invoke(install, ["test-agent", "--provider", "opencode_cli"])
@@ -534,7 +534,7 @@ class TestAgentIdParity:
         _write_profile(
             install_workspace["local_store"] / "test-agent.md",
             name="test-agent",
-            mcp_servers="  cao-mcp-server:\n    command: cao-mcp-server\n",
+            mcp_servers="  museloop-mcp-server:\n    command: museloop-mcp-server\n",
         )
 
         runner.invoke(install, ["test-agent", "--provider", "opencode_cli"])
@@ -542,7 +542,7 @@ class TestAgentIdParity:
         assert (install_workspace["agents_dir"] / "test-agent.md").exists()
         data = json.loads(install_workspace["config_file"].read_text())
         assert "test-agent" in data["agent"], "agent ID must be the opencode.json key"
-        assert data["agent"]["test-agent"]["tools"]["cao-mcp-server*"] is True
+        assert data["agent"]["test-agent"]["tools"]["museloop-mcp-server*"] is True
 
 
 class TestNamespacedNameIsRefused:
@@ -563,7 +563,7 @@ class TestNamespacedNameIsRefused:
         _write_profile(
             install_workspace["local_store"] / "my__agent.md",
             name="my/agent",
-            mcp_servers="  cao-mcp-server:\n    command: cao-mcp-server\n",
+            mcp_servers="  museloop-mcp-server:\n    command: museloop-mcp-server\n",
         )
         # The pre-fix code needed context_dir/my/ to exist for the write to land.
         # Create it deliberately, so the refusal below is provably the name
@@ -577,7 +577,7 @@ class TestNamespacedNameIsRefused:
 
         result = runner.invoke(install, ["my__agent", "--provider", "opencode_cli"])
 
-        # NOTE: asserted on the message, not the exit code. `cao install` echoes
+        # NOTE: asserted on the message, not the exit code. `museloop install` echoes
         # "Error: ..." and returns, so a failed install still exits 0 — a
         # pre-existing CLI bug (see cli/commands/install.py, `if not
         # result.success: ... return`) that is out of scope for this fix.
@@ -610,7 +610,7 @@ class TestStaleMcpGrantsRemoved:
         # First install: agent has an MCP server → agent.<id>.tools is written.
         _write_profile(
             install_workspace["local_store"] / "test-agent.md",
-            mcp_servers="  cao-mcp-server:\n    command: cao-mcp-server\n",
+            mcp_servers="  museloop-mcp-server:\n    command: museloop-mcp-server\n",
         )
         runner.invoke(install, ["test-agent", "--provider", "opencode_cli"])
 
@@ -844,7 +844,7 @@ class TestAgentIdCollisionGuardInstalledProvenance:
 
         context_file = install_workspace_with_installed_dir["context_dir"] / "resolved-agent.md"
         post = frontmatter.loads(context_file.read_text())
-        assert post.metadata["x-cao-source-stem"] == "my-agent"
+        assert post.metadata["x-museloop-source-stem"] == "my-agent"
         assert post.metadata["name"] == "resolved-agent"
         assert post.content.strip() == "Resolved v1."
 
@@ -896,7 +896,7 @@ class TestAgentIdCollisionGuardInstalledProvenance:
         assert b"provider: opencode_cli" in context_seq[1]
         # The provenance marker is present throughout and never duplicated.
         for i, blob in enumerate(context_seq):
-            assert blob.count(b"x-cao-source-stem:") == 1, f"cycle {i}: {blob!r}"
+            assert blob.count(b"x-museloop-source-stem:") == 1, f"cycle {i}: {blob!r}"
 
     def test_an_uninstalled_local_twin_does_not_block_but_owning_the_id_does(
         self, runner: CliRunner, install_workspace_with_installed_dir: Dict[str, Any]
@@ -907,7 +907,7 @@ class TestAgentIdCollisionGuardInstalledProvenance:
         neither is installed, nothing owns ``shared-alias.md``, so installing either
         destroys nothing and must be allowed -- the guard deliberately does not
         refuse on a twin that merely exists in the local store. (The pre-emptive
-        form did, which is what made every profile named after one of CAO's six
+        form did, which is what made every profile named after one of MUSELOOP's six
         built-ins uninstallable.)
 
         Once ``profile-b`` has taken the id, installing ``profile-a`` WOULD overwrite
@@ -985,7 +985,7 @@ class TestAgentIdCollisionGuardInstalledProvenance:
         assert str(legacy_copy) in result.output
         assert (
             f"If '{legacy_copy}' is your own profile's context copy from an earlier "
-            "CAO version, delete it and reinstall."
+            "MUSELOOP version, delete it and reinstall."
         ) in result.output
         assert legacy_copy.read_text() == first_context
 
@@ -1043,25 +1043,25 @@ class TestOpencodeAgentListIntegration:
         context_dir.mkdir(parents=True)
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", local_store
+            "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", local_store
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.install_service.AGENT_CONTEXT_DIR", context_dir
+            "museloop.services.install_service.AGENT_CONTEXT_DIR", context_dir
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.install_service.OPENCODE_AGENTS_DIR", agents_dir
+            "museloop.services.install_service.OPENCODE_AGENTS_DIR", agents_dir
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.opencode_config.OPENCODE_CONFIG_FILE", config_file
+            "museloop.utils.opencode_config.OPENCODE_CONFIG_FILE", config_file
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
 
         _write_profile(local_store / "smoke-test-agent.md", name="smoke-test-agent")

@@ -17,8 +17,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.kiro_cli import KiroCliProvider
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -72,7 +72,7 @@ def provider(mock_backend=None, pane_command: Optional[str] = None) -> KiroCliPr
     marked initialized after a launch from zsh, and the backend reports ``pane_command`` as the pane's
     foreground process (``None`` models a lookup that returned nothing).
     """
-    p = KiroCliProvider("trace7501", "cao-trace-7501", "window-0", PROFILE)
+    p = KiroCliProvider("trace7501", "museloop-trace-7501", "window-0", PROFILE)
     if mock_backend is not None:
         mock_backend.return_value.get_pane_current_command.return_value = pane_command
         p.shell_baseline = "zsh"
@@ -98,7 +98,7 @@ def test_fixtures_hold_the_expected_reports():
     assert "Session ended." in buffer("exit", "b")
 
 
-@patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+@patch("museloop.providers.kiro_cli.get_backend")
 class TestPromptOpen:
     """The permission dialog is on screen and the buffer's last report is state=blocked."""
 
@@ -114,14 +114,14 @@ class TestPromptOpen:
     def test_blocked_report_on_a_running_terminal(self, mock_backend):
         """Same buffer, but as a launched terminal: initialized, shell_baseline set, kiro in the pane.
 
-        This is the state of every real CAO terminal, so it exercises the exit-to-shell guard of the
+        This is the state of every real MUSELOOP terminal, so it exercises the exit-to-shell guard of the
         #1418 block.
         """
         p = provider(mock_backend, pane_command="kiro-cli")
         assert p.get_status(buffer("esc", "a")) == TerminalStatus.WAITING_USER_ANSWER
 
 
-@patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+@patch("museloop.providers.kiro_cli.get_backend")
 class TestFullScreenRedraw:
     """The dialog is still open but the blocked report has left the buffer."""
 
@@ -140,7 +140,7 @@ class TestFullScreenRedraw:
         assert provider().get_status(buffer("exit", "a")) == TerminalStatus.WAITING_USER_ANSWER
 
 
-@patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+@patch("museloop.providers.kiro_cli.get_backend")
 class TestAfterTheEnd:
     """The status after each way the prompt can end."""
 
@@ -200,7 +200,7 @@ class TestAfterTheEnd:
     def test_deny_turn_end(self, mock_backend):
         """state=done is the last report and the idle prompt is drawn after it.
 
-        The stale dialog text from the redraws is still in the buffer above. This is the buffer CAO
+        The stale dialog text from the redraws is still in the buffer above. This is the buffer MUSELOOP
         reported as waiting_user_answer.
         """
         output = buffer("deny", "a", "r", "p", "b")
@@ -227,7 +227,7 @@ class TestAfterTheEnd:
         assert p.get_status(buffer("exit", "a", "b")) != TerminalStatus.WAITING_USER_ANSWER
 
 
-@patch("cli_agent_orchestrator.providers.kiro_cli.get_backend")
+@patch("museloop.providers.kiro_cli.get_backend")
 class TestQueueModeAfterApproval:
     """Queue-mode footer during a long tool call, after a prompt approved in the pane."""
 

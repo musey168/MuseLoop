@@ -1,8 +1,8 @@
 """Provenance-based opencode collision guard tests (PR #493).
 
 Unlike ``test_install_opencode.py`` — which monkeypatches ``get_agent_dirs`` to
-``{}`` and so never scans the CAO installed dir — these tests keep the DEFAULT
-``cao_installed`` mapping pointed at the real context dir. That is the only way
+``{}`` and so never scans the MUSELOOP installed dir — these tests keep the DEFAULT
+``museloop_installed`` mapping pointed at the real context dir. That is the only way
 to reproduce the regression: on reinstall, ``list_agent_profiles()`` discovers
 the profile's OWN prior context copy (written by ``_write_context_file`` under
 the RESOLVED name) as a ``source == "installed"`` candidate, and a naive guard
@@ -30,8 +30,8 @@ import pytest
 import yaml
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.install import install
-from cli_agent_orchestrator.services.install_service import (
+from museloop.cli.commands.install import install
+from museloop.services.install_service import (
     _CONTEXT_SOURCE_STEM_KEY,
     _context_content_with_provenance,
     _context_source_stem,
@@ -43,7 +43,7 @@ def _assert_installed_copy_remedy(output: str, context_copy: Path) -> None:
     assert str(context_copy) in output
     assert (
         f"If '{context_copy}' is your own profile's context copy from an earlier "
-        "CAO version, delete it and reinstall."
+        "MUSELOOP version, delete it and reinstall."
     ) in output
 
 
@@ -208,7 +208,7 @@ class TestProblemBLocalStoreCollisionStillRaises:
     ) -> None:
         """Two distinct local-store files with the same resolved name collide.
 
-        This mirrors the existing guard test but with the DEFAULT cao_installed
+        This mirrors the existing guard test but with the DEFAULT museloop_installed
         mapping active, proving the provenance change did not weaken the
         local-store collision path.
         """
@@ -255,7 +255,7 @@ class TestTrapCaseLeftoverInstalledArtifact:
         a_agent_bytes = a_agent.read_bytes()
         a_context_bytes = a_context.read_bytes()
 
-        # 2. Emulate `cao profile remove alpha`: it deletes ONLY the local-store
+        # 2. Emulate `museloop profile remove alpha`: it deletes ONLY the local-store
         #    copy (cli/commands/profile.py), leaving the installed artifacts.
         (store / "alpha.md").unlink()
 
@@ -527,7 +527,7 @@ class TestTextualProvenanceInsert:
         """Two competing UNQUOTED marker lines are a fixable case, not just a
         raise-worthy one: both are deleted and one clean line is inserted, so
         the reader's last-wins duplicate-key resolution can never disagree
-        with what CAO intended to stamp."""
+        with what MUSELOOP intended to stamp."""
         raw = (
             "---\n"
             f"{_CONTEXT_SOURCE_STEM_KEY}: 'profile-b'\n"
@@ -549,11 +549,11 @@ class TestTextualProvenanceInsert:
 
 class TestProvenanceMarkerSpoofRefused:
     """R1: a marker spelling the textual regex cannot see must not silently
-    win over the one CAO wrote. Round 3's frontmatter.loads/dumps round-trip
+    win over the one MUSELOOP wrote. Round 3's frontmatter.loads/dumps round-trip
     gave this property for free (a dict assignment collapses every spelling
     of the key into one entry); the textual inserter must re-earn it by
     verifying its own output through the same YAML path the guard reads.
-    Every shape here reads back a value CAO never wrote if the write is
+    Every shape here reads back a value MUSELOOP never wrote if the write is
     trusted blindly, so the install must be refused instead of silently
     stamping (and therefore trusting) the wrong stem.
     """
@@ -561,8 +561,8 @@ class TestProvenanceMarkerSpoofRefused:
     @pytest.mark.parametrize(
         "label,extra_frontmatter_line",
         [
-            ("double-quoted-key", "\"x-cao-source-stem\": 'bbb'\n"),
-            ("single-quoted-key", "'x-cao-source-stem': 'bbb'\n"),
+            ("double-quoted-key", "\"x-museloop-source-stem\": 'bbb'\n"),
+            ("single-quoted-key", "'x-museloop-source-stem': 'bbb'\n"),
         ],
     )
     def test_quoted_key_spoof_refuses_install(
@@ -574,7 +574,7 @@ class TestProvenanceMarkerSpoofRefused:
             _context_content_with_provenance(raw, "aaa")
 
     def test_flow_mapping_frontmatter_refuses_install(self) -> None:
-        raw = "---\n{x-cao-source-stem: profile-b, name: shared}\n---\nBody\n"
+        raw = "---\n{x-museloop-source-stem: profile-b, name: shared}\n---\nBody\n"
 
         with pytest.raises(ValueError, match=_CONTEXT_SOURCE_STEM_KEY):
             _context_content_with_provenance(raw, "profile-a")
@@ -583,8 +583,8 @@ class TestProvenanceMarkerSpoofRefused:
         """R3: a multi-line marker value would otherwise leave an orphaned
         continuation line (invalid YAML) in the written copy. Refusing here
         means the corrupt copy is never written, so reinstall is never
-        permanently blocked by CAO's own output."""
-        raw = "---\nx-cao-source-stem: >\n  old\nname: foo\n---\nbody\n"
+        permanently blocked by MUSELOOP's own output."""
+        raw = "---\nx-museloop-source-stem: >\n  old\nname: foo\n---\nbody\n"
 
         with pytest.raises(ValueError, match=_CONTEXT_SOURCE_STEM_KEY):
             _context_content_with_provenance(raw, "mystem")
@@ -599,7 +599,7 @@ class TestProvenanceMarkerSpoofRefused:
         store = workspace["local_store"]
         context_dir = workspace["context_dir"]
         (store / "aaa.md").write_text(
-            "---\nname: shared\ndescription: A\n\"x-cao-source-stem\": 'bbb'\n---\nA BODY\n",
+            "---\nname: shared\ndescription: A\n\"x-museloop-source-stem\": 'bbb'\n---\nA BODY\n",
             encoding="utf-8",
         )
 
@@ -623,7 +623,7 @@ class TestProvenanceMarkerSpoofRefused:
         agents_dir = workspace["agents_dir"]
 
         (store / "aaa.md").write_text(
-            "---\nname: shared\ndescription: A\n\"x-cao-source-stem\": 'bbb'\n---\nA BODY\n",
+            "---\nname: shared\ndescription: A\n\"x-museloop-source-stem\": 'bbb'\n---\nA BODY\n",
             encoding="utf-8",
         )
         rA = _install(runner, "aaa")
@@ -687,7 +687,7 @@ class TestFrontmatterlessBodyOpeningWithDashRule:
     frontmatter-less document. The marker then got inserted into the middle
     of prose, the assembled content was invalid YAML, and the readback gate
     (correctly) refused the install — but the refusal took down a profile
-    shape that fixup 4 (and pre-PR CAO) installed successfully. A leading
+    shape that fixup 4 (and pre-PR MUSELOOP) installed successfully. A leading
     dash line only counts as frontmatter if what follows it actually parses
     as a YAML mapping; a bare markdown rule does not, and must fall back to
     the ordinary "no leading block -> prepend a clean one" path.
@@ -727,7 +727,7 @@ class TestFrontmatterlessBodyOpeningWithDashRule:
         assert result.exit_code == 0 and "Error:" not in result.output, result.output
         context_copy = workspace["context_dir"] / "ruled.md"
         assert context_copy.exists()
-        # The written copy must itself round-trip through the parser CAO
+        # The written copy must itself round-trip through the parser MUSELOOP
         # uses everywhere else, not merely "the CLI exited 0".
         post = frontmatter.loads(context_copy.read_text(encoding="utf-8"))
         assert post.metadata[_CONTEXT_SOURCE_STEM_KEY] == "ruled"
@@ -765,9 +765,9 @@ class TestFrontmatterlessBodyOpeningWithDashRule:
         assert post.metadata[_CONTEXT_SOURCE_STEM_KEY] == "indented"
 
     def test_refusal_message_names_real_cause_not_a_nonexistent_key(self) -> None:
-        """A profile that genuinely has no ``x-cao-source-stem`` key must
+        """A profile that genuinely has no ``x-museloop-source-stem`` key must
         never be told to go remove one if it is (still, safely) refused."""
-        raw = "---\nfoo: |\n  ----\nx-cao-source-stem: 'old'\n---\nBody\n"
+        raw = "---\nfoo: |\n  ----\nx-museloop-source-stem: 'old'\n---\nBody\n"
 
         with pytest.raises(ValueError) as excinfo:
             _context_content_with_provenance(raw, "profile-a")
@@ -789,23 +789,23 @@ class TestFrontmatterlessBodyOpeningWithDashRule:
 
         with pytest.raises(ValueError, match=_CONTEXT_SOURCE_STEM_KEY):
             _context_content_with_provenance(
-                '---\n"x-cao-source-stem": "evil"\nname: a\n---\nBody\n', "profile-a"
+                '---\n"x-museloop-source-stem": "evil"\nname: a\n---\nBody\n', "profile-a"
             )
         with pytest.raises(ValueError, match=_CONTEXT_SOURCE_STEM_KEY):
             _context_content_with_provenance(
-                "---\n'x-cao-source-stem': 'evil'\nname: a\n---\nBody\n", "profile-a"
+                "---\n'x-museloop-source-stem': 'evil'\nname: a\n---\nBody\n", "profile-a"
             )
         with pytest.raises(ValueError, match=_CONTEXT_SOURCE_STEM_KEY):
             _context_content_with_provenance(
-                "---\nx-cao-source-stem: >\n  evil\nname: a\n---\nBody\n", "profile-a"
+                "---\nx-museloop-source-stem: >\n  evil\nname: a\n---\nBody\n", "profile-a"
             )
         with pytest.raises(ValueError, match=_CONTEXT_SOURCE_STEM_KEY):
             _context_content_with_provenance(
-                "---\n{x-cao-source-stem: evil, name: a}\n---\nBody\n", "profile-a"
+                "---\n{x-museloop-source-stem: evil, name: a}\n---\nBody\n", "profile-a"
             )
 
         duplicate = _context_content_with_provenance(
-            "---\nx-cao-source-stem: evil\nname: a\nx-cao-source-stem: evil2\n---\nBody\n",
+            "---\nx-museloop-source-stem: evil\nname: a\nx-museloop-source-stem: evil2\n---\nBody\n",
             "profile-a",
         )
         assert _context_source_stem(duplicate) == "profile-a"
@@ -842,7 +842,7 @@ class TestContextFileModePreservation:
         """A new context copy is 0o600 regardless of the ambient umask.
 
         The context copy holds agent instruction content under
-        ``~/.aws/cli-agent-orchestrator/``, and the GHSA fix on ``main``
+        ``~/.museloop/``, and the GHSA fix on ``main``
         deliberately created it 0o600 rather than group/world readable. The temp
         file is therefore created 0o600 outright instead of requesting 0o666 and
         letting the umask subtract, which is what makes the result independent of
@@ -851,7 +851,7 @@ class TestContextFileModePreservation:
         umask 0o000 is the discriminating case: under a umask-derived mode this
         would land 0o666, so this test fails if the hardening is ever traded back
         for umask semantics. Reinstalls are a separate contract -- they preserve
-        whatever mode the target already has (see the test above), so CAO does not
+        whatever mode the target already has (see the test above), so MUSELOOP does not
         silently re-tighten a mode an operator widened on purpose.
         """
         _write_profile(workspace["local_store"] / "new-agent.md", name="new-agent")
@@ -896,7 +896,7 @@ class TestReadOnlyContextDirErrorNamesRealTarget:
 
 # ---------------------------------------------------------------------------
 # The writer and the guard must agree on WHERE the context copies live. Discovery
-# scans ``agents.dirs.cao_installed``; if the writer deposited copies at the
+# scans ``agents.dirs.museloop_installed``; if the writer deposited copies at the
 # hard-coded ``AGENT_CONTEXT_DIR`` regardless, an operator who overrides the
 # setting would get copies discovery never sees -- and a guard blind to exactly
 # the files it protects.
@@ -912,8 +912,8 @@ class TestContextDirFollowsConfiguredInstalledDir:
         override_dir = tmp_path / "configured-elsewhere"
         assert override_dir != constant_dir
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
-            lambda: {"cao_installed": str(override_dir)},
+            "museloop.services.settings_service.get_agent_dirs",
+            lambda: {"museloop_installed": str(override_dir)},
         )
 
         _write_profile(store / "alpha.md", name="shared", body="Alpha body.")
@@ -945,25 +945,25 @@ class TestContextDirFollowsConfiguredInstalledDir:
     def test_default_mapping_keeps_the_constant_authoritative(
         self, runner: CliRunner, workspace: Dict[str, Any], monkeypatch
     ) -> None:
-        """An unconfigured ``cao_installed`` must resolve to ``AGENT_CONTEXT_DIR``.
+        """An unconfigured ``museloop_installed`` must resolve to ``AGENT_CONTEXT_DIR``.
 
         The setting's default is the constant's value, so this is the production
         no-override case. It also pins why patching the constant alone is enough
         to redirect the writer: if the default mapping were taken literally the
         writer would head for the real home directory.
         """
-        from cli_agent_orchestrator.services import settings_service
+        from museloop.services import settings_service
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
-            lambda: {"cao_installed": settings_service._DEFAULTS["cao_installed"]},
+            "museloop.services.settings_service.get_agent_dirs",
+            lambda: {"museloop_installed": settings_service._DEFAULTS["museloop_installed"]},
         )
         _write_profile(workspace["local_store"] / "solo.md", name="solo")
 
         r = _install(runner, "solo")
         assert r.exit_code == 0 and "Error:" not in r.output, r.output
         assert (workspace["context_dir"] / "solo.md").exists()
-        assert not Path(settings_service._DEFAULTS["cao_installed"]).joinpath("solo.md").exists()
+        assert not Path(settings_service._DEFAULTS["museloop_installed"]).joinpath("solo.md").exists()
 
     @pytest.mark.parametrize("respell", ["trailing-slash", "dot-segment"])
     def test_another_spelling_of_the_default_is_still_the_default(
@@ -976,17 +976,17 @@ class TestContextDirFollowsConfiguredInstalledDir:
         constant-based consumers (and from discovery, which does not expand
         such spellings) by a byte-for-byte comparison.
         """
-        from cli_agent_orchestrator.services import settings_service
+        from museloop.services import settings_service
 
-        default = settings_service._DEFAULTS["cao_installed"]
+        default = settings_service._DEFAULTS["museloop_installed"]
         if respell == "trailing-slash":
             spelled = default + "/"
         else:
             spelled = str(Path(default).parent) + "/./" + Path(default).name
         assert spelled != default
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
-            lambda: {"cao_installed": spelled},
+            "museloop.services.settings_service.get_agent_dirs",
+            lambda: {"museloop_installed": spelled},
         )
         _write_profile(workspace["local_store"] / "solo.md", name="solo")
 
@@ -1005,7 +1005,7 @@ class TestContextDirFollowsConfiguredInstalledDir:
 def _assert_only_our_line_was_added(raw: str, stamped: str, source_name: str) -> None:
     """Like ``_assert_inserted_marker_only`` for sources whose own text already
     spells the key (so counting occurrences proves nothing): the readback must
-    be ours, and removing the one line CAO added must give the source back."""
+    be ours, and removing the one line MUSELOOP added must give the source back."""
     assert _context_source_stem(stamped) == source_name
     assert _remove_marker_line(stamped).encode("utf-8") == raw.encode("utf-8")
 
@@ -1013,7 +1013,7 @@ def _assert_only_our_line_was_added(raw: str, stamped: str, source_name: str) ->
 class TestOnlyTheTopLevelMarkerIsReplaced:
     """The whitespace-tolerant line regex matched every frontmatter line that
     merely LOOKED like the marker: a literal scalar's indented text and a nested
-    mapping's key were deleted as if they were CAO's own provenance line."""
+    mapping's key were deleted as if they were MUSELOOP's own provenance line."""
 
     def test_literal_scalar_text_that_spells_the_key_is_preserved(self) -> None:
         raw = (
@@ -1057,7 +1057,7 @@ class TestOnlyTheTopLevelMarkerIsReplaced:
 
     def test_nested_mapping_key_that_spells_the_key_is_preserved(self) -> None:
         """An MCP server that happens to be named after the marker is the
-        operator's data, not CAO's provenance; it used to vanish, leaving
+        operator's data, not MUSELOOP's provenance; it used to vanish, leaving
         ``mcpServers: null``."""
         raw = (
             "---\n"
@@ -1193,10 +1193,10 @@ class TestFlowStyleFrontmatterIsPreserved:
         assert post.content.strip() == "Body", label
 
     def test_flow_mapping_that_declares_the_marker_is_still_refused(self) -> None:
-        """Round-3's spoof case must stay closed: CAO cannot textually replace a
+        """Round-3's spoof case must stay closed: MUSELOOP cannot textually replace a
         key inside a flow mapping, so it refuses rather than append a second
         one and rely on the reader's last-wins duplicate handling."""
-        raw = "---\n{x-cao-source-stem: profile-b, name: shared}\n---\nBody\n"
+        raw = "---\n{x-museloop-source-stem: profile-b, name: shared}\n---\nBody\n"
 
         with pytest.raises(ValueError, match=_CONTEXT_SOURCE_STEM_KEY):
             _context_content_with_provenance(raw, "profile-a")

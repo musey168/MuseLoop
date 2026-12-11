@@ -68,17 +68,17 @@ from typing import Optional
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.models.workflow import RecoveryPolicy, StepResultEnvelope
-from cli_agent_orchestrator.models.workflow_runtime import StepState
-from cli_agent_orchestrator.services import step_replay, workflow_journal
-from cli_agent_orchestrator.services.step_replay import ReplayDecision, ReplayVerdict, decide
-from cli_agent_orchestrator.services.step_result import parse_envelope, serialise_envelope
-from cli_agent_orchestrator.services.workflow_errors import HaltRule
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.models.workflow import RecoveryPolicy, StepResultEnvelope
+from museloop.models.workflow_runtime import StepState
+from museloop.services import step_replay, workflow_journal
+from museloop.services.step_replay import ReplayDecision, ReplayVerdict, decide
+from museloop.services.step_result import parse_envelope, serialise_envelope
+from museloop.services.workflow_errors import HaltRule
+from museloop.utils.sqlite_connection import closing_transaction
 
 RUN = "run-1"
 STEP = "call-1"
@@ -133,7 +133,7 @@ pytestmark = pytest.mark.filterwarnings("error::ResourceWarning")
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Point the journal at a temp DB and create the tables (both #583 columns included)."""
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     yield db_path
@@ -141,7 +141,7 @@ def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 def _direct_connect() -> AbstractContextManager[sqlite3.Connection]:
     """A direct connection for one block: committed (or rolled back), then closed."""
-    from cli_agent_orchestrator.constants import DATABASE_FILE
+    from museloop.constants import DATABASE_FILE
 
     return closing_transaction(sqlite3.connect(str(DATABASE_FILE)))
 
@@ -183,20 +183,20 @@ def _module_ast() -> ast.Module:
 
 
 def _package_imports() -> dict[str, set[str]]:
-    """Map every imported ``cli_agent_orchestrator`` module path to the names taken from it.
+    """Map every imported ``museloop`` module path to the names taken from it.
 
     Walks the whole tree, so a function-local import cannot hide a sixth dependency edge.
     """
     found: dict[str, set[str]] = {}
     for node in ast.walk(_module_ast()):
         if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
-            "cli_agent_orchestrator"
+            "museloop"
         ):
             assert node.module is not None
             found.setdefault(node.module, set()).update(alias.name for alias in node.names)
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name.startswith("cli_agent_orchestrator"):
+                if alias.name.startswith("museloop"):
                     found.setdefault(alias.name, set())
     return found
 
@@ -892,8 +892,8 @@ class TestLossyEnvelopeHalts:
         ``[REDACTED:<name>]`` marker.
         """
         imports = _package_imports()
-        assert "cli_agent_orchestrator.services.secret_gate" not in imports
-        assert imports["cli_agent_orchestrator.services.step_result"] == {"parse_envelope"}
+        assert "museloop.services.secret_gate" not in imports
+        assert imports["museloop.services.step_result"] == {"parse_envelope"}
 
 
 # ---------------------------------------------------------------------------
@@ -993,7 +993,7 @@ class TestDecisionShape:
 class TestIncomingFingerprintPrecondition:
     """Without this check a caller bug reaches rule 6, mismatches a stored ``v2`` value, and
     halts the run with ``DIVERGED`` — reporting tampering-shaped evidence about the user's
-    script when the defect is in CAO. A truthfulness threat, not a confidentiality one."""
+    script when the defect is in MUSELOOP. A truthfulness threat, not a confidentiality one."""
 
     @pytest.mark.parametrize(
         "bad",
@@ -1449,24 +1449,24 @@ class TestPosture:
         """TD-1: five imports, five dependency edges. The correspondence is the check that the
         implementation added no hidden dependency, and it is asserted rather than eyeballed."""
         assert set(_package_imports()) == {
-            "cli_agent_orchestrator.models.workflow",
-            "cli_agent_orchestrator.services.step_fingerprint",
-            "cli_agent_orchestrator.services.step_result",
-            "cli_agent_orchestrator.services.workflow_errors",
-            "cli_agent_orchestrator.services.workflow_journal",
+            "museloop.models.workflow",
+            "museloop.services.step_fingerprint",
+            "museloop.services.step_result",
+            "museloop.services.workflow_errors",
+            "museloop.services.workflow_journal",
         }
 
     def test_it_takes_only_halt_rule_from_workflow_errors(self):
         imports = _package_imports()
-        assert imports["cli_agent_orchestrator.services.workflow_errors"] == {"HaltRule"}
+        assert imports["museloop.services.workflow_errors"] == {"HaltRule"}
 
     def test_it_imports_neither_secret_gate_nor_build_envelope(self):
         """SR-2: the envelope was already made safe by unit 2 — redacted, then bounded, in
         that order. Re-sanitising here would be a second, unreviewed redaction path."""
         imports = _package_imports()
-        assert "cli_agent_orchestrator.services.secret_gate" not in imports
-        assert imports["cli_agent_orchestrator.services.step_result"] == {"parse_envelope"}
-        assert "build_envelope" not in imports["cli_agent_orchestrator.services.step_result"]
+        assert "museloop.services.secret_gate" not in imports
+        assert imports["museloop.services.step_result"] == {"parse_envelope"}
+        assert "build_envelope" not in imports["museloop.services.step_result"]
 
     def test_decide_takes_no_connection_path_or_writer_parameter(self):
         """SR-5: no persistence handle can be smuggled in."""

@@ -25,17 +25,17 @@ from typing import Dict, List
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins import resolver
-from cli_agent_orchestrator.agent_plugins.git_source import UnsupportedGitSourceError
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.cli.commands.agent_plugin import _make_source
+from museloop.agent_plugins import resolver
+from museloop.agent_plugins.git_source import UnsupportedGitSourceError
+from museloop.agent_plugins.models import PluginSource
+from museloop.cli.commands.agent_plugin import _make_source
 
 pytestmark = pytest.mark.usefixtures("_isolate_settings")
 
 GIT = shutil.which("git")
 requires_git = pytest.mark.skipif(GIT is None, reason="git is not installed")
 
-#: The two ``git+`` forms CAO supports, and the URL each must become before it
+#: The two ``git+`` forms MUSELOOP supports, and the URL each must become before it
 #: reaches ``git clone``. Pinned against the production table by
 #: ``test_the_supported_table_is_the_one_production_uses`` below, so adding a
 #: third supported form cannot be done without extending these expectations —
@@ -83,7 +83,7 @@ def _supported_prefixes() -> Dict[str, str]:
     demonstrate its RED failure against the *behaviour* of the shipped code
     instead of erroring at collection on a module that did not exist yet.
     """
-    from cli_agent_orchestrator.agent_plugins.git_source import SUPPORTED_GIT_PLUS_PREFIXES
+    from museloop.agent_plugins.git_source import SUPPORTED_GIT_PLUS_PREFIXES
 
     return dict(SUPPORTED_GIT_PLUS_PREFIXES)
 

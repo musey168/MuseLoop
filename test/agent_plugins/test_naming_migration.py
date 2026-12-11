@@ -8,7 +8,7 @@ The **docs vocabulary rule** — "event plugin" and "agent plugin" are always
 qualified, bare "plugin" only inside a document whose title already scopes it —
 is checked mechanically, because a rule enforced by review alone decays.
 
-The **retirement step** for renaming ``cao-plugin`` to ``cao-event-plugin``
+The **retirement step** for renaming ``museloop-plugin`` to ``museloop-event-plugin``
 (decision M4) is active. The tests below drive the mechanism through a synthetic
 rename, and then through the real upgrade of an install that holds the old name.
 """
@@ -20,11 +20,11 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.cli.commands import init as init_module
+from museloop.cli.commands import init as init_module
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS = REPO_ROOT / "docs"
-V2_5_4_TREE = Path(__file__).parent / "fixtures" / "cao_plugin_v2_5_4_tree.json"
+V2_5_4_TREE = Path(__file__).parent / "fixtures" / "museloop_plugin_v2_5_4_tree.json"
 
 
 class TestDocsVocabulary:
@@ -52,7 +52,7 @@ class TestDocsVocabulary:
         assert "Event Plugins" in agent_doc.split("## ")[0]
 
     def test_the_retracted_roadmap_promise_is_recorded_not_deleted(self):
-        """The `cao plugin` verb conflict is called out where it was promised."""
+        """The `museloop plugin` verb conflict is called out where it was promised."""
         event_doc = (DOCS / "plugins.md").read_text(encoding="utf-8")
         assert "M1" in event_doc
 
@@ -60,7 +60,7 @@ class TestDocsVocabulary:
 def _prose_of(doc: str) -> str:
     """``doc``'s prose, with code, links and paths removed.
 
-    A bare ``plugin`` inside ``cao plugin add``, or inside a link to
+    A bare ``plugin`` inside ``museloop plugin add``, or inside a link to
     ``docs/plugins.md``, is not prose making a claim about the noun — it is a
     command or a filename, and neither can be "qualified" without breaking it.
     """
@@ -90,14 +90,14 @@ _UNSCOPED_DOCS = [
     "memory.md",
     "otel-deployment.md",
     # Provider docs that gained an agent-plugin MCP-delivery note in review 3 on
-    # #584. Every occurrence in them is CAO's own noun, so the strict rule fits
+    # #584. Every occurrence in them is MUSELOOP's own noun, so the strict rule fits
     # directly — no third-party "Plugin" to work around.
     "omp-cli.md",
     "grok-cli.md",
     "hermes.md",
     "mock-cli-provider.md",
     # Gained an agent-plugin transport note in review 4 on #584 (item 5). Same
-    # situation as the three above: CAO's own noun throughout, no vendor "Plugin".
+    # situation as the three above: MUSELOOP's own noun throughout, no vendor "Plugin".
     "kimi-cli.md",
     "qwen-cli.md",
     # Gained an agent-plugin working-directory note in review 4 on #584 (item 4).
@@ -107,9 +107,9 @@ _UNSCOPED_DOCS = [
     "claude-code.md",
     "copilot-cli.md",
     # PR #1000 (#827): "What an approval does not cover" names agent-plugin MCP
-    # delivery as a launch input outside plan_id. CAO's own noun, qualified.
+    # delivery as a launch input outside plan_id. MUSELOOP's own noun, qualified.
     "workflows.md",
-    # #1062: gained one agent-plugin reference, naming `cao-ops` as the operator
+    # #1062: gained one agent-plugin reference, naming `museloop-ops` as the operator
     # context the ops-MCP gate leaves unchanged. It had ZERO plugin occurrences
     # before, so the strict rule applies cleanly. (tool-restrictions.md gained the
     # same reference but also carries a third party's bare noun: see
@@ -117,10 +117,10 @@ _UNSCOPED_DOCS = [
     "decisions.md",
     # PR #652: the weekly release does not count the bot's
     # `chore(agent-plugin): repin packages to vX.Y.Z` commit, and the doc quotes that
-    # subject so an operator can recognise it. CAO's own noun, inside a code span.
+    # subject so an operator can recognise it. MUSELOOP's own noun, inside a code span.
     "RELEASING.md",
-    # Remote CAO guide: the only occurrences are AWS's own `session-manager-plugin`
-    # program, inside code spans. No CAO plugin system is mentioned.
+    # Remote MUSELOOP guide: the only occurrences are museloop's own `session-manager-plugin`
+    # program, inside code spans. No MUSELOOP plugin system is mentioned.
     "remote.md",
 ]
 
@@ -144,17 +144,17 @@ _VOCABULARY_BACKLOG_DOCS = [
     "minimax-code.md",  # MiniMax's own "Plugin" schema and user-installed Plugins — same reason
     # Its one bare "plugin" is the operator's Claude Code plugins (the subagent bullet:
     # "can be any agent in the operator's Claude Code agent store or plugins"). That is
-    # Claude Code's own extension system, not a CAO agent plugin, so no CAO qualifier fits.
-    # Since #1062 the doc ALSO cites CAO's agent plugins (the `cao-ops` operator
+    # Claude Code's own extension system, not a MUSELOOP agent plugin, so no MUSELOOP qualifier fits.
+    # Since #1062 the doc ALSO cites MUSELOOP's agent plugins (the `museloop-ops` operator
     # context), so it is declared in _THIRD_PARTY_DOCS_CITING_AGENT_PLUGINS too.
     "tool-restrictions.md",
     # Its two bare "plugin" mentions are Claude Code plugins and plugins installed in
-    # Kiro Crew, both reaching the CAO Shelf relay chat's model: third-party extension
-    # systems, not CAO agent or event plugins. It does not cite CAO agent plugins.
+    # Kiro Crew, both reaching the MUSELOOP Shelf relay chat's model: third-party extension
+    # systems, not MUSELOOP agent or event plugins. It does not cite MUSELOOP agent plugins.
     "kiro-crew.md",
 ]
 
-#: Third-party-plugin docs that **also** legitimately reference CAO's agent
+#: Third-party-plugin docs that **also** legitimately reference MUSELOOP's agent
 #: plugins, declared explicitly rather than discovered.
 #:
 #: The original contract assumed the two were mutually exclusive: a doc naming a
@@ -169,23 +169,23 @@ _VOCABULARY_BACKLOG_DOCS = [
 #:
 #: So membership here is a narrower promise than the backlog's, not a wider
 #: exemption: the third party's own noun may stay bare, but every reference to
-#: **CAO's** system must use the qualified ``agent plugin`` / ``agent-plugin``
+#: **MUSELOOP's** system must use the qualified ``agent plugin`` / ``agent-plugin``
 #: spelling. The list stays the reviewer-visible signal — a doc cannot start
 #: citing agent plugins without appearing here.
 _THIRD_PARTY_DOCS_CITING_AGENT_PLUGINS = [
     "minimax-code.md",
     "opencode-cli.md",
     # Review 4 on #584 (item 4) added an agent-plugin working-directory note to it.
-    # Its bare noun is Cursor's own plugin manifest, which no CAO qualifier fits, so
+    # Its bare noun is Cursor's own plugin manifest, which no MUSELOOP qualifier fits, so
     # it takes the narrower promise here rather than moving to _UNSCOPED_DOCS.
     "cursor-cli.md",
-    # #1062 names `cao-ops` in the operator agent-plugin as the operator context the
+    # #1062 names `museloop-ops` in the operator agent-plugin as the operator context the
     # ops-MCP gate leaves unchanged (qualified spelling). Its one bare noun is the
-    # operator's Claude Code plugins, which no CAO qualifier fits.
+    # operator's Claude Code plugins, which no MUSELOOP qualifier fits.
     "tool-restrictions.md",
 ]
 
-#: Every spelling that counts as *qualified* when naming CAO's agent plugins.
+#: Every spelling that counts as *qualified* when naming MUSELOOP's agent plugins.
 #:
 #: ``agent-plugin`` (hyphenated, singular) is included because it was a real
 #: loophole: the contract test looked only for ``agent plugin`` and
@@ -340,7 +340,7 @@ class TestNoPluginDocIsSilentlyExempt:
 
         * ``_UNSCOPED_DOCS`` when every occurrence can be qualified; or
         * ``_THIRD_PARTY_DOCS_CITING_AGENT_PLUGINS`` when the bare noun names a
-          vendor's own product, which no CAO qualifier can correctly describe.
+          vendor's own product, which no MUSELOOP qualifier can correctly describe.
 
         Either way the citation is visible in a list a reviewer reads, which is the
         property that matters. Silence is the only outcome this forbids.
@@ -351,7 +351,7 @@ class TestNoPluginDocIsSilentlyExempt:
         assert doc in _THIRD_PARTY_DOCS_CITING_AGENT_PLUGINS, (
             f"{doc} now references agent plugins, so bare 'plugin' in it is ambiguous. "
             f"Qualify its prose and move it to _UNSCOPED_DOCS, or — if its bare noun is "
-            f"a third party's own product that no CAO qualifier fits — add it to "
+            f"a third party's own product that no MUSELOOP qualifier fits — add it to "
             f"_THIRD_PARTY_DOCS_CITING_AGENT_PLUGINS."
         )
 
@@ -379,7 +379,7 @@ class TestNoPluginDocIsSilentlyExempt:
     # so it matched nothing while looking like enforcement.
     #
     # The obvious repair was to lean on case: in these docs the vendor's product is
-    # "Plugin" and CAO's is "plugin", so flag every lowercase bare occurrence. That
+    # "Plugin" and MUSELOOP's is "plugin", so flag every lowercase bare occurrence. That
     # premise is false. `opencode-cli.md`'s prerequisites describe *OpenCode's own*
     # extension system as "its plugin system", lowercase, which is how OpenCode
     # writes it. Any regex strong enough to pass that line needs a phrase allowlist,
@@ -387,18 +387,31 @@ class TestNoPluginDocIsSilentlyExempt:
     #
     # What is enforced instead is the *declaration*: the two tests above make a doc
     # unable to start citing agent plugins without appearing in this list, where a
-    # reviewer reads it. The narrower promise (CAO's noun qualified, the vendor's
-    # left alone) is held by review, and the six bare CAO references this commit
+    # reviewer reads it. The narrower promise (MUSELOOP's noun qualified, the vendor's
+    # left alone) is held by review, and the six bare MUSELOOP references this commit
     # introduced were qualified when the check was removed rather than left behind
     # it. Do not re-add a matcher without a discriminator that survives that
     # OpenCode line.
 
 
-class TestCaoPluginRenameIsActive:
-    """Decision M4: ``cao-plugin`` is now ``cao-event-plugin``."""
+class TestMuseloopPluginRenameIsActive:
+    """Decision M4: ``museloop-plugin`` is now ``museloop-event-plugin``."""
 
     def test_the_rename_map_holds_the_m4_pair(self):
-        assert init_module.SKILL_RENAMES == {"cao-plugin": "cao-event-plugin"}
+        assert init_module.SKILL_RENAMES["museloop-plugin"] == "museloop-event-plugin"
+
+    def test_the_rename_map_retires_the_debranded_names(self):
+        """The ``cao-*`` folders a pre-rename install may still hold."""
+        debranned = {
+            old: new
+            for old, new in init_module.SKILL_RENAMES.items()
+            if old.startswith("cao-")
+        }
+        assert len(debranned) == 14
+        assert all(
+            target == "museloop-" + source[len("cao-") :]
+            for source, target in debranned.items()
+        )
 
     def test_sync_skills_ships_only_the_new_name(self):
         import sys
@@ -406,8 +419,8 @@ class TestCaoPluginRenameIsActive:
         sys.path.insert(0, str(REPO_ROOT / "scripts"))
         import sync_skills
 
-        assert "cao-event-plugin" in sync_skills.SHIPPED_SKILLS
-        assert "cao-plugin" not in sync_skills.SHIPPED_SKILLS
+        assert "museloop-event-plugin" in sync_skills.SHIPPED_SKILLS
+        assert "museloop-plugin" not in sync_skills.SHIPPED_SKILLS
 
     def test_the_coupling_is_documented_where_a_renamer_would_look(self):
         """A future renamer reads the allowlist; the warning has to be there."""
@@ -415,19 +428,23 @@ class TestCaoPluginRenameIsActive:
         assert "SKILL_RENAMES" in source
 
     def test_the_shipped_digests_are_pinned(self):
-        """Every tree a release shipped as ``cao-plugin``, from
+        """Every tree a release shipped as ``museloop-plugin``, from
         ``scripts/skill_rename_digests.py``. A change here needs that script's
         output, not a hand edit."""
-        assert init_module.SKILL_RENAME_SHIPPED_DIGESTS == {
-            "cao-plugin": frozenset(
-                {
-                    # v2.3.0 to v2.5.4 (git tree 99f6dbd)
-                    "28f1086f18e4f27759d4b0b79a7531c78b857e0f85d665533b381163da68ab42",
-                    # v2.5.5 (git tree 904a55c)
-                    "1e795b3964a4b6663526368f6bdfe3f2a02e9df01df4c2a3623e861608c90a81",
-                }
-            )
-        }
+        digests = init_module.SKILL_RENAME_SHIPPED_DIGESTS["museloop-plugin"]
+        assert digests == frozenset(
+            {
+                # v2.3.0 to v2.5.4 (git tree 99f6dbd)
+                "28f1086f18e4f27759d4b0b79a7531c78b857e0f85d665533b381163da68ab42",
+                # v2.5.5 (git tree 904a55c)
+                "1e795b3964a4b6663526368f6bdfe3f2a02e9df01df4c2a3623e861608c90a81",
+            }
+        )
+        # The de-branded names predate any release with a recorded digest.
+        assert all(
+            not digests for name, digests in init_module.SKILL_RENAME_SHIPPED_DIGESTS.items()
+            if name.startswith("cao-")
+        )
 
     def test_every_renamed_skill_has_a_digest_entry(self):
         assert set(init_module.SKILL_RENAME_SHIPPED_DIGESTS) == set(init_module.SKILL_RENAMES)
@@ -438,7 +455,7 @@ class TestCaoPluginRenameIsActive:
         import subprocess
 
         files = json.loads(V2_5_4_TREE.read_text(encoding="utf-8"))["files"]
-        prefix = "src/cli_agent_orchestrator/skills/cao-plugin"
+        prefix = "src/museloop/skills/museloop-plugin"
         try:
             listing = subprocess.run(
                 ["git", "ls-tree", "-r", "--name-only", "v2.5.4", prefix],
@@ -462,12 +479,12 @@ class TestCaoPluginRenameIsActive:
         folder = TestUpgradeFromTheOldSkillName._install_release_copy(tmp_path)
         assert (
             init_module._skill_tree_digest(folder)
-            in init_module.SKILL_RENAME_SHIPPED_DIGESTS["cao-plugin"]
+            in init_module.SKILL_RENAME_SHIPPED_DIGESTS["museloop-plugin"]
         )
 
 
 class TestUpgradeFromTheOldSkillName:
-    """An install that holds the old ``cao-plugin`` folder ends with the new one."""
+    """An install that holds the old ``museloop-plugin`` folder ends with the new one."""
 
     @pytest.fixture
     def store(self, tmp_path, monkeypatch):
@@ -478,30 +495,30 @@ class TestUpgradeFromTheOldSkillName:
 
     @staticmethod
     def _install_old_copy(store: Path) -> Path:
-        """What a pre-rename ``cao init`` from unreleased ``main`` left behind:
+        """What a pre-rename ``museloop init`` from unreleased ``main`` left behind:
         today's skill under the old name."""
         import shutil
         from importlib import resources
 
         with resources.as_file(
-            resources.files("cli_agent_orchestrator.skills") / "cao-event-plugin"
+            resources.files("museloop.skills") / "museloop-event-plugin"
         ) as packaged:
-            old = store / "cao-plugin"
+            old = store / "museloop-plugin"
             shutil.copytree(packaged, old)
         skill_md = old / "SKILL.md"
         text = skill_md.read_text(encoding="utf-8").replace(
-            "name: cao-event-plugin", "name: cao-plugin", 1
+            "name: museloop-event-plugin", "name: museloop-plugin", 1
         )
         skill_md.write_text(text, encoding="utf-8")
         return old
 
     @staticmethod
     def _install_release_copy(store: Path) -> Path:
-        """What ``cao init`` from v2.3.0 to v2.5.4 left behind: the exact bytes of
-        the v2.5.4 ``cao-plugin`` tree, whose text is not today's (#1119 changed it)."""
+        """What ``museloop init`` from v2.3.0 to v2.5.4 left behind: the exact bytes of
+        the v2.5.4 ``museloop-plugin`` tree, whose text is not today's (#1119 changed it)."""
         import json
 
-        old = store / "cao-plugin"
+        old = store / "museloop-plugin"
         files = json.loads(V2_5_4_TREE.read_text(encoding="utf-8"))["files"]
         for rel, text in files.items():
             target = old / rel
@@ -514,9 +531,9 @@ class TestUpgradeFromTheOldSkillName:
 
         init_module.seed_default_skills()
 
-        assert (store / "cao-event-plugin" / "SKILL.md").is_file()
+        assert (store / "museloop-event-plugin" / "SKILL.md").is_file()
         assert not old.exists()
-        assert not (store / "cao-plugin").exists()
+        assert not (store / "museloop-plugin").exists()
 
     def test_the_rename_is_idempotent(self, store):
         self._install_old_copy(store)
@@ -525,7 +542,7 @@ class TestUpgradeFromTheOldSkillName:
         first = sorted(p.name for p in store.iterdir())
         assert init_module.seed_default_skills() == 0
         assert sorted(p.name for p in store.iterdir()) == first
-        assert "cao-plugin" not in first
+        assert "museloop-plugin" not in first
 
     def test_a_customized_old_folder_is_kept(self, store, caplog):
         old = self._install_old_copy(store)
@@ -534,7 +551,7 @@ class TestUpgradeFromTheOldSkillName:
         with caplog.at_level("WARNING"):
             init_module.seed_default_skills()
 
-        assert (store / "cao-event-plugin").is_dir()
+        assert (store / "museloop-event-plugin").is_dir()
         assert (old / "notes.md").is_file()
         assert "may hold local edits" in caplog.text
 
@@ -547,13 +564,13 @@ class TestUpgradeFromTheOldSkillName:
         with caplog.at_level("WARNING"):
             init_module.seed_default_skills()
 
-        assert (store / "cao-event-plugin" / "SKILL.md").is_file()
+        assert (store / "museloop-event-plugin" / "SKILL.md").is_file()
         assert not old.exists()
-        assert "cao-plugin" not in caplog.text
+        assert "museloop-plugin" not in caplog.text
 
     def test_a_release_copy_is_not_retired_before_its_replacement_exists(self, store):
-        """A shipped digest is not enough on its own: with no ``cao-event-plugin``
-        folder, retiring ``cao-plugin`` would leave the store with neither."""
+        """A shipped digest is not enough on its own: with no ``museloop-event-plugin``
+        folder, retiring ``museloop-plugin`` would leave the store with neither."""
         old = self._install_release_copy(store)
 
         assert init_module._retire_renamed_skills() == []
@@ -570,9 +587,9 @@ class TestUpgradeFromTheOldSkillName:
         with caplog.at_level("WARNING"):
             init_module.seed_default_skills()
 
-        assert (store / "cao-event-plugin" / "SKILL.md").is_file()
+        assert (store / "museloop-event-plugin" / "SKILL.md").is_file()
         assert (old / "SKILL.md").is_file()
-        assert "cao-plugin" in caplog.text and "may hold local edits" in caplog.text
+        assert "museloop-plugin" in caplog.text and "may hold local edits" in caplog.text
         assert "local modifications" not in caplog.text
 
     @pytest.mark.parametrize("extra", ["notes.md", ".notes"])
@@ -618,7 +635,7 @@ class TestUpgradeFromTheOldSkillName:
         from importlib import resources
 
         with resources.as_file(
-            resources.files("cli_agent_orchestrator.skills") / "cao-event-plugin"
+            resources.files("museloop.skills") / "museloop-event-plugin"
         ) as packaged:
             return Path(packaged)
 
@@ -759,7 +776,7 @@ class TestRetirementMechanism:
 
     def test_an_empty_map_is_a_no_op(self, skills_dir, monkeypatch):
         monkeypatch.setattr(init_module, "SKILL_RENAMES", {})
-        self._write(skills_dir / "cao-plugin", "cao-plugin")
+        self._write(skills_dir / "museloop-plugin", "museloop-plugin")
 
         assert init_module._retire_renamed_skills() == []
-        assert (skills_dir / "cao-plugin").exists()
+        assert (skills_dir / "museloop-plugin").exists()

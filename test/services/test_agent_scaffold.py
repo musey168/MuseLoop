@@ -2,7 +2,7 @@
 
 import pytest
 
-from cli_agent_orchestrator.services.agent_scaffold import (
+from museloop.services.agent_scaffold import (
     get_template_schema,
     list_templates,
     render_template,
@@ -102,7 +102,7 @@ class TestRenderTemplate:
         # Check frontmatter
         assert "name: stepfunction-agent" in result
         assert "execute_bash" in result
-        assert "cao-mcp-server" in result
+        assert "museloop-mcp-server" in result
 
         # Check config values are injected
         assert "my-profile" in result
@@ -231,7 +231,7 @@ class TestAutoescapeBehavior:
         ``template.xml.j2`` would be escaped despite the trailing ``.j2``."""
         from jinja2 import select_autoescape
 
-        from cli_agent_orchestrator.services.agent_scaffold import (
+        from museloop.services.agent_scaffold import (
             _AUTOESCAPE_EXTENSIONS,
         )
 

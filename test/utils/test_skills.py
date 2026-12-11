@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.skill import SkillMetadata
-from cli_agent_orchestrator.utils.skills import (
+from museloop.models.skill import SkillMetadata
+from museloop.utils.skills import (
     build_skill_catalog,
     list_skills,
     load_skill_content,
@@ -35,16 +35,16 @@ def _default_no_extra_skill_dirs(monkeypatch):
     this via ``_use_skill_dirs``.
     """
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_extra_skill_dirs",
+        "museloop.services.settings_service.get_extra_skill_dirs",
         lambda: [],
     )
 
 
 def _use_skill_dirs(monkeypatch, global_dir, extra_dirs):
     """Point skill resolution at a global store plus a list of extra directories."""
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", global_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", global_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_extra_skill_dirs",
+        "museloop.services.settings_service.get_extra_skill_dirs",
         lambda: [str(d) for d in extra_dirs],
     )
 
@@ -54,13 +54,13 @@ class TestLoadSkillMetadata:
 
     @pytest.mark.parametrize("skill_name", ["", "   "])
     def test_rejects_empty_skill_name(self, tmp_path, monkeypatch, skill_name):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
 
         with pytest.raises(ValueError, match="Skill name must not be empty"):
             load_skill_metadata(skill_name)
 
     def test_loads_metadata_from_skill_store(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
         _write_skill(tmp_path / "python-testing", "python-testing", "Pytest conventions")
 
         metadata = load_skill_metadata("python-testing")
@@ -72,26 +72,26 @@ class TestLoadSkillMetadata:
 
     @pytest.mark.parametrize("skill_name", ["../escape", "/absolute", r"..\\escape", r"bad\\name"])
     def test_rejects_path_traversal_inputs(self, tmp_path, monkeypatch, skill_name):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
 
         with pytest.raises(ValueError, match="Invalid skill name"):
             load_skill_metadata(skill_name)
 
     def test_raises_for_missing_skill_folder(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
 
         with pytest.raises(FileNotFoundError, match="Skill folder does not exist"):
             load_skill_metadata("missing-skill")
 
     def test_raises_for_missing_skill_markdown(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
         (tmp_path / "python-testing").mkdir()
 
         with pytest.raises(FileNotFoundError, match="Missing SKILL.md"):
             load_skill_metadata("python-testing")
 
     def test_raises_for_missing_frontmatter_fields(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
         skill_dir = tmp_path / "python-testing"
         skill_dir.mkdir()
         (skill_dir / "SKILL.md").write_text("---\nname: python-testing\n---\n\nBody\n")
@@ -100,7 +100,7 @@ class TestLoadSkillMetadata:
             load_skill_metadata("python-testing")
 
     def test_raises_for_empty_frontmatter_fields(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
         skill_dir = tmp_path / "python-testing"
         skill_dir.mkdir()
         (skill_dir / "SKILL.md").write_text(
@@ -111,7 +111,7 @@ class TestLoadSkillMetadata:
             load_skill_metadata("python-testing")
 
     def test_raises_for_malformed_frontmatter(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
         skill_dir = tmp_path / "python-testing"
         skill_dir.mkdir()
         (skill_dir / "SKILL.md").write_text("---\nname: [python-testing\n---\n\nBody\n")
@@ -120,7 +120,7 @@ class TestLoadSkillMetadata:
             load_skill_metadata("python-testing")
 
     def test_raises_for_folder_name_mismatch(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
         _write_skill(tmp_path / "wrong-folder", "python-testing", "Pytest conventions")
 
         with pytest.raises(ValueError, match="does not match skill name"):
@@ -132,13 +132,13 @@ class TestLoadSkillContent:
 
     @pytest.mark.parametrize("skill_name", ["", "   "])
     def test_rejects_empty_skill_name(self, tmp_path, monkeypatch, skill_name):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
 
         with pytest.raises(ValueError, match="Skill name must not be empty"):
             load_skill_content(skill_name)
 
     def test_returns_markdown_body_without_frontmatter(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
         _write_skill(
             tmp_path / "python-testing",
             "python-testing",
@@ -152,13 +152,13 @@ class TestLoadSkillContent:
 
     @pytest.mark.parametrize("skill_name", ["../escape", "/absolute"])
     def test_rejects_path_traversal_inputs(self, tmp_path, monkeypatch, skill_name):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
 
         with pytest.raises(ValueError, match="Invalid skill name"):
             load_skill_content(skill_name)
 
     def test_raises_for_missing_skill_folder(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
 
         with pytest.raises(FileNotFoundError, match="Skill folder does not exist"):
             load_skill_content("missing-skill")
@@ -168,7 +168,7 @@ class TestListSkills:
     """Tests for list_skills."""
 
     def test_returns_sorted_valid_skills(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
         _write_skill(tmp_path / "zebra", "zebra", "Last skill")
         _write_skill(tmp_path / "alpha", "alpha", "First skill")
 
@@ -178,12 +178,12 @@ class TestListSkills:
 
     def test_returns_empty_list_when_skill_store_missing(self, tmp_path, monkeypatch):
         missing_dir = tmp_path / "missing-store"
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", missing_dir)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", missing_dir)
 
         assert list_skills() == []
 
     def test_ignores_plain_files_in_skill_store(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
         _write_skill(tmp_path / "alpha", "alpha", "First skill")
         (tmp_path / "README.md").write_text("not a skill folder")
 
@@ -192,7 +192,7 @@ class TestListSkills:
         assert [skill.name for skill in skills] == ["alpha"]
 
     def test_skips_invalid_skill_folders_with_warning(self, tmp_path, monkeypatch, caplog):
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", tmp_path)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", tmp_path)
         _write_skill(tmp_path / "valid-skill", "valid-skill", "Valid skill")
         broken_dir = tmp_path / "broken-skill"
         broken_dir.mkdir()
@@ -370,14 +370,14 @@ class TestDefaultBundledSkills:
     @property
     def bundled_skills_dir(self) -> Path:
         """Return the package skills directory."""
-        return Path(__file__).resolve().parents[2] / "src" / "cli_agent_orchestrator" / "skills"
+        return Path(__file__).resolve().parents[2] / "src" / "museloop" / "skills"
 
     def test_default_skill_folders_exist_with_valid_metadata(self):
         skill_names = [
-            "cao-agent-routing",
-            "cao-memory",
-            "cao-supervisor-protocols",
-            "cao-worker-protocols",
+            "museloop-agent-routing",
+            "museloop-memory",
+            "museloop-supervisor-protocols",
+            "museloop-worker-protocols",
         ]
 
         for skill_name in skill_names:
@@ -387,9 +387,9 @@ class TestDefaultBundledSkills:
 
     def test_default_skills_cover_core_communication_primitives(self):
         supervisor_content = (
-            self.bundled_skills_dir / "cao-supervisor-protocols" / "SKILL.md"
+            self.bundled_skills_dir / "museloop-supervisor-protocols" / "SKILL.md"
         ).read_text()
-        worker_content = (self.bundled_skills_dir / "cao-worker-protocols" / "SKILL.md").read_text()
+        worker_content = (self.bundled_skills_dir / "museloop-worker-protocols" / "SKILL.md").read_text()
 
         assert "assign" in supervisor_content
         assert "handoff" in supervisor_content
@@ -400,24 +400,24 @@ class TestDefaultBundledSkills:
         assert "send_message" in worker_content
 
     def test_memory_skill_covers_core_memory_tools(self):
-        memory_content = (self.bundled_skills_dir / "cao-memory" / "SKILL.md").read_text()
+        memory_content = (self.bundled_skills_dir / "museloop-memory" / "SKILL.md").read_text()
 
         assert "memory_store" in memory_content
         assert "memory_recall" in memory_content
         assert "memory_forget" in memory_content
 
     def test_agent_routing_skill_covers_discovery_and_delegation(self):
-        routing_content = (self.bundled_skills_dir / "cao-agent-routing" / "SKILL.md").read_text()
+        routing_content = (self.bundled_skills_dir / "museloop-agent-routing" / "SKILL.md").read_text()
 
         assert "find_profiles" in routing_content
-        assert "cao profile find" in routing_content
+        assert "museloop profile find" in routing_content
         assert "--json" in routing_content
         assert "agent_profile" in routing_content
         assert "assign" in routing_content
         assert "handoff" in routing_content
 
     def test_agent_routing_treats_role_and_all_metadata_as_untrusted(self):
-        routing_content = (self.bundled_skills_dir / "cao-agent-routing" / "SKILL.md").read_text()
+        routing_content = (self.bundled_skills_dir / "museloop-agent-routing" / "SKILL.md").read_text()
 
         assert "every returned profile metadata field" in routing_content
         assert "including `role`" in routing_content
@@ -427,27 +427,27 @@ class TestDefaultBundledSkills:
 class TestBuildSkillCatalog:
     """Tests for build_skill_catalog."""
 
-    @patch("cli_agent_orchestrator.utils.skills.list_skills", return_value=[])
+    @patch("museloop.utils.skills.list_skills", return_value=[])
     def test_returns_empty_string_when_no_skills_installed(self, mock_list_skills):
         """Empty skill stores should produce no injected catalog."""
         assert build_skill_catalog() == ""
         mock_list_skills.assert_called_once_with()
 
-    @patch("cli_agent_orchestrator.utils.skills.list_skills")
+    @patch("museloop.utils.skills.list_skills")
     def test_renders_all_installed_skills(self, mock_list_skills):
         """All installed skills should appear in the global catalog."""
         mock_list_skills.return_value = [
-            SkillMetadata(name="cao-worker-protocols", description="Worker communication"),
+            SkillMetadata(name="museloop-worker-protocols", description="Worker communication"),
             SkillMetadata(name="python-testing", description="Pytest conventions"),
         ]
 
         assert build_skill_catalog() == (
             "## Available Skills\n\n"
-            "The following skills are available exclusively in this CAO orchestration context. "
-            "To load a skill's full content, use the `mcp__cao-mcp-server__load_skill` "
+            "The following skills are available exclusively in this MUSELOOP orchestration context. "
+            "To load a skill's full content, use the `mcp__museloop-mcp-server__load_skill` "
             "tool (NOT the Skill command). These skills are not accessible through "
             "provider-native skill commands or directories.\n\n"
-            "- **cao-worker-protocols**: Worker communication\n"
+            "- **museloop-worker-protocols**: Worker communication\n"
             "- **python-testing**: Pytest conventions"
         )
 
@@ -460,21 +460,21 @@ class TestBuildSkillCatalogFilter:
         return [
             SkillMetadata(name="ads-db", description="DB access"),
             SkillMetadata(name="ads-task", description="Task workflow"),
-            SkillMetadata(name="cao-worker-protocols", description="Worker comms"),
+            SkillMetadata(name="museloop-worker-protocols", description="Worker comms"),
             SkillMetadata(name="linkedapi-task", description="LinkedAPI workflow"),
         ]
 
-    @patch("cli_agent_orchestrator.utils.skills.list_skills")
+    @patch("museloop.utils.skills.list_skills")
     def test_none_filter_lists_every_skill(self, mock_list_skills):
         """``None`` (the default) keeps the original full-catalog behaviour."""
         mock_list_skills.return_value = self._skills()
 
         catalog = build_skill_catalog(None)
 
-        for name in ("ads-db", "ads-task", "cao-worker-protocols", "linkedapi-task"):
+        for name in ("ads-db", "ads-task", "museloop-worker-protocols", "linkedapi-task"):
             assert f"**{name}**" in catalog
 
-    @patch("cli_agent_orchestrator.utils.skills.list_skills")
+    @patch("museloop.utils.skills.list_skills")
     def test_exact_names_allowlist(self, mock_list_skills):
         """An exact-name allowlist advertises only the named skills."""
         mock_list_skills.return_value = self._skills()
@@ -485,7 +485,7 @@ class TestBuildSkillCatalogFilter:
         assert "**ads-db**" not in catalog
         assert "**linkedapi-task**" not in catalog
 
-    @patch("cli_agent_orchestrator.utils.skills.list_skills")
+    @patch("museloop.utils.skills.list_skills")
     def test_glob_prefix_scopes_to_project(self, mock_list_skills):
         """A glob pattern scopes the catalog to one project's skills."""
         mock_list_skills.return_value = self._skills()
@@ -495,28 +495,28 @@ class TestBuildSkillCatalogFilter:
         assert "**ads-db**" in catalog
         assert "**ads-task**" in catalog
         assert "**linkedapi-task**" not in catalog
-        assert "**cao-worker-protocols**" not in catalog
+        assert "**museloop-worker-protocols**" not in catalog
 
-    @patch("cli_agent_orchestrator.utils.skills.list_skills")
+    @patch("museloop.utils.skills.list_skills")
     def test_mixed_exact_and_glob(self, mock_list_skills):
         """Exact names and globs can be combined."""
         mock_list_skills.return_value = self._skills()
 
-        catalog = build_skill_catalog(["ads-task", "cao-*"])
+        catalog = build_skill_catalog(["ads-task", "museloop-*"])
 
         assert "**ads-task**" in catalog
-        assert "**cao-worker-protocols**" in catalog
+        assert "**museloop-worker-protocols**" in catalog
         assert "**ads-db**" not in catalog
         assert "**linkedapi-task**" not in catalog
 
-    @patch("cli_agent_orchestrator.utils.skills.list_skills")
+    @patch("museloop.utils.skills.list_skills")
     def test_empty_allowlist_advertises_nothing(self, mock_list_skills):
         """An empty list hides every skill (no catalog block)."""
         mock_list_skills.return_value = self._skills()
 
         assert build_skill_catalog([]) == ""
 
-    @patch("cli_agent_orchestrator.utils.skills.list_skills")
+    @patch("museloop.utils.skills.list_skills")
     def test_match_is_case_sensitive(self, mock_list_skills):
         """Patterns match skill names case-sensitively (fnmatchcase), since skill
         names are case-sensitive identifiers on disk."""
@@ -525,13 +525,13 @@ class TestBuildSkillCatalogFilter:
         assert build_skill_catalog(["ADS-*"]) == ""
         assert build_skill_catalog(["ADS-DB"]) == ""
 
-    @patch("cli_agent_orchestrator.utils.skills.list_skills")
+    @patch("museloop.utils.skills.list_skills")
     def test_unmatched_patterns_are_logged(self, mock_list_skills, caplog):
         """Patterns matching no skill are warned about (to catch profile typos),
         without suppressing the patterns that do match."""
         mock_list_skills.return_value = self._skills()
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.utils.skills"):
+        with caplog.at_level(logging.WARNING, logger="museloop.utils.skills"):
             catalog = build_skill_catalog(["ads-*", "missing-skill"])
 
         assert "**ads-db**" in catalog  # the matching pattern still resolves
@@ -541,14 +541,14 @@ class TestBuildSkillCatalogFilter:
         assert any("'missing-skill'" in m for m in messages)
         assert not any("ads-*" in m for m in messages)
 
-    @patch("cli_agent_orchestrator.utils.skills.list_skills")
+    @patch("museloop.utils.skills.list_skills")
     def test_overlapping_patterns_emit_no_warning(self, mock_list_skills, caplog):
         """Redundant/overlapping patterns (a glob plus an exact name it already
         covers) are all counted as matched — no spurious unmatched warning. Guards
         against a future 'break on first match' optimisation regressing this."""
         mock_list_skills.return_value = self._skills()
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.utils.skills"):
+        with caplog.at_level(logging.WARNING, logger="museloop.utils.skills"):
             catalog = build_skill_catalog(["ads-*", "ads-db"])
 
         assert "**ads-db**" in catalog

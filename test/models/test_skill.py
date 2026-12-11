@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from cli_agent_orchestrator.models.skill import SkillMetadata
+from museloop.models.skill import SkillMetadata
 
 
 class TestSkillMetadata:

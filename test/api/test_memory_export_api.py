@@ -13,13 +13,13 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.security import auth
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.api.main import app
+from museloop.clients.database import Base
+from museloop.security import auth
+from museloop.services.memory_service import MemoryService
 
-FACTORY_TARGET = "cli_agent_orchestrator.api.main._get_memory_service"
-ENABLED_TARGET = "cli_agent_orchestrator.services.settings_service.is_memory_enabled"
+FACTORY_TARGET = "museloop.api.main._get_memory_service"
+ENABLED_TARGET = "museloop.services.settings_service.is_memory_enabled"
 
 
 @pytest.fixture
@@ -90,7 +90,7 @@ class TestExportEndpointAuth:
 
     @pytest.fixture
     def auth_on(self, monkeypatch):
-        monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+        monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
 
     @pytest.fixture(autouse=True)
     def _clear_overrides(self):

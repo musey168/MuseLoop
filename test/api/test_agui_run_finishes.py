@@ -14,11 +14,11 @@ from typing import Any, Dict, List, Optional
 import httpx
 import pytest
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.services import sse_bus
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.handoff_approval import AgentHandoffWithApproval
+import museloop.api.main as main
+from museloop.api.main import app
+from museloop.services import sse_bus
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.handoff_approval import AgentHandoffWithApproval
 
 # Without the [agui] extra the route returns 501; skip rather than fail for the wrong reason.
 pytest.importorskip("ag_ui")
@@ -34,10 +34,10 @@ class _FakeBridge:
 
 @pytest.fixture(autouse=True)
 def _route_env(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     monkeypatch.setattr(main, "is_auth_enabled", lambda: False)
-    monkeypatch.setattr("cli_agent_orchestrator.security.auth.is_auth_enabled", lambda: False)
-    monkeypatch.setattr("cli_agent_orchestrator.services.session_service.list_sessions", lambda: [])
+    monkeypatch.setattr("museloop.security.auth.is_auth_enabled", lambda: False)
+    monkeypatch.setattr("museloop.services.session_service.list_sessions", lambda: [])
     sse_bus.reset_bus()
     yield
     sse_bus.reset_bus()

@@ -2,8 +2,8 @@
 
 import pytest
 
-from cli_agent_orchestrator.constants import ROLE_DELEGATE_DEFAULTS, ROLE_TOOL_DEFAULTS
-from cli_agent_orchestrator.utils.delegation import (
+from museloop.constants import ROLE_DELEGATE_DEFAULTS, ROLE_TOOL_DEFAULTS
+from museloop.utils.delegation import (
     DelegationCeilingError,
     bound_child,
     ceiling_from_row,
@@ -39,7 +39,7 @@ class TestToolsExceeding:
             (["fs_write", "fs_read"], ["fs_*"], []),
             (["@serply"], REVIEWER, ["@serply"]),
             (["@serply"], [*REVIEWER, "@serply"], []),
-            (["discovery"], ["@cao-mcp-server"], ["discovery"]),
+            (["discovery"], ["@museloop-mcp-server"], ["discovery"]),
             ([], REVIEWER, []),
             (["fs_read", "fs_read"], ["fs_list"], ["fs_read"]),  # deduped
         ],
@@ -58,13 +58,13 @@ class TestToolsExceeding:
             (["@*"], ["@plugin-*"], ["@*"]),  # never the other way round
             (["@plugin-*"], ["@plugin-*"], []),
             (["@plugin-*"], ["@plugin-search"], ["@plugin-*"]),  # a name does not cover a glob
-            (["@cao-mcp-server/assign"], ["@cao-mcp-server"], []),  # server grant covers its tool
-            (["@cao-mcp-server/assign"], ["@cao-mcp-server/assign"], []),
-            (["@cao-mcp-server/assign"], ["@cao-mcp-server/hand*"], ["@cao-mcp-server/assign"]),
+            (["@museloop-mcp-server/assign"], ["@museloop-mcp-server"], []),  # server grant covers its tool
+            (["@museloop-mcp-server/assign"], ["@museloop-mcp-server/assign"], []),
+            (["@museloop-mcp-server/assign"], ["@museloop-mcp-server/hand*"], ["@museloop-mcp-server/assign"]),
             (
-                ["@cao-mcp-server"],
-                ["@cao-mcp-server/assign"],
-                ["@cao-mcp-server"],
+                ["@museloop-mcp-server"],
+                ["@museloop-mcp-server/assign"],
+                ["@museloop-mcp-server"],
             ),  # tool grant is narrower
             (["@srv[1]"], ["@srv[1]"], []),  # exact match survives glob syntax
             (["@builtin", "@plugin-search"], ["@plugin-*"], []),
@@ -74,7 +74,7 @@ class TestToolsExceeding:
     )
     def test_mcp_reference_semantics_match_the_resolver(self, child, ceiling, expected):
         """Same answers as granted_mcp_servers gives when expanding concrete names."""
-        from cli_agent_orchestrator.utils.tool_mapping import granted_mcp_servers
+        from museloop.utils.tool_mapping import granted_mcp_servers
 
         assert tools_exceeding(child, ceiling) == expected
         name = child[0][1:].split("/")[0]
@@ -90,8 +90,8 @@ class TestToolsExceeding:
 
     def test_matches_ephemeral_creator_rule(self):
         """Same answers the ephemeral path's inline comparison gave (fs_*/* expansion)."""
-        assert tools_exceeding(["fs_read", "fs_list"], ["fs_*", "@cao-mcp-server"]) == []
-        assert tools_exceeding(["execute_bash"], ["fs_*", "@cao-mcp-server"]) == ["execute_bash"]
+        assert tools_exceeding(["fs_read", "fs_list"], ["fs_*", "@museloop-mcp-server"]) == []
+        assert tools_exceeding(["execute_bash"], ["fs_*", "@museloop-mcp-server"]) == ["execute_bash"]
         assert tools_exceeding(["execute_bash", "web_fetch"], ["*"]) == []
 
 
@@ -108,7 +108,7 @@ class TestIntersectCeiling:
             "@builtin",
             "fs_read",
             "fs_list",
-            "@cao-mcp-server",
+            "@museloop-mcp-server",
         ]
         assert intersect_ceiling(SUPERVISOR, REVIEWER) == SUPERVISOR
 
@@ -188,7 +188,7 @@ class TestCeilingFromRow:
             raise AssertionError("profile must not be consulted for a stored ceiling")
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.caller_tools.caller_effective_allowed_tools", _boom
+            "museloop.utils.caller_tools.caller_effective_allowed_tools", _boom
         )
         row = {"delegate_tools": None, "allowed_tools": None, "agent_profile": "legacy"}
         assert ceiling_from_row(row) is None
@@ -268,7 +268,7 @@ class TestPatternShapedRequests:
         ],
     )
     def test_pattern_inclusion_rule(self, grant, requested, covered):
-        from cli_agent_orchestrator.utils.tool_mapping import mcp_reference_covers
+        from museloop.utils.tool_mapping import mcp_reference_covers
 
         assert mcp_reference_covers(grant, requested) is covered
 

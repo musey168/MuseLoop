@@ -1,4 +1,4 @@
-"""``cao plugin`` CLI tests — parity with ``cao skills``, ``--json``, removal confirmation.
+"""``museloop plugin`` CLI tests — parity with ``museloop skills``, ``--json``, removal confirmation.
 
 The CLI commands construct their own store from the module-level constants, so
 each test patches those two symbols to tmp-path-backed directories. That is the
@@ -14,13 +14,13 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
-from cli_agent_orchestrator.cli.commands.agent_plugin import (
+from museloop.agent_plugins.store import InstalledPluginStore
+from museloop.cli.commands.agent_plugin import (
     UNTRUSTED_CONTENT_WARNING,
     _looks_like_git,
     agent_plugin,
 )
-from cli_agent_orchestrator.cli.main import cli
+from museloop.cli.main import cli
 
 from .conftest import CANONICAL_EXAMPLE_DIR, build_plugin, write_skill
 
@@ -34,17 +34,17 @@ def cli_env(tmp_path, monkeypatch):
     skills_dir.mkdir()
 
     for module in (
-        "cli_agent_orchestrator.agent_plugins.store",
-        "cli_agent_orchestrator.agent_plugins.projection",
+        "museloop.agent_plugins.store",
+        "museloop.agent_plugins.projection",
     ):
         monkeypatch.setattr(f"{module}.AGENT_PLUGINS_DIR", plugins_dir, raising=False)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
+        "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
     )
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+        "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
     )
 
     return {
@@ -74,14 +74,14 @@ class TestCommandShape:
         """Requirement 16.5 — the surface must not ship to end users while gated.
 
         M1 is DECIDED (Option A), which removes 16.5's prohibition; it does not open
-        the surface. CAO_AGENT_PLUGINS_ENABLED stays default-off as a separate change,
+        the surface. MUSELOOP_AGENT_PLUGINS_ENABLED stays default-off as a separate change,
         so this still holds.
 
         Click's only "reachable but not advertised" mechanism is omission from the
         parent's help listing, so that omission *is* the gate. Asserting it here
         means flipping ``hidden`` back on cannot pass unnoticed. The assertion is
         deliberately narrow: it checks the command *listing*, because the word
-        "plugin" legitimately appears elsewhere in ``cao --help`` output.
+        "plugin" legitimately appears elsewhere in ``museloop --help`` output.
         """
         result = CliRunner().invoke(cli, ["--help"])
         listed = [
@@ -175,7 +175,7 @@ class TestAdd:
 class TestSourceKindDetection:
     """Syntactic classification only.
 
-    ``_looks_like_git`` answers "is this repository-shaped", not "can CAO clone
+    ``_looks_like_git`` answers "is this repository-shaped", not "can MUSELOOP clone
     it": an unsupported ``git+`` transport is git-shaped here and refused by
     ``_make_source``, which is where the two sides are reconciled. See
     ``test_git_source_forms.py`` for that invariant.
@@ -344,15 +344,15 @@ class TestRemovalConfirmation:
         run(cli_env, "add", str(build_plugin(tmp_path / "src", "demo", skills=["alpha"])))
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_sessions",
-            lambda: [{"id": "cao-live"}],
+            "museloop.services.session_service.list_sessions",
+            lambda: [{"id": "museloop-live"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+            "museloop.services.session_service.list_current_session_terminals",
             lambda name, **_kwargs: [{"id": "abcd1234", "agent_profile": "worker"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.load_agent_profile",
+            "museloop.utils.agent_profiles.load_agent_profile",
             lambda name: type("P", (), {"skills": ["alpha"]})(),
         )
         return cli_env
@@ -360,7 +360,7 @@ class TestRemovalConfirmation:
     def test_it_reports_the_affected_sessions_and_skills(self, with_live_session):
         result = with_live_session["runner"].invoke(agent_plugin, ["remove", "demo"], input="n\n")
 
-        assert "cao-live" in result.output
+        assert "museloop-live" in result.output
         assert "abcd1234" in result.output
         assert "alpha" in result.output
 
@@ -395,12 +395,12 @@ class TestRemovalConfirmation:
 
 class TestParityWithSkillsCommand:
     def test_both_groups_use_click_exception_for_errors(self, cli_env, tmp_path):
-        """``cao skills`` wraps every failure as a ClickException; so does this."""
+        """``museloop skills`` wraps every failure as a ClickException; so does this."""
         result = run(cli_env, "add", str(tmp_path / "missing"))
         assert result.exit_code == 1
         assert result.output.startswith("Warning:") or "Error:" in result.output
 
-    def test_list_uses_the_two_column_style_of_cao_skills_list(self, cli_env, tmp_path):
+    def test_list_uses_the_two_column_style_of_museloop_skills_list(self, cli_env, tmp_path):
         run(cli_env, "add", str(build_plugin(tmp_path / "src", "demo", skills=["alpha"])))
         result = run(cli_env, "list")
 

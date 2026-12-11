@@ -10,15 +10,15 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.agent_plugins.installer import (
+from museloop.agent_plugins.installer import (
     PluginInstallError,
     affected_sessions,
     install,
     uninstall,
     validate_source,
 )
-from cli_agent_orchestrator.agent_plugins.models import PluginSource, Severity
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+from museloop.agent_plugins.models import PluginSource, Severity
+from museloop.agent_plugins.store import InstalledPluginStore
 
 from .conftest import CANONICAL_EXAMPLE_DIR, build_plugin
 
@@ -75,7 +75,7 @@ class TestInstallHappyPath:
         assert store.plugin_data_dir("demo").is_dir()
 
     def test_canonical_example_installs_and_delivers_its_skill(self, store, skills_dir):
-        """AC4: ``cao plugin add`` installs the canonical example plugin."""
+        """AC4: ``museloop plugin add`` installs the canonical example plugin."""
         outcome = do_install(CANONICAL_EXAMPLE_DIR, store, skills_dir)
 
         assert outcome.installed
@@ -177,15 +177,15 @@ class TestAffectedSessions:
         do_install(make_plugin("demo", skills=["alpha"]), store, skills_dir)
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_sessions",
-            lambda: [{"id": "cao-work"}],
+            "museloop.services.session_service.list_sessions",
+            lambda: [{"id": "museloop-work"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+            "museloop.services.session_service.list_current_session_terminals",
             lambda name, **_kwargs: [{"id": "abcd1234", "agent_profile": "worker"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.load_agent_profile",
+            "museloop.utils.agent_profiles.load_agent_profile",
             lambda name: type("P", (), {"skills": ["alpha"]})(),
         )
 
@@ -201,15 +201,15 @@ class TestAffectedSessions:
         do_install(make_plugin("demo", skills=["alpha"]), store, skills_dir)
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_sessions",
-            lambda: [{"id": "cao-work"}],
+            "museloop.services.session_service.list_sessions",
+            lambda: [{"id": "museloop-work"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+            "museloop.services.session_service.list_current_session_terminals",
             lambda name, **_kwargs: [{"id": "abcd1234", "agent_profile": "worker"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.load_agent_profile",
+            "museloop.utils.agent_profiles.load_agent_profile",
             lambda name: type("P", (), {"skills": None})(),
         )
 
@@ -221,15 +221,15 @@ class TestAffectedSessions:
         do_install(make_plugin("demo", skills=["alpha"]), store, skills_dir)
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_sessions",
-            lambda: [{"id": "cao-work"}],
+            "museloop.services.session_service.list_sessions",
+            lambda: [{"id": "museloop-work"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+            "museloop.services.session_service.list_current_session_terminals",
             lambda name, **_kwargs: [{"id": "abcd1234", "agent_profile": "worker"}],
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.load_agent_profile",
+            "museloop.utils.agent_profiles.load_agent_profile",
             lambda name: type("P", (), {"skills": ["something-else"]})(),
         )
 
@@ -243,7 +243,7 @@ class TestAffectedSessions:
         def boom():
             raise RuntimeError("tmux is gone")
 
-        monkeypatch.setattr("cli_agent_orchestrator.services.session_service.list_sessions", boom)
+        monkeypatch.setattr("museloop.services.session_service.list_sessions", boom)
         assert affected_sessions("demo", store=store) == []
 
 

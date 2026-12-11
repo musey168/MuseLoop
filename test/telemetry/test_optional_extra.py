@@ -1,7 +1,7 @@
 """The [otel] extra is optional: the telemetry package must degrade to no-ops.
 
 The OTel packages moved from unconditional runtime deps to the ``[otel]`` optional extra, so a
-base install imports ``cli_agent_orchestrator.telemetry`` (and everything that
+base install imports ``museloop.telemetry`` (and everything that
 imports it, e.g. ``api.main``) without the SDK present.
 
 The missing-SDK condition is simulated in a subprocess with a meta-path hook
@@ -33,12 +33,12 @@ class _BlockOtel(MetaPathFinder):
 
 sys.meta_path.insert(0, _BlockOtel())
 
-import cli_agent_orchestrator.telemetry as t
+import museloop.telemetry as t
 
 assert t.OTEL_AVAILABLE is False, "fallback branch not taken"
 
 # Every public helper must be callable and inert.
-t.init_telemetry("cao")
+t.init_telemetry("museloop")
 t.shutdown_telemetry()
 assert t.inject_traceparent() is None
 assert t.extract_traceparent(None) is None
@@ -70,10 +70,10 @@ sys.meta_path.insert(0, _BlockOtel())
 os.environ["OTEL_SDK_DISABLED"] = "false"
 logging.basicConfig(level=logging.WARNING)
 
-import cli_agent_orchestrator.telemetry as t
+import museloop.telemetry as t
 
 assert t.OTEL_AVAILABLE is False
-t.init_telemetry("cao")
+t.init_telemetry("museloop")
 print("OK")
 """
 
@@ -99,10 +99,10 @@ class _BlockOtelExtra(MetaPathFinder):
 
 sys.meta_path.insert(0, _BlockOtelExtra())
 
-import cli_agent_orchestrator.api.main  # noqa: F401
-import cli_agent_orchestrator.telemetry as t
+import museloop.api.main  # noqa: F401
+import museloop.telemetry as t
 
-t.init_telemetry("cao")
+t.init_telemetry("museloop")
 t.shutdown_telemetry()
 assert t.inject_traceparent() is None
 with t.invoke_agent_span("agent-1", conversation_id="c1", tier=2) as span:
@@ -124,7 +124,7 @@ def test_telemetry_package_noops_without_otel_sdk() -> None:
 
 
 def test_api_main_imports_without_otel_sdk() -> None:
-    """cao-server's module import path survives a base (no-extra) install."""
+    """museloop-server's module import path survives a base (no-extra) install."""
     proc = subprocess.run(
         [sys.executable, "-c", _API_MAIN_BASE_INSTALL_PROBE],
         capture_output=True,
@@ -146,7 +146,7 @@ def test_requested_telemetry_without_extra_warns() -> None:
     assert proc.returncode == 0, f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}"
     assert "OK" in proc.stdout
     assert (
-        "cli-agent-orchestrator[otel]" in proc.stderr
+        "museloop[otel]" in proc.stderr
     ), f"expected the install hint on stderr; got:\n{proc.stderr}"
 
 
@@ -165,8 +165,8 @@ def test_telemetry_fallback_covered_in_process(monkeypatch) -> None:
         return [
             n
             for n in list(sys.modules)
-            if n == "cli_agent_orchestrator.telemetry"
-            or n.startswith("cli_agent_orchestrator.telemetry.")
+            if n == "museloop.telemetry"
+            or n.startswith("museloop.telemetry.")
         ]
 
     def _otel_modules() -> list:
@@ -190,10 +190,10 @@ def test_telemetry_fallback_covered_in_process(monkeypatch) -> None:
         sys.meta_path.insert(0, _BlockOtel())
         monkeypatch.setenv("OTEL_SDK_DISABLED", "false")
 
-        t = importlib.import_module("cli_agent_orchestrator.telemetry")
+        t = importlib.import_module("museloop.telemetry")
         assert t.OTEL_AVAILABLE is False, "fallback branch not taken"
 
-        t.init_telemetry("cao")  # requested-but-missing → logged warning branch
+        t.init_telemetry("museloop")  # requested-but-missing → logged warning branch
         t.shutdown_telemetry()
         assert t.inject_traceparent() is None
         assert t.extract_traceparent(None) is None
@@ -211,7 +211,7 @@ def test_telemetry_fallback_covered_in_process(monkeypatch) -> None:
         sys.modules.update(saved)
         # Put the real ``opentelemetry`` modules back too. Leaving them deleted lets
         # the next ``import opentelemetry.trace`` build a second module with its own
-        # set-once global provider, while the restored CAO modules above still hold
+        # set-once global provider, while the restored MUSELOOP modules above still hold
         # the first one. Which of the two a later test's exporter was attached to
         # then depended on test order, so telemetry span tests saw zero spans on
         # some xdist workers (#1408).
@@ -221,7 +221,7 @@ def test_telemetry_fallback_covered_in_process(monkeypatch) -> None:
 
 
 def test_non_opentelemetry_import_error_is_reraised(monkeypatch) -> None:
-    """A real bug (a non-``opentelemetry`` ImportError from CAO's own telemetry
+    """A real bug (a non-``opentelemetry`` ImportError from MUSELOOP's own telemetry
     submodules) must surface loudly, not be masked as a silent no-op.
 
     Blocks a telemetry SUBMODULE import with an ImportError whose ``name`` does
@@ -236,14 +236,14 @@ def test_non_opentelemetry_import_error_is_reraised(monkeypatch) -> None:
         return [
             n
             for n in list(sys.modules)
-            if n == "cli_agent_orchestrator.telemetry"
-            or n.startswith("cli_agent_orchestrator.telemetry.")
+            if n == "museloop.telemetry"
+            or n.startswith("museloop.telemetry.")
         ]
 
     saved = {n: sys.modules[n] for n in _tel_modules()}
     saved_meta = list(sys.meta_path)
 
-    blocked = "cli_agent_orchestrator.telemetry.spans"
+    blocked = "museloop.telemetry.spans"
 
     class _BlockSubmodule(MetaPathFinder):
         def find_spec(self, name, path=None, target=None):
@@ -258,11 +258,11 @@ def test_non_opentelemetry_import_error_is_reraised(monkeypatch) -> None:
         sys.meta_path.insert(0, _BlockSubmodule())
 
         with pytest.raises(ImportError) as excinfo:
-            importlib.import_module("cli_agent_orchestrator.telemetry")
+            importlib.import_module("museloop.telemetry")
         assert excinfo.value.name == blocked
     finally:
         sys.meta_path[:] = saved_meta
         for n in _tel_modules():
             sys.modules.pop(n, None)
         sys.modules.update(saved)
-        importlib.import_module("cli_agent_orchestrator.telemetry")
+        importlib.import_module("museloop.telemetry")

@@ -9,8 +9,8 @@ from test.services.test_ephemeral_tier_policy import assert_no_create, mapped
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.services.settings_service import EPHEMERAL_DEFAULTS
+from museloop.clients import database
+from museloop.services.settings_service import EPHEMERAL_DEFAULTS
 
 
 @pytest.fixture

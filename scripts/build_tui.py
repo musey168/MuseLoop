@@ -5,7 +5,7 @@ Issue #321. Two jobs, deliberately in one script so the assertion can never be
 skipped independently of the build:
 
 1. ``build``       — ``cargo build --release --locked`` in ``tui/``, then copy the
-                     emitted binary to ``src/cli_agent_orchestrator/``, which is
+                     emitted binary to ``src/museloop/``, which is
                      where the fourth ``[tool.hatch.build] artifacts`` glob looks.
 2. ``check``       — assert that glob resolves NON-EMPTY, either in the source tree
                      (pre-build gate) or inside a built ``.whl`` (``--wheel``, the
@@ -18,7 +18,7 @@ behaviour this repo already exhibits as defect D1: ``ext_apps/apps_static/`` is 
 its glob is declared, and the published wheel ships it empty with every job green.
 
 Applied to a compiled binary that is the same failure with a worse blast radius: an
-operator installs the wheel, runs ``cao tui``, and there is no binary — while the
+operator installs the wheel, runs ``museloop tui``, and there is no binary — while the
 build, the publish, and the smoke test all reported success. So the glob is asserted
 non-empty rather than assumed to match. A glob that "should" match is exactly what D1
 was. (#321)
@@ -59,11 +59,11 @@ except ModuleNotFoundError:  # Python 3.10 — tomli is a declared dependency th
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CRATE_DIR = REPO_ROOT / "tui"
-PACKAGE_DIR = REPO_ROOT / "src" / "cli_agent_orchestrator"
+PACKAGE_DIR = REPO_ROOT / "src" / "museloop"
 
 # Must match `[[bin]] name` in tui/Cargo.toml. Asserted, not assumed — see
 # _binary_name_from_cargo_toml.
-BINARY_STEM = "cao-tui"
+BINARY_STEM = "museloop-tui"
 
 # The single glob this unit owns and therefore enforces by default. The other three
 # declared globs are reported but not enforced unless --require-all is passed: two of
@@ -71,7 +71,7 @@ BINARY_STEM = "cao-tui"
 # this intent), and failing on them here would make this gate un-runnable and get it
 # disabled — which would defeat the whole point. --require-all is the switch for
 # whoever fixes D1. (#321)
-ENFORCED_GLOB = "src/cli_agent_orchestrator/cao-tui*"
+ENFORCED_GLOB = "src/museloop/museloop-tui*"
 
 
 class BuildError(Exception):
@@ -209,7 +209,7 @@ def _wheel_member_glob(glob: str, pyproject: dict) -> str:
     """Translate a source-tree glob to the path it takes INSIDE the wheel.
 
     hatchling strips each configured package's parent prefix (``src/``), so
-    ``src/cli_agent_orchestrator/cao-tui*`` is stored as ``cli_agent_orchestrator/cao-tui*``.
+    ``src/museloop/museloop-tui*`` is stored as ``museloop/museloop-tui*``.
     The prefix is derived from ``[tool.hatch.build.targets.wheel] packages`` rather than
     hard-coded, so a layout change surfaces here instead of quietly mismatching.
     """
@@ -398,13 +398,13 @@ def do_build() -> None:
     # diagnostic. Measured: the overwritten file and its source were byte-identical, both
     # `codesign --verify` valid, and only the overwritten one died. `rm` + `cp` fixed it.
     #
-    # An operator hit this as a silent `cao tui` failure after a rebuild, which looks exactly
-    # like the TUI hanging on cao-server. `missing_ok=True` keeps a first-ever build working.
+    # An operator hit this as a silent `museloop tui` failure after a rebuild, which looks exactly
+    # like the TUI hanging on museloop-server. `missing_ok=True` keeps a first-ever build working.
     # (#321)
     staged.unlink(missing_ok=True)
     shutil.copy2(built, staged)
     # copy2 preserves mode, but assert it rather than trusting it: a wheel carrying a
-    # non-executable binary fails at `cao tui` time on the operator's machine.
+    # non-executable binary fails at `museloop tui` time on the operator's machine.
     staged.chmod(staged.stat().st_mode | 0o111)
     print(f"staged {staged.relative_to(REPO_ROOT)} ({staged.stat().st_size} bytes)")
 

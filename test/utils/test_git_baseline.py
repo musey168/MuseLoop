@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.utils import git_baseline
+from museloop.utils import git_baseline
 
 
 def _initialise_repository(tmp_path):

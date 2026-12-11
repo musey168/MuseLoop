@@ -29,9 +29,9 @@ from typing import Optional
 
 import pytest
 
-from cli_agent_orchestrator.services import audit_log
-from cli_agent_orchestrator.services import wiki_compiler as wc
-from cli_agent_orchestrator.services.audit_log import (
+from museloop.services import audit_log
+from museloop.services import wiki_compiler as wc
+from museloop.services.audit_log import (
     AUDIT_EVENT_WHITELIST,
     AUDIT_FILE_MODE,
     LOG_FILENAME_RE,
@@ -127,7 +127,7 @@ class TestT1UnicodeLineSeparators:
         """
         evil = "topic fake-log-line"
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.wiki_compiler"
+            logging.WARNING, logger="museloop.services.wiki_compiler"
         ):
             # Trigger a fallback warning by calling the helper directly.
             sanitized = wc._sanitize_for_log(evil)
@@ -179,7 +179,7 @@ class TestT3FdGuards:
         target = tmp_path / "2026-05-15.md"
         target.write_text("", encoding="utf-8")
         os.chmod(target, 0o644)
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.audit_log"):
+        with caplog.at_level(logging.WARNING, logger="museloop.services.audit_log"):
             fd = _open_audit_fd(target)
         assert fd == -1
         assert any("audit_log_perm_violation" in r.getMessage() for r in caplog.records)
@@ -291,7 +291,7 @@ class TestT6DayCap:
         os.chmod(log_path, AUDIT_FILE_MODE)
         sz_before = log_path.stat().st_size
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.audit_log"):
+        with caplog.at_level(logging.WARNING, logger="museloop.services.audit_log"):
             _run(write_audit("memory_stored", "should-be-dropped", scope="global"))
 
         sz_after = log_path.stat().st_size
@@ -436,7 +436,7 @@ class TestT9SyncVsNowait:
         ms = (
             Path(__file__).parents[2]
             / "src"
-            / "cli_agent_orchestrator"
+            / "museloop"
             / "services"
             / "memory_service.py"
         )
@@ -461,7 +461,7 @@ class TestT9SyncVsNowait:
         ms = (
             Path(__file__).parents[2]
             / "src"
-            / "cli_agent_orchestrator"
+            / "museloop"
             / "services"
             / "memory_service.py"
         )
@@ -474,7 +474,7 @@ class TestT9SyncVsNowait:
         ms = (
             Path(__file__).parents[2]
             / "src"
-            / "cli_agent_orchestrator"
+            / "museloop"
             / "services"
             / "wiki_lint.py"
         )
@@ -516,7 +516,7 @@ class TestT10ReadOnlyCli:
     def test_cli_logs_command_rejects_malformed_date(self, audit_base, monkeypatch):
         from click.testing import CliRunner
 
-        from cli_agent_orchestrator.cli.commands.memory import logs_cmd
+        from museloop.cli.commands.memory import logs_cmd
 
         runner = CliRunner()
         result = runner.invoke(logs_cmd, ["--date", "../../etc/passwd"])
@@ -530,7 +530,7 @@ class TestT10ReadOnlyCli:
     def test_cli_logs_command_reads_today_log(self, audit_base, monkeypatch):
         from click.testing import CliRunner
 
-        from cli_agent_orchestrator.cli.commands.memory import logs_cmd
+        from museloop.cli.commands.memory import logs_cmd
 
         _run(write_audit("memory_stored", "cli-roundtrip", scope="global"))
         runner = CliRunner()
@@ -546,7 +546,7 @@ class TestT10ReadOnlyCli:
 
 class TestWhitelistEnforcement:
     def test_unknown_event_dropped_with_warning(self, audit_base, caplog):
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.audit_log"):
+        with caplog.at_level(logging.WARNING, logger="museloop.services.audit_log"):
             _run(write_audit("totally_made_up_event", "x", k="v"))
         msgs = [r.getMessage() for r in caplog.records]
         assert any("audit_log_drop" in m and "unknown_event" in m for m in msgs)
@@ -609,8 +609,8 @@ class TestU75PlanCases:
         """
         from sqlalchemy import create_engine
 
-        from cli_agent_orchestrator.clients.database import Base
-        from cli_agent_orchestrator.services.memory_service import MemoryService
+        from museloop.clients.database import Base
+        from museloop.services.memory_service import MemoryService
 
         engine = create_engine(
             f"sqlite:///{tmp_path}/u75.db",
@@ -651,8 +651,8 @@ class TestU75PlanCases:
         """
         from sqlalchemy import create_engine
 
-        from cli_agent_orchestrator.clients.database import Base
-        from cli_agent_orchestrator.services.memory_service import MemoryService
+        from museloop.clients.database import Base
+        from museloop.services.memory_service import MemoryService
 
         engine = create_engine(
             f"sqlite:///{tmp_path}/u75-fail.db",
@@ -727,7 +727,7 @@ class TestU75PlanCases:
 class TestSettings:
     @pytest.mark.skip(reason="U5 port: audit_log settings not yet added to settings_service.py")
     def test_settings_day_cap_default(self):
-        from cli_agent_orchestrator.services.settings_service import (
+        from museloop.services.settings_service import (
             get_memory_settings,
         )
 
@@ -736,7 +736,7 @@ class TestSettings:
         assert s["audit_log_day_cap_bytes"] >= 1024
 
     def test_settings_flock_default_off(self):
-        from cli_agent_orchestrator.services.settings_service import (
+        from museloop.services.settings_service import (
             get_memory_settings,
         )
 
@@ -758,7 +758,7 @@ class TestCrossCuttingSanitiserCallers:
 
     def test_compiler_topic_log(self, caplog):
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.wiki_compiler"
+            logging.WARNING, logger="museloop.services.wiki_compiler"
         ):
             wc.logger.warning(
                 "compiler_topic: %s",
@@ -770,9 +770,9 @@ class TestCrossCuttingSanitiserCallers:
 
     @pytest.mark.skip(reason="U5 port: depends on U3 wiki_lint.py not yet ported")
     def test_lint_topic_log(self, caplog):
-        from cli_agent_orchestrator.services import wiki_lint as wl
+        from museloop.services import wiki_lint as wl
 
-        with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.wiki_lint"):
+        with caplog.at_level(logging.WARNING, logger="museloop.services.wiki_lint"):
             wl.logger.warning("lint_topic: %s", wc._sanitize_for_log("k fake-line"))
         for rec in caplog.records:
             assert " " not in rec.getMessage()

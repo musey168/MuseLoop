@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import copy
 
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.cross_provider_sync import (
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.cross_provider_sync import (
     CrossProviderStateSync,
 )
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     AGUI_STATE_DELTA,
     AGUI_STATE_SNAPSHOT,
 )

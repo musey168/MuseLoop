@@ -1,12 +1,12 @@
 """What a caller sees when a status poll fails while it waits for a reply (#1016).
 
-`cao session send` and `cao worker send` both send a message and then call
+`museloop session send` and `museloop worker send` both send a message and then call
 `poll_until_done` until the agent is done. Before #1016 the first failed poll
 raised, and both commands skip the output fetch on any exception except
 `KeyboardInterrupt`, so one 503 lost a reply the agent went on to finish.
 
 These tests run the real commands against a stand-in server on a loopback port:
-the cao-server routes for `session send`, and the fleet broker's proxied routes
+the museloop-server routes for `session send`, and the fleet broker's proxied routes
 for `worker send`, which reads status through `FleetClient`. Each one scripts
 what the status route answers on each request and asserts on the command's exit
 code and output.
@@ -29,10 +29,10 @@ from unittest.mock import patch
 import pytest
 from click.testing import CliRunner
 
-import cli_agent_orchestrator
-from cli_agent_orchestrator.cli.commands.session import session
-from cli_agent_orchestrator.cli.commands.worker import worker
-from cli_agent_orchestrator.utils.fleet import FleetClient
+import museloop
+from museloop.cli.commands.session import session
+from museloop.cli.commands.worker import worker
+from museloop.utils.fleet import FleetClient
 
 REPLY = "the agent's reply"
 _real_sleep = time.sleep
@@ -112,11 +112,11 @@ class _StandIn:
 
 
 def _run_session_send(script, timeout):
-    """`cao session send` to a local terminal. Its first status read is the pre-send idle check."""
+    """`museloop session send` to a local terminal. Its first status read is the pre-send idle check."""
     with (
         _StandIn("/", ["idle"] + script) as server,
-        patch("cli_agent_orchestrator.cli.commands.session.API_BASE_URL", server.url),
-        patch("cli_agent_orchestrator.utils.terminal.API_BASE_URL", server.url),
+        patch("museloop.cli.commands.session.API_BASE_URL", server.url),
+        patch("museloop.utils.terminal.API_BASE_URL", server.url),
         patch("time.sleep", lambda seconds: _real_sleep(min(seconds, 0.01))),
     ):
         result = CliRunner().invoke(
@@ -126,11 +126,11 @@ def _run_session_send(script, timeout):
 
 
 def _run_worker_send(script, timeout):
-    """`cao worker send` to a worker behind the fleet broker, through the real FleetClient."""
+    """`museloop worker send` to a worker behind the fleet broker, through the real FleetClient."""
     with (
         _StandIn("/workers/w1/api/", script) as server,
         patch(
-            "cli_agent_orchestrator.cli.commands.worker.FleetClient.from_env",
+            "museloop.cli.commands.worker.FleetClient.from_env",
             return_value=FleetClient(server.url, "token"),
         ),
         patch("time.sleep", lambda seconds: _real_sleep(min(seconds, 0.01))),
@@ -195,7 +195,7 @@ _STATUS_LOOPS = {
     ),
     ("utils/terminal.py", "wait_until_terminal_status"): (
         "returns False on any failure and never raises, so a failed poll cannot "
-        "skip a caller's output fetch; `cao launch` attaches either way"
+        "skip a caller's output fetch; `museloop launch` attaches either way"
     ),
 }
 
@@ -272,7 +272,7 @@ def _calls_outside_lambdas(node):
     """Calls under ``node``, skipping lambda bodies.
 
     A lambda passed as ``read_status`` runs inside ``poll_until_done``'s loop,
-    not the caller's, so `cao worker attach` re-prompting around
+    not the caller's, so `museloop worker attach` re-prompting around
     ``poll_until_done`` is not a second wait loop.
     """
     for child in ast.iter_child_nodes(node):
@@ -414,7 +414,7 @@ def test_the_census_still_catches_an_unlisted_wait_loop(tmp_path):
 
 
 def test_every_status_wait_loop_goes_through_the_shared_failure_policy():
-    found = _census(pathlib.Path(cli_agent_orchestrator.__file__).parent)
+    found = _census(pathlib.Path(museloop.__file__).parent)
 
     assert set(found) == set(_STATUS_LOOPS), (
         "a loop reads terminal status outside the known wait helpers; route it "

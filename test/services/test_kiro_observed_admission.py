@@ -18,15 +18,15 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.providers import kiro_launch_home, kiro_v3_schema
-from cli_agent_orchestrator.providers.kiro_capabilities import (
+from museloop.clients import database
+from museloop.models.kiro_engine import KiroEngine
+from museloop.providers import kiro_launch_home, kiro_v3_schema
+from museloop.providers.kiro_capabilities import (
     KiroCapabilities,
     KiroCapabilityError,
     probe_kiro_capabilities,
 )
-from cli_agent_orchestrator.services import kiro_v3_launch, settings_service, terminal_service
+from museloop.services import kiro_v3_launch, settings_service, terminal_service
 
 
 @pytest.fixture
@@ -54,7 +54,7 @@ def probe(version, engines="v2|v3"):
 @pytest.mark.parametrize("value", [None, True, "Observed", "observed ", 1, {}, []])
 def test_only_exact_observed_setting_admits(value, monkeypatch):
     monkeypatch.setattr(settings_service, "_load", lambda: {"kiro": {"v3_admission": value}})
-    monkeypatch.setenv("CAO_KIRO_V3_ADMISSION", "observed")
+    monkeypatch.setenv("MUSELOOP_KIRO_V3_ADMISSION", "observed")
     with pytest.raises(KiroCapabilityError) as err:
         probe("3.2.0")
     assert err.value.kind == "kiro_v3_unsupported_version"
@@ -104,7 +104,7 @@ def test_observed_pending_schema_needs_allow_unverified(monkeypatch, version, bo
     assert err.value.kind == "kiro_v3_unverified_version"
     assert str(err.value) == (
         f"kiro_v3_unverified_version: kiro-cli {version} would borrow kiro-cli "
-        f"{borrowed}'s schema, which is pending operator verification, so CAO does "
+        f"{borrowed}'s schema, which is pending operator verification, so MUSELOOP does "
         "not launch v3 on it. Use a supported verified kiro-cli version, or enable "
         "kiro.v3_allow_unverified_versions to admit this borrowed schema."
     )
@@ -121,7 +121,7 @@ def test_listed_pending_refusal_text_unchanged(observed_mode):
         gate("3.1.0")
     assert str(err.value) == (
         "kiro_v3_unverified_version: kiro-cli 3.1.0's v3 engine schema was derived "
-        "statically and is pending operator verification, so CAO does not launch "
+        "statically and is pending operator verification, so MUSELOOP does not launch "
         "v3 on it. Retry with engine 'v2'."
     )
 
@@ -333,10 +333,10 @@ async def test_observed_listed_version_still_requires_existing_opt_in(kiro, monk
 async def test_observed_live_refusal_tears_down_before_task(kiro, observed, monkeypatch, fault):
     from test.providers.test_kiro_cli_v3_launch import FakePane, _launch, _screen
 
-    from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
-    from cli_agent_orchestrator.providers.kiro_identity import KiroAgentIdentityError
-    from cli_agent_orchestrator.providers.kiro_v3_schema import KiroV3Refusal
-    from cli_agent_orchestrator.providers.manager import ProviderManager
+    from museloop.providers.kiro_cli import KiroCliProvider
+    from museloop.providers.kiro_identity import KiroAgentIdentityError
+    from museloop.providers.kiro_v3_schema import KiroV3Refusal
+    from museloop.providers.manager import ProviderManager
 
     monkeypatch.setattr(kiro_launch_home, "stop_kiro_home_processes", lambda home: True)
     (kiro.fake / "version").write_text("3.2.0")
@@ -346,7 +346,7 @@ async def test_observed_live_refusal_tears_down_before_task(kiro, observed, monk
     elif fault == "extra-mcp":
         options["mcp"] = ("mcp_decoys_shown",)
     elif fault == "missing-mcp":
-        options["mcp"] = (_screen("mcp_running").replace("cao-mcp-server", "other-server"),)
+        options["mcp"] = (_screen("mcp_running").replace("museloop-mcp-server", "other-server"),)
     elif fault == "unparsable":
         options["tools"] = "\nunknown panel\n"
     elif fault == "fallback":
@@ -392,7 +392,7 @@ async def test_observed_live_refusal_tears_down_before_task(kiro, observed, monk
     with pytest.raises((KiroV3Refusal, KiroAgentIdentityError)):
         await launch(kiro)
     assert providers and not providers[0].identity_verified
-    kiro.backend.kill_window.assert_called_once_with("cao-session", "child")
+    kiro.backend.kill_window.assert_called_once_with("museloop-session", "child")
     assert pane.texts == [pane.command]
     if fault in {"wrong-header", "global-marker", "sealed-home"}:
         assert pane.keys == []

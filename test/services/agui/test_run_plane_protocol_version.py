@@ -21,7 +21,7 @@ import pytest
 from ag_ui.core import PROTOCOL_VERSION, Event
 from pydantic import TypeAdapter
 
-from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+from museloop.services.agui.run_plane import run_plane_stream
 
 _FIXTURE = (
     Path(__file__).parent
@@ -83,8 +83,8 @@ class TestCurrentPeerDeclaresProtocolVersionFixture:
 
     The fixture is written for a client: a current peer's stream declares
     ``protocolVersion`` on ``RUN_STARTED``, and the client's own request
-    declares it too. CAO is the peer on the other side, so the replay checks
-    that CAO accepts that request and produces that stream.
+    declares it too. MUSELOOP is the peer on the other side, so the replay checks
+    that MUSELOOP accepts that request and produces that stream.
     """
 
     def test_fixture_frames_are_valid_1_0_events(self, fixture: Dict[str, Any]) -> None:
@@ -93,7 +93,7 @@ class TestCurrentPeerDeclaresProtocolVersionFixture:
             adapter.validate_python(frame)
 
     @pytest.mark.asyncio
-    async def test_cao_produces_the_fixture_stream(self, fixture: Dict[str, Any]) -> None:
+    async def test_museloop_produces_the_fixture_stream(self, fixture: Dict[str, Any]) -> None:
         expected = fixture["stream"]
         first = expected[0]
         request = _run_input(first["threadId"], first["runId"], **fixture["expect"]["request"])
@@ -103,7 +103,7 @@ class TestCurrentPeerDeclaresProtocolVersionFixture:
         assert [e["type"] for e in actual] == [e["type"] for e in expected]
         # RUN_STARTED must match the fixture frame exactly, declaration included.
         assert actual[0] == expected[0]
-        # RUN_FINISHED: every field the fixture carries matches. CAO also sends
+        # RUN_FINISHED: every field the fixture carries matches. MUSELOOP also sends
         # outcome {type: "success"}, which is the fixture's expected "completed".
         assert fixture["expect"]["outcome"] == "completed"
         assert {k: actual[-1][k] for k in expected[-1]} == expected[-1]

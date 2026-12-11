@@ -177,8 +177,8 @@ Trust boundaries, secrets, permissions, injection and the supply chain.
 - **Provider tool limits.** Check the
   [provider enforcement](docs/tool-restrictions.md#provider-enforcement)
   table: a soft provider limits tools only by prompt. `--yolo` and
-  `allowedTools: ["*"]` remove every limit. Without the `@cao-mcp-server`
-  grant, four CAO callback tools stay reachable. Each CLI also reads its own
+  `allowedTools: ["*"]` remove every limit. Without the `@museloop-mcp-server`
+  grant, four MUSELOOP callback tools stay reachable. Each CLI also reads its own
   user config, such as MCP servers and hooks.
 - **Workflow secrets.** A `pull_request` run uses the workflow file of the PR.
   Keep a secret in an environment that only `main` can use. A job that holds a
@@ -211,7 +211,7 @@ Providers, Python versions, operating systems, configs, saved data and APIs.
 - **New provider.** The PR records one end-to-end run of
   [`examples/assign`](examples/assign/README.md) at its head, with the new
   provider for all five agents (step 9 of the
-  [provider guide](skills/cao-provider/SKILL.md)). The record gives the
+  [provider guide](skills/museloop-provider/SKILL.md)). The record gives the
   commit, the CLI version, the model and the command, and shows that:
   1. the supervisor assigns three tasks to three analysts in parallel;
   2. it then waits on a `handoff` to `report_generator`;
@@ -246,7 +246,7 @@ The tests prove the requirement, not only the code as written.
 - **Deterministic.** Count the work, not the seconds, and assert the property,
   not a count of event-loop ticks. Use a barrier for a handoff between
   threads. Restore shared state, and keep away from the real `HOME`, `~/.aws`,
-  tmux and `CAO_*` settings. Fix a flaky test at its cause, not with a retry.
+  tmux and `MUSELOOP_*` settings. Fix a flaky test at its cause, not with a retry.
 - **Coverage.** The Codecov comment is information; the coverage ratchet is
   the gate.
 

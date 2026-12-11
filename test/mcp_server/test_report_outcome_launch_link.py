@@ -14,10 +14,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.mcp_server.server import report_outcome
+from museloop.clients.database import Base
+from museloop.mcp_server.server import report_outcome
 
-LEARNING_TARGET = "cli_agent_orchestrator.services.settings_service.is_learning_enabled"
+LEARNING_TARGET = "museloop.services.settings_service.is_learning_enabled"
 OWN_ID = "abc12345"
 
 
@@ -28,7 +28,7 @@ def isolated_db(tmp_path):
     )
     Base.metadata.create_all(bind=engine)
     factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    with patch("cli_agent_orchestrator.clients.database.SessionLocal", factory):
+    with patch("museloop.clients.database.SessionLocal", factory):
         yield engine
 
 
@@ -41,8 +41,8 @@ def learning_on():
 @pytest.fixture
 def api(isolated_db, learning_on):
     """Direct HTTP client for the route, which is the binding's authority."""
-    from cli_agent_orchestrator.api.main import app
-    from cli_agent_orchestrator.plugins import PluginRegistry
+    from museloop.api.main import app
+    from museloop.plugins import PluginRegistry
 
     app.state.plugin_registry = PluginRegistry()
     return TestClient(app, headers={"Host": "localhost"})
@@ -80,7 +80,7 @@ def _seed_target_terminal(*, terminal_id: str, caller_id):
     _target_binding_denial issues through the SAME ``requests`` module
     mcp_over_testclient routes into the real FastAPI app -- resolves against
     real data."""
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     with database.SessionLocal() as db:
         db.add(
@@ -97,7 +97,7 @@ def _seed_target_terminal(*, terminal_id: str, caller_id):
 
 def _seed_launch(terminal_id: str, caller_id, *, torn_down: bool = True) -> int:
     """Write a launch record (no live terminal row) and return its id."""
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     database.create_launch_record(
         terminal_id=terminal_id,
@@ -119,7 +119,7 @@ def _seed_launch(terminal_id: str, caller_id, *, torn_down: bool = True) -> int:
 
 
 def _record(record_id: int) -> dict:
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     with database.SessionLocal() as db:
         row = db.query(database.LaunchRecordModel).filter_by(id=record_id).one()
@@ -127,7 +127,7 @@ def _record(record_id: int) -> dict:
 
 
 def _outcome_count() -> int:
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     with database.SessionLocal() as db:
         return db.query(database.WorkflowOutcomeModel).count()
@@ -287,7 +287,7 @@ class TestRouteBinding:
             raise RuntimeError("db is down")
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.clients.database.find_bound_launch_record", _boom
+            "museloop.clients.database.find_bound_launch_record", _boom
         )
         before = _outcome_count()
 
@@ -404,7 +404,7 @@ class TestRouteBinding:
         def _boom(*_args, **_kwargs):
             raise RuntimeError("db is down")
 
-        monkeypatch.setattr("cli_agent_orchestrator.clients.database.link_launch_outcome", _boom)
+        monkeypatch.setattr("museloop.clients.database.link_launch_outcome", _boom)
 
         response = _post(api, launch="feedf00d", source=OWN_ID)
 

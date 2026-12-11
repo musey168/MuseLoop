@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.utils.sqlite_connection import closing_transaction
 
 BRIEF = "inspect the synthetic logs"
 COLUMNS = (
@@ -34,8 +34,8 @@ BASE = dict(
 
 @pytest.fixture
 def store(tmp_path):
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
-    from cli_agent_orchestrator.decisions.store import DecisionStore
+    from museloop.clients.database import DecisionRecordModel
+    from museloop.decisions.store import DecisionStore
 
     db = create_engine("sqlite:///" + str(tmp_path / "state.db"))
     DecisionRecordModel.__table__.create(db)
@@ -73,8 +73,8 @@ def test_the_columns_round_trip_and_lists_come_back_as_lists(store):
 
 
 def test_the_catalog_hash_is_the_keyed_hmac_and_the_text_is_never_stored(store):
-    from cli_agent_orchestrator.decisions import catalog
-    from cli_agent_orchestrator.decisions.catalog import load_catalog
+    from museloop.decisions import catalog
+    from museloop.decisions.catalog import load_catalog
 
     record_id = store.insert({**BASE, "catalog_canonical": CATALOG}, BRIEF)
     row = store.get(record_id)
@@ -139,9 +139,9 @@ MATCH = {
 
 
 def test_update_match_names_the_key_its_catalog_hash_is_under(store):
-    from cli_agent_orchestrator.decisions import catalog
-    from cli_agent_orchestrator.decisions.catalog import load_catalog
-    from cli_agent_orchestrator.decisions.hashing import rotate_key
+    from museloop.decisions import catalog
+    from museloop.decisions.catalog import load_catalog
+    from museloop.decisions.hashing import rotate_key
 
     loaded = load_catalog({"decisions": {"match": {"version": 1}}})
     # A row hashed with no message has no key id yet: the update gives it the hash's.
@@ -186,7 +186,7 @@ def test_update_match_refuses_any_other_column(store, caplog):
 
 
 def test_telemetry_carries_the_match_rule_label():
-    from cli_agent_orchestrator.decisions import telemetry
+    from museloop.decisions import telemetry
 
     assert telemetry.FIELDS["match_rule"] == "match_rule"
     # Only the rule: no needs, pick or hash reach telemetry.
@@ -207,11 +207,11 @@ def _legacy_decision_table(path):
 
 
 def test_the_migration_is_additive_nullable_idempotent_and_leaves_rows(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "legacy.db"
     rows = _legacy_decision_table(path)
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     database._migrate_decision_records_match()
     database._migrate_decision_records_match()
     with closing_transaction(sqlite3.connect(path)) as db:
@@ -227,13 +227,13 @@ def test_the_migration_is_additive_nullable_idempotent_and_leaves_rows(tmp_path,
 
 
 def test_the_migration_adds_only_the_missing_columns(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "partial.db"
     _legacy_decision_table(path)
     with closing_transaction(sqlite3.connect(path)) as db:
         db.execute("ALTER TABLE decision_records ADD COLUMN match_rule TEXT")
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     database._migrate_decision_records_match()
     with closing_transaction(sqlite3.connect(path)) as db:
         names = [row[1] for row in db.execute("PRAGMA table_info(decision_records)")]
@@ -241,11 +241,11 @@ def test_the_migration_adds_only_the_missing_columns(tmp_path, monkeypatch):
 
 
 def test_the_migration_creates_nothing_without_the_table(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "other.db"
     sqlite3.connect(path).close()
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     database._migrate_decision_records_match()
     with closing_transaction(sqlite3.connect(path)) as db:
         assert db.execute("SELECT name FROM sqlite_master").fetchall() == []
@@ -254,11 +254,11 @@ def test_the_migration_creates_nothing_without_the_table(tmp_path, monkeypatch):
 def test_init_db_adds_the_columns_to_an_existing_database(tmp_path, monkeypatch):
     from unittest.mock import patch
 
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "legacy.db"
     _legacy_decision_table(path)
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     with patch.object(database, "Base"):
         database.init_db()
     with closing_transaction(sqlite3.connect(path)) as db:
@@ -267,7 +267,7 @@ def test_init_db_adds_the_columns_to_an_existing_database(tmp_path, monkeypatch)
 
 
 def test_a_fresh_database_has_the_columns():
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
+    from museloop.clients.database import DecisionRecordModel
 
     columns = DecisionRecordModel.__table__.columns
     assert all(columns[column].nullable for column in COLUMNS)

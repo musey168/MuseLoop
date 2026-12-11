@@ -50,8 +50,8 @@ PARAMS = {
 
 @pytest.fixture()
 def write_store(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services import profile_store
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.services import profile_store
+    from museloop.utils import agent_profiles
 
     target = tmp_path / "agent-store"
     monkeypatch.setattr(profile_store, "LOCAL_AGENT_STORE_DIR", target)
@@ -248,7 +248,7 @@ def test_an_aliased_block_does_not_make_the_response_larger_than_the_request(cli
 def test_the_params_cap_counts_the_block_as_json(monkeypatch) -> None:
     import json
 
-    from cli_agent_orchestrator.services import profile_validator
+    from museloop.services import profile_validator
 
     size = len(json.dumps(PARAMS, ensure_ascii=False).encode("utf-8"))
 

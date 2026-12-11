@@ -5,7 +5,7 @@ The bare-name contract cannot be proven with a mocked DELETE. ``DELETE
 absent name straight into ``deleted``, so the route answers HTTP 200 for a
 session that never existed. A test that mocks a 404 DELETE therefore asserts a
 response the API never produces, and a bare-name delete that silently no-ops
-while ``cao-<name>`` stays live would pass it.
+while ``museloop-<name>`` stays live would pass it.
 
 So these tests drive the ops tool's real ``requests`` call into an in-process
 ``TestClient`` over the real FastAPI app (the seam ``test/mcp_server/conftest.py``
@@ -34,13 +34,13 @@ import requests
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.backends.registry import set_backend
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.ops_mcp_server import server as ops_server
-from cli_agent_orchestrator.plugins import PluginRegistry
-from cli_agent_orchestrator.services import terminal_service
+from museloop.api.main import app
+from museloop.backends.registry import set_backend
+from museloop.clients import database
+from museloop.models.terminal import TerminalStatus
+from museloop.ops_mcp_server import server as ops_server
+from museloop.plugins import PluginRegistry
+from museloop.services import terminal_service
 
 
 class ListableFakeTmuxBackend(FakeTmuxBackend):
@@ -59,7 +59,7 @@ class ListableFakeTmuxBackend(FakeTmuxBackend):
 def real_db(tmp_path, monkeypatch):
     """Point ``clients.database`` at a fresh per-test SQLite registry."""
     engine = create_engine(
-        f"sqlite:///{tmp_path / 'cao.db'}",
+        f"sqlite:///{tmp_path / 'museloop.db'}",
         connect_args={"check_same_thread": False},
     )
     database.Base.metadata.create_all(bind=engine)
@@ -91,7 +91,7 @@ def backend(monkeypatch):
 
     # GET /sessions/{name} asks the status monitor for each terminal's live
     # status, which would shell out to tmux.
-    from cli_agent_orchestrator.services import status_monitor as status_monitor_module
+    from museloop.services import status_monitor as status_monitor_module
 
     monkeypatch.setattr(
         status_monitor_module.status_monitor,
@@ -154,41 +154,41 @@ class TestShutdownSessionAgainstRealRoute:
     async def test_bare_name_deletes_the_prefixed_session(
         self, real_db, backend, routed_requests
     ) -> None:
-        """``shutdown_session("review-alias")`` must kill ``cao-review-alias``.
+        """``shutdown_session("review-alias")`` must kill ``museloop-review-alias``.
 
         This is the case a 404-triggered retry cannot reach: the bare-name DELETE
         succeeds with ``deleted: ["review-alias"]`` while the real session lives
         on, so the coordinator is told cleanup worked when nothing was killed.
         """
-        _seed(backend, "cao-review-alias", [("t1", "w1")])
+        _seed(backend, "museloop-review-alias", [("t1", "w1")])
 
         result = await ops_server.shutdown_session("review-alias")
 
         # The session is really gone from BOTH stores ...
-        assert backend.session_exists("cao-review-alias") is False
-        assert database.list_terminals_by_session("cao-review-alias") == []
+        assert backend.session_exists("museloop-review-alias") is False
+        assert database.list_terminals_by_session("museloop-review-alias") == []
         # ... and the caller is told so under the canonical name.
         assert result["success"] is True
-        assert result["deleted"] == ["cao-review-alias"]
+        assert result["deleted"] == ["museloop-review-alias"]
         assert result["errors"] == []
         # Exactly one destructive request, against the resolved name. The bare
         # name is never sent to DELETE: that request would "succeed" as a no-op.
-        assert _deletes(routed_requests) == ["/sessions/cao-review-alias"]
+        assert _deletes(routed_requests) == ["/sessions/museloop-review-alias"]
 
     async def test_already_canonical_name_is_unchanged(
         self, real_db, backend, routed_requests
     ) -> None:
-        """A caller that already passes ``cao-<name>`` sees the prior behaviour."""
-        _seed(backend, "cao-canonical", [("t1", "w1")])
+        """A caller that already passes ``museloop-<name>`` sees the prior behaviour."""
+        _seed(backend, "museloop-canonical", [("t1", "w1")])
 
-        result = await ops_server.shutdown_session("cao-canonical")
+        result = await ops_server.shutdown_session("museloop-canonical")
 
-        assert backend.session_exists("cao-canonical") is False
-        assert database.list_terminals_by_session("cao-canonical") == []
+        assert backend.session_exists("museloop-canonical") is False
+        assert database.list_terminals_by_session("museloop-canonical") == []
         assert result["success"] is True
-        assert result["deleted"] == ["cao-canonical"]
+        assert result["deleted"] == ["museloop-canonical"]
         assert result["errors"] == []
-        assert _deletes(routed_requests) == ["/sessions/cao-canonical"]
+        assert _deletes(routed_requests) == ["/sessions/museloop-canonical"]
 
     async def test_missing_session_keeps_idempotent_success(
         self, real_db, backend, routed_requests
@@ -204,19 +204,19 @@ class TestShutdownSessionAgainstRealRoute:
         result = await ops_server.shutdown_session("ghost")
 
         assert result["success"] is True
-        assert result["deleted"] == ["cao-ghost"]
+        assert result["deleted"] == ["museloop-ghost"]
         assert result["errors"] == []
-        assert _deletes(routed_requests) == ["/sessions/cao-ghost"]
+        assert _deletes(routed_requests) == ["/sessions/museloop-ghost"]
 
     async def test_get_session_info_resolves_bare_name(
         self, real_db, backend, routed_requests
     ) -> None:
         """The read path's prefix retry works against the real 404 too."""
-        _seed(backend, "cao-readable", [("t1", "w1")])
+        _seed(backend, "museloop-readable", [("t1", "w1")])
 
         result = await ops_server.get_session_info("readable")
 
-        assert result["session"]["id"] == "cao-readable"
+        assert result["session"]["id"] == "museloop-readable"
         assert [t["id"] for t in result["terminals"]] == ["t1"]
         assert _deletes(routed_requests) == []
 
@@ -232,9 +232,9 @@ class TestShutdownSessionAgainstRealRoute:
         report cleanup success while the canonical session and its registry row
         stayed exactly where they were.
         """
-        _seed(backend, "cao-flaky", [("t1", "w1")])
+        _seed(backend, "museloop-flaky", [("t1", "w1")])
 
-        from cli_agent_orchestrator.services import status_monitor as status_monitor_module
+        from museloop.services import status_monitor as status_monitor_module
 
         def _unreadable_status(terminal_id: str) -> TerminalStatus:
             raise RuntimeError("status socket unavailable")
@@ -245,11 +245,11 @@ class TestShutdownSessionAgainstRealRoute:
 
         # Nothing was mutated at all ...
         assert _deletes(routed_requests) == []
-        assert backend.session_exists("cao-flaky") is True
-        assert [t["id"] for t in database.list_terminals_by_session("cao-flaky")] == ["t1"]
+        assert backend.session_exists("museloop-flaky") is True
+        assert [t["id"] for t in database.list_terminals_by_session("museloop-flaky")] == ["t1"]
         # ... and the coordinator is told why, under the name that failed.
         assert result["success"] is False
-        assert "cao-flaky" in result["message"]
+        assert "museloop-flaky" in result["message"]
         assert "status socket unavailable" in result["message"]
 
     async def test_lookup_transport_failure_deletes_nothing(
@@ -262,7 +262,7 @@ class TestShutdownSessionAgainstRealRoute:
         on the lookups only -- a DELETE, if the tool wrongly issued one, would
         still reach the real app and be recorded.
         """
-        _seed(backend, "cao-unreachable", [("t1", "w1")])
+        _seed(backend, "museloop-unreachable", [("t1", "w1")])
 
         routed = ops_server.requests.request
 
@@ -279,8 +279,8 @@ class TestShutdownSessionAgainstRealRoute:
         result = await ops_server.shutdown_session("unreachable")
 
         assert _deletes(routed_requests) == []
-        assert backend.session_exists("cao-unreachable") is True
-        assert [t["id"] for t in database.list_terminals_by_session("cao-unreachable")] == ["t1"]
+        assert backend.session_exists("museloop-unreachable") is True
+        assert [t["id"] for t in database.list_terminals_by_session("museloop-unreachable")] == ["t1"]
         assert result["success"] is False
         assert "connection refused" in result["message"]
 
@@ -297,7 +297,7 @@ class TestShutdownSessionAgainstRealRoute:
         that still needs cleaning lives under the canonical name. Targeting the
         typed alias would "succeed" without retrying anything.
         """
-        _seed(backend, "cao-deferred", [("t1", "w1")])
+        _seed(backend, "museloop-deferred", [("t1", "w1")])
 
         deferred = {"pending": True}
 
@@ -314,10 +314,10 @@ class TestShutdownSessionAgainstRealRoute:
 
         assert first["success"] is False
         assert "cleanup deferred" in first["message"]
-        assert _deletes(routed_requests) == ["/sessions/cao-deferred"]
+        assert _deletes(routed_requests) == ["/sessions/museloop-deferred"]
         # Backend gone, row kept: the state the retry has to reconcile.
-        assert backend.session_exists("cao-deferred") is False
-        assert [t["id"] for t in database.list_terminals_by_session("cao-deferred")] == ["t1"]
+        assert backend.session_exists("museloop-deferred") is False
+        assert [t["id"] for t in database.list_terminals_by_session("museloop-deferred")] == ["t1"]
 
         deferred["pending"] = False
         routed_requests.clear()
@@ -325,53 +325,53 @@ class TestShutdownSessionAgainstRealRoute:
         second = await ops_server.shutdown_session("deferred")
 
         assert second["success"] is True
-        assert second["deleted"] == ["cao-deferred"]
+        assert second["deleted"] == ["museloop-deferred"]
         assert second["errors"] == []
-        assert database.list_terminals_by_session("cao-deferred") == []
-        assert _deletes(routed_requests) == ["/sessions/cao-deferred"]
+        assert database.list_terminals_by_session("museloop-deferred") == []
+        assert _deletes(routed_requests) == ["/sessions/museloop-deferred"]
 
     async def test_bare_name_never_targets_a_coexisting_native_session(
         self, real_db, backend, routed_requests
     ) -> None:
-        """A native tmux ``review`` and a CAO ``cao-review`` can coexist.
+        """A native tmux ``review`` and a MUSELOOP ``museloop-review`` can coexist.
 
         ``session_service.get_session`` reads the backend directly, WITHOUT the
         SESSION_PREFIX filter ``list_sessions`` applies, and the shipped tmux
         backend lists native sessions too -- so both names answer GET. Probing
         the literal name first and taking any success deleted the unrelated
-        NATIVE session, reported ``success: true``, and left ``cao-review`` and
+        NATIVE session, reported ``success: true``, and left ``museloop-review`` and
         its row alive. The canonical name is the only cleanup identity.
         """
-        backend.add_session("review", {"native-w"})  # not created through CAO: no rows
-        _seed(backend, "cao-review", [("t1", "w1")])
+        backend.add_session("review", {"native-w"})  # not created through MUSELOOP: no rows
+        _seed(backend, "museloop-review", [("t1", "w1")])
 
         result = await ops_server.shutdown_session("review")
 
-        # The CAO session is gone from both stores ...
-        assert backend.session_exists("cao-review") is False
-        assert database.list_terminals_by_session("cao-review") == []
+        # The MUSELOOP session is gone from both stores ...
+        assert backend.session_exists("museloop-review") is False
+        assert database.list_terminals_by_session("museloop-review") == []
         # ... and the native session was never touched.
         assert backend.session_exists("review") is True
         assert backend.windows("review") == {"native-w"}
         assert result["success"] is True
-        assert result["deleted"] == ["cao-review"]
+        assert result["deleted"] == ["museloop-review"]
         assert result["errors"] == []
-        assert _deletes(routed_requests) == ["/sessions/cao-review"]
+        assert _deletes(routed_requests) == ["/sessions/museloop-review"]
 
-    async def test_get_session_info_reads_the_cao_session_not_the_native_one(
+    async def test_get_session_info_reads_the_museloop_session_not_the_native_one(
         self, real_db, backend, routed_requests
     ) -> None:
         """The read path shares the same identity rule.
 
         With both present, the literal-first lookup returned the native session
-        -- which has no CAO terminals at all -- as if it were the CAO one.
+        -- which has no MUSELOOP terminals at all -- as if it were the MUSELOOP one.
         """
         backend.add_session("review", {"native-w"})
-        _seed(backend, "cao-review", [("t1", "w1")])
+        _seed(backend, "museloop-review", [("t1", "w1")])
 
         result = await ops_server.get_session_info("review")
 
-        assert result["session"]["id"] == "cao-review"
+        assert result["session"]["id"] == "museloop-review"
         assert [t["id"] for t in result["terminals"]] == ["t1"]
         assert _deletes(routed_requests) == []
 
@@ -381,12 +381,12 @@ class TestShutdownSessionAgainstRealRoute:
         """The retained-row retry, with a native session under the bare name.
 
         This is where the two defects meet: after the deferred first delete the
-        CAO backend session is gone, so the canonical GET 404s, while the native
+        MUSELOOP backend session is gone, so the canonical GET 404s, while the native
         ``review`` still answers one. Treating that answer as the target killed
         the native session and left the canonical retry row behind.
         """
         backend.add_session("review", {"native-w"})
-        _seed(backend, "cao-review", [("t1", "w1")])
+        _seed(backend, "museloop-review", [("t1", "w1")])
 
         deferred = {"pending": True}
         monkeypatch.setattr(
@@ -399,11 +399,11 @@ class TestShutdownSessionAgainstRealRoute:
 
         assert first["success"] is False
         assert "cleanup deferred" in first["message"]
-        assert _deletes(routed_requests) == ["/sessions/cao-review"]
-        # Only the native session is live now; the CAO row is the retry handle.
-        assert backend.session_exists("cao-review") is False
+        assert _deletes(routed_requests) == ["/sessions/museloop-review"]
+        # Only the native session is live now; the MUSELOOP row is the retry handle.
+        assert backend.session_exists("museloop-review") is False
         assert backend.session_exists("review") is True
-        assert [t["id"] for t in database.list_terminals_by_session("cao-review")] == ["t1"]
+        assert [t["id"] for t in database.list_terminals_by_session("museloop-review")] == ["t1"]
 
         deferred["pending"] = False
         routed_requests.clear()
@@ -411,10 +411,10 @@ class TestShutdownSessionAgainstRealRoute:
         second = await ops_server.shutdown_session("review")
 
         assert second["success"] is True
-        assert second["deleted"] == ["cao-review"]
+        assert second["deleted"] == ["museloop-review"]
         assert second["errors"] == []
-        assert database.list_terminals_by_session("cao-review") == []
-        assert _deletes(routed_requests) == ["/sessions/cao-review"]
+        assert database.list_terminals_by_session("museloop-review") == []
+        assert _deletes(routed_requests) == ["/sessions/museloop-review"]
         # The native session survived both attempts.
         assert backend.session_exists("review") is True
         assert backend.windows("review") == {"native-w"}

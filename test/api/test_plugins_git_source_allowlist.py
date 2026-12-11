@@ -1,4 +1,4 @@
-"""``POST /plugins`` cannot reach ``git clone`` with a transport or host CAO refuses.
+"""``POST /plugins`` cannot reach ``git clone`` with a transport or host MUSELOOP refuses.
 
 The route builds the ``PluginSource`` itself and, with ``"kind": "git"`` in the
 body, skips the CLI's shape heuristic entirely, so the allowlist has to live in
@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins import resolver
+from museloop.agent_plugins import resolver
 
 
 @pytest.fixture
 def plugins_enabled(monkeypatch):
-    monkeypatch.setenv("CAO_AGENT_PLUGINS_ENABLED", "1")
-    monkeypatch.delenv("CAO_PLUGIN_ALLOWED_HOSTS", raising=False)
+    monkeypatch.setenv("MUSELOOP_AGENT_PLUGINS_ENABLED", "1")
+    monkeypatch.delenv("MUSELOOP_PLUGIN_ALLOWED_HOSTS", raising=False)
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def test_post_plugins_refuses_the_source_before_git_runs(client, plugins_enabled
     assert resp.status_code == 400, resp.text
     detail = resp.json()["detail"]
     assert "Refusing plugin git source" in detail or "Unsupported git source form" in detail
-    assert "CAO_PLUGIN_ALLOWED_HOSTS" in detail
+    assert "MUSELOOP_PLUGIN_ALLOWED_HOSTS" in detail
     assert no_git == []
 
 

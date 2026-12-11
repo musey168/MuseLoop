@@ -8,7 +8,7 @@
  Name            Source    Status          Details
  kv3-user-decoy  local     ✗ failed        0 tools
  kv3-ws-decoy    local     ✗ failed        0 tools
- cao-mcp-server  local     ● running       34 tools
+ museloop-mcp-server  local     ● running       34 tools
 
  To edit local configs: Just ask Kiro, or open ~/.kiro/settings/mcp.json
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

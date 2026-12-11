@@ -147,7 +147,7 @@ def repository(tmp_path, monkeypatch):
     monkeypatch.setattr(audit, "__file__", str(root / "scripts" / "dependency_security.py"))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
-    monkeypatch.delenv("CAO_DEPSEC_BASE_REV", raising=False)
+    monkeypatch.delenv("MUSELOOP_DEPSEC_BASE_REV", raising=False)
     return root
 
 
@@ -301,15 +301,15 @@ def build_policy():
             "project": "web",
             "config": "web",
             "lockfile": "web/package-lock.json",
-            "output_dir": "src/cli_agent_orchestrator/web_ui",
+            "output_dir": "src/museloop/web_ui",
         }
     ]
     outputs += [
         {
-            "project": "cao_mcp_apps",
+            "project": "museloop_mcp_apps",
             "config": view,
-            "lockfile": "cao_mcp_apps/package-lock.json",
-            "output_dir": "src/cli_agent_orchestrator/mcp_apps_dist",
+            "lockfile": "museloop_mcp_apps/package-lock.json",
+            "output_dir": "src/museloop/mcp_apps_dist",
         }
         for view in MCP_VIEWS
     ]
@@ -382,7 +382,7 @@ def test_b_control_complete_tree_passes(tmp_path):
     "skip",
     [
         ("web", "web"),
-        ("cao_mcp_apps", "event-stream"),
+        ("museloop_mcp_apps", "event-stream"),
         ("docusaurus", "server"),
         ("docusaurus", "client"),
     ],
@@ -395,7 +395,7 @@ def test_b_missing_expected_output_fails(tmp_path, skip):
 
 
 def test_b_empty_expected_output_fails(tmp_path):
-    complete_tree(tmp_path, empty=("cao_mcp_apps", "graph"))
+    complete_tree(tmp_path, empty=("museloop_mcp_apps", "graph"))
     with pytest.raises(audit.ShippedSetError):
         audit.verify_build_outputs(tmp_path, build_policy())
 
@@ -403,7 +403,7 @@ def test_b_empty_expected_output_fails(tmp_path):
 @pytest.mark.parametrize("name", ["assets/stray.js", "x.mjs", "x.css", "index.html"])
 def test_b_unmapped_file_in_an_output_dir_fails(tmp_path, name):
     complete_tree(tmp_path)
-    stray = tmp_path / "src/cli_agent_orchestrator/web_ui" / name
+    stray = tmp_path / "src/museloop/web_ui" / name
     stray.parent.mkdir(parents=True, exist_ok=True)
     stray.write_text("//\n")
     with pytest.raises(audit.ShippedSetError):
@@ -413,7 +413,7 @@ def test_b_unmapped_file_in_an_output_dir_fails(tmp_path, name):
 def test_b_control_non_code_file_in_an_output_dir_is_ignored(tmp_path):
     """Only .js/.mjs/.css/.html must be mapped; a favicon is not a chunk."""
     complete_tree(tmp_path)
-    (tmp_path / "src/cli_agent_orchestrator/web_ui/favicon.png").write_bytes(b"\x89PNG")
+    (tmp_path / "src/museloop/web_ui/favicon.png").write_bytes(b"\x89PNG")
     audit.verify_build_outputs(tmp_path, build_policy())
 
 
@@ -455,7 +455,7 @@ def test_b_malformed_policy_fails_closed(repository, tmp_path, monkeypatch):
 
 def test_b_mcp_view_count_matches_the_repository():
     """The policy fixture uses 4 MCP views; the repo has exactly 4 view configs."""
-    views = sorted(p.name for p in (ROOT / "cao_mcp_apps").glob("vite.config.*.ts"))
+    views = sorted(p.name for p in (ROOT / "museloop_mcp_apps").glob("vite.config.*.ts"))
     assert len(views) == len(MCP_VIEWS) == 4, views
 
 
@@ -464,7 +464,7 @@ def test_b_checked_in_policy_lists_every_expected_output():
     keys = {(e["project"], e["config"]) for e in policy["expected_outputs"]}
     assert ("docusaurus", "client") in keys and ("docusaurus", "server") in keys
     assert any(p == "web" for p, _ in keys)
-    assert len([k for k in keys if k[0] == "cao_mcp_apps"]) == 4
+    assert len([k for k in keys if k[0] == "museloop_mcp_apps"]) == 4
     assert policy["sentinels"]["web/package-lock.json"] and policy["sentinels"]["uv.lock"]
 
 
@@ -717,7 +717,7 @@ def test_f_merge_group_with_a_base_checks_the_base(repository, tmp_path, monkeyp
     base = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=repository, check=True, capture_output=True, text=True
     ).stdout.strip()
-    monkeypatch.setenv("CAO_DEPSEC_BASE_REV", base)
+    monkeypatch.setenv("MUSELOOP_DEPSEC_BASE_REV", base)
     code, report, _ = run_gate(tmp_path, monkeypatch, trivy_report())
     assert code == 0 and report["status"] == "passed"
 

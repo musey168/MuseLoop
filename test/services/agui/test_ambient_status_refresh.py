@@ -6,7 +6,7 @@ up to a heartbeat. The stream now also listens to the in-process status topic
 (``terminal.<id>.status``, published by the status monitor only when the applied status
 CHANGES) and refreshes, coalesced to at most once per ``STATUS_REFRESH_MIN_SECONDS`` with
 the trailing change always delivered. It adds no publisher, no thread and no timer: the
-stream's own wait wakes for it, and the stream exists only when ``CAO_AGUI_ENABLED`` is on.
+stream's own wait wakes for it, and the stream exists only when ``MUSELOOP_AGUI_ENABLED`` is on.
 """
 
 from __future__ import annotations
@@ -16,9 +16,9 @@ from typing import Any, AsyncIterator, Dict, List
 
 import pytest
 
-from cli_agent_orchestrator.services import event_bus
-from cli_agent_orchestrator.services.agui import ambient_run
-from cli_agent_orchestrator.services.ui_state_service import diff_snapshot
+from museloop.services import event_bus
+from museloop.services.agui import ambient_run
+from museloop.services.ui_state_service import diff_snapshot
 
 
 class _Sub:
@@ -174,10 +174,10 @@ async def test_a_bus_that_cannot_subscribe_does_not_break_the_stream(
 def test_flag_unset_means_no_stream_and_no_subscription(monkeypatch: pytest.MonkeyPatch) -> None:
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
-    monkeypatch.delenv("CAO_AGUI_ENABLED", raising=False)
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_AGUI_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
     before = _wildcards()
     assert TestClient(app, base_url="http://localhost").get("/agui/v1/stream").status_code == 404
     assert _wildcards() == before
@@ -361,7 +361,7 @@ async def test_status_events_that_produce_no_delta_do_not_starve_the_keep_alive(
 
 def _live_fleet() -> Any:
     """A fleet whose statuses come through the real live-status path (monitor + mask)."""
-    from cli_agent_orchestrator.services.terminal_service import with_live_status
+    from museloop.services.terminal_service import with_live_status
 
     def fleet() -> Dict[str, Any]:
         rows = [{"id": "t1", "session_name": "s"}]
@@ -372,9 +372,9 @@ def _live_fleet() -> Any:
 
 @pytest.fixture
 def _monitor_and_pending(monkeypatch: pytest.MonkeyPatch):
-    from cli_agent_orchestrator.models.terminal import TerminalStatus
-    from cli_agent_orchestrator.services import terminal_service
-    from cli_agent_orchestrator.services.status_monitor import status_monitor
+    from museloop.models.terminal import TerminalStatus
+    from museloop.services import terminal_service
+    from museloop.services.status_monitor import status_monitor
 
     monkeypatch.setattr(status_monitor, "_last_status", {"t1": TerminalStatus.COMPLETED})
     monkeypatch.setattr(terminal_service, "_pending_initial_delivery", {"t1"})
@@ -409,7 +409,7 @@ async def test_lifting_the_first_message_mask_refreshes_the_stream(
 
 
 def test_clearing_the_mark_twice_announces_once() -> None:
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     seen: List[Any] = []
     original = event_bus.bus.publish
@@ -484,7 +484,7 @@ async def test_a_change_that_lands_while_the_snapshot_is_being_built_is_not_lost
 def test_a_bus_that_cannot_publish_never_affects_the_release(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     calls: List[Any] = []
 

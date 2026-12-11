@@ -7,8 +7,8 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base, MemoryMetadataModel
-from cli_agent_orchestrator.services import audit_log, wiki_lint
+from museloop.clients.database import Base, MemoryMetadataModel
+from museloop.services import audit_log, wiki_lint
 
 
 def test_lint_finds_surviving_agent_topic_with_zero_metadata_rows(

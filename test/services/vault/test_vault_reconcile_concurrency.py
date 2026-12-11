@@ -16,20 +16,20 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     Base,
     MemoryMetadataModel,
     MemoryRelationshipModel,
     VaultExclusionModel,
     VaultNoteModel,
 )
-from cli_agent_orchestrator.services import memory_service, settings_service
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.vault import migrate as migrate_module
-from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
-from cli_agent_orchestrator.services.vault import writer as writer_module
-from cli_agent_orchestrator.services.vault.binding import VaultBinding
-from cli_agent_orchestrator.services.vault.config import VaultConfig
+from museloop.services import memory_service, settings_service
+from museloop.services.memory_service import MemoryService
+from museloop.services.vault import migrate as migrate_module
+from museloop.services.vault import reconcile as reconcile_module
+from museloop.services.vault import writer as writer_module
+from museloop.services.vault.binding import VaultBinding
+from museloop.services.vault.config import VaultConfig
 
 
 def _vault_service(tmp_path, monkeypatch):
@@ -75,7 +75,7 @@ def _global_binding(fixture) -> VaultBinding:
 
 def test_projection_lock_reenters_same_thread_but_blocks_second_thread(tmp_path) -> None:
     """Removing PID/thread-bound reentrancy would deadlock or permit overlap."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     attempted = threading.Event()
     acquired = threading.Event()
@@ -100,7 +100,7 @@ def test_projection_lock_reenters_same_thread_but_blocks_second_thread(tmp_path)
 
 def test_projection_lock_uses_canonical_resolved_root(tmp_path) -> None:
     """Keying on a lexical alias would permit overlap on the same vault."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     alias = tmp_path / "vault-alias"
     alias.symlink_to(fixture.root, target_is_directory=True)
@@ -134,7 +134,7 @@ def _case_variant_vault(fixture, tmp_path):
 
 def test_projection_lock_serializes_case_variant_root_spellings(tmp_path) -> None:
     """One live directory must not acquire two locks through casing aliases."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     alias_vault = _case_variant_vault(fixture, tmp_path)
     attempted = threading.Event()
@@ -159,7 +159,7 @@ def test_projection_lock_serializes_case_variant_root_spellings(tmp_path) -> Non
 
 def test_projection_lock_reenters_across_case_variant_spellings(tmp_path) -> None:
     """A casing alias must hit the same thread-local depth record and fd."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     alias_vault = _case_variant_vault(fixture, tmp_path)
 
@@ -173,7 +173,7 @@ def test_projection_lock_reenters_across_case_variant_spellings(tmp_path) -> Non
 
 def test_projection_lock_keys_distinct_roots_separately(tmp_path) -> None:
     """Inode identity must not false-share two genuinely distinct roots."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     other_root = tmp_path / "other-vault"
     other_root.mkdir()
@@ -195,7 +195,7 @@ def test_projection_lock_keys_distinct_roots_separately(tmp_path) -> None:
 
 def test_projection_lock_falls_back_when_root_is_absent(tmp_path) -> None:
     """An absent root retains stable resolved-path serialization."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     missing = tmp_path / "missing-vault"
     missing_vault = fixture.vault.model_copy(update={"root": str(missing)})
@@ -221,7 +221,7 @@ def test_projection_identity_uses_path_fallback_for_unstable_inode(
     tmp_path, monkeypatch, stat_result
 ) -> None:
     """Stat failure and inode zero must retain the resolved-path identity floor."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     root = tmp_path / "fallback-root"
     resolved = str(root.resolve(strict=False))
 
@@ -244,7 +244,7 @@ def test_projection_identity_uses_path_fallback_for_unstable_inode(
 def test_vault_store_does_not_block_the_event_loop(tmp_path, monkeypatch) -> None:
     """A contended interactive store must leave the loop heartbeat runnable."""
     service, fixture, _Session, _engine = _vault_service(tmp_path, monkeypatch)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     real_lock = vault_lock.vault_projection_lock
     held = threading.Event()
     release = threading.Event()
@@ -302,7 +302,7 @@ def test_vault_store_does_not_block_the_event_loop(tmp_path, monkeypatch) -> Non
 
 def test_interactive_projection_lock_budget_is_ten_seconds() -> None:
     """Interactive callers retain the former note-lock contention budget."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
 
     assert vault_lock.VAULT_PROJECTION_LOCK_INTERACTIVE_TIMEOUT_S == 10.0
     assert vault_lock.VAULT_PROJECTION_LOCK_TIMEOUT_S == 120.0
@@ -311,7 +311,7 @@ def test_interactive_projection_lock_budget_is_ten_seconds() -> None:
 def test_both_interactive_projection_calls_supply_ten_second_timeout(tmp_path, monkeypatch) -> None:
     """Dropping either explicit timeout must fail at the required-keyword wrapper."""
     service, _fixture, _Session, _engine = _vault_service(tmp_path, monkeypatch)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     real_lock = vault_lock.vault_projection_lock
     observed: list[float] = []
 
@@ -335,7 +335,7 @@ def test_vault_forget_offload_survives_awaiter_cancellation(tmp_path, monkeypatc
     """Cancellation leaves an unknown outcome while the worker completes atomically."""
     service, fixture, Session, _engine = _vault_service(tmp_path, monkeypatch)
     _store(service, "cancel-forget", "cancel-body-sensitive")
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     entered = threading.Event()
     release = threading.Event()
     completed = threading.Event()
@@ -371,7 +371,7 @@ def test_vault_forget_offload_survives_awaiter_cancellation(tmp_path, monkeypatc
     assert "vault_projection_offload_cancelled" in caplog.text
     assert "cancel-body-sensitive" not in caplog.text
     with Session() as db:
-        note = db.query(VaultNoteModel).filter_by(cao_key="cancel-forget").one()
+        note = db.query(VaultNoteModel).filter_by(museloop_key="cancel-forget").one()
         assert note.status == "excluded"
         assert db.query(MemoryMetadataModel).filter_by(key="cancel-forget").count() == 0
     with vault_lock.vault_projection_lock(fixture.vault, timeout=0.15):
@@ -391,7 +391,7 @@ def test_offload_runs_inline_when_the_thread_already_holds_the_lock(tmp_path, mo
         return real_store(**kwargs)
 
     monkeypatch.setattr(service, "_store_vault_memory", traced_store)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
 
     with vault_lock.vault_projection_lock(fixture.vault):
         memory = asyncio.run(
@@ -410,7 +410,7 @@ def test_offload_runs_inline_when_the_thread_already_holds_the_lock(tmp_path, mo
 def test_vault_projection_lock_is_never_acquired_on_a_loop_thread(tmp_path, monkeypatch) -> None:
     """Every public vault store/forget depth-zero acquisition is off-loop."""
     service, _fixture, _Session, _engine = _vault_service(tmp_path, monkeypatch)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     real_lock = vault_lock.vault_projection_lock
     depth_zero_entries = 0
 
@@ -499,7 +499,7 @@ def test_distinct_process_stores_do_not_retract_projection(tmp_path, monkeypatch
     assert second.exitcode == 0
     assert errors.empty()
     with Session() as db:
-        assert {row.cao_key for row in db.query(VaultNoteModel).all()} >= {
+        assert {row.museloop_key for row in db.query(VaultNoteModel).all()} >= {
             "topic-a",
             "topic-b",
         }
@@ -554,7 +554,7 @@ def test_rebuild_concurrent_with_store_preserves_store(tmp_path, monkeypatch) ->
 
     assert not errors
     with Session() as db:
-        assert db.query(VaultNoteModel).filter_by(cao_key="during-rebuild").count() == 1
+        assert db.query(VaultNoteModel).filter_by(museloop_key="during-rebuild").count() == 1
 
 
 def test_same_key_store_snapshot_is_taken_under_outer_lock(tmp_path, monkeypatch) -> None:
@@ -645,9 +645,9 @@ def test_forget_racing_reconcile_does_not_resurrect_note(tmp_path, monkeypatch) 
 
     assert not errors
     with Session() as db:
-        note = db.query(VaultNoteModel).filter_by(cao_key="forgotten").one()
+        note = db.query(VaultNoteModel).filter_by(museloop_key="forgotten").one()
         assert note.status == "excluded"
-        assert db.query(VaultExclusionModel).filter_by(cao_key="forgotten").count() == 1
+        assert db.query(VaultExclusionModel).filter_by(museloop_key="forgotten").count() == 1
         assert (
             db.query(MemoryMetadataModel).filter_by(key="forgotten", source_kind="vault").count()
             == 0
@@ -658,7 +658,7 @@ def test_committed_forget_drains_audit_once_after_native_cleanup_failure(
     tmp_path, monkeypatch
 ) -> None:
     """Dropping the exception-safe drain loses a committed purge's audit."""
-    from cli_agent_orchestrator.services.memory_relationship_service import (
+    from museloop.services.memory_relationship_service import (
         MemoryRelationshipService,
     )
 
@@ -679,7 +679,7 @@ def test_committed_forget_drains_audit_once_after_native_cleanup_failure(
         )
         db.commit()
 
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     trace: list[tuple[str, bool]] = []
 
     def fail_audit(*_args) -> None:
@@ -705,14 +705,14 @@ def test_committed_forget_drains_audit_once_after_native_cleanup_failure(
     assert raised.value is native_failure
     assert trace == [("native", True), ("audit", False)]
     with Session() as db:
-        note = db.query(VaultNoteModel).filter_by(cao_key="audit-forget").one()
+        note = db.query(VaultNoteModel).filter_by(museloop_key="audit-forget").one()
         assert note.status == "excluded"
         assert db.query(MemoryRelationshipModel).filter_by(id="audit-forget-edge").count() == 0
 
 
 def test_rolled_back_forget_does_not_emit_queued_purge_audit(tmp_path, monkeypatch) -> None:
     """Draining without a commit guard would report a purge that rolled back."""
-    from cli_agent_orchestrator.services.memory_relationship_service import (
+    from museloop.services.memory_relationship_service import (
         MemoryRelationshipService,
     )
 
@@ -756,14 +756,14 @@ def test_rolled_back_forget_does_not_emit_queued_purge_audit(tmp_path, monkeypat
 
     assert audits == []
     with Session() as db:
-        note = db.query(VaultNoteModel).filter_by(cao_key="rollback-audit").one()
+        note = db.query(VaultNoteModel).filter_by(museloop_key="rollback-audit").one()
         assert note.status == "indexed"
         assert db.query(MemoryRelationshipModel).filter_by(id="rollback-audit-edge").count() == 1
 
 
 def test_committed_forget_drains_audit_when_session_close_raises(tmp_path, monkeypatch) -> None:
     """A post-commit close failure must not skip the committed purge audit."""
-    from cli_agent_orchestrator.services.memory_relationship_service import (
+    from museloop.services.memory_relationship_service import (
         MemoryRelationshipService,
     )
 
@@ -784,7 +784,7 @@ def test_committed_forget_drains_audit_when_session_close_raises(tmp_path, monke
         )
         db.commit()
 
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     session_closed = threading.Event()
     audit_trace: list[tuple[bool, bool]] = []
     monkeypatch.setattr(
@@ -817,7 +817,7 @@ def test_committed_forget_drains_audit_when_session_close_raises(tmp_path, monke
     assert raised.value is close_error
     assert audit_trace == [(False, True)]
     with Session() as db:
-        note = db.query(VaultNoteModel).filter_by(cao_key="close-failure").one()
+        note = db.query(VaultNoteModel).filter_by(museloop_key="close-failure").one()
         assert note.status == "excluded"
         assert db.query(MemoryRelationshipModel).filter_by(id="close-failure-edge").count() == 0
 
@@ -825,7 +825,7 @@ def test_committed_forget_drains_audit_when_session_close_raises(tmp_path, monke
 def test_writer_refresh_reenters_projection_lock_without_deadlock(tmp_path, monkeypatch) -> None:
     """Removing the writer's outer lock permits a contender during refresh."""
     service, fixture, _Session, _engine = _vault_service(tmp_path, monkeypatch)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     real_lock = vault_lock.vault_projection_lock
     release_observation_lock = threading.Lock()
     writer_released = threading.Event()
@@ -873,7 +873,7 @@ def test_writer_refresh_reenters_projection_lock_without_deadlock(tmp_path, monk
         binding=_global_binding(fixture),
         key="reentrant",
         body="body",
-        cao={"type": "reference"},
+        museloop={"type": "reference"},
         expected_content_sha256=None,
         refresh=refresh,
     )
@@ -881,7 +881,7 @@ def test_writer_refresh_reenters_projection_lock_without_deadlock(tmp_path, monk
     assert not contender_errors
     assert contender_acquired.is_set()
     assert contender_acquired_after_release == [True]
-    assert (fixture.root / "CAO" / "reentrant.md").exists()
+    assert (fixture.root / "MUSELOOP" / "reentrant.md").exists()
 
 
 def test_apply_plan_rejects_external_stale_plan(tmp_path, monkeypatch) -> None:
@@ -905,7 +905,7 @@ def test_apply_plan_rejects_external_stale_plan(tmp_path, monkeypatch) -> None:
 
 def test_projection_lock_timeout_is_bounded_busy_error(tmp_path) -> None:
     """Replacing the distinct busy error or bounded timeout breaks observability."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     started = threading.Event()
     elapsed: list[float] = []
@@ -937,7 +937,7 @@ def test_projection_lock_default_timeout_is_120_seconds_without_waiting(
     tmp_path, monkeypatch
 ) -> None:
     """Changing the whole-vault budget from 120 seconds breaks its contract."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     monotonic_values = iter((0.0, 10.0, 131.0))
     process_monotonic = time.monotonic
@@ -968,7 +968,7 @@ def test_projection_lock_default_timeout_is_120_seconds_without_waiting(
 
 def test_forked_child_cannot_inherit_projection_lock_depth(tmp_path) -> None:
     """Removing at-fork cleanup lets a child bypass the parent's held lock."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     context = multiprocessing.get_context("fork")
     result = context.Queue()
@@ -994,7 +994,7 @@ def test_forked_child_cannot_inherit_projection_lock_depth(tmp_path) -> None:
 )
 def test_fork_child_closes_projection_fds_opened_by_other_threads(tmp_path) -> None:
     """Removing the global fd registry leaks another thread's lock into a child."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     context = multiprocessing.get_context("fork")
     held = threading.Event()
@@ -1040,7 +1040,7 @@ def test_fork_child_closes_projection_fds_opened_by_other_threads(tmp_path) -> N
 )
 def test_fork_serializes_open_and_fd_registration(tmp_path, monkeypatch) -> None:
     """Opening outside the registry lock leaks the unregistered fd to a child."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     context = multiprocessing.get_context("fork")
     opened = threading.Event()
@@ -1114,7 +1114,7 @@ def test_fork_serializes_open_and_fd_registration(tmp_path, monkeypatch) -> None
 )
 def test_fifo_lockfile_without_reader_does_not_stall_fork(tmp_path, monkeypatch) -> None:
     """O_NONBLOCK prevents FIFO open from holding the fork registry mutex."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     context = multiprocessing.get_context("fork")
     result = context.Queue()
@@ -1179,7 +1179,7 @@ def test_fifo_lockfile_without_reader_does_not_stall_fork(tmp_path, monkeypatch)
 
 def test_mismatched_pid_fallback_discards_inherited_fd(tmp_path, monkeypatch) -> None:
     """Removing the PID fallback trusts stale depth when fork hooks do not run."""
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     fixture = build_vault_fixture(tmp_path)
     inherited_fd, peer_fd = os.pipe()
     vault_lock._open_fds.add(inherited_fd)
@@ -1197,7 +1197,7 @@ def test_mismatched_pid_fallback_discards_inherited_fd(tmp_path, monkeypatch) ->
 def test_writer_fcntl_unavailable_fails_before_mutation(tmp_path, monkeypatch) -> None:
     """Removing fail-closed writer entry permits an unserialized publication."""
     _service, fixture, _Session, _engine = _vault_service(tmp_path, monkeypatch)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     monkeypatch.setattr(vault_lock, "_FCNTL_AVAILABLE", False)
 
     with pytest.raises(vault_lock.VaultProjectionUnavailableError):
@@ -1206,17 +1206,17 @@ def test_writer_fcntl_unavailable_fails_before_mutation(tmp_path, monkeypatch) -
             binding=_global_binding(fixture),
             key="unavailable",
             body="body",
-            cao={"type": "reference"},
+            museloop={"type": "reference"},
             expected_content_sha256=None,
         )
 
-    assert not (fixture.root / "CAO" / "unavailable.md").exists()
+    assert not (fixture.root / "MUSELOOP" / "unavailable.md").exists()
 
 
 def test_store_fcntl_unavailable_fails_before_snapshot_db_session(tmp_path, monkeypatch) -> None:
     """Removing the store's outer check permits a stale DB snapshot first."""
     service, _fixture, _Session, _engine = _vault_service(tmp_path, monkeypatch)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     monkeypatch.setattr(vault_lock, "_FCNTL_AVAILABLE", False)
     sessions: list[bool] = []
     real_session = service._get_db_session
@@ -1236,10 +1236,10 @@ def test_actual_writer_path_never_acquires_vault_lock_under_note_flock(
     tmp_path, monkeypatch
 ) -> None:
     """Inverting vault/note order would deadlock and must fail this resident guard."""
-    from cli_agent_orchestrator.utils import atomic_file
+    from museloop.utils import atomic_file
 
     service, _fixture, _Session, _engine = _vault_service(tmp_path, monkeypatch)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     state = threading.local()
     note_entries = 0
     vault_entries = 0
@@ -1283,7 +1283,7 @@ def test_actual_writer_path_never_acquires_vault_lock_under_note_flock(
 def test_reconcile_fcntl_unavailable_fails_before_db_mutation(tmp_path, monkeypatch) -> None:
     """Removing fail-closed reconcile entry permits derived-state mutation."""
     _service, fixture, Session, _engine = _vault_service(tmp_path, monkeypatch)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     monkeypatch.setattr(vault_lock, "_FCNTL_AVAILABLE", False)
 
     with pytest.raises(vault_lock.VaultProjectionUnavailableError):
@@ -1296,7 +1296,7 @@ def test_reconcile_fcntl_unavailable_fails_before_db_mutation(tmp_path, monkeypa
 def test_reconcile_preview_needs_no_projection_lock(tmp_path, monkeypatch) -> None:
     """Locking preview paths would unnecessarily make reads POSIX-only."""
     _service, fixture, _Session, _engine = _vault_service(tmp_path, monkeypatch)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     monkeypatch.setattr(vault_lock, "_FCNTL_AVAILABLE", False)
 
     report = reconcile_module.reconcile(fixture.vault, apply=False)
@@ -1307,7 +1307,7 @@ def test_reconcile_preview_needs_no_projection_lock(tmp_path, monkeypatch) -> No
 def test_migration_fcntl_unavailable_fails_before_source_db_read(tmp_path, monkeypatch) -> None:
     """Removing fail-closed migration entry reaches its DB-backed source scan."""
     service, fixture, _Session, _engine = _vault_service(tmp_path, monkeypatch)
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     monkeypatch.setattr(vault_lock, "_FCNTL_AVAILABLE", False)
     source_reads: list[bool] = []
     monkeypatch.setattr(
@@ -1333,13 +1333,13 @@ def test_forget_fcntl_unavailable_leaves_projection_unchanged(tmp_path, monkeypa
     """Removing fail-closed forget entry can deindex without serialization."""
     service, fixture, Session, _engine = _vault_service(tmp_path, monkeypatch)
     _store(service, "retained", "body")
-    vault_lock = importlib.import_module("cli_agent_orchestrator.services.vault.vault_lock")
+    vault_lock = importlib.import_module("museloop.services.vault.vault_lock")
     monkeypatch.setattr(vault_lock, "_FCNTL_AVAILABLE", False)
 
     with pytest.raises(vault_lock.VaultProjectionUnavailableError):
         asyncio.run(service.forget("retained", scope="global"))
 
     with Session() as db:
-        note = db.query(VaultNoteModel).filter_by(cao_key="retained").one()
+        note = db.query(VaultNoteModel).filter_by(museloop_key="retained").one()
         assert note.status == "indexed"
         assert db.query(VaultExclusionModel).count() == 0

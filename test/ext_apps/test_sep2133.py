@@ -1,7 +1,7 @@
 """Tests for SEP-2133 capability negotiation (pull + push) and client detection.
 
 All three surfaces are default-off: they no-op / return falsy unless
-``CAO_MCP_APPS_ENABLED`` is set.
+``MUSELOOP_MCP_APPS_ENABLED`` is set.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
-from cli_agent_orchestrator.ext_apps.sep2133 import (
+from museloop.ext_apps.sep2133 import (
     EXTENSION_ID,
     advertise_capability,
     client_supports_mcp_apps,
@@ -20,12 +20,12 @@ from cli_agent_orchestrator.ext_apps.sep2133 import (
 
 @pytest.fixture
 def enabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CAO_MCP_APPS_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MCP_APPS_ENABLED", "true")
 
 
 @pytest.fixture
 def disabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
 
 
 class TestNegotiateCapabilities:

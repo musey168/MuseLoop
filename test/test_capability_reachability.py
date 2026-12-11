@@ -64,7 +64,7 @@ SURFACES = {
     ),
     "plugin-event-names": dict(
         declaring_module=SRC_ROOT / "plugins/events.py",
-        class_name="CaoEvent",
+        class_name="MuseloopEvent",
         kinds=("event_type",),
         implementation_glob="plugins/**/*.py",
         include_strings=True,
@@ -398,7 +398,7 @@ class TestConsumerLiteralPrecision:
 class TestEventEmissionRequiresInstantiation:
     """Regression for P2-1: a subscriber or lookup table must not prove an event fires.
 
-    The only proof that a decision path ever dispatches a ``CaoEvent`` subclass
+    The only proof that a decision path ever dispatches a ``MuseloopEvent`` subclass
     is instantiating it; a ``@hook("post_x")`` subscriber or an event-name
     lookup table vouches for receipt, not dispatch.
     """
@@ -406,8 +406,8 @@ class TestEventEmissionRequiresInstantiation:
     def test_subscribed_but_never_instantiated_event_is_not_reachable(self, tmp_path):
         declaring = tmp_path / "events.py"
         declaring.write_text(
-            "class CaoEvent:\n    pass\n\n\n"
-            'class PostProbeEvent(CaoEvent):\n    event_type: str = "post_probe"\n'
+            "class MuseloopEvent:\n    pass\n\n\n"
+            'class PostProbeEvent(MuseloopEvent):\n    event_type: str = "post_probe"\n'
         )
         subscriber = tmp_path / "subscriber.py"
         subscriber.write_text('@hook("post_probe")\ndef on_probe():\n    pass\n')
@@ -416,7 +416,7 @@ class TestEventEmissionRequiresInstantiation:
             r.capability.name: r
             for r in scan_surface(
                 declaring_module=declaring,
-                class_name="CaoEvent",
+                class_name="MuseloopEvent",
                 kinds=("event_type",),
                 implementation_glob="*.py",
                 include_strings=True,
@@ -434,8 +434,8 @@ class TestEventEmissionRequiresInstantiation:
         nothing about a decision path outside it."""
         declaring = tmp_path / "events.py"
         declaring.write_text(
-            "class CaoEvent:\n    pass\n\n\n"
-            'class PostProbeEvent(CaoEvent):\n    event_type: str = "post_probe"\n\n\n'
+            "class MuseloopEvent:\n    pass\n\n\n"
+            'class PostProbeEvent(MuseloopEvent):\n    event_type: str = "post_probe"\n\n\n'
             "PostProbeEvent()\n"
         )
 
@@ -443,7 +443,7 @@ class TestEventEmissionRequiresInstantiation:
             r.capability.name: r
             for r in scan_surface(
                 declaring_module=declaring,
-                class_name="CaoEvent",
+                class_name="MuseloopEvent",
                 kinds=("event_type",),
                 implementation_glob="*.py",
                 include_strings=True,
@@ -458,8 +458,8 @@ class TestEventEmissionRequiresInstantiation:
     def test_instantiated_event_is_reachable(self, tmp_path):
         declaring = tmp_path / "events.py"
         declaring.write_text(
-            "class CaoEvent:\n    pass\n\n\n"
-            'class PostProbeEvent(CaoEvent):\n    event_type: str = "post_probe"\n'
+            "class MuseloopEvent:\n    pass\n\n\n"
+            'class PostProbeEvent(MuseloopEvent):\n    event_type: str = "post_probe"\n'
         )
         emitter = tmp_path / "emitter.py"
         emitter.write_text("from events import PostProbeEvent\n\nPostProbeEvent()\n")
@@ -468,7 +468,7 @@ class TestEventEmissionRequiresInstantiation:
             r.capability.name: r
             for r in scan_surface(
                 declaring_module=declaring,
-                class_name="CaoEvent",
+                class_name="MuseloopEvent",
                 kinds=("event_type",),
                 implementation_glob="*.py",
                 include_strings=True,

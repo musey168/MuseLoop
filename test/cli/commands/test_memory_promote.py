@@ -1,4 +1,4 @@
-"""Tests for `cao memory promote` (Phase 2).
+"""Tests for `museloop memory promote` (Phase 2).
 
 CLI tests mock PromotionService to isolate command logic, mirroring
 test_memory.py conventions.
@@ -10,15 +10,15 @@ from unittest.mock import MagicMock, patch
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.memory import promote_cmd
-from cli_agent_orchestrator.services.promotion_service import (
+from museloop.cli.commands.memory import promote_cmd
+from museloop.services.promotion_service import (
     PromotionCandidate,
     PromotionDisabledError,
     PromotionPlan,
     PromotionReport,
 )
 
-SVC_TARGET = "cli_agent_orchestrator.services.promotion_service.PromotionService"
+SVC_TARGET = "museloop.services.promotion_service.PromotionService"
 
 
 def _plan(profile_path: Path, candidates=None) -> PromotionPlan:
@@ -111,36 +111,36 @@ class TestPromoteCmd:
 
 class TestResolveProfilePath:
     def test_finds_flat_profile_in_agent_dir(self, tmp_path: Path) -> None:
-        from cli_agent_orchestrator.cli.commands.memory import _resolve_profile_path
+        from museloop.cli.commands.memory import _resolve_profile_path
 
         agent_dir = tmp_path / "agents"
         agent_dir.mkdir()
         (agent_dir / "transformer.md").write_text("# T\n")
         with (
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+                "museloop.services.settings_service.get_agent_dirs",
                 return_value={"claude_code": str(agent_dir)},
             ),
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs",
+                "museloop.services.settings_service.get_extra_agent_dirs",
                 return_value=[],
             ),
         ):
             assert _resolve_profile_path("transformer") == agent_dir / "transformer.md"
 
     def test_finds_nested_profile_layout(self, tmp_path: Path) -> None:
-        from cli_agent_orchestrator.cli.commands.memory import _resolve_profile_path
+        from museloop.cli.commands.memory import _resolve_profile_path
 
         agent_dir = tmp_path / "agents"
         (agent_dir / "transformer").mkdir(parents=True)
         (agent_dir / "transformer" / "agent.md").write_text("# T\n")
         with (
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+                "museloop.services.settings_service.get_agent_dirs",
                 return_value={"claude_code": str(agent_dir)},
             ),
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs",
+                "museloop.services.settings_service.get_extra_agent_dirs",
                 return_value=[],
             ),
         ):
@@ -149,15 +149,15 @@ class TestResolveProfilePath:
     def test_missing_profile_is_click_error(self, tmp_path: Path) -> None:
         import click
 
-        from cli_agent_orchestrator.cli.commands.memory import _resolve_profile_path
+        from museloop.cli.commands.memory import _resolve_profile_path
 
         with (
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+                "museloop.services.settings_service.get_agent_dirs",
                 return_value={"claude_code": str(tmp_path / "empty")},
             ),
             patch(
-                "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs",
+                "museloop.services.settings_service.get_extra_agent_dirs",
                 return_value=[],
             ),
         ):
@@ -191,7 +191,7 @@ class TestBuiltinProfileRefusal:
     """
 
     def test_profile_path_into_builtin_store_is_refused(self) -> None:
-        import cli_agent_orchestrator.agent_store as agent_store_pkg
+        import museloop.agent_store as agent_store_pkg
 
         builtin = Path(next(iter(agent_store_pkg.__path__))) / "retrospector.md"
         assert builtin.is_file(), "test needs a real built-in profile"
@@ -221,8 +221,8 @@ class TestBuiltinProfileRefusal:
 def test_promotion_namespace_refusal_preserves_legacy_copy(tmp_path, monkeypatch, route):
     from unittest.mock import Mock
 
-    from cli_agent_orchestrator.cli.commands.memory import memory
-    from cli_agent_orchestrator.services import promotion_service, settings_service
+    from museloop.cli.commands.memory import memory
+    from museloop.services import promotion_service, settings_service
 
     reserved = "ACDC-log_triage-3f9a"
     name = "ordinary" if route == "normal-name" else reserved
@@ -231,7 +231,7 @@ def test_promotion_namespace_refusal_preserves_legacy_copy(tmp_path, monkeypatch
     target = store / f"{name}.md"
     target.write_text(f"---\nname: {name}\ndescription: Test\n---\nOriginal prompt\n")
     before = target.read_bytes()
-    lookup = Mock(return_value={"cao_installed": str(store)})
+    lookup = Mock(return_value={"museloop_installed": str(store)})
     monkeypatch.setattr(settings_service, "usable_agent_dirs", lookup)
     monkeypatch.setattr(settings_service, "get_extra_agent_dirs", lambda: [])
     # Only lesson discovery is stubbed: apply uses the real atomic profile writer.
@@ -269,8 +269,8 @@ def test_promotion_namespace_refusal_preserves_legacy_copy(tmp_path, monkeypatch
 def test_promotion_lookup_uses_shared_reservation_predicate(monkeypatch):
     import click
 
-    from cli_agent_orchestrator.cli.commands.memory import _resolve_profile_path
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.cli.commands.memory import _resolve_profile_path
+    from museloop.utils import agent_profiles
 
     monkeypatch.setattr(agent_profiles, "routes_to_ephemeral_store", lambda name: True)
     with pytest.raises(click.ClickException, match="Reserved ephemeral profile name: ordinary"):

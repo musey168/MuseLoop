@@ -28,18 +28,18 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.decisions.engine import DecisionEngine, DelegationRequest
-from cli_agent_orchestrator.decisions.policy import DecisionInputError
-from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-from cli_agent_orchestrator.decisions.settings import DecisionSettings, PointSettings
-from cli_agent_orchestrator.decisions.shadow import ShadowRunner
-from cli_agent_orchestrator.decisions.store import DecisionStore
-from cli_agent_orchestrator.decisions.targets import TargetKind
-from cli_agent_orchestrator.decisions.types import DecisionAnswer, PointState
-from cli_agent_orchestrator.services.secret_gate import redact_secrets
-from cli_agent_orchestrator.utils import ephemeral_capabilities as caps
-from cli_agent_orchestrator.utils import orchestration
+from museloop.clients import database
+from museloop.decisions.engine import DecisionEngine, DelegationRequest
+from museloop.decisions.policy import DecisionInputError
+from museloop.decisions.registry import DeciderRegistry
+from museloop.decisions.settings import DecisionSettings, PointSettings
+from museloop.decisions.shadow import ShadowRunner
+from museloop.decisions.store import DecisionStore
+from museloop.decisions.targets import TargetKind
+from museloop.decisions.types import DecisionAnswer, PointState
+from museloop.services.secret_gate import redact_secrets
+from museloop.utils import ephemeral_capabilities as caps
+from museloop.utils import orchestration
 
 TIERS = {"claude_code": {t: "model-" + t for t in ("small", "medium", "large")}}
 BOUNDS = {"min_tier": "small", "default_tier": "medium", "max_tier": "large"}
@@ -113,8 +113,8 @@ class Decider:
 
 @pytest.fixture
 def e5(launch_http, case, monkeypatch, tmp_path):
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.api import main
+    from museloop.services import terminal_service
 
     # Bind and provider construction stay real; the fake provider's deferred start is not.
     monkeypatch.setattr(terminal_service, "_schedule_deferred_init", lambda *a, **kw: None)
@@ -205,7 +205,7 @@ def delete_child():
 def raw_launch(rt, site, token, caller=CALLER, **extra):
     if site == "terminal":
         return rt.client.post(
-            "/sessions/cao-session/terminals",
+            "/sessions/museloop-session/terminals",
             params={
                 "provider": "claude_code",
                 "agent_profile": rt.name,
@@ -252,8 +252,8 @@ async def test_AC1_off_asks_nothing_and_runs_the_default_tier(e5, path):
 @pytest.mark.parametrize("path", ["assign", "default"])
 @pytest.mark.parametrize("case", [{"tier": "auto"}], indirect=True)
 async def test_AC10_decisions_off_sends_nothing(e5, monkeypatch, path, halted):
-    from cli_agent_orchestrator.decisions import egress
-    from cli_agent_orchestrator.decisions.settings import load_settings
+    from museloop.decisions import egress
+    from museloop.decisions.settings import load_settings
 
     e5.env[4]["decisions"] = {"points": {"model.route": {"state": "on", "decider": "e5_test"}}}
     monkeypatch.setattr(egress, "is_halted", lambda: halted)
@@ -830,7 +830,7 @@ async def test_the_bind_recheck_reads_one_settings_snapshot(e5, path, monkeypatc
 @pytest.mark.parametrize("case", [{"tier": "auto", "answer": "large"}], indirect=True)
 async def test_sweeps_during_the_decision_leave_the_collection_to_the_recheck(e5, path):
     """#1079's periodic sweep never touches the in-lease claim a decision is running for."""
-    from cli_agent_orchestrator.services import ephemeral_service
+    from museloop.services import ephemeral_service
 
     counts = []
 
@@ -1061,7 +1061,7 @@ async def test_AC11_launch_plan_is_not_a_caller_input(e5, monkeypatch, path, whe
 def test_a_foreign_caller_triggers_no_decision(e5, site):
     token = claim(e5.env, e5.name)["claim_id"]
     database.create_terminal(
-        "ffffffff", "cao-session", "foreign", "claude_code", allowed_tools=["*"]
+        "ffffffff", "museloop-session", "foreign", "claude_code", allowed_tools=["*"]
     )
     response = raw_launch(e5, site, token, caller="ffffffff")
     assert response.status_code == 400, response.text
@@ -1124,7 +1124,7 @@ PROVIDER_RULES = [
 
 
 def drop_provider_support(rt, monkeypatch, rule):
-    """Make the table refuse the stored claude_code launch, as a CAO upgrade could."""
+    """Make the table refuse the stored claude_code launch, as a MUSELOOP upgrade could."""
     row = caps.CAPABILITIES["claude_code"]
     if rule.endswith(":provider_unsupported"):
         # validate_block reads the same table: the operator has already removed the provider.
@@ -1266,7 +1266,7 @@ def test_a_provider_dropped_before_an_effort_decision_collects_without_asking(
 )
 @pytest.mark.parametrize("case", [{"tier": "auto"}], indirect=True)
 def test_M1_engine_refusals_map_onto_ephemeral_rules(e5, monkeypatch, reason, point, rule, state):
-    from cli_agent_orchestrator.api import main
+    from museloop.api import main
 
     async def refuse(req):
         error = DecisionInputError("private-engine-text")
@@ -1289,8 +1289,8 @@ def test_M1_engine_refusals_map_onto_ephemeral_rules(e5, monkeypatch, reason, po
 
 
 def test_M1_reason_map_covers_every_engine_reason():
-    from cli_agent_orchestrator.decisions.policy import POLICY_REJECTION_REASONS
-    from cli_agent_orchestrator.services import ephemeral_service as service
+    from museloop.decisions.policy import POLICY_REJECTION_REASONS
+    from museloop.services import ephemeral_service as service
 
     mapped = set(service._DECISION_TIGHTENED) | set(service._DECISION_REVERTED)
     assert mapped == POLICY_REJECTION_REASONS
@@ -1304,7 +1304,7 @@ def test_M1_reason_map_covers_every_engine_reason():
 @pytest.mark.parametrize("fault", [RuntimeError("synthetic"), asyncio.CancelledError()])
 @pytest.mark.parametrize("case", [{"tier": "auto"}], indirect=True)
 async def test_a_failure_before_the_bind_ends_only_this_claim(e5, monkeypatch, fault):
-    from cli_agent_orchestrator.api import main
+    from museloop.api import main
 
     async def explode(req):
         raise fault
@@ -1367,11 +1367,11 @@ async def test_the_creator_sees_the_on_mode_note_only(e5, path, note):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", [{"tier": "auto"}], indirect=True)
 async def test_a_claimless_launch_of_an_auto_spec_asks_nothing(e5):
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     with record_decision_calls() as calls:
         terminal = await terminal_service.create_terminal(
-            "claude_code", e5.name, session_name="cao-session", caller_id=CALLER
+            "claude_code", e5.name, session_name="museloop-session", caller_id=CALLER
         )
     assert terminal.id == CHILD
     assert calls == [] and e5.decider.requests == [] and e5.store.list() == []

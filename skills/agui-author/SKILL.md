@@ -3,7 +3,7 @@ name: agui-author
 description: Author live dashboard UI from an agent via the `emit_ui` MCP tool. Emit
   one of six allow-listed components (approval_card, choice_prompt, diff_summary,
   progress, metric, agent_card) with JSON props and it renders in any dashboard
-  that handles CAO's `cao.generative_ui` event. Use when you want the operator to
+  that handles MUSELOOP's `museloop.generative_ui` event. Use when you want the operator to
   see a decision, a diff, or a status readout instead of scrolling terminal text. Also use
   when the user says "show this on the dashboard", "ask me to approve it in the UI", or
   "render a progress card". Arbitrary HTML/markup is refused.
@@ -11,17 +11,17 @@ description: Author live dashboard UI from an agent via the `emit_ui` MCP tool. 
 
 # Authoring generative UI over AG-UI
 
-CAO exposes an **AG-UI** 1.0 stream (`GET`/`POST /agui/v1/stream`) that any AG-UI client —
+MUSELOOP exposes an **AG-UI** 1.0 stream (`GET`/`POST /agui/v1/stream`) that any AG-UI client —
 CopilotKit, the AG-UI Dojo, or a plain `EventSource` — can consume. Your UI
-intents ride on it as AG-UI `CUSTOM` events named `cao.generative_ui`, so a
-dashboard renders them only if it handles that name (the CAO examples under
+intents ride on it as AG-UI `CUSTOM` events named `museloop.generative_ui`, so a
+dashboard renders them only if it handles that name (the MUSELOOP examples under
 `examples/ag-ui/` do). As an agent you can push a **declarative UI intent**
 onto that stream with the `emit_ui` MCP tool. The operator sees a rendered card,
 not raw text — and because every provider's intents render uniformly, they can't
 tell (and don't need to) which CLI agent produced which card.
 
-The surface must be enabled on the server (`CAO_AGUI_ENABLED=true` or
-`CAO_MCP_APPS_ENABLED=true` — the two surfaces share one event source). When it
+The surface must be enabled on the server (`MUSELOOP_AGUI_ENABLED=true` or
+`MUSELOOP_MCP_APPS_ENABLED=true` — the two surfaces share one event source). When it
 is disabled, `emit_ui` returns `{"ok": false, "reason": "AG-UI surface disabled…"}`
 — treat that as a no-op, not an error.
 
@@ -118,7 +118,7 @@ For details: [references/l2-constructs.md](references/l2-constructs.md) and
 
 ## Gotchas
 
-1. **Emitting to a disabled surface** — if `CAO_AGUI_ENABLED` is unset, `emit_ui`
+1. **Emitting to a disabled surface** — if `MUSELOOP_AGUI_ENABLED` is unset, `emit_ui`
    returns `{"ok": false}` gracefully. Don't treat this as an error or retry — it's
    a no-op by design. The fix: always check `ok` in the return but never fail on it.
 
@@ -149,7 +149,7 @@ For details: [references/l2-constructs.md](references/l2-constructs.md) and
 
 ```bash
 # 1. Server with the surface on
-CAO_AGUI_ENABLED=true uv run cao-server
+MUSELOOP_AGUI_ENABLED=true uv run museloop-server
 
 # 2. Watch the stream (SSE frames print as they arrive)
 curl -N 'http://localhost:9889/agui/v1/stream'
@@ -160,7 +160,7 @@ curl -sX POST http://localhost:9889/agui/v1/emit_ui \
   -d '{"component":"progress","props":{"label":"demo","value":0.5}}'
 ```
 
-A `data:` frame with `"type":"CUSTOM"` and `"name":"cao.generative_ui"` appears
+A `data:` frame with `"type":"CUSTOM"` and `"name":"museloop.generative_ui"` appears
 on the stream, carrying your component and props in `value`; an off-list
 component is refused with HTTP 400.
 
@@ -169,7 +169,7 @@ component is refused with HTTP 400.
 - `examples/ag-ui/ag-ui-dashboard/` — a runnable demo (`run.sh` + `showcase.sh`) that
   drives all six components live and shows the off-list refusal.
 - `docs/agui.md` — the AG-UI stream and generative-UI reference.
-- **`cao-mcp-apps` skill** — operate and extend the MCP Apps surface that renders
+- **`museloop-mcp-apps` skill** — operate and extend the MCP Apps surface that renders
   your `emit_ui` intents inside host dashboards (Claude Desktop, VS Code, etc.).
 - **`mcp-apps-builder` skill** — build new MCP App views that consume the AG-UI
   stream your emits feed into.

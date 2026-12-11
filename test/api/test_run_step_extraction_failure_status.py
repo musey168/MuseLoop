@@ -17,10 +17,10 @@ from uuid import uuid4
 
 import pytest
 
-from cli_agent_orchestrator.constants import TERMINALS_RUN_STEP_ROUTE
-from cli_agent_orchestrator.providers.base import OutputExtractionError
+from museloop.constants import TERMINALS_RUN_STEP_ROUTE
+from museloop.providers.base import OutputExtractionError
 
-_RUN_STEP = "cli_agent_orchestrator.api.main.run_agent_step"
+_RUN_STEP = "museloop.api.main.run_agent_step"
 
 # The real message from providers/opencode_cli.py.
 _MARKER_MISSING = "No completion marker found after last user message"
@@ -83,16 +83,16 @@ class TestExtractionFailureSettlement:
     """
 
     def test_extraction_failure_settles_script_step_failed(self, client, monkeypatch):
-        from cli_agent_orchestrator.models.workflow import StepState
-        from cli_agent_orchestrator.models.workflow_runtime import RunState
-        from cli_agent_orchestrator.services import workflow_journal, workflow_service
-        from cli_agent_orchestrator.services.script_runner import ScriptRunRecord
+        from museloop.models.workflow import StepState
+        from museloop.models.workflow_runtime import RunState
+        from museloop.services import workflow_journal, workflow_service
+        from museloop.services.script_runner import ScriptRunRecord
 
         run_id = f"run-bookkeeping-{uuid4().hex}"
         env_vars = {
-            "CAO_WORKFLOW_RUN_ID": run_id,
-            "CAO_WORKFLOW_GENERATION": "1",
-            "CAO_WORKFLOW_STEP_ID": "step-1",
+            "MUSELOOP_WORKFLOW_RUN_ID": run_id,
+            "MUSELOOP_WORKFLOW_GENERATION": "1",
+            "MUSELOOP_WORKFLOW_STEP_ID": "step-1",
         }
         record = ScriptRunRecord(
             run_id=run_id,
@@ -113,7 +113,7 @@ class TestExtractionFailureSettlement:
         exc = OutputExtractionError(_MARKER_MISSING)
         with (
             patch(
-                "cli_agent_orchestrator.services.workflow_service.check_generation",
+                "museloop.services.workflow_service.check_generation",
                 return_value=None,
             ),
             patch(_RUN_STEP, new=AsyncMock(side_effect=exc)),

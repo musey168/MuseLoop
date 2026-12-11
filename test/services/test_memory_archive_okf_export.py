@@ -16,14 +16,14 @@ import frontmatter
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.services.memory_archive import get_backend
-from cli_agent_orchestrator.services.memory_archive.okf import (
+from museloop.clients.database import Base
+from museloop.services.memory_archive import get_backend
+from museloop.services.memory_archive.okf import (
     OkfArchiveBackend,
     export_bundle_to_tar,
 )
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.wiki_compiler import _postprocess_compiled
+from museloop.services.memory_service import MemoryService
+from museloop.services.wiki_compiler import _postprocess_compiled
 
 PLANTED_AWS_KEY = "AKIA" + "ABCDEFGHIJKLMNOP"
 

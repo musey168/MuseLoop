@@ -1,8 +1,8 @@
 """Tests for cross-node deferred-init failure notification (MF1).
 
 A worker created remotely (assign with ``target_host``) has no local
-``caller_id`` row; the supervisor injected CAO_CALLBACK_URL /
-CAO_CALLBACK_TERMINAL_ID into the session env at creation. When deferred init
+``caller_id`` row; the supervisor injected MUSELOOP_CALLBACK_URL /
+MUSELOOP_CALLBACK_TERMINAL_ID into the session env at creation. When deferred init
 fails, ``_notify_caller_of_deferred_failure`` must POST the failure to the
 supervisor node's inbox instead of dropping it into a log nobody reads —
 otherwise assign returned success=True and the promised callback never comes.
@@ -11,13 +11,13 @@ otherwise assign returned success=True and the promised callback never comes.
 import os
 from unittest.mock import MagicMock, patch
 
-from cli_agent_orchestrator.services.terminal_service import _notify_caller_of_deferred_failure
+from museloop.services.terminal_service import _notify_caller_of_deferred_failure
 
-_TS = "cli_agent_orchestrator.services.terminal_service"
+_TS = "museloop.services.terminal_service"
 
 _CALLBACK_ENV = {
-    "CAO_CALLBACK_URL": "http://cao-supervisor:9889",
-    "CAO_CALLBACK_TERMINAL_ID": "a1b2c3d4",
+    "MUSELOOP_CALLBACK_URL": "http://museloop-supervisor:9889",
+    "MUSELOOP_CALLBACK_TERMINAL_ID": "a1b2c3d4",
 }
 
 
@@ -33,7 +33,7 @@ class TestCrossNodeDeferredFailureNotify:
     @patch(f"{_TS}.get_session_env", return_value=dict(_CALLBACK_ENV))
     @patch(
         f"{_TS}.get_terminal_metadata",
-        return_value={"caller_id": None, "tmux_session": "cao-remote"},
+        return_value={"caller_id": None, "tmux_session": "museloop-remote"},
     )
     def test_no_local_caller_posts_to_cross_node_supervisor(
         self, mock_meta, mock_env, mock_requests, mock_inbox
@@ -45,12 +45,12 @@ class TestCrossNodeDeferredFailureNotify:
         )
 
         args, kwargs = mock_requests.post.call_args
-        assert args[0] == "http://cao-supervisor:9889/terminals/a1b2c3d4/inbox/messages"
+        assert args[0] == "http://museloop-supervisor:9889/terminals/a1b2c3d4/inbox/messages"
         assert kwargs["params"] == {
             "sender_id": "feed0001",
             "message": "Worker feed0001 failed to initialize",
         }
-        mock_env.assert_called_once_with("cao-remote")
+        mock_env.assert_called_once_with("museloop-remote")
         # The local inbox path must not be attempted (no local caller row).
         mock_inbox.assert_not_called()
 
@@ -59,13 +59,13 @@ class TestCrossNodeDeferredFailureNotify:
     @patch(
         f"{_TS}.get_session_env",
         return_value={
-            "CAO_CALLBACK_URL": "http://cao-worker-broker:9890",
-            "CAO_CALLBACK_TERMINAL_ID": "a1b2c3d4",
+            "MUSELOOP_CALLBACK_URL": "http://museloop-worker-broker:9890",
+            "MUSELOOP_CALLBACK_TERMINAL_ID": "a1b2c3d4",
         },
     )
     @patch(
         f"{_TS}.get_terminal_metadata",
-        return_value={"caller_id": None, "tmux_session": "cao-remote"},
+        return_value={"caller_id": None, "tmux_session": "museloop-remote"},
     )
     def test_elastic_failure_callback_carries_gateway_credentials(
         self, mock_meta, mock_env, mock_requests, mock_inbox
@@ -74,8 +74,8 @@ class TestCrossNodeDeferredFailureNotify:
         with patch.dict(
             os.environ,
             {
-                "CAO_ELASTIC_WORKER_ID": "deadbeef",
-                "CAO_ELASTIC_RELEASE_TOKEN": "release-token",
+                "MUSELOOP_ELASTIC_WORKER_ID": "deadbeef",
+                "MUSELOOP_ELASTIC_RELEASE_TOKEN": "release-token",
             },
             clear=False,
         ):
@@ -84,8 +84,8 @@ class TestCrossNodeDeferredFailureNotify:
             )
 
         assert mock_requests.post.call_args.kwargs["headers"] == {
-            "X-CAO-Worker-ID": "deadbeef",
-            "X-CAO-Release-Token": "release-token",
+            "X-MUSELOOP-Worker-ID": "deadbeef",
+            "X-MUSELOOP-Release-Token": "release-token",
         }
         mock_inbox.assert_not_called()
 
@@ -93,7 +93,7 @@ class TestCrossNodeDeferredFailureNotify:
     @patch(f"{_TS}.create_inbox_message")
     @patch(
         f"{_TS}.get_terminal_metadata",
-        return_value={"caller_id": "0badcafe", "tmux_session": "cao-local"},
+        return_value={"caller_id": "0badcafe", "tmux_session": "museloop-local"},
     )
     def test_local_caller_path_unchanged(self, mock_meta, mock_inbox, mock_requests):
         _notify_caller_of_deferred_failure("feed0002", "boom", registry=None, delete_worker=False)
@@ -107,7 +107,7 @@ class TestCrossNodeDeferredFailureNotify:
     @patch(f"{_TS}.get_session_env", return_value={})
     @patch(
         f"{_TS}.get_terminal_metadata",
-        return_value={"caller_id": None, "tmux_session": "cao-orphan"},
+        return_value={"caller_id": None, "tmux_session": "museloop-orphan"},
     )
     def test_no_caller_and_no_callback_env_is_log_only(
         self, mock_meta, mock_env, mock_inbox, mock_requests
@@ -121,7 +121,7 @@ class TestCrossNodeDeferredFailureNotify:
     @patch(f"{_TS}.get_session_env", return_value=dict(_CALLBACK_ENV))
     @patch(
         f"{_TS}.get_terminal_metadata",
-        return_value={"caller_id": None, "tmux_session": "cao-remote"},
+        return_value={"caller_id": None, "tmux_session": "museloop-remote"},
     )
     def test_notify_failure_never_blocks_teardown(
         self, mock_meta, mock_env, mock_requests, mock_delete

@@ -14,10 +14,10 @@ from test.services.test_ephemeral_service import CALLER, SPEC, create, create_st
 
 import pytest
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.ephemeral import TOOL_ATOMS
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.utils import ephemeral_capabilities as caps
+from museloop.clients import database
+from museloop.models.ephemeral import TOOL_ATOMS
+from museloop.models.provider import ProviderType
+from museloop.utils import ephemeral_capabilities as caps
 
 RULE = "policy_config_error:provider_route"
 BOTH = ["claude_code", "codex"]
@@ -356,7 +356,7 @@ def test_an_auto_spec_from_a_kiro_creator_falls_back_to_kiro_and_is_never_routed
 
 
 def test_the_spec_rejects_an_unknown_provider_but_accepts_auto():
-    from cli_agent_orchestrator.models.ephemeral import EphemeralSpec
+    from museloop.models.ephemeral import EphemeralSpec
 
     assert EphemeralSpec.model_validate(AUTO).provider == "auto"
     assert EphemeralSpec.model_validate(AUTO).model_dump(mode="json")["provider"] == "auto"
@@ -410,7 +410,7 @@ def test_the_lease_floor_is_rechecked_at_claim(create_store, monkeypatch):
     assert database.get_ephemeral_agent(name)["state"] == "pending"
 
 
-# The options: CAO's filter, in table order, always with the fallback.
+# The options: MUSELOOP's filter, in table order, always with the fallback.
 
 
 def options(env, name, spec=None):
@@ -446,7 +446,7 @@ def test_a_member_that_cannot_run_a_stored_atom_is_dropped(create_store, monkeyp
     routable(create_store, monkeypatch)
     with create_store[1]() as db:
         db.get(database.TerminalModel, CALLER).allowed_tools = json.dumps(
-            ["@cao-mcp-server", "fs_read", "web_fetch"]
+            ["@museloop-mcp-server", "fs_read", "web_fetch"]
         )
         db.commit()
     name = create(create_store, {**AUTO, "tools": ["fs_read", "web_fetch"]})["name"]
@@ -567,8 +567,8 @@ def test_a_member_of_another_set_is_never_offered(create_store, monkeypatch):
 
 def test_options_never_offer_kiro_even_when_the_block_skips_validation():
     """Defence in depth: options and the recheck refuse the real Kiro row by itself."""
-    from cli_agent_orchestrator.models.ephemeral import EphemeralSpec
-    from cli_agent_orchestrator.services import ephemeral_service as service
+    from museloop.models.ephemeral import EphemeralSpec
+    from museloop.services import ephemeral_service as service
 
     members = ["claude_code", "kiro_cli"]
     settings = {
@@ -595,9 +595,9 @@ def test_options_never_offer_kiro_even_when_the_block_skips_validation():
 ORDER_PROBE = r"""
 import json, sys
 from dataclasses import replace
-from cli_agent_orchestrator.models.ephemeral import EphemeralSpec, TOOL_ATOMS
-from cli_agent_orchestrator.services import ephemeral_service as service
-from cli_agent_orchestrator.utils import ephemeral_capabilities as caps
+from museloop.models.ephemeral import EphemeralSpec, TOOL_ATOMS
+from museloop.services import ephemeral_service as service
+from museloop.utils import ephemeral_capabilities as caps
 
 row = caps.EphemeralCapability(
     caps.HARD, frozenset(TOOL_ATOMS), True, ("c", "effort"), routable=True
@@ -629,10 +629,10 @@ def test_options_are_in_table_order_under_any_hash_seed_and_set_order(tmp_path):
     for seed in range(8):
         for order in itertools.islice(itertools.permutations(members), 0, None, 5):
             env = {
-                **{k: v for k, v in os.environ.items() if not k.startswith(("CAO_", "HERDR_"))},
+                **{k: v for k, v in os.environ.items() if not k.startswith(("MUSELOOP_", "HERDR_"))},
                 "PYTHONHASHSEED": str(seed),
                 "HOME": str(tmp_path),
-                "CAO_HOME_DIR": str(tmp_path / "cao"),
+                "MUSELOOP_HOME_DIR": str(tmp_path / "museloop"),
             }
             out = subprocess.run(
                 [sys.executable, "-c", ORDER_PROBE, json.dumps(list(order))],
@@ -648,7 +648,7 @@ def test_options_are_in_table_order_under_any_hash_seed_and_set_order(tmp_path):
 # decision_inputs asks provider.route first, and only for an auto spec (AC7).
 
 
-def test_decision_inputs_ask_provider_first_with_cao_options(create_store, monkeypatch):
+def test_decision_inputs_ask_provider_first_with_museloop_options(create_store, monkeypatch):
     routable(create_store, monkeypatch, min_tier="small", default_tier="medium", max_tier="large")
     monkeypatch.setattr(database, "_utcnow", lambda: NOW)
     name = create(create_store, {**AUTO, "model_tier": "auto"})["name"]

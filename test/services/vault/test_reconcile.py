@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     Base,
     MemoryMetadataModel,
     MemoryRelationshipModel,
@@ -16,14 +16,14 @@ from cli_agent_orchestrator.clients.database import (
     VaultNoteAliasModel,
     VaultNoteModel,
 )
-from cli_agent_orchestrator.services.vault.config import FolderMapping, VaultSpec
-from cli_agent_orchestrator.services.vault.identity import derive_cao_key
-from cli_agent_orchestrator.services.vault.reconcile import reconcile
-from cli_agent_orchestrator.services.vault.scan import scan_vault
+from museloop.services.vault.config import FolderMapping, VaultSpec
+from museloop.services.vault.identity import derive_museloop_key
+from museloop.services.vault.reconcile import reconcile
+from museloop.services.vault.scan import scan_vault
 
 
 def test_rebuild_deletes_only_vault_rows_and_groups_same_code_findings(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -35,7 +35,7 @@ def test_rebuild_deletes_only_vault_rows_and_groups_same_code_findings(tmp_path,
     vault = _vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     mapped.mkdir(parents=True)
-    (tmp_path / "vault" / "CAO").mkdir()
+    (tmp_path / "vault" / "MUSELOOP").mkdir()
     (mapped / "Links.md").write_text("[[Missing]] [[Missing Again]]", encoding="utf-8")
     with Session() as db:
         db.add(
@@ -83,7 +83,7 @@ def test_rebuild_deletes_only_vault_rows_and_groups_same_code_findings(tmp_path,
 
 
 def test_reconcile_emits_completion_note_and_secret_audits(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -92,14 +92,14 @@ def test_reconcile_emits_completion_note_and_secret_audits(tmp_path, monkeypatch
     monkeypatch.setattr(module, "_replace_vault_edges", lambda _notes, **_kwargs: None)
     events = []
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.audit_log.write_audit_nowait",
+        "museloop.services.audit_log.write_audit_nowait",
         lambda event, summary, **fields: events.append((event, summary, fields)),
     )
     (tmp_path / "vault").mkdir()
     vault = _vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     mapped.mkdir(parents=True)
-    (tmp_path / "vault" / "CAO").mkdir()
+    (tmp_path / "vault" / "MUSELOOP").mkdir()
     (mapped / "Secret.md").write_text("password: hunter2sixteen", encoding="utf-8")
 
     reconcile(vault, apply=True, run_id="run-2")
@@ -113,7 +113,7 @@ def test_reconcile_emits_completion_note_and_secret_audits(tmp_path, monkeypatch
 
 
 def test_warn_mode_secret_still_emits_detection_audit(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -122,7 +122,7 @@ def test_warn_mode_secret_still_emits_detection_audit(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "_replace_vault_edges", lambda _notes, **_kwargs: None)
     events = []
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.audit_log.write_audit_nowait",
+        "museloop.services.audit_log.write_audit_nowait",
         lambda event, summary, **fields: events.append((event, fields)),
     )
     (tmp_path / "vault").mkdir()
@@ -130,7 +130,7 @@ def test_warn_mode_secret_still_emits_detection_audit(tmp_path, monkeypatch):
     vault.mappings[0] = vault.mappings[0].model_copy(update={"secret_gate": "warn"})
     mapped = tmp_path / "vault" / "Mapped"
     mapped.mkdir()
-    (tmp_path / "vault" / "CAO").mkdir()
+    (tmp_path / "vault" / "MUSELOOP").mkdir()
     (mapped / "Secret.md").write_text("password: hunter2sixteen", encoding="utf-8")
 
     report = reconcile(vault, apply=True, run_id="warn-secret")
@@ -143,8 +143,8 @@ def test_warn_mode_secret_still_emits_detection_audit(tmp_path, monkeypatch):
 
 
 def test_vault_edges_use_the_relationship_service_with_vault_endpoints(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services import memory_relationship_service
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services import memory_relationship_service
+    from museloop.services.vault import reconcile as module
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)
@@ -156,7 +156,7 @@ def test_vault_edges_use_the_relationship_service_with_vault_endpoints(tmp_path,
     vault = _vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     mapped.mkdir()
-    (tmp_path / "vault" / "CAO").mkdir()
+    (tmp_path / "vault" / "MUSELOOP").mkdir()
     (mapped / "One.md").write_text("[[Two]]", encoding="utf-8")
     (mapped / "Two.md").write_text("two", encoding="utf-8")
 
@@ -166,20 +166,20 @@ def test_vault_edges_use_the_relationship_service_with_vault_endpoints(tmp_path,
         edges = db.query(MemoryRelationshipModel).filter_by(origin="vault").all()
     assert len(edges) == 1
     assert (edges[0].source_key, edges[0].target_key) == (
-        derive_cao_key("One.md"),
-        derive_cao_key("Two.md"),
+        derive_museloop_key("One.md"),
+        derive_museloop_key("Two.md"),
     )
 
 
 def test_vault_reconciliation_merges_canonical_and_body_links(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     (mapped / "Source.md").write_text(
         """---
-cao:
+museloop:
   links:
     - to: target-a
       type: relates_to
@@ -192,10 +192,10 @@ cao:
         encoding="utf-8",
     )
     (mapped / "Target A.md").write_text(
-        "---\ncao:\n  key: target-a\n---\ntarget a", encoding="utf-8"
+        "---\nmuseloop:\n  key: target-a\n---\ntarget a", encoding="utf-8"
     )
     (mapped / "Target B.md").write_text(
-        "---\ncao:\n  key: target-b\n---\ntarget b", encoding="utf-8"
+        "---\nmuseloop:\n  key: target-b\n---\ntarget b", encoding="utf-8"
     )
 
     reconcile(vault, apply=True, run_id="canonical-links")
@@ -221,7 +221,7 @@ cao:
 
 
 def test_index_disabled_mapping_retracts_projection_and_edges(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -247,7 +247,7 @@ def test_index_disabled_mapping_retracts_projection_and_edges(tmp_path, monkeypa
 
 
 def test_typed_canonical_link_is_additive_and_removed_by_next_reconcile(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -255,7 +255,7 @@ def test_typed_canonical_link_is_additive_and_removed_by_next_reconcile(tmp_path
     source = mapped / "Source.md"
     source.write_text(
         """---
-cao:
+museloop:
   links:
     - {to: target, type: contradiction, status: proposal, confidence: 0.8}
 ---
@@ -263,7 +263,7 @@ cao:
 """,
         encoding="utf-8",
     )
-    (mapped / "Target.md").write_text("---\ncao:\n  key: target\n---\ntarget", encoding="utf-8")
+    (mapped / "Target.md").write_text("---\nmuseloop:\n  key: target\n---\ntarget", encoding="utf-8")
 
     reconcile(vault, apply=True, run_id="typed-union")
     with Session() as db:
@@ -286,13 +286,13 @@ cao:
 
 
 def test_conflicting_canonical_duplicates_emit_finding_and_no_edge(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     source = mapped / "Source.md"
-    (mapped / "Target.md").write_text("---\ncao:\n  key: target\n---\ntarget", encoding="utf-8")
+    (mapped / "Target.md").write_text("---\nmuseloop:\n  key: target\n---\ntarget", encoding="utf-8")
     first = (
         "    - {to: target, type: relates_to, status: active}\n"
         "    - {to: target, type: relates_to, status: proposal}\n"
@@ -303,7 +303,7 @@ def test_conflicting_canonical_duplicates_emit_finding_and_no_edge(tmp_path, mon
     )
     dumps = []
     for run_id, links in (("conflict-a", first), ("conflict-b", second)):
-        source.write_text(f"---\ncao:\n  links:\n{links}---\n", encoding="utf-8")
+        source.write_text(f"---\nmuseloop:\n  links:\n{links}---\n", encoding="utf-8")
         reconcile(vault, apply=True, run_id=run_id)
         with Session() as db:
             dumps.append(
@@ -320,7 +320,7 @@ def test_conflicting_canonical_duplicates_emit_finding_and_no_edge(tmp_path, mon
             )
             assert (
                 db.query(VaultFindingModel)
-                .filter_by(code="cao_link_conflict", vault_relpath="Mapped/Source.md")
+                .filter_by(code="museloop_link_conflict", vault_relpath="Mapped/Source.md")
                 .count()
                 == 1
             )
@@ -328,7 +328,7 @@ def test_conflicting_canonical_duplicates_emit_finding_and_no_edge(tmp_path, mon
 
 
 def test_body_edges_are_bounded_without_aborting_reconcile(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -339,7 +339,7 @@ def test_body_edges_are_bounded_without_aborting_reconcile(tmp_path, monkeypatch
     )
     for target in targets:
         (mapped / f"{target}.md").write_text(
-            f"---\ncao:\n  key: {target}\n---\n{target}", encoding="utf-8"
+            f"---\nmuseloop:\n  key: {target}\n---\n{target}", encoding="utf-8"
         )
 
     reconcile(vault, apply=True, run_id="edge-bound")
@@ -361,7 +361,7 @@ def test_body_edges_are_bounded_without_aborting_reconcile(tmp_path, monkeypatch
 
 
 def test_same_path_authored_key_change_migrates_projection_without_old_state(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -372,11 +372,11 @@ def test_same_path_authored_key_change_migrates_projection_without_old_state(tmp
     reconcile(vault, apply=True, run_id="key-before")
     with Session() as db:
         old_note = db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/One.md").one()
-        old_key = old_note.cao_key
+        old_key = old_note.museloop_key
         old_scope = old_note.scope
         old_scope_id = old_note.scope_id
         target_key = (
-            db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/Target.md").one().cao_key
+            db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/Target.md").one().museloop_key
         )
         metadata = db.query(MemoryMetadataModel).filter_by(source_kind="vault", key=old_key).one()
         metadata.access_count = 9
@@ -396,7 +396,7 @@ def test_same_path_authored_key_change_migrates_projection_without_old_state(tmp
             VaultNoteAliasModel(
                 vault_id=vault.id,
                 former_relpath="Mapped/Former.md",
-                cao_key=old_key,
+                museloop_key=old_key,
                 scope=old_scope,
                 scope_id=old_scope_id,
                 content_sha256="old-content",
@@ -405,7 +405,7 @@ def test_same_path_authored_key_change_migrates_projection_without_old_state(tmp
         )
         db.commit()
 
-    source.write_text("---\ncao:\n  key: new-key\n---\n[[Target]]", encoding="utf-8")
+    source.write_text("---\nmuseloop:\n  key: new-key\n---\n[[Target]]", encoding="utf-8")
     reconcile(vault, apply=True, run_id="key-after")
 
     with Session() as db:
@@ -420,12 +420,12 @@ def test_same_path_authored_key_change_migrates_projection_without_old_state(tmp
             .count()
         )
         old_alias_count = (
-            db.query(VaultNoteAliasModel).filter_by(vault_id=vault.id, cao_key=old_key).count()
+            db.query(VaultNoteAliasModel).filter_by(vault_id=vault.id, museloop_key=old_key).count()
         )
         new_metadata = (
             db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="new-key").one()
         )
-    assert [(row.cao_key, row.vault_relpath) for row in rows] == [("new-key", "Mapped/One.md")]
+    assert [(row.museloop_key, row.vault_relpath) for row in rows] == [("new-key", "Mapped/One.md")]
     assert (
         old_metadata_count,
         old_edge_count,
@@ -435,17 +435,17 @@ def test_same_path_authored_key_change_migrates_projection_without_old_state(tmp
 
 
 def test_same_path_authored_key_a_to_b_migrates_without_old_edges(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     source = mapped / "One.md"
-    source.write_text("---\ncao:\n  key: old-key\n---\n[[Target]]", encoding="utf-8")
+    source.write_text("---\nmuseloop:\n  key: old-key\n---\n[[Target]]", encoding="utf-8")
     (mapped / "Target.md").write_text("target", encoding="utf-8")
     reconcile(vault, apply=True, run_id="authored-key-before")
 
-    source.write_text("---\ncao:\n  key: new-key\n---\n[[Target]]", encoding="utf-8")
+    source.write_text("---\nmuseloop:\n  key: new-key\n---\n[[Target]]", encoding="utf-8")
     reconcile(vault, apply=True, run_id="authored-key-after")
 
     with Session() as db:
@@ -458,26 +458,26 @@ def test_same_path_authored_key_a_to_b_migrates_without_old_edges(tmp_path, monk
             .filter_by(origin="vault", source_key="old-key")
             .count()
         )
-    assert [(row.cao_key, row.vault_relpath) for row in rows] == [("new-key", "Mapped/One.md")]
+    assert [(row.museloop_key, row.vault_relpath) for row in rows] == [("new-key", "Mapped/One.md")]
     assert old_metadata_count == old_edge_count == 0
 
 
 def test_same_path_replacement_does_not_steal_forgotten_identity(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     source = mapped / "One.md"
-    source.write_text("---\ncao:\n  key: old-key\n---\nbody", encoding="utf-8")
+    source.write_text("---\nmuseloop:\n  key: old-key\n---\nbody", encoding="utf-8")
     reconcile(vault, apply=True, run_id="excluded-before")
     with Session() as db:
-        _exclude_note(db, db.query(VaultNoteModel).filter_by(cao_key="old-key").one())
+        _exclude_note(db, db.query(VaultNoteModel).filter_by(museloop_key="old-key").one())
         db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="old-key").delete()
         db.commit()
 
     source.unlink()
-    source.write_text("---\ncao:\n  key: new-key\n---\nreplacement", encoding="utf-8")
+    source.write_text("---\nmuseloop:\n  key: new-key\n---\nreplacement", encoding="utf-8")
     reconcile(vault, apply=True, run_id="replacement")
 
     with Session() as db:
@@ -486,18 +486,18 @@ def test_same_path_replacement_does_not_steal_forgotten_identity(tmp_path, monke
         metadata_keys = {
             row.key for row in db.query(MemoryMetadataModel).filter_by(source_kind="vault").all()
         }
-    assert (replacement.cao_key, replacement.status) == ("new-key", "indexed")
+    assert (replacement.museloop_key, replacement.status) == ("new-key", "indexed")
     assert metadata_keys == {"new-key"}
-    assert [row.cao_key for row in exclusions] == ["old-key"]
+    assert [row.museloop_key for row in exclusions] == ["old-key"]
 
     (mapped / "Reintroduced.md").write_text(
-        "---\ncao:\n  key: old-key\n---\nforgotten body",
+        "---\nmuseloop:\n  key: old-key\n---\nforgotten body",
         encoding="utf-8",
     )
     reconcile(vault, apply=True, run_id="reintroduced")
 
     with Session() as db:
-        forgotten = db.query(VaultNoteModel).filter_by(cao_key="old-key").one()
+        forgotten = db.query(VaultNoteModel).filter_by(museloop_key="old-key").one()
         old_metadata = (
             db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="old-key").count()
         )
@@ -509,33 +509,33 @@ def test_same_path_replacement_does_not_steal_forgotten_identity(tmp_path, monke
 
 
 def test_removing_authored_key_transitions_to_current_path_derived_key(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     source = tmp_path / "vault" / "Mapped" / "One.md"
-    source.write_text("---\ncao:\n  key: authored-key\n---\nbody", encoding="utf-8")
+    source.write_text("---\nmuseloop:\n  key: authored-key\n---\nbody", encoding="utf-8")
     reconcile(vault, apply=True, run_id="key-present")
 
     source.write_text("body without authored key", encoding="utf-8")
     reconcile(vault, apply=True, run_id="key-removed")
 
-    expected = derive_cao_key("One.md")
+    expected = derive_museloop_key("One.md")
     with Session() as db:
         note = db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/One.md").one()
         metadata = db.query(MemoryMetadataModel).filter_by(source_kind="vault").all()
-    assert note.cao_key == expected
+    assert note.museloop_key == expected
     assert [(row.key, row.file_path) for row in metadata] == [(expected, "Mapped/One.md")]
 
 
 def test_same_path_identity_migration_rolls_back_atomically_on_failure(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     source = mapped / "One.md"
-    source.write_text("---\ncao:\n  key: old-key\n---\n[[Target]]", encoding="utf-8")
+    source.write_text("---\nmuseloop:\n  key: old-key\n---\n[[Target]]", encoding="utf-8")
     (mapped / "Target.md").write_text("target", encoding="utf-8")
     reconcile(vault, apply=True, run_id="atomic-before")
 
@@ -547,7 +547,7 @@ def test_same_path_identity_migration_rolls_back_atomically_on_failure(tmp_path,
         return original_upsert(db, vault_id, item, started)
 
     monkeypatch.setattr(module, "_upsert_note", fail_new_identity)
-    source.write_text("---\ncao:\n  key: new-key\n---\n[[Target]]", encoding="utf-8")
+    source.write_text("---\nmuseloop:\n  key: new-key\n---\n[[Target]]", encoding="utf-8")
 
     with pytest.raises(RuntimeError, match="induced migration failure"):
         reconcile(vault, apply=True, run_id="atomic-after")
@@ -562,7 +562,7 @@ def test_same_path_identity_migration_rolls_back_atomically_on_failure(tmp_path,
             .filter_by(origin="vault", source_key="old-key")
             .count()
         )
-    assert note.cao_key == "old-key"
+    assert note.museloop_key == "old-key"
     assert old_metadata == 1
     assert old_edges == 1
 
@@ -583,7 +583,7 @@ def test_fixed_mtime_reverse_fixture_scans_without_unstable_results(tmp_path):
 
 
 def test_path_derived_pure_rename_preserves_identity_and_records_alias(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -592,7 +592,7 @@ def test_path_derived_pure_rename_preserves_identity_and_records_alias(tmp_path,
     reconcile(vault, apply=True, run_id="rename-before")
     with Session() as db:
         before = db.query(VaultNoteModel).one()
-        original_uid, original_key = before.note_uid, before.cao_key
+        original_uid, original_key = before.note_uid, before.museloop_key
 
     old_path.rename(old_path.with_name("New.md"))
     reconcile(vault, apply=True, run_id="rename-after")
@@ -601,17 +601,17 @@ def test_path_derived_pure_rename_preserves_identity_and_records_alias(tmp_path,
         notes = db.query(VaultNoteModel).all()
         aliases = db.query(VaultNoteAliasModel).all()
         metadata = db.query(MemoryMetadataModel).filter_by(source_kind="vault").all()
-    assert [(note.note_uid, note.cao_key, note.vault_relpath) for note in notes] == [
+    assert [(note.note_uid, note.museloop_key, note.vault_relpath) for note in notes] == [
         (original_uid, original_key, "Mapped/New.md")
     ]
-    assert [(alias.former_relpath, alias.cao_key) for alias in aliases] == [
+    assert [(alias.former_relpath, alias.museloop_key) for alias in aliases] == [
         ("Mapped/Old.md", original_key)
     ]
     assert [(row.key, row.file_path) for row in metadata] == [(original_key, "Mapped/New.md")]
 
 
 def test_recreated_former_path_cannot_steal_retained_rename_identity(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -622,7 +622,7 @@ def test_recreated_former_path_cannot_steal_retained_rename_identity(tmp_path, m
     reconcile(vault, apply=True, run_id="former-path-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_uid, original_key = original.note_uid, original.cao_key
+        original_uid, original_key = original.note_uid, original.museloop_key
 
     old_path.rename(new_path)
     reconcile(vault, apply=True, run_id="former-path-renamed")
@@ -634,7 +634,7 @@ def test_recreated_former_path_cannot_steal_retained_rename_identity(tmp_path, m
             notes = {
                 row.vault_relpath: (
                     row.note_uid,
-                    row.cao_key,
+                    row.museloop_key,
                     row.status,
                     row.key_source,
                     row.key_source_reason,
@@ -642,7 +642,7 @@ def test_recreated_former_path_cannot_steal_retained_rename_identity(tmp_path, m
                 for row in db.query(VaultNoteModel).all()
             }
             aliases = {
-                row.former_relpath: row.cao_key for row in db.query(VaultNoteAliasModel).all()
+                row.former_relpath: row.museloop_key for row in db.query(VaultNoteAliasModel).all()
             }
             metadata = [
                 (row.key, row.file_path)
@@ -680,7 +680,7 @@ def test_recreated_former_path_cannot_steal_retained_rename_identity(tmp_path, m
 
 
 def test_pure_rename_of_deindexed_note_keeps_it_excluded(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -710,15 +710,15 @@ def test_pure_rename_of_deindexed_note_keeps_it_excluded(tmp_path, monkeypatch):
 
 def test_rebuild_keeps_authored_key_tombstone_after_rename(tmp_path, monkeypatch):
     """A rebuild carries an exclusion by authored identity, not its former path."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     old_path = tmp_path / "vault" / "Mapped" / "Old.md"
-    old_path.write_text("---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8")
+    old_path.write_text("---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8")
     reconcile(vault, apply=True, run_id="authored-rebuild-before")
     with Session() as db:
-        _exclude_note(db, db.query(VaultNoteModel).filter_by(cao_key="canonical").one())
+        _exclude_note(db, db.query(VaultNoteModel).filter_by(museloop_key="canonical").one())
         db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").delete()
         db.commit()
 
@@ -726,7 +726,7 @@ def test_rebuild_keeps_authored_key_tombstone_after_rename(tmp_path, monkeypatch
     reconcile(vault, apply=True, rebuild=True, run_id="authored-rebuild-after")
 
     with Session() as db:
-        note = db.query(VaultNoteModel).filter_by(cao_key="canonical").one()
+        note = db.query(VaultNoteModel).filter_by(museloop_key="canonical").one()
         metadata = (
             db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").count()
         )
@@ -735,27 +735,27 @@ def test_rebuild_keeps_authored_key_tombstone_after_rename(tmp_path, monkeypatch
 
 def test_rebuild_keeps_authored_tombstone_through_quarantine_and_restoration(tmp_path, monkeypatch):
     """A rebuild cannot replace an authored exclusion with a transient quarantine."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     old_path = tmp_path / "vault" / "Mapped" / "Old.md"
     new_path = old_path.with_name("New.md")
-    old_path.write_text("---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8")
+    old_path.write_text("---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8")
     reconcile(vault, apply=True, run_id="authored-rebuild-quarantine-before")
     with Session() as db:
-        _exclude_note(db, db.query(VaultNoteModel).filter_by(cao_key="canonical").one())
+        _exclude_note(db, db.query(VaultNoteModel).filter_by(museloop_key="canonical").one())
         db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").delete()
         db.commit()
 
     old_path.rename(new_path)
     new_path.write_text(
-        "---\ncao:\n  key: canonical\n---\npassword: hunter2sixteen",
+        "---\nmuseloop:\n  key: canonical\n---\npassword: hunter2sixteen",
         encoding="utf-8",
     )
     reconcile(vault, apply=True, rebuild=True, run_id="authored-rebuild-quarantine-middle")
     with Session() as db:
-        middle = db.query(VaultNoteModel).filter_by(cao_key="canonical").one()
+        middle = db.query(VaultNoteModel).filter_by(museloop_key="canonical").one()
         middle_metadata = (
             db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").count()
         )
@@ -765,11 +765,11 @@ def test_rebuild_keeps_authored_tombstone_through_quarantine_and_restoration(tmp
         0,
     )
 
-    new_path.write_text("---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8")
+    new_path.write_text("---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8")
     reconcile(vault, apply=True, run_id="authored-rebuild-quarantine-after")
 
     with Session() as db:
-        restored = db.query(VaultNoteModel).filter_by(cao_key="canonical").one()
+        restored = db.query(VaultNoteModel).filter_by(museloop_key="canonical").one()
         metadata = (
             db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").count()
         )
@@ -784,16 +784,16 @@ def test_rebuild_does_not_apply_authored_tombstone_to_former_path_replacement(
     tmp_path, monkeypatch
 ):
     """An authored tombstone follows its identity, not a different note at its old path."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     old_path = tmp_path / "vault" / "Mapped" / "Old.md"
     new_path = old_path.with_name("New.md")
-    old_path.write_text("---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8")
+    old_path.write_text("---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8")
     reconcile(vault, apply=True, run_id="authored-rebuild-replacement-before")
     with Session() as db:
-        _exclude_note(db, db.query(VaultNoteModel).filter_by(cao_key="canonical").one())
+        _exclude_note(db, db.query(VaultNoteModel).filter_by(museloop_key="canonical").one())
         db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").delete()
         db.commit()
 
@@ -807,33 +807,33 @@ def test_rebuild_does_not_apply_authored_tombstone_to_former_path_replacement(
             row.key for row in db.query(MemoryMetadataModel).filter_by(source_kind="vault").all()
         }
     authored_note, replacement_note = notes
-    assert [(note.vault_relpath, note.cao_key, note.status) for note in notes] == [
+    assert [(note.vault_relpath, note.museloop_key, note.status) for note in notes] == [
         ("Mapped/New.md", "canonical", "excluded"),
-        ("Mapped/Old.md", replacement_note.cao_key, "indexed"),
+        ("Mapped/Old.md", replacement_note.museloop_key, "indexed"),
     ]
-    assert authored_note.cao_key != replacement_note.cao_key
-    assert metadata_keys == {replacement_note.cao_key}
+    assert authored_note.museloop_key != replacement_note.museloop_key
+    assert metadata_keys == {replacement_note.museloop_key}
 
 
 def test_malformed_renamed_note_keeps_identity_excluded_without_suppressing_replacement(
     tmp_path, monkeypatch
 ):
     """Invalid frontmatter cannot erase a forgotten identity or bind its old path."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     old_path = tmp_path / "vault" / "Mapped" / "Old.md"
     new_path = old_path.with_name("New.md")
-    old_path.write_text("---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8")
+    old_path.write_text("---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8")
     reconcile(vault, apply=True, run_id="malformed-rename-before")
     with Session() as db:
-        _exclude_note(db, db.query(VaultNoteModel).filter_by(cao_key="canonical").one())
+        _exclude_note(db, db.query(VaultNoteModel).filter_by(museloop_key="canonical").one())
         db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").delete()
         db.commit()
 
     old_path.rename(new_path)
-    new_path.write_text("---\ncao: [\n---\nunparseable", encoding="utf-8")
+    new_path.write_text("---\nmuseloop: [\n---\nunparseable", encoding="utf-8")
     old_path.write_text("different replacement", encoding="utf-8")
     reconcile(vault, apply=True, rebuild=True, run_id="malformed-rename-middle")
 
@@ -844,16 +844,16 @@ def test_malformed_renamed_note_keeps_identity_excluded_without_suppressing_repl
             row.key for row in db.query(MemoryMetadataModel).filter_by(source_kind="vault").all()
         }
     assert replacement.status == "indexed"
-    assert metadata_keys == {replacement.cao_key}
-    assert [(row.cao_key, row.last_known_relpath) for row in exclusions] == [
+    assert metadata_keys == {replacement.museloop_key}
+    assert [(row.museloop_key, row.last_known_relpath) for row in exclusions] == [
         ("canonical", "Mapped/Old.md")
     ]
 
-    new_path.write_text("---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8")
+    new_path.write_text("---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8")
     reconcile(vault, apply=True, run_id="malformed-rename-after")
 
     with Session() as db:
-        restored = db.query(VaultNoteModel).filter_by(cao_key="canonical").one()
+        restored = db.query(VaultNoteModel).filter_by(museloop_key="canonical").one()
         canonical_metadata = (
             db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").count()
         )
@@ -865,15 +865,15 @@ def test_malformed_renamed_note_keeps_identity_excluded_without_suppressing_repl
 
 
 def test_reconcile_report_and_audit_count_final_excluded_projection(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     source = tmp_path / "vault" / "Mapped" / "One.md"
-    source.write_text("---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8")
+    source.write_text("---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8")
     reconcile(vault, apply=True, run_id="count-before")
     with Session() as db:
-        _exclude_note(db, db.query(VaultNoteModel).filter_by(cao_key="canonical").one())
+        _exclude_note(db, db.query(VaultNoteModel).filter_by(museloop_key="canonical").one())
         db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").delete()
         db.commit()
 
@@ -888,7 +888,7 @@ def test_reconcile_report_and_audit_count_final_excluded_projection(tmp_path, mo
 
 def test_reused_former_path_alias_cannot_replace_live_renamed_identity(tmp_path, monkeypatch):
     """C.md -> A.md -> D.md cannot replace B.md's retained A.md alias."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -900,7 +900,7 @@ def test_reused_former_path_alias_cannot_replace_live_renamed_identity(tmp_path,
     reconcile(vault, apply=True, run_id="alias-owner-before")
     with Session() as db:
         retained = db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/A.md").one()
-        retained_uid, retained_key = retained.note_uid, retained.cao_key
+        retained_uid, retained_key = retained.note_uid, retained.museloop_key
 
     original.rename(mapped / "B.md")
     reconcile(vault, apply=True, run_id="alias-owner-b")
@@ -919,38 +919,38 @@ def test_reused_former_path_alias_cannot_replace_live_renamed_identity(tmp_path,
         metadata = (
             db.query(MemoryMetadataModel).filter_by(source_kind="vault", key=retained_key).one()
         )
-    assert (retained.cao_key, retained.vault_relpath) == (retained_key, "Mapped/B.md")
-    assert alias.cao_key == retained_key
+    assert (retained.museloop_key, retained.vault_relpath) == (retained_key, "Mapped/B.md")
+    assert alias.museloop_key == retained_key
     assert (metadata.key, metadata.file_path) == (retained_key, "Mapped/B.md")
 
 
 def test_authored_key_rename_preserves_exclusion_through_quarantine(tmp_path, monkeypatch):
     """An explicitly forgotten authored identity cannot republish after a move."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     old_path = tmp_path / "vault" / "Mapped" / "Old.md"
-    old_path.write_text("---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8")
+    old_path.write_text("---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8")
     reconcile(vault, apply=True, run_id="authored-tombstone-before")
     with Session() as db:
-        _exclude_note(db, db.query(VaultNoteModel).filter_by(cao_key="canonical").one())
+        _exclude_note(db, db.query(VaultNoteModel).filter_by(museloop_key="canonical").one())
         db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").delete()
         db.commit()
 
     old_path.write_text(
-        "---\ncao:\n  key: canonical\n---\npassword: hunter2sixteen",
+        "---\nmuseloop:\n  key: canonical\n---\npassword: hunter2sixteen",
         encoding="utf-8",
     )
     reconcile(vault, apply=True, run_id="authored-tombstone-quarantined")
     old_path.rename(old_path.with_name("New.md"))
     (tmp_path / "vault" / "Mapped" / "New.md").write_text(
-        "---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8"
+        "---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8"
     )
     reconcile(vault, apply=True, run_id="authored-tombstone-renamed")
 
     with Session() as db:
-        note = db.query(VaultNoteModel).filter_by(cao_key="canonical").one()
+        note = db.query(VaultNoteModel).filter_by(museloop_key="canonical").one()
         metadata = (
             db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").count()
         )
@@ -961,16 +961,16 @@ def test_authored_key_tombstone_survives_rename_into_quarantine_and_restoration(
     tmp_path, monkeypatch
 ):
     """A move through an unresolved quarantined identity cannot resurrect a forgotten note."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     old_path = tmp_path / "vault" / "Mapped" / "Old.md"
     new_path = old_path.with_name("New.md")
-    old_path.write_text("---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8")
+    old_path.write_text("---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8")
     reconcile(vault, apply=True, run_id="quarantined-rename-before")
     with Session() as db:
-        _exclude_note(db, db.query(VaultNoteModel).filter_by(cao_key="canonical").one())
+        _exclude_note(db, db.query(VaultNoteModel).filter_by(museloop_key="canonical").one())
         db.query(MemoryMetadataModel).filter_by(source_kind="vault", key="canonical").delete()
         db.commit()
 
@@ -982,7 +982,7 @@ def test_authored_key_tombstone_survives_rename_into_quarantine_and_restoration(
         middle_metadata = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
     assert (middle.status, middle_metadata) == ("quarantined", 0)
 
-    new_path.write_text("---\ncao:\n  key: canonical\n---\nsafe", encoding="utf-8")
+    new_path.write_text("---\nmuseloop:\n  key: canonical\n---\nsafe", encoding="utf-8")
     reconcile(vault, apply=True, run_id="quarantined-rename-after")
 
     with Session() as db:
@@ -993,15 +993,15 @@ def test_authored_key_tombstone_survives_rename_into_quarantine_and_restoration(
             .filter_by(code="deindexed_retained", vault_relpath="Mapped/New.md")
             .count()
         )
-    assert (restored.cao_key, restored.status, metadata) == ("canonical", "excluded", 0)
+    assert (restored.museloop_key, restored.status, metadata) == ("canonical", "excluded", 0)
     assert retained == 1
 
 
 def test_reconcile_relationship_audits_emit_after_commit_and_not_after_rollback(
     tmp_path, monkeypatch
 ):
-    from cli_agent_orchestrator.services import memory_relationship_service
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services import memory_relationship_service
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1047,7 +1047,7 @@ def test_empty_and_scalar_frontmatter_aliases_are_normalized_for_link_projection
     tmp_path, monkeypatch
 ):
     """Null aliases are empty; a scalar alias is one alias, never characters."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1063,7 +1063,7 @@ def test_empty_and_scalar_frontmatter_aliases_are_normalized_for_link_projection
         dangling = db.query(VaultFindingModel).filter_by(code="link_dangling").count()
     assert report.indexed == 3
     assert [(edge.source_key, edge.target_key) for edge in edges] == [
-        (derive_cao_key("Source.md"), derive_cao_key("Target.md"))
+        (derive_museloop_key("Source.md"), derive_museloop_key("Target.md"))
     ]
     assert dangling == 1
 
@@ -1072,7 +1072,7 @@ def test_invalid_frontmatter_alias_shape_is_ignored_without_aborting_reconcile(
     tmp_path, monkeypatch
 ):
     """A non-string alias member is ignored without aborting reconciliation."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1090,7 +1090,7 @@ def test_invalid_frontmatter_alias_shape_is_ignored_without_aborting_reconcile(
 
 def test_path_reuse_across_repeated_renames_upserts_former_path_alias(tmp_path, monkeypatch):
     """A -> B -> A -> B must not collide on the former-path alias primary key."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1117,7 +1117,7 @@ def test_path_reuse_across_repeated_renames_upserts_former_path_alias(tmp_path, 
 
 def test_reconcile_rolls_back_stale_edge_retraction_when_projection_fails(tmp_path, monkeypatch):
     """A failed apply leaves edge, projection, and findings at the prior committed state."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1144,7 +1144,7 @@ def test_reconcile_rolls_back_stale_edge_retraction_when_projection_fails(tmp_pa
         source_note = db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/Source.md").one()
         source_metadata = (
             db.query(MemoryMetadataModel)
-            .filter_by(source_kind="vault", key=source_note.cao_key)
+            .filter_by(source_kind="vault", key=source_note.museloop_key)
             .count()
         )
         vault_edges = db.query(MemoryRelationshipModel).filter_by(origin="vault").count()
@@ -1153,7 +1153,7 @@ def test_reconcile_rolls_back_stale_edge_retraction_when_projection_fails(tmp_pa
 
 
 def test_rebuild_preserves_deindexed_tombstones(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1184,7 +1184,7 @@ def test_rebuild_preserves_path_derived_tombstone_when_first_observing_rename(
     tmp_path, monkeypatch
 ):
     """A rebuild resolves a forgotten pure rename before deleting prior identity rows."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1194,7 +1194,7 @@ def test_rebuild_preserves_path_derived_tombstone_when_first_observing_rename(
     reconcile(vault, apply=True, run_id="direct-rebuild-rename-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
@@ -1216,14 +1216,14 @@ def test_rebuild_preserves_path_derived_tombstone_when_first_observing_rename(
             .filter_by(code="deindexed_retained", vault_relpath="Mapped/New.md")
             .count()
         )
-    assert rebuilt.cao_key != original_key
+    assert rebuilt.museloop_key != original_key
     assert (rebuilt.vault_relpath, rebuilt.status, metadata_count) == (
         "Mapped/New.md",
         "excluded",
         0,
     )
-    assert (exclusion.cao_key, exclusion.last_known_relpath) == (
-        rebuilt.cao_key,
+    assert (exclusion.museloop_key, exclusion.last_known_relpath) == (
+        rebuilt.museloop_key,
         "Mapped/New.md",
     )
     assert (report.indexed, retained) == (0, 1)
@@ -1233,7 +1233,7 @@ def test_rebuild_first_observed_rename_does_not_exclude_former_path_replacement(
     tmp_path, monkeypatch
 ):
     """Exact content follows the rename when its former path is simultaneously reused."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1243,7 +1243,7 @@ def test_rebuild_first_observed_rename_does_not_exclude_former_path_replacement(
     reconcile(vault, apply=True, run_id="direct-rebuild-reuse-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
@@ -1254,7 +1254,7 @@ def test_rebuild_first_observed_rename_does_not_exclude_former_path_replacement(
 
     with Session() as db:
         notes = {
-            row.vault_relpath: (row.cao_key, row.status) for row in db.query(VaultNoteModel).all()
+            row.vault_relpath: (row.museloop_key, row.status) for row in db.query(VaultNoteModel).all()
         }
         metadata = {
             row.file_path
@@ -1268,7 +1268,7 @@ def test_rebuild_first_observed_rename_does_not_exclude_former_path_replacement(
     assert replacement_status == "indexed"
     assert renamed_key != replacement_key
     assert metadata == {"Mapped/Old.md"}
-    assert (exclusion.cao_key, exclusion.last_known_relpath) == (
+    assert (exclusion.museloop_key, exclusion.last_known_relpath) == (
         renamed_key,
         "Mapped/New.md",
     )
@@ -1279,7 +1279,7 @@ def test_rebuild_authored_identity_claim_blocks_hash_tombstone_move(
     tmp_path, monkeypatch, moved_name
 ):
     """An exact authored owner and its competing hash claimant are quarantined."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1291,14 +1291,14 @@ def test_rebuild_authored_identity_claim_blocks_hash_tombstone_move(
     reconcile(vault, apply=True, run_id=f"authored-claim-{moved_name}-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
 
     old_path.rename(moved_path)
     authored_path.write_text(
-        f"---\ncao:\n  key: {original_key}\n---\nauthored claimant",
+        f"---\nmuseloop:\n  key: {original_key}\n---\nauthored claimant",
         encoding="utf-8",
     )
     report = reconcile(
@@ -1310,14 +1310,14 @@ def test_rebuild_authored_identity_claim_blocks_hash_tombstone_move(
 
     with Session() as db:
         notes = {
-            row.vault_relpath: (row.cao_key, row.status) for row in db.query(VaultNoteModel).all()
+            row.vault_relpath: (row.museloop_key, row.status) for row in db.query(VaultNoteModel).all()
         }
         metadata_count = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
         exclusion = db.query(VaultExclusionModel).one()
     assert {status for _key, status in notes.values()} == {"quarantined"}
     assert all(key != original_key for key, _status in notes.values())
     assert metadata_count == 0
-    assert (exclusion.cao_key, exclusion.last_known_relpath) == (
+    assert (exclusion.museloop_key, exclusion.last_known_relpath) == (
         original_key,
         "Mapped/Old.md",
     )
@@ -1335,7 +1335,7 @@ def test_rebuild_authored_identity_claim_blocks_hash_tombstone_move(
         repeated_exclusion = db.query(VaultExclusionModel).one()
     assert repeated_statuses == {"quarantined"}
     assert repeated_metadata == 0
-    assert (repeated_exclusion.cao_key, repeated_exclusion.last_known_relpath) == (
+    assert (repeated_exclusion.museloop_key, repeated_exclusion.last_known_relpath) == (
         original_key,
         "Mapped/Old.md",
     )
@@ -1347,7 +1347,7 @@ def test_rebuild_authored_identity_claim_blocks_alias_carried_owner(
     tmp_path, monkeypatch, moved_name
 ):
     """An unchanged alias-carried owner keeps its tombstone through rebuild."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1359,7 +1359,7 @@ def test_rebuild_authored_identity_claim_blocks_alias_carried_owner(
     reconcile(vault, apply=True, run_id=f"alias-authored-{moved_name}-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
@@ -1367,7 +1367,7 @@ def test_rebuild_authored_identity_claim_blocks_alias_carried_owner(
     old_path.rename(moved_path)
     reconcile(vault, apply=True, run_id=f"alias-authored-{moved_name}-renamed")
     authored_path.write_text(
-        f"---\ncao:\n  key: {original_key}\n---\nauthored claimant",
+        f"---\nmuseloop:\n  key: {original_key}\n---\nauthored claimant",
         encoding="utf-8",
     )
     reconcile(vault, apply=True, run_id=f"alias-authored-{moved_name}-ordinary")
@@ -1375,7 +1375,7 @@ def test_rebuild_authored_identity_claim_blocks_alias_carried_owner(
     moved_relpath = f"Mapped/{moved_name}"
     with Session() as db:
         ordinary = {
-            row.vault_relpath: (row.cao_key, row.status) for row in db.query(VaultNoteModel).all()
+            row.vault_relpath: (row.museloop_key, row.status) for row in db.query(VaultNoteModel).all()
         }
         ordinary_metadata = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
         assert db.query(VaultNoteAliasModel).count() == 1
@@ -1392,7 +1392,7 @@ def test_rebuild_authored_identity_claim_blocks_alias_carried_owner(
         )
         with Session() as db:
             notes = {
-                row.vault_relpath: (row.cao_key, row.status)
+                row.vault_relpath: (row.museloop_key, row.status)
                 for row in db.query(VaultNoteModel).all()
             }
             metadata_count = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
@@ -1402,7 +1402,7 @@ def test_rebuild_authored_identity_claim_blocks_alias_carried_owner(
         assert notes["Mapped/M-Authored.md"][1] == "quarantined"
         assert all(key != original_key for key, status in notes.values() if status == "quarantined")
         assert metadata_count == 0
-        assert exclusion.cao_key == original_key
+        assert exclusion.museloop_key == original_key
         assert alias_count == 1
         assert (report.indexed, report.quarantined) == (0, 1)
         moved_path.write_text(
@@ -1416,7 +1416,7 @@ def test_rebuild_authored_identity_claim_blocks_edited_alias_owner(
     tmp_path, monkeypatch, moved_name
 ):
     """An edited alias-carried owner retains its tombstone against an authored claim."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1428,7 +1428,7 @@ def test_rebuild_authored_identity_claim_blocks_edited_alias_owner(
     reconcile(vault, apply=True, run_id=f"edited-authored-{moved_name}-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
@@ -1437,7 +1437,7 @@ def test_rebuild_authored_identity_claim_blocks_edited_alias_owner(
     reconcile(vault, apply=True, run_id=f"edited-authored-{moved_name}-renamed")
     moved_path.write_text("edited forgotten content", encoding="utf-8")
     authored_path.write_text(
-        f"---\ncao:\n  key: {original_key}\n---\nauthored claimant",
+        f"---\nmuseloop:\n  key: {original_key}\n---\nauthored claimant",
         encoding="utf-8",
     )
 
@@ -1451,7 +1451,7 @@ def test_rebuild_authored_identity_claim_blocks_edited_alias_owner(
         )
         with Session() as db:
             notes = {
-                row.vault_relpath: (row.cao_key, row.status)
+                row.vault_relpath: (row.museloop_key, row.status)
                 for row in db.query(VaultNoteModel).all()
             }
             metadata_count = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
@@ -1460,7 +1460,7 @@ def test_rebuild_authored_identity_claim_blocks_edited_alias_owner(
         assert notes["Mapped/M-Authored.md"][1] == "quarantined"
         assert all(key != original_key for key, status in notes.values() if status == "quarantined")
         assert metadata_count == 0
-        assert exclusion.cao_key == original_key
+        assert exclusion.museloop_key == original_key
         assert (report.indexed, report.quarantined) == (0, 1)
 
 
@@ -1469,7 +1469,7 @@ def test_rebuild_authored_identity_claim_preserves_quarantined_alias_owner(
     tmp_path, monkeypatch, moved_name
 ):
     """Transient quarantine cannot revoke an alias-carried tombstone owner."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1481,7 +1481,7 @@ def test_rebuild_authored_identity_claim_preserves_quarantined_alias_owner(
     reconcile(vault, apply=True, run_id=f"quarantined-authored-{moved_name}-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
@@ -1490,7 +1490,7 @@ def test_rebuild_authored_identity_claim_preserves_quarantined_alias_owner(
     reconcile(vault, apply=True, run_id=f"quarantined-authored-{moved_name}-renamed")
     moved_path.write_text("password: hunter2sixteen", encoding="utf-8")
     authored_path.write_text(
-        f"---\ncao:\n  key: {original_key}\n---\nauthored claimant",
+        f"---\nmuseloop:\n  key: {original_key}\n---\nauthored claimant",
         encoding="utf-8",
     )
 
@@ -1504,7 +1504,7 @@ def test_rebuild_authored_identity_claim_preserves_quarantined_alias_owner(
         )
         with Session() as db:
             notes = {
-                row.vault_relpath: (row.cao_key, row.status)
+                row.vault_relpath: (row.museloop_key, row.status)
                 for row in db.query(VaultNoteModel).all()
             }
             metadata_count = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
@@ -1523,7 +1523,7 @@ def test_rebuild_authored_identity_claim_preserves_quarantined_alias_owner(
     )
     with Session() as db:
         restored = {
-            row.vault_relpath: (row.cao_key, row.status) for row in db.query(VaultNoteModel).all()
+            row.vault_relpath: (row.museloop_key, row.status) for row in db.query(VaultNoteModel).all()
         }
         restored_metadata = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
         exclusion = db.query(VaultExclusionModel).one()
@@ -1531,13 +1531,13 @@ def test_rebuild_authored_identity_claim_preserves_quarantined_alias_owner(
     assert restored[moved_relpath] == (original_key, "excluded")
     assert restored["Mapped/M-Authored.md"][1] == "quarantined"
     assert restored_metadata == 0
-    assert exclusion.cao_key == original_key
+    assert exclusion.museloop_key == original_key
     assert alias_count == 1
 
 
 def test_rebuild_duplicate_authored_claimants_quarantine_hash_claimant(tmp_path, monkeypatch):
     """Pre-quarantined authored duplicates still reserve their canonical identity."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1548,7 +1548,7 @@ def test_rebuild_duplicate_authored_claimants_quarantine_hash_claimant(tmp_path,
     reconcile(vault, apply=True, run_id="duplicate-authored-claim-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
@@ -1556,21 +1556,21 @@ def test_rebuild_duplicate_authored_claimants_quarantine_hash_claimant(tmp_path,
     old_path.rename(moved_path)
     for name in ("A-Authored.md", "Z-Authored.md"):
         (mapped / name).write_text(
-            f"---\ncao:\n  key: {original_key}\n---\n{name}",
+            f"---\nmuseloop:\n  key: {original_key}\n---\n{name}",
             encoding="utf-8",
         )
     reconcile(vault, apply=True, rebuild=True, run_id="duplicate-authored-claim-after")
 
     with Session() as db:
         notes = {
-            row.vault_relpath: (row.cao_key, row.status) for row in db.query(VaultNoteModel).all()
+            row.vault_relpath: (row.museloop_key, row.status) for row in db.query(VaultNoteModel).all()
         }
         exclusion = db.query(VaultExclusionModel).one()
         metadata_count = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
     assert {status for _key, status in notes.values()} == {"quarantined"}
     assert all(key != original_key for key, _status in notes.values())
     assert metadata_count == 0
-    assert (exclusion.cao_key, exclusion.last_known_relpath) == (
+    assert (exclusion.museloop_key, exclusion.last_known_relpath) == (
         original_key,
         "Mapped/Old.md",
     )
@@ -1580,7 +1580,7 @@ def test_rebuild_reconsiders_hash_claim_after_authored_claimant_removal_and_rest
     tmp_path, monkeypatch
 ):
     """A removed exact claimant releases a unique move without losing its tombstone."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1592,14 +1592,14 @@ def test_rebuild_reconsiders_hash_claim_after_authored_claimant_removal_and_rest
     reconcile(vault, apply=True, run_id="claimant-lifecycle-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
 
     old_path.rename(moved_path)
     authored_path.write_text(
-        f"---\ncao:\n  key: {original_key}\n---\nauthored claimant",
+        f"---\nmuseloop:\n  key: {original_key}\n---\nauthored claimant",
         encoding="utf-8",
     )
     reconcile(vault, apply=True, rebuild=True, run_id="claimant-lifecycle-conflict")
@@ -1615,25 +1615,25 @@ def test_rebuild_reconsiders_hash_claim_after_authored_claimant_removal_and_rest
         "excluded",
         0,
     )
-    assert (exclusion.cao_key, exclusion.last_known_relpath) == (
-        moved.cao_key,
+    assert (exclusion.museloop_key, exclusion.last_known_relpath) == (
+        moved.museloop_key,
         "Mapped/Moved.md",
     )
 
     authored_path.write_text(
-        f"---\ncao:\n  key: {original_key}\n---\nrestored claimant",
+        f"---\nmuseloop:\n  key: {original_key}\n---\nrestored claimant",
         encoding="utf-8",
     )
     reconcile(vault, apply=True, rebuild=True, run_id="claimant-lifecycle-restored")
     with Session() as db:
         notes = {
-            row.vault_relpath: (row.cao_key, row.status) for row in db.query(VaultNoteModel).all()
+            row.vault_relpath: (row.museloop_key, row.status) for row in db.query(VaultNoteModel).all()
         }
         metadata = {
             row.file_path
             for row in db.query(MemoryMetadataModel).filter_by(source_kind="vault").all()
         }
-    assert notes["Mapped/Moved.md"] == (moved.cao_key, "excluded")
+    assert notes["Mapped/Moved.md"] == (moved.museloop_key, "excluded")
     assert notes["Mapped/Authored.md"] == (original_key, "indexed")
     assert metadata == {"Mapped/Authored.md"}
 
@@ -1641,7 +1641,7 @@ def test_rebuild_reconsiders_hash_claim_after_authored_claimant_removal_and_rest
 @pytest.mark.parametrize("cycle_size", [2, 3])
 def test_rebuild_carries_tombstone_through_reused_path_cycle(tmp_path, monkeypatch, cycle_size):
     """Every changed path is a destination, so forgotten content follows a swap."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1652,7 +1652,7 @@ def test_rebuild_carries_tombstone_through_reused_path_cycle(tmp_path, monkeypat
     reconcile(vault, apply=True, run_id=f"cycle-{cycle_size}-before")
     with Session() as db:
         original = db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/A.md").one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(
             source_kind="vault",
@@ -1670,7 +1670,7 @@ def test_rebuild_carries_tombstone_through_reused_path_cycle(tmp_path, monkeypat
 
     with Session() as db:
         notes = {
-            row.vault_relpath: (row.cao_key, row.status, row.content_sha256)
+            row.vault_relpath: (row.museloop_key, row.status, row.content_sha256)
             for row in db.query(VaultNoteModel).all()
         }
         metadata = {
@@ -1681,7 +1681,7 @@ def test_rebuild_carries_tombstone_through_reused_path_cycle(tmp_path, monkeypat
     forgotten_key, forgotten_status, forgotten_hash = notes[forgotten_relpath]
     assert forgotten_status == "excluded"
     assert metadata == {f"Mapped/{path.name}" for path in paths[:-1]}
-    assert (exclusion.cao_key, exclusion.last_known_relpath, exclusion.content_sha256) == (
+    assert (exclusion.museloop_key, exclusion.last_known_relpath, exclusion.content_sha256) == (
         forgotten_key,
         forgotten_relpath,
         forgotten_hash,
@@ -1694,13 +1694,13 @@ def test_rebuild_carries_tombstone_through_reused_path_cycle(tmp_path, monkeypat
             row.file_path
             for row in db.query(MemoryMetadataModel).filter_by(source_kind="vault").all()
         }
-    assert (stable.cao_key, stable.status) == (forgotten_key, "excluded")
+    assert (stable.museloop_key, stable.status) == (forgotten_key, "excluded")
     assert stable_metadata == metadata
 
 
 def test_rebuild_swaps_multiple_tombstones_without_consuming_either(tmp_path, monkeypatch):
     """A cycle migrates all exclusions from one ownership snapshot."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1724,11 +1724,11 @@ def test_rebuild_swaps_multiple_tombstones_without_consuming_either(tmp_path, mo
 
     with Session() as db:
         notes = {
-            row.vault_relpath: (row.cao_key, row.status, row.content_sha256)
+            row.vault_relpath: (row.museloop_key, row.status, row.content_sha256)
             for row in db.query(VaultNoteModel).all()
         }
         exclusions = {
-            row.last_known_relpath: (row.cao_key, row.content_sha256)
+            row.last_known_relpath: (row.museloop_key, row.content_sha256)
             for row in db.query(VaultExclusionModel).all()
         }
         metadata_count = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
@@ -1741,7 +1741,7 @@ def test_rebuild_swaps_multiple_tombstones_without_consuming_either(tmp_path, mo
 
 def test_rebuild_counts_hash_claims_by_identity_not_shared_former_path(tmp_path, monkeypatch):
     """Distinct exclusions sharing path provenance can each move uniquely."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1768,10 +1768,10 @@ def test_rebuild_counts_hash_claims_by_identity_not_shared_former_path(tmp_path,
 
     with Session() as db:
         notes = {
-            row.vault_relpath: (row.cao_key, row.status) for row in db.query(VaultNoteModel).all()
+            row.vault_relpath: (row.museloop_key, row.status) for row in db.query(VaultNoteModel).all()
         }
         exclusions = {
-            (row.cao_key, row.last_known_relpath) for row in db.query(VaultExclusionModel).all()
+            (row.museloop_key, row.last_known_relpath) for row in db.query(VaultExclusionModel).all()
         }
         metadata_count = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
     assert {status for _key, status in notes.values()} == {"excluded"}
@@ -1781,7 +1781,7 @@ def test_rebuild_counts_hash_claims_by_identity_not_shared_former_path(tmp_path,
 
 def test_rebuild_claim_graph_resolution_rolls_back_atomically(tmp_path, monkeypatch):
     """A failure after graph resolution preserves the prior projection and tombstone."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1793,7 +1793,7 @@ def test_rebuild_claim_graph_resolution_rolls_back_atomically(tmp_path, monkeypa
     reconcile(vault, apply=True, run_id="claim-rollback-before")
     with Session() as db:
         original = db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/A.md").one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(
             source_kind="vault",
@@ -1803,7 +1803,7 @@ def test_rebuild_claim_graph_resolution_rolls_back_atomically(tmp_path, monkeypa
         before_notes = sorted(
             (
                 row.vault_relpath,
-                row.cao_key,
+                row.museloop_key,
                 row.status,
                 row.content_sha256,
             )
@@ -1811,7 +1811,7 @@ def test_rebuild_claim_graph_resolution_rolls_back_atomically(tmp_path, monkeypa
         )
         before_exclusion_row = db.query(VaultExclusionModel).one()
         before_exclusion = (
-            before_exclusion_row.cao_key,
+            before_exclusion_row.museloop_key,
             before_exclusion_row.last_known_relpath,
             before_exclusion_row.content_sha256,
             before_exclusion_row.created_at,
@@ -1821,7 +1821,7 @@ def test_rebuild_claim_graph_resolution_rolls_back_atomically(tmp_path, monkeypa
             for row in db.query(MemoryMetadataModel).filter_by(source_kind="vault").all()
         }
         before_aliases = [
-            (row.former_relpath, row.cao_key, row.content_sha256)
+            (row.former_relpath, row.museloop_key, row.content_sha256)
             for row in db.query(VaultNoteAliasModel).all()
         ]
         before_findings = [
@@ -1849,7 +1849,7 @@ def test_rebuild_claim_graph_resolution_rolls_back_atomically(tmp_path, monkeypa
         after_notes = sorted(
             (
                 row.vault_relpath,
-                row.cao_key,
+                row.museloop_key,
                 row.status,
                 row.content_sha256,
             )
@@ -1857,7 +1857,7 @@ def test_rebuild_claim_graph_resolution_rolls_back_atomically(tmp_path, monkeypa
         )
         after_exclusion_row = db.query(VaultExclusionModel).one()
         after_exclusion = (
-            after_exclusion_row.cao_key,
+            after_exclusion_row.museloop_key,
             after_exclusion_row.last_known_relpath,
             after_exclusion_row.content_sha256,
             after_exclusion_row.created_at,
@@ -1867,7 +1867,7 @@ def test_rebuild_claim_graph_resolution_rolls_back_atomically(tmp_path, monkeypa
             for row in db.query(MemoryMetadataModel).filter_by(source_kind="vault").all()
         }
         after_aliases = [
-            (row.former_relpath, row.cao_key, row.content_sha256)
+            (row.former_relpath, row.museloop_key, row.content_sha256)
             for row in db.query(VaultNoteAliasModel).all()
         ]
         after_findings = [
@@ -1907,7 +1907,7 @@ def test_rebuild_claim_graph_resolution_rolls_back_atomically(tmp_path, monkeypa
 
 def test_rebuild_does_not_carry_tombstone_between_hashless_notes(tmp_path, monkeypatch):
     """Missing hashes are not proof that an unrelated new path is the same note."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1917,7 +1917,7 @@ def test_rebuild_does_not_carry_tombstone_between_hashless_notes(tmp_path, monke
     reconcile(vault, apply=True, run_id="hashless-rebuild-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
@@ -1926,7 +1926,7 @@ def test_rebuild_does_not_carry_tombstone_between_hashless_notes(tmp_path, monke
     reconcile(vault, apply=True, run_id="hashless-rebuild-forgotten-oversize")
     with Session() as db:
         forgotten = db.query(VaultNoteModel).one()
-        assert (forgotten.cao_key, forgotten.status, forgotten.content_sha256) == (
+        assert (forgotten.museloop_key, forgotten.status, forgotten.content_sha256) == (
             original_key,
             "excluded",
             None,
@@ -1944,7 +1944,7 @@ def test_rebuild_does_not_carry_tombstone_between_hashless_notes(tmp_path, monke
             "skipped",
             None,
         )
-        assert (exclusion.cao_key, exclusion.last_known_relpath) == (
+        assert (exclusion.museloop_key, exclusion.last_known_relpath) == (
             original_key,
             "Mapped/Old.md",
         )
@@ -1961,7 +1961,7 @@ def test_rebuild_does_not_carry_tombstone_between_hashless_notes(tmp_path, monke
         "indexed",
         1,
     )
-    assert (exclusion.cao_key, exclusion.last_known_relpath) == (
+    assert (exclusion.museloop_key, exclusion.last_known_relpath) == (
         original_key,
         "Mapped/Old.md",
     )
@@ -1969,7 +1969,7 @@ def test_rebuild_does_not_carry_tombstone_between_hashless_notes(tmp_path, monke
 
 def test_rebuild_treats_hashless_to_readable_reused_path_as_destination(tmp_path, monkeypatch):
     """A None-to-hash transition can receive a unique forgotten identity."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -1981,7 +1981,7 @@ def test_rebuild_treats_hashless_to_readable_reused_path_as_destination(tmp_path
     reconcile(vault, apply=True, run_id="hashless-destination-before")
     with Session() as db:
         forgotten = db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/A.md").one()
-        original_key = forgotten.cao_key
+        original_key = forgotten.museloop_key
         hashless = db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/B.md").one()
         assert (hashless.status, hashless.content_sha256) == ("skipped", None)
         _exclude_note(db, forgotten)
@@ -2005,8 +2005,8 @@ def test_rebuild_treats_hashless_to_readable_reused_path_as_destination(tmp_path
         0,
     )
     assert rebuilt.content_sha256 is not None
-    assert (exclusion.cao_key, exclusion.last_known_relpath, exclusion.content_sha256) == (
-        rebuilt.cao_key,
+    assert (exclusion.museloop_key, exclusion.last_known_relpath, exclusion.content_sha256) == (
+        rebuilt.museloop_key,
         "Mapped/B.md",
         rebuilt.content_sha256,
     )
@@ -2014,7 +2014,7 @@ def test_rebuild_treats_hashless_to_readable_reused_path_as_destination(tmp_path
 
 def test_rebuild_does_not_overwrite_stationary_destination_tombstone(tmp_path, monkeypatch):
     """A unique move cannot consume an exclusion already owned at its destination."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2026,7 +2026,7 @@ def test_rebuild_does_not_overwrite_stationary_destination_tombstone(tmp_path, m
     reconcile(vault, apply=True, run_id="stationary-destination-before")
     with Session() as db:
         originals = {row.vault_relpath: row for row in db.query(VaultNoteModel).all()}
-        original_keys = {path: row.cao_key for path, row in originals.items()}
+        original_keys = {path: row.museloop_key for path, row in originals.items()}
         for note in originals.values():
             _exclude_note(db, note)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
@@ -2039,7 +2039,7 @@ def test_rebuild_does_not_overwrite_stationary_destination_tombstone(tmp_path, m
     with Session() as db:
         rebuilt = db.query(VaultNoteModel).one()
         exclusions = {
-            (row.cao_key, row.last_known_relpath) for row in db.query(VaultExclusionModel).all()
+            (row.museloop_key, row.last_known_relpath) for row in db.query(VaultExclusionModel).all()
         }
         metadata_count = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
     assert (rebuilt.vault_relpath, rebuilt.status, metadata_count) == (
@@ -2055,7 +2055,7 @@ def test_rebuild_does_not_overwrite_stationary_destination_tombstone(tmp_path, m
 
 def test_rebuild_preserves_alias_carried_tombstone_after_content_edit(tmp_path, monkeypatch):
     """An established rename identity stays forgotten when its current content changes."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2065,7 +2065,7 @@ def test_rebuild_preserves_alias_carried_tombstone_after_content_edit(tmp_path, 
     reconcile(vault, apply=True, run_id="edited-rebuild-rename-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         original_hash = original.content_sha256
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
@@ -2075,7 +2075,7 @@ def test_rebuild_preserves_alias_carried_tombstone_after_content_edit(tmp_path, 
     reconcile(vault, apply=True, run_id="edited-rebuild-rename-carried")
     with Session() as db:
         carried = db.query(VaultNoteModel).one()
-        assert (carried.cao_key, carried.status) == (original_key, "excluded")
+        assert (carried.museloop_key, carried.status) == (original_key, "excluded")
         assert db.query(VaultNoteAliasModel).count() == 1
 
     new_path.write_text("edited after identity-preserving rename", encoding="utf-8")
@@ -2090,7 +2090,7 @@ def test_rebuild_preserves_alias_carried_tombstone_after_content_edit(tmp_path, 
         rebuilt = db.query(VaultNoteModel).one()
         exclusion = db.query(VaultExclusionModel).one()
         metadata_count = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
-    assert rebuilt.cao_key != original_key
+    assert rebuilt.museloop_key != original_key
     assert rebuilt.content_sha256 != original_hash
     assert (rebuilt.vault_relpath, rebuilt.status, metadata_count) == (
         "Mapped/New.md",
@@ -2098,11 +2098,11 @@ def test_rebuild_preserves_alias_carried_tombstone_after_content_edit(tmp_path, 
         0,
     )
     assert (
-        exclusion.cao_key,
+        exclusion.museloop_key,
         exclusion.last_known_relpath,
         exclusion.content_sha256,
     ) == (
-        rebuilt.cao_key,
+        rebuilt.museloop_key,
         "Mapped/New.md",
         rebuilt.content_sha256,
     )
@@ -2112,7 +2112,7 @@ def test_rebuild_preserves_alias_carried_tombstone_after_content_edit(tmp_path, 
 @pytest.mark.parametrize("moved_name", ["A-Moved.md", "Z-Moved.md"])
 def test_rebuild_exact_hash_move_outranks_alias_path_replacement(tmp_path, monkeypatch, moved_name):
     """An exact-hash move exclusively owns an alias-carried tombstone."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2140,7 +2140,7 @@ def test_rebuild_exact_hash_move_outranks_alias_path_replacement(tmp_path, monke
     moved_relpath = f"Mapped/{moved_name}"
     with Session() as db:
         notes = {
-            row.vault_relpath: (row.cao_key, row.status) for row in db.query(VaultNoteModel).all()
+            row.vault_relpath: (row.museloop_key, row.status) for row in db.query(VaultNoteModel).all()
         }
         metadata = {
             row.file_path
@@ -2153,14 +2153,14 @@ def test_rebuild_exact_hash_move_outranks_alias_path_replacement(tmp_path, monke
     assert replacement_status == "indexed"
     assert moved_key != replacement_key
     assert metadata == {"Mapped/New.md"}
-    assert [(row.cao_key, row.last_known_relpath) for row in exclusions] == [
+    assert [(row.museloop_key, row.last_known_relpath) for row in exclusions] == [
         (moved_key, moved_relpath)
     ]
 
 
 def test_rebuild_ambiguous_hash_moves_do_not_exclude_alias_path_replacement(tmp_path, monkeypatch):
     """Contested forgotten hashes are quarantined without hiding a replacement."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2170,7 +2170,7 @@ def test_rebuild_ambiguous_hash_moves_do_not_exclude_alias_path_replacement(tmp_
     reconcile(vault, apply=True, run_id="ambiguous-alias-reuse-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
@@ -2209,7 +2209,7 @@ def test_rebuild_ambiguous_hash_moves_do_not_exclude_alias_path_replacement(tmp_
             "Mapped/New.md": "indexed",
         }
         assert metadata == {"Mapped/New.md"}
-        assert (exclusion.cao_key, exclusion.last_known_relpath) == (
+        assert (exclusion.museloop_key, exclusion.last_known_relpath) == (
             original_key,
             "Mapped/Old.md",
         )
@@ -2218,7 +2218,7 @@ def test_rebuild_ambiguous_hash_moves_do_not_exclude_alias_path_replacement(tmp_
 
 def test_rebuild_ambiguous_hash_moves_do_not_exclude_former_path_replacement(tmp_path, monkeypatch):
     """A reused former path cannot suppress the forgotten-content claim source."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2228,7 +2228,7 @@ def test_rebuild_ambiguous_hash_moves_do_not_exclude_former_path_replacement(tmp
     reconcile(vault, apply=True, run_id="ambiguous-former-reuse-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         original_hash = original.content_sha256
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
@@ -2247,7 +2247,7 @@ def test_rebuild_ambiguous_hash_moves_do_not_exclude_former_path_replacement(tmp
         )
         with Session() as db:
             notes = {
-                row.vault_relpath: (row.cao_key, row.status)
+                row.vault_relpath: (row.museloop_key, row.status)
                 for row in db.query(VaultNoteModel).all()
             }
             metadata = {
@@ -2265,7 +2265,7 @@ def test_rebuild_ambiguous_hash_moves_do_not_exclude_former_path_replacement(tmp
         assert notes["Mapped/Old.md"][0] != original_key
         assert metadata == {"Mapped/Old.md"}
         assert (
-            exclusion.cao_key,
+            exclusion.museloop_key,
             exclusion.last_known_relpath,
             exclusion.content_sha256,
         ) == (original_key, "Mapped/Old.md", original_hash)
@@ -2274,7 +2274,7 @@ def test_rebuild_ambiguous_hash_moves_do_not_exclude_former_path_replacement(tmp
 
 def test_rebuild_preserves_path_derived_tombstone_after_rename(tmp_path, monkeypatch):
     """A rebuild migrates a forgotten rename-carried identity to the current path key."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2284,7 +2284,7 @@ def test_rebuild_preserves_path_derived_tombstone_after_rename(tmp_path, monkeyp
     reconcile(vault, apply=True, run_id="rebuild-renamed-excluded-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
@@ -2293,7 +2293,7 @@ def test_rebuild_preserves_path_derived_tombstone_after_rename(tmp_path, monkeyp
     reconcile(vault, apply=True, run_id="rebuild-renamed-excluded-incremental")
     with Session() as db:
         renamed = db.query(VaultNoteModel).one()
-        assert (renamed.vault_relpath, renamed.cao_key, renamed.status) == (
+        assert (renamed.vault_relpath, renamed.museloop_key, renamed.status) == (
             "Mapped/New.md",
             original_key,
             "excluded",
@@ -2304,7 +2304,7 @@ def test_rebuild_preserves_path_derived_tombstone_after_rename(tmp_path, monkeyp
 
     with Session() as db:
         rebuilt = db.query(VaultNoteModel).one()
-        rebuilt_key = rebuilt.cao_key
+        rebuilt_key = rebuilt.museloop_key
         exclusions = db.query(VaultExclusionModel).all()
         metadata_count = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
         retained = (
@@ -2319,7 +2319,7 @@ def test_rebuild_preserves_path_derived_tombstone_after_rename(tmp_path, monkeyp
         "excluded",
         0,
     )
-    assert [(row.cao_key, row.last_known_relpath) for row in exclusions] == [
+    assert [(row.museloop_key, row.last_known_relpath) for row in exclusions] == [
         (rebuilt_key, "Mapped/New.md")
     ]
     assert retained == 1
@@ -2329,14 +2329,14 @@ def test_rebuild_preserves_path_derived_tombstone_after_rename(tmp_path, monkeyp
     with Session() as db:
         stable = db.query(VaultNoteModel).one()
         stable_metadata = db.query(MemoryMetadataModel).filter_by(source_kind="vault").count()
-    assert (stable.cao_key, stable.status, stable_metadata) == (rebuilt_key, "excluded", 0)
+    assert (stable.museloop_key, stable.status, stable_metadata) == (rebuilt_key, "excluded", 0)
 
 
 def test_rebuild_tombstone_migration_does_not_exclude_former_path_replacement(
     tmp_path, monkeypatch
 ):
     """Content provenance keeps a replacement at the former path recallable."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2357,7 +2357,7 @@ def test_rebuild_tombstone_migration_does_not_exclude_former_path_replacement(
 
     with Session() as db:
         notes = {
-            row.vault_relpath: (row.cao_key, row.status) for row in db.query(VaultNoteModel).all()
+            row.vault_relpath: (row.museloop_key, row.status) for row in db.query(VaultNoteModel).all()
         }
         metadata = {
             row.file_path
@@ -2370,19 +2370,19 @@ def test_rebuild_tombstone_migration_does_not_exclude_former_path_replacement(
     assert replacement_status == "indexed"
     assert renamed_key != replacement_key
     assert metadata == {"Mapped/Old.md"}
-    assert (exclusion.cao_key, exclusion.last_known_relpath) == (
+    assert (exclusion.museloop_key, exclusion.last_known_relpath) == (
         renamed_key,
         "Mapped/New.md",
     )
 
 
 def test_authored_key_pure_rename_preserves_canonical_identity(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     old_path = tmp_path / "vault" / "Mapped" / "Old.md"
-    old_path.write_text("---\ncao:\n  key: canonical\n---\nsame content", encoding="utf-8")
+    old_path.write_text("---\nmuseloop:\n  key: canonical\n---\nsame content", encoding="utf-8")
     reconcile(vault, apply=True, run_id="authored-before")
     old_path.rename(old_path.with_name("New.md"))
     reconcile(vault, apply=True, run_id="authored-after")
@@ -2390,14 +2390,14 @@ def test_authored_key_pure_rename_preserves_canonical_identity(tmp_path, monkeyp
     with Session() as db:
         notes = db.query(VaultNoteModel).all()
         aliases = db.query(VaultNoteAliasModel).all()
-    assert [(note.cao_key, note.vault_relpath) for note in notes] == [
+    assert [(note.museloop_key, note.vault_relpath) for note in notes] == [
         ("canonical", "Mapped/New.md")
     ]
     assert aliases == []
 
 
 def test_rename_plus_edit_reports_without_guessing_identity(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2419,7 +2419,7 @@ def test_rename_plus_edit_reports_without_guessing_identity(tmp_path, monkeypatc
 
 
 def test_rename_plus_edit_dry_run_reports_without_writing_state(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2439,7 +2439,7 @@ def test_rename_plus_edit_dry_run_reports_without_writing_state(tmp_path, monkey
 
 
 def test_rename_plus_edit_removes_former_source_edges_through_service(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2460,7 +2460,7 @@ def test_rename_plus_edit_removes_former_source_edges_through_service(tmp_path, 
 
 
 def test_duplicate_content_rename_reports_ambiguity_without_guessing(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2479,7 +2479,7 @@ def test_duplicate_content_rename_reports_ambiguity_without_guessing(tmp_path, m
 
 
 def test_duplicate_content_rename_dry_run_reports_without_writing_state(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2505,7 +2505,7 @@ def test_duplicate_content_rename_dry_run_reports_without_writing_state(tmp_path
 
 def test_indexed_note_retracts_and_reindexes_metadata_and_edges(tmp_path, monkeypatch):
     """Design §1101 permits exposure only until the next reconcile, which retracts projections."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2556,12 +2556,12 @@ def test_indexed_note_retracts_and_reindexes_metadata_and_edges(tmp_path, monkey
 def test_duplicate_authored_keys_quarantine_both_notes_with_one_finding_per_path(
     tmp_path, monkeypatch
 ):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
-    content = "---\ncao:\n  key: shared\n---\nbody"
+    content = "---\nmuseloop:\n  key: shared\n---\nbody"
     (mapped / "One.md").write_text(content, encoding="utf-8")
     (mapped / "Two.md").write_text(content, encoding="utf-8")
 
@@ -2587,7 +2587,7 @@ def test_duplicate_authored_keys_quarantine_both_notes_with_one_finding_per_path
 
 def test_rebuild_honors_authored_key_containing_collision_substring(tmp_path, monkeypatch):
     """A legal authored spelling can never be mistaken for mint provenance."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     for case, original_key in (
         ("collision-spelling", "merge-collision-notes"),
@@ -2601,22 +2601,22 @@ def test_rebuild_honors_authored_key_containing_collision_substring(tmp_path, mo
         source = mapped / "Source.md"
         target = mapped / "Target.md"
         target.write_text(
-            f"---\ncao:\n  key: {original_key}\n---\ntarget",
+            f"---\nmuseloop:\n  key: {original_key}\n---\ntarget",
             encoding="utf-8",
         )
         source.write_text(
-            f"---\ncao:\n  links:\n    - to: {original_key}\n"
+            f"---\nmuseloop:\n  links:\n    - to: {original_key}\n"
             "      type: relates_to\n      status: active\n---\n",
             encoding="utf-8",
         )
         reconcile(vault, apply=True, run_id=f"authored-{case}-before")
 
         target.write_text(
-            "---\ncao:\n  key: merge-runbook\n---\ntarget",
+            "---\nmuseloop:\n  key: merge-runbook\n---\ntarget",
             encoding="utf-8",
         )
         source.write_text(
-            "---\ncao:\n  links:\n    - to: merge-runbook\n"
+            "---\nmuseloop:\n  links:\n    - to: merge-runbook\n"
             "      type: relates_to\n      status: active\n---\n",
             encoding="utf-8",
         )
@@ -2626,14 +2626,14 @@ def test_rebuild_honors_authored_key_containing_collision_substring(tmp_path, mo
             renamed = db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/Target.md").one()
             metadata = db.query(MemoryMetadataModel).filter_by(file_path="Mapped/Target.md").one()
             edges = db.query(MemoryRelationshipModel).filter_by(origin="vault").all()
-        assert (renamed.cao_key, renamed.status, renamed.key_source) == (
+        assert (renamed.museloop_key, renamed.status, renamed.key_source) == (
             "merge-runbook",
             "indexed",
             "authored",
         )
         assert metadata.key == "merge-runbook"
         assert [(edge.source_key, edge.target_key) for edge in edges] == [
-            (derive_cao_key("Source.md"), "merge-runbook")
+            (derive_museloop_key("Source.md"), "merge-runbook")
         ]
 
 
@@ -2641,18 +2641,18 @@ def test_rebuild_ambiguous_legacy_null_claim_preserves_identity_and_reports_once
     tmp_path, monkeypatch
 ):
     """Only an unprovable pre-upgrade identity is frozen and reported."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     mapped = tmp_path / "vault" / "Mapped"
     (mapped / "Other.md").write_text(
-        "---\ncao:\n  key: other\n---\nother",
+        "---\nmuseloop:\n  key: other\n---\nother",
         encoding="utf-8",
     )
     legacy = mapped / "Legacy.md"
     legacy.write_text(
-        "---\ncao:\n  links:\n    - to: other\n      type: relates_to\n"
+        "---\nmuseloop:\n  links:\n    - to: other\n      type: relates_to\n"
         "      status: active\n---\nlegacy",
         encoding="utf-8",
     )
@@ -2662,7 +2662,7 @@ def test_rebuild_ambiguous_legacy_null_claim_preserves_identity_and_reports_once
         metadata = db.query(MemoryMetadataModel).filter_by(file_path="Mapped/Legacy.md").one()
         old_uid = note.note_uid
         old_memory_id = metadata.id
-        note.cao_key = "legacy-stable"
+        note.museloop_key = "legacy-stable"
         note.key_source = None
         note.key_source_reason = None
         metadata.key = "legacy-stable"
@@ -2678,7 +2678,7 @@ def test_rebuild_ambiguous_legacy_null_claim_preserves_identity_and_reports_once
         edge = db.query(MemoryRelationshipModel).filter_by(origin="vault").one()
         findings = db.query(VaultFindingModel).filter_by(code="key_provenance_unknown").all()
         first_state = (
-            note.cao_key,
+            note.museloop_key,
             note.note_uid,
             note.status,
             note.key_source,
@@ -2695,7 +2695,7 @@ def test_rebuild_ambiguous_legacy_null_claim_preserves_identity_and_reports_once
         metadata = db.query(MemoryMetadataModel).filter_by(file_path="Mapped/Legacy.md").one()
         edge = db.query(MemoryRelationshipModel).filter_by(origin="vault").one()
         second_state = (
-            note.cao_key,
+            note.museloop_key,
             note.note_uid,
             note.status,
             note.key_source,
@@ -2741,7 +2741,7 @@ def test_rebuild_ambiguous_legacy_null_claim_preserves_identity_and_reports_once
             )
             edge = db.query(MemoryRelationshipModel).filter_by(origin="vault").one()
         assert (
-            carried.cao_key,
+            carried.museloop_key,
             carried.note_uid,
             carried.key_source,
             carried.key_source_reason,
@@ -2769,7 +2769,7 @@ def test_rebuild_ambiguous_legacy_null_claim_preserves_identity_and_reports_once
         )
         edge = db.query(MemoryRelationshipModel).filter_by(origin="vault").one()
     assert (
-        rebuilt.cao_key,
+        rebuilt.museloop_key,
         rebuilt.note_uid,
         rebuilt.key_source,
         rebuilt.key_source_reason,
@@ -2789,7 +2789,7 @@ def test_rebuild_ambiguous_legacy_null_claim_preserves_identity_and_reports_once
     )
 
     renamed_legacy.write_text(
-        "---\ncao:\n  key: authored-resolution\n  links:\n    - to: other\n"
+        "---\nmuseloop:\n  key: authored-resolution\n  links:\n    - to: other\n"
         "      type: relates_to\n      status: active\n---\nlegacy",
         encoding="utf-8",
     )
@@ -2800,7 +2800,7 @@ def test_rebuild_ambiguous_legacy_null_claim_preserves_identity_and_reports_once
             db.query(MemoryMetadataModel).filter_by(file_path="Mapped/RenamedLegacy.md").one()
         )
         edge = db.query(MemoryRelationshipModel).filter_by(origin="vault").one()
-    assert (resolved.cao_key, resolved.status, resolved.key_source) == (
+    assert (resolved.museloop_key, resolved.status, resolved.key_source) == (
         "authored-resolution",
         "indexed",
         "authored",
@@ -2819,7 +2819,7 @@ def test_rebuild_ambiguous_legacy_null_claim_preserves_identity_and_reports_once
         (
             "authored",
             "Authored.md",
-            "---\ncao:\n  key: authored-key\n---\nauthored body",
+            "---\nmuseloop:\n  key: authored-key\n---\nauthored body",
             "authored",
         ),
         ("resolver", "Before.md", "rename body", "derived"),
@@ -2830,7 +2830,7 @@ def test_rebuild_ordinary_legacy_null_note_is_preserved(
     tmp_path, monkeypatch, case, name, body, expected_source
 ):
     """Ordinary NULL rows upgrade without identity or recall loss."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2839,7 +2839,7 @@ def test_rebuild_ordinary_legacy_null_note_is_preserved(
     reconcile(vault, apply=True, run_id=f"ordinary-{name}-seed")
     with Session() as db:
         prior = db.query(VaultNoteModel).one()
-        expected = (prior.cao_key, prior.note_uid)
+        expected = (prior.museloop_key, prior.note_uid)
         prior.key_source = None
         prior.key_source_reason = None
         if case == "excluded":
@@ -2858,13 +2858,13 @@ def test_rebuild_ordinary_legacy_null_note_is_preserved(
         metadata = db.query(MemoryMetadataModel).filter_by(source_kind="vault").one_or_none()
         unknown = db.query(VaultFindingModel).filter_by(code="key_provenance_unknown").count()
     if case != "resolver":
-        assert (note.cao_key, note.note_uid) == expected
+        assert (note.museloop_key, note.note_uid) == expected
     else:
-        assert note.cao_key == derive_cao_key("After.md")
+        assert note.museloop_key == derive_museloop_key("After.md")
     assert note.status == ("excluded" if case == "excluded" else "indexed")
     assert note.key_source == expected_source
     assert (metadata.key if metadata is not None else None) == (
-        None if case == "excluded" else note.cao_key
+        None if case == "excluded" else note.museloop_key
     )
     assert unknown == 0
     assert report.findings == (1 if case == "excluded" else 0)
@@ -2872,9 +2872,9 @@ def test_rebuild_ordinary_legacy_null_note_is_preserved(
 
 def test_tombstone_provenance_survives_vault_note_deletion(tmp_path, monkeypatch):
     """Direct forget mirrors provenance before projection deletion."""
-    from cli_agent_orchestrator.services.memory_service import MemoryService
-    from cli_agent_orchestrator.services.vault import reconcile as module
-    from cli_agent_orchestrator.services.vault.binding import VaultBinding
+    from museloop.services.memory_service import MemoryService
+    from museloop.services.vault import reconcile as module
+    from museloop.services.vault.binding import VaultBinding
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2883,7 +2883,7 @@ def test_tombstone_provenance_survives_vault_note_deletion(tmp_path, monkeypatch
     reconcile(vault, apply=True, run_id="tombstone-seed")
     with Session() as db:
         note = db.query(VaultNoteModel).one()
-        key = note.cao_key
+        key = note.museloop_key
         assert (note.key_source, note.key_source_reason) == ("derived", None)
 
     service = MemoryService(base_dir=tmp_path / "native", db_engine=Session.kw["bind"])
@@ -2893,7 +2893,7 @@ def test_tombstone_provenance_survives_vault_note_deletion(tmp_path, monkeypatch
     with Session() as db:
         note = db.query(VaultNoteModel).one()
         exclusion = db.query(VaultExclusionModel).one()
-        assert (exclusion.cao_key, exclusion.key_source, exclusion.key_source_reason) == (
+        assert (exclusion.museloop_key, exclusion.key_source, exclusion.key_source_reason) == (
             key,
             "derived",
             None,
@@ -2902,7 +2902,7 @@ def test_tombstone_provenance_survives_vault_note_deletion(tmp_path, monkeypatch
         db.commit()
     with Session() as db:
         exclusion = db.query(VaultExclusionModel).one()
-        assert (exclusion.cao_key, exclusion.key_source, exclusion.key_source_reason) == (
+        assert (exclusion.museloop_key, exclusion.key_source, exclusion.key_source_reason) == (
             key,
             "derived",
             None,
@@ -2911,7 +2911,7 @@ def test_tombstone_provenance_survives_vault_note_deletion(tmp_path, monkeypatch
 
 def test_rebuild_preserves_generated_collision_key_source(tmp_path, monkeypatch):
     """A path-reuse mint survives both rename carry branches and rebuilds."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2919,7 +2919,7 @@ def test_rebuild_preserves_generated_collision_key_source(tmp_path, monkeypatch)
     old_path = mapped / "Original.md"
     moved_path = mapped / "Moved.md"
     (mapped / "Target.md").write_text(
-        "---\ncao:\n  key: stable-target\n---\ntarget",
+        "---\nmuseloop:\n  key: stable-target\n---\ntarget",
         encoding="utf-8",
     )
     old_path.write_text("forgotten owner", encoding="utf-8")
@@ -2934,7 +2934,7 @@ def test_rebuild_preserves_generated_collision_key_source(tmp_path, monkeypatch)
 
     old_path.rename(moved_path)
     old_path.write_text(
-        "---\ncao:\n  links:\n    - to: stable-target\n"
+        "---\nmuseloop:\n  links:\n    - to: stable-target\n"
         "      type: relates_to\n      status: active\n---\nreplacement",
         encoding="utf-8",
     )
@@ -2947,12 +2947,12 @@ def test_rebuild_preserves_generated_collision_key_source(tmp_path, monkeypatch)
                 sorted(
                     (row.source_key, row.target_key)
                     for row in db.query(MemoryRelationshipModel)
-                    .filter_by(origin="vault", source_key=replacement.cao_key)
+                    .filter_by(origin="vault", source_key=replacement.museloop_key)
                     .all()
                 )
             )
             return (
-                replacement.cao_key,
+                replacement.museloop_key,
                 replacement.note_uid,
                 replacement.status,
                 replacement.key_source,
@@ -2987,7 +2987,7 @@ def test_ordinary_reconcile_retains_contested_forgotten_rename_claim(
     tmp_path, monkeypatch, moved_name
 ):
     """A rebuild quarantine remains closed when managed refresh reconciles unchanged notes."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -2999,14 +2999,14 @@ def test_ordinary_reconcile_retains_contested_forgotten_rename_claim(
     reconcile(vault, apply=True, run_id=f"ordinary-claim-{moved_name}-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
 
     old_path.rename(moved_path)
     claimant_path.write_text(
-        f"---\ncao:\n  key: {original_key}\n---\nindependent claimant",
+        f"---\nmuseloop:\n  key: {original_key}\n---\nindependent claimant",
         encoding="utf-8",
     )
     reconcile(vault, apply=True, rebuild=True, run_id=f"ordinary-claim-{moved_name}-rebuild")
@@ -3022,12 +3022,12 @@ def test_ordinary_reconcile_retains_contested_forgotten_rename_claim(
             snapshots.append(
                 (
                     sorted(
-                        (row.vault_relpath, row.cao_key, row.status)
+                        (row.vault_relpath, row.museloop_key, row.status)
                         for row in db.query(VaultNoteModel).all()
                     ),
                     db.query(MemoryMetadataModel).filter_by(source_kind="vault").count(),
                     [
-                        (row.cao_key, row.last_known_relpath)
+                        (row.museloop_key, row.last_known_relpath)
                         for row in db.query(VaultExclusionModel).all()
                     ],
                     report.indexed,
@@ -3055,7 +3055,7 @@ def test_contested_forgotten_claim_survives_claimant_removal_and_restoration(
     tmp_path, monkeypatch, moved_name
 ):
     """Durable ownership survives a claimant removal and later restoration."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -3067,12 +3067,12 @@ def test_contested_forgotten_claim_survives_claimant_removal_and_restoration(
     reconcile(vault, apply=True, run_id=f"claim-lifecycle-{moved_name}-before")
     with Session() as db:
         original = db.query(VaultNoteModel).one()
-        original_key = original.cao_key
+        original_key = original.museloop_key
         _exclude_note(db, original)
         db.query(MemoryMetadataModel).filter_by(source_kind="vault").delete()
         db.commit()
 
-    claimant_text = f"---\ncao:\n  key: {original_key}\n---\nindependent claimant"
+    claimant_text = f"---\nmuseloop:\n  key: {original_key}\n---\nindependent claimant"
     old_path.rename(moved_path)
     claimant_path.write_text(claimant_text, encoding="utf-8")
     reconcile(vault, apply=True, rebuild=True, run_id=f"claim-lifecycle-{moved_name}-rebuild")
@@ -3088,7 +3088,7 @@ def test_contested_forgotten_claim_survives_claimant_removal_and_restoration(
     claimant_path.write_text(claimant_text, encoding="utf-8")
     reconcile(vault, apply=True, run_id=f"claim-lifecycle-{moved_name}-restored")
     with Session() as db:
-        assert db.query(VaultExclusionModel).filter_by(cao_key=original_key).count() == 1
+        assert db.query(VaultExclusionModel).filter_by(museloop_key=original_key).count() == 1
         assert db.query(MemoryMetadataModel).filter_by(source_kind="vault").count() == 0
 
 
@@ -3096,7 +3096,7 @@ def test_ordinary_reconcile_quarantines_duplicate_hash_copies_of_forgotten_note(
     tmp_path, monkeypatch
 ):
     """Ambiguous exact-hash descendants of a forgotten note are never recallable."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -3130,9 +3130,9 @@ def test_rebuild_then_ordinary_keeps_duplicate_forgotten_candidates_out_of_reade
     tmp_path, monkeypatch, copy_names
 ):
     """Reader returns the live positive control but never ambiguous forgotten copies."""
-    from cli_agent_orchestrator.services.vault import reader
-    from cli_agent_orchestrator.services.vault import reconcile as module
-    from cli_agent_orchestrator.services.vault.binding import VaultBinding
+    from museloop.services.vault import reader
+    from museloop.services.vault import reconcile as module
+    from museloop.services.vault.binding import VaultBinding
 
     Session = _session(tmp_path, monkeypatch, module)
     monkeypatch.setattr(reader, "SessionLocal", Session)
@@ -3146,7 +3146,7 @@ def test_rebuild_then_ordinary_keeps_duplicate_forgotten_candidates_out_of_reade
     with Session() as db:
         original = db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/Old.md").one()
         _exclude_note(db, original)
-        db.query(MemoryMetadataModel).filter_by(source_kind="vault", key=original.cao_key).delete()
+        db.query(MemoryMetadataModel).filter_by(source_kind="vault", key=original.museloop_key).delete()
         db.commit()
 
     old_path.unlink()
@@ -3173,12 +3173,12 @@ def test_rebuild_then_ordinary_keeps_duplicate_forgotten_candidates_out_of_reade
         policy=reader.VaultInjectionPolicy(False, "test", False),
     )
     assert (first.indexed, first.quarantined) == (second.indexed, second.quarantined) == (1, 2)
-    assert [candidate.metadata.key for candidate in candidates] == [derive_cao_key("Healthy.md")]
+    assert [candidate.metadata.key for candidate in candidates] == [derive_museloop_key("Healthy.md")]
 
 
 def test_rebuild_long_collision_identity_fits_relationship_key_contract(tmp_path, monkeypatch):
     """A replacement at a long forgotten path uses a distinct, <=60-char identity."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -3200,7 +3200,7 @@ def test_rebuild_long_collision_identity_fits_relationship_key_contract(tmp_path
         report = reconcile(vault, apply=True, rebuild=True, run_id=f"long-collision-{suffix}")
         with Session() as db:
             notes = sorted(
-                (row.vault_relpath, row.cao_key, row.status)
+                (row.vault_relpath, row.museloop_key, row.status)
                 for row in db.query(VaultNoteModel).all()
             )
             metadata = sorted(
@@ -3226,7 +3226,7 @@ def test_ordinary_reconcile_keeps_alias_carried_identity_after_unrelated_forget(
     tmp_path, monkeypatch
 ):
     """An unrelated tombstone cannot turn an edited carried rename into a candidate."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -3239,7 +3239,7 @@ def test_ordinary_reconcile_keeps_alias_carried_identity_after_unrelated_forget(
     reconcile(vault, apply=True, run_id="alias-unrelated-before")
     with Session() as db:
         carried_key = (
-            db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/Old.md").one().cao_key
+            db.query(VaultNoteModel).filter_by(vault_relpath="Mapped/Old.md").one().museloop_key
         )
 
     old_path.rename(new_path)
@@ -3262,12 +3262,12 @@ def test_ordinary_reconcile_keeps_alias_carried_identity_after_unrelated_forget(
             row.key for row in db.query(MemoryMetadataModel).filter_by(source_kind="vault").all()
         }
     assert (preview.indexed, preview.quarantined) == (applied.indexed, applied.quarantined)
-    assert (note.cao_key, note.status, metadata_keys) == (carried_key, "indexed", {carried_key})
+    assert (note.museloop_key, note.status, metadata_keys) == (carried_key, "indexed", {carried_key})
 
 
 def test_ordinary_reconcile_does_not_apply_unrelated_forget_to_edited_copy(tmp_path, monkeypatch):
     """An exclusion claim only affects paths and identities it actually implicates."""
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -3301,8 +3301,8 @@ def test_ordinary_reconcile_does_not_apply_unrelated_forget_to_edited_copy(tmp_p
 
 def test_rebuild_hyphen_boundary_collision_identity_is_sanitizer_stable(tmp_path, monkeypatch):
     """A minted replacement identity must be a stable relationship endpoint."""
-    from cli_agent_orchestrator.services.memory_service import MemoryService
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.memory_service import MemoryService
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
@@ -3328,7 +3328,7 @@ def test_rebuild_hyphen_boundary_collision_identity_is_sanitizer_stable(tmp_path
         reconcile(vault, apply=True, rebuild=True, run_id=f"hyphen-collision-{suffix}")
         with Session() as db:
             notes = sorted(
-                (row.vault_relpath, row.cao_key, row.status)
+                (row.vault_relpath, row.museloop_key, row.status)
                 for row in db.query(VaultNoteModel).all()
             )
             metadata = {
@@ -3350,12 +3350,12 @@ def test_rebuild_hyphen_boundary_collision_identity_is_sanitizer_stable(tmp_path
 
 
 def test_incremental_upsert_never_updates_native_metadata(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     (tmp_path / "vault" / "Mapped" / "Vault.md").write_text(
-        "---\ncao:\n  key: shared\n---\nvault",
+        "---\nmuseloop:\n  key: shared\n---\nvault",
         encoding="utf-8",
     )
     with Session() as db:
@@ -3385,12 +3385,12 @@ def test_incremental_upsert_never_updates_native_metadata(tmp_path, monkeypatch)
 
 
 def test_incremental_delete_never_deletes_native_metadata(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services.vault import reconcile as module
+    from museloop.services.vault import reconcile as module
 
     Session = _session(tmp_path, monkeypatch, module)
     vault = _rename_vault(tmp_path)
     note = tmp_path / "vault" / "Mapped" / "Vault.md"
-    note.write_text("---\ncao:\n  key: shared\n---\nvault", encoding="utf-8")
+    note.write_text("---\nmuseloop:\n  key: shared\n---\nvault", encoding="utf-8")
     reconcile(vault, apply=True, run_id="delete-native-before")
     with Session() as db:
         db.add(
@@ -3418,13 +3418,13 @@ def _vault(tmp_path) -> VaultSpec:
     return VaultSpec(
         id="reconcile-test",
         root=str(tmp_path / "vault"),
-        managed_folder="CAO",
+        managed_folder="MUSELOOP",
         max_note_bytes=4096,
         max_notes=100,
         max_frontmatter_bytes=1024,
         mappings=[
             FolderMapping(folder="Mapped", scope="project", scope_id="project"),
-            FolderMapping(folder="CAO", scope="global", writable=True),
+            FolderMapping(folder="MUSELOOP", scope="global", writable=True),
         ],
     )
 
@@ -3433,7 +3433,7 @@ def _rename_vault(tmp_path) -> VaultSpec:
     root = tmp_path / "vault"
     root.mkdir()
     (root / "Mapped").mkdir()
-    (root / "CAO").mkdir()
+    (root / "MUSELOOP").mkdir()
     return _vault(tmp_path)
 
 
@@ -3444,7 +3444,7 @@ def _exclude_note(db, note: VaultNoteModel) -> None:
             vault_id=note.vault_id,
             scope=note.scope,
             scope_id=note.scope_id,
-            cao_key=note.cao_key,
+            museloop_key=note.museloop_key,
             last_known_relpath=note.vault_relpath,
             content_sha256=note.content_sha256,
         )
@@ -3452,7 +3452,7 @@ def _exclude_note(db, note: VaultNoteModel) -> None:
 
 
 def _session(tmp_path, monkeypatch, module):
-    from cli_agent_orchestrator.services import memory_relationship_service
+    from museloop.services import memory_relationship_service
 
     engine = create_engine(f"sqlite:///{tmp_path / 'state.db'}")
     Base.metadata.create_all(engine)

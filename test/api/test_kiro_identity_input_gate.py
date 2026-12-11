@@ -4,7 +4,7 @@
 a Kiro terminal whose row does not record a passed identity check, whether its
 init is still running here or has ended. ``/terminals/{id}/ws`` forwards output
 but drops input for such a terminal, re-checking each input frame, and refuses
-the attach before accept only when CAO already reclaimed that runtime. AG-UI
+the attach before accept only when MUSELOOP already reclaimed that runtime. AG-UI
 approve, deny and edit answers reach a pane only through the same gate.
 """
 
@@ -26,19 +26,19 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import WebSocketDisconnect
 
-from cli_agent_orchestrator.api import main as main_module
-from cli_agent_orchestrator.clients.database import create_terminal as db_create
-from cli_agent_orchestrator.clients.database import (
+from museloop.api import main as main_module
+from museloop.clients.database import create_terminal as db_create
+from museloop.clients.database import (
     delete_terminal,
     mark_terminal_identity_verified,
     update_terminal_deferred_init_failure,
     update_terminal_deferred_init_runtime_reclaimed,
 )
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.services.agui.approval_bridge import ApprovalBridge
-from cli_agent_orchestrator.services.agui.base import RecordingUiEmitter
-from cli_agent_orchestrator.services.agui.handoff_approval import (
+from museloop.models.terminal import TerminalStatus
+from museloop.services import terminal_service
+from museloop.services.agui.approval_bridge import ApprovalBridge
+from museloop.services.agui.base import RecordingUiEmitter
+from museloop.services.agui.handoff_approval import (
     AgentHandoffWithApproval,
     ApprovalDecision,
     DeliveryError,
@@ -54,7 +54,7 @@ pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 def _row(*, identity_verified, provider="kiro_cli", failure=None, reclaimed=False):
     db_create(
         _TID,
-        "cao-session",
+        "museloop-session",
         "developer-abcd",
         provider,
         "developer",
@@ -157,7 +157,7 @@ class TestTheWriteRoutesRefuseAnUnverifiedKiroTerminal:
 
         assert pane.backend.send_keys.call_args.args[2] == "SEND-CANARY"
         pane.backend.send_special_key.assert_called_once_with(
-            "cao-session", "developer-abcd", "Enter"
+            "museloop-session", "developer-abcd", "Enter"
         )
 
 
@@ -202,7 +202,7 @@ def _pty_attach():
         backend.prepare_web_attach(s, w),
         None,
     )
-    backend.prepare_web_attach.return_value = ["tmux", "attach-session", "-t", "cao-session"]
+    backend.prepare_web_attach.return_value = ["tmux", "attach-session", "-t", "museloop-session"]
     state.backend = backend
     with (
         patch.object(main_module, "get_backend", return_value=backend),
@@ -300,7 +300,7 @@ class TestTheWebAttachIsOutputOnlyUntilVerified:
             )
 
         ws.accept.assert_awaited_once()
-        state.backend.prepare_web_attach.assert_called_once_with("cao-session", "developer-abcd")
+        state.backend.prepare_web_attach.assert_called_once_with("museloop-session", "developer-abcd")
         sent = b"".join(c.args[0] for c in ws.send_bytes.await_args_list)
         assert b"BOOT-OUTPUT" in sent
         assert state.writes == []
@@ -417,9 +417,9 @@ def approvals():
 
 @pytest.fixture
 def agui_routes(monkeypatch, approvals):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     monkeypatch.delenv("AUTH0_DOMAIN", raising=False)
-    monkeypatch.delenv("CAO_AUTH_JWKS_URI", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_JWKS_URI", raising=False)
     monkeypatch.setitem(
         app_state_items(main_module.app), "approval_bridge", ApprovalBridge(construct=approvals)
     )
@@ -447,7 +447,7 @@ class TestAgUiAnswersGoThroughTheGate:
         result = await approvals.resume(interrupt.id, ApprovalDecision(decision))
 
         assert (result.resolved, result.outcome) == (True, decision)
-        pane.backend.send_special_key.assert_called_once_with("cao-session", "developer-abcd", key)
+        pane.backend.send_special_key.assert_called_once_with("museloop-session", "developer-abcd", key)
         pane.backend.send_keys.assert_not_called()
 
     @pytest.mark.asyncio
@@ -516,7 +516,7 @@ class TestAgUiAnswersGoThroughTheGate:
         if status_code == 200:
             assert response.json()["outcome"] == "approve"
             pane.backend.send_special_key.assert_called_once_with(
-                "cao-session", "developer-abcd", "Enter"
+                "museloop-session", "developer-abcd", "Enter"
             )
         else:
             detail = response.json()["detail"]
@@ -530,7 +530,7 @@ class TestAgUiAnswersGoThroughTheGate:
         self, pane, approvals
     ):
         pytest.importorskip("ag_ui")
-        from cli_agent_orchestrator.services.agui.run_plane import run_plane_stream
+        from museloop.services.agui.run_plane import run_plane_stream
 
         _row(identity_verified=False)
         interrupt = _claude_permission_interrupt(approvals)

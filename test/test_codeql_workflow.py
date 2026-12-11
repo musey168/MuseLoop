@@ -119,4 +119,4 @@ def test_queries_run_and_upload_against_the_default_pr_merge_revision(scan_actio
 def test_ci_definitions_have_repository_maintainer_ownership(pattern):
     codeowners = (GITHUB / "CODEOWNERS").read_text(encoding="utf-8")
     entries = [line.split("#", 1)[0].split() for line in codeowners.splitlines()]
-    assert [pattern, "@awslabs/multiq"] in entries
+    assert [pattern, "@musey168/multiq"] in entries

@@ -1,8 +1,8 @@
-"""`cao workflow run` / `resume` turn a refusal into the next action (issue #583 Bolt 3).
+"""`museloop workflow run` / `resume` turn a refusal into the next action (issue #583 Bolt 3).
 
 The APPROVE step of FR-10's sequence, at the human surface. Before this unit a refusal reached the
 operator as whatever ``_extract_detail`` made of it, with no distinction between "approve this plan"
-and "CAO failed its own freeze" beyond a status code the CLI never showed.
+and "MUSELOOP failed its own freeze" beyond a status code the CLI never showed.
 
 The two that carry the load:
 
@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands import workflow as wf
+from museloop.cli.commands import workflow as wf
 
 PLAN_ID = "plan-v1:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -95,7 +95,7 @@ def test_a_failed_freeze_does_not_offer_an_approval(runner, monkeypatch):
     result = runner.invoke(wf.workflow, ["run", "wf"])
 
     assert result.exit_code != 0
-    assert "cao workflow approve" not in result.output, (
+    assert "museloop workflow approve" not in result.output, (
         "no identifier exists to approve; offering the command sends the operator to grant something "
         "that cannot be named"
     )
@@ -114,7 +114,7 @@ def test_the_resume_verb_reports_a_refusal_the_same_way(runner, monkeypatch):
 
     result = runner.invoke(wf.workflow, ["resume", "some-run"])
 
-    assert f"cao workflow approve {PLAN_ID}" in result.output
+    assert f"museloop workflow approve {PLAN_ID}" in result.output
 
 
 def test_an_ordinary_error_is_unaffected(runner, monkeypatch):
@@ -135,7 +135,7 @@ def test_an_ordinary_error_is_unaffected(runner, monkeypatch):
     result = runner.invoke(wf.workflow, ["run", "wf"])
 
     assert "workflow inputs exceed 65536 bytes" in result.output
-    assert "cao workflow approve" not in result.output
+    assert "museloop workflow approve" not in result.output
 
 
 @pytest.mark.parametrize(
@@ -153,7 +153,7 @@ def test_an_ordinary_error_is_unaffected(runner, monkeypatch):
 def test_approval_output_has_one_human_command_for_all_paths(
     runner, monkeypatch, args, server_variant, as_json
 ):
-    command = f"cao workflow approve {PLAN_ID}"
+    command = f"museloop workflow approve {PLAN_ID}"
     human_message = (
         f"Plan '{PLAN_ID}' needs human approval before it can run: "
         + f"an operator approves it with `{command}`, then runs it again."
@@ -187,14 +187,14 @@ def test_approval_output_has_one_human_command_for_all_paths(
     assert result.output.count(command) == 1
     assert "Approve it with:" not in result.output
     for line in result.output.splitlines():
-        assert not line.removeprefix("Error: ").startswith("cao workflow approve")
+        assert not line.removeprefix("Error: ").startswith("museloop workflow approve")
 
 
 def test_both_skill_examples_frame_approval_as_a_user_decision():
     root = Path(__file__).resolve().parents[3]
     for path in [
-        root / "skills/cao-workflow/SKILL.md",
-        root / "src/cli_agent_orchestrator/skills/cao-workflow/SKILL.md",
+        root / "skills/museloop-workflow/SKILL.md",
+        root / "src/museloop/skills/museloop-workflow/SKILL.md",
     ]:
         source = path.read_text()
         assert "(you must not; no tool does)" in source
@@ -204,7 +204,7 @@ def test_both_skill_examples_frame_approval_as_a_user_decision():
 
 
 def test_identity_refusal_does_not_invent_retry(runner, monkeypatch):
-    message = "CAO could not compute a plan identifier. Gitignore the large untracked files."
+    message = "MUSELOOP could not compute a plan identifier. Gitignore the large untracked files."
     payload = {"detail": {"kind": "plan_identity_unavailable", "plan_id": None, "message": message}}
     response = SimpleNamespace(
         status_code=503, json=lambda: payload, text=json.dumps(payload), headers={}

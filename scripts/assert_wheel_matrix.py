@@ -51,7 +51,7 @@ from typing import Dict, List, Optional, Sequence
 # WINDOWS AND macOS x86_64 ARE DELIBERATELY ABSENT. Interview Q2 named four platforms; two of
 # them cannot be delivered as a working install:
 #
-#   * `win_amd64` — `cli_agent_orchestrator` cannot be imported on Windows at all (four
+#   * `win_amd64` — `museloop` cannot be imported on Windows at all (four
 #     modules import `fcntl` at module scope, and the backend is tmux).
 #   * `macosx_*_x86_64` — this project floors at `cryptography>=50.0.0` for two HIGH CVEs, and
 #     cryptography ships no Intel-macOS wheel at 49.0.0 or above, so an Intel Mac must compile

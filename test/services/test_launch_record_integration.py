@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.services.terminal_service import create_terminal
+from museloop.models.agent_profile import AgentProfile
+from museloop.services.terminal_service import create_terminal
 
 # kiro_cli with the made-up profile "developer" stands in for any provider, so
 # the Kiro agent-store check (#1074) is skipped and the double reports a passed
@@ -23,17 +23,17 @@ def _patch_create_terminal_collaborators(test_fn):
     in-memory DB via ``isolated_memory_db`` -- and the ``db_create_terminal``
     mock writes the real terminal row (``_wire_common_mocks``)."""
     decorators = [
-        patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session"),
-        patch("cli_agent_orchestrator.services.terminal_service.status_monitor"),
-        patch("cli_agent_orchestrator.services.terminal_service.fifo_manager"),
-        patch("cli_agent_orchestrator.services.terminal_service.FIFO_DIR"),
-        patch("cli_agent_orchestrator.services.terminal_service.provider_manager"),
-        patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal"),
-        patch("cli_agent_orchestrator.backends.registry._backend"),
-        patch("cli_agent_orchestrator.services.terminal_service.generate_window_name"),
-        patch("cli_agent_orchestrator.services.terminal_service.generate_session_name"),
-        patch("cli_agent_orchestrator.services.terminal_service.generate_terminal_id"),
-        patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile"),
+        patch("museloop.services.terminal_service.delete_terminals_by_session"),
+        patch("museloop.services.terminal_service.status_monitor"),
+        patch("museloop.services.terminal_service.fifo_manager"),
+        patch("museloop.services.terminal_service.FIFO_DIR"),
+        patch("museloop.services.terminal_service.provider_manager"),
+        patch("museloop.services.terminal_service.db_create_terminal"),
+        patch("museloop.backends.registry._backend"),
+        patch("museloop.services.terminal_service.generate_window_name"),
+        patch("museloop.services.terminal_service.generate_session_name"),
+        patch("museloop.services.terminal_service.generate_terminal_id"),
+        patch("museloop.services.terminal_service.agent_profiles.load_agent_profile"),
     ]
     for decorator in reversed(decorators):
         test_fn = decorator(test_fn)
@@ -53,7 +53,7 @@ def _wire_common_mocks(
     profile=None,
 ):
     mock_gen_id.return_value = "test1234"
-    mock_gen_session.return_value = "cao-session"
+    mock_gen_session.return_value = "museloop-session"
     mock_gen_window.return_value = "developer-abcd"
     mock_tmux.session_exists.return_value = False
     mock_load_profile.return_value = profile or AgentProfile(
@@ -70,7 +70,7 @@ def _wire_common_mocks(
 
 
 def _real_db_create_terminal(*args, **kwargs):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     return database.create_terminal(*args, **kwargs)
 
@@ -92,7 +92,7 @@ class TestLaunchRecordOnCreate:
         mock_status_monitor,
         mock_delete_terminals_by_session,
     ):
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         _wire_common_mocks(
             mock_load_profile,
@@ -109,7 +109,7 @@ class TestLaunchRecordOnCreate:
 
         record = database.get_launch_record(result.id)
         assert record is not None
-        assert record["session_name"] == "cao-session"
+        assert record["session_name"] == "museloop-session"
         assert record["provider"] == "kiro_cli"
         assert record["target_name"] == "developer"
         assert record["target_kind"] == "installed"
@@ -131,9 +131,9 @@ class TestLaunchRecordOnCreate:
         mock_status_monitor,
         mock_delete_terminals_by_session,
     ):
-        """Mutation guard: target_kind must come from CAO_WORKFLOW_RUN_ID presence,
+        """Mutation guard: target_kind must come from MUSELOOP_WORKFLOW_RUN_ID presence,
         not merely from being an installed profile."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         _wire_common_mocks(
             mock_load_profile,
@@ -150,7 +150,7 @@ class TestLaunchRecordOnCreate:
             "kiro_cli",
             "developer",
             new_session=True,
-            env_vars={"CAO_WORKFLOW_RUN_ID": "run-1", "CAO_WORKFLOW_STEP_ID": "step-1"},
+            env_vars={"MUSELOOP_WORKFLOW_RUN_ID": "run-1", "MUSELOOP_WORKFLOW_STEP_ID": "step-1"},
         )
 
         record = database.get_launch_record(result.id)
@@ -160,10 +160,10 @@ class TestLaunchRecordOnCreate:
         """Unit test of the classifier create_terminal calls (full ephemeral
         launch requires registry binding well beyond this issue's scope;
         see ``test_ephemeral_service.py`` for that flow)."""
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _classify_launch_target_kind,
         )
-        from cli_agent_orchestrator.utils import agent_profiles
+        from museloop.utils import agent_profiles
 
         assert (
             _classify_launch_target_kind(agent_profiles.ProfileSource.EPHEMERAL, None)
@@ -173,23 +173,23 @@ class TestLaunchRecordOnCreate:
     def test_classify_launch_target_kind_workflow_beats_ephemeral(self):
         """Mutation guard: the workflow signal must be checked FIRST -- a
         workflow-step terminal using an ephemeral profile is still 'workflow'."""
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _classify_launch_target_kind,
         )
-        from cli_agent_orchestrator.utils import agent_profiles
+        from museloop.utils import agent_profiles
 
         assert (
             _classify_launch_target_kind(
-                agent_profiles.ProfileSource.EPHEMERAL, {"CAO_WORKFLOW_RUN_ID": "run-1"}
+                agent_profiles.ProfileSource.EPHEMERAL, {"MUSELOOP_WORKFLOW_RUN_ID": "run-1"}
             )
             == "workflow"
         )
 
     def test_classify_launch_target_kind_installed_default(self):
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _classify_launch_target_kind,
         )
-        from cli_agent_orchestrator.utils import agent_profiles
+        from museloop.utils import agent_profiles
 
         assert (
             _classify_launch_target_kind(agent_profiles.ProfileSource.INSTALLED, None)
@@ -208,13 +208,13 @@ class TestLaunchRecordOnCreate:
         test_launch_record_write_failure_never_fails_create)."""
         import logging
 
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _record_launch_best_effort,
         )
 
         inputs = dict(
             terminal_id="test1234",
-            session_name="cao-session",
+            session_name="museloop-session",
             provider="kiro_cli",
             target_name="developer",
             target_kind="not-a-real-kind",
@@ -227,7 +227,7 @@ class TestLaunchRecordOnCreate:
 
         with (
             patch(
-                "cli_agent_orchestrator.services.terminal_service.db_create_launch_record"
+                "museloop.services.terminal_service.db_create_launch_record"
             ) as mock_db_create,
             caplog.at_level(logging.WARNING),
         ):
@@ -266,7 +266,7 @@ class TestLaunchRecordOnCreate:
         )
 
         with patch(
-            "cli_agent_orchestrator.services.terminal_service.db_create_launch_record",
+            "museloop.services.terminal_service.db_create_launch_record",
             side_effect=RuntimeError("db is down"),
         ):
             result = await create_terminal("kiro_cli", "developer", new_session=True)
@@ -292,7 +292,7 @@ class TestLaunchRecordOnTeardown:
         mock_status_monitor,
         mock_delete_terminals_by_session,
     ):
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         _wire_common_mocks(
             mock_load_profile,
@@ -321,7 +321,7 @@ class TestLaunchRecordOnTeardown:
         ``finalize_launch_records`` itself to raise, bypassing ITS internal
         try/except entirely, and confirm the outer wrapper still absorbs it so
         the terminal row delete reports success."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         with database.SessionLocal() as db:
             db.add(
@@ -344,7 +344,7 @@ class TestLaunchRecordOnTeardown:
 
     def test_finalize_best_effort_wrapper_absorbs_exception(self):
         """Direct unit test of the defense-in-depth wrapper itself."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         with patch.object(
             database, "finalize_launch_records", side_effect=RuntimeError("db is down")
@@ -378,8 +378,8 @@ class TestTeardownDuringCreate:
     ):
         """The window closes during ``initialize()``, which still returns True
         (e.g. Claude Code's input-ready check gives up on a failed capture)."""
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.clients import database
+        from museloop.services import terminal_service
 
         _wire_common_mocks(
             mock_load_profile,
@@ -430,8 +430,8 @@ class TestTeardownDuringCreate:
     ):
         """The re-read finds the row, so it leaves the record open; the
         teardown that lands right after it stamps its own reason."""
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.clients import database
+        from museloop.services import terminal_service
 
         _wire_common_mocks(
             mock_load_profile,
@@ -487,8 +487,8 @@ class TestRecheckFailureNeverFailsCreate:
         logs it instead, and the record stays open for the live terminal."""
         import logging
 
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.services import terminal_service
+        from museloop.clients import database
+        from museloop.services import terminal_service
 
         _wire_common_mocks(
             mock_load_profile,
@@ -539,7 +539,7 @@ class TestReusedTerminalId:
         second teardown closes only the second record."""
         from datetime import datetime, timedelta, timezone
 
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         _wire_common_mocks(
             mock_load_profile,
@@ -606,10 +606,10 @@ class TestLaunchRecordPrivacy:
         in every free-text input a launch has: the initial message, the
         terminal description and metadata, an env value, and the profile's
         description and system prompt. Then both tables are dumped whole."""
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.models.terminal import TerminalStatus
-        from cli_agent_orchestrator.services import status_monitor
-        from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+        from museloop.clients import database
+        from museloop.models.terminal import TerminalStatus
+        from museloop.services import status_monitor
+        from museloop.services.status_monitor import StatusMonitor
 
         canary = "synthetic-canary-7b4e02"
         _wire_common_mocks(
@@ -637,7 +637,7 @@ class TestLaunchRecordPrivacy:
             metadata={"note": canary},
             env_vars={"PROBE_VALUE": canary},
         )
-        with patch("cli_agent_orchestrator.backends.registry.get_backend") as mock_get_backend:
+        with patch("museloop.backends.registry.get_backend") as mock_get_backend:
             mock_get_backend.return_value.supports_event_inbox.return_value = False
             StatusMonitor()._apply_detection(result.id, TerminalStatus.PROCESSING)
         # On the event loop the transition is only queued: wait for the
@@ -682,7 +682,7 @@ class TestClaudeCodeProviderSessionId:
     ):
         import uuid as uuid_mod
 
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         _wire_common_mocks(
             mock_load_profile,
@@ -721,7 +721,7 @@ class TestClaudeCodeProviderSessionId:
     ):
         """AC: 'Given a resumed launch, then it still uses --resume, as today.'
         Mutation guard: session_id must stay None, not merely be ignored."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         _wire_common_mocks(
             mock_load_profile,
@@ -769,7 +769,7 @@ class TestClaudeCodeProviderSessionId:
     ):
         """Mutation guard: the uuid generation is gated on provider == claude_code,
         not a bare 'resume_session_id is falsy' check."""
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         _wire_common_mocks(
             mock_load_profile,

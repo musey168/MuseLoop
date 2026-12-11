@@ -11,7 +11,7 @@ What this file adds is agreement **between** the artifacts that describe the pin
 ``PIN.json``, the vendored files, the vendoring script, and the validator's own
 notion of which schema id it supports. Each of those states the same facts, and
 nothing previously required them to agree, so any one could drift and the suite
-would stay green while CAO validated against a schema it no longer claimed to
+would stay green while MUSELOOP validated against a schema it no longer claimed to
 support.
 
 Deliberately **not** duplicated: ``test_vendored_bytes_hash_to_recorded_value``,
@@ -34,7 +34,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.validation import (
+from museloop.agent_plugins.validation import (
     MCP_SCHEMA_FILENAME,
     PLUGIN_SCHEMA_FILENAME,
     load_pinned_schema,
@@ -42,7 +42,7 @@ from cli_agent_orchestrator.agent_plugins.validation import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-VENDOR_DIR = REPO_ROOT / "src" / "cli_agent_orchestrator" / "schemas" / "agent_plugins" / "1.0.0"
+VENDOR_DIR = REPO_ROOT / "src" / "museloop" / "schemas" / "agent_plugins" / "1.0.0"
 PIN_PATH = VENDOR_DIR / "PIN.json"
 VENDOR_SCRIPT = REPO_ROOT / "scripts" / "vendor_agent_plugins_schemas.py"
 
@@ -68,7 +68,7 @@ class TestThePinIsSelfDescribing:
     def test_the_pinned_commit_is_a_full_hash(self, pin: dict) -> None:
         """An abbreviated hash is ambiguous, so it cannot serve as a pin.
 
-        The commit is the only field that lets a reviewer fetch exactly what CAO
+        The commit is the only field that lets a reviewer fetch exactly what MUSELOOP
         vendored; a prefix would let two different upstream states satisfy it.
         """
         assert FULL_SHA.match(pin["specification_commit"]), pin["specification_commit"]
@@ -124,7 +124,7 @@ class TestTheArtifactsAgreeWithEachOther:
     def test_the_validator_supports_exactly_the_pinned_id(self, pin: dict, filename: str) -> None:
         """``supported_schema_id`` is what a plugin's ``$schema`` is compared against.
 
-        This is the assertion that ties acceptance to the pin: without it, CAO could
+        This is the assertion that ties acceptance to the pin: without it, MUSELOOP could
         vendor 1.0.0 and accept a different version's id, or reject the very
         documents it ships.
         """

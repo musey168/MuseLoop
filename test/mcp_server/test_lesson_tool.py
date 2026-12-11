@@ -2,16 +2,16 @@
 
 The tool used to call ``is_learning_enabled()`` and instantiate
 ``MemoryService()`` in the agent's own process, so it failed outright for any
-agent that does not share a filesystem with cao-server, and an unreadable
+agent that does not share a filesystem with museloop-server, and an unreadable
 ``settings.json`` resolved to ``{"disabled": true}`` — which
-``skills/cao-learning`` tells agents to skip SILENTLY, so the lesson vanished
+``skills/museloop-learning`` tells agents to skip SILENTLY, so the lesson vanished
 with no error anywhere. It now calls ``POST /lessons``.
 
 The translation rules match the outcome tools (see test_outcome_tools.py):
 
 * the route's learning gate 404 — and ONLY a 404 carrying
   ``LEARNING_DISABLED_CODE`` — becomes ``disabled: True``;
-* a generic 404 (route missing on an older cao-server, or a proxy that does not
+* a generic 404 (route missing on an older museloop-server, or a proxy that does not
   know the path) stays an explicit failure;
 * a 503 (settings unreadable) and a transport failure are never ``disabled``.
 
@@ -29,13 +29,13 @@ import requests
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.mcp_server.server import store_lesson
+from museloop.clients.database import Base
+from museloop.mcp_server.server import store_lesson
 
-LEARNING_TARGET = "cli_agent_orchestrator.services.settings_service.is_learning_enabled"
-CAPABILITY_TARGET = "cli_agent_orchestrator.utils.agent_profiles.profile_declares_capability"
-METADATA_TARGET = "cli_agent_orchestrator.api.main.get_terminal_metadata"
-MEMORY_SERVICE_TARGET = "cli_agent_orchestrator.api.main._get_memory_service"
+LEARNING_TARGET = "museloop.services.settings_service.is_learning_enabled"
+CAPABILITY_TARGET = "museloop.utils.agent_profiles.profile_declares_capability"
+METADATA_TARGET = "museloop.api.main.get_terminal_metadata"
+MEMORY_SERVICE_TARGET = "museloop.api.main._get_memory_service"
 
 
 def _run(coro):
@@ -56,7 +56,7 @@ def _store(**overrides):
 @pytest.fixture
 def server_side(tmp_path):
     """Give the route a tmp MemoryService, a caller record and the capability."""
-    from cli_agent_orchestrator.services.memory_service import MemoryService
+    from museloop.services.memory_service import MemoryService
 
     engine = create_engine(
         f"sqlite:///{tmp_path / 'lesson.db'}", connect_args={"check_same_thread": False}
@@ -71,9 +71,9 @@ def server_side(tmp_path):
         "agent_profile": "retrospector",
     }
     with (
-        patch("cli_agent_orchestrator.clients.database.SessionLocal", factory),
+        patch("museloop.clients.database.SessionLocal", factory),
         patch(
-            "cli_agent_orchestrator.services.memory_service._is_memory_enabled",
+            "museloop.services.memory_service._is_memory_enabled",
             return_value=True,
         ),
         patch(MEMORY_SERVICE_TARGET, return_value=service),
@@ -137,7 +137,7 @@ class TestStoreLessonOverHttp:
         assert mcp_over_testclient.requests == []
 
     def test_no_terminal_id_issues_no_request(self, mcp_over_testclient, server_side, monkeypatch):
-        monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
         with patch(LEARNING_TARGET, return_value=True):
             result = _run(_store())
         assert result["success"] is False
@@ -161,7 +161,7 @@ class TestStoreLessonFailureTranslation:
     """The honesty rules: only a feature gate may read as "disabled"."""
 
     def test_disabled_learning_returns_a_disabled_payload(self, mcp_over_testclient, server_side):
-        from cli_agent_orchestrator.services.outcome_service import LEARNING_DISABLED_CODE
+        from museloop.services.outcome_service import LEARNING_DISABLED_CODE
 
         with patch(LEARNING_TARGET, return_value=False):
             result = _run(_store())
@@ -171,15 +171,15 @@ class TestStoreLessonFailureTranslation:
 
     def test_unreadable_settings_is_not_disabled(self, mcp_over_testclient, server_side):
         """The regression this issue is about: a filesystem fault is not an opt-out."""
-        from cli_agent_orchestrator.services.settings_service import LearningStatus
+        from museloop.services.settings_service import LearningStatus
 
         unreadable = LearningStatus(
-            False, True, "CAO settings.json could not be read (PermissionError)"
+            False, True, "MUSELOOP settings.json could not be read (PermissionError)"
         )
         with (
             patch(LEARNING_TARGET, return_value=False),
             patch(
-                "cli_agent_orchestrator.services.settings_service.learning_status",
+                "museloop.services.settings_service.learning_status",
                 return_value=unreadable,
             ),
         ):
@@ -192,7 +192,7 @@ class TestStoreLessonFailureTranslation:
         self, mcp_over_testclient, server_side, monkeypatch
     ):
         """#744: the down-server path was untested and surfaced a raw exception."""
-        from cli_agent_orchestrator.mcp_server import utils as mcp_utils
+        from museloop.mcp_server import utils as mcp_utils
 
         def boom(*_a, **_kw):
             raise requests.ConnectionError("connection refused")
@@ -202,11 +202,11 @@ class TestStoreLessonFailureTranslation:
             result = _run(_store())
         assert result["success"] is False
         assert "disabled" not in result, result
-        assert "connect to cao-server" in result["error"]
+        assert "connect to museloop-server" in result["error"]
 
     @staticmethod
     def _patch_lessons_404(monkeypatch, detail: str):
-        from cli_agent_orchestrator.mcp_server import utils as mcp_utils
+        from museloop.mcp_server import utils as mcp_utils
 
         class _Resp:
             status_code = 404
@@ -235,7 +235,7 @@ class TestStoreLessonFailureTranslation:
         assert "Not Found" in result["error"]
 
     def test_gate_404_still_reads_as_disabled(self, mcp_over_testclient, server_side, monkeypatch):
-        from cli_agent_orchestrator.services.outcome_service import (
+        from museloop.services.outcome_service import (
             LEARNING_DISABLED_CODE,
             LEARNING_DISABLED_MESSAGE,
         )
@@ -250,7 +250,7 @@ class TestStoreLessonFailureTranslation:
         self, mcp_over_testclient, server_side, monkeypatch
     ):
         """A repairable on-disk state must not collapse into a generic 500 string."""
-        from cli_agent_orchestrator.services.memory_service import MemoryPartialWriteError
+        from museloop.services.memory_service import MemoryPartialWriteError
 
         with (
             patch(LEARNING_TARGET, return_value=True),
@@ -274,14 +274,14 @@ class TestStoreLessonFailureTranslation:
 
 
 class TestCapabilityHelperLivesServerSide:
-    """The capability list is on the cao-server node, so the check must be too.
+    """The capability list is on the museloop-server node, so the check must be too.
 
     An agent that cannot read the profile store used to fail closed here and be
     refused a write it was authorized for.
     """
 
     def test_reads_the_profile_frontmatter(self):
-        from cli_agent_orchestrator.utils.agent_profiles import profile_declares_capability
+        from museloop.utils.agent_profiles import profile_declares_capability
 
         # Built-in retrospector declares the capability.
         assert profile_declares_capability("retrospector", "store_lesson") is True
@@ -295,10 +295,10 @@ class TestCapabilityHelperLivesServerSide:
         """A PermissionError reading the profile store is not a known "no" — it
         must not be swallowed into False, which would answer a confident 403 to
         an authorization question the lookup never actually answered."""
-        from cli_agent_orchestrator.utils.agent_profiles import profile_declares_capability
+        from museloop.utils.agent_profiles import profile_declares_capability
 
         with patch(
-            "cli_agent_orchestrator.utils.agent_profiles._read_agent_profile_source",
+            "museloop.utils.agent_profiles._read_agent_profile_source",
             side_effect=PermissionError("Permission denied"),
         ):
             with pytest.raises(RuntimeError):

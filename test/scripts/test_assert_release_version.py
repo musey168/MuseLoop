@@ -90,14 +90,14 @@ def _write_tree(
     pyproject: str = "2.5.4",
     lock: str = "2.5.4",
     devcontainer: str | None = "2.5.4",
-    name: str = "cli-agent-orchestrator",
+    name: str = "museloop",
 ) -> Dict[str, Path]:
     """A minimal tree carrying the three version sources the guard reads."""
     root.mkdir(parents=True, exist_ok=True)
     paths = {
         "pyproject": root / "pyproject.toml",
         "lock": root / "uv.lock",
-        "devcontainer": root / ".devcontainer" / "features" / "cao" / "devcontainer-feature.json",
+        "devcontainer": root / ".devcontainer" / "features" / "museloop" / "devcontainer-feature.json",
     }
     paths["pyproject"].write_text(
         f'[project]\nname = "{name}"\nversion = "{pyproject}"\n', encoding="utf-8"
@@ -117,7 +117,7 @@ def _write_tree(
     paths["devcontainer"].parent.mkdir(parents=True)
     if devcontainer is not None:
         paths["devcontainer"].write_text(
-            json.dumps({"id": "cao", "version": devcontainer}), encoding="utf-8"
+            json.dumps({"id": "museloop", "version": devcontainer}), encoding="utf-8"
         )
     return paths
 
@@ -160,7 +160,7 @@ class _FakeIndexes:
     def __call__(self, url: str) -> int:
         self.asked.append(url)
         for index, versions in self.present.items():
-            prefix = f"{index}/pypi/cli-agent-orchestrator/"
+            prefix = f"{index}/pypi/museloop/"
             if url.startswith(prefix):
                 version = url[len(prefix) :].removesuffix("/json")
                 return 200 if version in versions else 404
@@ -219,7 +219,7 @@ class TestTreeComparison:
 
     def test_lock_version_picks_the_editable_root_not_a_same_named_registry_entry(self, tmp_path):
         paths = _write_tree(tmp_path, lock="2.5.4")
-        assert arv.lock_version("cli-agent-orchestrator", paths["lock"]) == "2.5.4"
+        assert arv.lock_version("museloop", paths["lock"]) == "2.5.4"
         assert arv.lock_version("not-in-lock", paths["lock"]) is None
 
     def test_no_tag_checks_the_tree_against_itself(self, tmp_path):
@@ -245,12 +245,12 @@ class TestWhichIndexIsAsked:
 
     def test_the_url_shape_is_the_json_api_of_the_given_index(self):
         assert (
-            arv.version_url(arv.TESTPYPI, "cli-agent-orchestrator", "2.5.4")
-            == "https://test.pypi.org/pypi/cli-agent-orchestrator/2.5.4/json"
+            arv.version_url(arv.TESTPYPI, "museloop", "2.5.4")
+            == "https://test.pypi.org/pypi/museloop/2.5.4/json"
         )
         assert (
-            arv.version_url("https://pypi.org/", "cli-agent-orchestrator", "2.5.4")
-            == "https://pypi.org/pypi/cli-agent-orchestrator/2.5.4/json"
+            arv.version_url("https://pypi.org/", "museloop", "2.5.4")
+            == "https://pypi.org/pypi/museloop/2.5.4/json"
         )
 
     def test_no_index_means_no_network_call(self, tmp_path):
@@ -269,8 +269,8 @@ class TestWhichIndexIsAsked:
         )
         assert report.ok
         assert fake.asked == [
-            "https://test.pypi.org/pypi/cli-agent-orchestrator/2.5.4/json",
-            "https://pypi.org/pypi/cli-agent-orchestrator/2.5.4/json",
+            "https://test.pypi.org/pypi/museloop/2.5.4/json",
+            "https://pypi.org/pypi/museloop/2.5.4/json",
         ]
 
     def test_scenario_a_testpypi_only_version_is_refused_on_the_release_path(self, tmp_path):
@@ -299,7 +299,7 @@ class TestWhichIndexIsAsked:
             fetch_status=fake,
         )
         assert report.ok
-        assert fake.asked == ["https://test.pypi.org/pypi/cli-agent-orchestrator/2.4.1/json"]
+        assert fake.asked == ["https://test.pypi.org/pypi/museloop/2.4.1/json"]
 
     def test_a_pypi_dispatch_asks_pypi_and_refuses_what_pypi_has(self, tmp_path):
         fake = _FakeIndexes(REAL_DIVERGENCE)

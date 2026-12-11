@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.qwen_cli import (
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.qwen_cli import (
     IDLE_FOOTER_PATTERN,
     PROCESSING_FOOTER_PATTERN,
     ProviderError,
@@ -17,13 +17,13 @@ from cli_agent_orchestrator.providers.qwen_cli import (
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
-WHICH_QWEN = "cli_agent_orchestrator.providers.qwen_cli.shutil.which"
-LOAD_PROFILE = "cli_agent_orchestrator.providers.qwen_cli.load_agent_profile"
+WHICH_QWEN = "museloop.providers.qwen_cli.shutil.which"
+LOAD_PROFILE = "museloop.providers.qwen_cli.load_agent_profile"
 
 
 @pytest.fixture(autouse=True)
 def isolate_qwen_journals(monkeypatch, tmp_path):
-    monkeypatch.setattr("cli_agent_orchestrator.providers.qwen_cli.CAO_HOME_DIR", tmp_path)
+    monkeypatch.setattr("museloop.providers.qwen_cli.MUSELOOP_HOME_DIR", tmp_path)
 
 
 def load_fixture(name: str) -> str:
@@ -173,8 +173,8 @@ def test_screen_status_unknown_when_no_markers():
 
 
 @pytest.mark.asyncio
-@patch("cli_agent_orchestrator.providers.qwen_cli.asyncio.sleep", return_value=None)
-@patch("cli_agent_orchestrator.providers.qwen_cli.get_backend")
+@patch("museloop.providers.qwen_cli.asyncio.sleep", return_value=None)
+@patch("museloop.providers.qwen_cli.get_backend")
 async def test_handle_startup_dialog_dismisses_then_returns_on_ready(mock_backend, _sleep):
     backend = mock_backend.return_value
     backend.get_history.side_effect = [
@@ -188,8 +188,8 @@ async def test_handle_startup_dialog_dismisses_then_returns_on_ready(mock_backen
 
 
 @pytest.mark.asyncio
-@patch("cli_agent_orchestrator.providers.qwen_cli.asyncio.sleep", return_value=None)
-@patch("cli_agent_orchestrator.providers.qwen_cli.get_backend")
+@patch("museloop.providers.qwen_cli.asyncio.sleep", return_value=None)
+@patch("museloop.providers.qwen_cli.get_backend")
 async def test_handle_startup_dialog_noop_when_already_ready(mock_backend, _sleep):
     backend = mock_backend.return_value
     backend.get_history.return_value = "  YOLO mode (shift + tab to cycle)"
@@ -197,10 +197,10 @@ async def test_handle_startup_dialog_noop_when_already_ready(mock_backend, _slee
     backend.send_special_key.assert_not_called()
 
 
-@patch("cli_agent_orchestrator.providers.qwen_cli.get_server_settings")
+@patch("museloop.providers.qwen_cli.get_server_settings")
 @pytest.mark.asyncio
-@patch("cli_agent_orchestrator.providers.qwen_cli.asyncio.sleep", return_value=None)
-@patch("cli_agent_orchestrator.providers.qwen_cli.get_backend")
+@patch("museloop.providers.qwen_cli.asyncio.sleep", return_value=None)
+@patch("museloop.providers.qwen_cli.get_backend")
 async def test_handle_startup_dialog_default_timeout_and_empty_output(
     mock_backend, _sleep, mock_settings
 ):
@@ -232,9 +232,9 @@ async def test_startup_waits_for_first_dialog_beyond_idle_gap():
         return "YOLO mode (shift + tab to cycle)"
 
     with (
-        patch("cli_agent_orchestrator.providers.qwen_cli.time") as clock,
-        patch("cli_agent_orchestrator.providers.qwen_cli.asyncio.sleep", side_effect=tick),
-        patch("cli_agent_orchestrator.providers.qwen_cli.get_backend") as backend,
+        patch("museloop.providers.qwen_cli.time") as clock,
+        patch("museloop.providers.qwen_cli.asyncio.sleep", side_effect=tick),
+        patch("museloop.providers.qwen_cli.get_backend") as backend,
     ):
         clock.monotonic.side_effect = lambda: now[0]
         backend.return_value.get_history.side_effect = history
@@ -259,9 +259,9 @@ async def test_startup_resets_idle_gap_after_each_dialog():
         return output
 
     with (
-        patch("cli_agent_orchestrator.providers.qwen_cli.time") as clock,
-        patch("cli_agent_orchestrator.providers.qwen_cli.asyncio.sleep", side_effect=tick),
-        patch("cli_agent_orchestrator.providers.qwen_cli.get_backend") as backend,
+        patch("museloop.providers.qwen_cli.time") as clock,
+        patch("museloop.providers.qwen_cli.asyncio.sleep", side_effect=tick),
+        patch("museloop.providers.qwen_cli.get_backend") as backend,
     ):
         clock.monotonic.side_effect = lambda: now[0]
         backend.return_value.get_history.side_effect = history
@@ -278,9 +278,9 @@ async def test_startup_outer_cap_bounds_wait_without_dialogs():
         now[0] += seconds
 
     with (
-        patch("cli_agent_orchestrator.providers.qwen_cli.time") as clock,
-        patch("cli_agent_orchestrator.providers.qwen_cli.asyncio.sleep", side_effect=tick),
-        patch("cli_agent_orchestrator.providers.qwen_cli.get_backend") as backend,
+        patch("museloop.providers.qwen_cli.time") as clock,
+        patch("museloop.providers.qwen_cli.asyncio.sleep", side_effect=tick),
+        patch("museloop.providers.qwen_cli.get_backend") as backend,
     ):
         clock.monotonic.side_effect = lambda: now[0]
         backend.return_value.get_history.return_value = None
@@ -413,8 +413,8 @@ def test_build_command_includes_yolo_and_model():
 
 def test_build_command_excludes_native_send_message():
     """qwen-code ships a native ``send_message`` team tool whose bare name
-    collides with cao-mcp-server's ``send_message`` (exposed to qwen as
-    ``mcp__cao-mcp-server__send_message``). Told to "send_message", the model
+    collides with museloop-mcp-server's ``send_message`` (exposed to qwen as
+    ``mcp__museloop-mcp-server__send_message``). Told to "send_message", the model
     picks the native tool → "No active team" → assign/handoff callbacks never
     route back to the supervisor. We exclude it so only the MCP tool remains.
     See issue #376.
@@ -432,7 +432,7 @@ def test_build_command_without_profile_has_no_system_prompt():
 
 
 def test_build_command_injects_append_system_prompt():
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(
         name="reviewer_qwen", description="Reviewer", system_prompt="You review code."
@@ -449,8 +449,8 @@ def test_build_command_injects_append_system_prompt():
 
 
 def test_build_command_appends_security_prompt_when_tool_restricted():
-    from cli_agent_orchestrator.constants import SECURITY_PROMPT
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.constants import SECURITY_PROMPT
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(
         name="reviewer_qwen", description="Reviewer", system_prompt="You review code."
@@ -466,8 +466,8 @@ def test_build_command_appends_security_prompt_when_tool_restricted():
 
 
 def test_build_command_unrestricted_wildcard_omits_security_prompt():
-    from cli_agent_orchestrator.constants import SECURITY_PROMPT
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.constants import SECURITY_PROMPT
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(name="dev_qwen", description="Dev", system_prompt="You write code.")
     with (
@@ -479,7 +479,7 @@ def test_build_command_unrestricted_wildcard_omits_security_prompt():
 
 
 def test_build_command_includes_skill_catalog():
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(name="dev_qwen", description="Dev", system_prompt="You write code.")
     with (
@@ -493,7 +493,7 @@ def test_build_command_includes_skill_catalog():
 
 
 def test_constructor_model_overrides_profile_default():
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(
         name="reviewer_qwen",
@@ -535,13 +535,13 @@ def _mcp_config_path_from_cmd(cmd: str) -> Path:
 
 
 def test_mcp_config_written_with_terminal_id():
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(
         name="reviewer_qwen",
         description="Reviewer",
         system_prompt="You review code.",
-        mcpServers={"cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"]}},
+        mcpServers={"museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"]}},
     )
     p = make_provider(agent_profile="reviewer_qwen")
     with (
@@ -552,21 +552,21 @@ def test_mcp_config_written_with_terminal_id():
     cfg_path = _mcp_config_path_from_cmd(cmd)
     try:
         data = json.loads(cfg_path.read_text())
-        assert "cao-mcp-server" in data["mcpServers"]
-        # CAO_TERMINAL_ID forwarded so cao-mcp-server can resolve the terminal.
-        assert data["mcpServers"]["cao-mcp-server"]["env"]["CAO_TERMINAL_ID"] == "test-tid"
+        assert "museloop-mcp-server" in data["mcpServers"]
+        # MUSELOOP_TERMINAL_ID forwarded so museloop-mcp-server can resolve the terminal.
+        assert data["mcpServers"]["museloop-mcp-server"]["env"]["MUSELOOP_TERMINAL_ID"] == "test-tid"
     finally:
         cfg_path.unlink(missing_ok=True)
 
 
 def test_mcp_config_accepts_pydantic_mcpserver():
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile, McpServer
+    from museloop.models.agent_profile import AgentProfile, McpServer
 
     profile = AgentProfile(
         name="reviewer_qwen",
         description="Reviewer",
         system_prompt="You review code.",
-        mcpServers={"cao-mcp-server": McpServer(command="uvx", args=["cao-mcp-server"])},
+        mcpServers={"museloop-mcp-server": McpServer(command="uvx", args=["museloop-mcp-server"])},
     )
     p = make_provider(agent_profile="reviewer_qwen")
     with (
@@ -577,20 +577,20 @@ def test_mcp_config_accepts_pydantic_mcpserver():
     cfg_path = _mcp_config_path_from_cmd(cmd)
     try:
         data = json.loads(cfg_path.read_text())
-        assert data["mcpServers"]["cao-mcp-server"]["env"]["CAO_TERMINAL_ID"] == "test-tid"
-        assert data["mcpServers"]["cao-mcp-server"]["command"] == "uvx"
+        assert data["mcpServers"]["museloop-mcp-server"]["env"]["MUSELOOP_TERMINAL_ID"] == "test-tid"
+        assert data["mcpServers"]["museloop-mcp-server"]["command"] == "uvx"
     finally:
         cfg_path.unlink(missing_ok=True)
 
 
 def test_cleanup_deletes_mcp_temp_file():
-    from cli_agent_orchestrator.models.agent_profile import AgentProfile
+    from museloop.models.agent_profile import AgentProfile
 
     profile = AgentProfile(
         name="reviewer_qwen",
         description="Reviewer",
         system_prompt="You review code.",
-        mcpServers={"cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"]}},
+        mcpServers={"museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"]}},
     )
     p = make_provider(agent_profile="reviewer_qwen")
     with (
@@ -614,7 +614,7 @@ def test_cleanup_noop_when_nothing_registered():
 
 def test_cleanup_tolerates_already_deleted_file():
     p = make_provider()
-    p._tmp_paths = [Path("/tmp/cao_qwen_mcp_does_not_exist.json")]
+    p._tmp_paths = [Path("/tmp/museloop_qwen_mcp_does_not_exist.json")]
     p.cleanup()  # must not raise on missing file
     assert p._tmp_paths == []
 
@@ -671,9 +671,9 @@ class TestInitialize:
 
     @pytest.mark.asyncio
     @patch(WHICH_QWEN, return_value="/usr/local/bin/qwen")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.get_backend")
+    @patch("museloop.providers.qwen_cli.wait_until_status")
+    @patch("museloop.providers.qwen_cli.wait_for_shell")
+    @patch("museloop.providers.qwen_cli.get_backend")
     async def test_initialize_success(self, mock_backend, mock_shell, mock_wait, _which):
         mock_shell.return_value = True
         mock_wait.return_value = True
@@ -686,8 +686,8 @@ class TestInitialize:
 
     @pytest.mark.asyncio
     @patch(WHICH_QWEN, return_value="/usr/local/bin/qwen")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.get_backend")
+    @patch("museloop.providers.qwen_cli.wait_for_shell")
+    @patch("museloop.providers.qwen_cli.get_backend")
     async def test_initialize_shell_timeout(self, mock_backend, mock_shell, _which):
         mock_shell.return_value = False
         provider = make_provider()
@@ -697,9 +697,9 @@ class TestInitialize:
 
     @pytest.mark.asyncio
     @patch(WHICH_QWEN, return_value="/usr/local/bin/qwen")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.get_backend")
+    @patch("museloop.providers.qwen_cli.wait_until_status")
+    @patch("museloop.providers.qwen_cli.wait_for_shell")
+    @patch("museloop.providers.qwen_cli.get_backend")
     async def test_initialize_cli_timeout(self, mock_backend, mock_shell, mock_wait, _which):
         mock_shell.return_value = True
         mock_wait.return_value = False
@@ -711,9 +711,9 @@ class TestInitialize:
 
     @pytest.mark.asyncio
     @patch(WHICH_QWEN, return_value="/usr/local/bin/qwen")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.get_backend")
+    @patch("museloop.providers.qwen_cli.wait_until_status")
+    @patch("museloop.providers.qwen_cli.wait_for_shell")
+    @patch("museloop.providers.qwen_cli.get_backend")
     async def test_initialize_sends_model_flag(self, mock_backend, mock_shell, mock_wait, _which):
         mock_shell.return_value = True
         mock_wait.return_value = True
@@ -725,13 +725,13 @@ class TestInitialize:
     @pytest.mark.asyncio
     @patch(WHICH_QWEN, return_value="/usr/local/bin/qwen")
     @patch(LOAD_PROFILE)
-    @patch("cli_agent_orchestrator.providers.qwen_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.qwen_cli.get_backend")
+    @patch("museloop.providers.qwen_cli.wait_until_status")
+    @patch("museloop.providers.qwen_cli.wait_for_shell")
+    @patch("museloop.providers.qwen_cli.get_backend")
     async def test_initialize_honors_profile_timeout(
         self, mock_backend, mock_shell, mock_wait, mock_profile, _which
     ):
-        from cli_agent_orchestrator.models.agent_profile import AgentProfile
+        from museloop.models.agent_profile import AgentProfile
 
         mock_profile.return_value = AgentProfile(
             name="slow", description="Slow first start", prompt="p", provider_init_timeout=300

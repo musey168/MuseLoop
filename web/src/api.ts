@@ -1587,7 +1587,7 @@ export const api = {
       timeoutMs: 30000,
     }),
 
-  // Delete a workflow's file and its index row (needs cao:admin).
+  // Delete a workflow's file and its index row (needs museloop:admin).
   deleteWorkflow: (name: string) =>
     fetchJSON<{ success: boolean; name: string }>(`/workflows/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 

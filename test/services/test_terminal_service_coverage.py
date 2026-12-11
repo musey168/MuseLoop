@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
+from museloop.models.agent_profile import AgentProfile
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db", "kiro_agent_store_not_under_test")
 
@@ -18,25 +18,25 @@ class TestCreateTerminalCleanup:
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.get_terminal_metadata",
-        return_value={"tmux_session": "cao-test-ses"},
+        "museloop.services.terminal_service.get_terminal_metadata",
+        return_value={"tmux_session": "museloop-test-ses"},
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.db_create_terminal")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_window_name", return_value="w1"
+        "museloop.services.terminal_service.generate_window_name", return_value="w1"
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_terminal_id",
+        "museloop.services.terminal_service.generate_terminal_id",
         return_value="tid1",
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_cleanup_on_provider_init_failure(
         self,
         mock_load_profile,
@@ -54,7 +54,7 @@ class TestCreateTerminalCleanup:
     ):
         """When provider.initialize() fails, cleanup should kill session, cleanup
         provider, AND roll back the DB terminal row."""
-        from cli_agent_orchestrator.services.terminal_service import create_terminal
+        from museloop.services.terminal_service import create_terminal
 
         mock_tmux.session_exists.return_value = False
         mock_tmux.create_session.return_value = "w1"
@@ -84,24 +84,24 @@ class TestCreateTerminalCleanup:
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.get_terminal_metadata",
-        return_value={"tmux_session": "cao-existing"},
+        "museloop.services.terminal_service.get_terminal_metadata",
+        return_value={"tmux_session": "museloop-existing"},
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.db_create_terminal")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_window_name", return_value="w1"
+        "museloop.services.terminal_service.generate_window_name", return_value="w1"
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_terminal_id",
+        "museloop.services.terminal_service.generate_terminal_id",
         return_value="tid1",
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_cleanup_on_failure_does_not_kill_session_if_not_new(
         self,
         mock_load_profile,
@@ -123,7 +123,7 @@ class TestCreateTerminalCleanup:
         gets torn down: previously nothing did, and a provider init failure (e.g.
         a Claude Code/Kiro CLI init timeout, live-reproduced) left a permanently
         orphaned, unregistered tmux window behind on every such failure."""
-        from cli_agent_orchestrator.services.terminal_service import create_terminal
+        from museloop.services.terminal_service import create_terminal
 
         mock_tmux.session_exists.return_value = True
         mock_tmux.create_window.return_value = "w1"
@@ -144,7 +144,7 @@ class TestCreateTerminalCleanup:
             await create_terminal(
                 provider="kiro_cli",
                 agent_profile="dev",
-                session_name="cao-existing",
+                session_name="museloop-existing",
                 new_session=False,
                 allowed_tools=["*"],
             )
@@ -152,24 +152,24 @@ class TestCreateTerminalCleanup:
         mock_pm.cleanup_provider.assert_called_once()
         mock_db_delete.assert_called_once_with("tid1", end_reason="launch_failed")
         mock_tmux.kill_session.assert_not_called()
-        mock_tmux.kill_window.assert_called_once_with("cao-existing", "w1")
+        mock_tmux.kill_window.assert_called_once_with("museloop-existing", "w1")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.db_create_terminal")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_window_name", return_value="w1"
+        "museloop.services.terminal_service.generate_window_name", return_value="w1"
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_terminal_id",
+        "museloop.services.terminal_service.generate_terminal_id",
         return_value="tid1",
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_cleanup_does_not_kill_window_if_it_was_never_created(
         self,
         mock_load_profile,
@@ -187,7 +187,7 @@ class TestCreateTerminalCleanup:
         fails BEFORE the window is actually created (the target session doesn't
         exist), there is no window to tear down -- kill_window must not be called
         against a window that was never made."""
-        from cli_agent_orchestrator.services.terminal_service import create_terminal
+        from museloop.services.terminal_service import create_terminal
 
         mock_tmux.session_exists.return_value = False  # target session doesn't exist
         mock_load_profile.return_value = AgentProfile(name="dev", description="Dev")
@@ -196,7 +196,7 @@ class TestCreateTerminalCleanup:
             await create_terminal(
                 provider="kiro_cli",
                 agent_profile="dev",
-                session_name="cao-missing",
+                session_name="museloop-missing",
                 new_session=False,
                 allowed_tools=["*"],
             )
@@ -207,24 +207,24 @@ class TestCreateTerminalCleanup:
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.get_terminal_metadata",
-        return_value={"tmux_session": "cao-existing"},
+        "museloop.services.terminal_service.get_terminal_metadata",
+        return_value={"tmux_session": "museloop-existing"},
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.db_create_terminal")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_window_name", return_value="w1"
+        "museloop.services.terminal_service.generate_window_name", return_value="w1"
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_terminal_id",
+        "museloop.services.terminal_service.generate_terminal_id",
         return_value="tid1",
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_cleanup_swallows_kill_window_errors(
         self,
         mock_load_profile,
@@ -241,7 +241,7 @@ class TestCreateTerminalCleanup:
     ):
         """A kill_window failure during cleanup must not mask the original error,
         same "ignore cleanup errors" contract as every other cleanup step here."""
-        from cli_agent_orchestrator.services.terminal_service import create_terminal
+        from museloop.services.terminal_service import create_terminal
 
         mock_tmux.session_exists.return_value = True
         mock_tmux.create_window.return_value = "w1"
@@ -262,30 +262,30 @@ class TestCreateTerminalCleanup:
             await create_terminal(
                 provider="kiro_cli",
                 agent_profile="dev",
-                session_name="cao-existing",
+                session_name="museloop-existing",
                 new_session=False,
                 allowed_tools=["*"],
             )
 
-        mock_tmux.kill_window.assert_called_once_with("cao-existing", "w1")
+        mock_tmux.kill_window.assert_called_once_with("museloop-existing", "w1")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.db_create_terminal")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_window_name", return_value="w1"
+        "museloop.services.terminal_service.generate_window_name", return_value="w1"
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_terminal_id",
+        "museloop.services.terminal_service.generate_terminal_id",
         return_value="tid1",
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_cleanup_ignores_cleanup_errors(
         self,
         mock_load_profile,
@@ -303,7 +303,7 @@ class TestCreateTerminalCleanup:
         """Cleanup errors should be swallowed, original error re-raised. The DB
         rollback still runs after cleanup_provider raises, and its own error is
         swallowed too."""
-        from cli_agent_orchestrator.services.terminal_service import create_terminal
+        from museloop.services.terminal_service import create_terminal
 
         mock_tmux.session_exists.return_value = False
         mock_tmux.create_session.return_value = "w1"
@@ -330,21 +330,21 @@ class TestCreateTerminalCleanup:
         mock_db_delete.assert_called_once_with("tid1", end_reason="launch_failed")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_create_terminal")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_window_name", return_value="w1"
+        "museloop.services.terminal_service.generate_window_name", return_value="w1"
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_terminal_id",
+        "museloop.services.terminal_service.generate_terminal_id",
         return_value="tid1",
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_session_prefix_added_for_new_session(
         self,
         mock_load_profile,
@@ -359,7 +359,7 @@ class TestCreateTerminalCleanup:
         mock_delete_terminals_by_session,
     ):
         """New sessions without the prefix get it added automatically."""
-        from cli_agent_orchestrator.services.terminal_service import create_terminal
+        from museloop.services.terminal_service import create_terminal
 
         mock_tmux.session_exists.return_value = False
         mock_tmux.create_session.return_value = "w1"
@@ -379,9 +379,9 @@ class TestCreateTerminalCleanup:
             allowed_tools=["*"],
         )
 
-        # session_name should have been prefixed with "cao-"
+        # session_name should have been prefixed with "museloop-"
         args = mock_tmux.create_session.call_args
-        assert args[0][0] == "cao-myses"
+        assert args[0][0] == "museloop-myses"
 
 
 class TestCreateTerminalSessionCleanupGuard:
@@ -392,21 +392,21 @@ class TestCreateTerminalSessionCleanupGuard:
     """
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.db_create_terminal")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_window_name", return_value="w1"
+        "museloop.services.terminal_service.generate_window_name", return_value="w1"
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_terminal_id",
+        "museloop.services.terminal_service.generate_terminal_id",
         return_value="tid1",
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_no_kill_session_when_session_already_exists(
         self,
         mock_load_profile,
@@ -421,7 +421,7 @@ class TestCreateTerminalSessionCleanupGuard:
         mock_status_monitor,
     ):
         """When session already exists, cleanup must NOT kill the pre-existing session."""
-        from cli_agent_orchestrator.services.terminal_service import create_terminal
+        from museloop.services.terminal_service import create_terminal
 
         mock_tmux.session_exists.return_value = True  # session already exists
 
@@ -429,7 +429,7 @@ class TestCreateTerminalSessionCleanupGuard:
             await create_terminal(
                 provider="kiro_cli",
                 agent_profile="dev",
-                session_name="cao-foo",
+                session_name="museloop-foo",
                 new_session=True,
                 allowed_tools=["*"],
             )
@@ -438,25 +438,25 @@ class TestCreateTerminalSessionCleanupGuard:
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.get_terminal_metadata",
-        return_value={"tmux_session": "cao-test-ses"},
+        "museloop.services.terminal_service.get_terminal_metadata",
+        return_value={"tmux_session": "museloop-test-ses"},
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.delete_terminals_by_session")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.fifo_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.TERMINAL_LOG_DIR")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.db_create_terminal")
+    @patch("museloop.services.terminal_service.delete_terminals_by_session")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.fifo_manager")
+    @patch("museloop.services.terminal_service.TERMINAL_LOG_DIR")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.db_create_terminal")
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_window_name", return_value="w1"
+        "museloop.services.terminal_service.generate_window_name", return_value="w1"
     )
     @patch(
-        "cli_agent_orchestrator.services.terminal_service.generate_terminal_id",
+        "museloop.services.terminal_service.generate_terminal_id",
         return_value="tid1",
     )
-    @patch("cli_agent_orchestrator.services.terminal_service.agent_profiles.load_agent_profile")
+    @patch("museloop.services.terminal_service.agent_profiles.load_agent_profile")
     async def test_kill_session_when_we_created_it_and_later_step_fails(
         self,
         mock_load_profile,
@@ -473,7 +473,7 @@ class TestCreateTerminalSessionCleanupGuard:
         _mock_get_terminal_metadata,  # the ownership witness the rollback reads
     ):
         """When we successfully created the session but a later step fails, cleanup SHOULD kill it."""
-        from cli_agent_orchestrator.services.terminal_service import create_terminal
+        from museloop.services.terminal_service import create_terminal
 
         mock_tmux.session_exists.return_value = False
         mock_tmux.create_session.return_value = "w1"
@@ -499,13 +499,13 @@ class TestCreateTerminalSessionCleanupGuard:
 class TestDeleteTerminal:
     """Test delete_terminal coverage including pipe-pane and kill_window."""
 
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal", return_value=True)
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.db_delete_terminal", return_value=True)
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_delete_terminal_full_path(self, mock_meta, mock_tmux, mock_pm, mock_db_del):
         """Delete should stop pipe-pane, kill window, cleanup provider, delete DB record."""
-        from cli_agent_orchestrator.services.terminal_service import delete_terminal
+        from museloop.services.terminal_service import delete_terminal
 
         mock_meta.return_value = {"tmux_session": "ses", "tmux_window": "win"}
 
@@ -516,15 +516,15 @@ class TestDeleteTerminal:
         mock_tmux.kill_window.assert_called_once_with("ses", "win")
         mock_pm.cleanup_provider.assert_called_once_with("tid1")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal", return_value=True)
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.db_delete_terminal", return_value=True)
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_delete_terminal_pipe_pane_failure_continues(
         self, mock_meta, mock_tmux, mock_pm, mock_db_del
     ):
         """Pipe-pane failure should be logged and not block deletion."""
-        from cli_agent_orchestrator.services.terminal_service import delete_terminal
+        from museloop.services.terminal_service import delete_terminal
 
         mock_meta.return_value = {"tmux_session": "ses", "tmux_window": "win"}
         mock_tmux.stop_pipe_pane.side_effect = Exception("pipe error")
@@ -534,15 +534,15 @@ class TestDeleteTerminal:
         assert result is True
         mock_tmux.kill_window.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal", return_value=True)
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.db_delete_terminal", return_value=True)
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_delete_terminal_kill_window_failure_continues(
         self, mock_meta, mock_tmux, mock_pm, mock_db_del
     ):
         """Kill-window failure should be logged and not block deletion."""
-        from cli_agent_orchestrator.services.terminal_service import delete_terminal
+        from museloop.services.terminal_service import delete_terminal
 
         mock_meta.return_value = {"tmux_session": "ses", "tmux_window": "win"}
         mock_tmux.kill_window.side_effect = Exception("kill error")
@@ -552,13 +552,13 @@ class TestDeleteTerminal:
         assert result is True
         mock_pm.cleanup_provider.assert_called_once()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.db_delete_terminal")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.db_delete_terminal")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_delete_terminal_db_failure_raises(self, mock_meta, mock_tmux, mock_pm, mock_db_del):
         """DB delete failure should propagate."""
-        from cli_agent_orchestrator.services.terminal_service import delete_terminal
+        from museloop.services.terminal_service import delete_terminal
 
         mock_meta.return_value = {"tmux_session": "ses", "tmux_window": "win"}
         mock_db_del.side_effect = Exception("DB error")
@@ -573,31 +573,31 @@ class TestGetOutputContext:
     branch must be pinned: a capture failure must never turn a real answer into a
     step failure."""
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_no_metadata_returns_none(self, mock_meta):
-        from cli_agent_orchestrator.services.terminal_service import get_output_context
+        from museloop.services.terminal_service import get_output_context
 
         mock_meta.return_value = None
 
         assert get_output_context("tid1") is None
 
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_rolling_buffer_is_returned(self, mock_meta, mock_monitor):
-        from cli_agent_orchestrator.services.terminal_service import get_output_context
+        from museloop.services.terminal_service import get_output_context
 
         mock_meta.return_value = {"tmux_session": "ses", "tmux_window": "win"}
         mock_monitor.get_buffer.return_value = "⏺ API Error: 400 nope\n❯"
 
         assert get_output_context("tid1") == "⏺ API Error: 400 nope\n❯"
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_backend")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_empty_buffer_falls_back_to_backend_history(
         self, mock_meta, mock_monitor, mock_backend
     ):
-        from cli_agent_orchestrator.services.terminal_service import get_output_context
+        from museloop.services.terminal_service import get_output_context
 
         mock_meta.return_value = {"tmux_session": "ses", "tmux_window": "win"}
         mock_monitor.get_buffer.return_value = ""
@@ -606,9 +606,9 @@ class TestGetOutputContext:
         assert get_output_context("tid1") == "raw scrollback"
         mock_backend.return_value.get_history.assert_called_once_with("ses", "win")
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_exception_is_swallowed_and_returns_none(self, mock_meta):
-        from cli_agent_orchestrator.services.terminal_service import get_output_context
+        from museloop.services.terminal_service import get_output_context
 
         mock_meta.side_effect = RuntimeError("db down")
 
@@ -618,11 +618,11 @@ class TestGetOutputContext:
 class TestGetRenderedOutputContext:
     """The rendered read that column-owned error families are classified from."""
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_backend")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_reads_the_pane_even_with_a_rolling_buffer(self, mock_meta, mock_monitor, mock_backend):
-        from cli_agent_orchestrator.services.terminal_service import get_rendered_output_context
+        from museloop.services.terminal_service import get_rendered_output_context
 
         mock_meta.return_value = {"tmux_session": "ses", "tmux_window": "win"}
         mock_monitor.get_buffer.return_value = "raw stream"
@@ -632,18 +632,18 @@ class TestGetRenderedOutputContext:
         mock_backend.return_value.get_history.assert_called_once_with("ses", "win")
         mock_monitor.get_buffer.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_no_metadata_returns_none(self, mock_meta):
-        from cli_agent_orchestrator.services.terminal_service import get_rendered_output_context
+        from museloop.services.terminal_service import get_rendered_output_context
 
         mock_meta.return_value = None
 
         assert get_rendered_output_context("tid1") is None
 
-    @patch("cli_agent_orchestrator.services.terminal_service.get_backend")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.get_backend")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
     def test_exception_is_swallowed_and_returns_none(self, mock_meta, mock_backend):
-        from cli_agent_orchestrator.services.terminal_service import get_rendered_output_context
+        from museloop.services.terminal_service import get_rendered_output_context
 
         mock_meta.return_value = {"tmux_session": "ses", "tmux_window": "win"}
         mock_backend.return_value.get_history.side_effect = RuntimeError("tmux gone")

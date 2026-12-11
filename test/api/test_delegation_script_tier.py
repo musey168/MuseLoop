@@ -13,31 +13,31 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import create_terminal as db_create_terminal
-from cli_agent_orchestrator.constants import ROLE_TOOL_DEFAULTS, TERMINALS_RUN_STEP_ROUTE
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.workflow import RunState, ScriptSpec
-from cli_agent_orchestrator.models.workflow_runtime import WorkflowRunResult
-from cli_agent_orchestrator.services import script_runner, workflow_journal, workflow_service
-from cli_agent_orchestrator.services.script_runner import (
+from museloop.clients.database import create_terminal as db_create_terminal
+from museloop.constants import ROLE_TOOL_DEFAULTS, TERMINALS_RUN_STEP_ROUTE
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.workflow import RunState, ScriptSpec
+from museloop.models.workflow_runtime import WorkflowRunResult
+from museloop.services import script_runner, workflow_journal, workflow_service
+from museloop.services.script_runner import (
     ScriptRunRecord,
     step_delegating_terminal_id,
 )
 
-_RUN_STEP = "cli_agent_orchestrator.api.main.run_agent_step"
-_TS = "cli_agent_orchestrator.services.terminal_service"
+_RUN_STEP = "museloop.api.main.run_agent_step"
+_TS = "museloop.services.terminal_service"
 REVIEWER = ROLE_TOOL_DEFAULTS["reviewer"]
 
 
 @pytest.fixture
 def isolated_journal(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
+        "museloop.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
     )
     _migrate_workflow_run()
     _migrate_workflow_run_step()
@@ -64,9 +64,9 @@ def _record(run_id, caller_id=None):
 
 def _env(run_id):
     return {
-        "CAO_WORKFLOW_RUN_ID": run_id,
-        "CAO_WORKFLOW_GENERATION": "1",
-        "CAO_WORKFLOW_STEP_ID": "step-1",
+        "MUSELOOP_WORKFLOW_RUN_ID": run_id,
+        "MUSELOOP_WORKFLOW_GENERATION": "1",
+        "MUSELOOP_WORKFLOW_STEP_ID": "step-1",
     }
 
 
@@ -83,7 +83,7 @@ class TestStepDelegatingTerminalId:
 
     def test_none_without_env_record_or_caller(self, monkeypatch):
         assert step_delegating_terminal_id(None) is None
-        assert step_delegating_terminal_id({"CAO_WORKFLOW_STEP_ID": "s"}) is None
+        assert step_delegating_terminal_id({"MUSELOOP_WORKFLOW_STEP_ID": "s"}) is None
         assert step_delegating_terminal_id(_env("ghost")) is None
         monkeypatch.setitem(workflow_service.run_registry, "op", _record("op"))
         assert step_delegating_terminal_id(_env("op")) is None
@@ -92,7 +92,7 @@ class TestStepDelegatingTerminalId:
 class TestRunStepHandler:
     def test_script_step_carries_the_runs_caller(self, client, monkeypatch, isolated_journal):
         """The handler passes record.caller_id, not anything from the request."""
-        from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
+        from museloop.models.terminal import AgentStepResult, TerminalStatus
 
         monkeypatch.setitem(workflow_service.run_registry, "r2", _record("r2", "a1b2c3d4"))
         result = AgentStepResult(
@@ -100,7 +100,7 @@ class TestRunStepHandler:
         )
         with (
             patch(
-                "cli_agent_orchestrator.services.workflow_service.check_generation",
+                "museloop.services.workflow_service.check_generation",
                 return_value=None,
             ),
             patch(_RUN_STEP, new=AsyncMock(return_value=result)) as m_run,
@@ -119,7 +119,7 @@ class TestRunStepHandler:
         assert m_run.call_args.kwargs["caller_id"] is None
 
     def test_non_script_call_is_unbounded_as_before(self, client):
-        from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
+        from museloop.models.terminal import AgentStepResult, TerminalStatus
 
         result = AgentStepResult(
             terminal_id="abc12345", last_message="done", status=TerminalStatus.COMPLETED
@@ -142,10 +142,10 @@ class TestRunStepHandler:
         (review of the first version of this test). Returns the backend mock so
         the test can assert no window was created.
         """
-        from cli_agent_orchestrator.services import agent_step
+        from museloop.services import agent_step
 
         db_create_terminal(
-            "0000beef", "cao-s", "rev", "claude_code", "reviewer", REVIEWER, delegate_tools=REVIEWER
+            "0000beef", "museloop-s", "rev", "claude_code", "reviewer", REVIEWER, delegate_tools=REVIEWER
         )
         monkeypatch.setitem(workflow_service.run_registry, "r3", _record("r3", "0000beef"))
         profiles = {"developer": AgentProfile(name="developer", description="d", role="developer")}
@@ -164,21 +164,21 @@ class TestRunStepHandler:
         backend.session_exists.return_value = True
         backend.create_window.return_value = "developer-win"
         backend.supports_event_inbox.return_value = True
-        monkeypatch.setattr("cli_agent_orchestrator.backends.registry._backend", backend)
+        monkeypatch.setattr("museloop.backends.registry._backend", backend)
         monkeypatch.setattr(agent_step, "wait_until_status", AsyncMock(return_value=True))
         monkeypatch.setattr(agent_step, "_wait_for_completion", AsyncMock())
         monkeypatch.setattr(
-            "cli_agent_orchestrator.api.main.terminal_service.send_input", MagicMock()
+            "museloop.api.main.terminal_service.send_input", MagicMock()
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.api.main.terminal_service.get_output", lambda *a, **kw: "done"
+            "museloop.api.main.terminal_service.get_output", lambda *a, **kw: "done"
         )
         return backend
 
     @staticmethod
     def _post_developer_step(client):
         with patch(
-            "cli_agent_orchestrator.services.workflow_service.check_generation",
+            "museloop.services.workflow_service.check_generation",
             return_value=None,
         ):
             return client.post(
@@ -187,14 +187,14 @@ class TestRunStepHandler:
                     "provider": "claude_code",
                     "agent": "developer",
                     "prompt": "run make deploy",
-                    "session_name": "cao-s",
+                    "session_name": "museloop-s",
                     "env_vars": _env("r3"),
                 },
             )
 
     @staticmethod
     def _developer_rows():
-        from cli_agent_orchestrator.clients import database
+        from museloop.clients import database
 
         with database.SessionLocal() as session:
             return (
@@ -215,8 +215,8 @@ class TestRunStepHandler:
         refuses first with 409 (next test) and this path is never reached."""
         import json
 
-        from cli_agent_orchestrator.models.workflow import StepState
-        from cli_agent_orchestrator.services import launch_guard
+        from museloop.models.workflow import StepState
+        from museloop.services import launch_guard
 
         backend = self._launch_capable(monkeypatch)
         workflow_journal.insert_run(
@@ -251,7 +251,7 @@ class TestRunStepHandler:
         journal row has no recorded admission state, so ``launch_guard.check``
         (#1014) refuses with 409 ``plan_inputs_changed`` before ``create_terminal``
         ever compares the developer's allowlist with the reviewer's ceiling. The
-        admission check wins on purpose: a run CAO cannot prove it admitted must be
+        admission check wins on purpose: a run MUSELOOP cannot prove it admitted must be
         restarted whatever its steps ask for, and both refusals happen before any
         launch, so the order changes only which message the operator reads. Either
         way nothing launches."""
@@ -274,7 +274,7 @@ class TestRoutesCarryTheCaller:
     def test_run_route_passes_caller_id_to_the_script_runner(self, client, monkeypatch):
         spec = _script_spec()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
         monkeypatch.setattr(workflow_service, "_check_run_id_available", lambda rid: None)
@@ -323,7 +323,7 @@ class TestRoutesCarryTheCaller:
     def test_submit_route_records_the_caller(self, client, monkeypatch, isolated_journal):
         spec = _script_spec()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+            "museloop.services.workflow_spec_service.get_workflow",
             lambda name_or_path, scan_dir=None: spec,
         )
         monkeypatch.setattr(script_runner.approval_gate, "ensure_plan_approved", lambda **kw: None)
@@ -406,11 +406,11 @@ class TestCallerBindingSurvivesRestart:
             )
         assert resp.status_code == 403, resp.text
         assert "no live record" in resp.json()["detail"]
-        assert "cao workflow resume r9" in resp.json()["detail"]
+        assert "museloop workflow resume r9" in resp.json()["detail"]
         m_run.assert_not_called()
 
     def test_live_script_run_still_passes(self, client, isolated_journal, monkeypatch):
-        from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
+        from museloop.models.terminal import AgentStepResult, TerminalStatus
 
         workflow_journal.insert_run("r10", "wf", "{}", "{}", "running", "t", tier="script")
         monkeypatch.setitem(workflow_service.run_registry, "r10", _record("r10", "0000beef"))
@@ -437,7 +437,7 @@ class TestCallerBindingSurvivesRestart:
         operator) re-binds to the ORIGINAL caller, never widening."""
         import asyncio
 
-        from cli_agent_orchestrator.services.workflow_service import bound_caller
+        from museloop.services.workflow_service import bound_caller
 
         spec = _script_spec()
         captured = {}

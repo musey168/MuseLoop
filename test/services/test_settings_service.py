@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.services.settings_service import (
+from museloop.services import settings_service
+from museloop.services.settings_service import (
     _DEFAULTS,
     _load,
     _save,
@@ -20,12 +20,12 @@ from cli_agent_orchestrator.services.settings_service import (
     set_extra_agent_dirs,
     set_extra_skill_dirs,
 )
-from cli_agent_orchestrator.utils import atomic_file
+from museloop.utils import atomic_file
 
 
 @pytest.fixture
 def settings_file(tmp_path):
-    """Patch SETTINGS_FILE and CAO_HOME_DIR to use a temp directory.
+    """Patch SETTINGS_FILE and MUSELOOP_HOME_DIR to use a temp directory.
 
     Also resets get_server_settings()'s module-global cache
     (_server_settings_cache/_server_settings_mtime_ns), which is keyed only
@@ -42,11 +42,11 @@ def settings_file(tmp_path):
     settings_service._server_settings_mtime_ns = -1
     with (
         patch(
-            "cli_agent_orchestrator.services.settings_service.SETTINGS_FILE",
+            "museloop.services.settings_service.SETTINGS_FILE",
             fake_settings,
         ),
         patch(
-            "cli_agent_orchestrator.services.settings_service.CAO_HOME_DIR",
+            "museloop.services.settings_service.MUSELOOP_HOME_DIR",
             tmp_path,
         ),
     ):
@@ -107,7 +107,7 @@ class TestWorkflowApprovalPosture:
     def test_malformed_configuration_fails_closed(
         self, settings_file, monkeypatch, contents, source
     ):
-        monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+        monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
         settings_file.write_text(contents)
 
         posture = settings_service.resolve_workflow_approval_posture()
@@ -116,7 +116,7 @@ class TestWorkflowApprovalPosture:
         assert posture.source == source
 
     def test_explicit_boolean_false_is_the_only_file_opt_out(self, settings_file, monkeypatch):
-        monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+        monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
         settings_file.write_text(json.dumps({"workflow": {"require_approval": False}}))
 
         posture = settings_service.resolve_workflow_approval_posture()
@@ -136,9 +136,9 @@ def test_get_memory_settings_drops_unvalidated_vault_data(settings_file):
 
 def test_get_memory_settings_respects_supersede_env_override(settings_file, monkeypatch):
     settings_file.write_text(json.dumps({"memory": {"supersede": {"auto": False}}}))
-    monkeypatch.setenv("CAO_MEMORY_SUPERSEDE_AUTO", "on")
+    monkeypatch.setenv("MUSELOOP_MEMORY_SUPERSEDE_AUTO", "on")
     assert settings_service.get_memory_settings()["supersede"]["auto"] is True
-    monkeypatch.setenv("CAO_MEMORY_SUPERSEDE_AUTO", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_SUPERSEDE_AUTO", "false")
     assert settings_service.get_memory_settings()["supersede"]["auto"] is False
 
 
@@ -166,11 +166,11 @@ class TestSave:
         fake_settings = nested_dir / "settings.json"
         with (
             patch(
-                "cli_agent_orchestrator.services.settings_service.SETTINGS_FILE",
+                "museloop.services.settings_service.SETTINGS_FILE",
                 fake_settings,
             ),
             patch(
-                "cli_agent_orchestrator.services.settings_service.CAO_HOME_DIR",
+                "museloop.services.settings_service.MUSELOOP_HOME_DIR",
                 nested_dir,
             ),
         ):
@@ -454,7 +454,7 @@ class TestGetServerSettings:
 
     def test_returns_defaults_when_no_settings(self, settings_file):
         """Returns default values when no server section exists."""
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         result = get_server_settings()
         assert result == {
@@ -467,7 +467,7 @@ class TestGetServerSettings:
 
     def test_reads_custom_values(self, settings_file):
         """Reads custom values from settings.json."""
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"mcp_request_timeout": 120, "provider_init_timeout": 90}})
         result = get_server_settings()
@@ -479,7 +479,7 @@ class TestGetServerSettings:
 
     def test_ignores_unknown_keys(self, settings_file):
         """Unknown keys in server section are ignored."""
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"unknown_key": 999, "mcp_request_timeout": 60}})
         result = get_server_settings()
@@ -488,7 +488,7 @@ class TestGetServerSettings:
 
     def test_invalid_type_falls_back_to_default(self, settings_file):
         """Invalid types fall back to defaults with warning."""
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"mcp_request_timeout": "not_a_number"}})
         result = get_server_settings()
@@ -496,14 +496,14 @@ class TestGetServerSettings:
 
     def test_negative_value_falls_back_to_default(self, settings_file):
         """Negative values fall back to defaults."""
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"provider_init_timeout": -5}})
         result = get_server_settings()
         assert result["provider_init_timeout"] == 60
 
     def test_state_buffer_max_reads_custom_value(self, settings_file):
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"state_buffer_max": 65536}})
         result = get_server_settings()
@@ -513,7 +513,7 @@ class TestGetServerSettings:
         """A settings.json float (e.g. 32768.0) must come back as int -- it's
         used as a slice bound (``buffer[-state_buffer_max:]``), which raises
         TypeError on a float."""
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"state_buffer_max": 65536.0}})
         result = get_server_settings()
@@ -524,14 +524,14 @@ class TestGetServerSettings:
         """0 must not silently disable truncation: ``buffer[-0:]`` is the
         whole buffer (``-0 == 0``, and ``s[0:]`` is everything), not an empty
         slice -- unbounded per-terminal memory from a config typo."""
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"state_buffer_max": 0}})
         result = get_server_settings()
         assert result["state_buffer_max"] == 32768
 
     def test_state_buffer_max_negative_falls_back_to_default(self, settings_file):
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"state_buffer_max": -1}})
         result = get_server_settings()
@@ -543,21 +543,21 @@ class TestGetServerSettings:
         same unbounded-buffer failure mode as the zero case above, just
         reached through the float door instead. The guard must check
         ``int(val) <= 0``, not ``val <= 0``."""
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"state_buffer_max": 0.5}})
         result = get_server_settings()
         assert result["state_buffer_max"] == 32768
 
     def test_state_buffer_max_invalid_type_falls_back_to_default(self, settings_file):
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"state_buffer_max": "not_a_number"}})
         result = get_server_settings()
         assert result["state_buffer_max"] == 32768
 
     def test_state_buffer_max_env_override(self, settings_file, monkeypatch):
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         # Write the (empty) file so SETTINGS_FILE.exists() is True and this
         # test's mtime is distinct from a prior test's -- get_server_settings()
@@ -565,23 +565,23 @@ class TestGetServerSettings:
         # mtime_ns=-1, so two tests that never call _save() could otherwise
         # collide on the cache and silently return a stale prior result.
         _save({})
-        monkeypatch.setenv("CAO_STATE_BUFFER_MAX", "65536")
+        monkeypatch.setenv("MUSELOOP_STATE_BUFFER_MAX", "65536")
         result = get_server_settings()
         assert result["state_buffer_max"] == 65536
 
     def test_state_buffer_max_env_override_beats_settings_file(self, settings_file, monkeypatch):
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({"server": {"state_buffer_max": 16384}})
-        monkeypatch.setenv("CAO_STATE_BUFFER_MAX", "65536")
+        monkeypatch.setenv("MUSELOOP_STATE_BUFFER_MAX", "65536")
         result = get_server_settings()
         assert result["state_buffer_max"] == 65536
 
     def test_state_buffer_max_env_zero_falls_back_to_default(self, settings_file, monkeypatch):
-        from cli_agent_orchestrator.services.settings_service import get_server_settings
+        from museloop.services.settings_service import get_server_settings
 
         _save({})  # see test_state_buffer_max_env_override for why
-        monkeypatch.setenv("CAO_STATE_BUFFER_MAX", "0")
+        monkeypatch.setenv("MUSELOOP_STATE_BUFFER_MAX", "0")
         result = get_server_settings()
         assert result["state_buffer_max"] == 32768
 
@@ -597,8 +597,8 @@ class TestGetServerSettings:
 # output_cap_bytes, would have gone unnoticed.
 #
 # These drive set_memory_setting directly against the isolated tmp settings file
-# (the `settings_file` fixture patches SETTINGS_FILE + CAO_HOME_DIR and resets the
-# get_server_settings cache), so no test here can read or write a real ~/.cao.
+# (the `settings_file` fixture patches SETTINGS_FILE + MUSELOOP_HOME_DIR and resets the
+# get_server_settings cache), so no test here can read or write a real ~/.museloop.
 # ===========================================================================
 _WF_INT_KEYS = [
     "workflow_journal_output_cap_bytes",
@@ -720,7 +720,7 @@ class TestWorkflowJournalSettingsWritePath:
         """The seam the retention tests monkeypatch away: prove the real write path
         feeds workflow_retention's getters, so a persisted value actually takes
         effect end-to-end."""
-        from cli_agent_orchestrator.services import workflow_retention
+        from museloop.services import workflow_retention
 
         settings_service.set_memory_setting("workflow_journal_retention_days", 12)
         settings_service.set_memory_setting("workflow_journal_retention_count", 34)
@@ -747,15 +747,15 @@ class TestWorkflowJournalSettingsWritePath:
 
 
 class TestSavePrivateAndSymlinkSafe:
-    """settings.json is CAO-owned and may hold credentials: 0600, never via a symlink."""
+    """settings.json is MUSELOOP-owned and may hold credentials: 0600, never via a symlink."""
 
     def _patched(self, tmp_path):
-        home = tmp_path / "cao-home"
+        home = tmp_path / "museloop-home"
         settings = home / "settings.json"
         return (
             settings,
-            patch("cli_agent_orchestrator.services.settings_service.SETTINGS_FILE", settings),
-            patch("cli_agent_orchestrator.services.settings_service.CAO_HOME_DIR", home),
+            patch("museloop.services.settings_service.SETTINGS_FILE", settings),
+            patch("museloop.services.settings_service.MUSELOOP_HOME_DIR", home),
         )
 
     def test_save_creates_file_private(self, tmp_path):
@@ -797,7 +797,7 @@ _WRITERS = [
     pytest.param(
         lambda: settings_service.set_skill_projection_mode("copy"), id="skill_projection_mode"
     ),
-    pytest.param(lambda: settings_service.set_session_label("cao-demo", "Run"), id="label"),
+    pytest.param(lambda: settings_service.set_session_label("museloop-demo", "Run"), id="label"),
 ]
 
 
@@ -880,7 +880,7 @@ class TestWritersFailClosed:
         """The exact file from the issue: 216 bytes in, 42 bytes out."""
         settings_file.write_text(
             "{\n"
-            '  "terminal": {"backend": "tmux", "herdr_session": "cao"},\n'
+            '  "terminal": {"backend": "tmux", "herdr_session": "museloop"},\n'
             '  "logging": {"level": "DEBUG"},\n'
             '  "agents": {"extra_dirs": ["/important-agent-store"]},\n'
             '  "memory": {"enabled": true, "flush_threshold": 0.5,}\n'
@@ -945,20 +945,20 @@ class TestSessionLabels:
         assert settings_service.get_session_labels() == {}
 
     def test_set_trims_and_persists(self, settings_file):
-        labels = settings_service.set_session_label("cao-demo", "  Nightly triage  ")
-        assert labels == {"cao-demo": "Nightly triage"}
-        assert settings_service.get_session_labels() == {"cao-demo": "Nightly triage"}
+        labels = settings_service.set_session_label("museloop-demo", "  Nightly triage  ")
+        assert labels == {"museloop-demo": "Nightly triage"}
+        assert settings_service.get_session_labels() == {"museloop-demo": "Nightly triage"}
         assert json.loads(settings_file.read_text())["session_labels"] == {
-            "cao-demo": "Nightly triage"
+            "museloop-demo": "Nightly triage"
         }
 
     def test_blank_label_clears(self, settings_file):
-        settings_service.set_session_label("cao-demo", "x")
-        assert settings_service.set_session_label("cao-demo", "   ") == {}
+        settings_service.set_session_label("museloop-demo", "x")
+        assert settings_service.set_session_label("museloop-demo", "   ") == {}
         assert settings_service.get_session_labels() == {}
 
     def test_clearing_an_unknown_session_is_a_no_op(self, settings_file):
-        assert settings_service.set_session_label("cao-nope", "") == {}
+        assert settings_service.set_session_label("museloop-nope", "") == {}
         # ...including on disk: teardown clears unconditionally, and that must
         # not create or rewrite settings.json on every session delete.
         assert not settings_file.exists()
@@ -973,49 +973,49 @@ class TestSessionLabels:
         settings_file.write_text('{"terminal": {"backend": "tmux"},}')  # trailing comma
         before = settings_file.read_bytes()
         with pytest.raises(settings_service.SettingsUnreadableError):
-            settings_service.set_session_label("cao-gone", "")
+            settings_service.set_session_label("museloop-gone", "")
         assert settings_file.read_bytes() == before
 
     def test_resetting_the_same_label_does_not_rewrite(self, settings_file):
         """The no-op guard must actually skip the write, not merely produce the
         same bytes. Every publish goes through a temp file and ``os.replace``,
         so a write that did happen shows up as a new inode."""
-        settings_service.set_session_label("cao-demo", "Run")
+        settings_service.set_session_label("museloop-demo", "Run")
         before = settings_file.stat().st_ino
-        assert settings_service.set_session_label("cao-demo", "Run") == {"cao-demo": "Run"}
+        assert settings_service.set_session_label("museloop-demo", "Run") == {"museloop-demo": "Run"}
         assert settings_file.stat().st_ino == before, "a no-op label reset rewrote the file"
-        assert json.loads(settings_file.read_text())["session_labels"] == {"cao-demo": "Run"}
+        assert json.loads(settings_file.read_text())["session_labels"] == {"museloop-demo": "Run"}
 
     def test_control_characters_are_rejected_before_the_lock(self, settings_file):
         """Escapes and line breaks would be echoed verbatim into every listing
         (plauzy, #724 review). Refused as a ValueError like every other bad
         input, and nothing is written."""
         with pytest.raises(ValueError, match="printable"):
-            settings_service.set_session_label("cao-demo", "ok\x1b[2J\nrm -rf /")
+            settings_service.set_session_label("museloop-demo", "ok\x1b[2J\nrm -rf /")
         with pytest.raises(ValueError, match="printable"):
-            settings_service.set_session_label("cao-demo", "two\nlines")
+            settings_service.set_session_label("museloop-demo", "two\nlines")
         assert not settings_file.exists()
         # Ordinary punctuation and non-ASCII letters are fine.
-        assert settings_service.set_session_label("cao-demo", "Nightly triage: étape 2 (ok)") == {
-            "cao-demo": "Nightly triage: étape 2 (ok)"
+        assert settings_service.set_session_label("museloop-demo", "Nightly triage: étape 2 (ok)") == {
+            "museloop-demo": "Nightly triage: étape 2 (ok)"
         }
 
     def test_label_is_capped(self, settings_file):
         long = "x" * (settings_service.SESSION_LABEL_MAX_LENGTH + 20)
-        labels = settings_service.set_session_label("cao-demo", long)
-        assert len(labels["cao-demo"]) == settings_service.SESSION_LABEL_MAX_LENGTH
+        labels = settings_service.set_session_label("museloop-demo", long)
+        assert len(labels["museloop-demo"]) == settings_service.SESSION_LABEL_MAX_LENGTH
 
     def test_other_settings_survive(self, settings_file):
         settings_file.write_text(json.dumps({"agent_dirs": {"kiro_cli": "/x"}}))
-        settings_service.set_session_label("cao-demo", "Run")
+        settings_service.set_session_label("museloop-demo", "Run")
         data = json.loads(settings_file.read_text())
         assert data["agent_dirs"] == {"kiro_cli": "/x"}
-        assert data["session_labels"] == {"cao-demo": "Run"}
+        assert data["session_labels"] == {"museloop-demo": "Run"}
 
     def test_corrupt_labels_value_is_treated_as_empty(self, settings_file):
         settings_file.write_text(json.dumps({"session_labels": ["not", "a", "dict"]}))
         assert settings_service.get_session_labels() == {}
-        assert settings_service.set_session_label("cao-demo", "Run") == {"cao-demo": "Run"}
+        assert settings_service.set_session_label("museloop-demo", "Run") == {"museloop-demo": "Run"}
 
 
 class TestWritesAreSerializedAndAtomic:
@@ -1023,9 +1023,9 @@ class TestWritesAreSerializedAndAtomic:
         """A reader that opens the file mid-write must see the old content or
         the new, never a partial one: the publish is a temp file plus
         ``os.replace``, which shows up as a fresh inode."""
-        settings_service.set_session_label("cao-demo", "One")
+        settings_service.set_session_label("museloop-demo", "One")
         before = settings_file.stat().st_ino
-        settings_service.set_session_label("cao-demo", "Two")
+        settings_service.set_session_label("museloop-demo", "Two")
         assert settings_file.stat().st_ino != before
 
     def test_concurrent_writers_do_not_lose_each_others_update(self, settings_file):
@@ -1049,8 +1049,8 @@ class TestWritesAreSerializedAndAtomic:
                 assert release_first.wait(5), "test harness never released the first writer"
             return data
 
-        first = threading.Thread(target=settings_service.set_session_label, args=("cao-a", "A"))
-        second = threading.Thread(target=settings_service.set_session_label, args=("cao-b", "B"))
+        first = threading.Thread(target=settings_service.set_session_label, args=("museloop-a", "A"))
+        second = threading.Thread(target=settings_service.set_session_label, args=("museloop-b", "B"))
         with patch.object(settings_service, "_load_or_raise", parked_load):
             first.start()
             assert first_is_inside.wait(5)
@@ -1063,7 +1063,7 @@ class TestWritesAreSerializedAndAtomic:
         assert not first.is_alive() and not second.is_alive()
 
         data = json.loads(settings_file.read_text())
-        assert data["session_labels"] == {"cao-a": "A", "cao-b": "B"}
+        assert data["session_labels"] == {"museloop-a": "A", "museloop-b": "B"}
         assert data["agent_dirs"] == {"kiro_cli": "/keep"}
 
 
@@ -1081,9 +1081,9 @@ def test_explain_enabled_precedence(settings_file, monkeypatch, saved, env, expe
     if saved is not None:
         settings_file.write_text(json.dumps({"memory": {"explain_enabled": saved}}))
     if env is None:
-        monkeypatch.delenv("CAO_MEMORY_EXPLAIN_ENABLED", raising=False)
+        monkeypatch.delenv("MUSELOOP_MEMORY_EXPLAIN_ENABLED", raising=False)
     else:
-        monkeypatch.setenv("CAO_MEMORY_EXPLAIN_ENABLED", env)
+        monkeypatch.setenv("MUSELOOP_MEMORY_EXPLAIN_ENABLED", env)
     assert settings_service.is_memory_explain_enabled() is expected
 
 
@@ -1127,5 +1127,5 @@ class TestKiroV3AllowUnverifiedVersions:
         assert settings_service.kiro_v3_allow_unverified_versions() is False
 
     def test_no_environment_variable_opts_in(self, settings_file, monkeypatch):
-        monkeypatch.setenv("CAO_KIRO_V3_ALLOW_UNVERIFIED_VERSIONS", "true")
+        monkeypatch.setenv("MUSELOOP_KIRO_V3_ALLOW_UNVERIFIED_VERSIONS", "true")
         assert settings_service.kiro_v3_allow_unverified_versions() is False

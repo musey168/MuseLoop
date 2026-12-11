@@ -38,5 +38,5 @@
 
 
 
-  /tmp/cao-opencode-probe-cwd                                                                                                                                                1.14.19
+  /tmp/museloop-opencode-probe-cwd                                                                                                                                                1.14.19
 

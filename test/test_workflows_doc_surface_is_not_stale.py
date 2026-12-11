@@ -68,12 +68,12 @@ def _spelled_count(source: str, pattern: str) -> int:
 
 
 def _live_cli_verbs() -> set[str]:
-    """Every leaf verb registered under ``cao workflow``, walked from the Click tree."""
-    from cli_agent_orchestrator.cli.main import cli
+    """Every leaf verb registered under ``museloop workflow``, walked from the Click tree."""
+    from museloop.cli.main import cli
 
     assert isinstance(cli, click.Group)
     workflow = cli.get_command(click.Context(cli), "workflow")
-    assert isinstance(workflow, click.Group), "`cao workflow` is no longer a Click group"
+    assert isinstance(workflow, click.Group), "`museloop workflow` is no longer a Click group"
     return set(workflow.commands)
 
 
@@ -88,7 +88,7 @@ def _live_mcp_workflow_tools() -> set[str]:
     server = (
         Path(__file__).resolve().parents[1]
         / "src"
-        / "cli_agent_orchestrator"
+        / "museloop"
         / "mcp_server"
         / "server.py"
     )
@@ -137,7 +137,7 @@ def test_the_documented_cli_verb_count_matches_the_click_tree():
     expected = len(_live_cli_verbs())
     stated = _spelled_count(_doc(), r"All (\w+) verbs live under")
     assert stated == expected, (
-        f"docs/workflows.md says {stated} `cao workflow` verbs; Click registers {expected}. "
+        f"docs/workflows.md says {stated} `museloop workflow` verbs; Click registers {expected}. "
         "Update the sentence and the table together."
     )
 
@@ -167,7 +167,7 @@ def test_every_mcp_tool_has_a_row_and_every_row_has_a_tool():
 
 def test_api_documents_spec_authoring_routes():
     """The REST reference must describe the spec authoring and draft-validation surface."""
-    import cli_agent_orchestrator.api.main as api_main
+    import museloop.api.main as api_main
 
     source = (DOC.parent / "api.md").read_text()
     section = source.split("### Workflows\n", 1)[1].split("\n### ", 1)[0]
@@ -197,7 +197,7 @@ def test_api_documents_spec_authoring_routes():
             ]
             assert len(scope_deps) == 1, f"missing scope dependency: {entry}"
             scopes = getclosurevars(scope_deps[0]).nonlocals["required"]
-            assert set(re.findall(r"`(cao:[a-z]+)`", text)) == set(scopes)
+            assert set(re.findall(r"`(museloop:[a-z]+)`", text)) == set(scopes)
             if key == ("POST", "/workflows/validate"):
                 assert "`source`" in text and "`path`" in text
     assert seen == wanted

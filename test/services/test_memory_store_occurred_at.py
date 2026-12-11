@@ -16,8 +16,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import create_engine
 
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.clients.database import Base
+from museloop.services.memory_service import MemoryService
 
 
 def _run(coro):

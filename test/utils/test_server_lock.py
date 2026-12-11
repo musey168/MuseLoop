@@ -22,8 +22,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.utils import server_lock
-from cli_agent_orchestrator.utils.server_lock import (
+from museloop.utils import server_lock
+from museloop.utils.server_lock import (
     ServerLockHeldError,
     ServerLockHolder,
     acquire_server_lock,
@@ -94,12 +94,12 @@ def test_second_acquire_is_refused_with_holder_detail(tmp_path: Path) -> None:
         assert err.holder.pid == os.getpid()
         assert err.holder.port == 9889
         lines = err.message().splitlines()
-        assert lines[0].startswith(f"cao: another server (PID {os.getpid()}, port 9889, started ")
+        assert lines[0].startswith(f"museloop: another server (PID {os.getpid()}, port 9889, started ")
         assert lines[0].endswith("Z) already owns")
         assert lines[1] == f"     {tmp_path}"
         assert (
             lines[2]
-            == "     Stop it, or run this instance with a different CAO_HOME_DIR and --port."
+            == "     Stop it, or run this instance with a different MUSELOOP_HOME_DIR and --port."
         )
         assert (
             lines[3]
@@ -120,7 +120,7 @@ def test_unreadable_diagnostics_refuse_without_pid_detail(tmp_path: Path) -> Non
             acquire_server_lock(port=9890, path=lock_path)
         assert excinfo.value.holder is None
         lines = excinfo.value.message().splitlines()
-        assert lines[0] == "cao: another server already owns"
+        assert lines[0] == "museloop: another server already owns"
         assert lines[1] == f"     {tmp_path}"
         assert len(lines) == 4
     finally:
@@ -149,10 +149,10 @@ def test_read_holder_missing_file_is_none(tmp_path: Path) -> None:
 
 def test_refusal_renders_started_at_to_the_minute() -> None:
     holder = ServerLockHolder(pid=4242, port=9889, started_at="2026-10-21T14:03:27Z", version="x")
-    assert format_refusal(Path("/Users/you/.aws/cli-agent-orchestrator"), holder) == (
-        "cao: another server (PID 4242, port 9889, started 2026-10-21T14:03Z) already owns\n"
-        "     /Users/you/.aws/cli-agent-orchestrator\n"
-        "     Stop it, or run this instance with a different CAO_HOME_DIR and --port.\n"
+    assert format_refusal(Path("/Users/you/.museloop"), holder) == (
+        "museloop: another server (PID 4242, port 9889, started 2026-10-21T14:03Z) already owns\n"
+        "     /Users/you/.museloop\n"
+        "     Stop it, or run this instance with a different MUSELOOP_HOME_DIR and --port.\n"
         "     Two servers on one data directory corrupt inbox delivery and terminal state."
     )
 
@@ -201,7 +201,7 @@ def test_refuse_prints_to_stderr_and_exits_one(tmp_path: Path, capsys) -> None:
 _HOLDER_SCRIPT = r"""
 import os, subprocess, sys, time
 from pathlib import Path
-from cli_agent_orchestrator.utils.server_lock import acquire_server_lock
+from museloop.utils.server_lock import acquire_server_lock
 
 lock = acquire_server_lock(port=int(sys.argv[2]), path=Path(sys.argv[1]))
 child = None
@@ -214,7 +214,7 @@ time.sleep(60)
 
 
 def _spawn_holder(lock_path: Path, tmp_home: Path, *extra: str) -> tuple[subprocess.Popen, int]:
-    env = dict(os.environ, CAO_HOME_DIR=str(tmp_home), PYTHONUNBUFFERED="1")
+    env = dict(os.environ, MUSELOOP_HOME_DIR=str(tmp_home), PYTHONUNBUFFERED="1")
     proc = subprocess.Popen(
         [sys.executable, "-c", _HOLDER_SCRIPT, str(lock_path), "4242", *extra],
         stdout=subprocess.PIPE,

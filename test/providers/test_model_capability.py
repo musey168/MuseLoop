@@ -4,10 +4,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.models.provider import ProviderType
-from cli_agent_orchestrator.providers.manager import ProviderManager
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.kiro_engine import KiroEngine
+from museloop.models.provider import ProviderType
+from museloop.providers.manager import ProviderManager
 
 
 def _profile(*, model: str | None = None, native_agent: str | None = None) -> AgentProfile:
@@ -129,11 +129,11 @@ def test_provider_class_matches_create_provider_dispatch(provider: ProviderType)
     manager = ProviderManager()
     with (
         patch(
-            "cli_agent_orchestrator.providers.manager.resolve_kiro_engine",
+            "museloop.providers.manager.resolve_kiro_engine",
             return_value=KiroEngine.V2,
         ),
         patch(
-            "cli_agent_orchestrator.backends.registry.get_backend",
+            "museloop.backends.registry.get_backend",
             return_value=MagicMock(),
         ),
     ):

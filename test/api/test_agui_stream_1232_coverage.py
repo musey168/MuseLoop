@@ -17,8 +17,8 @@ from typing import Any, Dict, Iterator, List
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api import main
-from cli_agent_orchestrator.services.agui import ambient_run
+from museloop.api import main
+from museloop.services.agui import ambient_run
 
 client = TestClient(main.app, base_url="http://localhost")
 
@@ -27,7 +27,7 @@ client = TestClient(main.app, base_url="http://localhost")
 def _isolate(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     ambient_run.reset_stop()
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.get_session_incarnation",
+        "museloop.clients.database.get_session_incarnation",
         lambda name: f"inc-{name}",
     )
     yield
@@ -89,7 +89,7 @@ def test_a_failing_replay_lookup_still_streams_the_run(
             raise RuntimeError("event log unavailable")
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.event_log_service.get_event_log", lambda: _BrokenLog()
+        "museloop.services.event_log_service.get_event_log", lambda: _BrokenLog()
     )
     caplog.set_level("WARNING", logger=main.logger.name)
     code, body = _get({"since": "2026-11-04T09:59:59Z"})
@@ -110,7 +110,7 @@ def test_a_protocol_version_that_is_not_a_string_is_uninterpretable(value: Any) 
 def test_post_stream_without_the_agui_extra_is_501(monkeypatch: pytest.MonkeyPatch) -> None:
     """main.py:2739-2740."""
     install(monkeypatch)
-    monkeypatch.setattr("cli_agent_orchestrator.services.agui.run_plane.AG_UI_AVAILABLE", False)
+    monkeypatch.setattr("museloop.services.agui.run_plane.AG_UI_AVAILABLE", False)
     resp = client.post("/agui/v1/stream", json=RUN_INPUT)
     assert resp.status_code == 501
     assert "ag-ui-protocol is not installed" in resp.json()["detail"]
@@ -122,20 +122,20 @@ def test_post_stream_snapshot_skips_a_session_whose_terminal_listing_fails(
     """main.py:2833-2839: one session's listing error leaves the others in the snapshot."""
     install(
         monkeypatch,
-        sessions=[{"id": "cao-ok", "name": "cao-ok"}, {"id": "cao-bad", "name": "cao-bad"}],
+        sessions=[{"id": "museloop-ok", "name": "museloop-ok"}, {"id": "museloop-bad", "name": "museloop-bad"}],
     )
 
     def list_terminals(session_id: str, **_: Any) -> List[Dict[str, Any]]:
-        if session_id == "cao-bad":
+        if session_id == "museloop-bad":
             raise RuntimeError("tmux gone")
-        return [{"id": "aaaa1111", "tmux_session": "cao-ok", "provider": "kiro_cli"}]
+        return [{"id": "aaaa1111", "tmux_session": "museloop-ok", "provider": "kiro_cli"}]
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.session_service.list_current_session_terminals",
+        "museloop.services.session_service.list_current_session_terminals",
         list_terminals,
     )
-    code, body = _post(dict(RUN_INPUT, forwardedProps={"cao": {"maxSeconds": 1}}))
+    code, body = _post(dict(RUN_INPUT, forwardedProps={"museloop": {"maxSeconds": 1}}))
     assert code == 200
     (snapshot,) = [e for e in _conformant(body) if e["type"] == "STATE_SNAPSHOT"]
-    assert [s["id"] for s in snapshot["snapshot"]["sessions"]] == ["cao-ok", "cao-bad"]
+    assert [s["id"] for s in snapshot["snapshot"]["sessions"]] == ["museloop-ok", "museloop-bad"]
     assert [t["id"] for t in snapshot["snapshot"]["terminals"]] == ["aaaa1111"]

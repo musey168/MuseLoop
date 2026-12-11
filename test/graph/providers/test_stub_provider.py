@@ -9,10 +9,10 @@ import inspect
 
 import pytest
 
-from cli_agent_orchestrator.graph.models import GraphView
-from cli_agent_orchestrator.graph.providers import get_provider, list_providers
-from cli_agent_orchestrator.graph.providers import stub as stub_module
-from cli_agent_orchestrator.graph.providers.stub import StubGraphProvider
+from museloop.graph.models import GraphView
+from museloop.graph.providers import get_provider, list_providers
+from museloop.graph.providers import stub as stub_module
+from museloop.graph.providers.stub import StubGraphProvider
 
 
 class TestStubProvider:

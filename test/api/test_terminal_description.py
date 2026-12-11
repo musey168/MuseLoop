@@ -7,11 +7,11 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database as db
-from cli_agent_orchestrator.models.terminal import Terminal, TerminalStatus
-from cli_agent_orchestrator.services import session_service, terminal_service
-from cli_agent_orchestrator.utils.description import normalize_description
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.clients import database as db
+from museloop.models.terminal import Terminal, TerminalStatus
+from museloop.services import session_service, terminal_service
+from museloop.utils.description import normalize_description
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 @pytest.fixture
@@ -20,7 +20,7 @@ def description_db(tmp_path, monkeypatch):
     db.Base.metadata.create_all(engine)
     monkeypatch.setattr(db, "SessionLocal", sessionmaker(bind=engine))
     created = db.create_terminal(
-        "abcd1234", "cao-demo", "w", "kiro_cli", "developer", description="Initial responsibility"
+        "abcd1234", "museloop-demo", "w", "kiro_cli", "developer", description="Initial responsibility"
     )
     assert created["description"] == "Initial responsibility"
     yield
@@ -32,7 +32,7 @@ def test_migration_preserves_old_rows(tmp_path, monkeypatch):
     with closing_transaction(sqlite3.connect(path)) as conn:
         conn.execute("CREATE TABLE terminals (id TEXT PRIMARY KEY)")
         conn.execute("INSERT INTO terminals VALUES ('old')")
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     db._migrate_terminals_schema()
     db._migrate_terminals_schema()
     with closing_transaction(sqlite3.connect(path)) as conn:
@@ -54,8 +54,8 @@ def test_patch_persists_and_reads_every_projection(client, description_db, value
     assert response.json()["id"] == "abcd1234"
     assert response.json()["status"] == "completed"
     assert db.get_terminal_metadata("abcd1234")["description"] == expected
-    assert db.list_terminals_by_session("cao-demo")[0]["description"] == expected
-    assert db.list_terminals_in_sessions(["cao-demo"])[0]["description"] == expected
+    assert db.list_terminals_by_session("museloop-demo")[0]["description"] == expected
+    assert db.list_terminals_in_sessions(["museloop-demo"])[0]["description"] == expected
     assert db.list_all_terminals()[0]["description"] == expected
     assert db.get_terminal_metadata("abcd1234")["metadata"] is None
 
@@ -90,7 +90,7 @@ def test_clear_and_delete(description_db):
     [
         (None, {}, None),
         ("demo", {}, "demo"),
-        ("cao-demo", {}, "cao-demo"),
+        ("museloop-demo", {}, "museloop-demo"),
         ("demo", {"description": None}, None),
         ("demo", {"description": ""}, ""),
         ("demo", {"description": "Worker"}, "Worker"),
@@ -117,7 +117,7 @@ async def test_session_name_copy_only_when_omitted(name, extra, expected):
     ],
 )
 def test_http_preserves_description_presence(client, body, expected):
-    terminal = Terminal(id="abcd1234", name="w", provider="kiro_cli", session_name="cao-demo")
+    terminal = Terminal(id="abcd1234", name="w", provider="kiro_cli", session_name="museloop-demo")
     with patch.object(
         session_service, "create_session", new=AsyncMock(return_value=terminal)
     ) as create:
@@ -137,7 +137,7 @@ async def test_idempotent_retry_keeps_operator_edit(description_db):
     args = (
         "kiro_cli",
         "developer",
-        "cao-demo",
+        "museloop-demo",
         None,
         None,
         None,
@@ -152,7 +152,7 @@ async def test_idempotent_retry_keeps_operator_edit(description_db):
     fingerprint = terminal_service._request_fingerprint(*args, description=initial)
     db.create_terminal(
         "feed1234",
-        "cao-demo",
+        "museloop-demo",
         "w2",
         "kiro_cli",
         "developer",
@@ -168,14 +168,14 @@ async def test_idempotent_retry_keeps_operator_edit(description_db):
             "id": "feed1234",
             "name": "w2",
             "provider": "kiro_cli",
-            "session_name": "cao-demo",
+            "session_name": "museloop-demo",
             "description": db.get_terminal_metadata("feed1234")["description"],
         },
     ):
         retry = await terminal_service.create_terminal(
             "kiro_cli",
             "developer",
-            session_name="cao-demo",
+            session_name="museloop-demo",
             idempotency_key="retry",
             description="  Initial\nresponsibility ",
         )
@@ -186,7 +186,7 @@ async def test_idempotent_retry_keeps_operator_edit(description_db):
             await terminal_service.create_terminal(
                 "kiro_cli",
                 "developer",
-                session_name="cao-demo",
+                session_name="museloop-demo",
                 idempotency_key="retry",
                 description="Other",
                 lookup_only=True,

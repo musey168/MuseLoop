@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database as db_mod
+from museloop.clients import database as db_mod
 
 
 @pytest.fixture
@@ -25,7 +25,7 @@ def real_db(tmp_path, monkeypatch):
 
 
 def _create(terminal_id, **kwargs):
-    return db_mod.create_terminal(terminal_id, "cao-s", f"w-{terminal_id}", "kiro_cli", **kwargs)
+    return db_mod.create_terminal(terminal_id, "museloop-s", f"w-{terminal_id}", "kiro_cli", **kwargs)
 
 
 class TestInitialDeliveryColumn:
@@ -70,7 +70,7 @@ class TestInitialDeliveryColumn:
 
 class TestMigrationAddsTheColumn:
     def test_existing_database_gains_initial_delivery_idempotently(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator import constants
+        from museloop import constants
 
         db_file = tmp_path / "old.db"
         conn = sqlite3.connect(str(db_file))

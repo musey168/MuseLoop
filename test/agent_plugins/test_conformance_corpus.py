@@ -24,9 +24,9 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.validation import validate_plugin
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.validation import validate_plugin
 
 from .conftest import CANONICAL_EXAMPLE_DIR
 
@@ -138,8 +138,8 @@ class TestCanonicalExample:
         )
         assert outcome.installed
 
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
-        from cli_agent_orchestrator.utils.skills import build_skill_catalog
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
+        from museloop.utils.skills import build_skill_catalog
 
         assert "migrate-agent-plugin" in build_skill_catalog()
 

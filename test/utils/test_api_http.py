@@ -5,9 +5,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import API_BASE_URL
-from cli_agent_orchestrator.utils import api_http
-from cli_agent_orchestrator.utils.orchestration import _is_local_api
+from museloop.constants import API_BASE_URL
+from museloop.utils import api_http
+from museloop.utils.orchestration import _is_local_api
 
 LOCAL = f"{API_BASE_URL}/sessions"
 REMOTE = "http://other-node:9889/sessions"
@@ -111,7 +111,7 @@ class TestUnauthorized:
             real.return_value = MagicMock(status_code=401)
             with pytest.raises(api_http.AuthNotConfiguredError) as exc:
                 api_http.get(LOCAL)
-        assert "CAO_AUTH_LOCAL_TOKEN" in str(exc.value)
+        assert "MUSELOOP_AUTH_LOCAL_TOKEN" in str(exc.value)
         assert "401" in str(exc.value)
         assert isinstance(exc.value, requests.exceptions.RequestException)
 

@@ -1,7 +1,7 @@
 """Auth read-gating coverage for sensitive READ endpoints.
 
 The auth layer is default-off (``is_auth_enabled()`` is True only when
-``AUTH0_DOMAIN`` or ``CAO_AUTH_JWKS_URI`` is set), and ``require_any_scope``
+``AUTH0_DOMAIN`` or ``MUSELOOP_AUTH_JWKS_URI`` is set), and ``require_any_scope``
 returns the full scope set — never raising — while auth is disabled. That made
 it easy for a previously-ungated READ endpoint to ship without a gate: behavior
 is unchanged in the default config, so no test could catch the omission.
@@ -13,7 +13,7 @@ These tests pin BOTH halves of the fix:
   (the half that CANNOT be faked by the default-off posture), and
 * **Enforcement** — with auth enabled (JWKS stubbed to an in-process key, the
   same hermetic pattern as ``test/security/test_auth.py``), a missing token is
-  401, a token holding none of the cao: scopes is 403, and a ``cao:read`` token
+  401, a token holding none of the museloop: scopes is 403, and a ``museloop:read`` token
   is admitted past the gate; with auth disabled every one of these endpoints
   still behaves exactly as before the change.
 """
@@ -25,10 +25,10 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.security import auth
+from museloop.api.main import app
+from museloop.security import auth
 
-AUDIENCE = "cao-api"
+AUDIENCE = "museloop-api"
 ISSUER = "https://example.auth0.com/"
 
 # A terminal id that passes the TerminalId path pattern (^[a-f0-9]{8}$).
@@ -127,11 +127,11 @@ def _clear_auth_env(monkeypatch):
     """Default-safe: clear auth env vars + the JWKS cache between tests."""
     for var in (
         "AUTH0_DOMAIN",
-        "CAO_AUTH_JWKS_URI",
-        "CAO_AUTH_AUDIENCE",
+        "MUSELOOP_AUTH_JWKS_URI",
+        "MUSELOOP_AUTH_AUDIENCE",
         "AUTH0_AUDIENCE",
-        "CAO_AUTH_LOCAL_TOKEN",
-        "CAO_AUTH_ISSUER",
+        "MUSELOOP_AUTH_LOCAL_TOKEN",
+        "MUSELOOP_AUTH_ISSUER",
     ):
         monkeypatch.delenv(var, raising=False)
     auth.get_jwks_cache().clear()
@@ -140,7 +140,7 @@ def _clear_auth_env(monkeypatch):
 def _enable_auth(monkeypatch, rsa_key):
     """Enable auth and route the JWKS cache to a fake client for rsa_key."""
     monkeypatch.setenv("AUTH0_DOMAIN", "example.auth0.com")
-    monkeypatch.setenv("CAO_AUTH_AUDIENCE", AUDIENCE)
+    monkeypatch.setenv("MUSELOOP_AUTH_AUDIENCE", AUDIENCE)
     fake = _FakeClient(rsa_key.public_key())
     monkeypatch.setattr(auth.get_jwks_cache(), "get_client", lambda uri: fake)
 
@@ -194,13 +194,13 @@ def test_no_token_is_401_when_auth_enabled(client, monkeypatch, rsa_key, method,
 def test_scopeless_token_is_403_when_auth_enabled(
     client, monkeypatch, rsa_key, method, url, kwargs
 ):
-    """A token holding none of cao:read/write/admin is 403 on every gated read.
+    """A token holding none of museloop:read/write/admin is 403 on every gated read.
 
     403 (not 401) is the correct expectation: the token authenticates fine, but
     ``require_any_scope`` denies the missing authorization.
     """
     _enable_auth(monkeypatch, rsa_key)
-    token = _make_token(rsa_key, _base_claims({"scope": "cao:metrics"}))
+    token = _make_token(rsa_key, _base_claims({"scope": "museloop:metrics"}))
     resp = getattr(client, method.lower())(
         url, headers={"Authorization": f"Bearer {token}"}, **kwargs
     )
@@ -209,14 +209,14 @@ def test_scopeless_token_is_403_when_auth_enabled(
 
 @pytest.mark.parametrize("method,url,kwargs", _sample_requests())
 def test_read_token_admitted_when_auth_enabled(client, monkeypatch, rsa_key, method, url, kwargs):
-    """A valid cao:read token passes the gate (never 401/403).
+    """A valid museloop:read token passes the gate (never 401/403).
 
     The underlying service may return empty lists, 404s, or 500s depending on
     the test environment — the assertion that matters is that the read-scoped
     token is admitted past the auth boundary.
     """
     _enable_auth(monkeypatch, rsa_key)
-    token = _make_token(rsa_key, _base_claims({"scope": "cao:read"}))
+    token = _make_token(rsa_key, _base_claims({"scope": "museloop:read"}))
     resp = getattr(client, method.lower())(
         url, headers={"Authorization": f"Bearer {token}"}, **kwargs
     )
@@ -226,7 +226,7 @@ def test_read_token_admitted_when_auth_enabled(client, monkeypatch, rsa_key, met
 def test_wrong_audience_token_is_401_when_auth_enabled(client, monkeypatch, rsa_key):
     """A token for a different audience is rejected at the boundary (401)."""
     _enable_auth(monkeypatch, rsa_key)
-    token = _make_token(rsa_key, _base_claims({"aud": "someone-else", "scope": "cao:read"}))
+    token = _make_token(rsa_key, _base_claims({"aud": "someone-else", "scope": "museloop:read"}))
     resp = client.get("/sessions", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 401
 
@@ -251,11 +251,11 @@ def test_auth_disabled_returns_200(client, monkeypatch, url):
     the response is deterministic (empty data) rather than environment-dependent.
     """
     if url == "/sessions":
-        with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+        with patch("museloop.api.main.session_service") as svc:
             svc.list_sessions.return_value = []
             resp = client.get(url)
     elif url == "/flows":
-        with patch("cli_agent_orchestrator.api.main.flow_service") as svc:
+        with patch("museloop.api.main.flow_service") as svc:
             svc.list_flows.return_value = []
             resp = client.get(url)
     elif url == "/memory":
@@ -263,28 +263,28 @@ def test_auth_disabled_returns_200(client, monkeypatch, url):
         svc.base_dir = "/tmp/memory"
         svc.recall = AsyncMock(return_value=[])
         with (
-            patch("cli_agent_orchestrator.api.main._get_memory_service", return_value=svc),
+            patch("museloop.api.main._get_memory_service", return_value=svc),
             patch(
-                "cli_agent_orchestrator.services.settings_service.is_memory_enabled",
+                "museloop.services.settings_service.is_memory_enabled",
                 return_value=True,
             ),
         ):
             resp = client.get(url)
     else:
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as svc:
+        with patch("museloop.api.main.terminal_service") as svc:
             svc.get_output.return_value = "hello"
             resp = client.get(url)
     assert resp.status_code == 200
 
 
 @pytest.mark.parametrize(
-    "scope,expected", [("cao:read", 403), ("cao:write", 404), ("cao:admin", 404)]
+    "scope,expected", [("museloop:read", 403), ("museloop:write", 404), ("museloop:admin", 404)]
 )
 def test_description_patch_requires_write_scope(client, monkeypatch, rsa_key, scope, expected):
     _enable_auth(monkeypatch, rsa_key)
     token = _make_token(rsa_key, _base_claims({"scope": scope}))
     with patch(
-        "cli_agent_orchestrator.api.main.terminal_service.update_description", return_value=False
+        "museloop.api.main.terminal_service.update_description", return_value=False
     ):
         response = client.patch(
             "/terminals/ffffffff/description",

@@ -19,13 +19,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.utils import atomic_file
+from museloop.services import terminal_service
+from museloop.utils import atomic_file
 
 TID = "abcd1234"
 ROW = {
     "terminal_id": TID,
-    "tmux_session": "cao-ses",
+    "tmux_session": "museloop-ses",
     "tmux_window": "win",
     "provider": "kiro_cli",
     "agent_profile": "dev",

@@ -1,6 +1,6 @@
 """The ``params`` block of an agent profile: the params a workflow step must fill.
 
-``AgentProfile.params`` is CAO-native frontmatter. These tests pin the model's rules and
+``AgentProfile.params`` is MUSELOOP-native frontmatter. These tests pin the model's rules and
 the JSON shape ``GET /agents/profiles/{name}`` returns for it. The profile validator and
 the JSON-Schema are held to the same rules in
 ``test/services/test_profile_params_validation.py``.
@@ -15,16 +15,16 @@ import random
 import pytest
 from pydantic import ValidationError
 
-from cli_agent_orchestrator.models.agent_profile import (
+from museloop.models.agent_profile import (
     AgentProfile,
     ProfileParamDecl,
     param_declaration_problems,
 )
-from cli_agent_orchestrator.models.workflow import _has_placeholder
-from cli_agent_orchestrator.services.profile_validator import validate_frontmatter
-from cli_agent_orchestrator.utils.agent_profiles import parse_agent_profile_text
+from museloop.models.workflow import _has_placeholder
+from museloop.services.profile_validator import validate_frontmatter
+from museloop.utils.agent_profiles import parse_agent_profile_text
 
-_MODEL_LOGGER = "cli_agent_orchestrator.models.agent_profile"
+_MODEL_LOGGER = "museloop.models.agent_profile"
 
 # Every line break other than "\n" and "\r": the rest of what ``str.splitlines()`` splits on.
 OTHER_LINE_BREAKS = {
@@ -355,7 +355,7 @@ class TestAProfileThatUsedParamsBefore:
     """A profile whose ``params`` key predates the declaration block (review of #1291).
 
     On main the unknown key was dropped and the profile loaded. It must still load and
-    launch, while ``cao profile validate`` and the write routes keep refusing the block.
+    launch, while ``museloop profile validate`` and the write routes keep refusing the block.
     """
 
     TEXT = "---\nname: legacy\ndescription: old\nparams:\n  region: us-east-1\n---\nDo the work.\n"
@@ -375,7 +375,7 @@ class TestAProfileThatUsedParamsBefore:
         assert warnings[0].getMessage() == (
             "agent profile 'legacy': its params block is ignored because it breaks 1 rule(s), "
             "first: param 'region' must be a mapping, not a string. "
-            "Run 'cao profile validate' to see them all."
+            "Run 'museloop profile validate' to see them all."
         )
 
     def test_the_warning_never_echoes_a_value(self, caplog: pytest.LogCaptureFixture) -> None:
@@ -502,7 +502,7 @@ class TestPlaceholders:
 
     def test_it_is_the_step_grammars_check(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The rule calls ``_has_placeholder``, never the engine's raw pattern."""
-        from cli_agent_orchestrator.models import workflow
+        from museloop.models import workflow
 
         seen: list = []
 

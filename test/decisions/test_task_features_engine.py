@@ -13,7 +13,7 @@ from hypothesis import strategies as st
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.decisions.types import (
+from museloop.decisions.types import (
     FEATURE_POINTS,
     DecisionAnswer,
     LaunchPlan,
@@ -102,7 +102,7 @@ class Decider:
 
 
 def load(catalog):
-    from cli_agent_orchestrator.decisions.catalog import load_catalog
+    from museloop.decisions.catalog import load_catalog
 
     return load_catalog({"decisions": {"match": catalog}}, TIERS) if catalog is not None else None
 
@@ -111,8 +111,8 @@ class Harness:
     active: set["Harness"] = set()
 
     def __init__(self, tmp_path, name="h", decider=None, emit=None):
-        from cli_agent_orchestrator.clients.database import DecisionRecordModel
-        from cli_agent_orchestrator.decisions.store import DecisionStore
+        from museloop.clients.database import DecisionRecordModel
+        from museloop.decisions.store import DecisionStore
 
         db = create_engine("sqlite:///" + str(tmp_path / f"{name}.db"))
         self.db = db
@@ -141,9 +141,9 @@ class Harness:
         timeout_ms=1000,
         features_decider=None,
     ):
-        from cli_agent_orchestrator.decisions.match import MATCH_DECIDER
-        from cli_agent_orchestrator.decisions.settings import DecisionSettings, PointSettings
-        from cli_agent_orchestrator.decisions.types import PointState
+        from museloop.decisions.match import MATCH_DECIDER
+        from museloop.decisions.settings import DecisionSettings, PointSettings
+        from museloop.decisions.types import PointState
 
         name = self.decider.name
         points = {
@@ -167,9 +167,9 @@ class Harness:
         return self
 
     def engine(self):
-        from cli_agent_orchestrator.decisions.engine import DecisionEngine
-        from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-        from cli_agent_orchestrator.decisions.shadow import ShadowRunner
+        from museloop.decisions.engine import DecisionEngine
+        from museloop.decisions.registry import DeciderRegistry
+        from museloop.decisions.shadow import ShadowRunner
 
         sources = {self.decider.name: lambda: self.decider}
         sources.update(self.extra)
@@ -193,10 +193,10 @@ class Harness:
         min_tier="small",
         max_tier="large",
     ):
-        from cli_agent_orchestrator.decisions.engine import DelegationRequest
-        from cli_agent_orchestrator.decisions.policy import PolicyBounds
-        from cli_agent_orchestrator.decisions.targets import TargetKind
-        from cli_agent_orchestrator.decisions.types import ProviderOptions
+        from museloop.decisions.engine import DelegationRequest
+        from museloop.decisions.policy import PolicyBounds
+        from museloop.decisions.targets import TargetKind
+        from museloop.decisions.types import ProviderOptions
 
         return DelegationRequest(
             "assign",
@@ -278,7 +278,7 @@ def features(h, **answers):
 
 @pytest.mark.asyncio
 async def test_AC1_off_by_default_asks_no_feature_question(h):
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings
+    from museloop.decisions.settings import DecisionSettings
 
     assert DecisionSettings().points["task.features"].state.value == "off"
     h.configure(features="off", route_decider="feat")
@@ -304,7 +304,7 @@ def test_AC1_plans_and_records_match_1174_byte_for_byte(tmp_path):
     assert len(new_rows) == sum(len(scenario["rows"]) for scenario in result.values()) == 11
     assert all(all(row[c] is None for c in MATCH_COLUMNS) for row in new_rows)
     assert json.loads(json.dumps(result, default=list)) == golden
-    from cli_agent_orchestrator.clients.database import DecisionRecordModel
+    from museloop.clients.database import DecisionRecordModel
 
     added = scenarios.new_columns(tmp_path)
     assert set(MATCH_COLUMNS) <= added, set(MATCH_COLUMNS) - added
@@ -373,7 +373,7 @@ def _strings(value):
 async def test_AC2_no_catalog_fact_in_any_request(tmp_path):
     import re
 
-    from cli_agent_orchestrator.decisions.catalog import COSTS
+    from museloop.decisions.catalog import COSTS
 
     sent, plans = {}, {}
     for name, catalog in (("a", CATALOG), ("b", CATALOG_B)):
@@ -573,7 +573,7 @@ async def test_AC6_only_the_options_codex_never_appears(h):
 
 
 # #810, as amended on 2026-11-05: a decider can never raise a helper's tier, providers or tools.
-# CAO's own match may raise the tier, only to a model the operator declared and only up to
+# MUSELOOP's own match may raise the tier, only to a model the operator declared and only up to
 # ephemeral.max_tier, and never raises providers or tools. Here codex covers every need better,
 # and provider.route isn't the match's: the tier match stays on the creator's CLI.
 UNDECLARED_OPUS = {
@@ -956,7 +956,7 @@ async def test_AC12_canary_absent_from_match_columns_logs_spans_metrics(
     from opentelemetry.sdk.trace.export import SimpleSpanProcessor
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    from cli_agent_orchestrator.decisions import telemetry
+    from museloop.decisions import telemetry
 
     reader = InMemoryMetricReader()
     meters = MeterProvider(metric_readers=[reader])
@@ -979,11 +979,11 @@ async def test_AC12_canary_absent_from_match_columns_logs_spans_metrics(
     assert canary not in caplog.text
     exported = spans.get_finished_spans()
     assert exported and any(
-        span.attributes.get("cao.decision.match_rule") == "covered" for span in exported
+        span.attributes.get("museloop.decision.match_rule") == "covered" for span in exported
     )
     assert canary not in json.dumps([dict(span.attributes) for span in exported], default=str)
     metrics = reader.get_metrics_data().to_json()
-    assert "cao.decision.match_rule" in metrics and canary not in metrics
+    assert "museloop.decision.match_rule" in metrics and canary not in metrics
 
 
 # AC15: shadow changes nothing, and records the would-be match.
@@ -1230,8 +1230,8 @@ async def test_shadow_note_never_claims_a_match_on_a_capped_launch(tmp_path):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("state", ["on", "shadow"])
 async def test_an_installed_launch_never_asks_the_features(h, state):
-    from cli_agent_orchestrator.decisions.engine import DelegationRequest
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.engine import DelegationRequest
+    from museloop.decisions.targets import TargetKind
 
     h.configure(features=state)
     features(h, long_context="yes", needs_network="yes")
@@ -1276,8 +1276,8 @@ async def test_the_match_starts_at_the_deciders_size_not_the_launch_tier(h):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("state", ["on", "shadow"])
 async def test_model_and_effort_bound_to_match_never_ask_a_package_named_match(h, state):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     impostor = Decider("match")
     h.extra = {"match": lambda: impostor}

@@ -6,7 +6,7 @@ import pytest
 import requests
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.cli.commands.shutdown import shutdown
+from museloop.cli.commands.shutdown import shutdown
 
 
 class TestShutdownCommand:
@@ -31,15 +31,15 @@ class TestShutdownCommand:
         assert result.exit_code != 0
         assert "Cannot use --all and --session together" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.get")
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.delete")
+    @patch("museloop.cli.commands.shutdown.api_http.get")
+    @patch("museloop.cli.commands.shutdown.api_http.delete")
     def test_shutdown_all_success(self, mock_delete, mock_get, runner):
         """Test shutdown all sessions successfully."""
         mock_get.return_value = MagicMock(
             status_code=200,
             json=lambda: [
-                {"name": "cao-session1"},
-                {"name": "cao-session2"},
+                {"name": "museloop-session1"},
+                {"name": "museloop-session2"},
             ],
         )
         mock_delete.return_value = MagicMock(status_code=200)
@@ -47,11 +47,11 @@ class TestShutdownCommand:
         result = runner.invoke(shutdown, ["--all"])
 
         assert result.exit_code == 0
-        assert "Shutdown session 'cao-session1'" in result.output
-        assert "Shutdown session 'cao-session2'" in result.output
+        assert "Shutdown session 'museloop-session1'" in result.output
+        assert "Shutdown session 'museloop-session2'" in result.output
         assert mock_delete.call_count == 2
 
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.get")
+    @patch("museloop.cli.commands.shutdown.api_http.get")
     def test_shutdown_all_no_sessions(self, mock_get, runner):
         """Test shutdown all when no sessions exist."""
         mock_get.return_value = MagicMock(status_code=200, json=lambda: [])
@@ -59,19 +59,19 @@ class TestShutdownCommand:
         result = runner.invoke(shutdown, ["--all"])
 
         assert result.exit_code == 0
-        assert "No cao sessions found to shutdown" in result.output
+        assert "No museloop sessions found to shutdown" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.delete")
+    @patch("museloop.cli.commands.shutdown.api_http.delete")
     def test_shutdown_specific_session(self, mock_delete, runner):
         """Test shutdown specific session."""
         mock_delete.return_value = MagicMock(status_code=200)
 
-        result = runner.invoke(shutdown, ["--session", "cao-test"])
+        result = runner.invoke(shutdown, ["--session", "museloop-test"])
 
         assert result.exit_code == 0
-        assert "Shutdown session 'cao-test'" in result.output
+        assert "Shutdown session 'museloop-test'" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.get")
+    @patch("museloop.cli.commands.shutdown.api_http.get")
     def test_shutdown_all_server_not_running(self, mock_get, runner):
         """Test shutdown all when server is not running raises ClickException."""
         mock_get.side_effect = requests.exceptions.ConnectionError("Connection refused")
@@ -79,31 +79,31 @@ class TestShutdownCommand:
         result = runner.invoke(shutdown, ["--all"])
 
         assert result.exit_code != 0
-        assert "Failed to connect to cao-server" in result.output
+        assert "Failed to connect to museloop-server" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.delete")
+    @patch("museloop.cli.commands.shutdown.api_http.delete")
     def test_shutdown_session_server_not_running(self, mock_delete, runner):
         """Test shutdown specific session when server is not running raises ClickException."""
         mock_delete.side_effect = requests.exceptions.ConnectionError("Connection refused")
 
-        result = runner.invoke(shutdown, ["--session", "cao-test"])
+        result = runner.invoke(shutdown, ["--session", "museloop-test"])
 
         assert result.exit_code != 0
-        assert "Failed to connect to cao-server" in result.output
+        assert "Failed to connect to museloop-server" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.delete")
+    @patch("museloop.cli.commands.shutdown.api_http.delete")
     def test_shutdown_session_404_already_removed(self, mock_delete, runner):
         """Test delete returns 404 — warns and continues without error."""
         mock_delete.return_value = MagicMock(status_code=404)
 
-        result = runner.invoke(shutdown, ["--session", "cao-gone"])
+        result = runner.invoke(shutdown, ["--session", "museloop-gone"])
 
         assert result.exit_code == 0
         assert "already removed" in result.output
         assert "Shutdown session" not in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.get")
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.delete")
+    @patch("museloop.cli.commands.shutdown.api_http.get")
+    @patch("museloop.cli.commands.shutdown.api_http.delete")
     def test_shutdown_all_partial_failure(self, mock_delete, mock_get, runner):
         """Test --all continues on per-session failures, reporting mixed results."""
         mock_get.return_value = MagicMock(
@@ -127,20 +127,20 @@ class TestShutdownCommand:
         assert result.exit_code == 0
         assert "Shutdown session 'session-1'" in result.output
         assert "Shutdown session 'session-3'" in result.output
-        assert "Failed to connect to cao-server" in result.output
+        assert "Failed to connect to museloop-server" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.delete")
+    @patch("museloop.cli.commands.shutdown.api_http.delete")
     def test_shutdown_session_deferred_cleanup_is_failure(self, mock_delete, runner):
         """HTTP 409 or success:false must not be reported as shutdown complete."""
         mock_delete.return_value = MagicMock(status_code=409)
 
-        result = runner.invoke(shutdown, ["--session", "cao-test"])
+        result = runner.invoke(shutdown, ["--session", "museloop-test"])
 
         assert result.exit_code != 0
         assert "cleanup is pending" in result.output
         assert "Shutdown session" not in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.delete")
+    @patch("museloop.cli.commands.shutdown.api_http.delete")
     def test_shutdown_session_payload_errors_are_failure(self, mock_delete, runner):
         mock_delete.return_value = MagicMock(
             status_code=200,
@@ -151,12 +151,12 @@ class TestShutdownCommand:
             },
         )
 
-        result = runner.invoke(shutdown, ["--session", "cao-test"])
+        result = runner.invoke(shutdown, ["--session", "museloop-test"])
 
         assert result.exit_code != 0
         assert "cleanup is pending" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.shutdown.api_http.delete")
+    @patch("museloop.cli.commands.shutdown.api_http.delete")
     def test_shutdown_session_http_error(self, mock_delete, runner):
         """Test delete returns 500 — raises ClickException."""
         mock_response = MagicMock(status_code=500)
@@ -165,7 +165,7 @@ class TestShutdownCommand:
         )
         mock_delete.return_value = mock_response
 
-        result = runner.invoke(shutdown, ["--session", "cao-test"])
+        result = runner.invoke(shutdown, ["--session", "museloop-test"])
 
         assert result.exit_code != 0
-        assert "Failed to connect to cao-server" in result.output
+        assert "Failed to connect to museloop-server" in result.output

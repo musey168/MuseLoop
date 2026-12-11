@@ -12,8 +12,8 @@ from test.services.test_scoring import (  # isort: skip  (per-name noqa below; s
 import pytest
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import MemoryMetadataModel
-from cli_agent_orchestrator.services import settings_service
+from museloop.clients.database import MemoryMetadataModel
+from museloop.services import settings_service
 
 
 @pytest.fixture
@@ -31,7 +31,7 @@ def _counts(engine):
 def test_reports_recovered_old_exact_match(explained):
     service, args = explained
     result = _run(service.recall_explain(**args))
-    assert result["schema"] == "cao.memory.explain/1"
+    assert result["schema"] == "museloop.memory.explain/1"
     assert result["candidate_limit"] == 50
     assert result["pool_size"] == result["all_term_count"] == 2
     assert result["partial_fill_count"] == 0
@@ -173,13 +173,13 @@ def test_disabled_by_setting(explained):
 
 def test_disabled_by_env(explained, monkeypatch):
     service, args = explained
-    monkeypatch.setenv("CAO_MEMORY_EXPLAIN_ENABLED", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_EXPLAIN_ENABLED", "false")
     assert _run(service.recall_explain(**args)) is None
 
 
 def test_memory_disabled(explained, monkeypatch):
     service, args = explained
-    monkeypatch.setenv("CAO_MEMORY_ENABLED", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_ENABLED", "false")
     assert _run(service.recall_explain(**args)) is None
 
 
@@ -256,11 +256,11 @@ def test_negative_normalized_lexical_is_zero(explained, monkeypatch):
 def test_explain_uses_one_superseded_snapshot(
     explained, monkeypatch, initial, second_read, lifecycle_enabled
 ):
-    from cli_agent_orchestrator.services.memory_relationship_service import (
+    from museloop.services.memory_relationship_service import (
         MemoryRelationshipService,
     )
 
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", str(lifecycle_enabled).lower())
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", str(lifecycle_enabled).lower())
     service, args = explained
     calls = []
 
@@ -285,7 +285,7 @@ def test_explain_uses_one_superseded_snapshot(
 
 
 def test_explain_snapshot_includes_default_only_rows(explained, monkeypatch):
-    from cli_agent_orchestrator.services.memory_relationship_service import (
+    from museloop.services.memory_relationship_service import (
         MemoryRelationshipService,
     )
 
@@ -319,12 +319,12 @@ def test_explain_snapshot_includes_default_only_rows(explained, monkeypatch):
 def test_builtin_store_failure_is_visible_once(
     explained, monkeypatch, caplog, lifecycle_enabled, partial_failure
 ):
-    from cli_agent_orchestrator.services.memory_relationship_service import (
+    from museloop.services.memory_relationship_service import (
         MemoryRelationshipService,
     )
 
     service, args = explained
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", str(lifecycle_enabled).lower())
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", str(lifecycle_enabled).lower())
     if partial_failure:
         _run(
             service.store(
@@ -385,12 +385,12 @@ def test_builtin_store_failure_is_visible_once(
     ],
 )
 def test_lexical_degenerate_uses_full_pool(explained, monkeypatch, raw, expected):
-    from cli_agent_orchestrator.services.memory_relationship_service import (
+    from museloop.services.memory_relationship_service import (
         MemoryRelationshipService,
     )
 
     service, args = explained
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "false")
     monkeypatch.setattr(
         service,
         "_bm25_relevance",
@@ -410,13 +410,13 @@ def test_real_degenerate_batch_keeps_identity_order(svc, db_engine, monkeypatch)
     from datetime import datetime, timedelta, timezone
     from test.services.test_scoring import _ctx, _stamp_updated_at
 
-    from cli_agent_orchestrator.clients import database
-    from cli_agent_orchestrator.services import memory_relationship_service
+    from museloop.clients import database
+    from museloop.services import memory_relationship_service
 
     factory = sessionmaker(bind=db_engine)
     monkeypatch.setattr(database, "SessionLocal", factory)
     monkeypatch.setattr(memory_relationship_service, "SessionLocal", factory)
-    monkeypatch.setenv("CAO_MEMORY_LIFECYCLE_ENABLED", "false")
+    monkeypatch.setenv("MUSELOOP_MEMORY_LIFECYCLE_ENABLED", "false")
     ctx = _ctx(caller_scope="global")
     stamp = datetime(2026, 1, 1, tzinfo=timezone.utc)
     for key, days in [("a-old", 30), ("z-new", 0)]:

@@ -9,25 +9,25 @@ a real worker is busy is delivered via the EVENT path — ``herdr-event`` or
 ``herdr-settle`` — and NOT by the slow reconciliation sweep.
 
 Why it is opt-in rather than part of the suite: herdr only emits
-``pane.agent_status_changed`` for an agent it natively detects, and CAO *reads*
+``pane.agent_status_changed`` for an agent it natively detects, and MUSELOOP *reads*
 that status (``herdr pane get``) rather than reporting it — confirmed in
 ``herdr_backend.get_native_status``. So there is no credential-free or mock way
 to drive the event; it needs a real, herdr-recognised agent CLI (claude/codex)
 doing real work. This test therefore runs only when explicitly enabled and a real
 agent profile is available, which in CI means a dedicated job that provisions an
-agent. It stands up its OWN isolated cao-server (own port, own ``CAO_HOME_DIR``,
+agent. It stands up its OWN isolated museloop-server (own port, own ``MUSELOOP_HOME_DIR``,
 own herdr session) and never touches a developer's live server.
 
 Enable with::
 
-    CAO_TEST_REAL_HOME=1 CAO_HERDR_LIVE=1 \\
-    CAO_HERDR_LIVE_PROFILE=<profile> CAO_HERDR_LIVE_PROVIDER=<provider> \\
+    MUSELOOP_TEST_REAL_HOME=1 MUSELOOP_HERDR_LIVE=1 \\
+    MUSELOOP_HERDR_LIVE_PROFILE=<profile> MUSELOOP_HERDR_LIVE_PROVIDER=<provider> \\
         uv run pytest test/backends/test_herdr_live_smoke.py
 
 The profile and provider have no default: a profile that falls back to the
 default provider may not be herdr-detectable, and the smoke would then report a
 false regression (herdr sends no event for an agent it does not recognise).
-``CAO_TEST_REAL_HOME=1`` keeps the whole run under the real HOME so the agent
+``MUSELOOP_TEST_REAL_HOME=1`` keeps the whole run under the real HOME so the agent
 CLI stays logged in.
 """
 
@@ -47,39 +47,39 @@ from pathlib import Path
 import pytest
 import requests
 
-from cli_agent_orchestrator.services import herdr_inbox_service as his
+from museloop.services import herdr_inbox_service as his
 
 pytestmark = [
     # Real HOME at RUN time: the worker needs the agent CLI's real login. The
     # marker does not affect import-time paths (test/conftest.py:81-82), so the
     # profile store path is resolved inside the fixture, at run time.
-    # CAO_HOME_DIR stays redirected, so the live DB is safe.
+    # MUSELOOP_HOME_DIR stays redirected, so the live DB is safe.
     pytest.mark.real_home,
     # The pytest process runs under real HOME (above) so MEMORY_BASE_DIR
     # resolves there; acknowledge it explicitly. This test does no memory I/O in
-    # the pytest process — the cao-server subprocess uses its own temp
-    # CAO_HOME_DIR — so nothing is written under the real home.
+    # the pytest process — the museloop-server subprocess uses its own temp
+    # MUSELOOP_HOME_DIR — so nothing is written under the real home.
     pytest.mark.real_home_memory,
     pytest.mark.skipif(
-        not os.environ.get("CAO_HERDR_LIVE"),
-        reason="live herdr smoke is opt-in; set CAO_HERDR_LIVE=1 with a real agent available",
+        not os.environ.get("MUSELOOP_HERDR_LIVE"),
+        reason="live herdr smoke is opt-in; set MUSELOOP_HERDR_LIVE=1 with a real agent available",
     ),
     pytest.mark.skipif(shutil.which("herdr") is None, reason="herdr binary not installed"),
     # No personal defaults: the profile must name a herdr-detectable agent and
     # the provider must be sent explicitly, or the server's kiro_cli fallback
     # can produce a worker herdr cannot see (false "#1378 regression").
     pytest.mark.skipif(
-        not os.environ.get("CAO_HERDR_LIVE_PROFILE"),
-        reason="set CAO_HERDR_LIVE_PROFILE to a profile backed by a herdr-detectable agent",
+        not os.environ.get("MUSELOOP_HERDR_LIVE_PROFILE"),
+        reason="set MUSELOOP_HERDR_LIVE_PROFILE to a profile backed by a herdr-detectable agent",
     ),
     pytest.mark.skipif(
-        not os.environ.get("CAO_HERDR_LIVE_PROVIDER"),
-        reason="set CAO_HERDR_LIVE_PROVIDER (e.g. claude_code) so the worker is not the kiro_cli default",
+        not os.environ.get("MUSELOOP_HERDR_LIVE_PROVIDER"),
+        reason="set MUSELOOP_HERDR_LIVE_PROVIDER (e.g. claude_code) so the worker is not the kiro_cli default",
     ),
 ]
 
-_PROFILE = os.environ.get("CAO_HERDR_LIVE_PROFILE", "")
-_PROVIDER = os.environ.get("CAO_HERDR_LIVE_PROVIDER", "")
+_PROFILE = os.environ.get("MUSELOOP_HERDR_LIVE_PROFILE", "")
+_PROVIDER = os.environ.get("MUSELOOP_HERDR_LIVE_PROVIDER", "")
 # Reconcile eligibility is INBOX_RECONCILE_INTERVAL + grace (~60s); the event
 # path must deliver well inside that. The trigger tag is the real proof, not the
 # timing, but bound the wait so a dead event path fails fast rather than hanging.
@@ -98,7 +98,7 @@ def _delivered_line(home: Path, terminal_id: str) -> str | None:
     logs = home / "logs"
     if not logs.is_dir():
         return None
-    for log in sorted(logs.glob("cao_*.log")):
+    for log in sorted(logs.glob("museloop_*.log")):
         with contextlib.suppress(OSError):
             for line in log.read_text(errors="replace").splitlines():
                 if "Delivered" in line and terminal_id in line:
@@ -108,51 +108,51 @@ def _delivered_line(home: Path, terminal_id: str) -> str | None:
 
 @pytest.fixture
 def herdr_server(tmp_path: Path):
-    """An isolated cao-server on the herdr backend with the real agent store.
+    """An isolated museloop-server on the herdr backend with the real agent store.
 
     Keeps the real ``$HOME`` so the agent CLI stays logged in, but isolates
-    ``CAO_HOME_DIR`` and the herdr session so nothing touches the developer's
+    ``MUSELOOP_HOME_DIR`` and the herdr session so nothing touches the developer's
     live server (the hazard called out in the herdr testing notes).
     """
     # Run-time resolution: under the real_home marker, import-time constants
     # still point at the fake home. No existence precheck — the server reads
     # provider folders, extra folders and built-in profiles too, so only its
     # own "Agent profile not found" answer decides (mapped to a skip below).
-    real_cao_home = Path.home() / ".aws" / "cli-agent-orchestrator"
+    real_museloop_home = Path.home() / ".museloop"
 
-    cao_home = tmp_path / "cao-home"
-    cao_home.mkdir(parents=True)
+    museloop_home = tmp_path / "museloop-home"
+    museloop_home.mkdir(parents=True)
     for sub in ("agent-store", "agent-context"):
-        src = real_cao_home / sub
+        src = real_museloop_home / sub
         if src.is_dir():
-            shutil.copytree(src, cao_home / sub)
+            shutil.copytree(src, museloop_home / sub)
 
-    session = f"cao-smoke-{uuid.uuid4().hex[:8]}"
+    session = f"museloop-smoke-{uuid.uuid4().hex[:8]}"
     port = _free_port()
     env = os.environ.copy()
     env.update(
         {
-            "CAO_HOME_DIR": str(cao_home),
-            "CAO_API_HOST": "127.0.0.1",
-            "CAO_API_PORT": str(port),
-            "CAO_TERMINAL_BACKEND": "herdr",
-            "CAO_HERDR_SESSION": session,
+            "MUSELOOP_HOME_DIR": str(museloop_home),
+            "MUSELOOP_API_HOST": "127.0.0.1",
+            "MUSELOOP_API_PORT": str(port),
+            "MUSELOOP_TERMINAL_BACKEND": "herdr",
+            "MUSELOOP_HERDR_SESSION": session,
             # The immediate POST path must not deliver mid-turn, or the event
             # path is never exercised (and the delivered line carries no trigger).
-            "CAO_EAGER_INBOX_DELIVERY": "false",
+            "MUSELOOP_EAGER_INBOX_DELIVERY": "false",
             "OTEL_SDK_DISABLED": "true",
             # _delivered_line reads an INFO record; a WARNING/ERROR level from
             # the developer's shell would hide it and fake a delivery failure.
-            "CAO_LOG_LEVEL": "INFO",
+            "MUSELOOP_LOG_LEVEL": "INFO",
             "PYTHONUNBUFFERED": "1",
         }
     )
-    log = open(cao_home / "server.out", "ab")  # noqa: SIM115 — closed in teardown
+    log = open(museloop_home / "server.out", "ab")  # noqa: SIM115 — closed in teardown
     proc = subprocess.Popen(
         [
             sys.executable,
             "-m",
-            "cli_agent_orchestrator.api.main",
+            "museloop.api.main",
             "--host",
             "127.0.0.1",
             "--port",
@@ -170,14 +170,14 @@ def herdr_server(tmp_path: Path):
         end = time.monotonic() + _HEALTH_DEADLINE
         while time.monotonic() < end:
             if proc.poll() is not None:
-                pytest.fail(f"cao-server exited {proc.returncode} during startup")
+                pytest.fail(f"museloop-server exited {proc.returncode} during startup")
             with contextlib.suppress(requests.RequestException):
                 if requests.get(f"{url}/health", timeout=0.5).status_code == 200:
                     break
             time.sleep(0.1)
         else:
-            pytest.fail("cao-server did not become healthy")
-        yield url, cao_home, session
+            pytest.fail("museloop-server did not become healthy")
+        yield url, museloop_home, session
     finally:
         with contextlib.suppress(ProcessLookupError, OSError):
             os.killpg(proc.pid, signal.SIGTERM)
@@ -195,7 +195,7 @@ def test_inbox_message_delivers_via_the_event_path_not_reconcile(herdr_server):
     """A message queued while a real worker is busy is delivered by the herdr
     event path (herdr-event/herdr-settle), proving event-driven delivery is live
     end-to-end — the exact behaviour #1378 broke silently."""
-    url, cao_home, _ = herdr_server
+    url, museloop_home, _ = herdr_server
 
     resp = requests.post(
         f"{url}/sessions",
@@ -276,7 +276,7 @@ def test_inbox_message_delivers_via_the_event_path_not_reconcile(herdr_server):
     end = time.monotonic() + _DELIVERY_DEADLINE
     line = None
     while time.monotonic() < end:
-        line = _delivered_line(cao_home, terminal_id)
+        line = _delivered_line(museloop_home, terminal_id)
         if line:
             break
         time.sleep(1.0)

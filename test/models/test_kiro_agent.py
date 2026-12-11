@@ -20,7 +20,7 @@ import json
 
 import pytest
 
-from cli_agent_orchestrator.models.kiro_agent import KiroAgentConfig
+from museloop.models.kiro_agent import KiroAgentConfig
 
 # Spellings Kiro CLI has retired. Kiro still accepts them as aliases on read, so
 # emitting one next to its canonical name produces a duplicate-field rejection.
@@ -92,7 +92,7 @@ class TestNoRetiredSpellingIsAField:
     """The class guard: a retired spelling may be an input alias, never a field.
 
     A field is what gets serialized. If a later edit re-declares one under a
-    retired name, every CAO-installed spec carries it again and the duplicate-field
+    retired name, every MUSELOOP-installed spec carries it again and the duplicate-field
     rejection returns the moment another writer adds the canonical key.
     """
 

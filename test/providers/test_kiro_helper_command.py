@@ -16,14 +16,14 @@ from test.providers.test_kiro_v3_probe import HELP, V3_REQUEST
 
 import pytest
 
-from cli_agent_orchestrator.models.kiro_engine import KiroEngine
-from cli_agent_orchestrator.providers.kiro_capabilities import (
+from museloop.models.kiro_engine import KiroEngine
+from museloop.providers.kiro_capabilities import (
     build_kiro_command,
     probe_kiro_capabilities,
 )
 
 KIRO = "/Users/op/.local/bin/kiro-cli"
-HOME = "/Users/op/.aws/cli-agent-orchestrator/ephemeral/kiro/0a1b2c3d"
+HOME = "/Users/op/.museloop/ephemeral/kiro/0a1b2c3d"
 
 
 def helper_command(**kwargs):
@@ -148,7 +148,7 @@ def test_the_probe_runs_the_launch_binary_under_the_given_env():
         )
         return subprocess.CompletedProcess(command, 0, stdout=out, stderr="")
 
-    env = {"KIRO_HOME": "/cao/ephemeral/kiro-probe", "PATH": "/usr/bin"}
+    env = {"KIRO_HOME": "/museloop/ephemeral/kiro-probe", "PATH": "/usr/bin"}
     probe_kiro_capabilities(KiroEngine.V3, V3_REQUEST, runner=run, executable=KIRO, env=env)
     assert [command for command, _ in calls] == [
         [KIRO, "--help"],

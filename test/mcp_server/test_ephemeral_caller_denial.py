@@ -12,11 +12,11 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.mcp_server import server
-from cli_agent_orchestrator.models.terminal import Terminal, TerminalStatus
-from cli_agent_orchestrator.services import settings_service, terminal_service
-from cli_agent_orchestrator.utils import orchestration
+from museloop.clients import database
+from museloop.mcp_server import server
+from museloop.models.terminal import Terminal, TerminalStatus
+from museloop.services import settings_service, terminal_service
+from museloop.utils import orchestration
 
 TOOLS = [
     "assign",
@@ -44,14 +44,14 @@ def registry(monkeypatch):
         "window",
         "claude_code",
         agent_profile="developer",
-        allowed_tools=["@cao-mcp-server"],
+        allowed_tools=["@museloop-mcp-server"],
         caller_id="1234abcd",
     )
     monkeypatch.setattr(
         terminal_service.status_monitor, "get_status", lambda _: TerminalStatus.IDLE
     )
     monkeypatch.setattr(terminal_service, "get_deferred_init_failure", lambda *_: None)
-    monkeypatch.setenv("CAO_TERMINAL_ID", "abcd1234")
+    monkeypatch.setenv("MUSELOOP_TERMINAL_ID", "abcd1234")
     monkeypatch.setattr(
         server.mcp_utils, "get_json", lambda *_, **__: terminal_service.get_terminal("abcd1234")
     )
@@ -108,12 +108,12 @@ def test_child_may_delegate_does_not_override_allowlist(registry, monkeypatch, t
         row = db.get(database.TerminalModel, "abcd1234")
         row.allowed_tools = json.dumps(["fs_read"])
         db.commit()
-    assert "@cao-mcp-server" in server._tool_denied_reason(tool)
+    assert "@museloop-mcp-server" in server._tool_denied_reason(tool)
 
 
 @pytest.mark.parametrize("tool", TOOLS)
 def test_registry_lookup_failure_denies(registry, tool):
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     database.EphemeralAgentModel.__table__.drop(registry.kw["bind"])
     assert server._tool_denied_reason(tool) is not None
@@ -124,7 +124,7 @@ def test_registry_lookup_failure_denies(registry, tool):
 
 @pytest.mark.parametrize("bound, forged", [(False, True), (True, False)])
 def test_metadata_patch_cannot_change_identity_or_gate(registry, bound, forged):
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     if bound:
         seed(registry, "gc")
@@ -289,7 +289,7 @@ def test_registry_has_future_binding_columns(registry):
 
 @pytest.mark.parametrize("handler", ["_create_terminal", "_resolve_handoff_provider"])
 def test_installed_handler_guard_does_not_read_source(stores, monkeypatch, handler):
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.utils import agent_profiles
 
     source = Mock(side_effect=AssertionError("installed guard must not read a profile"))
     monkeypatch.setattr(agent_profiles, "resolve_agent_profile_source", source)
@@ -316,7 +316,7 @@ def test_installed_handler_guard_does_not_read_source(stores, monkeypatch, handl
     "tool", ["workflow_run", "workflow_resume", "workflow_start", "workflow_cancel"]
 )
 @pytest.mark.parametrize("caller", ["installed", "unbound"])
-@pytest.mark.parametrize("allowed_tools", [["@cao-mcp-server"], ["*"], ["fs_read"], []])
+@pytest.mark.parametrize("allowed_tools", [["@museloop-mcp-server"], ["*"], ["fs_read"], []])
 @pytest.mark.asyncio
 async def test_workflows_authorize_installed_and_unbound_callers(
     registry, monkeypatch, tool, caller, allowed_tools
@@ -326,7 +326,7 @@ async def test_workflows_authorize_installed_and_unbound_callers(
         row.allowed_tools = json.dumps(allowed_tools)
         db.commit()
     if caller == "unbound":
-        monkeypatch.delenv("CAO_TERMINAL_ID", raising=False)
+        monkeypatch.delenv("MUSELOOP_TERMINAL_ID", raising=False)
         monkeypatch.setattr(
             server.mcp_utils,
             "get_json",
@@ -340,12 +340,12 @@ async def test_workflows_authorize_installed_and_unbound_callers(
     )
     monkeypatch.setattr(server.requests, "post", post)
     result = await getattr(server, tool)("run")
-    if caller == "unbound" or "@cao-mcp-server" in allowed_tools or "*" in allowed_tools:
+    if caller == "unbound" or "@museloop-mcp-server" in allowed_tools or "*" in allowed_tools:
         assert result["ok"] is True
         post.assert_called_once()
     else:
         assert result["ok"] is False
-        assert "@cao-mcp-server" in result["error"]
+        assert "@museloop-mcp-server" in result["error"]
         post.assert_not_called()
 
 

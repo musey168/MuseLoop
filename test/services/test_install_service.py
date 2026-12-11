@@ -9,16 +9,16 @@ import frontmatter
 import pytest
 import requests  # type: ignore[import-untyped]
 
-from cli_agent_orchestrator.constants import DEFAULT_PROVIDER
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.services.install_service import (
+from museloop.constants import DEFAULT_PROVIDER
+from museloop.models.agent_profile import AgentProfile
+from museloop.services.install_service import (
     InstallResult,
     install_agent,
     installed_kiro_tools,
     kiro_install_predates_native_enforcement,
 )
-from cli_agent_orchestrator.utils.skill_injection import refresh_agent_md_prompt
-from cli_agent_orchestrator.utils.tool_mapping import kiro_agent_tools
+from museloop.utils.skill_injection import refresh_agent_md_prompt
+from museloop.utils.tool_mapping import kiro_agent_tools
 
 
 def _profile_text(*, name: str, include_prompt: bool = True, provider: str | None = None) -> str:
@@ -65,29 +65,29 @@ def install_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, 
         path.mkdir(parents=True, exist_ok=True)
 
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR",
+        "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR",
         local_store_dir,
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
+        "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
         local_store_dir,
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.AGENT_CONTEXT_DIR",
+        "museloop.services.install_service.AGENT_CONTEXT_DIR",
         context_dir,
     )
-    monkeypatch.setattr("cli_agent_orchestrator.services.install_service.KIRO_AGENTS_DIR", kiro_dir)
+    monkeypatch.setattr("museloop.services.install_service.KIRO_AGENTS_DIR", kiro_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.install_service.COPILOT_AGENTS_DIR",
+        "museloop.services.install_service.COPILOT_AGENTS_DIR",
         copilot_dir,
     )
-    monkeypatch.setattr("cli_agent_orchestrator.utils.env.CAO_ENV_FILE", env_file)
+    monkeypatch.setattr("museloop.utils.env.MUSELOOP_ENV_FILE", env_file)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
+        "museloop.services.settings_service.get_agent_dirs",
         lambda: {"kiro_cli": str(provider_dir)},
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs",
+        "museloop.services.settings_service.get_extra_agent_dirs",
         lambda: [str(extra_dir)],
     )
 
@@ -168,7 +168,7 @@ class TestInstallAgent:
         mock_response.raise_for_status.return_value = None
 
         with patch(
-            "cli_agent_orchestrator.services.install_service.requests.get",
+            "museloop.services.install_service.requests.get",
             return_value=mock_response,
         ) as mock_get:
             result = install_agent(
@@ -226,7 +226,7 @@ class TestInstallAgent:
         )
 
         with patch(
-            "cli_agent_orchestrator.utils.agent_profiles.resources.files",
+            "museloop.utils.agent_profiles.resources.files",
             return_value=built_in_dir,
         ):
             result = install_agent("developer", "kiro_cli", {"API_TOKEN": "secret-token"})
@@ -272,7 +272,7 @@ class TestInstallAgent:
         )
 
         with patch(
-            "cli_agent_orchestrator.utils.agent_profiles.resources.files",
+            "museloop.utils.agent_profiles.resources.files",
             return_value=built_in_dir,
         ):
             result = install_agent("mcp-json-agent", "kiro_cli")
@@ -285,39 +285,39 @@ class TestInstallAgent:
     def test_install_kiro_resolves_bundled_mcp_command_persisted(
         self, install_paths: dict[str, Path]
     ) -> None:
-        """The bare cao-mcp-server command in a profile is resolved with
+        """The bare museloop-mcp-server command in a profile is resolved with
         persisted=True (PATH launcher preferred over the versioned venv
         sibling) in the written Kiro agent JSON — the config is consumed
         verbatim by kiro at later launches, so resolution must happen here.
         Wiring guard: dropping the resolve call in install_agent fails this."""
         profile_text = (
             "---\n"
-            "name: cao-agent\n"
+            "name: museloop-agent\n"
             "description: Test agent\n"
             "role: developer\n"
             "mcpServers:\n"
-            "  cao-mcp-server:\n"
-            "    command: cao-mcp-server\n"
+            "  museloop-mcp-server:\n"
+            "    command: museloop-mcp-server\n"
             "    args: []\n"
             "prompt: |\n  Do work\n"
             "---\n"
             "Body.\n"
         )
-        local_profile = install_paths["local_store_dir"] / "cao-agent.md"
+        local_profile = install_paths["local_store_dir"] / "museloop-agent.md"
         local_profile.write_text(profile_text, encoding="utf-8")
 
-        MOD = "cli_agent_orchestrator.utils.mcp_resolution"
+        MOD = "museloop.utils.mcp_resolution"
         with (
-            patch(f"{MOD}._sibling_script", return_value="/versioned/venv/bin/cao-mcp-server"),
-            patch(f"{MOD}.shutil.which", return_value="/home/u/.local/bin/cao-mcp-server"),
+            patch(f"{MOD}._sibling_script", return_value="/versioned/venv/bin/museloop-mcp-server"),
+            patch(f"{MOD}.shutil.which", return_value="/home/u/.local/bin/museloop-mcp-server"),
         ):
-            result = install_agent("cao-agent", "kiro_cli")
+            result = install_agent("museloop-agent", "kiro_cli")
 
         assert result.success is True
-        kiro_config = json.loads((install_paths["kiro_dir"] / "cao-agent.json").read_text())
-        entry = kiro_config["mcpServers"]["cao-mcp-server"]
+        kiro_config = json.loads((install_paths["kiro_dir"] / "museloop-agent.json").read_text())
+        entry = kiro_config["mcpServers"]["museloop-mcp-server"]
         # persisted=True prefers the stable PATH launcher.
-        assert entry["command"] == "/home/u/.local/bin/cao-mcp-server"
+        assert entry["command"] == "/home/u/.local/bin/museloop-mcp-server"
 
     def test_install_writes_the_universal_file_for_a_kas_profile(
         self, install_paths: dict[str, Path]
@@ -361,17 +361,17 @@ class TestInstallAgent:
         def track_parse_agent_profile_text(resolved_text: str, profile_name: str):
             call_order.append(f"parse:{profile_name}")
             parsed_texts.append(resolved_text)
-            from cli_agent_orchestrator.utils.agent_profiles import parse_agent_profile_text
+            from museloop.utils.agent_profiles import parse_agent_profile_text
 
             return parse_agent_profile_text(resolved_text, profile_name)
 
         with (
             patch(
-                "cli_agent_orchestrator.services.install_service.set_env_var",
+                "museloop.services.install_service.set_env_var",
                 side_effect=track_set_env_var,
             ),
             patch(
-                "cli_agent_orchestrator.services.install_service.parse_agent_profile_text",
+                "museloop.services.install_service.parse_agent_profile_text",
                 side_effect=track_parse_agent_profile_text,
             ),
         ):
@@ -408,7 +408,7 @@ class TestInstallAgent:
     ) -> None:
         """Request failures should be returned as structured download errors."""
         with patch(
-            "cli_agent_orchestrator.services.install_service.requests.get",
+            "museloop.services.install_service.requests.get",
             side_effect=requests.RequestException("boom"),
         ):
             result = install_agent(
@@ -442,7 +442,7 @@ class TestInstallAgent:
         mock_response.raise_for_status.return_value = None
 
         with patch(
-            "cli_agent_orchestrator.services.install_service.requests.get",
+            "museloop.services.install_service.requests.get",
             return_value=mock_response,
         ):
             result = install_agent(
@@ -465,7 +465,7 @@ class TestInstallAgent:
         local_profile.write_text(_profile_text(name="developer"), encoding="utf-8")
 
         with patch(
-            "cli_agent_orchestrator.services.install_service.parse_agent_profile_text",
+            "museloop.services.install_service.parse_agent_profile_text",
             side_effect=RuntimeError("Unexpected error"),
         ):
             result = install_agent("developer", "kiro_cli")
@@ -532,7 +532,7 @@ class TestInstallProviderResolution:
         )
 
         with caplog.at_level(
-            logging.WARNING, logger="cli_agent_orchestrator.services.install_service"
+            logging.WARNING, logger="museloop.services.install_service"
         ):
             result = install_agent("bogus-agent")
 
@@ -545,7 +545,7 @@ class TestInstallProviderResolution:
         self, install_paths: dict[str, Path]
     ) -> None:
         """An explicit bad provider must fail fast BEFORE any URL download."""
-        with patch("cli_agent_orchestrator.services.install_service.requests.get") as mock_get:
+        with patch("museloop.services.install_service.requests.get") as mock_get:
             result = install_agent(
                 "https://raw.githubusercontent.com/org/repo/main/agent.md",
                 "bad_provider",
@@ -566,7 +566,7 @@ class TestInstallProviderResolution:
         )
 
         with patch(
-            "cli_agent_orchestrator.utils.agent_profiles.resources.files",
+            "museloop.utils.agent_profiles.resources.files",
             return_value=built_in_dir,
         ):
             result = install_agent("developer")
@@ -602,7 +602,7 @@ class TestInstallAgentHardening:
         mock_response = MagicMock()
         mock_response.is_redirect = True
         with patch(
-            "cli_agent_orchestrator.services.install_service.requests.get",
+            "museloop.services.install_service.requests.get",
             return_value=mock_response,
         ):
             result = install_agent(
@@ -615,14 +615,14 @@ class TestInstallAgentHardening:
     def test_env_var_extends_host_allowlist(
         self, install_paths: dict[str, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("CAO_PROFILE_ALLOWED_HOSTS", "profiles.internal.corp")
+        monkeypatch.setenv("MUSELOOP_PROFILE_ALLOWED_HOSTS", "profiles.internal.corp")
         mock_response = MagicMock()
         mock_response.text = _profile_text(name="corp-agent")
         mock_response.is_redirect = False
         mock_response.raise_for_status.return_value = None
 
         with patch(
-            "cli_agent_orchestrator.services.install_service.requests.get",
+            "museloop.services.install_service.requests.get",
             return_value=mock_response,
         ):
             result = install_agent("https://profiles.internal.corp/corp-agent.md", "kiro_cli")
@@ -688,7 +688,7 @@ class TestInstallSkillCatalogBaking:
     @pytest.fixture
     def install_workspace(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
         """Patch install and skills paths into a temp workspace."""
-        monkeypatch.setattr("cli_agent_orchestrator.utils.env.load_env_vars", lambda: {})
+        monkeypatch.setattr("museloop.utils.env.load_env_vars", lambda: {})
         local_store_dir = tmp_path / "agent-store"
         context_dir = tmp_path / "agent-context"
         kiro_dir = tmp_path / "kiro"
@@ -699,31 +699,31 @@ class TestInstallSkillCatalogBaking:
             d.mkdir()
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR",
+            "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR",
             local_store_dir,
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
             local_store_dir,
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.install_service.AGENT_CONTEXT_DIR", context_dir
+            "museloop.services.install_service.AGENT_CONTEXT_DIR", context_dir
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.install_service.KIRO_AGENTS_DIR", kiro_dir
+            "museloop.services.install_service.KIRO_AGENTS_DIR", kiro_dir
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.install_service.COPILOT_AGENTS_DIR", copilot_dir
+            "museloop.services.install_service.COPILOT_AGENTS_DIR", copilot_dir
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.install_service.SKILLS_DIR", skills_dir
+            "museloop.services.install_service.SKILLS_DIR", skills_dir
         )
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
 
         return {
@@ -1015,43 +1015,43 @@ class TestInstallAgentEnvBehaviour:
 
 class TestInjectKiroMcpTimeout:
     """Tests for _inject_kiro_mcp_timeout — raising kiro's per-server tool-call
-    timeout for cao-mcp-server so long handoff RPCs are not cancelled client-side.
+    timeout for museloop-mcp-server so long handoff RPCs are not cancelled client-side.
     """
 
-    def test_injects_timeout_on_cao_mcp_server(self):
-        from cli_agent_orchestrator.services.install_service import (
+    def test_injects_timeout_on_museloop_mcp_server(self):
+        from museloop.services.install_service import (
             _KIRO_MCP_TOOL_TIMEOUT_MS,
             _inject_kiro_mcp_timeout,
         )
 
         servers = {
-            "cao-mcp-server": {
+            "museloop-mcp-server": {
                 "type": "stdio",
                 "command": "uvx",
                 "args": [
                     "--from",
-                    "git+https://github.com/awslabs/cli-agent-orchestrator.git@main",
-                    "cao-mcp-server",
+                    "git+https://github.com/musey168/museloop.git@main",
+                    "museloop-mcp-server",
                 ],
             }
         }
         out = _inject_kiro_mcp_timeout(servers)
-        assert out["cao-mcp-server"]["timeout"] == _KIRO_MCP_TOOL_TIMEOUT_MS
+        assert out["museloop-mcp-server"]["timeout"] == _KIRO_MCP_TOOL_TIMEOUT_MS
         # Original dict must not be mutated
-        assert "timeout" not in servers["cao-mcp-server"]
+        assert "timeout" not in servers["museloop-mcp-server"]
 
-    def test_detects_cao_by_args_even_with_different_key(self):
-        from cli_agent_orchestrator.services.install_service import (
+    def test_detects_museloop_by_args_even_with_different_key(self):
+        from museloop.services.install_service import (
             _KIRO_MCP_TOOL_TIMEOUT_MS,
             _inject_kiro_mcp_timeout,
         )
 
-        servers = {"orchestrator": {"command": "uvx", "args": ["--from", "x", "cao-mcp-server"]}}
+        servers = {"orchestrator": {"command": "uvx", "args": ["--from", "x", "museloop-mcp-server"]}}
         out = _inject_kiro_mcp_timeout(servers)
         assert out["orchestrator"]["timeout"] == _KIRO_MCP_TOOL_TIMEOUT_MS
 
-    def test_detects_cao_by_command_even_with_different_key(self):
-        from cli_agent_orchestrator.services.install_service import (
+    def test_detects_museloop_by_command_even_with_different_key(self):
+        from museloop.services.install_service import (
             _KIRO_MCP_TOOL_TIMEOUT_MS,
             _inject_kiro_mcp_timeout,
         )
@@ -1059,13 +1059,13 @@ class TestInjectKiroMcpTimeout:
         # Bare console script (bundled profile form) and a resolved absolute
         # path (what resolve_mcp_server_config writes) both carry the marker
         # in the command, not the args.
-        for command in ("cao-mcp-server", "/home/u/.local/bin/cao-mcp-server"):
+        for command in ("museloop-mcp-server", "/home/u/.local/bin/museloop-mcp-server"):
             servers = {"orchestrator": {"command": command, "args": []}}
             out = _inject_kiro_mcp_timeout(servers)
             assert out["orchestrator"]["timeout"] == _KIRO_MCP_TOOL_TIMEOUT_MS
 
-    def test_detects_cao_module_entrypoint_fallback(self):
-        from cli_agent_orchestrator.services.install_service import (
+    def test_detects_museloop_module_entrypoint_fallback(self):
+        from museloop.services.install_service import (
             _KIRO_MCP_TOOL_TIMEOUT_MS,
             _inject_kiro_mcp_timeout,
         )
@@ -1074,31 +1074,31 @@ class TestInjectKiroMcpTimeout:
         servers = {
             "orchestrator": {
                 "command": "/venv/bin/python3",
-                "args": ["-m", "cli_agent_orchestrator.mcp_server.server"],
+                "args": ["-m", "museloop.mcp_server.server"],
             }
         }
         out = _inject_kiro_mcp_timeout(servers)
         assert out["orchestrator"]["timeout"] == _KIRO_MCP_TOOL_TIMEOUT_MS
 
-    def test_leaves_non_cao_servers_untouched(self):
-        from cli_agent_orchestrator.services.install_service import _inject_kiro_mcp_timeout
+    def test_leaves_non_museloop_servers_untouched(self):
+        from museloop.services.install_service import _inject_kiro_mcp_timeout
 
         servers = {"tavily": {"command": "npx", "args": ["-y", "tavily-mcp@latest"]}}
         out = _inject_kiro_mcp_timeout(servers)
         assert "timeout" not in out["tavily"]
 
     def test_respects_operator_set_timeout(self):
-        from cli_agent_orchestrator.services.install_service import _inject_kiro_mcp_timeout
+        from museloop.services.install_service import _inject_kiro_mcp_timeout
 
         servers = {
-            "cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"], "timeout": 5000}
+            "museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"], "timeout": 5000}
         }
         out = _inject_kiro_mcp_timeout(servers)
         # Explicit operator value is never overwritten
-        assert out["cao-mcp-server"]["timeout"] == 5000
+        assert out["museloop-mcp-server"]["timeout"] == 5000
 
     def test_none_and_empty_are_passthrough(self):
-        from cli_agent_orchestrator.services.install_service import _inject_kiro_mcp_timeout
+        from museloop.services.install_service import _inject_kiro_mcp_timeout
 
         assert _inject_kiro_mcp_timeout(None) is None
         assert _inject_kiro_mcp_timeout({}) == {}
@@ -1129,8 +1129,8 @@ def _kiro_profile_text(
         "description: Test agent\n"
         f"{role_line}{allowed_line}{tools_line}"
         "mcpServers:\n"
-        "  cao-mcp-server:\n"
-        "    command: cao-mcp-server\n"
+        "  museloop-mcp-server:\n"
+        "    command: museloop-mcp-server\n"
         "prompt: |\n  Probe\n"
         "---\n"
         "Probe body.\n"
@@ -1138,10 +1138,10 @@ def _kiro_profile_text(
 
 
 class TestKiroToolsWrittenAtInstall:
-    """``cao install --provider kiro_cli`` writes the resolved policy into ``tools``.
+    """``museloop install --provider kiro_cli`` writes the resolved policy into ``tools``.
 
     On Kiro ``tools`` is availability and ``allowedTools`` only suppresses
-    prompts (CAO launches --trust-all-tools), so ``tools`` is the only field
+    prompts (MUSELOOP launches --trust-all-tools), so ``tools`` is the only field
     that restricts anything. See ``kiro_agent_tools`` for the translation.
     """
 
@@ -1150,7 +1150,7 @@ class TestKiroToolsWrittenAtInstall:
         built_in_dir.mkdir(exist_ok=True)
         (built_in_dir / f"{name}.md").write_text(text, encoding="utf-8")
         with patch(
-            "cli_agent_orchestrator.utils.agent_profiles.resources.files",
+            "museloop.utils.agent_profiles.resources.files",
             return_value=built_in_dir,
         ):
             result = install_agent(name, "kiro_cli", {})
@@ -1167,7 +1167,7 @@ class TestKiroToolsWrittenAtInstall:
         assert cfg["tools"] != ["*"]
         assert cfg["tools"] == kiro_agent_tools(cfg["allowedTools"])
         assert not ({"shell", "execute_bash", "subagent", "use_aws"} & set(cfg["tools"])), cfg
-        assert "@cao-mcp-server" in cfg["tools"]
+        assert "@museloop-mcp-server" in cfg["tools"]
         assert {"read", "fs_read", "glob", "grep"} <= set(cfg["tools"])
 
     def test_unrestricted_policy_writes_wildcard(self, install_paths, tmp_path):
@@ -1199,7 +1199,7 @@ class TestKiroToolsWrittenAtInstall:
         )
         assert cfg["tools"] == ["read", "shell"]
 
-    def test_a_pinned_allowlist_keeps_the_cao_callback_tools(self, install_paths, tmp_path):
+    def test_a_pinned_allowlist_keeps_the_museloop_callback_tools(self, install_paths, tmp_path):
         """The tool gate allows ``workflow_return`` and the other callback tools to every
         bound terminal. Kiro hides any tool ``tools`` leaves out, so the install adds them."""
         cfg = self._install(
@@ -1211,13 +1211,13 @@ class TestKiroToolsWrittenAtInstall:
             "aws",
         )
         refs = [
-            "@cao-mcp-server/answer_user_prompt",
-            "@cao-mcp-server/complete_assignment",
-            "@cao-mcp-server/send_message",
-            "@cao-mcp-server/workflow_return",
+            "@museloop-mcp-server/answer_user_prompt",
+            "@museloop-mcp-server/complete_assignment",
+            "@museloop-mcp-server/send_message",
+            "@museloop-mcp-server/workflow_return",
         ]
         assert cfg["allowedTools"] == ["execute_bash", "fs_read", *refs]
-        assert [t for t in cfg["tools"] if t.startswith("@cao-mcp-server")] == refs
+        assert [t for t in cfg["tools"] if t.startswith("@museloop-mcp-server")] == refs
         assert cfg["tools"] == kiro_agent_tools(cfg["allowedTools"])
 
     def test_builtin_in_the_policy_does_not_reach_tools_verbatim(self, install_paths, tmp_path):
@@ -1310,7 +1310,7 @@ class TestKiroInstallPredatesNativeEnforcement:
         alias = tmp_path / "agent-directory"
         alias.symlink_to(install_paths["kiro_dir"], target_is_directory=True)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.install_service.KIRO_AGENTS_DIR", alias
+            "museloop.services.install_service.KIRO_AGENTS_DIR", alias
         )
 
         assert installed_kiro_tools("sup") == ["read"]

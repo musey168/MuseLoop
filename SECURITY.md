@@ -91,7 +91,7 @@ Security scans run:
 
 ### Full dependency gate
 
-**`Dependency Security` blocks every HIGH/CRITICAL finding in the dependencies CAO
+**`Dependency Security` blocks every HIGH/CRITICAL finding in the dependencies MUSELOOP
 ships, including unchanged dependencies and advisories with no published fix.
 Findings in the build, test and lint toolchain are scanned in full and reported,
 but do not block** (#1398; see [Shipped set and toolchain findings](#shipped-set-and-toolchain-findings)).
@@ -143,12 +143,12 @@ from the `dependencies` / `devDependencies` labels in `package.json`:
 | Lockfile | Shipped set, from |
 | --- | --- |
 | `uv.lock` | `uv export --locked --no-dev --all-extras` (the wheel's runtime closure plus the optional `agui` and `otel` extras users install) |
-| `web/package-lock.json`, `cao_mcp_apps/package-lock.json` | a Vite plugin ([`scripts/shipped-packages.mjs`](scripts/shipped-packages.mjs)) that records, per build config, the npm packages of every bundled module, the packages named in `build.rollupOptions.external`, and the owners of bundler-injected virtual helpers, to `<project>/.shipped/bundled-packages.<config>.json`; an injected module it cannot attribute fails the build |
+| `web/package-lock.json`, `museloop_mcp_apps/package-lock.json` | a Vite plugin ([`scripts/shipped-packages.mjs`](scripts/shipped-packages.mjs)) that records, per build config, the npm packages of every bundled module, the packages named in `build.rollupOptions.external`, and the owners of bundler-injected virtual helpers, to `<project>/.shipped/bundled-packages.<config>.json`; an injected module it cannot attribute fails the build |
 | `docusaurus/package-lock.json` | the same record from both webpack passes (the **client** bundle and the **server** pass that renders every page's HTML), plus every locked package matching the build-time HTML writers in the policy file (remark, rehype, MDX, Prism and friends) |
 | `tui/Cargo.lock` | `cargo tree --locked -e normal --target all` (the release build, `cargo build --release --locked`, uses default features and the package has none) |
 | `examples/**` | nothing: examples ship nothing (one list, `NO_SHIP_PREFIXES`), except the named exceptions in `SHIPPED_EXAMPLES` |
 | `examples/decision-model-host/aws/cdk/package-lock.json` | the lockfile's non-dev packages: a deployable CDK app, whose runtime dependencies run in the deployed stack |
-| `.github/pr-review/copilot/package-lock.json` | the lockfile's non-dev packages: CAO does not ship this Copilot CLI, but the [PR Review workflow](.github/workflows/pr-review.yml) runs it with a credential on untrusted PR text (`PR_REVIEW_TOOL_LOCKFILE`) |
+| `.github/pr-review/copilot/package-lock.json` | the lockfile's non-dev packages: MUSELOOP does not ship this Copilot CLI, but the [PR Review workflow](.github/workflows/pr-review.yml) runs it with a credential on untrusted PR text (`PR_REVIEW_TOOL_LOCKFILE`) |
 
 Membership is by package **name**, at any version: a lockfile can hold several versions of
 one package, and a version match would let a bundled vulnerable copy look unbundled.
@@ -169,7 +169,7 @@ client and server); a missing or empty record fails. Every `.js`, `.mjs`, `.css`
 file under `src/cli_agent_orchestrator/web_ui/` and `src/cli_agent_orchestrator/ext_apps/apps_static/`
 must be listed in some record's `outputs`, so a new bundle with no producer fails. Trivy's
 inventory for every lockfile must be non-empty and contain the policy's sentinel packages
-(`react` in web, `react` and `sigma` in `cao_mcp_apps`, `react` and `@docusaurus/core` in
+(`react` in web, `react` and `sigma` in `museloop_mcp_apps`, `react` and `@docusaurus/core` in
 `docusaurus`, `fastapi` in `uv.lock`, `serde` and `ratatui` in `tui/Cargo.lock`), so a
 lockfile Trivy failed to parse cannot pass as clean. On a pull request the base commit is
 required, and a missing base is an error. The summary also lists packages that left the
@@ -189,7 +189,7 @@ The gate **fails closed**: a producer failure, an empty set, a tracked lockfile 
 `examples/` with no producer, a failed completeness or sentinel check, a missing base on a
 pull request, or any unexpected error is exit 2, never "nothing shipped, so pass". Adding a
 project that ships code means adding a producer and a policy entry. Build locally first
-(`npm run build` in `web/`, `npm run build:all` in `cao_mcp_apps/`, `npm run build` in
+(`npm run build` in `web/`, `npm run build:all` in `museloop_mcp_apps/`, `npm run build` in
 `docusaurus/`), or pass `--shipped-set <file>`.
 
 A shipped finding with no fix can be accepted for at most 14 days in
@@ -256,7 +256,7 @@ executable statement re-exports this canonical dependency. `braces` is a
 transitive consumer to that local adapter. The adapter declares the exact fork
 as a peer, and `.npmrc` keeps `install-links=false`. Consumers retain their
 `require('braces')` API and share the patched canonical module by object identity,
-which the regression suite verifies. The adapter is private CAO source, not
+which the regression suite verifies. The adapter is private MUSELOOP source, not
 an invented upstream release.
 
 Do not replace this with a registry alias without verifying GitHub's canonical
@@ -341,7 +341,7 @@ These are explicit maintainer review checkpoints, not automated notifications.
 
 #### Guarded picomatch parser
 
-The docs, web UI, MCP Apps, and AG-UI operator dashboard use `cao-picomatch-guard@4.0.7-cao.3`
+The docs, web UI, MCP Apps, and AG-UI operator dashboard use `museloop-picomatch-guard@4.0.7-museloop.3`
 instead of upstream picomatch 2.x and 4.x. This is a private, MIT-licensed backport based
 on the **published 4.0.7 release**, not upstream `master` or an official security release.
 The [vendored archive and rebuild instructions](vendor/README.md#guarded-picomatch-backport)
@@ -365,7 +365,7 @@ Each npm lock pins the same local archive and SHA-512. Private project adapters 
 parser and constants bytes, and the compiled guard behavior through every installed consumer.
 
 The three projects with v2 consumers also apply
-[`cao-picomatch-guard+4.0.7-cao.3.patch`](patches/cao-picomatch-guard+4.0.7-cao.3.patch) to preserve Windows paths and
+[`museloop-picomatch-guard+4.0.7-museloop.3.patch`](patches/museloop-picomatch-guard+4.0.7-museloop.3.patch) to preserve Windows paths and
 captures in the old API. This changes only the platform option handling, not the parser.
 The dashboard uses only v4 consumers and still installs with scripts disabled.
 
@@ -632,11 +632,11 @@ Unavailable optional scanners are reported as skipped, not as verified checks.
 
 ## Tool Restrictions (allowedTools)
 
-CAO enforces tool restrictions through `allowedTools` — a unified vocabulary that gets translated to each provider's native restriction mechanism. This ensures agents only have access to the tools their role requires, regardless of which CLI provider runs them.
+MUSELOOP enforces tool restrictions through `allowedTools` — a unified vocabulary that gets translated to each provider's native restriction mechanism. This ensures agents only have access to the tools their role requires, regardless of which CLI provider runs them.
 
-### CAO Tool Vocabulary
+### MUSELOOP Tool Vocabulary
 
-| CAO Tool | Description |
+| MUSELOOP Tool | Description |
 |----------|-------------|
 | `execute_bash` | Shell/terminal command execution |
 | `fs_read` | Read files |
@@ -644,7 +644,7 @@ CAO enforces tool restrictions through `allowedTools` — a unified vocabulary t
 | `fs_list` | List/search files (glob, grep) |
 | `fs_*` | All filesystem operations (read + write + list) |
 | `@builtin` | Provider's built-in non-tool capabilities |
-| `@cao-mcp-server` | CAO MCP server tools (assign, handoff, send_message) |
+| `@museloop-mcp-server` | MUSELOOP MCP server tools (assign, handoff, send_message) |
 
 ### Role-Based Defaults
 
@@ -652,15 +652,15 @@ When a profile doesn't explicitly set `allowedTools`, defaults are based on `rol
 
 | Role | Default Tools | Use Case |
 |------|--------------|----------|
-| `supervisor` | `@cao-mcp-server` | Orchestration only — no code execution |
-| `developer` | `@builtin, fs_*, execute_bash, @cao-mcp-server` | Full access for coding/testing |
-| `reviewer` | `@builtin, fs_read, fs_list, @cao-mcp-server` | Read-only code review |
+| `supervisor` | `@museloop-mcp-server` | Orchestration only — no code execution |
+| `developer` | `@builtin, fs_*, execute_bash, @museloop-mcp-server` | Full access for coding/testing |
+| `reviewer` | `@builtin, fs_read, fs_list, @museloop-mcp-server` | Read-only code review |
 
 If no role is set, `developer` is used (backward compatible).
 
 ### Provider Enforcement
 
-CAO translates `allowedTools` into each provider's native restriction mechanism:
+MUSELOOP translates `allowedTools` into each provider's native restriction mechanism:
 
 | Provider | Enforcement | Mechanism |
 |----------|------------|-----------|
@@ -678,7 +678,7 @@ CAO translates `allowedTools` into each provider's native restriction mechanism:
 | Hermes | None | Launched `--yolo --accept-hooks`; restrict tools inside the Hermes profile |
 | Cursor CLI | None | Launched `--force`; `allowedTools` is not applied |
 
-`cao launch` prints an `Enforcement:` line with the confirmation prompt. On a
+`museloop launch` prints an `Enforcement:` line with the confirmation prompt. On a
 Soft or None provider a restricted profile runs unrestricted; the server logs a
 warning at launch and the prompt says so.
 
@@ -701,7 +701,7 @@ Add `role` and optionally `allowedTools` to your profile frontmatter:
 name: my_agent
 description: My custom agent
 role: reviewer
-allowedTools: ["@builtin", "fs_read", "fs_list", "@cao-mcp-server"]
+allowedTools: ["@builtin", "fs_read", "fs_list", "@museloop-mcp-server"]
 ---
 ```
 
@@ -709,13 +709,13 @@ Or override via CLI flags:
 
 ```bash
 # Use profile/role defaults
-cao launch --agents code_supervisor
+museloop launch --agents code_supervisor
 
 # Override with specific tools
-cao launch --agents developer --allowed-tools @cao-mcp-server --allowed-tools fs_read
+museloop launch --agents developer --allowed-tools @museloop-mcp-server --allowed-tools fs_read
 
 # Unrestricted access (dangerous)
-cao launch --agents developer --yolo
+museloop launch --agents developer --yolo
 ```
 
 ### Agent Security Constraints
@@ -733,13 +733,13 @@ When using CLI Agent Orchestrator:
 
 1. **Keep Dependencies Updated**: Regularly update to the latest version to get security patches.
 
-2. **Secure API Access**: The CAO server runs on localhost by default. If exposing externally, use proper authentication and TLS.
+2. **Secure API Access**: The MUSELOOP server runs on localhost by default. If exposing externally, use proper authentication and TLS.
 
-3. **Agent Profiles**: Review agent profiles before installation, especially those from external sources. Remote profile downloads (`cao install https://...`) are restricted by an allowlist — the default trusts `github.com` and `raw.githubusercontent.com` only. Extend via `CAO_PROFILE_ALLOWED_HOSTS=host1,host2` on the `cao-server` environment when using self-hosted profile mirrors. The HTTP install endpoint additionally refuses local `.md` file paths; only the CLI can install from disk. Agent plugin git sources are held to the same rule: only `https://` or `ssh://` to an allowed host (`github.com` by default; `CAO_PLUGIN_ALLOWED_HOSTS` replaces the list), no `file://`, `git://` or remote-helper transports, and every `git` CAO runs is pinned with `GIT_ALLOW_PROTOCOL=https:ssh`.
+3. **Agent Profiles**: Review agent profiles before installation, especially those from external sources. Remote profile downloads (`museloop install https://...`) are restricted by an allowlist — the default trusts `github.com` and `raw.githubusercontent.com` only. Extend via `MUSELOOP_PROFILE_ALLOWED_HOSTS=host1,host2` on the `museloop-server` environment when using self-hosted profile mirrors. The HTTP install endpoint additionally refuses local `.md` file paths; only the CLI can install from disk. Agent plugin git sources are held to the same rule: only `https://` or `ssh://` to an allowed host (`github.com` by default; `MUSELOOP_PLUGIN_ALLOWED_HOSTS` replaces the list), no `file://`, `git://` or remote-helper transports, and every `git` MUSELOOP runs is pinned with `GIT_ALLOW_PROTOCOL=https:ssh`.
 
 4. **Environment Variables**: Never commit sensitive environment variables. Use `.env` files (excluded from git) or secure secret management.
 
-5. **Tmux Sessions**: CAO manages tmux sessions that may contain sensitive information. Ensure proper access controls on the host system.
+5. **Tmux Sessions**: MUSELOOP manages tmux sessions that may contain sensitive information. Ensure proper access controls on the host system.
 
 6. **Use the most restrictive role possible.** Supervisors should use `role: supervisor` — they only need MCP tools to orchestrate.
 

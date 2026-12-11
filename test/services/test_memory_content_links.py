@@ -10,21 +10,21 @@ import pytest
 from click.testing import CliRunner
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.cli.commands.memory import repair_cmd
-from cli_agent_orchestrator.clients.database import MemoryRelationshipModel
-from cli_agent_orchestrator.services import memory_relationship_service as relationship_module
-from cli_agent_orchestrator.services.memory_content_links import (
+from museloop.cli.commands.memory import repair_cmd
+from museloop.clients.database import MemoryRelationshipModel
+from museloop.services import memory_relationship_service as relationship_module
+from museloop.services.memory_content_links import (
     extract_content_link_targets,
     see_also_sections,
 )
-from cli_agent_orchestrator.services.memory_reconciliation import MemoryReconciliationService
-from cli_agent_orchestrator.services.memory_relationship_service import (
+from museloop.services.memory_reconciliation import MemoryReconciliationService
+from museloop.services.memory_relationship_service import (
     MAX_EDGES_PER_MUTATION,
     MemoryRelationshipService,
 )
-from cli_agent_orchestrator.services.memory_service import MemoryService
-from cli_agent_orchestrator.services.wiki_compiler import CompileResult, RelatedResult
-from cli_agent_orchestrator.services.wiki_lint import run_lint
+from museloop.services.memory_service import MemoryService
+from museloop.services.wiki_compiler import CompileResult, RelatedResult
+from museloop.services.wiki_lint import run_lint
 
 
 def _run(coro):
@@ -40,7 +40,7 @@ def _edges(engine) -> set[tuple[str, str, str]]:
 
 
 def _enable_content_links(monkeypatch) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: True)
 
@@ -156,7 +156,7 @@ def test_see_also_heading_with_trailing_whitespace_recall_and_compile(
     tmp_path, isolated_memory_db, monkeypatch, whitespace
 ) -> None:
     """Regress authored-section retention and generated-block replacement across compiles."""
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -189,7 +189,7 @@ def test_existing_behavior_exact_see_also_hidden_when_older_entry_has_trailing_h
     tmp_path, isolated_memory_db, monkeypatch
 ) -> None:
     """Pin the base's exact-section recall behavior when an older heading trails whitespace."""
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -215,7 +215,7 @@ def test_existing_behavior_exact_see_also_hidden_when_older_entry_has_trailing_h
 def test_compact_exact_authored_see_also_with_or_without_related_targets(
     tmp_path, isolated_memory_db, monkeypatch, related_keys, older_trailing_heading
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -239,7 +239,7 @@ def test_compact_exact_authored_see_also_with_or_without_related_targets(
 def test_compact_removes_stale_generated_link_when_targets_drop_to_zero(
     tmp_path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -262,7 +262,7 @@ def test_strip_exact_see_also_removes_whitespace_only_line_before_section() -> N
 def test_recall_without_see_also_does_not_load_content_link_settings(
     tmp_path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
     _run(service.store("Plain fact.", scope="global", key="source"))
@@ -280,7 +280,7 @@ def test_recall_without_see_also_does_not_load_content_link_settings(
 def test_recall_reads_content_link_settings_only_for_trailing_see_also(
     tmp_path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
     _identity_compile_stubs(service, monkeypatch, isolated_memory_db)
@@ -318,7 +318,7 @@ def test_trailing_see_also_recall_modes(
     tmp_path, isolated_memory_db, monkeypatch, mode, links_enabled
 ) -> None:
     """Cover trailing-heading recall in both modes and link settings; all fail on the base."""
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: links_enabled)
     monkeypatch.setattr(settings_service, "is_memory_parser_lenient", lambda: True)
@@ -329,7 +329,7 @@ def test_trailing_see_also_recall_modes(
     if mode == "compiled":
         content = re.sub(
             r"(## \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)",
-            "<" + r"!-- cao-compiled: 2026-01-01T00:00:00Z entries=1 -->\n\n\1",
+            "<" + r"!-- museloop-compiled: 2026-01-01T00:00:00Z entries=1 -->\n\n\1",
             content,
             count=1,
         )
@@ -358,7 +358,7 @@ def test_trailing_see_also_recall_modes(
 def test_recall_trailing_heading_after_older_unclosed_fence(
     tmp_path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -377,7 +377,7 @@ def test_recall_trailing_heading_after_older_unclosed_fence(
 def test_compile_keeps_trailing_heading_added_by_model(
     tmp_path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service, wiki_compiler
+    from museloop.services import settings_service, wiki_compiler
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -414,7 +414,7 @@ def test_compile_keeps_trailing_heading_added_by_model(
 def test_store_triggered_compile_preserves_trailing_heading_in_new_entry(
     tmp_path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -713,7 +713,7 @@ def test_repeated_store_and_compile_keeps_identical_fenced_blocks(
 def test_sentence_case_heading_survives_compact_with_setting_off(
     tmp_path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -795,7 +795,7 @@ def test_keyless_bullet_keeps_store_repair_lint_and_compile_working(
 
 
 def test_markdown_link_pattern_is_linear_on_open_brackets() -> None:
-    from cli_agent_orchestrator.services.memory_content_links import _MARKDOWN_LINK
+    from museloop.services.memory_content_links import _MARKDOWN_LINK
 
     assert r"[^\[\]\n]" in _MARKDOWN_LINK.pattern
     assert (
@@ -817,7 +817,7 @@ def test_markdown_link_pattern_is_linear_on_open_brackets() -> None:
 def test_real_compile_keeps_authored_lines_out_of_model_input(
     tmp_path, isolated_memory_db, monkeypatch, bullet, model_action
 ) -> None:
-    from cli_agent_orchestrator.services import wiki_compiler
+    from museloop.services import wiki_compiler
 
     _enable_content_links(monkeypatch)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -854,7 +854,7 @@ def test_real_compile_keeps_authored_lines_out_of_model_input(
 def test_real_compile_with_content_links_off_uses_original_input_and_drops_authored_lines(
     tmp_path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service, wiki_compiler
+    from museloop.services import settings_service, wiki_compiler
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -990,7 +990,7 @@ def test_fresh_repair_builds_links_after_all_endpoint_metadata(
     _run(service.store("target", scope="global", key="target"))
     _run(service.store("[[target]]", scope="global", key="source"))
     with sessionmaker(bind=isolated_memory_db)() as db:
-        from cli_agent_orchestrator.clients.database import MemoryMetadataModel
+        from museloop.clients.database import MemoryMetadataModel
 
         db.query(MemoryRelationshipModel).delete()
         db.query(MemoryMetadataModel).delete()
@@ -1022,7 +1022,7 @@ def test_repair_strips_generated_see_also_lines_from_content_link_edges(
 def test_content_links_false_preserves_recall_and_writes_no_edges(
     tmp_path: Path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -1044,7 +1044,7 @@ def test_content_links_false_preserves_recall_and_writes_no_edges(
 def test_content_links_false_keeps_identical_stores_as_distinct_entries(
     tmp_path: Path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
@@ -1059,7 +1059,7 @@ def test_content_links_false_keeps_identical_stores_as_distinct_entries(
 def test_content_links_flag_does_not_change_recall_shape(
     tmp_path: Path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)
     _run(service.store("target", scope="global", key="target"))
@@ -1169,7 +1169,7 @@ def test_compact_preserves_authored_see_also_links_through_store_and_repair(
     async def no_related(*args, **kwargs):
         return RelatedResult([], True, None, 0)
 
-    from cli_agent_orchestrator.services import wiki_compiler
+    from museloop.services import wiki_compiler
 
     monkeypatch.setattr(wiki_compiler, "compile", identity_compile)
     monkeypatch.setattr(wiki_compiler, "find_related", no_related)
@@ -1201,7 +1201,7 @@ def test_compact_preserves_authored_see_also_links_through_store_and_repair(
 
     reconciliation = MemoryReconciliationService(tmp_path, isolated_memory_db)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.memory_reconciliation.MemoryReconciliationService",
+        "museloop.services.memory_reconciliation.MemoryReconciliationService",
         lambda: reconciliation,
     )
     result = CliRunner().invoke(repair_cmd, ["--apply"])
@@ -1243,7 +1243,7 @@ def test_generated_see_also_does_not_become_a_self_sustaining_content_edge(
 
 
 def _identity_compile_stubs(service, monkeypatch, isolated_memory_db, related_keys=()) -> None:
-    from cli_agent_orchestrator.services import wiki_compiler
+    from museloop.services import wiki_compiler
 
     monkeypatch.setattr(service, "_schedule_background_compile", lambda **kwargs: None)
     monkeypatch.setattr(relationship_module, "SessionLocal", sessionmaker(bind=isolated_memory_db))
@@ -1318,7 +1318,7 @@ def test_repeated_compiles_do_not_grow_the_authored_see_also_section(
 def test_compile_with_content_links_off_replaces_authored_see_also_as_before(
     tmp_path: Path, isolated_memory_db, monkeypatch
 ) -> None:
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.services import settings_service
 
     monkeypatch.setattr(settings_service, "is_memory_content_links_enabled", lambda: False)
     service = MemoryService(base_dir=tmp_path, db_engine=isolated_memory_db)

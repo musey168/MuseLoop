@@ -1,6 +1,6 @@
 """GET /fleet/workers and /fleet/workers/{id} - the worker table behind the web UI.
 
-They mirror ``cao worker list`` / ``cao worker status`` through ``FleetClient``. No
+They mirror ``museloop worker list`` / ``museloop worker status`` through ``FleetClient``. No
 broker is reached here: ``FleetClient.from_env`` is patched. What these pin down is
 the allowlist (nothing the broker adds - least of all a release token or target host
 - reaches the browser), the live-only default, the degrade-to-lease behaviour, the id
@@ -12,9 +12,9 @@ from unittest.mock import MagicMock, patch
 
 import click
 
-from cli_agent_orchestrator.utils.fleet import BrokerRequestError
+from museloop.utils.fleet import BrokerRequestError
 
-FROM_ENV = "cli_agent_orchestrator.utils.fleet.FleetClient.from_env"
+FROM_ENV = "museloop.utils.fleet.FleetClient.from_env"
 
 LIVE = {
     "worker_id": "a1b2c3d4",
@@ -28,7 +28,7 @@ LIVE = {
     "lease_tracked": True,
     # Fields the broker might carry that must never be forwarded.
     "release_token": "SECRET-RELEASE",
-    "target_host": "worker-a1b2c3d4.cao.svc.cluster.local",
+    "target_host": "worker-a1b2c3d4.museloop.svc.cluster.local",
 }
 SETTLED = {
     "worker_id": "e5f6a7b8",
@@ -65,7 +65,7 @@ def _client(workers, *, terminal=None, output="done", terminal_exc=None):
     fake.terminal.return_value = terminal or {
         "id": "t1",
         "name": "developer-1",
-        "session_name": "cao-work",
+        "session_name": "museloop-work",
         "agent_profile": "developer",
         "provider": "claude_code",
         "status": "completed",
@@ -114,7 +114,7 @@ def test_detail_has_lease_terminal_and_last_output(client):
     assert body["terminal"] == {
         "id": "t1",
         "name": "developer-1",
-        "session_name": "cao-work",
+        "session_name": "museloop-work",
         "agent_profile": "developer",
         "provider": "claude_code",
         "status": "completed",

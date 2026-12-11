@@ -5,12 +5,12 @@ Reported by review 3 on #584:
 > "Do not treat every regular file as a managed projection. […] For copy-mode
 > directories, persist a marker or other exact provenance before recursively
 > deleting; a prior name claim alone cannot prove that the current bytes are
-> CAO-owned."
+> MUSELOOP-owned."
 
-The old predicate answered "yes, CAO's" for *any* regular file and for *any*
+The old predicate answered "yes, MUSELOOP's" for *any* regular file and for *any*
 directory whenever the projection happened to be running in copy mode. Neither is
-provenance. A copied projection now carries ``.cao-projection.json`` holding a
-digest of the bytes CAO wrote, and only three things count as ownership: a symlink
+provenance. A copied projection now carries ``.museloop-projection.json`` holding a
+digest of the bytes MUSELOOP wrote, and only three things count as ownership: a symlink
 resolving inside the plugin store, a directory whose marker digest still verifies,
 or a directory byte-identical to the source the caller names (the adoption rule,
 which is how copies written before this fix stay manageable).
@@ -31,10 +31,10 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.agent_plugins import projection as projection_module
-from cli_agent_orchestrator.agent_plugins.installer import install, uninstall
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.projection import (
+from museloop.agent_plugins import projection as projection_module
+from museloop.agent_plugins.installer import install, uninstall
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.projection import (
     MARKER_FILENAME,
     rebuild_projection,
 )
@@ -47,33 +47,33 @@ SKILL = "donor-skill"
 @pytest.fixture
 def world(tmp_path, monkeypatch):
     """Copy-mode projection over a tmp store — the mode the marker exists for."""
-    from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+    from museloop.agent_plugins.store import InstalledPluginStore
 
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
 
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.cli.commands.skills.SKILLS_DIR", skills_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+        "museloop.services.settings_service.get_skill_projection_mode",
         lambda: "copy",
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+        "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
     )
 
     store = InstalledPluginStore(tmp_path / "agent-plugins", tmp_path / "agent-plugin-data")
-    # `cao skills add` calls `release_projection_claim`, which builds its own store
+    # `museloop skills add` calls `release_projection_claim`, which builds its own store
     # from these module globals. Without redirecting them the test takes the real
-    # store lock under `~/.aws/cli-agent-orchestrator/` and would rewrite a real
+    # store lock under `~/.museloop/` and would rewrite a real
     # install record if a real plugin happened to claim this skill name -- the same
     # hazard class as the `TestOpencodeCollisionSnapshotShape` leak.
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", store.plugins_dir
+        "museloop.agent_plugins.store.AGENT_PLUGINS_DIR", store.plugins_dir
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", store.data_dir
+        "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", store.data_dir
     )
     return {"store": store, "skills_dir": skills_dir, "tmp_path": tmp_path}
 
@@ -132,9 +132,9 @@ class TestTheMarkerIsWrittenAndVerifiable:
         assert projection_module._tree_digest(projected) == projection_module._tree_digest(source)
 
     def test_a_symlink_mode_projection_carries_no_marker(self, world, monkeypatch):
-        """Nothing to prove: a store symlink is structurally CAO's already."""
+        """Nothing to prove: a store symlink is structurally MUSELOOP's already."""
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+            "museloop.services.settings_service.get_skill_projection_mode",
             lambda: "symlink",
         )
         _install(world)
@@ -156,7 +156,7 @@ class TestOwnershipDecidesWhatMayBeSwept:
         assert not projected.exists()
 
     def test_a_user_edited_copy_is_not_swept_and_is_reported(self, world):
-        """The core of the finding: the bytes changed, so they are not CAO's to delete."""
+        """The core of the finding: the bytes changed, so they are not MUSELOOP's to delete."""
         _install(world)
         projected = world["skills_dir"] / SKILL
         (projected / "SKILL.md").write_text("# my own version\n", encoding="utf-8")
@@ -215,18 +215,18 @@ class TestOwnershipDecidesWhatMayBeSwept:
         assert projection_module._is_managed_projection(stray, world["store"], source=None) is False
 
 
-class TestOwnershipSurvivesASymlinkedCaoHome:
+class TestOwnershipSurvivesASymlinkedMuseloopHome:
     """Reported by independent review of this fix (B1).
 
     ``_write_marker`` recorded ``str(source)`` unresolved while ``_within``
-    compares against ``os.path.realpath(root)``, so on any host whose CAO home
+    compares against ``os.path.realpath(root)``, so on any host whose MUSELOOP home
     contains a symlink component the marker never verified. The symlink branch of
     ``_is_managed_projection`` realpaths both sides; the marker branch did not.
 
     While the plugin is installed the adoption rule masks the bug (the copy is
     still byte-identical to its source). It becomes visible exactly when the
     source is gone — on ``uninstall`` — and the copy is stranded as "a directory
-    CAO did not place". macOS ``/tmp`` (→ ``/private/tmp``) and any symlinked
+    MUSELOOP did not place". macOS ``/tmp`` (→ ``/private/tmp``) and any symlinked
     ``$HOME`` hit this, so it is the common case there, not an exotic one.
     """
 
@@ -237,7 +237,7 @@ class TestOwnershipSurvivesASymlinkedCaoHome:
         ``tmp_path`` is already resolved, so the symlink has to be created here —
         inheriting the outer fixture would not reproduce anything.
         """
-        from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+        from museloop.agent_plugins.store import InstalledPluginStore
 
         real = tmp_path / "real"
         real.mkdir()
@@ -248,23 +248,23 @@ class TestOwnershipSurvivesASymlinkedCaoHome:
         skills_dir.mkdir()
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir
+            "museloop.agent_plugins.projection.SKILLS_DIR", skills_dir
         )
-        monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
-        monkeypatch.setattr("cli_agent_orchestrator.cli.commands.skills.SKILLS_DIR", skills_dir)
+        monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
+        monkeypatch.setattr("museloop.cli.commands.skills.SKILLS_DIR", skills_dir)
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+            "museloop.services.settings_service.get_skill_projection_mode",
             lambda: "copy",
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+            "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
         )
         store = InstalledPluginStore(link / "agent-plugins", link / "agent-plugin-data")
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", store.plugins_dir
+            "museloop.agent_plugins.store.AGENT_PLUGINS_DIR", store.plugins_dir
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", store.data_dir
+            "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", store.data_dir
         )
         return {"store": store, "skills_dir": skills_dir, "tmp_path": tmp_path}
 
@@ -381,7 +381,7 @@ class TestTheMarkerBindsToTheLogicalSkillName:
     ``_write_marker`` recorded ``realpath(source)``, whose basename is the symlink
     TARGET's name — ``implementation`` — while the projected skill is
     ``inspection``. ``_verified_marker`` binds a marker to the directory holding it
-    by requiring that basename to equal ``path.name``, so **CAO rejected its own
+    by requiring that basename to equal ``path.name``, so **MUSELOOP rejected its own
     unchanged marker.**
 
     The adoption rule cannot paper over it where it matters: ``uninstall`` removes
@@ -451,18 +451,18 @@ class TestTheMarkerBindsToTheLogicalSkillName:
         assert payload["skill"] == skill
         assert (
             projection_module._verified_marker(projected, world["store"]) is not None
-        ), "CAO rejected its own unchanged marker"
+        ), "MUSELOOP rejected its own unchanged marker"
 
     @pytest.mark.parametrize("target", ["implementation", "impl-v2"])
     def test_removing_the_plugin_removes_the_skill_from_the_catalog(self, world, target):
         """The end-to-end consequence, which is the thing that actually mattered.
 
-        Not "the marker string changed": after ``cao plugin remove`` the skill must
+        Not "the marker string changed": after ``museloop plugin remove`` the skill must
         be GONE from the catalog every provider reads. The package is deleted before
         the sweep, so the marker is the only evidence left and a rejected marker
         strands the copy in the shared skill store forever.
         """
-        from cli_agent_orchestrator.utils.skills import list_skills
+        from museloop.utils.skills import list_skills
 
         skill = "inspection"
         self._install_renaming(world, skill=skill, target=target)
@@ -483,7 +483,7 @@ class TestTheMarkerBindsToTheLogicalSkillName:
         distinguishing "the binding now compares the right names" from "the binding
         was deleted".
         """
-        from cli_agent_orchestrator.utils.skills import list_skills
+        from museloop.utils.skills import list_skills
 
         _install(world)
         projected = world["skills_dir"] / SKILL
@@ -534,7 +534,7 @@ class TestTheAdoptionRuleUpgradesPreMarkerCopies:
         assert _marker(world).is_file(), "the adopted copy was not re-marked"
 
     def test_a_markerless_copy_of_a_removed_plugin_is_preserved(self, world):
-        """No marker and no source to compare against ⇒ nothing proves it is CAO's.
+        """No marker and no source to compare against ⇒ nothing proves it is MUSELOOP's.
 
         The conservative direction. A pre-fix copy whose plugin is being removed in
         the same breath cannot be adopted, so the user keeps the directory.
@@ -569,7 +569,7 @@ class TestMaterializeUsesTheSamePredicate:
         path this test does not exercise. ``_preexisting_skill_names`` recognises
         the directory as the user's skill, so *election* refuses the name and the
         finding is ``preexisting_collision`` -- plus a ``sweep_skipped_unmanaged``
-        recording that CAO abandoned its claim without deleting. The real
+        recording that MUSELOOP abandoned its claim without deleting. The real
         ``_materialize`` refusal is exercised by the two variants below.
         """
         _install(world)
@@ -638,7 +638,7 @@ class TestMaterializeUsesTheSamePredicate:
         assert projected.is_dir() and not projected.is_symlink()
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+            "museloop.services.settings_service.get_skill_projection_mode",
             lambda: "symlink",
         )
         outcome = _remove(world)
@@ -649,7 +649,7 @@ class TestMaterializeUsesTheSamePredicate:
 class TestTheMarkerIsInvisibleToEveryReader:
     def test_skill_discovery_does_not_see_the_marker(self, world):
         """A dot-file, so ``list_skills`` and ``SKILL.md`` gating both ignore it."""
-        from cli_agent_orchestrator.utils.skills import list_skills
+        from museloop.utils.skills import list_skills
 
         _install(world)
         names = {skill.name for skill in list_skills()}
@@ -658,7 +658,7 @@ class TestTheMarkerIsInvisibleToEveryReader:
         assert not any(name.startswith(".") for name in names)
 
     def test_skill_content_is_unchanged_by_the_marker(self, world):
-        from cli_agent_orchestrator.utils.skills import load_skill_content
+        from museloop.utils.skills import load_skill_content
 
         _install(world)
         content = load_skill_content(SKILL)
@@ -667,7 +667,7 @@ class TestTheMarkerIsInvisibleToEveryReader:
 
     def test_plugin_validation_ignores_a_stray_marker_in_a_plugin_root(self, world):
         """``_discover_skills`` skips dot-entries, so a packaged marker is inert."""
-        from cli_agent_orchestrator.agent_plugins import validation
+        from museloop.agent_plugins import validation
 
         source = build_plugin(
             world["tmp_path"] / "src-stray", "stray", skills=[SKILL], with_mcp=False
@@ -682,15 +682,15 @@ class TestTheMarkerIsInvisibleToEveryReader:
 
 
 class TestSkillsAddDoesNotInheritTheMarker:
-    def test_cao_skills_add_strips_the_marker(self, world):
+    def test_museloop_skills_add_strips_the_marker(self, world):
         """A user copying a projected skill must end up owning it outright.
 
-        Carrying the marker over would leave their own directory verifying as a CAO
+        Carrying the marker over would leave their own directory verifying as a MUSELOOP
         projection — and therefore sweepable the next time a plugin went away.
         """
         import shutil
 
-        from cli_agent_orchestrator.cli.commands.skills import _install_skill_folder
+        from museloop.cli.commands.skills import _install_skill_folder
 
         _install(world)
         projected = world["skills_dir"] / SKILL
@@ -698,7 +698,7 @@ class TestSkillsAddDoesNotInheritTheMarker:
 
         # What a user actually does: take the projected copy as a starting point
         # for a skill of their own. The marker comes along in *their* copy, so
-        # `cao skills add` is the last place it can be stripped.
+        # `museloop skills add` is the last place it can be stripped.
         # The folder name must keep matching the skill's own `name:`, so it is
         # staged under a different parent rather than renamed.
         staged = world["tmp_path"] / "staging" / SKILL

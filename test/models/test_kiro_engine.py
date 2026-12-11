@@ -5,8 +5,8 @@ import json
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.kiro_engine import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.kiro_engine import (
     KiroEngine,
     canonical_kiro_engine,
     parse_kiro_engine,
@@ -100,10 +100,10 @@ def test_conflict_message_names_the_canonical_spellings():
 
 @pytest.mark.parametrize("spelling", ["v3", "kas"])
 def test_every_typed_model_field_accepts_kas_and_stores_v3(spelling):
-    from cli_agent_orchestrator.api.main import RunStepRequest
-    from cli_agent_orchestrator.models.flow import Flow
-    from cli_agent_orchestrator.models.terminal import Terminal
-    from cli_agent_orchestrator.models.workflow import WorkflowStep
+    from museloop.api.main import RunStepRequest
+    from museloop.models.flow import Flow
+    from museloop.models.terminal import Terminal
+    from museloop.models.workflow import WorkflowStep
 
     models = [
         AgentProfile(name="p", description="p", engine=spelling),
@@ -140,7 +140,7 @@ def test_every_typed_model_field_accepts_kas_and_stores_v3(spelling):
 @pytest.mark.parametrize("mode", ["validation", "serialization"])
 def test_json_schema_lists_each_engine_value_once(mode):
     """Also under ``use_enum_values`` (``Terminal``), which wraps the enum schema."""
-    from cli_agent_orchestrator.models.terminal import Terminal
+    from museloop.models.terminal import Terminal
 
     for model in (AgentProfile, Terminal):
         schema = model.model_json_schema(mode=mode)
@@ -158,9 +158,9 @@ def test_an_invalid_engine_error_lists_each_value_once(value):
 
 
 def test_every_engine_typed_model_lists_each_value_once():
-    from cli_agent_orchestrator.models.flow import Flow
-    from cli_agent_orchestrator.models.terminal import Terminal
-    from cli_agent_orchestrator.models.workflow import WorkflowStep
+    from museloop.models.flow import Flow
+    from museloop.models.terminal import Terminal
+    from museloop.models.workflow import WorkflowStep
 
     builders = [
         lambda: TypeAdapter(KiroEngine).validate_python("v4"),

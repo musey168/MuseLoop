@@ -6,8 +6,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.utils.agent_profiles import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.utils.agent_profiles import (
     load_agent_profile,
     parse_agent_profile_text,
     resolve_provider,
@@ -20,7 +20,7 @@ class TestLoadAgentProfile:
     @pytest.fixture(autouse=True)
     def no_managed_env(self, monkeypatch):
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.resolve_env_vars", lambda text: text
+            "museloop.utils.agent_profiles.resolve_env_vars", lambda text: text
         )
 
     def test_load_agent_profile_from_local_store(self, tmp_path, monkeypatch):
@@ -31,13 +31,13 @@ class TestLoadAgentProfile:
             "---\nname: test-agent\ndescription: Test agent\n---\nSystem prompt content"
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
 
         result = load_agent_profile("test-agent")
@@ -50,14 +50,14 @@ class TestLoadAgentProfile:
         """Test loading agent profile from the built-in store when local store is empty."""
         # Point the local store at an empty directory so we fall through to built-in.
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
             tmp_path / "empty-local",
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
 
         # Fake built-in store backed by a real on-disk directory so `is_file()`
@@ -68,7 +68,7 @@ class TestLoadAgentProfile:
             "---\nname: builtin-agent\ndescription: Builtin agent\n---\nBuiltin prompt"
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.resources.files",
+            "museloop.utils.agent_profiles.resources.files",
             lambda _pkg: builtin_store,
         )
 
@@ -81,19 +81,19 @@ class TestLoadAgentProfile:
     def test_load_agent_profile_not_found(self, tmp_path, monkeypatch):
         """Missing profile in every store should raise FileNotFoundError."""
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
             tmp_path / "empty-local",
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_agent_dirs", lambda: {}
+            "museloop.services.settings_service.get_agent_dirs", lambda: {}
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+            "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
         )
         empty_builtin = tmp_path / "empty-builtin"
         empty_builtin.mkdir()
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.resources.files",
+            "museloop.utils.agent_profiles.resources.files",
             lambda _pkg: empty_builtin,
         )
 
@@ -108,11 +108,11 @@ class TestLoadAgentProfile:
         profile.write_text("---\nname: test-agent\ndescription: Test\n---\nprompt")
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store
         )
         # Inject a failure during parsing to exercise the wrapping RuntimeError branch.
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.parse_agent_profile_text",
+            "museloop.utils.agent_profiles.parse_agent_profile_text",
             lambda *a, **kw: (_ for _ in ()).throw(Exception("parse error")),
         )
 
@@ -123,7 +123,7 @@ class TestLoadAgentProfile:
 class TestResolveProvider:
     """Tests for resolve_provider function."""
 
-    @patch("cli_agent_orchestrator.utils.agent_profiles.load_agent_profile")
+    @patch("museloop.utils.agent_profiles.load_agent_profile")
     def test_returns_profile_provider_when_valid(self, mock_load):
         """Profile with a valid provider key should override the fallback."""
         mock_load.return_value = AgentProfile(
@@ -135,7 +135,7 @@ class TestResolveProvider:
         assert result == "claude_code"
         mock_load.assert_called_once_with("developer")
 
-    @patch("cli_agent_orchestrator.utils.agent_profiles.load_agent_profile")
+    @patch("museloop.utils.agent_profiles.load_agent_profile")
     def test_returns_fallback_when_no_provider_key(self, mock_load):
         """Profile without a provider key should fall back to the caller's provider."""
         mock_load.return_value = AgentProfile(name="reviewer", description="Reviewer agent")
@@ -144,7 +144,7 @@ class TestResolveProvider:
 
         assert result == "kiro_cli"
 
-    @patch("cli_agent_orchestrator.utils.agent_profiles.load_agent_profile")
+    @patch("museloop.utils.agent_profiles.load_agent_profile")
     def test_returns_fallback_when_provider_is_invalid(self, mock_load, caplog):
         """Profile with an invalid provider value should fall back and log a warning."""
         mock_load.return_value = AgentProfile(
@@ -158,7 +158,7 @@ class TestResolveProvider:
         assert "invalid provider" in caplog.text.lower()
         assert "claud_code" in caplog.text
 
-    @patch("cli_agent_orchestrator.utils.agent_profiles.load_agent_profile")
+    @patch("museloop.utils.agent_profiles.load_agent_profile")
     def test_returns_fallback_when_profile_not_found(self, mock_load):
         """Missing profile should fall back without raising."""
         mock_load.side_effect = RuntimeError("Failed to load agent profile 'ghost'")
@@ -167,10 +167,10 @@ class TestResolveProvider:
 
         assert result == "kiro_cli"
 
-    @patch("cli_agent_orchestrator.utils.agent_profiles.load_agent_profile")
+    @patch("museloop.utils.agent_profiles.load_agent_profile")
     def test_all_valid_provider_types_accepted(self, mock_load):
         """Each ProviderType enum value should be accepted as a valid provider."""
-        from cli_agent_orchestrator.constants import PROVIDERS
+        from museloop.constants import PROVIDERS
 
         for provider_value in PROVIDERS:
             mock_load.return_value = AgentProfile(
@@ -179,7 +179,7 @@ class TestResolveProvider:
             result = resolve_provider("agent", fallback_provider="kiro_cli")
             assert result == provider_value
 
-    @patch("cli_agent_orchestrator.utils.agent_profiles.load_agent_profile")
+    @patch("museloop.utils.agent_profiles.load_agent_profile")
     def test_returns_fallback_when_provider_is_empty_string(self, mock_load):
         """Empty string provider should be treated as absent and fall back."""
         mock_load.return_value = AgentProfile(
@@ -194,16 +194,16 @@ class TestResolveProvider:
 class TestListAgentProfiles:
     """Tests for list_agent_profiles function."""
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs")
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs")
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_list_agent_profiles_discovers_from_multiple_directories(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_agent_dirs, mock_get_extra_dirs
     ):
         """Test that list_agent_profiles discovers profiles from multiple directories."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         # Setup built-in store with one profile
         mock_builtin_file = MagicMock()
@@ -216,7 +216,7 @@ class TestListAgentProfiles:
         # Setup local store dir
         mock_local_dir.exists.return_value = True
         mock_local_dir.resolve.return_value = Path(
-            "/home/user/.aws/cli-agent-orchestrator/agent-store"
+            "/home/user/.museloop/agent-store"
         )
 
         # Setup provider dirs: kiro_cli dir with a third profile
@@ -250,17 +250,17 @@ class TestListAgentProfiles:
         assert "local-agent" in names
         assert "kiro-agent" in names
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_list_agent_profiles_deduplicates_profiles_with_same_name(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_agent_dirs, mock_get_extra_dirs
     ):
         """Same-named profile in built-in + on-disk: the on-disk copy wins, because
         built-in is scanned last to match the loader (_read_agent_profile_source)."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         # Built-in store has "developer" profile
         mock_builtin_file = MagicMock()
@@ -275,7 +275,7 @@ class TestListAgentProfiles:
         # Local store also has "developer" profile — this WINS; built-in is scanned last.
         mock_local_dir.exists.return_value = True
         mock_local_dir.resolve.return_value = Path(
-            "/home/user/.aws/cli-agent-orchestrator/agent-store"
+            "/home/user/.museloop/agent-store"
         )
 
         def fake_scan(
@@ -303,16 +303,16 @@ class TestListAgentProfiles:
         # built-in is scanned last, so it lands in duplicated_in — not as the winner.
         assert developer_profiles[0]["duplicated_in"] == ["built-in"]
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_list_agent_profiles_includes_builtin_profiles(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_agent_dirs, mock_get_extra_dirs
     ):
         """Test that built-in profiles are included and marked with source 'built-in'."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         # Setup two built-in profiles
         mock_file1 = MagicMock()
@@ -337,16 +337,16 @@ class TestListAgentProfiles:
         for p in result:
             assert p["source"] == "built-in"
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs")
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs")
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs")
+    @patch("museloop.services.settings_service.get_agent_dirs")
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_list_agent_profiles_handles_nonexistent_directories(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_agent_dirs, mock_get_extra_dirs
     ):
         """Test that nonexistent directories are handled gracefully without errors."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         # No built-in profiles (simulate error)
         mock_resources.files.side_effect = Exception("Package not found")
@@ -357,7 +357,7 @@ class TestListAgentProfiles:
         # Provider dirs point to nonexistent paths
         mock_get_agent_dirs.return_value = {
             "kiro_cli": "/nonexistent/kiro/agents",
-            "cao_installed": "/nonexistent/cao/agents",
+            "museloop_installed": "/nonexistent/museloop/agents",
         }
         mock_get_extra_dirs.return_value = ["/nonexistent/extra/dir"]
 
@@ -366,16 +366,16 @@ class TestListAgentProfiles:
         # Should return empty list without raising any exceptions
         assert isinstance(result, list)
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs")
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs")
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_list_agent_profiles_scans_extra_dirs_from_settings(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_agent_dirs, mock_get_extra_dirs
     ):
         """Test that extra_dirs from settings service are scanned for profiles."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         # No built-in profiles
         mock_agent_store = MagicMock()
@@ -425,16 +425,16 @@ class TestListAgentProfiles:
         assert "custom-agent1" in names
         assert "custom-agent2" in names
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
-    @patch("cli_agent_orchestrator.utils.agent_profiles._scan_directory")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.utils.agent_profiles._scan_directory")
+    @patch("museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR")
+    @patch("museloop.utils.agent_profiles.resources")
     def test_list_agent_profiles_returns_sorted_by_name(
         self, mock_resources, mock_local_dir, mock_scan, mock_get_agent_dirs, mock_get_extra_dirs
     ):
         """Test that returned profiles are sorted alphabetically by name."""
-        from cli_agent_orchestrator.utils.agent_profiles import list_agent_profiles
+        from museloop.utils.agent_profiles import list_agent_profiles
 
         # Built-in profiles in non-alphabetical order
         mock_file_z = MagicMock()
@@ -464,7 +464,7 @@ class TestScanDirectory:
 
     def test_scan_directory_skips_nonexistent_directory(self, tmp_path):
         """Test that _scan_directory does nothing for nonexistent directories."""
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         nonexistent = tmp_path / "does_not_exist"
         profiles = {}
@@ -473,7 +473,7 @@ class TestScanDirectory:
 
     def test_scan_directory_finds_md_files(self, tmp_path):
         """Test that _scan_directory finds .md files in a directory."""
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         # Create a .md file with frontmatter
         md_file = tmp_path / "my-agent.md"
@@ -489,7 +489,7 @@ class TestScanDirectory:
 
     def test_scan_directory_finds_subdirectory_profiles(self, tmp_path):
         """Test that _scan_directory finds agent.md inside subdirectories."""
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         # Create a subdirectory with agent.md
         agent_dir = tmp_path / "sub-agent"
@@ -506,7 +506,7 @@ class TestScanDirectory:
 
     def test_scan_directory_does_not_overwrite_existing_profile(self, tmp_path):
         """Test that _scan_directory does not overwrite an already-discovered profile."""
-        from cli_agent_orchestrator.utils.agent_profiles import _scan_directory
+        from museloop.utils.agent_profiles import _scan_directory
 
         md_file = tmp_path / "existing.md"
         md_file.write_text("---\ndescription: New version\n---\nPrompt")
@@ -544,8 +544,8 @@ class TestLoadAgentProfileEnvResolution:
             f"{body}\n"
         )
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
     def test_load_agent_profile_resolves_vars_in_mcp_servers_and_body(
         self, mock_get_agent_dirs, mock_get_extra_dirs, tmp_path, monkeypatch
     ):
@@ -558,9 +558,9 @@ class TestLoadAgentProfileEnvResolution:
         self._write_profile(profile_path, "Body token: ${API_TOKEN}")
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store_dir
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store_dir
         )
-        monkeypatch.setattr("cli_agent_orchestrator.utils.env.CAO_ENV_FILE", env_file)
+        monkeypatch.setattr("museloop.utils.env.MUSELOOP_ENV_FILE", env_file)
 
         profile = load_agent_profile("service-agent")
 
@@ -571,8 +571,8 @@ class TestLoadAgentProfileEnvResolution:
             "OPTIONAL_VALUE": "resolved-optional",
         }
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
     def test_load_agent_profile_leaves_missing_vars_intact(
         self, mock_get_agent_dirs, mock_get_extra_dirs, tmp_path, monkeypatch
     ):
@@ -583,9 +583,9 @@ class TestLoadAgentProfileEnvResolution:
         self._write_profile(profile_path, "Body token: ${API_TOKEN}")
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store_dir
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store_dir
         )
-        monkeypatch.setattr("cli_agent_orchestrator.utils.env.CAO_ENV_FILE", tmp_path / ".env")
+        monkeypatch.setattr("museloop.utils.env.MUSELOOP_ENV_FILE", tmp_path / ".env")
 
         profile = load_agent_profile("service-agent")
 
@@ -593,8 +593,8 @@ class TestLoadAgentProfileEnvResolution:
         assert profile.mcpServers is not None
         assert profile.mcpServers["service"]["env"]["API_TOKEN"] == "${API_TOKEN}"
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
     def test_load_agent_profile_without_placeholders_matches_existing_behavior(
         self, mock_get_agent_dirs, mock_get_extra_dirs, tmp_path, monkeypatch
     ):
@@ -607,9 +607,9 @@ class TestLoadAgentProfileEnvResolution:
         )
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store_dir
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", local_store_dir
         )
-        monkeypatch.setattr("cli_agent_orchestrator.utils.env.CAO_ENV_FILE", tmp_path / ".env")
+        monkeypatch.setattr("museloop.utils.env.MUSELOOP_ENV_FILE", tmp_path / ".env")
 
         profile = load_agent_profile("plain-agent")
 
@@ -617,9 +617,9 @@ class TestLoadAgentProfileEnvResolution:
         assert profile.description == "Plain agent"
         assert profile.system_prompt == "Plain system prompt"
 
-    @patch("cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", return_value=[])
-    @patch("cli_agent_orchestrator.services.settings_service.get_agent_dirs", return_value={})
-    @patch("cli_agent_orchestrator.utils.agent_profiles.resources.files")
+    @patch("museloop.services.settings_service.get_extra_agent_dirs", return_value=[])
+    @patch("museloop.services.settings_service.get_agent_dirs", return_value={})
+    @patch("museloop.utils.agent_profiles.resources.files")
     def test_load_agent_profile_builtin_store_fallback_resolves_vars(
         self, mock_files, mock_get_agent_dirs, mock_get_extra_dirs, tmp_path, monkeypatch
     ):
@@ -633,10 +633,10 @@ class TestLoadAgentProfileEnvResolution:
 
         mock_files.return_value = builtin_store_dir
         monkeypatch.setattr(
-            "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
+            "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR",
             tmp_path / "missing-local-store",
         )
-        monkeypatch.setattr("cli_agent_orchestrator.utils.env.CAO_ENV_FILE", env_file)
+        monkeypatch.setattr("museloop.utils.env.MUSELOOP_ENV_FILE", env_file)
 
         profile = load_agent_profile("service-agent")
 

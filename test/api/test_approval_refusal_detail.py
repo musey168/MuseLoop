@@ -20,7 +20,7 @@ Three tests carry this module's load:
   plaintext and may name paths; the spec path would disclose filesystem layout to a caller that only
   asked to run something.
 * ``test_the_plan_id_round_trips_byte_identically`` -- the caller's next act is to pass this value to
-  ``cao workflow approve``, which records why: "a normalisation is how two distinct plans could share
+  ``museloop workflow approve``, which records why: "a normalisation is how two distinct plans could share
   one approval."
 * ``test_plan_id_is_present_and_null_on_the_503`` -- present-and-NULL, never absent, so one reader
   handles both statuses without an isinstance or status check first.
@@ -31,9 +31,9 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.models.workflow import ScriptSpec
-from cli_agent_orchestrator.services import approval_gate, script_runner
+from museloop.api.main import app
+from museloop.models.workflow import ScriptSpec
+from museloop.services import approval_gate, script_runner
 
 PLAN_ID = "plan-v1:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -49,7 +49,7 @@ def spec(monkeypatch):
         name="seq", path="/tmp/seq.py", source="def main():\n    pass\n", content_hash="deadbeef"
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: s,
     )
     return s
@@ -113,7 +113,7 @@ def test_the_key_set_is_exact_on_both_statuses(
 def test_the_plan_id_round_trips_byte_identically(client, spec, monkeypatch):
     """No normalisation, ever -- not case, not stripping, not truncation.
 
-    ``cao workflow approve`` records the constraint inbound: "a normalisation is how two distinct
+    ``museloop workflow approve`` records the constraint inbound: "a normalisation is how two distinct
     plans could share one approval." Outbound the caller's next act is to pass this to that command,
     so a transformation here produces either a rejected approval or one matching the wrong plan.
     """
@@ -167,7 +167,7 @@ def test_the_async_submit_arm_carries_the_same_shape(
     reach this arm at all -- it returns 404 instead, which reads like a routing problem rather than a
     missed gate.
     """
-    from cli_agent_orchestrator.api import main as api_main
+    from museloop.api import main as api_main
 
     def _boom(*a, **k):
         raise error_factory()

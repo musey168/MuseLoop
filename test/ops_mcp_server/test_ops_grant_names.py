@@ -1,15 +1,15 @@
-"""Who actually holds ``@cao-ops-mcp-server`` (#1062, review of PR #1069).
+"""Who actually holds ``@museloop-ops-mcp-server`` (#1062, review of PR #1069).
 
 ``test_ops_tool_surface_allowlist.py`` proves the gate refuses a list without the
 grant and allows a list with it. It hands the gate a list it wrote itself, so it
 cannot say which list a REAL profile ends up with. Two findings lived in that gap:
 
 * The gate reads the fixed selector, never the key a profile declares the server
-  under. CAO's own operator agent-plugin declares it as ``cao-ops``, and the docs
-  told an operator to grant ``@cao-ops`` -- a list the gate refuses.
+  under. MUSELOOP's own operator agent-plugin declares it as ``museloop-ops``, and the docs
+  told an operator to grant ``@museloop-ops`` -- a list the gate refuses.
 * ``resolve_allowed_tools`` appends ``@<server>`` for every server a profile
   declares itself unless the profile pins an explicit list (#772). A role-default
-  profile that declares ``cao-ops-mcp-server`` therefore HOLDS the grant, while
+  profile that declares ``museloop-ops-mcp-server`` therefore HOLDS the grant, while
   the docs said that listing the server does not grant it.
 
 So every test here starts from a profile, resolves its list with the functions
@@ -32,27 +32,27 @@ import yaml
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
-from cli_agent_orchestrator.agent_plugins.mcp_delivery import grantable_server_names
-from cli_agent_orchestrator.decisions import operator as decision_operator
-from cli_agent_orchestrator.mcp_server import utils as mcp_utils
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.ops_mcp_server import gate as ops_gate
-from cli_agent_orchestrator.ops_mcp_server import server as ops_server
-from cli_agent_orchestrator.security.mcp_tool_gate import CAO_OPS_MCP_SERVER_SELECTOR
-from cli_agent_orchestrator.utils import agent_profiles
-from cli_agent_orchestrator.utils.tool_mapping import (
+from museloop.agent_plugins.mcp_delivery import grantable_server_names
+from museloop.decisions import operator as decision_operator
+from museloop.mcp_server import utils as mcp_utils
+from museloop.models.agent_profile import AgentProfile
+from museloop.ops_mcp_server import gate as ops_gate
+from museloop.ops_mcp_server import server as ops_server
+from museloop.security.mcp_tool_gate import MUSELOOP_OPS_MCP_SERVER_SELECTOR
+from museloop.utils import agent_profiles
+from museloop.utils.tool_mapping import (
     granted_mcp_servers,
     resolve_allowed_tools,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PLUGIN_MCP_JSON = REPO_ROOT / "agent-plugin" / "cao" / "mcp.json"
+PLUGIN_MCP_JSON = REPO_ROOT / "agent-plugin" / "museloop" / "mcp.json"
 AGENT_PLUGINS_DOC = REPO_ROOT / "docs" / "agent-plugins.md"
 DOGFOOD_DIR = REPO_ROOT / "examples" / "agent-plugins" / "agent-plugins-dogfood"
 
-GRANT = CAO_OPS_MCP_SERVER_SELECTOR
-OPS_SCRIPT = "cao-ops-mcp-server"
-BOUND = {"CAO_TERMINAL_ID": "a1b2c3d4"}
+GRANT = MUSELOOP_OPS_MCP_SERVER_SELECTOR
+OPS_SCRIPT = "museloop-ops-mcp-server"
+BOUND = {"MUSELOOP_TERMINAL_ID": "a1b2c3d4"}
 
 #: A tool that mints a session, and the fail-safe that needs no grant.
 GATED_TOOL = "launch_session"
@@ -60,7 +60,7 @@ FAIL_SAFE_TOOL = "decisions_off"
 
 
 def _plugin_server_key() -> str:
-    """The key CAO's own operator plugin declares the ops server under."""
+    """The key MUSELOOP's own operator plugin declares the ops server under."""
     servers = json.loads(PLUGIN_MCP_JSON.read_text())["mcpServers"]
     keys = [name for name, entry in servers.items() if OPS_SCRIPT in entry.get("args", [])]
     assert len(keys) == 1, f"expected one entry launching {OPS_SCRIPT}, found {keys}"
@@ -71,7 +71,7 @@ PLUGIN_KEY = _plugin_server_key()
 
 
 def _ops_entry() -> Dict[str, Any]:
-    return {"command": "uvx", "args": ["--from", "cli-agent-orchestrator", OPS_SCRIPT]}
+    return {"command": "uvx", "args": ["--from", "museloop", OPS_SCRIPT]}
 
 
 def _profile(
@@ -81,7 +81,7 @@ def _profile(
     allowed: Optional[List[str]] = None,
 ) -> AgentProfile:
     """A profile declaring the ops server under ``key`` (``None`` declares none)."""
-    servers: Dict[str, Any] = {"cao-mcp-server": {"command": "cao-mcp-server"}}
+    servers: Dict[str, Any] = {"museloop-mcp-server": {"command": "museloop-mcp-server"}}
     if key is not None:
         servers[key] = _ops_entry()
     return AgentProfile(
@@ -103,7 +103,7 @@ def _recorded(profile: AgentProfile) -> List[str]:
 def _row(allowed_tools: Optional[List[str]]) -> Dict[str, Any]:
     return {
         "id": "a1b2c3d4",
-        "session_name": "cao-session",
+        "session_name": "museloop-session",
         "provider": "kiro_cli",
         "agent_profile": "probe",
         "allowed_tools": allowed_tools,
@@ -179,12 +179,12 @@ def _documented_opt_in_lists() -> Dict[str, List[str]]:
 DOCUMENTED = _documented_opt_in_lists()
 
 
-class TestTheOperatorPluginInsideCao:
-    """P2-1: the plugin's key is ``cao-ops``; the gate asks for the fixed selector."""
+class TestTheOperatorPluginInsideMuseloop:
+    """P2-1: the plugin's key is ``museloop-ops``; the gate asks for the fixed selector."""
 
     def test_the_plugin_declares_the_server_under_a_key_that_is_not_the_selector(self):
         """The premise. If this ever fails the two names agree and the docs can shrink."""
-        assert PLUGIN_KEY == "cao-ops"
+        assert PLUGIN_KEY == "museloop-ops"
         assert f"@{PLUGIN_KEY}" != GRANT
 
     def test_naming_only_the_plugin_key_is_refused(self):
@@ -254,9 +254,9 @@ class TestTheOperatorPluginInsideCao:
 
     @pytest.mark.parametrize("source", sorted(DOCUMENTED))
     def test_every_documented_opt_in_list_is_accepted_by_the_gate(self, source):
-        """A doc that names a grant the gate refuses breaks the "Through CAO" setup.
+        """A doc that names a grant the gate refuses breaks the "Through MUSELOOP" setup.
 
-        The agent ``cao install`` produces runs in a CAO terminal, so its ops
+        The agent ``museloop install`` produces runs in a MUSELOOP terminal, so its ops
         server is bound and gated. Each documented list must both select the
         plugin's server at the provider layer AND satisfy the gate.
         """
@@ -268,7 +268,7 @@ class TestTheOperatorPluginInsideCao:
         denial = _denial(recorded)
         assert denial is None, (
             f"{source} documents allowedTools {allowed}, which the operations gate "
-            f"refuses inside a CAO terminal: {denial}"
+            f"refuses inside a MUSELOOP terminal: {denial}"
         )
 
 
@@ -322,7 +322,7 @@ class TestARoleDefaultProfile:
         assert GRANT not in recorded
         _assert_refused(_denial(recorded))
 
-    @pytest.mark.parametrize("key", [PLUGIN_KEY, "cao-ops-mcp", "ops"])
+    @pytest.mark.parametrize("key", [PLUGIN_KEY, "museloop-ops-mcp", "ops"])
     def test_the_auto_append_under_another_key_does_not_satisfy_the_gate(self, key):
         """The append is ``@<key>``; the gate reads the selector. Refused, fail-closed."""
         recorded = _recorded(_profile(key=key, role="supervisor"))

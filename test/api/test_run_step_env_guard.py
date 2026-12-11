@@ -11,16 +11,16 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.constants import TERMINALS_RUN_STEP_ROUTE
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
+from museloop.constants import TERMINALS_RUN_STEP_ROUTE
+from museloop.models.terminal import AgentStepResult, TerminalStatus
 
-_RUN_STEP = "cli_agent_orchestrator.api.main.run_agent_step"
-_CHECK_GENERATION = "cli_agent_orchestrator.services.workflow_service.check_generation"
+_RUN_STEP = "museloop.api.main.run_agent_step"
+_CHECK_GENERATION = "museloop.services.workflow_service.check_generation"
 
 _ALL_KEYS = {
-    "CAO_WORKFLOW_RUN_ID": "run-abc123",
-    "CAO_WORKFLOW_STEP_ID": "step-1",
-    "CAO_WORKFLOW_GENERATION": "2",
+    "MUSELOOP_WORKFLOW_RUN_ID": "run-abc123",
+    "MUSELOOP_WORKFLOW_STEP_ID": "step-1",
+    "MUSELOOP_WORKFLOW_GENERATION": "2",
 }
 
 
@@ -60,7 +60,7 @@ class TestForwarding:
     def test_run_id_with_generation_but_no_step_id_is_allowed(self, client):
         # BR-7: RUN_ID without STEP_ID is a valid run-row-level call. The pair is
         # present, so the fence fires too — mocked to a pass-through here.
-        env = {"CAO_WORKFLOW_RUN_ID": "run-abc", "CAO_WORKFLOW_GENERATION": "1"}
+        env = {"MUSELOOP_WORKFLOW_RUN_ID": "run-abc", "MUSELOOP_WORKFLOW_GENERATION": "1"}
         with (
             patch(_CHECK_GENERATION, return_value=None),
             patch(_RUN_STEP, new=AsyncMock(return_value=_ok_result())),
@@ -71,8 +71,8 @@ class TestForwarding:
     def test_happy_path_values_at_the_64_char_regex_ceiling(self, client):
         # The effective accepted value length is 64 (WORKFLOW_NAME_RE).
         env = {
-            "CAO_WORKFLOW_RUN_ID": "r" * 64,
-            "CAO_WORKFLOW_GENERATION": "g" * 64,
+            "MUSELOOP_WORKFLOW_RUN_ID": "r" * 64,
+            "MUSELOOP_WORKFLOW_GENERATION": "g" * 64,
         }
         with (
             patch(_CHECK_GENERATION, return_value=None),
@@ -88,10 +88,10 @@ class TestPerKeyRejections:
         assert resp.status_code == 422
         body = resp.text
         assert "PATH" in body
-        assert "CAO_WORKFLOW_RUN_ID" in body  # allowlist named for debuggability
+        assert "MUSELOOP_WORKFLOW_RUN_ID" in body  # allowlist named for debuggability
 
     def test_value_over_256_cap_is_422(self, client):
-        env = dict(_ALL_KEYS, CAO_WORKFLOW_RUN_ID="x" * 300)
+        env = dict(_ALL_KEYS, MUSELOOP_WORKFLOW_RUN_ID="x" * 300)
         resp = client.post(TERMINALS_RUN_STEP_ROUTE, json=_body(env_vars=env))
         assert resp.status_code == 422
         assert "256" in resp.text
@@ -99,42 +99,42 @@ class TestPerKeyRejections:
     def test_value_over_64_chars_rejected_by_regex_arm(self, client):
         # Under the 256 cap but over WORKFLOW_NAME_RE's 64 — the shared
         # validator arm fires.
-        env = dict(_ALL_KEYS, CAO_WORKFLOW_RUN_ID="x" * 65)
+        env = dict(_ALL_KEYS, MUSELOOP_WORKFLOW_RUN_ID="x" * 65)
         resp = client.post(TERMINALS_RUN_STEP_ROUTE, json=_body(env_vars=env))
         assert resp.status_code == 422
 
     def test_control_character_value_is_422(self, client):
-        env = dict(_ALL_KEYS, CAO_WORKFLOW_RUN_ID="run\x1b[31m")
+        env = dict(_ALL_KEYS, MUSELOOP_WORKFLOW_RUN_ID="run\x1b[31m")
         resp = client.post(TERMINALS_RUN_STEP_ROUTE, json=_body(env_vars=env))
         assert resp.status_code == 422
         assert "control characters" in resp.text
 
     def test_traversal_token_value_is_422(self, client):
-        env = dict(_ALL_KEYS, CAO_WORKFLOW_RUN_ID="..")
+        env = dict(_ALL_KEYS, MUSELOOP_WORKFLOW_RUN_ID="..")
         resp = client.post(TERMINALS_RUN_STEP_ROUTE, json=_body(env_vars=env))
         assert resp.status_code == 422
 
 
 class TestCrossFieldRejections:
     def test_run_id_without_generation_is_422(self, client):
-        env = {"CAO_WORKFLOW_RUN_ID": "run-abc"}
+        env = {"MUSELOOP_WORKFLOW_RUN_ID": "run-abc"}
         resp = client.post(TERMINALS_RUN_STEP_ROUTE, json=_body(env_vars=env))
         assert resp.status_code == 422
-        assert "CAO_WORKFLOW_GENERATION" in resp.text
+        assert "MUSELOOP_WORKFLOW_GENERATION" in resp.text
 
     def test_generation_without_run_id_is_422(self, client):
         # Symmetric direction (BR-6): an unanchored generation token would
         # silently no-op the fence.
-        env = {"CAO_WORKFLOW_GENERATION": "2"}
+        env = {"MUSELOOP_WORKFLOW_GENERATION": "2"}
         resp = client.post(TERMINALS_RUN_STEP_ROUTE, json=_body(env_vars=env))
         assert resp.status_code == 422
-        assert "CAO_WORKFLOW_RUN_ID" in resp.text
+        assert "MUSELOOP_WORKFLOW_RUN_ID" in resp.text
 
     def test_step_id_without_run_id_is_422(self, client):
-        env = {"CAO_WORKFLOW_STEP_ID": "step-1"}
+        env = {"MUSELOOP_WORKFLOW_STEP_ID": "step-1"}
         resp = client.post(TERMINALS_RUN_STEP_ROUTE, json=_body(env_vars=env))
         assert resp.status_code == 422
-        assert "CAO_WORKFLOW_RUN_ID" in resp.text
+        assert "MUSELOOP_WORKFLOW_RUN_ID" in resp.text
 
     def test_env_vars_with_reuse_terminal_id_is_422(self, client):
         # BR-8: env injection is ignored on reused terminals — silently
@@ -169,12 +169,12 @@ class TestSentinelNeverEchoed:
 
     def test_cap_arm_never_echoes_value(self, client):
         value = self.SENTINEL + "x" * 300
-        env = dict(_ALL_KEYS, CAO_WORKFLOW_RUN_ID=value)
+        env = dict(_ALL_KEYS, MUSELOOP_WORKFLOW_RUN_ID=value)
         self._assert_422_without_sentinel(client, env, self.SENTINEL)
 
     def test_control_char_arm_never_echoes_value(self, client):
         value = self.SENTINEL + "\x07"
-        env = dict(_ALL_KEYS, CAO_WORKFLOW_RUN_ID=value)
+        env = dict(_ALL_KEYS, MUSELOOP_WORKFLOW_RUN_ID=value)
         self._assert_422_without_sentinel(client, env, self.SENTINEL)
 
     def test_shared_validator_arm_never_echoes_value(self, client):
@@ -182,7 +182,7 @@ class TestSentinelNeverEchoed:
         # only the wrapped _validate_key_part arm fires. Its native message
         # interpolates the value; the wrapper must have stripped it.
         value = self.SENTINEL + "/../etc"
-        env = dict(_ALL_KEYS, CAO_WORKFLOW_RUN_ID=value)
+        env = dict(_ALL_KEYS, MUSELOOP_WORKFLOW_RUN_ID=value)
         self._assert_422_without_sentinel(client, env, self.SENTINEL)
 
     def test_allowlist_arm_never_echoes_value(self, client):
@@ -195,12 +195,12 @@ class TestSentinelNeverEchoed:
         # err["input"]` branch must drop it. The value passes every per-key
         # arm (fits WORKFLOW_NAME_RE) so ONLY the cross-field validator fires;
         # a loc-only redaction "simplification" would leak it.
-        env = {"CAO_WORKFLOW_RUN_ID": "SENTINELzzz"}
+        env = {"MUSELOOP_WORKFLOW_RUN_ID": "SENTINELzzz"}
         self._assert_422_without_sentinel(client, env, "SENTINELzzz")
 
     def test_reuse_terminal_arm_never_echoes_value(self, client):
         # Same whole-body-echo shape via the BR-8 model validator.
-        env = dict(_ALL_KEYS, CAO_WORKFLOW_RUN_ID="SENTINELzzz")
+        env = dict(_ALL_KEYS, MUSELOOP_WORKFLOW_RUN_ID="SENTINELzzz")
         resp = client.post(
             TERMINALS_RUN_STEP_ROUTE,
             json=_body(env_vars=env, reuse_terminal_id="abc12345"),
@@ -211,13 +211,13 @@ class TestSentinelNeverEchoed:
 
 class TestGenerationFence:
     """F1: the run-step handler checks the generation fence BEFORE dispatch,
-    whenever env_vars carries BOTH CAO_WORKFLOW_RUN_ID and
-    CAO_WORKFLOW_GENERATION."""
+    whenever env_vars carries BOTH MUSELOOP_WORKFLOW_RUN_ID and
+    MUSELOOP_WORKFLOW_GENERATION."""
 
-    _ENV = {"CAO_WORKFLOW_RUN_ID": "run-fence", "CAO_WORKFLOW_GENERATION": "2"}
+    _ENV = {"MUSELOOP_WORKFLOW_RUN_ID": "run-fence", "MUSELOOP_WORKFLOW_GENERATION": "2"}
 
     def test_stale_generation_is_409(self, client):
-        from cli_agent_orchestrator.services.workflow_service import StaleGenerationError
+        from museloop.services.workflow_service import StaleGenerationError
 
         with (
             patch(
@@ -272,9 +272,9 @@ class TestScriptStepCompletion:
     reports every step frozen at running/attempts=0/output=null."""
 
     _ENV = {
-        "CAO_WORKFLOW_RUN_ID": "run-step-done",
-        "CAO_WORKFLOW_STEP_ID": "s1",
-        "CAO_WORKFLOW_GENERATION": "1",
+        "MUSELOOP_WORKFLOW_RUN_ID": "run-step-done",
+        "MUSELOOP_WORKFLOW_STEP_ID": "s1",
+        "MUSELOOP_WORKFLOW_GENERATION": "1",
     }
 
     @pytest.fixture(autouse=True)
@@ -291,21 +291,21 @@ class TestScriptStepCompletion:
         after. Scoped to this class so the rest of the file keeps its existing
         environment.
         """
-        from cli_agent_orchestrator.clients.database import (
+        from museloop.clients.database import (
             _migrate_workflow_run,
             _migrate_workflow_run_step,
         )
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
+            "museloop.constants.DATABASE_FILE", tmp_path / "wf.db", raising=True
         )
         _migrate_workflow_run()
         _migrate_workflow_run_step()
 
     def _register_script_record(self, run_id):
-        from cli_agent_orchestrator.models.workflow_runtime import RunState
-        from cli_agent_orchestrator.services import workflow_service
-        from cli_agent_orchestrator.services.script_runner import ScriptRunRecord
+        from museloop.models.workflow_runtime import RunState
+        from museloop.services import workflow_service
+        from museloop.services.script_runner import ScriptRunRecord
 
         record = ScriptRunRecord(
             run_id=run_id,
@@ -324,8 +324,8 @@ class TestScriptStepCompletion:
         return record
 
     def test_success_transitions_step_to_completed(self, client):
-        from cli_agent_orchestrator.models.workflow import StepState
-        from cli_agent_orchestrator.services import workflow_service
+        from museloop.models.workflow import StepState
+        from museloop.services import workflow_service
 
         record = self._register_script_record("run-step-done")
         try:
@@ -342,11 +342,11 @@ class TestScriptStepCompletion:
             workflow_service.run_registry.pop("run-step-done", None)
 
     def test_crash_transitions_step_to_failed(self, client):
-        from cli_agent_orchestrator.models.workflow import StepState
-        from cli_agent_orchestrator.services import workflow_service
-        from cli_agent_orchestrator.services.agent_step import StepExecutionError
+        from museloop.models.workflow import StepState
+        from museloop.services import workflow_service
+        from museloop.services.agent_step import StepExecutionError
 
-        env = dict(self._ENV, CAO_WORKFLOW_RUN_ID="run-step-fail")
+        env = dict(self._ENV, MUSELOOP_WORKFLOW_RUN_ID="run-step-fail")
         record = self._register_script_record("run-step-fail")
         try:
             with (
@@ -374,7 +374,7 @@ class TestScriptStepCompletion:
     def test_non_script_caller_no_step_state_side_effect(self, client):
         """A plain handoff call (no run/step env) must not create any script
         step state — the completion path is a strict no-op for it."""
-        from cli_agent_orchestrator.services import workflow_service
+        from museloop.services import workflow_service
 
         before = dict(workflow_service.run_registry)
         with patch(_RUN_STEP, new=AsyncMock(return_value=_ok_result())):

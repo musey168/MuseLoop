@@ -16,11 +16,11 @@ from typing import Any, Mapping
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.models.agent_profile import AgentProfile
+from museloop.utils.sqlite_connection import closing_transaction
 
 CANARY = "synthetic-canary-5f1c09"
-ENGINE_LOGGER = "cli_agent_orchestrator.decisions.engine"
+ENGINE_LOGGER = "museloop.decisions.engine"
 NOW = datetime(2026, 10, 20, 12, 0, tzinfo=timezone.utc)
 
 
@@ -42,14 +42,14 @@ class ScriptedDecider(ConfidentDecider):
 
     @staticmethod
     def _unsure() -> Any:
-        from cli_agent_orchestrator.decisions.types import DecisionAnswer
+        from museloop.decisions.types import DecisionAnswer
 
         return DecisionAnswer("unsure", {"unsure": 1.0})
 
 
 def observed(setup_engine, *, settings=None, tick=None, **kwargs):
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
+    from museloop.decisions.engine import DecisionEngine
+    from museloop.decisions.registry import DeciderRegistry
 
     engine, req, _, store, _, base_settings = setup_engine
     decider = ScriptedDecider()
@@ -134,8 +134,8 @@ async def test_flapping_decider_is_rate_limited_and_a_lasting_failure_still_warn
 
 @pytest.mark.asyncio
 async def test_each_failure_reason_is_its_own_transition(setup_engine, caplog):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     tick = [0.0]
     engine, req, decider, _ = observed(setup_engine, tick=tick)
@@ -184,11 +184,11 @@ async def test_abstaining_answers_recover_and_unasked_points_say_nothing(setup_e
 
 
 def _fixed_table_engine(setup_engine, *, table, state=None):
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine
-    from cli_agent_orchestrator.decisions.fixed_table import FixedTableDecider
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.engine import DecisionEngine
+    from museloop.decisions.fixed_table import FixedTableDecider
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, req, _, store, _, base_settings = setup_engine
     table_settings = replace(
@@ -212,8 +212,8 @@ def _fixed_table_engine(setup_engine, *, table, state=None):
 async def test_fixed_table_abstention_never_warns_even_while_alternating(
     setup_engine, caplog, state_name
 ):
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState
 
     state = PointState.ON if state_name == "on" else PointState.SHADOW
     engine, req, store = _fixed_table_engine(
@@ -240,10 +240,10 @@ async def test_fixed_table_abstention_never_warns_even_while_alternating(
 
 @pytest.mark.asyncio
 async def test_fixed_table_exemption_is_keyed_on_identity_not_name(setup_engine, caplog):
-    from cli_agent_orchestrator.decisions.engine import DecisionEngine
-    from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import POINTS, PointState
+    from museloop.decisions.engine import DecisionEngine
+    from museloop.decisions.registry import DeciderRegistry
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import POINTS, PointState
 
     class ImpostorFixedTable:
         """A non-built-in decider registered under the name "fixed_table"."""
@@ -292,8 +292,8 @@ async def test_external_decider_stuck_on_no_answer_still_warns_once(setup_engine
 
 @pytest.mark.asyncio
 async def test_shadow_results_are_observed_when_they_finish(setup_engine, caplog):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     _, _, _, _, _, settings = setup_engine
     shadow = replace(settings, points={"model.route": PointSettings(PointState.SHADOW, "fixture")})
@@ -313,9 +313,9 @@ async def test_shadow_results_are_observed_when_they_finish(setup_engine, caplog
 
 @pytest.mark.asyncio
 async def test_spy_logs_hold_no_task_text_profile_purpose_config_or_exception(setup_engine, caplog):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.targets import TargetKind
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.targets import TargetKind
+    from museloop.decisions.types import PointState
 
     _, _, _, _, _, settings = setup_engine
     secret_settings = replace(
@@ -364,7 +364,7 @@ async def test_spy_logs_hold_no_task_text_profile_purpose_config_or_exception(se
 @pytest.mark.asyncio
 @pytest.mark.parametrize("level", ["warning", "info"])
 async def test_a_raising_log_call_never_changes_the_launch(setup_engine, monkeypatch, level):
-    from cli_agent_orchestrator.decisions import engine as engine_module
+    from museloop.decisions import engine as engine_module
 
     async def launches(engine, req, decider, store):
         results = []
@@ -387,8 +387,8 @@ async def test_a_raising_log_call_never_changes_the_launch(setup_engine, monkeyp
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["installed", "ephemeral", "workflow"])
 async def test_new_records_carry_their_target_kind(setup_engine, kind):
-    from cli_agent_orchestrator.decisions.owner import WORKFLOW_STEP
-    from cli_agent_orchestrator.decisions.targets import TargetKind
+    from museloop.decisions.owner import WORKFLOW_STEP
+    from museloop.decisions.targets import TargetKind
 
     engine, req, _, store, _, _ = setup_engine
     if kind == "ephemeral":
@@ -422,11 +422,11 @@ def _legacy_decision_table(path: Path) -> list[tuple[Any, ...]]:
 
 
 def test_target_kind_migration_is_additive_nullable_and_leaves_rows(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "legacy.db"
     rows = _legacy_decision_table(path)
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     database._migrate_decision_records_target_kind()
     database._migrate_decision_records_target_kind()
     with closing_transaction(sqlite3.connect(path)) as db:
@@ -442,11 +442,11 @@ def test_target_kind_migration_is_additive_nullable_and_leaves_rows(tmp_path, mo
 
 
 def test_target_kind_migration_creates_nothing_without_the_table(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "other.db"
     sqlite3.connect(path).close()
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     database._migrate_decision_records_target_kind()
     with closing_transaction(sqlite3.connect(path)) as db:
         assert db.execute("SELECT name FROM sqlite_master").fetchall() == []
@@ -455,11 +455,11 @@ def test_target_kind_migration_creates_nothing_without_the_table(tmp_path, monke
 def test_init_db_adds_target_kind_to_an_existing_database(tmp_path, monkeypatch):
     from unittest.mock import patch
 
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
     path = tmp_path / "legacy.db"
     _legacy_decision_table(path)
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
     with patch.object(database, "Base"):
         database.init_db()
     with closing_transaction(sqlite3.connect(path)) as db:
@@ -518,8 +518,8 @@ def _fold(rows: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
 
 
 def test_status_opens_read_only_and_matches_list_for_the_window(setup_engine, monkeypatch):
-    from cli_agent_orchestrator.decisions import operator
-    from cli_agent_orchestrator.decisions import store as store_module
+    from museloop.decisions import operator
+    from museloop.decisions import store as store_module
 
     _, _, _, store, _, _ = setup_engine
     _seed(store, _status_rows(NOW))
@@ -563,7 +563,7 @@ def test_status_opens_read_only_and_matches_list_for_the_window(setup_engine, mo
 
 
 def test_status_reads_last_and_counts_in_one_transaction(setup_engine, monkeypatch):
-    from cli_agent_orchestrator.decisions import store as store_module
+    from museloop.decisions import store as store_module
 
     _, _, _, store, _, _ = setup_engine
     _seed(store, _status_rows(NOW))
@@ -583,7 +583,7 @@ def test_status_reads_last_and_counts_in_one_transaction(setup_engine, monkeypat
 
 
 def test_status_counts_label_interrupted_separately_from_an_answer(setup_engine):
-    from cli_agent_orchestrator.decisions.store import read_decider_status
+    from museloop.decisions.store import read_decider_status
 
     _, _, _, store, _, _ = setup_engine
     _seed(
@@ -611,7 +611,7 @@ def test_status_last_shows_decision_status_for_an_unfinished_shadow_record(
     """#1076 P3-1: a pending or interrupted shadow record has no reason, so it
     looked identical to an answered record in `last`. `last` must carry
     `decision_status` so a reader can tell the two apart."""
-    from cli_agent_orchestrator.decisions.store import read_decider_status
+    from museloop.decisions.store import read_decider_status
 
     _, _, _, store, _, _ = setup_engine
     _seed(
@@ -636,8 +636,8 @@ def test_status_last_shows_decision_status_for_an_unfinished_shadow_record(
 def test_status_since_is_utc_even_under_a_non_utc_local_timezone(monkeypatch, tmp_path):
     import time as time_module
 
-    from cli_agent_orchestrator.decisions import operator
-    from cli_agent_orchestrator.decisions.store import read_decider_status
+    from museloop.decisions import operator
+    from museloop.decisions.store import read_decider_status
 
     monkeypatch.setenv("TZ", "Asia/Taipei")  # UTC+8, no DST, so the skew can't cancel out.
     time_module.tzset()
@@ -654,10 +654,10 @@ def test_status_since_is_utc_even_under_a_non_utc_local_timezone(monkeypatch, tm
 
 
 def test_status_reports_a_missing_database_without_creating_it(tmp_path, monkeypatch):
-    from cli_agent_orchestrator import constants
-    from cli_agent_orchestrator.decisions import operator
+    from museloop import constants
+    from museloop.decisions import operator
 
-    missing = tmp_path / "absent" / "cli-agent-orchestrator.db"
+    missing = tmp_path / "absent" / "museloop.db"
     monkeypatch.setattr(constants, "DATABASE_FILE", missing)
     result = operator.status()
     status = result["decider_status"]
@@ -668,7 +668,7 @@ def test_status_reports_a_missing_database_without_creating_it(tmp_path, monkeyp
 
 
 def test_status_reads_a_database_from_before_the_migration(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.decisions.store import read_decider_status
+    from museloop.decisions.store import read_decider_status
 
     path = tmp_path / "legacy.db"
     with closing_transaction(sqlite3.connect(path)) as db:
@@ -691,9 +691,9 @@ def test_status_reads_a_database_from_before_the_migration(tmp_path, monkeypatch
 def test_cli_status_counts_match_cli_list(setup_engine, monkeypatch):
     from test.decisions.test_external_controls import package
 
-    from cli_agent_orchestrator import constants
-    from cli_agent_orchestrator.cli.commands.decisions import decisions
-    from cli_agent_orchestrator.decisions import operator, packages
+    from museloop import constants
+    from museloop.cli.commands.decisions import decisions
+    from museloop.decisions import operator, packages
 
     _, _, _, store, _, _ = setup_engine
     _seed(store, _status_rows(datetime.now(timezone.utc)))
@@ -717,8 +717,8 @@ def test_cli_status_counts_match_cli_list(setup_engine, monkeypatch):
 
 
 def test_settings_log_is_labels_only_and_repeats_only_on_change(setup_engine, caplog):
-    from cli_agent_orchestrator.decisions.settings import PointSettings
-    from cli_agent_orchestrator.decisions.types import PointState
+    from museloop.decisions.settings import PointSettings
+    from museloop.decisions.types import PointState
 
     engine, _, decider, _, _, settings = setup_engine
     caplog.set_level(logging.INFO, logger=ENGINE_LOGGER)
@@ -789,8 +789,8 @@ async def test_settings_watch_logs_a_change_without_a_launch(setup_engine, caplo
 
 
 def test_settings_version_changes_with_settings_file_and_halt_marker(tmp_path):
-    from cli_agent_orchestrator.decisions import egress, settings
-    from cli_agent_orchestrator.decisions.engine import _settings_version
+    from museloop.decisions import egress, settings
+    from museloop.decisions.engine import _settings_version
 
     first = _settings_version()
     settings.tune(threshold=0.5)
@@ -805,8 +805,8 @@ async def test_server_logs_settings_at_startup_and_stops_the_watch(monkeypatch, 
     from test.api.test_lifespan_inbox import _patched_lifespan
     from unittest.mock import AsyncMock, MagicMock
 
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.decisions.store import DecisionStore
+    from museloop.api import main
+    from museloop.decisions.store import DecisionStore
 
     monkeypatch.setattr(DecisionStore, "sweep", lambda self: None)
     monkeypatch.setattr(

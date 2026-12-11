@@ -17,8 +17,8 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator import constants
-from cli_agent_orchestrator.api import main as api_main
+from museloop import constants
+from museloop.api import main as api_main
 
 LEAKED = "http://localhost:9889"
 

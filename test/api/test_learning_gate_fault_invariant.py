@@ -5,7 +5,7 @@ and a lossless reader of the same state side by side: ``is_learning_enabled()``
 answers True/False, while ``learning_status()`` also carries ``unreadable`` —
 "I could not read the policy", which is not "the policy says no". #744 was a
 surface that consumed the lossy one, so an unreadable ``settings.json`` reached
-the caller as a deliberate opt-out; ``skills/cao-learning`` then tells the agent
+the caller as a deliberate opt-out; ``skills/museloop-learning`` then tells the agent
 to drop the lesson SILENTLY, and the fault left no trace anywhere.
 
 Per-route tests cannot close this, and that is why it slipped: each one patches
@@ -30,8 +30,8 @@ from unittest.mock import patch
 
 import pytest
 
-import cli_agent_orchestrator.api.main as main_mod
-from cli_agent_orchestrator.services.outcome_service import LEARNING_DISABLED_CODE
+import museloop.api.main as main_mod
+from museloop.services.outcome_service import LEARNING_DISABLED_CODE
 
 MAIN_PY = Path(main_mod.__file__)
 
@@ -123,10 +123,10 @@ def test_unreadable_settings_is_503_on_every_gated_route(client, tmp_path, metho
     # real OSError off the real filesystem, exactly as a permissions fault does.
     unreadable = tmp_path / "settings.json"
     unreadable.mkdir()
-    env = {k: v for k, v in os.environ.items() if k != "CAO_MEMORY_LEARNING_ENABLED"}
+    env = {k: v for k, v in os.environ.items() if k != "MUSELOOP_MEMORY_LEARNING_ENABLED"}
 
     with (
-        patch("cli_agent_orchestrator.services.settings_service.SETTINGS_FILE", unreadable),
+        patch("museloop.services.settings_service.SETTINGS_FILE", unreadable),
         patch.dict(os.environ, env, clear=True),
     ):
         response = client.request(method, path, json=body)
@@ -147,7 +147,7 @@ def test_capability_check_does_not_swallow_store_read_faults():
     "I could not read the profile store". Only the genuinely-known negatives
     may be caught.
     """
-    import cli_agent_orchestrator.utils.agent_profiles as profiles_mod
+    import museloop.utils.agent_profiles as profiles_mod
 
     tree = ast.parse(Path(profiles_mod.__file__).read_text())
     fn = next(
@@ -185,8 +185,8 @@ LEARNING_MCP_TOOLS = {"report_outcome", "list_outcomes", "store_lesson"}
 
 
 def test_learning_mcp_tools_do_not_resolve_the_gate_in_the_agent_process():
-    """The agent process must ask cao-server, not the filesystem (#734, #744)."""
-    import cli_agent_orchestrator.mcp_server.server as server_mod
+    """The agent process must ask museloop-server, not the filesystem (#734, #744)."""
+    import museloop.mcp_server.server as server_mod
 
     tree = ast.parse(Path(server_mod.__file__).read_text())
     offenders = {}
@@ -208,5 +208,5 @@ def test_learning_mcp_tools_do_not_resolve_the_gate_in_the_agent_process():
     assert not offenders, (
         f"learning MCP tools reference server-side-only machinery: {offenders}. In the agent "
         "process an unreadable settings.json is indistinguishable from an operator opt-out, and "
-        "skills/cao-learning tells the agent to skip SILENTLY on the latter"
+        "skills/museloop-learning tells the agent to skip SILENTLY on the latter"
     )

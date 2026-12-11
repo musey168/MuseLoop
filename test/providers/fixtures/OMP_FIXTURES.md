@@ -9,12 +9,12 @@ bytes that capture-pane composites away.
 
 ```sh
 omp --version  # captured: omp/17.2.10
-mkdir -p /tmp/cao-omp-fixtures
-tmux new-session -d -s cao-omp-fixtures -x 160 -y 48 -c /tmp/cao-omp-fixtures omp
-tmux capture-pane -e -p -t cao-omp-fixtures
-tmux send-keys -t cao-omp-fixtures 'Reply with exactly ACK and do not use any tools.' Enter
-tmux new-session -d -s cao-omp-approval -x 160 -y 48 -c /tmp/cao-omp-fixtures 'omp --approval-mode always-ask'
-tmux pipe-pane -o -t cao-omp-fixtures 'tee -a /tmp/cao-omp-fixtures/omp-raw.log'
+mkdir -p /tmp/museloop-omp-fixtures
+tmux new-session -d -s museloop-omp-fixtures -x 160 -y 48 -c /tmp/museloop-omp-fixtures omp
+tmux capture-pane -e -p -t museloop-omp-fixtures
+tmux send-keys -t museloop-omp-fixtures 'Reply with exactly ACK and do not use any tools.' Enter
+tmux new-session -d -s museloop-omp-approval -x 160 -y 48 -c /tmp/museloop-omp-fixtures 'omp --approval-mode always-ask'
+tmux pipe-pane -o -t museloop-omp-fixtures 'tee -a /tmp/museloop-omp-fixtures/omp-raw.log'
 ```
 
 | Fixture | Captured state |
@@ -57,5 +57,5 @@ changed the TUI in three ways the provider has to tolerate alongside 17.x:
 | `omp18_band_tool_running.txt` | Bash tool running, band composer |
 | `omp18_band_completed.txt` | Completed response, band composer |
 
-Scrubbing: the working directory is replaced with `/tmp/cao-omp-fixtures`, the
+Scrubbing: the working directory is replaced with `/tmp/museloop-omp-fixtures`, the
 model name with `Model`, and the subscription marker is removed.

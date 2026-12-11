@@ -11,7 +11,7 @@ tuple, one legacy dotted-name envelope, and the tracker's feed/close_all output,
 including the a2a TOOL_CALL_RESULT + TOOL_CALL_END pair.
 
 Regenerate (only when an internal change is intended and every consumer is
-updated): ``CAO_REGEN_GOLDEN=1 pytest test/services/test_agui_internal_frame_golden.py``.
+updated): ``MUSELOOP_REGEN_GOLDEN=1 pytest test/services/test_agui_internal_frame_golden.py``.
 """
 
 from __future__ import annotations
@@ -27,8 +27,8 @@ from test._support.agui_ambient_records import (
 )
 from typing import Any, Dict, List
 
-from cli_agent_orchestrator.services.agui.lifecycle_tracker import ToolCallLifecycleTracker
-from cli_agent_orchestrator.services.agui_stream import to_agui_event
+from museloop.services.agui.lifecycle_tracker import ToolCallLifecycleTracker
+from museloop.services.agui_stream import to_agui_event
 
 GOLDEN = (
     Path(__file__).resolve().parents[1]
@@ -64,7 +64,7 @@ def _frames() -> Dict[str, Any]:
 
 def test_internal_frames_match_the_golden() -> None:
     actual = json.loads(json.dumps(_frames(), sort_keys=True))
-    if os.environ.get("CAO_REGEN_GOLDEN") == "1":
+    if os.environ.get("MUSELOOP_REGEN_GOLDEN") == "1":
         GOLDEN.parent.mkdir(parents=True, exist_ok=True)
         GOLDEN.write_text(json.dumps(actual, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     expected = json.loads(GOLDEN.read_text(encoding="utf-8"))

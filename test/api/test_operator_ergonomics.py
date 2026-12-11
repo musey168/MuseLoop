@@ -16,9 +16,9 @@ from unittest.mock import AsyncMock, patch
 import httpx
 import pytest
 
-from cli_agent_orchestrator.models.terminal import Terminal
-from cli_agent_orchestrator.services import settings_service
-from cli_agent_orchestrator.utils.paths import WorkingDirectoryError
+from museloop.models.terminal import Terminal
+from museloop.services import settings_service
+from museloop.utils.paths import WorkingDirectoryError
 
 
 @pytest.fixture
@@ -26,8 +26,8 @@ def settings_file(tmp_path):
     """Isolate settings.json so label writes never touch the real config."""
     fake = tmp_path / "settings.json"
     with (
-        patch("cli_agent_orchestrator.services.settings_service.SETTINGS_FILE", fake),
-        patch("cli_agent_orchestrator.services.settings_service.CAO_HOME_DIR", tmp_path),
+        patch("museloop.services.settings_service.SETTINGS_FILE", fake),
+        patch("museloop.services.settings_service.MUSELOOP_HOME_DIR", tmp_path),
     ):
         yield fake
 
@@ -35,7 +35,7 @@ def settings_file(tmp_path):
 @pytest.fixture
 def backend():
     """The session backend as the label endpoint sees it; sessions exist by default."""
-    with patch("cli_agent_orchestrator.api.main.get_backend") as get_backend:
+    with patch("museloop.api.main.get_backend") as get_backend:
         get_backend.return_value.session_exists.return_value = True
         yield get_backend.return_value
 
@@ -112,7 +112,7 @@ class TestFsDirs:
         """ENOTDIR/EIO/a stale mount: the per-entry loop already tolerates
         these, so the directory-level read must not 500 either."""
         with patch(
-            "cli_agent_orchestrator.api.main.Path.iterdir", side_effect=OSError("stale mount")
+            "museloop.api.main.Path.iterdir", side_effect=OSError("stale mount")
         ):
             resp = client.get("/fs/dirs", params={"path": str(tmp_path)})
         assert resp.status_code == 400
@@ -156,7 +156,7 @@ class TestFsDirs:
 
     def test_unreadable_folder_is_a_400_not_a_500(self, client, tmp_path):
         # Simulate EACCES on iterdir without depending on running as non-root.
-        with patch("cli_agent_orchestrator.api.main.Path.iterdir", side_effect=PermissionError):
+        with patch("museloop.api.main.Path.iterdir", side_effect=PermissionError):
             resp = client.get("/fs/dirs", params={"path": str(tmp_path)})
         assert resp.status_code == 400
         assert "permission" in resp.json()["detail"].lower()
@@ -179,7 +179,7 @@ class TestFsDirs:
         (sanitised / "sanitised-child").mkdir(parents=True)
 
         with patch(
-            "cli_agent_orchestrator.api.main.resolve_listable_path",
+            "museloop.api.main.resolve_listable_path",
             return_value=str(sanitised),
         ) as sanitizer:
             resp = client.get("/fs/dirs", params={"path": str(decoy)})
@@ -197,7 +197,7 @@ class TestFsDirs:
         probe, so a refused spelling is not stat'ed or listed at all. A shape
         that probed first and judged afterwards would still 400, but would
         have used the tainted value to do it."""
-        with patch("cli_agent_orchestrator.api.main.Path.iterdir") as iterdir:
+        with patch("museloop.api.main.Path.iterdir") as iterdir:
             resp = client.get("/fs/dirs", params={"path": "/etc/ssh"})
         assert resp.status_code == 400, resp.json()
         assert "not allowed" in resp.json()["detail"]
@@ -224,8 +224,8 @@ class TestFsDirsStaysOffTheEventLoop:
     async def test_the_listing_runs_on_a_worker_thread_not_the_loop(self, tmp_path):
         """Pinned at the filesystem primitives rather than at the helper, so it
         still fails if a later change moves a stat back out into the handler."""
-        from cli_agent_orchestrator.api import main as api_main
-        from cli_agent_orchestrator.api.main import app
+        from museloop.api import main as api_main
+        from museloop.api.main import app
 
         (tmp_path / "child").mkdir()
         loop_thread = threading.get_ident()
@@ -243,8 +243,8 @@ class TestFsDirsStaysOffTheEventLoop:
             return real_resolve(*args, **kwargs)
 
         with (
-            patch("cli_agent_orchestrator.api.main.Path.iterdir", recording_iterdir),
-            patch("cli_agent_orchestrator.api.main.resolve_listable_path", recording_resolve),
+            patch("museloop.api.main.Path.iterdir", recording_iterdir),
+            patch("museloop.api.main.resolve_listable_path", recording_resolve),
         ):
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://localhost"
@@ -262,7 +262,7 @@ class TestFsDirsStaysOffTheEventLoop:
         """The property the thread identity exists to buy: the reviewer's
         concurrent-``/health`` observation, as a heartbeat on the request's own
         loop."""
-        from cli_agent_orchestrator.api.main import app
+        from museloop.api.main import app
 
         (tmp_path / "child").mkdir()
         real_iterdir = Path.iterdir
@@ -281,7 +281,7 @@ class TestFsDirsStaysOffTheEventLoop:
 
         pulse = asyncio.create_task(heartbeat())
         try:
-            with patch("cli_agent_orchestrator.api.main.Path.iterdir", slow_iterdir):
+            with patch("museloop.api.main.Path.iterdir", slow_iterdir):
                 async with httpx.AsyncClient(
                     transport=httpx.ASGITransport(app=app), base_url="http://localhost"
                 ) as client:
@@ -294,12 +294,12 @@ class TestFsDirsStaysOffTheEventLoop:
 
 class TestSessionLabelEndpoint:
     def test_label_roundtrip_and_clear(self, client, settings_file, backend):
-        resp = client.post("/sessions/cao-demo/label", json={"label": "  My Run  "})
+        resp = client.post("/sessions/museloop-demo/label", json={"label": "  My Run  "})
         assert resp.status_code == 200
-        assert resp.json() == {"session_name": "cao-demo", "label": "My Run"}
-        assert settings_service.get_session_labels() == {"cao-demo": "My Run"}
+        assert resp.json() == {"session_name": "museloop-demo", "label": "My Run"}
+        assert settings_service.get_session_labels() == {"museloop-demo": "My Run"}
 
-        resp2 = client.post("/sessions/cao-demo/label", json={"label": ""})
+        resp2 = client.post("/sessions/museloop-demo/label", json={"label": ""})
         assert resp2.status_code == 200
         assert resp2.json()["label"] is None
         assert settings_service.get_session_labels() == {}
@@ -310,21 +310,21 @@ class TestSessionLabelEndpoint:
         assert settings_service.get_session_labels() == {}
 
     def test_unprefixed_name_addresses_the_same_session(self, client, settings_file, backend):
-        """``POST /sessions`` turns ``demo`` into ``cao-demo`` at creation, and
+        """``POST /sessions`` turns ``demo`` into ``museloop-demo`` at creation, and
         every read and the teardown key off that prefixed id. Labelling with
         the name the operator created with must reach the same session, not
         store an entry that never surfaces and is never cleared."""
         resp = client.post("/sessions/demo/label", json={"label": "My Run"})
         assert resp.status_code == 200
-        assert resp.json() == {"session_name": "cao-demo", "label": "My Run"}
-        assert settings_service.get_session_labels() == {"cao-demo": "My Run"}
+        assert resp.json() == {"session_name": "museloop-demo", "label": "My Run"}
+        assert settings_service.get_session_labels() == {"museloop-demo": "My Run"}
 
         # ...and the prefixed spelling is the same entry, not a second one.
-        client.post("/sessions/cao-demo/label", json={"label": "Renamed"})
-        assert settings_service.get_session_labels() == {"cao-demo": "Renamed"}
+        client.post("/sessions/museloop-demo/label", json={"label": "Renamed"})
+        assert settings_service.get_session_labels() == {"museloop-demo": "Renamed"}
 
     def test_label_is_required(self, client, settings_file):
-        resp = client.post("/sessions/cao-demo/label", json={})
+        resp = client.post("/sessions/museloop-demo/label", json={})
         assert resp.status_code == 422
 
     def test_label_over_the_cap_is_a_422_not_a_silent_truncation(
@@ -333,11 +333,11 @@ class TestSessionLabelEndpoint:
         """The Pydantic bound used to be 1024 while the service capped at 60,
         so 61-1024 characters were silently truncated. One cap now."""
         too_long = "x" * (settings_service.SESSION_LABEL_MAX_LENGTH + 1)
-        resp = client.post("/sessions/cao-demo/label", json={"label": too_long})
+        resp = client.post("/sessions/museloop-demo/label", json={"label": too_long})
         assert resp.status_code == 422
         assert settings_service.get_session_labels() == {}
         at_cap = "y" * settings_service.SESSION_LABEL_MAX_LENGTH
-        assert client.post("/sessions/cao-demo/label", json={"label": at_cap}).status_code == 200
+        assert client.post("/sessions/museloop-demo/label", json={"label": at_cap}).status_code == 200
 
     def test_the_cap_is_measured_after_the_surrounding_spaces_come_off(
         self, client, settings_file, backend
@@ -348,50 +348,50 @@ class TestSessionLabelEndpoint:
         trailing spaces saw "too long" for a 58-character label."""
         padded = "  " + "z" * (settings_service.SESSION_LABEL_MAX_LENGTH - 2) + "  "
         assert len(padded) > settings_service.SESSION_LABEL_MAX_LENGTH
-        resp = client.post("/sessions/cao-demo/label", json={"label": padded})
+        resp = client.post("/sessions/museloop-demo/label", json={"label": padded})
         assert resp.status_code == 200, resp.text
         assert resp.json()["label"] == padded.strip()
-        assert settings_service.get_session_labels() == {"cao-demo": padded.strip()}
+        assert settings_service.get_session_labels() == {"museloop-demo": padded.strip()}
         # Still a 422 when the stripped value itself is over the cap: the
         # trimming makes the cap honest, it does not widen it.
         over = "  " + "z" * (settings_service.SESSION_LABEL_MAX_LENGTH + 1) + "  "
-        assert client.post("/sessions/cao-demo/label", json={"label": over}).status_code == 422
+        assert client.post("/sessions/museloop-demo/label", json={"label": over}).status_code == 422
 
     def test_control_characters_are_a_400_and_store_nothing(self, client, settings_file, backend):
         """``"ok\\x1b[2J\\nrm -rf /"`` was stored and echoed verbatim: an
         ANSI-escape injection into any CLI listing that prints labels."""
-        resp = client.post("/sessions/cao-demo/label", json={"label": "ok\x1b[2J\nrm -rf /"})
+        resp = client.post("/sessions/museloop-demo/label", json={"label": "ok\x1b[2J\nrm -rf /"})
         assert resp.status_code == 400
         assert "printable" in resp.json()["detail"]
         assert settings_service.get_session_labels() == {}
 
     def test_get_accepts_the_bare_name_the_label_endpoint_accepts(self, client, settings_file):
-        """``POST /sessions/demo/label`` succeeded (normalized to ``cao-demo``)
+        """``POST /sessions/demo/label`` succeeded (normalized to ``museloop-demo``)
         and ``GET /sessions/demo`` 404'd right after. One helper now, used by
         create, GET, DELETE and label."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as svc:
-            svc.get_session.return_value = {"session": {"id": "cao-demo"}, "terminals": []}
+        with patch("museloop.api.main.session_service") as svc:
+            svc.get_session.return_value = {"session": {"id": "museloop-demo"}, "terminals": []}
             assert client.get("/sessions/demo").status_code == 200
-            svc.get_session.assert_called_once_with("cao-demo")
-            svc.delete_session.return_value = {"deleted": ["cao-demo"], "errors": []}
+            svc.get_session.assert_called_once_with("museloop-demo")
+            svc.delete_session.return_value = {"deleted": ["museloop-demo"], "errors": []}
             assert client.delete("/sessions/demo").status_code == 200
-            assert svc.delete_session.call_args.args[0] == "cao-demo"
+            assert svc.delete_session.call_args.args[0] == "museloop-demo"
 
     def test_unknown_session_is_a_404_and_stores_nothing(self, client, settings_file, backend):
         """An orphan label is never read and never cleared; refuse it up front."""
         backend.session_exists.return_value = False
-        resp = client.post("/sessions/cao-ghost/label", json={"label": "Boo"})
+        resp = client.post("/sessions/museloop-ghost/label", json={"label": "Boo"})
         assert resp.status_code == 404
-        backend.session_exists.assert_called_once_with("cao-ghost")
+        backend.session_exists.assert_called_once_with("museloop-ghost")
         assert settings_service.get_session_labels() == {}
         assert not settings_file.exists()
 
     def test_clearing_is_allowed_once_the_session_is_gone(self, client, settings_file, backend):
         """A session killed outside ``delete_session`` leaves its label behind,
         and this endpoint is the only way to remove it."""
-        client.post("/sessions/cao-demo/label", json={"label": "Run"})
+        client.post("/sessions/museloop-demo/label", json={"label": "Run"})
         backend.session_exists.return_value = False
-        resp = client.post("/sessions/cao-demo/label", json={"label": ""})
+        resp = client.post("/sessions/museloop-demo/label", json={"label": ""})
         assert resp.status_code == 200
         assert resp.json()["label"] is None
         assert settings_service.get_session_labels() == {}
@@ -404,7 +404,7 @@ class TestSessionLabelEndpoint:
         the server path."""
         settings_file.write_text('{"agent_dirs": {"kiro_cli": "/keep"},}')  # trailing comma
         before = settings_file.read_bytes()
-        resp = client.post("/sessions/cao-demo/label", json={"label": "Run"})
+        resp = client.post("/sessions/museloop-demo/label", json={"label": "Run"})
         assert resp.status_code == 500
         assert "settings.json could not be read" in resp.json()["detail"]
         assert str(settings_file) not in resp.text
@@ -418,23 +418,23 @@ class TestSessionLabelEndpoint:
         ``label: null`` although no bytes changed, and the old label came back
         once the file was repaired. An explicit clear now surfaces it; only
         session teardown treats it as best-effort."""
-        settings_file.write_text('{"session_labels": {"cao-demo": "Old"},}')  # trailing comma
+        settings_file.write_text('{"session_labels": {"museloop-demo": "Old"},}')  # trailing comma
         before = settings_file.read_bytes()
-        resp = client.post("/sessions/cao-demo/label", json={"label": ""})
+        resp = client.post("/sessions/museloop-demo/label", json={"label": ""})
         assert resp.status_code == 500
         assert "settings.json could not be read" in resp.json()["detail"]
         assert settings_file.read_bytes() == before
 
     def test_list_and_get_surface_the_label(self, client, settings_file):
-        settings_service.set_session_label("cao-demo", "Nightly triage")
-        with patch("cli_agent_orchestrator.api.main.session_service") as svc:
-            svc.list_sessions.return_value = [{"id": "cao-demo", "label": "Nightly triage"}]
+        settings_service.set_session_label("museloop-demo", "Nightly triage")
+        with patch("museloop.api.main.session_service") as svc:
+            svc.list_sessions.return_value = [{"id": "museloop-demo", "label": "Nightly triage"}]
             svc.get_session.return_value = {
-                "session": {"id": "cao-demo", "label": "Nightly triage"},
+                "session": {"id": "museloop-demo", "label": "Nightly triage"},
                 "terminals": [],
             }
             assert client.get("/sessions").json()[0]["label"] == "Nightly triage"
-            assert client.get("/sessions/cao-demo").json()["session"]["label"] == "Nightly triage"
+            assert client.get("/sessions/museloop-demo").json()["session"]["label"] == "Nightly triage"
 
 
 class TestSettingsWritersStayOffTheEventLoop:
@@ -452,21 +452,21 @@ class TestSettingsWritersStayOffTheEventLoop:
 
     _WRITES = [
         pytest.param(
-            "/sessions/cao-demo/label",
+            "/sessions/museloop-demo/label",
             {"label": "Run"},
-            "cli_agent_orchestrator.api.main._set_session_label_locked",
+            "museloop.api.main._set_session_label_locked",
             id="label",
         ),
         pytest.param(
             "/settings/agent-dirs",
             {"extra_dirs": ["/x"]},
-            "cli_agent_orchestrator.services.settings_service.set_extra_agent_dirs",
+            "museloop.services.settings_service.set_extra_agent_dirs",
             id="agent-dirs",
         ),
         pytest.param(
             "/settings/skill-dirs",
             {"extra_dirs": ["/x"]},
-            "cli_agent_orchestrator.services.settings_service.set_extra_skill_dirs",
+            "museloop.services.settings_service.set_extra_skill_dirs",
             id="skill-dirs",
         ),
     ]
@@ -475,7 +475,7 @@ class TestSettingsWritersStayOffTheEventLoop:
     def _hold_settings_lock(
         release: threading.Event, holding: threading.Event, outcome: list[bool]
     ) -> None:
-        from cli_agent_orchestrator.utils import atomic_file
+        from museloop.utils import atomic_file
 
         lock_path = atomic_file._lock_path_for(settings_service.SETTINGS_FILE)
         with atomic_file._file_lock(lock_path, timeout=5):
@@ -487,8 +487,8 @@ class TestSettingsWritersStayOffTheEventLoop:
     async def test_a_held_settings_lock_does_not_freeze_the_loop(
         self, settings_file, backend, url, body, writer_path
     ):
-        from cli_agent_orchestrator.api.main import app
-        from cli_agent_orchestrator.plugins import PluginRegistry
+        from museloop.api.main import app
+        from museloop.plugins import PluginRegistry
 
         release, holding = threading.Event(), threading.Event()
         outcome: list[bool] = []
@@ -543,14 +543,14 @@ class TestSettingsWritersStayOffTheEventLoop:
         the probe and the write and the request would persist an orphan label
         for the next same-name session to inherit. Probe and write now hold
         the lock, so they cannot interleave with ``delete_session``."""
-        from cli_agent_orchestrator.api.main import app
-        from cli_agent_orchestrator.plugins import PluginRegistry
-        from cli_agent_orchestrator.services.session_lock import session_lifecycle_lock
+        from museloop.api.main import app
+        from museloop.plugins import PluginRegistry
+        from museloop.services.session_lock import session_lifecycle_lock
 
         release, holding = threading.Event(), threading.Event()
 
         def teardown_in_progress() -> None:
-            with session_lifecycle_lock("cao-demo"):
+            with session_lifecycle_lock("museloop-demo"):
                 holding.set()
                 release.wait(5)
 
@@ -563,7 +563,7 @@ class TestSettingsWritersStayOffTheEventLoop:
                 transport=httpx.ASGITransport(app=app), base_url="http://localhost"
             ) as client:
                 request = asyncio.create_task(
-                    client.post("/sessions/cao-demo/label", json={"label": "Run"})
+                    client.post("/sessions/museloop-demo/label", json={"label": "Run"})
                 )
                 await asyncio.sleep(0.3)
                 assert not request.done(), "the label write did not wait for the lifecycle lock"
@@ -574,8 +574,8 @@ class TestSettingsWritersStayOffTheEventLoop:
             release.set()
             holder.join(5)
         assert resp.status_code == 200, resp.text
-        backend.session_exists.assert_called_once_with("cao-demo")
-        assert settings_service.get_session_labels() == {"cao-demo": "Run"}
+        backend.session_exists.assert_called_once_with("museloop-demo")
+        assert settings_service.get_session_labels() == {"museloop-demo": "Run"}
 
 
 class TestCreationIsPerRequest:
@@ -599,10 +599,10 @@ class TestCreationIsPerRequest:
 
     @pytest.fixture
     def real_create(self):
-        from cli_agent_orchestrator.models.agent_profile import AgentProfile
-        from cli_agent_orchestrator.providers.kiro_capabilities import KiroCapabilities
+        from museloop.models.agent_profile import AgentProfile
+        from museloop.providers.kiro_capabilities import KiroCapabilities
 
-        ts = "cli_agent_orchestrator.services.terminal_service"
+        ts = "museloop.services.terminal_service"
         # The Kiro capability probe runs BEFORE the working-directory resolve
         # (refusal order: cap, Kiro, ceiling, plugin policy, then the path), and
         # it shells out to ``kiro-cli``. test/services/conftest.py stubs it for
@@ -628,7 +628,7 @@ class TestCreationIsPerRequest:
         )
         with (
             patch(f"{ts}.db_delete_terminal"),
-            patch("cli_agent_orchestrator.backends.registry._backend") as backend,
+            patch("museloop.backends.registry._backend") as backend,
             patch(f"{ts}.generate_window_name", return_value="developer-abcd"),
             patch(f"{ts}.generate_terminal_id", return_value="test1234"),
             patch(f"{ts}.agent_profiles.load_agent_profile") as load_profile,
@@ -651,9 +651,9 @@ class TestCreationIsPerRequest:
     #: tools use, and it requires the delegating terminal's id (#948).
     CALLER_ID = "dcba8765"
     ROUTES = [
-        pytest.param("/sessions", {"session_name": "cao-ff"}, False, id="sessions"),
-        pytest.param("/sessions/cao-ff/terminals", {"caller_id": CALLER_ID}, True, id="terminals"),
-        pytest.param("/sessions/cao-ff/terminals:operator", {}, True, id="operator"),
+        pytest.param("/sessions", {"session_name": "museloop-ff"}, False, id="sessions"),
+        pytest.param("/sessions/museloop-ff/terminals", {"caller_id": CALLER_ID}, True, id="terminals"),
+        pytest.param("/sessions/museloop-ff/terminals:operator", {}, True, id="operator"),
     ]
 
     @pytest.fixture
@@ -662,7 +662,7 @@ class TestCreationIsPerRequest:
         delegation check (#948), which runs before the path is resolved, lets
         the in-session create through to the code under test."""
         row = {"id": self.CALLER_ID, "agent_profile": "supervisor", "allowed_tools": ["*"]}
-        ts = "cli_agent_orchestrator.services.terminal_service"
+        ts = "museloop.services.terminal_service"
         with (
             patch(f"{ts}.get_terminal_metadata", return_value=row),
             patch(f"{ts}.delegation.ceiling_from_row", return_value=["*"]),
@@ -752,7 +752,7 @@ class TestCreationIsPerRequest:
             params={
                 "provider": "kiro_cli",
                 "agent_profile": "developer",
-                "session_name": "cao-create",
+                "session_name": "museloop-create",
                 "working_directory": str(target),
                 "create_working_directory": "true",
             },
@@ -794,7 +794,7 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
     CALLER_ID = "dcba8765"
 
     @staticmethod
-    def _terminal(session="cao-demo"):
+    def _terminal(session="museloop-demo"):
         return Terminal(
             id="abcd1234",
             name="test-window",
@@ -807,13 +807,13 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
     def _post_terminal(cls, client, params, **kwargs):
         """POST the in-session create with the delegation fields it requires."""
         return client.post(
-            "/sessions/cao-demo/terminals",
+            "/sessions/museloop-demo/terminals",
             params={"caller_id": cls.CALLER_ID, **params},
             **kwargs,
         )
 
     def test_create_session_strips_quotes_and_forwards_the_normalized_path(self, client, tmp_path):
-        with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+        with patch("museloop.api.main.session_service") as svc:
             svc.create_session = AsyncMock(return_value=self._terminal())
             resp = client.post(
                 "/sessions",
@@ -827,7 +827,7 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         assert svc.create_session.call_args.kwargs["working_directory"] == str(tmp_path)
 
     def test_create_session_rejects_a_relative_path_before_the_service(self, client):
-        with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+        with patch("museloop.api.main.session_service") as svc:
             svc.create_session = AsyncMock()
             resp = client.post(
                 "/sessions",
@@ -845,7 +845,7 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         """The normalization can CREATE, so it runs after the cheap validations:
         a request some other check will reject must leave nothing behind."""
         target = tmp_path / "orphan" / "deep" / "tree"
-        with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+        with patch("museloop.api.main.session_service") as svc:
             svc.create_session = AsyncMock()
             resp = client.post(
                 "/sessions",
@@ -866,7 +866,7 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         the directory at the point of use, after the checks that can
         404/409/429."""
         target = tmp_path / "new" / "project"
-        with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+        with patch("museloop.api.main.session_service") as svc:
             svc.create_session = AsyncMock(return_value=self._terminal())
             resp = client.post(
                 "/sessions",
@@ -889,8 +889,8 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         service -- every MCP handler test does, with exactly this path -- sees
         the mock's answer, not a policy 400 from the endpoint."""
         with (
-            patch("cli_agent_orchestrator.api.main.terminal_service") as ts,
-            patch("cli_agent_orchestrator.api.main.session_service") as svc,
+            patch("museloop.api.main.terminal_service") as ts,
+            patch("museloop.api.main.session_service") as svc,
         ):
             ts.create_terminal = AsyncMock(return_value=self._terminal())
             svc.create_session = AsyncMock(return_value=self._terminal())
@@ -904,7 +904,7 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         service as WorkingDirectoryError; ``POST /sessions`` must answer 400
         with the policy's own wording, and the mocked service proves nothing
         was created on the way."""
-        with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+        with patch("museloop.api.main.session_service") as svc:
             svc.create_session = AsyncMock(
                 side_effect=WorkingDirectoryError(
                     "Working directory not allowed: /tmp/x (nearest existing ancestor "
@@ -922,8 +922,8 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         ``500 File name too long`` (plauzy, #724 review, blocking item 3)."""
         target = tmp_path / ("x" * 300)
         with (
-            patch("cli_agent_orchestrator.api.main.terminal_service") as ts,
-            patch("cli_agent_orchestrator.api.main.session_service") as svc,
+            patch("museloop.api.main.terminal_service") as ts,
+            patch("museloop.api.main.session_service") as svc,
         ):
             ts.create_terminal = AsyncMock()
             svc.create_session = AsyncMock()
@@ -939,9 +939,9 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         mnt = tmp_path / "mnt"
         (mnt / "c").mkdir(parents=True)
         with (
-            patch("cli_agent_orchestrator.utils.paths._mounted_drives", return_value={"c"}),
-            patch("cli_agent_orchestrator.api.main.terminal_service") as ts,
-            patch("cli_agent_orchestrator.api.main.session_service") as svc,
+            patch("museloop.utils.paths._mounted_drives", return_value={"c"}),
+            patch("museloop.api.main.terminal_service") as ts,
+            patch("museloop.api.main.session_service") as svc,
         ):
             ts.create_terminal = AsyncMock()
             svc.create_session = AsyncMock()
@@ -959,7 +959,7 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         read-only filesystem). Both in-session routes map a bare ValueError to
         404 "session not found"; a refused directory must come out as the 400
         it is."""
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as ts:
+        with patch("museloop.api.main.terminal_service") as ts:
             ts.create_terminal = AsyncMock(
                 side_effect=WorkingDirectoryError("Folder '/x' could not be created: EACCES")
             )
@@ -978,13 +978,13 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
             return client.post("/sessions", params=params)
         if endpoint == "operator":
             # The Web UI's "Add Agent": no caller identity (it is refused there).
-            return client.post("/sessions/cao-demo/terminals:operator", params=params)
+            return client.post("/sessions/museloop-demo/terminals:operator", params=params)
         return TestWorkingDirectoryNormalizationAtTheBoundary._post_terminal(client, params)
 
     def test_the_operator_route_strips_quotes_and_forwards_the_normalized_path(
         self, client, tmp_path
     ):
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as ts:
+        with patch("museloop.api.main.terminal_service") as ts:
             ts.create_terminal = AsyncMock(return_value=self._terminal())
             resp = self._create(client, "operator", f'"{tmp_path}"')
         assert resp.status_code == 201, resp.json()
@@ -992,7 +992,7 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         assert ts.create_terminal.call_args.kwargs["create_working_directory"] is False
 
     def test_the_operator_route_rejects_a_relative_path_before_the_service(self, client):
-        with patch("cli_agent_orchestrator.api.main.terminal_service") as ts:
+        with patch("museloop.api.main.terminal_service") as ts:
             ts.create_terminal = AsyncMock()
             resp = self._create(client, "operator", "relative/not/absolute")
         assert resp.status_code == 400
@@ -1001,10 +1001,10 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
 
     def test_create_terminal_in_session_normalizes_too(self, client, tmp_path):
         with (
-            patch("cli_agent_orchestrator.api.main.terminal_service") as ts,
-            patch("cli_agent_orchestrator.api.main.session_service") as svc,
+            patch("museloop.api.main.terminal_service") as ts,
+            patch("museloop.api.main.session_service") as svc,
         ):
-            svc.get_session.return_value = {"session": {"id": "cao-demo"}, "terminals": []}
+            svc.get_session.return_value = {"session": {"id": "museloop-demo"}, "terminals": []}
             ts.create_terminal = AsyncMock(return_value=self._terminal())
             resp = self._post_terminal(
                 client,
@@ -1025,10 +1025,10 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         rejection is the initial_message-without-defer_init guard."""
         target = tmp_path / "orphan" / "deep" / "tree"
         with (
-            patch("cli_agent_orchestrator.api.main.terminal_service") as ts,
-            patch("cli_agent_orchestrator.api.main.session_service") as svc,
+            patch("museloop.api.main.terminal_service") as ts,
+            patch("museloop.api.main.session_service") as svc,
         ):
-            svc.get_session.return_value = {"session": {"id": "cao-demo"}, "terminals": []}
+            svc.get_session.return_value = {"session": {"id": "museloop-demo"}, "terminals": []}
             ts.create_terminal = AsyncMock()
             resp = self._post_terminal(
                 client,
@@ -1046,10 +1046,10 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
 
     def test_create_terminal_in_session_rejects_a_relative_path(self, client):
         with (
-            patch("cli_agent_orchestrator.api.main.terminal_service") as ts,
-            patch("cli_agent_orchestrator.api.main.session_service") as svc,
+            patch("museloop.api.main.terminal_service") as ts,
+            patch("museloop.api.main.session_service") as svc,
         ):
-            svc.get_session.return_value = {"session": {"id": "cao-demo"}, "terminals": []}
+            svc.get_session.return_value = {"session": {"id": "museloop-demo"}, "terminals": []}
             ts.create_terminal = AsyncMock()
             resp = self._post_terminal(
                 client,
@@ -1075,13 +1075,13 @@ class TestWorkingDirectoryNormalizationAtTheBoundary:
         that holds them together."""
         target = tmp_path / "unauthorized" / "deep" / "tree"
         with (
-            patch("cli_agent_orchestrator.api.main.terminal_service") as ts,
-            patch("cli_agent_orchestrator.api.main.session_service") as svc,
+            patch("museloop.api.main.terminal_service") as ts,
+            patch("museloop.api.main.session_service") as svc,
         ):
-            svc.get_session.return_value = {"session": {"id": "cao-demo"}, "terminals": []}
+            svc.get_session.return_value = {"session": {"id": "museloop-demo"}, "terminals": []}
             ts.create_terminal = AsyncMock()
             resp = client.post(
-                "/sessions/cao-demo/terminals",
+                "/sessions/museloop-demo/terminals",
                 params={
                     "provider": "kiro_cli",
                     "agent_profile": "developer",

@@ -24,15 +24,15 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 
-import cli_agent_orchestrator.api.main as main
-from cli_agent_orchestrator.api.main import app
+import museloop.api.main as main
+from museloop.api.main import app
 
 client = TestClient(app, base_url="http://localhost")
 
 
 @pytest.fixture(autouse=True)
 def _agui_on_auth_on(monkeypatch):
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     # Enable auth at the source module so the *real* token-validation path
     # runs (main.py re-imports the symbols, so patch both references).
     monkeypatch.setenv("AUTH0_DOMAIN", "unit-test-tenant.invalid")
@@ -55,7 +55,7 @@ class TestStreamEndpoint:
     def test_valid_scopes_still_pass_through(self, monkeypatch):
         # Guard against over-catching: a working extractor with read scope
         # must not be converted into a 401 by the new exception handling.
-        monkeypatch.setattr(main, "extract_scopes_from_token", lambda tok: ["cao:read"])
+        monkeypatch.setattr(main, "extract_scopes_from_token", lambda tok: ["museloop:read"])
 
         class _EmptyLog:
             def history(self, **kwargs: Any) -> List[Dict]:
@@ -73,11 +73,11 @@ class TestStreamEndpoint:
                 yield  # pragma: no cover
 
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.event_log_service.get_event_log",
+            "museloop.services.event_log_service.get_event_log",
             lambda: _EmptyLog(),
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.sse_bus.get_bus",
+            "museloop.services.sse_bus.get_bus",
             lambda: _EmptyBus(),
         )
         with client.stream("GET", "/agui/v1/stream", params={"access_token": "ok"}) as resp:

@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database
+from museloop.clients import database
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def file_store(create_store, monkeypatch, tmp_path):
     factory = sessionmaker(bind=engine)
     monkeypatch.setattr(database, "SessionLocal", factory)
     monkeypatch.setattr(database, "_utcnow", lambda: NOW)
-    database.create_terminal(CALLER, "cao-session", "owner", "claude_code", allowed_tools=["*"])
+    database.create_terminal(CALLER, "museloop-session", "owner", "claude_code", allowed_tools=["*"])
     env = (create_store[0], factory, *create_store[2:])
     env[4]["ephemeral"]["default_tier"] = "small"
     env[4]["model_tiers"] = {"claude_code": {"small": "model-t1"}}

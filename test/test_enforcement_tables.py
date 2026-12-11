@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.constants import PROVIDERS
-from cli_agent_orchestrator.utils.enforcement import NATIVE, NONE, PROMPT, PROVIDER_ENFORCEMENT
+from museloop.constants import PROVIDERS
+from museloop.utils.enforcement import NATIVE, NONE, PROMPT, PROVIDER_ENFORCEMENT
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -80,7 +80,7 @@ def test_no_enforcement_providers_are_the_documented_ones():
 
 
 def test_install_time_providers_are_native():
-    from cli_agent_orchestrator.utils.enforcement import INSTALL_TIME_PROVIDERS
+    from museloop.utils.enforcement import INSTALL_TIME_PROVIDERS
 
     assert INSTALL_TIME_PROVIDERS == {"opencode_cli", "kiro_cli"}
     for provider in INSTALL_TIME_PROVIDERS:

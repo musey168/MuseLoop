@@ -10,42 +10,42 @@ from pathlib import Path
 
 def test_reconcile_relative_inline_markdown_link_creates_vault_edge(tmp_path):
     repo_root = Path(__file__).resolve().parents[3]
-    isolated_home = tmp_path / "cao-home"
+    isolated_home = tmp_path / "museloop-home"
     vault_root = tmp_path / "vault"
     lock_dir = tmp_path / "locks"
     env = os.environ.copy()
     env.update(
         {
-            "CAO_HOME": str(isolated_home),
-            "CAO_HOME_DIR": str(isolated_home),
+            "MUSELOOP_HOME": str(isolated_home),
+            "MUSELOOP_HOME_DIR": str(isolated_home),
             "PYTHONPATH": str(repo_root / "src"),
             "S7_LOCK_DIR": str(lock_dir),
             "S7_VAULT_ROOT": str(vault_root),
         }
     )
-    env.pop("CAO_TERMINAL_ID", None)
+    env.pop("MUSELOOP_TERMINAL_ID", None)
     program = textwrap.dedent("""
         import asyncio
         import json
         import os
         from pathlib import Path
 
-        from cli_agent_orchestrator.clients import database
-        from cli_agent_orchestrator.clients.database import (
+        from museloop.clients import database
+        from museloop.clients.database import (
             MemoryRelationshipModel,
             VaultFindingModel,
             VaultNoteModel,
         )
-        from cli_agent_orchestrator.services import memory_service, settings_service
-        from cli_agent_orchestrator.services.memory_service import MemoryService
-        from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
-        from cli_agent_orchestrator.services.vault import vault_lock
-        from cli_agent_orchestrator.services.vault.config import (
+        from museloop.services import memory_service, settings_service
+        from museloop.services.memory_service import MemoryService
+        from museloop.services.vault import reconcile as reconcile_module
+        from museloop.services.vault import vault_lock
+        from museloop.services.vault.config import (
             FolderMapping,
             VaultConfig,
             VaultSpec,
         )
-        from cli_agent_orchestrator.utils import atomic_file
+        from museloop.utils import atomic_file
 
         root = Path(os.environ["S7_VAULT_ROOT"])
         mapped = root / "Mapped"
@@ -54,7 +54,7 @@ def test_reconcile_relative_inline_markdown_link_creates_vault_edge(tmp_path):
         nested = mapped / "Nested"
         nested_target_dir = nested / "Sub"
         nested_target_dir.mkdir(parents=True)
-        (root / "CAO").mkdir()
+        (root / "MUSELOOP").mkdir()
         (mapped / "Source.md").write_text(
             "[Target](Sub/Target.md)", encoding="utf-8"
         )
@@ -103,7 +103,7 @@ def test_reconcile_relative_inline_markdown_link_creates_vault_edge(tmp_path):
         vault = VaultSpec(
             id="inline-link-test",
             root=str(root),
-            managed_folder="CAO",
+            managed_folder="MUSELOOP",
             max_note_bytes=4096,
             max_notes=100,
             max_frontmatter_bytes=1024,
@@ -113,7 +113,7 @@ def test_reconcile_relative_inline_markdown_link_creates_vault_edge(tmp_path):
                     scope="global",
                 ),
                 FolderMapping(
-                    folder="CAO",
+                    folder="MUSELOOP",
                     scope="agent",
                     scope_id="writer",
                     writable=True,
@@ -124,7 +124,7 @@ def test_reconcile_relative_inline_markdown_link_creates_vault_edge(tmp_path):
         config = VaultConfig(enabled=True, vaults=[vault])
         settings_service.get_vault_config = lambda: config
         memory_service._is_memory_enabled = lambda: True
-        service = MemoryService(base_dir=Path(os.environ["CAO_HOME"]) / "wiki")
+        service = MemoryService(base_dir=Path(os.environ["MUSELOOP_HOME"]) / "wiki")
 
         related = {}
         for query in ("dot-source-needle", "parent-source-needle"):
@@ -144,7 +144,7 @@ def test_reconcile_relative_inline_markdown_link_creates_vault_edge(tmp_path):
 
         with database.SessionLocal() as db:
             notes = {
-                row.vault_relpath: row.cao_key
+                row.vault_relpath: row.museloop_key
                 for row in db.query(VaultNoteModel).all()
             }
             edges = [

@@ -13,8 +13,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import requests
 
-from cli_agent_orchestrator.constants import MCP_REQUEST_TIMEOUT, WORKFLOW_RUN_REQUEST_TIMEOUT
-from cli_agent_orchestrator.mcp_server.server import (
+from museloop.constants import MCP_REQUEST_TIMEOUT, WORKFLOW_RUN_REQUEST_TIMEOUT
+from museloop.mcp_server.server import (
     _mcp_timeout,
     workflow_cancel,
     workflow_list,
@@ -37,7 +37,7 @@ def _resp(status_code, json_body):
 class TestWorkflowRun:
     def test_explicit_root_is_sent_on_first_request(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(200, {"run_id": "run1", "state": "completed", "steps": []}),
         ) as post:
             asyncio.run(workflow_run("wf", working_directory="/project"))
@@ -57,13 +57,13 @@ class TestWorkflowRun:
             return _resp(200, {"run_id": "run1", "state": "completed", "steps": []})
 
         with (
-            patch.dict("os.environ", {"CAO_TERMINAL_ID": "term/one"}),
+            patch.dict("os.environ", {"MUSELOOP_TERMINAL_ID": "term/one"}),
             # Root forwarding is tested after the independently covered caller gate.
             patch(
-                "cli_agent_orchestrator.mcp_server.server._tool_denied_reason", return_value=None
+                "museloop.mcp_server.server._tool_denied_reason", return_value=None
             ),
-            patch("cli_agent_orchestrator.mcp_server.server.mcp_utils.get_json", _root),
-            patch("cli_agent_orchestrator.mcp_server.server.requests.post", _post),
+            patch("museloop.mcp_server.server.mcp_utils.get_json", _root),
+            patch("museloop.mcp_server.server.requests.post", _post),
         ):
             asyncio.run(workflow_run("wf"))
 
@@ -84,16 +84,16 @@ class TestWorkflowRun:
 
     def test_failed_terminal_root_lookup_omits_field_and_posts_once(self):
         with (
-            patch.dict("os.environ", {"CAO_TERMINAL_ID": "term-one"}),
+            patch.dict("os.environ", {"MUSELOOP_TERMINAL_ID": "term-one"}),
             patch(
-                "cli_agent_orchestrator.mcp_server.server._tool_denied_reason", return_value=None
+                "museloop.mcp_server.server._tool_denied_reason", return_value=None
             ),
             patch(
-                "cli_agent_orchestrator.mcp_server.server.mcp_utils.get_json",
+                "museloop.mcp_server.server.mcp_utils.get_json",
                 side_effect=requests.ConnectionError("down"),
             ),
             patch(
-                "cli_agent_orchestrator.mcp_server.server.requests.post",
+                "museloop.mcp_server.server.requests.post",
                 return_value=_resp(200, {"run_id": "run1", "state": "completed", "steps": []}),
             ) as post,
         ):
@@ -109,7 +109,7 @@ class TestWorkflowRun:
             "steps": [{"id": "s1", "state": "completed", "attempts": 1}],
         }
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post", return_value=_resp(200, body)
+            "museloop.mcp_server.server.requests.post", return_value=_resp(200, body)
         ):
             out = asyncio.run(workflow_run("wf", inputs={"topic": "cats"}))
         assert out["ok"] is True
@@ -119,7 +119,7 @@ class TestWorkflowRun:
 
     def test_server_error_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(404, {"detail": "unknown workflow 'ghost'"}),
         ):
             out = asyncio.run(workflow_run("ghost", inputs={}))
@@ -128,12 +128,12 @@ class TestWorkflowRun:
 
     def test_transport_error_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             side_effect=requests.ConnectionError("down"),
         ):
             out = asyncio.run(workflow_run("wf", inputs={}))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
     def test_run_uses_long_client_timeout_not_flat_30s(self):
         """B1 regression guard: the blocking run must NOT use the flat 30s timeout.
@@ -146,7 +146,7 @@ class TestWorkflowRun:
         """
         body = {"run_id": "run1", "state": "completed", "steps": []}
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post", return_value=_resp(200, body)
+            "museloop.mcp_server.server.requests.post", return_value=_resp(200, body)
         ) as post:
             asyncio.run(workflow_run("wf", inputs={}))
         assert post.call_args.kwargs["timeout"] == WORKFLOW_RUN_REQUEST_TIMEOUT
@@ -158,7 +158,7 @@ class TestWorkflowRun:
         blocking ``POST /workflows/runs`` (the id is on the wire)."""
         body = {"run_id": "my-run", "state": "completed", "steps": []}
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post", return_value=_resp(200, body)
+            "museloop.mcp_server.server.requests.post", return_value=_resp(200, body)
         ) as post:
             out = asyncio.run(workflow_run("wf", inputs={}, run_id="my-run"))
         assert post.call_args.kwargs["json"]["run_id"] == "my-run"
@@ -175,7 +175,7 @@ class TestWorkflowRun:
             "steps": [{"id": "s1", "state": "completed", "attempts": 1}],
         }
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post", return_value=_resp(200, body)
+            "museloop.mcp_server.server.requests.post", return_value=_resp(200, body)
         ) as post:
             out = asyncio.run(workflow_run("wf", inputs={"topic": "cats"}))
         sent = post.call_args.kwargs["json"]
@@ -191,7 +191,7 @@ class TestWorkflowRun:
         ``{ok: False, error}`` envelope — the tool never raises into the agent
         loop, and no client-side validation pre-empts the server's gate."""
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(409, {"detail": "run_id 'dup' already exists"}),
         ):
             out = asyncio.run(workflow_run("wf", inputs={}, run_id="dup"))
@@ -202,12 +202,12 @@ class TestWorkflowRun:
         """FR1-4: a transport failure on the run_id path still lands in the
         never-raises transport envelope, not an exception."""
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             side_effect=requests.ConnectionError("down"),
         ):
             out = asyncio.run(workflow_run("wf", inputs={}, run_id="x"))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
     def test_run_id_path_still_uses_long_blocking_timeout(self):
         """FR1-5/C-6: supplying a run_id must NOT retarget the blocking path onto
@@ -215,7 +215,7 @@ class TestWorkflowRun:
         keeps the worst-case-covering ``WORKFLOW_RUN_REQUEST_TIMEOUT``."""
         body = {"run_id": "x", "state": "completed", "steps": []}
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post", return_value=_resp(200, body)
+            "museloop.mcp_server.server.requests.post", return_value=_resp(200, body)
         ) as post:
             asyncio.run(workflow_run("wf", inputs={}, run_id="x"))
         assert post.call_args.kwargs["timeout"] == WORKFLOW_RUN_REQUEST_TIMEOUT
@@ -230,7 +230,7 @@ class TestWorkflowResume:
             "steps": [{"id": "s1", "state": "completed", "attempts": 1}],
         }
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post", return_value=_resp(200, body)
+            "museloop.mcp_server.server.requests.post", return_value=_resp(200, body)
         ):
             out = asyncio.run(workflow_resume("run1"))
         assert out["ok"] is True
@@ -240,7 +240,7 @@ class TestWorkflowResume:
 
     def test_server_error_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(409, {"detail": "run 'run1' is completed; not resumable"}),
         ):
             out = asyncio.run(workflow_resume("run1"))
@@ -249,30 +249,30 @@ class TestWorkflowResume:
 
     def test_transport_error_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             side_effect=requests.ConnectionError("down"),
         ):
             out = asyncio.run(workflow_resume("run1"))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
     def test_timeout_envelope_no_raise(self):
         # A requests.Timeout is a RequestException — it must land in the same
         # never-raises transport envelope, not escape into the agent loop.
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             side_effect=requests.Timeout("too slow"),
         ):
             out = asyncio.run(workflow_resume("run1"))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
     def test_resume_uses_long_run_timeout_not_flat_30s(self):
         # Resume re-drives the whole run inline, so it must use the worst-case
         # WORKFLOW_RUN_REQUEST_TIMEOUT, not the flat per-call MCP_REQUEST_TIMEOUT.
         body = {"run_id": "run1", "state": "completed", "steps": []}
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post", return_value=_resp(200, body)
+            "museloop.mcp_server.server.requests.post", return_value=_resp(200, body)
         ) as post:
             asyncio.run(workflow_resume("run1"))
         assert post.call_args.kwargs["timeout"] == WORKFLOW_RUN_REQUEST_TIMEOUT
@@ -282,7 +282,7 @@ class TestWorkflowResume:
 class TestWorkflowCancel:
     def test_success_envelope(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(200, {"success": True, "run_id": "run1"}),
         ) as post:
             out = asyncio.run(workflow_cancel("run1"))
@@ -293,7 +293,7 @@ class TestWorkflowCancel:
 
     def test_conflict_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(409, {"detail": "run 'run1' is already completed"}),
         ):
             out = asyncio.run(workflow_cancel("run1"))
@@ -302,12 +302,12 @@ class TestWorkflowCancel:
 
     def test_transport_error_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             side_effect=requests.ConnectionError("down"),
         ):
             out = asyncio.run(workflow_cancel("run1"))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
 
 # ===========================================================================
@@ -326,7 +326,7 @@ class TestWorkflowStart:
     def test_success_envelope_surfaces_status_url(self):
         """T1 (MR-1): a 202 -> {ok, run_id, state, status_url} with a non-empty url."""
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(202, _SUBMIT_202),
         ):
             out = asyncio.run(workflow_start("wf", inputs={"topic": "cats"}))
@@ -342,7 +342,7 @@ class TestWorkflowStart:
         """T2 (MR-1, TR-1): a supplied run_id is on the wire, and the call uses the
         async _mcp_timeout(), NOT the long blocking WORKFLOW_RUN_REQUEST_TIMEOUT."""
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(202, _SUBMIT_202),
         ) as post:
             asyncio.run(workflow_start("wf", inputs={}, run_id="my-run"))
@@ -352,7 +352,7 @@ class TestWorkflowStart:
 
     def test_run_id_omitted_not_on_wire(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(202, _SUBMIT_202),
         ) as post:
             asyncio.run(workflow_start("wf", inputs={"topic": "cats"}))
@@ -361,7 +361,7 @@ class TestWorkflowStart:
     def test_server_error_and_transport_envelopes_no_raise(self):
         """T3 (EV-1): a non-2xx and a transport error both land in envelopes."""
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(404, {"detail": "unknown workflow 'ghost'"}),
         ):
             out = asyncio.run(workflow_start("ghost"))
@@ -369,12 +369,12 @@ class TestWorkflowStart:
         assert "unknown workflow" in out["error"]
 
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             side_effect=requests.ConnectionError("down"),
         ):
             out = asyncio.run(workflow_start("wf"))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
 
 class TestWorkflowStatus:
@@ -387,7 +387,7 @@ class TestWorkflowStatus:
             "steps": [{"id": "s1", "state": "running", "attempts": 1}],
         }
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(200, body),
         ) as get:
             out = asyncio.run(workflow_status("run1"))
@@ -400,7 +400,7 @@ class TestWorkflowStatus:
 
     def test_not_found_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(404, {"detail": "unknown run 'ghost'"}),
         ):
             out = asyncio.run(workflow_status("ghost"))
@@ -409,12 +409,12 @@ class TestWorkflowStatus:
 
     def test_transport_error_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=requests.ConnectionError("down"),
         ):
             out = asyncio.run(workflow_status("run1"))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
 
 class TestWorkflowResult:
@@ -430,7 +430,7 @@ class TestWorkflowResult:
             "kind": None,
         }
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(200, body),
         ):
             out = asyncio.run(workflow_result("run1"))
@@ -442,7 +442,7 @@ class TestWorkflowResult:
 
     def test_not_found_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(404, {"detail": "unknown run 'ghost'"}),
         ):
             out = asyncio.run(workflow_result("ghost"))
@@ -451,12 +451,12 @@ class TestWorkflowResult:
 
     def test_transport_error_envelope_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=requests.Timeout("slow"),
         ):
             out = asyncio.run(workflow_result("run1"))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
 
 class TestWorkflowList:
@@ -464,7 +464,7 @@ class TestWorkflowList:
         """T6 (MR-3): a 200 array -> {ok: True, runs: [...]}."""
         rows = [{"run_id": "run1", "workflow_name": "wf", "state": "completed"}]
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(200, rows),
         ) as get:
             out = asyncio.run(workflow_list())
@@ -473,7 +473,7 @@ class TestWorkflowList:
 
     def test_empty_array_is_valid_ok_envelope(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(200, []),
         ):
             out = asyncio.run(workflow_list(state="failed", limit=10))
@@ -481,7 +481,7 @@ class TestWorkflowList:
 
     def test_state_and_limit_forwarded(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(200, []),
         ) as get:
             asyncio.run(workflow_list(state="running", limit=7))
@@ -489,7 +489,7 @@ class TestWorkflowList:
 
     def test_error_and_transport_envelopes_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(400, {"detail": "illegal run state filter 'bogus'"}),
         ):
             out = asyncio.run(workflow_list(state="bogus"))
@@ -497,12 +497,12 @@ class TestWorkflowList:
         assert "illegal run state" in out["error"]
 
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=requests.ConnectionError("down"),
         ):
             out = asyncio.run(workflow_list())
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
 
 class TestWorkflowWait:
@@ -536,10 +536,10 @@ class TestWorkflowWait:
         )
         with (
             patch(
-                "cli_agent_orchestrator.mcp_server.server.requests.get",
+                "museloop.mcp_server.server.requests.get",
                 side_effect=[running, terminal, result_body],
             ),
-            patch("cli_agent_orchestrator.mcp_server.server.asyncio.sleep", new=AsyncMock()),
+            patch("museloop.mcp_server.server.asyncio.sleep", new=AsyncMock()),
         ):
             out = asyncio.run(workflow_wait("run1"))
         assert out["ok"] is True
@@ -556,7 +556,7 @@ class TestWorkflowWait:
         terminal = _resp(200, {"run_id": "run1", "state": "completed", "steps": []})
         result_body = _resp(200, {"run_id": "run1", "state": "completed", "steps": []})
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=[terminal, result_body],
         ) as get:
             asyncio.run(workflow_wait("run1"))
@@ -566,16 +566,16 @@ class TestWorkflowWait:
     def test_transport_error_on_poll_no_raise(self):
         """T8 (EV-1): a transport error during the poll -> {ok: False, error}."""
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=requests.ConnectionError("down"),
         ):
             out = asyncio.run(workflow_wait("run1"))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
     def test_not_found_on_poll_no_raise(self):
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(404, {"detail": "unknown run 'ghost'"}),
         ):
             out = asyncio.run(workflow_wait("ghost"))
@@ -587,12 +587,12 @@ class TestWorkflowWait:
         envelope, never raises."""
         terminal = _resp(200, {"run_id": "run1", "state": "failed", "steps": []})
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=[terminal, requests.ConnectionError("down")],
         ):
             out = asyncio.run(workflow_wait("run1"))
         assert out["ok"] is False
-        assert "could not reach cao-server" in out["error"]
+        assert "could not reach museloop-server" in out["error"]
 
     def test_wait_surfaces_failure_envelope_from_result_body(self):
         """U9-T10 (FR-7.1): a FAILED run's ``workflow_wait`` carries the failure
@@ -611,23 +611,23 @@ class TestWorkflowWait:
                     "attempt": 3,
                     "error_kind": "error",
                     "terminal_reference": "run1",
-                    "next_command": "cao workflow result run1",
+                    "next_command": "museloop workflow result run1",
                 },
             },
         )
         with (
             patch(
-                "cli_agent_orchestrator.mcp_server.server.requests.get",
+                "museloop.mcp_server.server.requests.get",
                 side_effect=[terminal, result_body],
             ),
-            patch("cli_agent_orchestrator.mcp_server.server.asyncio.sleep", new=AsyncMock()),
+            patch("museloop.mcp_server.server.asyncio.sleep", new=AsyncMock()),
         ):
             out = asyncio.run(workflow_wait("run1"))
         assert out["ok"] is True
         assert out["state"] == "failed"
         assert out["failure_envelope"]["failing_step"] == "s1"
         assert out["failure_envelope"]["attempt"] == 3
-        assert out["failure_envelope"]["next_command"] == "cao workflow result run1"
+        assert out["failure_envelope"]["next_command"] == "museloop workflow result run1"
 
     def test_wait_completed_run_omits_failure_envelope(self):
         """U9 (NFR-3): a COMPLETED run carries no failure envelope, so the key stays
@@ -638,10 +638,10 @@ class TestWorkflowWait:
         )
         with (
             patch(
-                "cli_agent_orchestrator.mcp_server.server.requests.get",
+                "museloop.mcp_server.server.requests.get",
                 side_effect=[terminal, result_body],
             ),
-            patch("cli_agent_orchestrator.mcp_server.server.asyncio.sleep", new=AsyncMock()),
+            patch("museloop.mcp_server.server.asyncio.sleep", new=AsyncMock()),
         ):
             out = asyncio.run(workflow_wait("run1"))
         assert out["ok"] is True
@@ -665,11 +665,11 @@ class TestWorkflowResultFailureEnvelope:
                 "attempt": 2,
                 "error_kind": "timeout",
                 "terminal_reference": "run1",
-                "next_command": "cao workflow result run1",
+                "next_command": "museloop workflow result run1",
             },
         }
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(200, body),
         ):
             out = asyncio.run(workflow_result("run1"))
@@ -680,7 +680,7 @@ class TestWorkflowResultFailureEnvelope:
     def test_result_completed_run_has_no_failure_envelope(self):
         body = {"run_id": "run1", "state": "completed", "steps": [], "kind": None}
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             return_value=_resp(200, body),
         ):
             out = asyncio.run(workflow_result("run1"))
@@ -708,14 +708,14 @@ class TestTimeoutSplitGuardC6:
 
         # (b) BLOCKING tools -> the long timeout.
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(200, run_body),
         ) as post:
             asyncio.run(workflow_run("wf", inputs={}))
         assert post.call_args.kwargs["timeout"] == WORKFLOW_RUN_REQUEST_TIMEOUT
 
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(200, run_body),
         ) as post:
             asyncio.run(workflow_resume("run1"))
@@ -724,7 +724,7 @@ class TestTimeoutSplitGuardC6:
         # (c) ASYNC tools -> the normal per-call timeout. workflow_start is a POST;
         # status / result / list / the wait poll are GETs.
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.post",
+            "museloop.mcp_server.server.requests.post",
             return_value=_resp(202, _SUBMIT_202),
         ) as post:
             asyncio.run(workflow_start("wf", inputs={}))
@@ -736,7 +736,7 @@ class TestTimeoutSplitGuardC6:
             workflow_list(),
         ):
             with patch(
-                "cli_agent_orchestrator.mcp_server.server.requests.get",
+                "museloop.mcp_server.server.requests.get",
                 return_value=_resp(200, {"run_id": "run1", "state": "completed", "steps": []}),
             ) as get:
                 asyncio.run(coro)
@@ -746,7 +746,7 @@ class TestTimeoutSplitGuardC6:
         terminal = _resp(200, {"run_id": "run1", "state": "completed", "steps": []})
         result_body = _resp(200, {"run_id": "run1", "state": "completed", "steps": []})
         with patch(
-            "cli_agent_orchestrator.mcp_server.server.requests.get",
+            "museloop.mcp_server.server.requests.get",
             side_effect=[terminal, result_body],
         ) as get:
             asyncio.run(workflow_wait("run1"))
@@ -755,7 +755,7 @@ class TestTimeoutSplitGuardC6:
 
 @pytest.mark.parametrize("tool", [workflow_run, workflow_resume])
 def test_approval_refusal_preserves_human_remedy_for_agents(monkeypatch, tool):
-    from cli_agent_orchestrator.services import approval_gate, approval_store
+    from museloop.services import approval_gate, approval_store
 
     plan_id = "plan-v1:agent-boundary"
     monkeypatch.setattr(approval_gate, "is_workflow_approval_required", lambda: True)
@@ -768,7 +768,7 @@ def test_approval_refusal_preserves_human_remedy_for_agents(monkeypatch, tool):
     response = _resp(
         403, {"detail": {"kind": "approval_required", "plan_id": plan_id, "message": message}}
     )
-    with patch("cli_agent_orchestrator.mcp_server.server.requests.post", return_value=response):
+    with patch("museloop.mcp_server.server.requests.post", return_value=response):
         out = asyncio.run(tool("wf"))
 
     assert out == {
@@ -779,11 +779,11 @@ def test_approval_refusal_preserves_human_remedy_for_agents(monkeypatch, tool):
     }
     assert "\n" not in out["error"]
     assert "needs human approval" in out["error"]
-    assert f"an operator approves it with `cao workflow approve {plan_id}`" in out["error"]
+    assert f"an operator approves it with `museloop workflow approve {plan_id}`" in out["error"]
 
 
 def test_plan_approval_description_does_not_offer_an_agent_off_switch():
-    from cli_agent_orchestrator.mcp_server.server import workflow_plan_approval
+    from museloop.mcp_server.server import workflow_plan_approval
 
     description = workflow_plan_approval.__doc__
     assert "workflow.require_approval" not in description

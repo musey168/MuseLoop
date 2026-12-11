@@ -30,31 +30,31 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.api import main as api_main
-from cli_agent_orchestrator.clients.database import (
+from museloop.api import main as api_main
+from museloop.clients.database import (
     _migrate_workflow_run,
     _migrate_workflow_run_step,
 )
-from cli_agent_orchestrator.constants import WORKFLOW_JOURNAL_RESULT_MAX_BYTES
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.models.workflow import (
+from museloop.constants import WORKFLOW_JOURNAL_RESULT_MAX_BYTES
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.models.workflow import (
     RecoveryPolicy,
     RunState,
     StepState,
     WorkflowSpec,
     WorkflowStep,
 )
-from cli_agent_orchestrator.models.workflow_runtime import StepOutputRecord
-from cli_agent_orchestrator.services import step_replay, workflow_journal
-from cli_agent_orchestrator.services import workflow_service as ws
-from cli_agent_orchestrator.services.agent_step import (
+from museloop.models.workflow_runtime import StepOutputRecord
+from museloop.services import step_replay, workflow_journal
+from museloop.services import workflow_service as ws
+from museloop.services.agent_step import (
     StepCancelledError,
     StepExecutionError,
 )
-from cli_agent_orchestrator.services.step_fingerprint import StepCallFields, compute
-from cli_agent_orchestrator.services.step_result import build_envelope, parse_envelope
+from museloop.services.step_fingerprint import StepCallFields, compute
+from museloop.services.step_result import build_envelope, parse_envelope
 
-_AGENT_STEP = "cli_agent_orchestrator.services.agent_step"
+_AGENT_STEP = "museloop.services.agent_step"
 _SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"]}
 # A credential shape ``secret_gate`` redacts (GitHub classic PAT: ``ghp_`` + 36 chars).
 _TOKEN = "ghp_" + "A1b2C3d4E5" * 3 + "F6g7H8"
@@ -63,7 +63,7 @@ _TOKEN = "ghp_" + "A1b2C3d4E5" * 3 + "F6g7H8"
 @pytest.fixture(autouse=True)
 def _patched_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     workflow_journal._event_migrated_paths.clear()
@@ -386,7 +386,7 @@ async def test_a_cancelled_step_keeps_its_terminal_id_and_an_empty_answer(monkey
 
 @pytest.mark.asyncio
 async def test_a_step_refused_before_any_terminal_records_none(monkeypatch):
-    from cli_agent_orchestrator.utils.delegation import DelegationCeilingError
+    from museloop.utils.delegation import DelegationCeilingError
 
     async def _refused(**kwargs: Any) -> AgentStepResult:
         raise DelegationCeilingError("the step's tools exceed the caller's ceiling")
@@ -445,8 +445,8 @@ async def test_the_reprompt_records_its_terminal_with_its_own_event(monkeypatch)
             hook("0f0f0f01", "v2:" + "0" * 64)
             return _ok("0f0f0f01", "first answer, no structured output")
         # The reprompt: this time the worker returns its structured output.
-        run_id = kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"]
-        step_id = kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"]
+        run_id = kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
+        step_id = kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"]
         hook("0f0f0f02", "v2:" + "0" * 64)
         ws.step_output_store.put(
             run_id,

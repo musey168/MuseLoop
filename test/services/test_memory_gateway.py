@@ -1,4 +1,4 @@
-"""Local-default and remote-client tests for distributed CAO memory."""
+"""Local-default and remote-client tests for distributed MUSELOOP memory."""
 
 from unittest.mock import Mock, patch
 
@@ -6,9 +6,9 @@ import pytest
 import requests
 from sqlalchemy.exc import OperationalError
 
-from cli_agent_orchestrator.models.memory import Memory
-from cli_agent_orchestrator.services import memory_gateway
-from cli_agent_orchestrator.services.memory_service import (
+from museloop.models.memory import Memory
+from museloop.services import memory_gateway
+from museloop.services.memory_service import (
     ForgetResult,
     MemoryPartialWriteError,
 )
@@ -32,17 +32,17 @@ def _memory() -> Memory:
 
 
 def test_remote_memory_is_opt_in(monkeypatch):
-    monkeypatch.delenv("CAO_MEMORY_API_URL", raising=False)
+    monkeypatch.delenv("MUSELOOP_MEMORY_API_URL", raising=False)
     assert memory_gateway.remote_memory_url() is None
 
 
 def test_remote_memory_url_normalized(monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://cao-supervisor:9889/")
-    assert memory_gateway.remote_memory_url() == "http://cao-supervisor:9889"
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://museloop-supervisor:9889/")
+    assert memory_gateway.remote_memory_url() == "http://museloop-supervisor:9889"
 
 
 def test_partial_write_gateway_preserves_superseded_hint(monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
     response = Mock(status_code=500)
     response.json.return_value = {
         "error_kind": MemoryPartialWriteError.error_kind,
@@ -68,7 +68,7 @@ def test_partial_write_gateway_preserves_superseded_hint(monkeypatch):
 
 
 def test_partial_restore_gateway_preserves_reverse_hint(monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
     response = Mock(status_code=500)
     response.json.return_value = {
         "error_kind": MemoryPartialWriteError.error_kind,
@@ -88,9 +88,9 @@ def test_partial_restore_gateway_preserves_reverse_hint(monkeypatch):
 
 
 def test_remote_context_propagates_local_terminal_lookup_failure(monkeypatch):
-    from cli_agent_orchestrator.clients import database
+    from museloop.clients import database
 
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
 
     def locked_session():
         raise OperationalError("SELECT terminals", {}, Exception("database is locked"))
@@ -107,7 +107,7 @@ def test_remote_context_propagates_local_terminal_lookup_failure(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_remote_store_serializes_context(monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
 
     async def run_inline(function, *args):
         return function(*args)
@@ -137,7 +137,7 @@ async def test_remote_store_serializes_context(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_remote_forget_reconstructs_typed_result(monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
 
     async def run_inline(function, *args):
         return function(*args)
@@ -146,7 +146,7 @@ async def test_remote_forget_reconstructs_typed_result(monkeypatch):
     response = Mock(status_code=200)
     response.raise_for_status.return_value = None
     response.json.return_value = {
-        "deleted": ForgetResult("deindexed", "vault", "CAO/topic.md").__dict__
+        "deleted": ForgetResult("deindexed", "vault", "MUSELOOP/topic.md").__dict__
     }
     with patch.object(memory_gateway.requests, "post", return_value=response):
         result = await memory_gateway.forget_memory(
@@ -156,13 +156,13 @@ async def test_remote_forget_reconstructs_typed_result(monkeypatch):
         )
 
     assert result.action == "deindexed"
-    assert result.path == "CAO/topic.md"
+    assert result.path == "MUSELOOP/topic.md"
     assert bool(result) is True
 
 
 @pytest.mark.asyncio
 async def test_remote_recall_omits_none_fields(monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
 
     async def run_inline(function, *args):
         return function(*args)
@@ -191,7 +191,7 @@ async def test_remote_recall_omits_none_fields(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_remote_related_has_gateway_parity(monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
 
     async def run_inline(function, *args):
         return function(*args)
@@ -237,7 +237,7 @@ async def test_remote_related_has_gateway_parity(monkeypatch):
     [(["wiki"], ["wiki"]), ("wiki", ["wiki", "index"]), (["wiki", 1], ["wiki", "index"])],
 )
 async def test_remote_store_reconstructs_partial_write_error(monkeypatch, phases, expected):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
 
     async def run_inline(function, *args):
         return function(*args)
@@ -253,7 +253,7 @@ async def test_remote_store_reconstructs_partial_write_error(monkeypatch, phases
             "scope_id": "project-1",
             "file_path": "/memory/project-1/wiki/project/shared-fact.md",
             "completed_phases": phases,
-            "repair_command": "cao memory repair --apply",
+            "repair_command": "museloop memory repair --apply",
         },
     }
 
@@ -279,7 +279,7 @@ async def test_remote_store_reconstructs_partial_write_error(monkeypatch, phases
 
 
 def test_remote_non_typed_error_still_raises_http_error(monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
     response = Mock(status_code=503)
     response.json.return_value = {"detail": "unavailable"}
     response.raise_for_status.side_effect = requests.HTTPError("503")
@@ -302,7 +302,7 @@ def test_remote_non_typed_error_still_raises_http_error(monkeypatch):
 def test_remote_related_preserves_structured_read_error(
     monkeypatch, status_code, error_kind, error
 ):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://memory-owner:9889")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://memory-owner:9889")
     response = Mock(status_code=status_code)
     response.json.return_value = {
         "success": False,
@@ -319,9 +319,9 @@ def test_remote_related_preserves_structured_read_error(
 
 
 def test_remote_memory_uses_elastic_gateway_credentials(monkeypatch):
-    monkeypatch.setenv("CAO_MEMORY_API_URL", "http://cao-worker-broker:9890")
-    monkeypatch.setenv("CAO_ELASTIC_WORKER_ID", "deadbeef")
-    monkeypatch.setenv("CAO_ELASTIC_RELEASE_TOKEN", "release-token")
+    monkeypatch.setenv("MUSELOOP_MEMORY_API_URL", "http://museloop-worker-broker:9890")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_WORKER_ID", "deadbeef")
+    monkeypatch.setenv("MUSELOOP_ELASTIC_RELEASE_TOKEN", "release-token")
     response = Mock(status_code=200)
     response.raise_for_status.return_value = None
     response.json.return_value = {"context": "shared"}
@@ -331,6 +331,6 @@ def test_remote_memory_uses_elastic_gateway_credentials(monkeypatch):
 
     assert result == {"context": "shared"}
     assert post.call_args.kwargs["headers"] == {
-        "X-CAO-Worker-ID": "deadbeef",
-        "X-CAO-Release-Token": "release-token",
+        "X-MUSELOOP-Worker-ID": "deadbeef",
+        "X-MUSELOOP-Release-Token": "release-token",
     }

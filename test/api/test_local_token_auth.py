@@ -1,8 +1,8 @@
-"""Standalone ``CAO_AUTH_LOCAL_TOKEN`` enforcement at the HTTP boundary (issue #706).
+"""Standalone ``MUSELOOP_AUTH_LOCAL_TOKEN`` enforcement at the HTTP boundary (issue #706).
 
 With no IdP configured the auth layer used to be inert regardless of
-``CAO_AUTH_LOCAL_TOKEN`` — the variable was only read once ``AUTH0_DOMAIN`` /
-``CAO_AUTH_JWKS_URI`` had already switched auth on — while the reference docs
+``MUSELOOP_AUTH_LOCAL_TOKEN`` — the variable was only read once ``AUTH0_DOMAIN`` /
+``MUSELOOP_AUTH_JWKS_URI`` had already switched auth on — while the reference docs
 described it as a working local bearer token. Setting it on its own now enables
 a local-token mode in which every scope-gated route requires that exact value as
 a bearer and anything else is 401.
@@ -20,7 +20,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.security import auth
+from museloop.security import auth
 
 LOCAL_TOKEN = "s3cret-local-token"
 
@@ -46,11 +46,11 @@ def _clear_auth_env(monkeypatch):
     """Default-safe: clear every auth variable + the JWKS cache between tests."""
     for var in (
         "AUTH0_DOMAIN",
-        "CAO_AUTH_JWKS_URI",
-        "CAO_AUTH_AUDIENCE",
+        "MUSELOOP_AUTH_JWKS_URI",
+        "MUSELOOP_AUTH_AUDIENCE",
         "AUTH0_AUDIENCE",
-        "CAO_AUTH_LOCAL_TOKEN",
-        "CAO_AUTH_ISSUER",
+        "MUSELOOP_AUTH_LOCAL_TOKEN",
+        "MUSELOOP_AUTH_ISSUER",
     ):
         monkeypatch.delenv(var, raising=False)
     auth.get_jwks_cache().clear()
@@ -58,7 +58,7 @@ def _clear_auth_env(monkeypatch):
 
 @pytest.fixture
 def local_token_mode(monkeypatch):
-    monkeypatch.setenv("CAO_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
+    monkeypatch.setenv("MUSELOOP_AUTH_LOCAL_TOKEN", LOCAL_TOKEN)
     assert auth.is_local_token_mode()
     return LOCAL_TOKEN
 
@@ -95,7 +95,7 @@ def test_matching_token_is_admitted(client, local_token_mode, method, url, kwarg
     """
     downstream = (
         patch(
-            "cli_agent_orchestrator.services.workflow_spec_service.list_workflows", return_value=[]
+            "museloop.services.workflow_spec_service.list_workflows", return_value=[]
         )
         if url == "/workflows"
         else nullcontext()
@@ -145,7 +145,7 @@ class TestAguiStreamLocalTokenMode:
 
     @pytest.fixture(autouse=True)
     def _agui_on(self, monkeypatch):
-        monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+        monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
 
     def test_missing_access_token_is_401(self, client, local_token_mode):
         resp = client.get("/agui/v1/stream", params={"since": "invalid"})
@@ -176,7 +176,7 @@ class TestAguiStreamLocalTokenMode:
 def test_default_off_still_admits_without_token(client):
     """With none of the auth variables set the posture is unchanged: no token,
     no challenge."""
-    with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+    with patch("museloop.api.main.session_service") as svc:
         svc.list_sessions.return_value = []
         resp = client.get("/sessions")
     assert resp.status_code == 200
@@ -185,7 +185,7 @@ def test_default_off_still_admits_without_token(client):
 
 def test_default_off_ignores_a_presented_token(client):
     """Default-off never inspects the request, so an arbitrary bearer is harmless."""
-    with patch("cli_agent_orchestrator.api.main.session_service") as svc:
+    with patch("museloop.api.main.session_service") as svc:
         svc.list_sessions.return_value = []
         resp = client.get("/sessions", headers={"Authorization": "Bearer whatever"})
     assert resp.status_code == 200

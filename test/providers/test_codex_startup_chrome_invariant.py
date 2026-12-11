@@ -38,9 +38,9 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers import codex as codex_module
-from cli_agent_orchestrator.providers.codex import (
+from museloop.models.terminal import TerminalStatus
+from museloop.providers import codex as codex_module
+from museloop.providers.codex import (
     CodexProvider,
     _has_startup_idle_composer,
     _is_pre_turn_startup_frame,
@@ -63,7 +63,7 @@ _COMPOSERS = ("› Ask Codex to do anything", "» Ask Codex to do anything")
 # "" is the resized-viewport frame whose status bar is out of view -- see the
 # comment in _body_rows. Such a frame is not recognised as an idle composer at
 # all; the invariant is that the notice does not change THAT answer either.
-_FOOTERS = ("", "  gpt-5.6-sol default · /tmp/cao/work", "  ? for shortcuts    62% context left")
+_FOOTERS = ("", "  gpt-5.6-sol default · /tmp/museloop/work", "  ? for shortcuts    62% context left")
 
 
 def _frame(banner: str, composer: str, footer: str, notice: str = "") -> str:

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, update
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database
+from museloop.clients import database
 
 NOW = datetime(2026, 10, 4, 12, tzinfo=timezone.utc)
 
@@ -53,7 +53,7 @@ def test_claim_finalizes_identical_profile_and_shared_clock(claimed_store):
     assert result == dict(
         claim_id="00000000000000000000000000000001",
         provider="claude_code",
-        effective_tools=["fs_read", "@cao-mcp-server"],
+        effective_tools=["fs_read", "@museloop-mcp-server"],
         replayed=False,
         provider_auto=False,
     )
@@ -77,7 +77,7 @@ def test_claim_finalizes_identical_profile_and_shared_clock(claimed_store):
 def test_early_refusal_order_and_unchanged_row(claimed_store, caller, body, rule):
     env, name = claimed_store
     if caller == "eeeeeeee":
-        database.create_terminal(caller, "cao-session", "other", "claude_code", allowed_tools=["*"])
+        database.create_terminal(caller, "museloop-session", "other", "claude_code", allowed_tools=["*"])
     before = database.get_ephemeral_agent(name)
     with pytest.raises(env[0].EphemeralPolicyError) as e:
         claim(env, name, caller, **body)
@@ -222,7 +222,7 @@ def test_unavailable_spec_collects_or_redacts_io_failure(claimed_store, damage):
     ],
 )
 def test_claim_route_body_is_redacted(claimed_store, body, caplog):
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     env, name = claimed_store
     client = TestClient(app, base_url="http://localhost")
@@ -239,7 +239,7 @@ def test_claim_route_body_is_redacted(claimed_store, body, caplog):
 
 
 def test_disabled_claim_never_reads_row_and_non_json_is_redacted(claimed_store, monkeypatch):
-    from cli_agent_orchestrator.api.main import app
+    from museloop.api.main import app
 
     env, name = claimed_store
     client = TestClient(app, base_url="http://localhost")
@@ -494,11 +494,11 @@ def file_claimed_store(create_store, monkeypatch, tmp_path):
     monkeypatch.setattr(database, "SessionLocal", factory)
     database.create_terminal(
         CALLER,
-        "cao-session",
+        "museloop-session",
         "window",
         "claude_code",
         agent_profile="reviewer",
-        allowed_tools=["@cao-mcp-server", "fs_read", "fs_list"],
+        allowed_tools=["@museloop-mcp-server", "fs_read", "fs_list"],
     )
     env = (create_store[0], factory, *create_store[2:])
     service = env[0]
@@ -515,7 +515,7 @@ def test_pending_legacy_profile_claim_renders_empty_skills_and_new_hash(
 ):
     import frontmatter
 
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.utils import agent_profiles
 
     env, name = file_claimed_store
     path = env[2] / "ephemeral/live" / (name + ".md")

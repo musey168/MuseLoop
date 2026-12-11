@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.services.profile_search import DEFAULT_LIMIT
-from cli_agent_orchestrator.services.profile_validator import (
+from museloop.services.profile_search import DEFAULT_LIMIT
+from museloop.services.profile_validator import (
     _MAX_FINDINGS,
     _OMISSION_MESSAGE,
 )
@@ -26,7 +26,7 @@ def _known_template_catalog():
         {"name": "aws/nope", "description": "Missing-file fixture", "path": "/t/nope"},
     ]
     with patch(
-        "cli_agent_orchestrator.services.agent_scaffold.list_templates",
+        "museloop.services.agent_scaffold.list_templates",
         return_value=templates,
     ):
         yield
@@ -51,7 +51,7 @@ class TestSearchAgentProfilesEndpoint:
         ]
 
         with patch(
-            "cli_agent_orchestrator.services.profile_search.search_profiles",
+            "museloop.services.profile_search.search_profiles",
             return_value=results,
         ) as mock_search:
             response = client.get("/agents/profiles/search", params={"q": "monitor sqs"})
@@ -67,7 +67,7 @@ class TestSearchAgentProfilesEndpoint:
         the MCP surface; this test pins them together.
         """
         with patch(
-            "cli_agent_orchestrator.services.profile_search.search_profiles",
+            "museloop.services.profile_search.search_profiles",
             return_value=[],
         ) as mock_search:
             client.get("/agents/profiles/search", params={"q": "anything"})
@@ -77,7 +77,7 @@ class TestSearchAgentProfilesEndpoint:
     def test_forwards_explicit_limit(self, client) -> None:
         """An explicit limit should reach the service unchanged."""
         with patch(
-            "cli_agent_orchestrator.services.profile_search.search_profiles",
+            "museloop.services.profile_search.search_profiles",
             return_value=[],
         ) as mock_search:
             response = client.get("/agents/profiles/search", params={"q": "monitor", "limit": 3})
@@ -107,7 +107,7 @@ class TestSearchAgentProfilesEndpoint:
         name="search" and this test would see its 404/400 instead.
         """
         with patch(
-            "cli_agent_orchestrator.services.profile_search.search_profiles",
+            "museloop.services.profile_search.search_profiles",
             return_value=[],
         ) as mock_search:
             response = client.get("/agents/profiles/search", params={"q": "anything"})
@@ -118,7 +118,7 @@ class TestSearchAgentProfilesEndpoint:
     def test_maps_search_service_failure_to_500(self, client) -> None:
         """Unexpected search-service failures should use the API error envelope."""
         with patch(
-            "cli_agent_orchestrator.services.profile_search.search_profiles",
+            "museloop.services.profile_search.search_profiles",
             side_effect=RuntimeError("search unavailable"),
         ):
             response = client.get("/agents/profiles/search", params={"q": "anything"})
@@ -137,7 +137,7 @@ class TestListProfileTemplatesEndpoint:
         ]
 
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.list_templates",
+            "museloop.services.agent_scaffold.list_templates",
             return_value=templates,
         ):
             response = client.get("/agents/profiles/templates")
@@ -151,7 +151,7 @@ class TestListProfileTemplatesEndpoint:
     def test_templates_is_not_captured_as_a_profile_name(self, client) -> None:
         """Pins route ordering for the ``/templates`` static path."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.list_templates",
+            "museloop.services.agent_scaffold.list_templates",
             return_value=[],
         ) as mock_list:
             response = client.get("/agents/profiles/templates")
@@ -162,7 +162,7 @@ class TestListProfileTemplatesEndpoint:
     def test_maps_template_service_failure_to_500(self, client) -> None:
         """Unexpected catalog failures should use the API error envelope."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.list_templates",
+            "museloop.services.agent_scaffold.list_templates",
             side_effect=RuntimeError("catalog unavailable"),
         ):
             response = client.get("/agents/profiles/templates")
@@ -179,7 +179,7 @@ class TestGetProfileTemplateSchemaEndpoint:
         schema = {"type": "object", "properties": {"queue_url": {"type": "string"}}}
 
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.get_template_schema",
+            "museloop.services.agent_scaffold.get_template_schema",
             return_value=schema,
         ) as mock_get:
             response = client.get("/agents/profiles/templates/aws/stepfunction/schema")
@@ -191,7 +191,7 @@ class TestGetProfileTemplateSchemaEndpoint:
     def test_returns_404_when_template_has_no_schema(self, client) -> None:
         """A ``None`` return from the service means no schema file exists."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.get_template_schema",
+            "museloop.services.agent_scaffold.get_template_schema",
             return_value=None,
         ):
             response = client.get("/agents/profiles/templates/aws/nothing/schema")
@@ -202,8 +202,8 @@ class TestGetProfileTemplateSchemaEndpoint:
     def test_rejects_invalid_path_segment_before_services(self, client) -> None:
         """An invalid segment must reach the handler and fail its allowlist check."""
         with (
-            patch("cli_agent_orchestrator.services.agent_scaffold.list_templates") as mock_list,
-            patch("cli_agent_orchestrator.services.agent_scaffold.get_template_schema") as mock_get,
+            patch("museloop.services.agent_scaffold.list_templates") as mock_list,
+            patch("museloop.services.agent_scaffold.get_template_schema") as mock_get,
         ):
             response = client.get("/agents/profiles/templates/aws/b@d/schema")
 
@@ -215,7 +215,7 @@ class TestGetProfileTemplateSchemaEndpoint:
     def test_surfaces_containment_failure_as_400(self, client) -> None:
         """A containment error from the service should not become a 500."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.get_template_schema",
+            "museloop.services.agent_scaffold.get_template_schema",
             side_effect=FileNotFoundError("Template path escapes templates root"),
         ):
             response = client.get("/agents/profiles/templates/aws/stepfunction/schema")
@@ -230,7 +230,7 @@ class TestValidateProfileTemplateConfigEndpoint:
     def test_valid_config_reports_no_errors(self, client) -> None:
         """An empty error list from the service means the config is valid."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.validate_config",
+            "museloop.services.agent_scaffold.validate_config",
             return_value=[],
         ) as mock_validate:
             response = client.post(
@@ -245,7 +245,7 @@ class TestValidateProfileTemplateConfigEndpoint:
     def test_invalid_config_reports_errors(self, client) -> None:
         """Schema errors should be returned as a list with ``valid`` false."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.validate_config",
+            "museloop.services.agent_scaffold.validate_config",
             return_value=["queue_url: 'x' is not a 'uri'"],
         ):
             response = client.post(
@@ -260,7 +260,7 @@ class TestValidateProfileTemplateConfigEndpoint:
     def test_rejects_malformed_template_name(self, client) -> None:
         """The allowlist pattern should reject traversal in the body field."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.validate_config"
+            "museloop.services.agent_scaffold.validate_config"
         ) as mock_validate:
             response = client.post(
                 "/agents/profiles/templates/validate",
@@ -282,7 +282,7 @@ class TestValidateProfileTemplateConfigEndpoint:
     def test_rejects_unknown_well_formed_template_before_service(self, client) -> None:
         """A catalog miss must not pass the caller's string to the scaffold service."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.validate_config"
+            "museloop.services.agent_scaffold.validate_config"
         ) as mock_validate:
             response = client.post(
                 "/agents/profiles/templates/validate",
@@ -296,7 +296,7 @@ class TestValidateProfileTemplateConfigEndpoint:
     def test_config_defaults_to_empty_dict(self, client) -> None:
         """Omitting ``config`` should validate an empty config, not 422."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.validate_config",
+            "museloop.services.agent_scaffold.validate_config",
             return_value=["queue_url: 'queue_url' is a required property"],
         ) as mock_validate:
             response = client.post(
@@ -313,7 +313,7 @@ class TestPreviewProfileTemplateEndpoint:
     def test_returns_rendered_content(self, client) -> None:
         """A successful render should return the markdown and echo the template."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.render_template",
+            "museloop.services.agent_scaffold.render_template",
             return_value="---\nname: sf\n---\nBody",
         ) as mock_render:
             response = client.post(
@@ -331,7 +331,7 @@ class TestPreviewProfileTemplateEndpoint:
     def test_invalid_config_returns_400(self, client) -> None:
         """``render_template`` validates first, so bad config is a 400 not partial output."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.render_template",
+            "museloop.services.agent_scaffold.render_template",
             side_effect=ValueError("Config validation failed for 'aws/stepfunction'"),
         ):
             response = client.post(
@@ -345,7 +345,7 @@ class TestPreviewProfileTemplateEndpoint:
     def test_missing_template_returns_404(self, client) -> None:
         """An unknown template should be a 404."""
         with patch(
-            "cli_agent_orchestrator.services.agent_scaffold.render_template",
+            "museloop.services.agent_scaffold.render_template",
             side_effect=FileNotFoundError("Template 'aws/nope' not found"),
         ):
             response = client.post(
@@ -358,7 +358,7 @@ class TestPreviewProfileTemplateEndpoint:
 
     def test_rejects_malformed_template_name(self, client) -> None:
         """Traversal in the body field must not reach the render service."""
-        with patch("cli_agent_orchestrator.services.agent_scaffold.render_template") as mock_render:
+        with patch("museloop.services.agent_scaffold.render_template") as mock_render:
             response = client.post(
                 "/agents/profiles/templates/preview",
                 json={"template": "aws/../../etc", "config": {}},
@@ -483,7 +483,7 @@ class TestAgentProfileSchemaEndpoint:
             "default": False,
             "description": (
                 "Grok Build only. Explicitly permits Grok-native subagents, "
-                "workflows, and /goal in this CAO terminal."
+                "workflows, and /goal in this MUSELOOP terminal."
             ),
         }
 
@@ -495,7 +495,7 @@ class TestAgentProfileSchemaEndpoint:
         would be captured as a profile literally named "schema", surfacing as a
         404 from the profile lookup rather than the schema document.
         """
-        with patch("cli_agent_orchestrator.utils.agent_profiles.load_agent_profile") as mock_load:
+        with patch("museloop.utils.agent_profiles.load_agent_profile") as mock_load:
             response = client.get("/agents/profiles/schema")
 
         assert response.status_code == 200
@@ -556,8 +556,8 @@ def write_store(tmp_path, monkeypatch):
     only ``profile_store`` leaves the source route resolving against the real
     store on the developer's machine.
     """
-    from cli_agent_orchestrator.services import profile_store
-    from cli_agent_orchestrator.utils import agent_profiles
+    from museloop.services import profile_store
+    from museloop.utils import agent_profiles
 
     target = tmp_path / "agent-store"
     monkeypatch.setattr(profile_store, "LOCAL_AGENT_STORE_DIR", target)
@@ -570,7 +570,7 @@ class TestCreateAgentProfileEndpoint:
 
     @pytest.mark.parametrize("enabled", [True, False])
     def test_swarm_options_validate_create_and_replace(self, client, write_store, enabled):
-        from cli_agent_orchestrator.utils.agent_profiles import load_agent_profile
+        from museloop.utils.agent_profiles import load_agent_profile
 
         content = (
             "---\nname: bounded-kimi\ndescription: A bounded native worker.\nprovider: kimi_cli\n"
@@ -824,7 +824,7 @@ class TestNonStringMappingKeysAreRejected:
     read or launched, which contradicts the route's guarantee.
 
     The check lives in the validator rather than only on this path, so
-    ``cao profile validate`` and ``POST /agents/profiles/validate`` agree with
+    ``museloop profile validate`` and ``POST /agents/profiles/validate`` agree with
     the write routes. A UI that validates before saving would otherwise be told
     the document is fine and then handed a 400.
     """
@@ -867,7 +867,7 @@ class TestNonStringMappingKeysAreRejected:
         """
         import pytest as _pytest
 
-        from cli_agent_orchestrator.utils.agent_profiles import parse_agent_profile_text
+        from museloop.utils.agent_profiles import parse_agent_profile_text
 
         with _pytest.raises(Exception) as excinfo:
             parse_agent_profile_text(self.CASES["mcpServers integer key"], "probe")
@@ -1172,12 +1172,12 @@ class TestUrlBasedMcpServersAreWritable:
     def test_the_written_profile_loads_and_keeps_its_transport(self, client, write_store) -> None:
         """Accepting it is only correct if the runtime can then use it.
 
-        Guards against fixing the gate by loosening it past what CAO supports:
+        Guards against fixing the gate by loosening it past what MUSELOOP supports:
         the entry has to survive both the profile parse and MCP resolution with
         its ``type``/``url`` intact.
         """
-        from cli_agent_orchestrator.utils.agent_profiles import parse_agent_profile_text
-        from cli_agent_orchestrator.utils.mcp_resolution import resolve_mcp_server_config
+        from museloop.utils.agent_profiles import parse_agent_profile_text
+        from museloop.utils.mcp_resolution import resolve_mcp_server_config
 
         client.post(
             "/agents/profiles",

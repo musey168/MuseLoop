@@ -30,8 +30,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.cli.commands.workflow import _extract_detail
-from cli_agent_orchestrator.utils.orchestration import _extract_error_detail, _parse_run_step_error
+from museloop.cli.commands.workflow import _extract_detail
+from museloop.utils.orchestration import _extract_error_detail, _parse_run_step_error
 
 READERS = {
     "cli": _extract_detail,
@@ -163,7 +163,7 @@ def test_the_rendered_findings_never_echo_source(reader_name):
                     "severity": "error",
                     "rule_id": "disallowed-import",
                     "line": 3,
-                    "message": "import cli_agent_orchestrator is banned",
+                    "message": "import museloop is banned",
                     # A hostile/verbose server could attach more; a renderer that dumped the whole
                     # finding would carry it through.
                     "source_line": f"TOKEN = '{secret}'",
@@ -188,7 +188,7 @@ def test_a_string_detail_still_works_and_this_is_not_a_legacy_path(reader_name):
 
     Most of this API returns a string ``detail``; only three routes carry an object, for one condition
     each. And the MCP server can be installed from a DIFFERENT REVISION than the running API server --
-    the published ``cao-mcp-server`` package is how CAO wires into MCP hosts -- so a newer reader must
+    the published ``museloop-mcp-server`` package is how MUSELOOP wires into MCP hosts -- so a newer reader must
     keep working against an older server that has never heard of the object shape.
     """
     assert READERS[reader_name](_response({"detail": "unknown workflow 'x'"}), "FB") == (

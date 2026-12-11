@@ -1,11 +1,11 @@
-"""``params`` is CAO-native: no provider's native agent file or agent JSON carries it.
+"""``params`` is MUSELOOP-native: no provider's native agent file or agent JSON carries it.
 
 Contract section 1. Each writer below builds its file from named profile fields, so a
 declared param never reaches a provider. One test per writer, each with a profile whose
 params use marker names and descriptions that appear nowhere else, and each asserting
 the markers are absent from everything the writer produced.
 
-Not covered here, by design: the context copy under ``agent-context``. It is CAO's own
+Not covered here, by design: the context copy under ``agent-context``. It is MUSELOOP's own
 copy of the profile file, stored as written, and every frontmatter key is in it.
 """
 
@@ -19,8 +19,8 @@ from unittest.mock import patch
 import frontmatter
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.services.install_service import install_agent
+from museloop.models.agent_profile import AgentProfile
+from museloop.services.install_service import install_agent
 
 MARKERS = ("orders_marker_table", "orders-marker-description", "orders_marker_limit")
 
@@ -79,12 +79,12 @@ def install_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict:
     opencode_config = tmp_path / "opencode" / "opencode.json"
     paths["opencode-config"] = opencode_config
 
-    svc = "cli_agent_orchestrator.services.install_service"
+    svc = "museloop.services.install_service"
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.profile_store.LOCAL_AGENT_STORE_DIR", paths["agent-store"]
+        "museloop.services.profile_store.LOCAL_AGENT_STORE_DIR", paths["agent-store"]
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", paths["agent-store"]
+        "museloop.utils.agent_profiles.LOCAL_AGENT_STORE_DIR", paths["agent-store"]
     )
     monkeypatch.setattr(f"{svc}.AGENT_CONTEXT_DIR", paths["agent-context"])
     monkeypatch.setattr(f"{svc}.KIRO_AGENTS_DIR", paths["kiro"])
@@ -92,15 +92,15 @@ def install_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict:
     monkeypatch.setattr(f"{svc}.OPENCODE_AGENTS_DIR", paths["opencode-agents"])
     monkeypatch.setattr(f"{svc}.ensure_skills_symlink", lambda: None)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.utils.opencode_config.OPENCODE_CONFIG_FILE", opencode_config
+        "museloop.utils.opencode_config.OPENCODE_CONFIG_FILE", opencode_config
     )
-    monkeypatch.setattr("cli_agent_orchestrator.utils.env.CAO_ENV_FILE", tmp_path / ".env")
+    monkeypatch.setattr("museloop.utils.env.MUSELOOP_ENV_FILE", tmp_path / ".env")
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_agent_dirs",
-        lambda: {"cao_installed": str(paths["agent-context"])},
+        "museloop.services.settings_service.get_agent_dirs",
+        lambda: {"museloop_installed": str(paths["agent-context"])},
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.settings_service.get_extra_agent_dirs", lambda: []
+        "museloop.services.settings_service.get_extra_agent_dirs", lambda: []
     )
     return paths
 
@@ -138,7 +138,7 @@ class TestInstallWriters:
         _assert_no_params(written, "the universal Kiro agent JSON")
 
     def test_copilot_cli_agent_file_and_its_refresh(self, install_paths) -> None:
-        from cli_agent_orchestrator.utils.skill_injection import refresh_agent_md_prompt
+        from museloop.utils.skill_injection import refresh_agent_md_prompt
 
         _install(install_paths, "orders-copilot", "copilot_cli")
         agent_file = install_paths["copilot"] / "orders-copilot.agent.md"
@@ -178,7 +178,7 @@ class TestLaunchWriters:
         )
 
     def test_kiro_helper_agent_json(self) -> None:
-        from cli_agent_orchestrator.providers import kiro_launch_home
+        from museloop.providers import kiro_launch_home
 
         written = kiro_launch_home.render_helper_agent(
             "orders-agent",
@@ -191,7 +191,7 @@ class TestLaunchWriters:
         _assert_no_params(written, "the Kiro helper agent JSON")
 
     def test_kimi_launch_agent_file(self) -> None:
-        from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
+        from museloop.providers.kimi_cli import KimiCliProvider
 
         rendered = KimiCliProvider("term-md", "s", "w")._render_markdown_agent(
             self._profile(tools=["Read"])
@@ -201,11 +201,11 @@ class TestLaunchWriters:
         _assert_no_params(rendered, "the Kimi launch agent file")
 
     def test_claude_code_full_profile_files_and_command(self, tmp_path) -> None:
-        from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+        from museloop.providers.claude_code import ClaudeCodeProvider
 
         profile = self._profile(mcpServers={"orders-mcp": {"command": "orders-mcp"}})
         provider = ClaudeCodeProvider("orders01", "sess", "win", "orders-agent")
-        with patch("cli_agent_orchestrator.providers.claude_code.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.claude_code.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_claude_command(profile)
 
         args = shlex.split(command)
@@ -214,11 +214,11 @@ class TestLaunchWriters:
         _assert_tree_has_no_params(tmp_path)
 
     def test_claude_code_native_agent_mode(self, tmp_path) -> None:
-        from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+        from museloop.providers.claude_code import ClaudeCodeProvider
 
         profile = self._profile(native_agent="orders-native")
         provider = ClaudeCodeProvider("orders02", "sess", "win", "orders-agent")
-        with patch("cli_agent_orchestrator.providers.claude_code.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.claude_code.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_claude_command(profile)
 
         assert "--agent orders-native" in command

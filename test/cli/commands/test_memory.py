@@ -15,7 +15,7 @@ from click.testing import CliRunner
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.cli.commands.memory import (
+from museloop.cli.commands.memory import (
     clear,
     delete,
     heal_cmd,
@@ -23,13 +23,13 @@ from cli_agent_orchestrator.cli.commands.memory import (
     list_memories,
     show,
 )
-from cli_agent_orchestrator.clients.database import Base
-from cli_agent_orchestrator.models.memory import Memory
-from cli_agent_orchestrator.services import memory_service, settings_service
-from cli_agent_orchestrator.services.memory_service import ForgetResult, MemoryService
-from cli_agent_orchestrator.services.vault import reader
-from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
-from cli_agent_orchestrator.services.vault.config import VaultConfig
+from museloop.clients.database import Base
+from museloop.models.memory import Memory
+from museloop.services import memory_service, settings_service
+from museloop.services.memory_service import ForgetResult, MemoryService
+from museloop.services.vault import reader
+from museloop.services.vault import reconcile as reconcile_module
+from museloop.services.vault.config import VaultConfig
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -95,7 +95,7 @@ def _real_vault_service(
         assert stored.source_kind == "vault"
 
     reconcile_module.reconcile(fixture.vault, apply=True, run_id="cli-clear-index")
-    note_paths = tuple(fixture.root / "CAO" / f"{key}.md" for key in keys)
+    note_paths = tuple(fixture.root / "MUSELOOP" / f"{key}.md" for key in keys)
     return service, {path: path.read_bytes() for path in note_paths}
 
 
@@ -105,9 +105,9 @@ def _real_vault_service(
 
 
 class TestMemoryList:
-    """U8.3: cao memory list — runs and formats output."""
+    """U8.3: museloop memory list — runs and formats output."""
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_list_shows_memories(self, mock_get_svc):
         """list command should display memories in table format."""
         mock_svc = MagicMock()
@@ -129,7 +129,7 @@ class TestMemoryList:
         assert "deploy-cfg" in result.output
         assert "KEY" in result.output  # header
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_list_empty(self, mock_get_svc):
         """list command should handle no memories gracefully."""
         mock_svc = MagicMock()
@@ -142,7 +142,7 @@ class TestMemoryList:
         assert result.exit_code == 0
         assert "No memories found" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_list_with_scope_filter(self, mock_get_svc):
         """list command should pass scope filter to recall."""
         mock_svc = MagicMock()
@@ -159,7 +159,7 @@ class TestMemoryList:
             call_kwargs[1].get("scope") == "global" or call_kwargs.kwargs.get("scope") == "global"
         )
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_list_all_flag(self, mock_get_svc):
         """list --all should pass scan_all=True to recall."""
         mock_svc = MagicMock()
@@ -174,7 +174,7 @@ class TestMemoryList:
         call_kwargs = mock_svc.recall.call_args
         assert call_kwargs.kwargs.get("scan_all") is True
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_list_default_passes_cwd(self, mock_get_svc):
         """list command should pass terminal_context with cwd by default."""
         mock_svc = MagicMock()
@@ -192,7 +192,7 @@ class TestMemoryList:
 
 
 class TestMemoryShow:
-    """U8.3: cao memory show — finds key and displays content."""
+    """U8.3: museloop memory show — finds key and displays content."""
 
     def test_memory_show_finds_vault_key_absent_from_body(self, tmp_path, monkeypatch):
         """An exact vault key lookup must not depend on body search terms."""
@@ -204,7 +204,7 @@ class TestMemoryShow:
             {key: "Checklist: run the deploy only after tests pass."},
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.memory._get_memory_service",
+            "museloop.cli.commands.memory._get_memory_service",
             lambda: service,
         )
 
@@ -240,7 +240,7 @@ class TestMemoryShow:
                 )
             )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.memory._get_memory_service",
+            "museloop.cli.commands.memory._get_memory_service",
             lambda: service,
         )
 
@@ -249,7 +249,7 @@ class TestMemoryShow:
         assert result.exit_code == 0
         assert "the requested note" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_show_displays_content(self, mock_get_svc):
         """show command should display full memory content."""
         mock_svc = MagicMock()
@@ -271,7 +271,7 @@ class TestMemoryShow:
         assert call_kwargs.get("scan_all") is True
         assert "cwd" in (call_kwargs.get("terminal_context") or {})
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_show_not_found(self, mock_get_svc):
         """show command should error when key not found."""
         mock_svc = MagicMock()
@@ -286,9 +286,9 @@ class TestMemoryShow:
 
 
 class TestMemoryDeleteWithConfirmation:
-    """U8.3: cao memory delete — prompts and deletes."""
+    """U8.3: museloop memory delete — prompts and deletes."""
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_delete_with_confirmation(self, mock_get_svc):
         """delete command should prompt for confirmation and delete."""
         mock_svc = MagicMock()
@@ -305,7 +305,7 @@ class TestMemoryDeleteWithConfirmation:
         call_kwargs = mock_svc.forget.call_args.kwargs
         assert "cwd" in (call_kwargs.get("terminal_context") or {})
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_delete_prompts_user(self, mock_get_svc):
         """delete command without --yes should prompt for confirmation."""
         mock_svc = MagicMock()
@@ -318,7 +318,7 @@ class TestMemoryDeleteWithConfirmation:
         assert result.exit_code == 0
         assert "Deleted" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_delete_not_found(self, mock_get_svc):
         """delete command should error when key not found."""
         mock_svc = MagicMock()
@@ -331,11 +331,11 @@ class TestMemoryDeleteWithConfirmation:
         assert result.exit_code != 0
         assert "not found" in result.output
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_delete_reports_retained_vault_file_after_deindex(self, mock_get_svc):
         mock_svc = MagicMock()
         mock_svc.forget = AsyncMock(
-            return_value=ForgetResult("deindexed", "vault", "CAO/managed-topic.md")
+            return_value=ForgetResult("deindexed", "vault", "MUSELOOP/managed-topic.md")
         )
         mock_get_svc.return_value = mock_svc
 
@@ -343,7 +343,7 @@ class TestMemoryDeleteWithConfirmation:
 
         assert result.exit_code == 0
         assert "De-indexed 'managed-topic'" in result.output
-        assert "file is retained in your vault at CAO/managed-topic.md" in result.output
+        assert "file is retained in your vault at MUSELOOP/managed-topic.md" in result.output
         assert "Deleted memory" not in result.output
 
 
@@ -392,7 +392,7 @@ class TestMemoryKeyValidation:
 
 
 class TestMemoryClearRequiresScope:
-    """U8.3: cao memory clear errors without --scope."""
+    """U8.3: museloop memory clear errors without --scope."""
 
     def test_memory_clear_requires_scope(self):
         """clear command without --scope should fail."""
@@ -401,7 +401,7 @@ class TestMemoryClearRequiresScope:
 
         assert result.exit_code != 0
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_clear_with_scope(self, mock_get_svc):
         """clear command with --scope should clear all memories in that scope."""
         mock_svc = MagicMock()
@@ -427,7 +427,7 @@ class TestMemoryClearRequiresScope:
         before = asyncio.run(service.recall(scope="global", limit=1000))
 
         with patch(
-            "cli_agent_orchestrator.cli.commands.memory._get_memory_service",
+            "museloop.cli.commands.memory._get_memory_service",
             return_value=service,
         ):
             result = CliRunner().invoke(clear, ["--scope", "global", "--yes"])
@@ -439,7 +439,7 @@ class TestMemoryClearRequiresScope:
         assert after == []
         assert all(path.read_bytes() == content for path, content in note_bytes.items())
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_clear_counts_each_success_action_once(self, mock_get_svc):
         mock_svc = MagicMock()
         mock_svc.recall = AsyncMock(
@@ -448,8 +448,8 @@ class TestMemoryClearRequiresScope:
         mock_svc.forget = AsyncMock(
             side_effect=[
                 ForgetResult("deleted", "native", "global/m0.md"),
-                ForgetResult("deindexed", "vault", "CAO/m1.md"),
-                ForgetResult("deleted_and_deindexed", "both", "CAO/m2.md"),
+                ForgetResult("deindexed", "vault", "MUSELOOP/m1.md"),
+                ForgetResult("deleted_and_deindexed", "both", "MUSELOOP/m2.md"),
                 ForgetResult("absent", "native", None),
                 RuntimeError("induced failure"),
             ]
@@ -463,7 +463,7 @@ class TestMemoryClearRequiresScope:
         assert "Warning: Failed to delete 'm4'." in result.output
         assert mock_svc.forget.await_count == 5
 
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_memory_clear_empty_scope(self, mock_get_svc):
         """clear command on empty scope should report no memories to clear."""
         mock_svc = MagicMock()
@@ -478,12 +478,12 @@ class TestMemoryClearRequiresScope:
 
 
 class TestMemoryLint:
-    """cao memory lint — JSON output must be a clean, parseable stream."""
+    """museloop memory lint — JSON output must be a clean, parseable stream."""
 
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     @patch(
-        "cli_agent_orchestrator.services.settings_service.is_memory_lint_enabled",
+        "museloop.services.settings_service.is_memory_lint_enabled",
         return_value=False,
     )
     def test_lint_disabled_table_skips_expensive_work(
@@ -497,10 +497,10 @@ class TestMemoryLint:
         mock_get_svc.assert_not_called()
         mock_run_lint.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     @patch(
-        "cli_agent_orchestrator.services.settings_service.is_memory_lint_enabled",
+        "museloop.services.settings_service.is_memory_lint_enabled",
         return_value=False,
     )
     def test_lint_disabled_json_stdout_remains_parseable(
@@ -517,8 +517,8 @@ class TestMemoryLint:
         mock_get_svc.assert_not_called()
         mock_run_lint.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_lint_json_stdout_is_pure_json(self, mock_get_svc, mock_run_lint):
         """The completion line must not pollute stdout under --format json."""
         import json
@@ -537,13 +537,13 @@ class TestMemoryLint:
         assert "lint_run_completed" not in result.stdout
         assert "lint_run_completed" in result.stderr
 
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_completion_summary_only_run_reports_no_issues(self, mock_get_svc, mock_run_lint):
         """A run whose only row is the completion summary must hit the
         'No lint issues found.' branch, not render the summary as a finding.
         """
-        from cli_agent_orchestrator.services.wiki_lint import LintIssue
+        from museloop.services.wiki_lint import LintIssue
 
         mock_svc = MagicMock()
         mock_svc.resolve_scope_id = MagicMock(return_value="proj-abc")
@@ -565,13 +565,13 @@ class TestMemoryLint:
         # The summary is echoed once (top line) but not duplicated as a row.
         assert result.stdout.count("lint_run_completed") <= 1
 
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_completion_summary_excluded_from_json_payload(self, mock_get_svc, mock_run_lint):
         """Under --format json the completion summary is not a payload row."""
         import json
 
-        from cli_agent_orchestrator.services.wiki_lint import LintIssue
+        from museloop.services.wiki_lint import LintIssue
 
         mock_svc = MagicMock()
         mock_svc.resolve_scope_id = MagicMock(return_value="proj-abc")
@@ -601,13 +601,13 @@ class TestMemoryLint:
 
 
 class TestMemoryHeal:
-    """cao memory heal — dry-run default, --apply gate, poison dual-gate."""
+    """museloop memory heal — dry-run default, --apply gate, poison dual-gate."""
 
-    @patch("cli_agent_orchestrator.services.wiki_healer.heal", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_healer.heal", new_callable=AsyncMock)
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     @patch(
-        "cli_agent_orchestrator.services.settings_service.is_memory_lint_enabled",
+        "museloop.services.settings_service.is_memory_lint_enabled",
         return_value=False,
     )
     def test_heal_disabled_dry_run_skips_lint_and_heal(
@@ -622,11 +622,11 @@ class TestMemoryHeal:
         mock_run_lint.assert_not_called()
         mock_heal.assert_not_called()
 
-    @patch("cli_agent_orchestrator.services.wiki_healer.heal", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_healer.heal", new_callable=AsyncMock)
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     @patch(
-        "cli_agent_orchestrator.services.settings_service.is_memory_lint_enabled",
+        "museloop.services.settings_service.is_memory_lint_enabled",
         return_value=False,
     )
     def test_heal_disabled_apply_skips_lint_and_heal(
@@ -651,11 +651,11 @@ class TestMemoryHeal:
         assert "--force" not in runner.invoke(lint_cmd, ["--help"]).output
         assert "--force" not in runner.invoke(heal_cmd, ["--help"]).output
 
-    @patch("cli_agent_orchestrator.services.wiki_healer.heal", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_healer.heal", new_callable=AsyncMock)
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_dry_run_default(self, mock_get_svc, mock_run_lint, mock_heal):
-        from cli_agent_orchestrator.services.wiki_healer import HealAction, HealReport
+        from museloop.services.wiki_healer import HealAction, HealReport
 
         mock_svc = MagicMock()
         mock_svc.resolve_scope_id = MagicMock(return_value="proj-abc")
@@ -685,11 +685,11 @@ class TestMemoryHeal:
         assert "Would apply 1" in result.stdout
         assert "planned" in result.stdout
 
-    @patch("cli_agent_orchestrator.services.wiki_healer.heal", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_healer.heal", new_callable=AsyncMock)
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_apply_flag_passed_through(self, mock_get_svc, mock_run_lint, mock_heal):
-        from cli_agent_orchestrator.services.wiki_healer import HealAction, HealReport
+        from museloop.services.wiki_healer import HealAction, HealReport
 
         mock_svc = MagicMock()
         mock_svc.resolve_scope_id = MagicMock(return_value="proj-abc")
@@ -713,11 +713,11 @@ class TestMemoryHeal:
         assert kwargs["apply"] is True
         assert "applied" in result.stdout
 
-    @patch("cli_agent_orchestrator.services.wiki_healer.heal", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_healer.heal", new_callable=AsyncMock)
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_aggressive_flag_passed_through(self, mock_get_svc, mock_run_lint, mock_heal):
-        from cli_agent_orchestrator.services.wiki_healer import HealReport
+        from museloop.services.wiki_healer import HealReport
 
         mock_svc = MagicMock()
         mock_svc.resolve_scope_id = MagicMock(return_value="proj-abc")
@@ -736,12 +736,12 @@ class TestMemoryHeal:
         assert kwargs["aggressive"] is True
         assert "Nothing to heal." in result.stdout
 
-    @patch("cli_agent_orchestrator.services.wiki_healer.heal", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_healer.heal", new_callable=AsyncMock)
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_issue_type_filter(self, mock_get_svc, mock_run_lint, mock_heal):
-        from cli_agent_orchestrator.services.wiki_healer import HealReport
-        from cli_agent_orchestrator.services.wiki_lint import LintIssue
+        from museloop.services.wiki_healer import HealReport
+        from museloop.services.wiki_lint import LintIssue
 
         mock_svc = MagicMock()
         mock_svc.resolve_scope_id = MagicMock(return_value="proj-abc")
@@ -762,13 +762,13 @@ class TestMemoryHeal:
         assert all(i.issue_type == "orphan_page" for i in passed_issues)
         assert len(passed_issues) == 1
 
-    @patch("cli_agent_orchestrator.services.wiki_healer.heal", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_healer.heal", new_callable=AsyncMock)
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_json_output(self, mock_get_svc, mock_run_lint, mock_heal):
         import json
 
-        from cli_agent_orchestrator.services.wiki_healer import HealAction, HealReport
+        from museloop.services.wiki_healer import HealAction, HealReport
 
         mock_svc = MagicMock()
         mock_svc.resolve_scope_id = MagicMock(return_value="proj-abc")
@@ -793,11 +793,11 @@ class TestMemoryHeal:
         assert payload["apply"] is True
         assert payload["actions"][0]["key"] == "lonely"
 
-    @patch("cli_agent_orchestrator.services.wiki_healer.heal", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.wiki_lint.run_lint", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.cli.commands.memory._get_memory_service")
+    @patch("museloop.services.wiki_healer.heal", new_callable=AsyncMock)
+    @patch("museloop.services.wiki_lint.run_lint", new_callable=AsyncMock)
+    @patch("museloop.cli.commands.memory._get_memory_service")
     def test_lock_conflict_surfaces_clean_error(self, mock_get_svc, mock_run_lint, mock_heal):
-        from cli_agent_orchestrator.services.wiki_healer import HealConflictError
+        from museloop.services.wiki_healer import HealConflictError
 
         mock_svc = MagicMock()
         mock_svc.resolve_scope_id = MagicMock(return_value="proj-abc")
@@ -817,7 +817,7 @@ class TestMemoryListExplain:
         service = MagicMock()
         service.recall_explain = AsyncMock(
             return_value={
-                "schema": "cao.memory.explain/1",
+                "schema": "museloop.memory.explain/1",
                 "query": "kafka streams",
                 "pool_size": 2,
                 "lexical_degenerate": False,
@@ -843,7 +843,7 @@ class TestMemoryListExplain:
             }
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.memory._get_memory_service", lambda: service
+            "museloop.cli.commands.memory._get_memory_service", lambda: service
         )
         return service
 
@@ -870,7 +870,7 @@ class TestMemoryListExplain:
 
     def test_memory_disabled_exits_with_named_switch(self, monkeypatch):
         service = self._service(monkeypatch)
-        monkeypatch.setenv("CAO_MEMORY_ENABLED", "false")
+        monkeypatch.setenv("MUSELOOP_MEMORY_ENABLED", "false")
         result = CliRunner().invoke(list_memories, ["--explain", "--query", "kafka"])
         assert result.exit_code == 1
         assert "memory.enabled=false" in result.output
@@ -942,7 +942,7 @@ class TestMemoryListExplain:
         assert "PATH_SENTINEL" not in result.output
         assert "KEY_SENTINEL" not in result.output
         assert (
-            f"Explain failed ({exception.__name__}); re-run with CAO_LOG_LEVEL=DEBUG for details"
+            f"Explain failed ({exception.__name__}); re-run with MUSELOOP_LOG_LEVEL=DEBUG for details"
             in result.output
         )
 
@@ -978,9 +978,9 @@ class TestMemoryListExplain:
         service = self._service(monkeypatch)
         service.recall_explain.side_effect = PermissionError("/PATH_SENTINEL/KEY_SENTINEL.md")
         if debug:
-            monkeypatch.setenv("CAO_LOG_LEVEL", "DEBUG")
+            monkeypatch.setenv("MUSELOOP_LOG_LEVEL", "DEBUG")
         else:
-            monkeypatch.delenv("CAO_LOG_LEVEL", raising=False)
+            monkeypatch.delenv("MUSELOOP_LOG_LEVEL", raising=False)
         result = CliRunner().invoke(
             list_memories, ["--query", "kafka", "--explain", "--format", fmt]
         )
@@ -991,9 +991,9 @@ class TestMemoryListExplain:
         assert ("KEY_SENTINEL" in result.stderr) is debug
         if debug:
             assert "Explain failed (PermissionError); details above" in result.stderr
-            assert "re-run with CAO_LOG_LEVEL=DEBUG" not in result.stderr
+            assert "re-run with MUSELOOP_LOG_LEVEL=DEBUG" not in result.stderr
         else:
-            assert "re-run with CAO_LOG_LEVEL=DEBUG for details" in result.stderr
+            assert "re-run with MUSELOOP_LOG_LEVEL=DEBUG for details" in result.stderr
 
 
 class TestNonAccessingInspection:
@@ -1006,12 +1006,12 @@ class TestNonAccessingInspection:
             return_value=_make_memory(key="inspection-key", scope="global")
         )
         monkeypatch.setattr(
-            "cli_agent_orchestrator.cli.commands.memory._get_memory_service", lambda: service
+            "museloop.cli.commands.memory._get_memory_service", lambda: service
         )
         if enabled is None:
-            monkeypatch.delenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", raising=False)
+            monkeypatch.delenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", raising=False)
         else:
-            monkeypatch.setenv("CAO_MEMORY_NON_ACCESSING_INSPECTION", str(enabled).lower())
+            monkeypatch.setenv("MUSELOOP_MEMORY_NON_ACCESSING_INSPECTION", str(enabled).lower())
         for command, args, read in [
             (list_memories, ["--scope", "global"], service.recall),
             (show, ["inspection-key", "--scope", "global"], service.read_exact_key),

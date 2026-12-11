@@ -34,8 +34,8 @@ let details: Record<string, SessionDetail>
 beforeEach(() => {
   created.length = 0
   details = {
-    'cao-alpha': { session: { id: 'cao-alpha', name: 'cao-alpha', status: 'active' }, terminals: [term('a1', 'supervisor', 'processing'), term('a2', 'developer', 'idle')] },
-    'cao-beta': { session: { id: 'cao-beta', name: 'cao-beta', status: 'active' }, terminals: [term('b1', 'reviewer', 'processing')] },
+    'museloop-alpha': { session: { id: 'museloop-alpha', name: 'museloop-alpha', status: 'active' }, terminals: [term('a1', 'supervisor', 'processing'), term('a2', 'developer', 'idle')] },
+    'museloop-beta': { session: { id: 'museloop-beta', name: 'museloop-beta', status: 'active' }, terminals: [term('b1', 'reviewer', 'processing')] },
   }
   vi.spyOn(api, 'listSessions').mockImplementation(async () => Object.values(details).map(d => d.session))
   vi.spyOn(api, 'getSession').mockImplementation(async (name: string) => {
@@ -61,10 +61,10 @@ async function poll() {
 
 describe('WorkspacePanel', () => {
   it.each([true, false, undefined])('marks ephemeral=%s only in agent tabs and switcher rows', async ephemeral => {
-    details['cao-alpha'].terminals[0].ephemeral = ephemeral
-    details['cao-beta'].terminals[0].ephemeral = ephemeral
+    details['museloop-alpha'].terminals[0].ephemeral = ephemeral
+    details['museloop-beta'].terminals[0].ephemeral = ephemeral
     render(<WorkspacePanel />)
-    const tabs = await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    const tabs = await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     const tab = within(tabs).getByRole('tab', { name: /supervisor/ })
     fireEvent.keyDown(window, { key: 'k', code: 'KeyK', altKey: true })
     const dialog = await screen.findByRole('dialog', { name: 'Jump to agent' })
@@ -81,10 +81,10 @@ describe('WorkspacePanel', () => {
   it('lists sessions, selects the first, and opens its oldest agent in the pane', async () => {
     render(<WorkspacePanel />)
     const sidebar = await screen.findByRole('complementary', { name: 'Sessions' })
-    await waitFor(() => expect(within(sidebar).getByText('cao-alpha')).toBeInTheDocument())
-    expect(within(sidebar).getByText('cao-beta')).toBeInTheDocument()
+    await waitFor(() => expect(within(sidebar).getByText('museloop-alpha')).toBeInTheDocument())
+    expect(within(sidebar).getByText('museloop-beta')).toBeInTheDocument()
 
-    const tabs = await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    const tabs = await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     expect(within(tabs).getByRole('tab', { name: /supervisor/ })).toHaveAttribute('aria-selected', 'true')
     expect(within(tabs).getByRole('tab', { name: /developer/ })).toHaveAttribute('aria-selected', 'false')
     await waitFor(() => expect(created).toEqual(['a1']))
@@ -93,7 +93,7 @@ describe('WorkspacePanel', () => {
 
   it('click shows an agent in the focused pane; shift+click opens it in a split', async () => {
     render(<WorkspacePanel />)
-    const tabs = await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    const tabs = await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     await waitFor(() => expect(created).toContain('a1'))
 
     fireEvent.click(within(tabs).getByRole('tab', { name: /developer/ }), { shiftKey: true })
@@ -107,9 +107,9 @@ describe('WorkspacePanel', () => {
   })
 
   it('picking 2 or 4 panes fills the empty panes with the session\'s agents', async () => {
-    details['cao-alpha'].terminals.push(term('a3', 'tester', 'idle'))
+    details['museloop-alpha'].terminals.push(term('a3', 'tester', 'idle'))
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     await waitFor(() => expect(created).toContain('a1'))
 
     fireEvent.click(screen.getByRole('button', { name: '2 panes' }))
@@ -132,36 +132,36 @@ describe('WorkspacePanel', () => {
   })
 
   it('shrinking or picking 1 pane never fills an empty pane', async () => {
-    details['cao-alpha'].terminals.push(term('a3', 'tester', 'idle'))
+    details['museloop-alpha'].terminals.push(term('a3', 'tester', 'idle'))
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     await waitFor(() => expect(created).toContain('a1'))
 
     // 4 panes holding only a1 (the others' agents went away), then shrink.
-    act(() => useWorkspace.setState(s => ({ layouts: { ...s.layouts, 'cao-alpha': { count: 4, panes: ['a1', null, null, null], focused: 0 } } })))
+    act(() => useWorkspace.setState(s => ({ layouts: { ...s.layouts, 'museloop-alpha': { count: 4, panes: ['a1', null, null, null], focused: 0 } } })))
     fireEvent.click(screen.getByRole('button', { name: '2 panes' }))
     await waitFor(() => expect(screen.queryByTestId('pane-2')).toBeNull())
     expect(screen.getByTestId('pane-1').querySelector('[data-terminal]')).toBeNull()
 
-    act(() => useWorkspace.setState(s => ({ layouts: { ...s.layouts, 'cao-alpha': { count: 1, panes: [null], focused: 0 } } })))
+    act(() => useWorkspace.setState(s => ({ layouts: { ...s.layouts, 'museloop-alpha': { count: 1, panes: [null], focused: 0 } } })))
     fireEvent.click(screen.getByRole('button', { name: '1 pane' }))
     expect(screen.getByTestId('pane-0').querySelector('[data-terminal]')).toBeNull()
   })
 
   it('flags an off-screen agent that finished, and clears it once viewed', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     await poll() // first sight of every status
 
     // b1 (other session, off screen) finishes; a1 (on screen) finishes too.
-    details['cao-beta'].terminals[0].status = 'idle'
-    details['cao-alpha'].terminals[0].status = 'idle'
+    details['museloop-beta'].terminals[0].status = 'idle'
+    details['museloop-alpha'].terminals[0].status = 'idle'
     await poll()
 
     const sidebar = screen.getByRole('complementary', { name: 'Sessions' })
-    const beta = within(sidebar).getByText('cao-beta').closest('button')!
+    const beta = within(sidebar).getByText('museloop-beta').closest('button')!
     expect(beta.querySelector('[data-attention="done"]')).not.toBeNull()
-    const alpha = within(sidebar).getByText('cao-alpha').closest('button')!
+    const alpha = within(sidebar).getByText('museloop-alpha').closest('button')!
     expect(alpha.querySelector('[data-attention]')).toBeNull()
     expect(document.title).toMatch(/^\(1\)/)
 
@@ -171,39 +171,39 @@ describe('WorkspacePanel', () => {
   })
 
   it('flags an agent waiting for input even on first sight', async () => {
-    details['cao-beta'].terminals[0].status = 'waiting_user_answer'
+    details['museloop-beta'].terminals[0].status = 'waiting_user_answer'
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     await poll()
-    const beta = within(screen.getByRole('complementary', { name: 'Sessions' })).getByText('cao-beta').closest('button')!
+    const beta = within(screen.getByRole('complementary', { name: 'Sessions' })).getByText('museloop-beta').closest('button')!
     await waitFor(() => expect(beta.querySelector('[data-attention="waiting"]')).not.toBeNull())
   })
 
   it('drops a deleted session and the panes showing its agents', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
-    delete details['cao-alpha']
-    useStore.setState({ sessions: [details['cao-beta'].session] })
+    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
+    delete details['museloop-alpha']
+    useStore.setState({ sessions: [details['museloop-beta'].session] })
     await poll()
-    await waitFor(() => expect(screen.queryByRole('tablist', { name: 'Agents in cao-alpha' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('tablist', { name: 'Agents in museloop-alpha' })).toBeNull())
   })
 
   it('Alt+K opens the switcher; Enter jumps to the agent across sessions', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     fireEvent.keyDown(window, { key: 'k', code: 'KeyK', altKey: true })
     const dialog = await screen.findByRole('dialog', { name: 'Jump to agent' })
     const input = within(dialog).getByRole('textbox', { name: 'Search agents' })
     fireEvent.change(input, { target: { value: 'review' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    const tabs = await screen.findByRole('tablist', { name: 'Agents in cao-beta' })
+    const tabs = await screen.findByRole('tablist', { name: 'Agents in museloop-beta' })
     expect(within(tabs).getByRole('tab', { name: /reviewer/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('a/A step the terminal font size for every pane and remember it', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     await waitFor(() => expect(fontSizes.a1).toBe(14))
 
     fireEvent.click(screen.getByRole('button', { name: 'Smaller terminal text' }))
@@ -212,7 +212,7 @@ describe('WorkspacePanel', () => {
     expect(localStorage.getItem('museloop.workspace.fontSize')).toBe('12')
 
     // A terminal opened afterwards starts at the chosen size.
-    const tabs = screen.getByRole('tablist', { name: 'Agents in cao-alpha' })
+    const tabs = screen.getByRole('tablist', { name: 'Agents in museloop-alpha' })
     fireEvent.click(within(tabs).getByRole('tab', { name: /developer/ }), { shiftKey: true })
     await waitFor(() => expect(fontSizes.a2).toBe(12))
 
@@ -224,14 +224,14 @@ describe('WorkspacePanel', () => {
   it('disables a/A at the ends of the range', async () => {
     useWorkspace.setState({ fontSize: 9 })
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     expect(screen.getByRole('button', { name: 'Smaller terminal text' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Larger terminal text' })).not.toBeDisabled()
   })
 
   it('Ctrl+K opens the switcher outside a terminal but is left to the shell inside one', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
 
     const xterm = document.createElement('div')
     xterm.className = 'xterm'
@@ -250,15 +250,15 @@ describe('WorkspacePanel', () => {
 
   it('keeps the last good view when a poll fails with anything but 404', async () => {
     render(<WorkspacePanel />)
-    await screen.findByRole('tablist', { name: 'Agents in cao-alpha' })
+    await screen.findByRole('tablist', { name: 'Agents in museloop-alpha' })
     vi.mocked(api.getSession).mockImplementation(async () => {
       throw Object.assign(new Error('500 Internal Server Error'), { status: 500 })
     })
 
     await poll()
 
-    const tabs = screen.getByRole('tablist', { name: 'Agents in cao-alpha' })
+    const tabs = screen.getByRole('tablist', { name: 'Agents in museloop-alpha' })
     expect(within(tabs).getByRole('tab', { name: /supervisor/ })).toBeInTheDocument()
-    expect(within(screen.getByRole('complementary', { name: 'Sessions' })).getByText('cao-beta')).toBeInTheDocument()
+    expect(within(screen.getByRole('complementary', { name: 'Sessions' })).getByText('museloop-beta')).toBeInTheDocument()
   })
 })

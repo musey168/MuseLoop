@@ -13,8 +13,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients import database
+from museloop.clients.database import (
     Base,
     InboxModel,
     close_delegation_edge,
@@ -29,9 +29,9 @@ from cli_agent_orchestrator.clients.database import (
     list_open_edges_into,
     list_open_edges_out_of,
 )
-from cli_agent_orchestrator.models.delegation import DelegationEdge, EdgeSource, EdgeState
-from cli_agent_orchestrator.models.inbox import InboxMessage, MessageStatus
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.models.delegation import DelegationEdge, EdgeSource, EdgeState
+from museloop.models.inbox import InboxMessage, MessageStatus
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def db():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(bind=engine)
     session = sessionmaker(bind=engine)
-    with patch("cli_agent_orchestrator.clients.database.SessionLocal", session):
+    with patch("museloop.clients.database.SessionLocal", session):
         yield session
 
 
@@ -97,7 +97,7 @@ class TestMigration:
         # Arrange
         path = tmp_path / "legacy.db"
         self._legacy(path)
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
 
         # Act
         database._migrate_delivery_failure_columns()
@@ -136,7 +136,7 @@ class TestMigration:
             )
             conn.execute("UPDATE delegation_edges SET reply_message_id = 41")
         before = (_columns(path, "inbox"), _columns(path, "delegation_edges"))
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
 
         # Act
         database._migrate_delivery_failure_columns()
@@ -161,7 +161,7 @@ class TestMigration:
             conn.execute(
                 "ALTER TABLE inbox ADD COLUMN delivery_attempts INTEGER NOT NULL DEFAULT 0"
             )
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
 
         # Act
         database._migrate_delivery_failure_columns()
@@ -186,7 +186,7 @@ class TestMigration:
             )
             conn.execute("ALTER TABLE inbox ADD COLUMN last_error TEXT")
             conn.execute("UPDATE inbox SET delivery_attempts = 1, last_error = 'lost read'")
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
 
         # Act
         database._migrate_delivery_failure_columns()
@@ -204,7 +204,7 @@ class TestMigration:
         # Arrange
         path = tmp_path / "empty.db"
         sqlite3.connect(path).close()
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
 
         # Act
         database._migrate_delivery_failure_columns()
@@ -220,7 +220,7 @@ class TestMigration:
         # Arrange: a legacy DB whose ALTER cannot run (a second writer holds it).
         path = tmp_path / "locked.db"
         self._legacy(path)
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
         holder = sqlite3.connect(path, timeout=0.05)
         holder.execute("BEGIN IMMEDIATE")
         monkeypatch.setattr(database, "closing_transaction", _short_wait_transaction)
@@ -247,7 +247,7 @@ class TestMigration:
         path = tmp_path / "edges_only.db"
         with closing_transaction(sqlite3.connect(path)) as conn:
             conn.execute(_LEGACY_EDGES_DDL)
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", path)
 
         # Act
         database._migrate_delivery_failure_columns()
@@ -284,7 +284,7 @@ class TestInitDbOnALegacyDatabase:
             )
         monkeypatch.setattr(database, "engine", engine)
         monkeypatch.setattr(database, "SessionLocal", sessionmaker(bind=engine))
-        monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", path, raising=False)
+        monkeypatch.setattr("museloop.constants.DATABASE_FILE", path, raising=False)
         try:
             yield path
         finally:
@@ -343,7 +343,7 @@ class TestModels:
         assert edge.reply_message_id is None
 
     def test_delivery_outcome_values(self):
-        from cli_agent_orchestrator.models.inbox import DeliveryOutcome
+        from museloop.models.inbox import DeliveryOutcome
 
         assert {o.value for o in DeliveryOutcome} == {
             "delivered",
@@ -355,14 +355,14 @@ class TestModels:
 
 class TestInboxRowConversion:
     def test_created_message_reads_with_no_failed_attempts(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         created = create_inbox_message("w1", "sup", "hi")
         [read] = get_inbox_messages("sup")
         assert (created.delivery_attempts, created.last_error) == (0, None)
         assert (read.delivery_attempts, read.last_error) == (0, None)
 
     def test_recorded_failure_is_visible_on_the_read_message(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         created = create_inbox_message("w1", "sup", "hi")
         database.record_delivery_failure(created.id, "lost terminal.read")
         [read] = get_inbox_messages("sup")
@@ -370,22 +370,22 @@ class TestInboxRowConversion:
 
 
 class TestSystemNoticeMark:
-    """A notice CAO wrote is marked in its row; text that only looks like one is not."""
+    """A notice MUSELOOP wrote is marked in its row; text that only looks like one is not."""
 
     def test_a_message_is_ordinary_unless_marked(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
-        created = create_inbox_message("w1", "sup", "[CAO worker ended] forwarded by a peer")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
+        created = create_inbox_message("w1", "sup", "[MUSELOOP worker ended] forwarded by a peer")
         [read] = get_inbox_messages("sup")
         assert (created.is_system_notice, read.is_system_notice) == (False, False)
 
     def test_a_marked_message_reads_back_marked(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         created = create_inbox_message("w1", "sup", "notice", is_system_notice=True)
         [read] = get_inbox_messages("sup")
         assert (created.is_system_notice, read.is_system_notice) == (True, True)
 
     def test_the_notice_queued_with_a_closing_edge_is_marked(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         edge = create_delegation_edge("sup", "w1", EdgeSource.ASSIGN)
         assert close_delegation_edge_with_message(
             edge.id, EdgeState.WORKER_ENDED, "w1", "sup", "notice", is_system_notice=True
@@ -394,7 +394,7 @@ class TestSystemNoticeMark:
         assert (read.message, read.is_system_notice) == ("notice", True)
 
     def test_a_message_queued_with_a_closing_edge_is_ordinary_unless_marked(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         edge = create_delegation_edge("sup", "w1", EdgeSource.ASSIGN)
         assert close_delegation_edge_with_message(
             edge.id, EdgeState.WORKER_ENDED, "w1", "sup", "notice"
@@ -455,7 +455,7 @@ class TestReplyInFlight:
         assert find_open_edge("sup", "w1").reply_message_id == 42
 
     def test_delivery_of_an_earlier_reply_closes_an_edge_marked_with_a_later_one(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         edge = create_delegation_edge("sup", "w1", EdgeSource.ASSIGN)
         first = create_inbox_message("w1", "sup", "answer")
         second = create_inbox_message("w1", "sup", "p.s.")
@@ -465,8 +465,8 @@ class TestReplyInFlight:
         assert find_any_edge("sup", "w1").state == EdgeState.REPLIED
 
     def test_delivery_of_a_message_to_someone_else_closes_nothing(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
-        create_terminal("other", "cao-s", "other", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
+        create_terminal("other", "museloop-s", "other", "claude_code")
         edge = create_delegation_edge("sup", "w1", EdgeSource.ASSIGN)
         stray = create_inbox_message("w1", "other", "not for sup")
         database.mark_reply_in_flight(edge.id, 999)
@@ -474,7 +474,7 @@ class TestReplyInFlight:
         assert find_open_edge("sup", "w1") is not None
 
     def test_delivery_never_closes_an_edge_with_no_reply_in_flight(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         older = create_inbox_message("w1", "sup", "an older reply")
         edge = create_delegation_edge("sup", "w1", EdgeSource.SEND_MESSAGE)  # a follow-up's edge
         assert edge.reply_message_id is None
@@ -482,7 +482,7 @@ class TestReplyInFlight:
         assert find_open_edge("sup", "w1") is not None
 
     def test_a_message_older_than_the_edge_closes_nothing(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         older = create_inbox_message("w1", "sup", "sent before the edge opened")
         edge = create_delegation_edge("sup", "w1", EdgeSource.ASSIGN)
         database.mark_reply_in_flight(edge.id, 999)
@@ -490,7 +490,7 @@ class TestReplyInFlight:
         assert find_open_edge("sup", "w1").reply_message_id == 999
 
     def test_the_sweep_helper_closes_only_when_a_reply_was_delivered(self, db):
-        create_terminal("sup", "cao-s", "sup", "claude_code")
+        create_terminal("sup", "museloop-s", "sup", "claude_code")
         edge = create_delegation_edge("sup", "w1", EdgeSource.ASSIGN)
         first = create_inbox_message("w1", "sup", "answer")
         second = create_inbox_message("w1", "sup", "p.s.")

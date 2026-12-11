@@ -22,9 +22,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Tuple
 
-import cli_agent_orchestrator
+import museloop
 
-_PACKAGE_ROOT = Path(cli_agent_orchestrator.__file__).parent
+_PACKAGE_ROOT = Path(museloop.__file__).parent
 _REPO_ROOT = _PACKAGE_ROOT.parents[1]
 
 # Substrings that must no longer appear (stale sources of truth).
@@ -41,8 +41,8 @@ FORBIDDEN_SUBSTRINGS: Tuple[str, ...] = (
 _SCAN_TARGETS: Tuple[Path, ...] = (
     _REPO_ROOT / "docs" / "mcp-apps.md",
     _REPO_ROOT / "README.md",
-    _REPO_ROOT / "cao_mcp_apps" / "README.md",
-    _REPO_ROOT / "skills" / "cao-mcp-apps",
+    _REPO_ROOT / "museloop_mcp_apps" / "README.md",
+    _REPO_ROOT / "skills" / "museloop-mcp-apps",
     _REPO_ROOT / "examples" / "mcp-apps",
     _PACKAGE_ROOT / "ext_apps",
     _PACKAGE_ROOT / "plugins" / "builtin" / "mcp_apps.py",

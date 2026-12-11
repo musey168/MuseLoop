@@ -65,7 +65,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, List, Optional, Protocol, Sequence
 
-PACKAGE = "cli-agent-orchestrator"
+PACKAGE = "museloop"
 PYPI = "https://pypi.org"
 BUMPS = ("patch", "minor", "major")
 MAIN_REF = "refs/heads/main"

@@ -8,8 +8,8 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.services.agui.lifecycle_tracker import ToolCallLifecycleTracker
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui.lifecycle_tracker import ToolCallLifecycleTracker
+from museloop.services.agui_stream import (
     AGUI_TOOL_CALL_END,
     AGUI_TOOL_CALL_RESULT,
     AGUI_TOOL_CALL_START,

@@ -9,16 +9,16 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.backends import registry
-from cli_agent_orchestrator.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
-from cli_agent_orchestrator.clients import database as db
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.flow import Flow
-from cli_agent_orchestrator.services import flow_service as fs
-from cli_agent_orchestrator.services import session_service as ss
-from cli_agent_orchestrator.services import terminal_service as ts
-from cli_agent_orchestrator.services.session_lock import session_lifecycle_lock
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.backends import registry
+from museloop.backends.base import TerminalCleanupOutcome, TerminalCleanupResult
+from museloop.clients import database as db
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.flow import Flow
+from museloop.services import flow_service as fs
+from museloop.services import session_service as ss
+from museloop.services import terminal_service as ts
+from museloop.services.session_lock import session_lifecycle_lock
+from museloop.utils.sqlite_connection import closing_transaction
 
 
 @pytest.fixture(autouse=True)
@@ -47,7 +47,7 @@ def add_terminal(
 def test_new_incarnation_and_terminal_roll_back_together():
     db.create_terminal(
         "original",
-        "cao-s",
+        "museloop-s",
         "w-original",
         "mock_cli",
         session_incarnation_id="inc-old",
@@ -58,7 +58,7 @@ def test_new_incarnation_and_terminal_roll_back_together():
     with pytest.raises(IntegrityError):
         db.create_terminal(
             "replacement",
-            "cao-s",
+            "museloop-s",
             "w-replacement",
             "mock_cli",
             session_incarnation_id="inc-new",
@@ -66,14 +66,14 @@ def test_new_incarnation_and_terminal_roll_back_together():
             idempotency_key="key",
             request_fingerprint="replacement",
         )
-    assert db.get_session_incarnation("cao-s") == "inc-old"
+    assert db.get_session_incarnation("museloop-s") == "inc-old"
     assert db.get_terminal_metadata("replacement") is None
 
 
 def test_legacy_schema_migration_creates_pointer_table_idempotently(tmp_path, monkeypatch):
     import sqlite3
 
-    from cli_agent_orchestrator import constants
+    from museloop import constants
 
     path = tmp_path / "legacy.db"
     with closing_transaction(sqlite3.connect(path)) as conn:
@@ -82,7 +82,7 @@ def test_legacy_schema_migration_creates_pointer_table_idempotently(tmp_path, mo
             "provider TEXT, agent_profile TEXT, last_active DATETIME)"
         )
         conn.execute(
-            "INSERT INTO terminals VALUES ('legacy', 'cao-s', 'w-legacy', 'mock_cli', NULL, NULL)"
+            "INSERT INTO terminals VALUES ('legacy', 'museloop-s', 'w-legacy', 'mock_cli', NULL, NULL)"
         )
     engine = create_engine(f"sqlite:///{path}")
     monkeypatch.setattr(constants, "DATABASE_FILE", path)
@@ -92,10 +92,10 @@ def test_legacy_schema_migration_creates_pointer_table_idempotently(tmp_path, mo
         db.init_db()
         assert db.get_terminal_metadata("legacy")["session_incarnation_id"] is None
         assert db.update_terminals_session_incarnation(
-            ["legacy"], "inc-current", session_name="cao-s"
+            ["legacy"], "inc-current", session_name="museloop-s"
         )
         db.init_db()
-        assert db.get_session_incarnation("cao-s") == "inc-current"
+        assert db.get_session_incarnation("museloop-s") == "inc-current"
         assert db.get_terminal_metadata("legacy")["session_incarnation_id"] == "inc-current"
     finally:
         engine.dispose()
@@ -103,22 +103,22 @@ def test_legacy_schema_migration_creates_pointer_table_idempotently(tmp_path, mo
 
 @pytest.mark.parametrize("bad_id", ["missing", "other-session", "conflicting"])
 def test_backfill_rejects_missing_or_conflicting_identity_atomically(bad_id):
-    add_terminal("legacy", "cao-s")
-    add_terminal("other-session", "cao-other")
-    add_terminal("conflicting", "cao-s", "another-inc")
+    add_terminal("legacy", "museloop-s")
+    add_terminal("other-session", "museloop-other")
+    add_terminal("conflicting", "museloop-s", "another-inc")
     assert (
         db.update_terminals_session_incarnation(
-            ["legacy", bad_id], "inc-current", session_name="cao-s"
+            ["legacy", bad_id], "inc-current", session_name="museloop-s"
         )
         is False
     )
-    assert db.get_session_incarnation("cao-s") is None
+    assert db.get_session_incarnation("museloop-s") is None
     assert db.get_terminal_metadata("legacy")["session_incarnation_id"] is None
 
 
 def test_delete_retry_preserves_old_failure_and_sidecar(monkeypatch):
-    add_terminal("old-fail", "cao-s", "inc-old", failed=True, reclaimed=True)
-    add_terminal("current", "cao-s", "inc-current", current=True)
+    add_terminal("old-fail", "museloop-s", "inc-old", failed=True, reclaimed=True)
+    add_terminal("current", "museloop-s", "inc-current", current=True)
     assert ts._write_deferred_failure_fallback("old-fail", {"message": "retained"})
     sidecar = ts._deferred_failure_fallback_path("old-fail")
     backend = MagicMock()
@@ -128,98 +128,98 @@ def test_delete_retry_preserves_old_failure_and_sidecar(monkeypatch):
     monkeypatch.setattr(ts, "capture_terminal_snapshot", db.get_terminal_metadata)
     monkeypatch.setattr(ts, "dismantle_terminal_runtime", lambda *args, **kwargs: True)
 
-    assert ss.delete_session("cao-s") == {"deleted": ["cao-s"], "errors": []}
-    assert ss.delete_session("cao-s") == {"deleted": ["cao-s"], "errors": []}
+    assert ss.delete_session("museloop-s") == {"deleted": ["museloop-s"], "errors": []}
+    assert ss.delete_session("museloop-s") == {"deleted": ["museloop-s"], "errors": []}
     assert db.get_terminal_metadata("current") is None
     assert db.get_terminal_metadata("old-fail")["deferred_init_failure"] is not None
     assert sidecar.is_file()
-    assert db.get_session_incarnation("cao-s") == "inc-current"
+    assert db.get_session_incarnation("museloop-s") == "inc-current"
 
 
 def test_failed_only_current_incarnation_stays_visible_after_restart(monkeypatch):
-    add_terminal("old-fail", "cao-s", "inc-old", failed=True, reclaimed=True)
-    add_terminal("current", "cao-s", "inc-current", current=True, failed=True)
+    add_terminal("old-fail", "museloop-s", "inc-old", failed=True, reclaimed=True)
+    add_terminal("current", "museloop-s", "inc-current", current=True, failed=True)
     # A new ORM session reads only durable state; no provider or process-local
     # identity survives this simulated restart.
     backend = MagicMock()
     backend.session_exists.return_value = True
-    backend.list_sessions.return_value = [{"id": "cao-s"}]
+    backend.list_sessions.return_value = [{"id": "museloop-s"}]
     monkeypatch.setattr(ss, "get_backend", lambda: backend)
     assert [
-        row["id"] for row in ss.list_current_session_terminals("cao-s", backend_exists=True)
+        row["id"] for row in ss.list_current_session_terminals("museloop-s", backend_exists=True)
     ] == ["current"]
-    result = ss.get_session("cao-s")
+    result = ss.get_session("museloop-s")
     assert [(row["id"], row["status"]) for row in result["terminals"]] == [("current", "error")]
     assert ss.list_sessions()[0]["agent_profile"] == "current"
-    with session_lifecycle_lock("cao-s"):
-        assert ts._resolve_existing_session_incarnation_locked("cao-s") == "inc-current"
+    with session_lifecycle_lock("museloop-s"):
+        assert ts._resolve_existing_session_incarnation_locked("museloop-s") == "inc-current"
 
 
 def test_old_pending_row_does_not_define_replacement(monkeypatch):
     db.create_terminal(
         "old-pending",
-        "cao-s",
+        "museloop-s",
         "w-old",
         "mock_cli",
         deferred_init_external_owner=True,
         session_incarnation_id="inc-old",
     )
-    ts._purge_stale_session_rows_for_recreate("cao-s")
-    add_terminal("current", "cao-s", "inc-current", current=True)
+    ts._purge_stale_session_rows_for_recreate("museloop-s")
+    add_terminal("current", "museloop-s", "inc-current", current=True)
     assert [
-        row["id"] for row in ss.list_current_session_terminals("cao-s", backend_exists=True)
+        row["id"] for row in ss.list_current_session_terminals("museloop-s", backend_exists=True)
     ] == ["current"]
-    with session_lifecycle_lock("cao-s"):
-        assert ts._resolve_existing_session_incarnation_locked("cao-s") == "inc-current"
+    with session_lifecycle_lock("museloop-s"):
+        assert ts._resolve_existing_session_incarnation_locked("museloop-s") == "inc-current"
     assert db.get_terminal_metadata("old-pending") is not None
 
 
 def test_failed_legacy_terminal_is_backfilled_only_after_exact_proof(monkeypatch):
-    add_terminal("old-fail", "cao-s", "inc-old", failed=True, reclaimed=True)
-    add_terminal("legacy", "cao-s", failed=True)
+    add_terminal("old-fail", "museloop-s", "inc-old", failed=True, reclaimed=True)
+    add_terminal("legacy", "museloop-s", failed=True)
     backend = MagicMock()
     backend.cleanup_terminal_exact.return_value = TerminalCleanupResult(
         TerminalCleanupOutcome.STILL_PRESENT
     )
     monkeypatch.setattr(ts, "get_backend", lambda: backend)
-    with session_lifecycle_lock("cao-s"):
-        incarnation = ts._resolve_existing_session_incarnation_locked("cao-s")
+    with session_lifecycle_lock("museloop-s"):
+        incarnation = ts._resolve_existing_session_incarnation_locked("museloop-s")
     backend.cleanup_terminal_exact.assert_called_once_with(
-        "legacy", "cao-s", "w-legacy", close=False
+        "legacy", "museloop-s", "w-legacy", close=False
     )
-    assert db.get_session_incarnation("cao-s") == incarnation
+    assert db.get_session_incarnation("museloop-s") == incarnation
     assert db.get_terminal_metadata("legacy")["session_incarnation_id"] == incarnation
     assert db.get_terminal_metadata("old-fail")["session_incarnation_id"] == "inc-old"
-    add_terminal("new-window", "cao-s", incarnation)
+    add_terminal("new-window", "museloop-s", incarnation)
     assert [
-        row["id"] for row in ss.list_current_session_terminals("cao-s", backend_exists=True)
+        row["id"] for row in ss.list_current_session_terminals("museloop-s", backend_exists=True)
     ] == ["legacy", "new-window"]
 
 
 def test_failed_legacy_sibling_joins_healthy_conductor_after_exact_proof(monkeypatch):
-    add_terminal("conductor", "cao-s")
-    add_terminal("sibling", "cao-s", failed=True)
-    add_terminal("historical", "cao-s", failed=True)
+    add_terminal("conductor", "museloop-s")
+    add_terminal("sibling", "museloop-s", failed=True)
+    add_terminal("historical", "museloop-s", failed=True)
     backend = MagicMock()
     backend.cleanup_terminal_exact.side_effect = [
         TerminalCleanupResult(TerminalCleanupOutcome.STILL_PRESENT),
         TerminalCleanupResult(TerminalCleanupOutcome.ABSENT),
     ]
     monkeypatch.setattr(ts, "get_backend", lambda: backend)
-    with session_lifecycle_lock("cao-s"):
-        incarnation = ts._resolve_existing_session_incarnation_locked("cao-s")
+    with session_lifecycle_lock("museloop-s"):
+        incarnation = ts._resolve_existing_session_incarnation_locked("museloop-s")
     assert db.get_terminal_metadata("conductor")["session_incarnation_id"] == incarnation
     assert db.get_terminal_metadata("sibling")["session_incarnation_id"] == incarnation
     assert db.get_terminal_metadata("historical")["session_incarnation_id"] is None
     assert [
-        row["id"] for row in ss.list_current_session_terminals("cao-s", backend_exists=True)
+        row["id"] for row in ss.list_current_session_terminals("museloop-s", backend_exists=True)
     ] == ["conductor", "sibling"]
 
 
 def test_legacy_live_view_and_deferred_teardown_keep_exact_sibling_membership(monkeypatch):
-    add_terminal("conductor", "cao-s")
-    add_terminal("sibling", "cao-s", failed=True)
-    add_terminal("historical", "cao-s", failed=True)
+    add_terminal("conductor", "museloop-s")
+    add_terminal("sibling", "museloop-s", failed=True)
+    add_terminal("historical", "museloop-s", failed=True)
     backend = MagicMock()
     backend.cleanup_terminal_exact.side_effect = (
         lambda terminal_id, *args, **kwargs: TerminalCleanupResult(
@@ -232,20 +232,20 @@ def test_legacy_live_view_and_deferred_teardown_keep_exact_sibling_membership(mo
     backend.kill_session.return_value = True
     monkeypatch.setattr(ss, "get_backend", lambda: backend)
     assert [
-        row["id"] for row in ss.list_current_session_terminals("cao-s", backend_exists=True)
+        row["id"] for row in ss.list_current_session_terminals("museloop-s", backend_exists=True)
     ] == ["conductor", "sibling"]
     monkeypatch.setattr(ts, "capture_terminal_snapshot", db.get_terminal_metadata)
     attempts = iter([True, False, True])
     monkeypatch.setattr(ts, "dismantle_terminal_runtime", lambda *args, **kwargs: next(attempts))
-    assert ss.delete_session("cao-s")["errors"]
-    incarnation = db.get_session_incarnation("cao-s")
+    assert ss.delete_session("museloop-s")["errors"]
+    incarnation = db.get_session_incarnation("museloop-s")
     assert incarnation is not None
     assert db.get_terminal_metadata("sibling")["session_incarnation_id"] == incarnation
     backend.cleanup_terminal_exact.side_effect = AssertionError(
         "backend identity is no longer available"
     )
-    assert ss.delete_session("cao-s")["errors"] == []
-    assert ss.delete_session("cao-s")["errors"] == []
+    assert ss.delete_session("museloop-s")["errors"] == []
+    assert ss.delete_session("museloop-s")["errors"] == []
     assert db.get_terminal_metadata("sibling") is None
     assert db.get_terminal_metadata("historical")["deferred_init_failure"] is not None
 
@@ -277,7 +277,7 @@ def test_sidecars_complete_short_writes_and_reject_false_byte_counts(monkeypatch
 
 
 def test_pointer_read_failure_blocks_all_teardown(monkeypatch):
-    add_terminal("current", "cao-s", "inc-current", current=True)
+    add_terminal("current", "museloop-s", "inc-current", current=True)
     backend = MagicMock()
     monkeypatch.setattr(ss, "get_backend", lambda: backend)
     monkeypatch.setattr(
@@ -286,49 +286,49 @@ def test_pointer_read_failure_blocks_all_teardown(monkeypatch):
     capture = MagicMock()
     monkeypatch.setattr(ts, "capture_terminal_snapshot", capture)
     with pytest.raises(RuntimeError, match="DB unavailable"):
-        ss.delete_session("cao-s")
+        ss.delete_session("museloop-s")
     capture.assert_not_called()
     backend.kill_session.assert_not_called()
     assert db.get_terminal_metadata("current") is not None
 
 
 def test_conflicting_unanchored_rows_block_session_teardown(monkeypatch):
-    add_terminal("one", "cao-s", "inc-one")
-    add_terminal("two", "cao-s", "inc-two")
+    add_terminal("one", "museloop-s", "inc-one")
+    add_terminal("two", "museloop-s", "inc-two")
     backend = MagicMock()
     capture = MagicMock()
     monkeypatch.setattr(ss, "get_backend", lambda: backend)
     monkeypatch.setattr(ts, "capture_terminal_snapshot", capture)
     with pytest.raises(ts.TerminalRecordCorruptError, match="conflicting incarnation"):
-        ss.delete_session("cao-s")
+        ss.delete_session("museloop-s")
     backend.kill_session.assert_not_called()
     capture.assert_not_called()
-    assert len(db.list_terminals_by_session("cao-s")) == 2
+    assert len(db.list_terminals_by_session("museloop-s")) == 2
 
 
 def test_unknown_failed_legacy_identity_blocks_teardown(monkeypatch):
-    add_terminal("failed", "cao-s", failed=True)
+    add_terminal("failed", "museloop-s", failed=True)
     backend = MagicMock()
     backend.cleanup_terminal_exact.return_value = TerminalCleanupResult(
         TerminalCleanupOutcome.UNKNOWN
     )
     monkeypatch.setattr(ss, "get_backend", lambda: backend)
     with pytest.raises(ts.TerminalRecordCorruptError, match="Could not verify"):
-        ss.delete_session("cao-s")
+        ss.delete_session("museloop-s")
     backend.kill_session.assert_not_called()
     assert db.get_terminal_metadata("failed") is not None
 
 
 def test_unanchored_historical_failure_is_never_claimed_by_delete(monkeypatch):
-    add_terminal("old-fail", "cao-s", "inc-old", failed=True, reclaimed=True)
+    add_terminal("old-fail", "museloop-s", "inc-old", failed=True, reclaimed=True)
     backend = MagicMock()
     backend.session_exists_strict.return_value = False
     monkeypatch.setattr(ss, "get_backend", lambda: backend)
     monkeypatch.setattr(ts, "capture_terminal_snapshot", MagicMock())
-    ss.delete_session("cao-s")
+    ss.delete_session("museloop-s")
     assert db.get_terminal_metadata("old-fail") is not None
-    assert ss.list_current_session_terminals("cao-s", backend_exists=True) == []
-    assert len(ss.list_current_session_terminals("cao-s", backend_exists=False)) == 1
+    assert ss.list_current_session_terminals("museloop-s", backend_exists=True) == []
+    assert len(ss.list_current_session_terminals("museloop-s", backend_exists=False)) == 1
 
 
 @pytest.mark.asyncio
@@ -350,22 +350,22 @@ async def test_create_and_add_window_share_identity_even_after_failure(monkeypat
     provider_manager.create_provider.return_value = AsyncMock()
     monkeypatch.setattr(ts, "provider_manager", provider_manager)
     first = await ts.create_terminal(
-        "mock_cli", "developer", session_name="cao-s", new_session=True
+        "mock_cli", "developer", session_name="museloop-s", new_session=True
     )
     db.update_terminal_deferred_init_failure(first.id, {"message": "provider rejected model"})
     second = await ts.create_terminal(
-        "mock_cli", "developer", session_name="cao-s", new_session=False
+        "mock_cli", "developer", session_name="museloop-s", new_session=False
     )
     assert first.session_incarnation_id == second.session_incarnation_id
-    assert db.get_session_incarnation("cao-s") == first.session_incarnation_id
+    assert db.get_session_incarnation("museloop-s") == first.session_incarnation_id
     assert [
-        row["id"] for row in ss.list_current_session_terminals("cao-s", backend_exists=True)
+        row["id"] for row in ss.list_current_session_terminals("museloop-s", backend_exists=True)
     ] == [first.id, second.id]
 
 
 @pytest.mark.asyncio
 async def test_absent_flow_preserves_history_and_retries_ordinary_cleanup(monkeypatch):
-    name = "cao-flow-review"
+    name = "museloop-flow-review"
     add_terminal("old-fail", name, "inc-old", failed=True, reclaimed=True)
     add_terminal("cleanup", name, "inc-current", current=True)
     flow = Flow(

@@ -6,11 +6,11 @@ import pytest
 
 @pytest.fixture
 def session_home(monkeypatch, tmp_path):
-    from cli_agent_orchestrator import constants
+    from museloop import constants
 
     home = tmp_path / "startup-home"
     home.mkdir()
-    monkeypatch.setattr(constants, "CAO_HOME_DIR", home)
+    monkeypatch.setattr(constants, "MUSELOOP_HOME_DIR", home)
     messages = []
     reporter = SimpleNamespace(write_sep=lambda *args: messages.append(args))
     config = SimpleNamespace(pluginmanager=SimpleNamespace(get_plugin=lambda name: reporter))

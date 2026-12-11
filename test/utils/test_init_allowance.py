@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.utils.init_allowance import (
+from museloop.utils.init_allowance import (
     _CONNECT_TIMEOUT_S,
     init_allowance,
     resolve_init_timeout,
@@ -35,11 +35,11 @@ def test_resolve_init_timeout_prefers_the_profile_override():
     the issue called out as "strictly worse for the slower providers" -- the
     client budget has to follow the profile, not the server default.
     """
-    from cli_agent_orchestrator.utils.agent_profiles import ProfileSource
+    from museloop.utils.agent_profiles import ProfileSource
 
     profile = SimpleNamespace(provider_init_timeout=300)
     with patch(
-        "cli_agent_orchestrator.utils.agent_profiles.load_launch_profile",
+        "museloop.utils.agent_profiles.load_launch_profile",
         return_value=(profile, ProfileSource.INSTALLED),
     ):
         assert resolve_init_timeout("slow-agent", _SETTINGS) == 300
@@ -52,11 +52,11 @@ def test_resolve_init_timeout_does_not_let_a_lower_override_shorten_the_wait():
     directly and never see it. A client that trusted an override of 30 against
     a global 300 would give up at 430s on a Kiro init the server still allowed
     600s for. The larger of the two covers both kinds of provider."""
-    from cli_agent_orchestrator.utils.agent_profiles import ProfileSource
+    from museloop.utils.agent_profiles import ProfileSource
 
     profile = SimpleNamespace(provider_init_timeout=30)
     with patch(
-        "cli_agent_orchestrator.utils.agent_profiles.load_launch_profile",
+        "museloop.utils.agent_profiles.load_launch_profile",
         return_value=(profile, ProfileSource.INSTALLED),
     ):
         assert resolve_init_timeout("fast-agent", dict(_SETTINGS, provider_init_timeout=300)) == 300
@@ -69,7 +69,7 @@ def test_resolve_init_timeout_falls_back_when_the_profile_cannot_be_loaded():
     this process cannot see it.
     """
     with patch(
-        "cli_agent_orchestrator.utils.agent_profiles.load_launch_profile",
+        "museloop.utils.agent_profiles.load_launch_profile",
         side_effect=FileNotFoundError("no such profile"),
     ):
         assert resolve_init_timeout("missing", _SETTINGS) == 60
@@ -78,7 +78,7 @@ def test_resolve_init_timeout_falls_back_when_the_profile_cannot_be_loaded():
 def test_resolve_init_timeout_skips_reserved_ephemeral_profile_override():
     """Generated profiles have no override; MCP sizing must not load their registry."""
     with patch(
-        "cli_agent_orchestrator.utils.agent_profiles.load_launch_profile",
+        "museloop.utils.agent_profiles.load_launch_profile",
         side_effect=AssertionError("MCP sizing must not load an ephemeral profile"),
     ) as load:
         assert resolve_init_timeout("Agent-fixup-1a2b", _SETTINGS) == 60
@@ -86,10 +86,10 @@ def test_resolve_init_timeout_skips_reserved_ephemeral_profile_override():
 
 
 def test_resolve_init_timeout_falls_back_when_ephemeral_profile_unavailable():
-    from cli_agent_orchestrator.utils.agent_profiles import EphemeralProfileUnavailable
+    from museloop.utils.agent_profiles import EphemeralProfileUnavailable
 
     with patch(
-        "cli_agent_orchestrator.utils.agent_profiles.load_launch_profile",
+        "museloop.utils.agent_profiles.load_launch_profile",
         side_effect=EphemeralProfileUnavailable("gone"),
     ):
         assert resolve_init_timeout("Agent-fixup-1a2b", _SETTINGS) == 60
@@ -102,7 +102,7 @@ def test_init_allowance_covers_more_than_one_init_phase():
     succeeds. At the stock T=60, the Antigravity-shaped fixed floor
     (10 + 2*180 = 370) exceeds the linear 4T (240), so it is the one that sets
     the budget."""
-    from cli_agent_orchestrator.providers import antigravity_cli
+    from museloop.providers import antigravity_cli
 
     assert init_allowance(None, _SETTINGS) > 60
     assert (
@@ -117,7 +117,7 @@ def test_init_allowance_linear_bound_is_three_phases_plus_margin():
     and Kiro's is 2T -- the 4T ``--legacy-ui`` retry an earlier comment cited
     was removed in #691. The bound must still cover 3T with margin, and once T
     is past every fixed floor it must be exactly linear in T."""
-    from cli_agent_orchestrator.utils.init_allowance import _INIT_PHASES
+    from museloop.utils.init_allowance import _INIT_PHASES
 
     assert _INIT_PHASES >= 3 + 1
     big = dict(_SETTINGS, provider_init_timeout=1000)
@@ -144,7 +144,7 @@ def test_init_allowance_covers_antigravity_cli_successful_init(t):
     client-side failure. The floors are the provider's own constants (review on
     PR #1002, P3-3), so raising one there fails this test until the allowance
     follows."""
-    from cli_agent_orchestrator.providers import antigravity_cli
+    from museloop.providers import antigravity_cli
 
     settings = dict(_SETTINGS, provider_init_timeout=t)
     antigravity_init_cost = antigravity_cli.SHELL_WAIT_TIMEOUT_S + 2 * max(
@@ -158,7 +158,7 @@ def test_init_allowance_covers_kimi_cli_successful_init(t):
     """``kimi_cli.initialize`` is a shell wait up to T, then a startup-dialog
     phase and a readiness phase each capped at ``max(floor, T)``. The allowance
     must cover that path at every T; the floor is the provider's own constant."""
-    from cli_agent_orchestrator.providers import kimi_cli
+    from museloop.providers import kimi_cli
 
     settings = dict(_SETTINGS, provider_init_timeout=t)
     kimi_init_cost = t + 2 * max(kimi_cli.READY_TIMEOUT_FLOOR_S, t)
@@ -193,8 +193,8 @@ def _kiro_v3_worst_successful_init_s(t: int) -> float:
     ``_BACKEND_CALL_S`` each. The waits and read counts are the provider's own
     constants, so a longer one there moves this.
     """
-    from cli_agent_orchestrator.providers import kiro_cli
-    from cli_agent_orchestrator.utils.terminal import wait_until_status
+    from museloop.providers import kiro_cli
+    from museloop.utils.terminal import wait_until_status
 
     render = kiro_cli.V3_ATTEST_RENDER_WAIT_S
     identity = (kiro_cli.IDENTITY_HEADER_READS - 1) * kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S
@@ -231,7 +231,7 @@ def _kiro_v3_worst_successful_init_s(t: int) -> float:
 
 def _client_init_wait_s(t: int) -> float:
     """What the client waits for init at T, after the server's confirm-and-resubmit loop."""
-    from cli_agent_orchestrator.services import terminal_service
+    from museloop.services import terminal_service
 
     confirm = terminal_service._DEFERRED_SUBMIT_CONFIRM_TIMEOUT * (
         1 + terminal_service._DEFERRED_SUBMIT_MAX_RESUBMITS
@@ -269,7 +269,7 @@ def test_init_allowance_floors_are_the_provider_modules_constants():
     """Review on PR #1002, P3-3: the allowance must not carry its own copy of a
     provider floor. The provider constants are the ones ``initialize`` spends,
     so a change there must change the allowance here without a second edit."""
-    from cli_agent_orchestrator.providers import antigravity_cli, kimi_cli
+    from museloop.providers import antigravity_cli, kimi_cli
 
     with (
         patch.object(antigravity_cli, "READY_TIMEOUT_FLOOR_S", 1000.0),
@@ -283,7 +283,7 @@ def test_init_allowance_floors_are_the_provider_modules_constants():
 
 def test_synchronous_create_timeout_widens_only_the_read_half():
     """``timeout=`` as a scalar covers connect AND read, so a widened scalar
-    makes an unreachable cao-server take minutes to report -- the objection
+    makes an unreachable museloop-server take minutes to report -- the objection
     recorded in ``test_launch_create_call_keeps_mcp_request_timeout``. A
     ``(connect, read)`` tuple widens only the wait that needs it."""
     connect, read = synchronous_create_timeout(None, _SETTINGS)
@@ -293,14 +293,14 @@ def test_synchronous_create_timeout_widens_only_the_read_half():
 
 def test_synchronous_create_timeout_reads_settings_when_none_passed():
     with patch(
-        "cli_agent_orchestrator.services.settings_service.get_server_settings",
+        "museloop.services.settings_service.get_server_settings",
         return_value=_SETTINGS,
     ):
         assert synchronous_create_timeout() == (_CONNECT_TIMEOUT_S, 430.0)
 
 
-@pytest.mark.parametrize("set_cao_home", [True, False])
-def test_mcp_ephemeral_init_allowance_never_connects_registry(tmp_path, set_cao_home):
+@pytest.mark.parametrize("set_museloop_home", [True, False])
+def test_mcp_ephemeral_init_allowance_never_connects_registry(tmp_path, set_museloop_home):
     """Exercise the three MCP caller aliases in a fresh process with a live profile."""
     import json
     import os
@@ -309,8 +309,8 @@ def test_mcp_ephemeral_init_allowance_never_connects_registry(tmp_path, set_cao_
 
     home = tmp_path / "home"
     home.mkdir()
-    cao = tmp_path / "cao" if set_cao_home else home / ".aws" / "cli-agent-orchestrator"
-    live = cao / "ephemeral" / "live"
+    museloop = tmp_path / "museloop" if set_museloop_home else home / ".museloop"
+    live = museloop / "ephemeral" / "live"
     live.mkdir(parents=True)
     (live / "ACDC-reviewer-1a2b.md").write_text(
         "---\nname: ACDC-reviewer-1a2b\ndescription: test\nprovider: claude_code\n"
@@ -319,11 +319,11 @@ def test_mcp_ephemeral_init_allowance_never_connects_registry(tmp_path, set_cao_
     env = {
         key: value
         for key, value in os.environ.items()
-        if not key.startswith(("CAO_", "HERDR_", "TMUX"))
+        if not key.startswith(("MUSELOOP_", "HERDR_", "TMUX"))
     }
-    env.update(HOME=str(home), TMUX_TMPDIR=str(tmp_path / "tmux"), CAO_API_PORT="9")
-    if set_cao_home:
-        env["CAO_HOME_DIR"] = str(cao)
+    env.update(HOME=str(home), TMUX_TMPDIR=str(tmp_path / "tmux"), MUSELOOP_API_PORT="9")
+    if set_museloop_home:
+        env["MUSELOOP_HOME_DIR"] = str(museloop)
     script = """
 import json
 from sqlalchemy.engine import Engine
@@ -333,10 +333,10 @@ def spy(self, *args, **kwargs):
     seen.append(str(self.url))
     return original(self, *args, **kwargs)
 Engine.connect = spy
-from cli_agent_orchestrator.mcp_server import server, app_tools
-from cli_agent_orchestrator.ops_mcp_server import server as ops
-from cli_agent_orchestrator.utils import orchestration
-from cli_agent_orchestrator.constants import DATABASE_FILE
+from museloop.mcp_server import server, app_tools
+from museloop.ops_mcp_server import server as ops
+from museloop.utils import orchestration
+from museloop.constants import DATABASE_FILE
 settings = {'provider_init_timeout': 60, 'mcp_request_timeout': 30}
 results = [caller.synchronous_create_timeout('ACDC-reviewer-1a2b', settings)
            for caller in (orchestration, app_tools, ops)]

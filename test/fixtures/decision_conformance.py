@@ -11,19 +11,19 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import DecisionRecordModel
-from cli_agent_orchestrator.decisions.engine import (
+from museloop.clients.database import DecisionRecordModel
+from museloop.decisions.engine import (
     DecisionEngine,
     DelegationRequest,
     prepare_launch,
 )
-from cli_agent_orchestrator.decisions.policy import DecisionInputError, PolicyBounds
-from cli_agent_orchestrator.decisions.registry import DeciderRegistry
-from cli_agent_orchestrator.decisions.settings import DecisionSettings, PointSettings
-from cli_agent_orchestrator.decisions.shadow import ShadowRunner
-from cli_agent_orchestrator.decisions.store import DecisionStore
-from cli_agent_orchestrator.decisions.targets import TargetKind
-from cli_agent_orchestrator.decisions.types import (
+from museloop.decisions.policy import DecisionInputError, PolicyBounds
+from museloop.decisions.registry import DeciderRegistry
+from museloop.decisions.settings import DecisionSettings, PointSettings
+from museloop.decisions.shadow import ShadowRunner
+from museloop.decisions.store import DecisionStore
+from museloop.decisions.targets import TargetKind
+from museloop.decisions.types import (
     POINTS,
     Decider,
     DecisionAnswer,
@@ -31,7 +31,7 @@ from cli_agent_orchestrator.decisions.types import (
     DecisionResponse,
     PointState,
 )
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
+from museloop.models.agent_profile import AgentProfile
 
 Behaviour = str
 
@@ -269,7 +269,7 @@ class EngineAdapter:
                 logs.append(record.getMessage())
 
         handler = Capture()
-        logger = logging.getLogger("cli_agent_orchestrator.decisions")
+        logger = logging.getLogger("museloop.decisions")
         logger.addHandler(handler)
         try:
             try:

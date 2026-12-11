@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.agent_plugins.validation import validate_plugin
+from museloop.agent_plugins.validation import validate_plugin
 
 from .conftest import build_plugin
 from .test_store import make_record
@@ -64,7 +64,7 @@ class TestCommitPinnedCloneClearsStaging:
         reaches it for a full 40-hex pin, and the leftover-tree condition is a
         recovery path rather than something a normal call produces.
         """
-        from cli_agent_orchestrator.agent_plugins import resolver as rmod
+        from museloop.agent_plugins import resolver as rmod
 
         staged = tmp_path / "stage"
         staged.mkdir()
@@ -82,7 +82,7 @@ class TestCommitPinnedCloneClearsStaging:
     @pytest.mark.parametrize("kind", ["file", "symlink"])
     def test_git_metadata_is_removed_without_following_it(self, tmp_path, kind):
         """A `.git` file (worktree pointer) or symlink must be unlinked, not traversed."""
-        from cli_agent_orchestrator.agent_plugins import resolver as rmod
+        from museloop.agent_plugins import resolver as rmod
 
         staged = tmp_path / "staged"
         staged.mkdir()
@@ -103,7 +103,7 @@ class TestCommitPinnedCloneClearsStaging:
         assert canary.is_file(), "the symlink target was followed and deleted"
 
     def test_a_real_git_directory_is_removed(self, tmp_path):
-        from cli_agent_orchestrator.agent_plugins import resolver as rmod
+        from museloop.agent_plugins import resolver as rmod
 
         staged = tmp_path / "staged2"
         (staged / ".git").mkdir(parents=True)
@@ -114,7 +114,7 @@ class TestCommitPinnedCloneClearsStaging:
         assert not (staged / ".git").exists()
 
     def test_absent_git_metadata_is_a_no_op(self, tmp_path):
-        from cli_agent_orchestrator.agent_plugins import resolver as rmod
+        from museloop.agent_plugins import resolver as rmod
 
         staged = tmp_path / "staged3"
         staged.mkdir()
@@ -123,7 +123,7 @@ class TestCommitPinnedCloneClearsStaging:
 
     def test_a_git_file_is_removed_without_following_it(self, tmp_path, monkeypatch):
         """A `.git` *file* (worktree pointer) must be unlinked, not traversed."""
-        from cli_agent_orchestrator.agent_plugins import resolver as rmod
+        from museloop.agent_plugins import resolver as rmod
 
         def fake_run(args, *, what, cwd=None, **k):
             if cwd is not None and args[:1] in (["checkout"], ["fetch"]):
@@ -143,14 +143,14 @@ class TestCommitPinnedCloneClearsStaging:
 class TestOpencodeCollisionSnapshotShape:
     def test_a_non_object_mcp_section_is_treated_as_empty(self, monkeypatch, tmp_path):
         """A hand-edited opencode.json must not break collision detection."""
-        from cli_agent_orchestrator.services import install_service as isvc
-        from cli_agent_orchestrator.utils import opencode_config as cfg_module
+        from museloop.services import install_service as isvc
+        from museloop.utils import opencode_config as cfg_module
 
         # `read_config`/`upsert_mcp_server` are patched on `isvc`, but the grant
         # helpers are called through `opencode_config`, so this test has always
         # written the developer's real `~/.aws/opencode/opencode.json` — a
         # pre-existing leak, not one review 3 introduced (it now also writes the
-        # `cao-grants.json` sidecar there). Redirect the module global so it cannot;
+        # `museloop-grants.json` sidecar there). Redirect the module global so it cannot;
         # every other fixture in the suite isolates the same way.
         monkeypatch.setattr(
             cfg_module, "OPENCODE_CONFIG_FILE", tmp_path / "opencode" / "opencode.json"
@@ -161,7 +161,7 @@ class TestOpencodeCollisionSnapshotShape:
             isvc, "upsert_mcp_server", lambda name, cfg: written.setdefault(name, cfg)
         )
 
-        from cli_agent_orchestrator.agent_plugins.mcp_delivery import McpDeliveryResult
+        from museloop.agent_plugins.mcp_delivery import McpDeliveryResult
 
         isvc._materialize_opencode_mcp(
             "worker",
@@ -180,13 +180,13 @@ class TestOpencodeCollisionSnapshotShape:
 
 class TestRefreshBookkeeping:
     def test_no_agent_context_dir_means_nothing_to_refresh(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.services import install_service as isvc
+        from museloop.services import install_service as isvc
 
         monkeypatch.setattr(isvc, "AGENT_CONTEXT_DIR", tmp_path / "absent")
         assert isvc.refresh_installed_agents_for_plugin_mcp() == []
 
     def test_a_failed_provider_refresh_is_logged_and_omitted(self, tmp_path, monkeypatch, caplog):
-        from cli_agent_orchestrator.services import install_service as isvc
+        from museloop.services import install_service as isvc
 
         ctx = tmp_path / "agent-context"
         ctx.mkdir()
@@ -216,8 +216,8 @@ class TestRefreshBookkeeping:
 
 class TestPluginRemoveGenericErrorMapping:
     def test_an_unexpected_error_is_still_a_click_exception(self, monkeypatch, store, tmp_path):
-        """No traceback may escape `cao plugin remove`, whatever the cause."""
-        from cli_agent_orchestrator.cli.commands import agent_plugin as mod
+        """No traceback may escape `museloop plugin remove`, whatever the cause."""
+        from museloop.cli.commands import agent_plugin as mod
 
         source = build_plugin(tmp_path / "src", "demo", skills=["alpha"])
         store.publish(source, make_record("demo", skill_names=("alpha",)))
@@ -238,10 +238,10 @@ class TestPluginRemoveGenericErrorMapping:
 class TestMarkdownLinkScanSkipsGeneratedPackageSkills:
     def test_a_generated_package_skill_copy_is_not_scanned_twice(self, tmp_path, monkeypatch):
         """The packages mirror `skills/`, so scanning both double-reports links."""
-        from cli_agent_orchestrator.utils import markdown_links as ml
+        from museloop.utils import markdown_links as ml
 
         repo = tmp_path / "repo"
-        generated = repo / ml._GENERATED_PACKAGE_ROOT / "cao" / ml._GENERATED_PACKAGE_SKILLS / "s"
+        generated = repo / ml._GENERATED_PACKAGE_ROOT / "museloop" / ml._GENERATED_PACKAGE_SKILLS / "s"
         generated.mkdir(parents=True)
         (generated / "SKILL.md").write_text("[x](./nope.md)\n", encoding="utf-8")
         plain = repo / "docs"

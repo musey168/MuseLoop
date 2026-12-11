@@ -13,12 +13,12 @@ live connection).
 
 TEST VEHICLE -- deliberate design decision, documented here per the honesty standard
 ====================================================================================
-The functional-design plan (Step 1) called for a real ``cao-server`` subprocess via the
-shipped ``cao_server`` session fixture. We deliberately do NOT use it here, for a reason
+The functional-design plan (Step 1) called for a real ``museloop-server`` subprocess via the
+shipped ``museloop_server`` session fixture. We deliberately do NOT use it here, for a reason
 that must be disclosed rather than papered over:
 
 - There is no in-process real-server fixture that CI can rely on. ``test/e2e``'s
-  ``require_cao_server`` SKIPS the entire e2e session when no server is listening, and CI
+  ``require_museloop_server`` SKIPS the entire e2e session when no server is listening, and CI
   runs none -- so a subprocess-based guard would be a session-wide SKIP in CI, i.e. no
   guard at all. A guard that silently skips is exactly the #516 failure mode in a new
   costume.
@@ -39,10 +39,10 @@ that must be disclosed rather than papered over:
 
 DOCUMENTED LIMITATIONS (disclosed, never a passing stub):
 - TestClient exercises the real app in-process but CANNOT prove true cross-OS-process
-  durability across an actual server restart, nor the real ``cao`` CLI / ``cao-mcp-server``
+  durability across an actual server restart, nor the real ``museloop`` CLI / ``museloop-mcp-server``
   clients (which speak real ``requests`` to a listening socket the in-process transport
   does not expose). Those -- and the AA-3 CLI Ctrl-C-detaches-not-cancels behavior, which
-  is a property of the CLI follower process -- remain owned by the real-``cao-server`` e2e
+  is a property of the CLI follower process -- remain owned by the real-``museloop-server`` e2e
   suite and the per-unit CLI/MCP tests. This module proves server-side composition; it
   does not claim to prove the client-process surfaces or physical restart durability.
 - U10 live-event following (``events --follow`` / SSE) is now UNBLOCKED (#504's U4 SSE
@@ -69,17 +69,17 @@ from unittest import mock
 
 import pytest
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.models.terminal import AgentStepResult, TerminalStatus
-from cli_agent_orchestrator.models.workflow import (
+from museloop.api.main import app
+from museloop.models.terminal import AgentStepResult, TerminalStatus
+from museloop.models.workflow import (
     ScriptSpec,
     StepState,
     WorkflowSpec,
     WorkflowStep,
 )
-from cli_agent_orchestrator.models.workflow_runtime import StepOutputRecord
-from cli_agent_orchestrator.plugins import PluginRegistry
-from cli_agent_orchestrator.services import workflow_journal, workflow_service
+from museloop.models.workflow_runtime import StepOutputRecord
+from museloop.plugins import PluginRegistry
+from museloop.services import workflow_journal, workflow_service
 
 # Poll budget for driving a run to a terminal state under the portal loop. Each GET
 # pumps the loop so the background task advances between polls; the sleep yields the
@@ -96,9 +96,9 @@ _YAML_SPEC = WorkflowSpec(
 # A LONG-RUNNING script whose step sleeps well beyond harness/interrupt latency, so the
 # run is still RUNNING when a detached cancel or a mid-flight read lands (AA-3/AA-5
 # assumption). The sentinel line is what a completed script prints for its run output.
-_SCRIPT_LONG = "import time\ntime.sleep(30)\nprint('CAO_WORKFLOW_OUTPUT: {\"done\": true}')\n"
+_SCRIPT_LONG = "import time\ntime.sleep(30)\nprint('MUSELOOP_WORKFLOW_OUTPUT: {\"done\": true}')\n"
 # A fast script that completes on its own (bounded), for the happy-path composed flow.
-_SCRIPT_FAST = "import time\ntime.sleep(0.2)\nprint('CAO_WORKFLOW_OUTPUT: {\"done\": true}')\n"
+_SCRIPT_FAST = "import time\ntime.sleep(0.2)\nprint('MUSELOOP_WORKFLOW_OUTPUT: {\"done\": true}')\n"
 
 
 # ---------------------------------------------------------------------------
@@ -112,13 +112,13 @@ def journal_db(monkeypatch, tmp_path):
     ``_migrate_workflow_run*`` migrators). Clears the process-local registry / drive set
     on both sides so no run leaks between tests.
     """
-    from cli_agent_orchestrator.clients.database import (
+    from museloop.clients.database import (
         _migrate_workflow_run,
         _migrate_workflow_run_step,
     )
 
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_run()
     _migrate_workflow_run_step()
     # issue #583 Bolt 3 (``approval-enforcement-default``): approval enforcement defaults ON, so an
@@ -127,12 +127,12 @@ def journal_db(monkeypatch, tmp_path):
     # turned off through the real setting rather than by patching the gate out.
     import json as _json
 
-    from cli_agent_orchestrator.services import settings_service as _settings
+    from museloop.services import settings_service as _settings
 
     _gate_off = tmp_path / "settings.json"
     _gate_off.write_text(_json.dumps({"workflow": {"require_approval": False}}))
     monkeypatch.setattr(_settings, "SETTINGS_FILE", _gate_off)
-    monkeypatch.delenv("CAO_WORKFLOW_REQUIRE_APPROVAL", raising=False)
+    monkeypatch.delenv("MUSELOOP_WORKFLOW_REQUIRE_APPROVAL", raising=False)
     workflow_service.run_registry.clear()
     workflow_service._active_drives.clear()
     yield db_path
@@ -158,7 +158,7 @@ def portal_client(journal_db):
 def _point_spec(monkeypatch, spec) -> None:
     """Resolve every ``get_workflow`` lookup to ``spec`` (both submit arms use it)."""
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.get_workflow",
+        "museloop.services.workflow_spec_service.get_workflow",
         lambda name_or_path, scan_dir=None: spec,
     )
 
@@ -181,8 +181,8 @@ def _instant_yaml_leaf() -> Callable:
     """
 
     async def _leaf(*args, **kwargs):
-        run_id = kwargs["env_vars"]["CAO_WORKFLOW_RUN_ID"]
-        step_id = kwargs["env_vars"]["CAO_WORKFLOW_STEP_ID"]
+        run_id = kwargs["env_vars"]["MUSELOOP_WORKFLOW_RUN_ID"]
+        step_id = kwargs["env_vars"]["MUSELOOP_WORKFLOW_STEP_ID"]
         workflow_service.step_output_store.put(
             run_id,
             step_id,
@@ -209,7 +209,7 @@ def _long_yaml_leaf() -> Callable:
     ``StepCancelledError`` the instant the engine sets the event, so the real drive
     converges the run to CANCELLED through its real code path (not a shortcut).
     """
-    from cli_agent_orchestrator.services.agent_step import StepCancelledError
+    from museloop.services.agent_step import StepCancelledError
 
     async def _leaf(*args, **kwargs):
         cancel_event = kwargs["cancel_event"]
@@ -596,7 +596,7 @@ def test_u10_live_event_following_renders_ordered_progress_and_declared_gap():
     run.completed frame with exit 0."""
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands.workflow import workflow
+    from museloop.cli.commands.workflow import workflow
 
     stream = _sse_stream_resp(
         _u10_event_frame(19, "step.completed", "s1", "completed"),
@@ -607,10 +607,10 @@ def test_u10_live_event_following_renders_ordered_progress_and_declared_gap():
     # to assert the interactive progress + gap lines.
     with (
         mock.patch(
-            "cli_agent_orchestrator.cli.commands.workflow.api_http.get", return_value=stream
+            "museloop.cli.commands.workflow.api_http.get", return_value=stream
         ),
         mock.patch(
-            "cli_agent_orchestrator.cli.commands.workflow._machine_mode", return_value=False
+            "museloop.cli.commands.workflow._machine_mode", return_value=False
         ),
     ):
         result = CliRunner().invoke(workflow, ["events", "run1"])
@@ -631,7 +631,7 @@ def test_u10_follower_does_not_infer_gap_from_seq_numbering():
     infers gaps from numbering instead of consuming the ``event: gap`` frame."""
     from click.testing import CliRunner
 
-    from cli_agent_orchestrator.cli.commands.workflow import workflow
+    from museloop.cli.commands.workflow import workflow
 
     stream = _sse_stream_resp(
         _u10_event_frame(19, "step.completed", "s1", "completed"),
@@ -639,7 +639,7 @@ def test_u10_follower_does_not_infer_gap_from_seq_numbering():
         _u10_event_frame(23, "run.completed", None, "completed"),
     )
     with mock.patch(
-        "cli_agent_orchestrator.cli.commands.workflow.api_http.get", return_value=stream
+        "museloop.cli.commands.workflow.api_http.get", return_value=stream
     ):
         result = CliRunner().invoke(workflow, ["events", "run1"])
     assert result.exit_code == 0

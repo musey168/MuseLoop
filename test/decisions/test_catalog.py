@@ -10,8 +10,8 @@ import sys
 
 import pytest
 
-from cli_agent_orchestrator.decisions import catalog as cat
-from cli_agent_orchestrator.decisions.catalog import MatchCatalog, ModelFacts, load_catalog
+from museloop.decisions import catalog as cat
+from museloop.decisions.catalog import MatchCatalog, ModelFacts, load_catalog
 
 TIERS = {
     "claude_code": {"medium": "claude-sonnet-5-5", "large": "claude-opus-5-5"},
@@ -230,7 +230,7 @@ def test_bad_model_ids_and_providers_are_dropped_without_echoing_them():
     assert loaded.valid and loaded.model_count() == 3
     assert loaded.warnings == (
         "decisions.match.models.codex.<invalid> is not a valid model id; declaration dropped",
-        "decisions.match.models.not_a_cli is not a CAO provider; dropped",
+        "decisions.match.models.not_a_cli is not a MUSELOOP provider; dropped",
         "decisions.match.models.copilot_cli must be an object; dropped",
     )
     assert all("rm -rf" not in warning for warning in loaded.warnings)
@@ -356,7 +356,7 @@ def test_the_canonical_form_ignores_insertion_order_and_drops_bad_entries():
 
 
 def test_the_hash_is_the_stores_hmac_under_the_records_key(tmp_path):
-    from cli_agent_orchestrator.decisions.hashing import KeyCache
+    from museloop.decisions.hashing import KeyCache
 
     key_path = tmp_path / "decision-hash.key"
     assert cat.read_hash_key(key_path) is None
@@ -432,7 +432,7 @@ def test_check_passes_a_clean_catalog_and_fails_an_invalid_one():
 def test_status_shows_a_summary_never_the_catalog():
     from dataclasses import asdict
 
-    from cli_agent_orchestrator.decisions.settings import DecisionSettings
+    from museloop.decisions.settings import DecisionSettings
 
     snapshot = DecisionSettings(match_catalog=load(block()))
     view = cat.status_view(asdict(snapshot), snapshot)
@@ -448,8 +448,8 @@ def test_status_shows_a_summary_never_the_catalog():
 
 
 def test_settings_build_the_catalog_from_the_same_read_as_model_tiers():
-    from cli_agent_orchestrator.decisions.settings import load_settings
-    from cli_agent_orchestrator.services import settings_service
+    from museloop.decisions.settings import load_settings
+    from museloop.services import settings_service
 
     settings_service._save({"model_tiers": TIERS, "decisions": {"match": block()}})
     loaded = load_settings()
@@ -459,7 +459,7 @@ def test_settings_build_the_catalog_from_the_same_read_as_model_tiers():
 
 _PROBE = r"""
 import json
-from cli_agent_orchestrator.decisions import catalog as cat
+from museloop.decisions import catalog as cat
 tiers = {"claude_code": {"medium": "m1", "large": "m2"}, "codex": {"medium": "c1"}}
 value = {"version": 1, "ignore_features": ["read_only", "long_context"], "models": {
     "codex": {"c1": {"context_tokens": 5, "cost": "low", "good_for": ["read_only", "deep_reasoning"]},

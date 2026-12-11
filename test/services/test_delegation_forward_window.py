@@ -18,7 +18,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     create_delegation_edge,
     create_inbox_message,
     create_terminal,
@@ -27,21 +27,21 @@ from cli_agent_orchestrator.clients.database import (
     list_open_edges_out_of,
     mark_assign_edges_delivered,
 )
-from cli_agent_orchestrator.constants import DELEGATION_PICKUP_TIMEOUT_SECONDS
-from cli_agent_orchestrator.models.delegation import EdgeSource
-from cli_agent_orchestrator.models.inbox import MessageStatus
-from cli_agent_orchestrator.models.terminal import (
+from museloop.constants import DELEGATION_PICKUP_TIMEOUT_SECONDS
+from museloop.models.delegation import EdgeSource
+from museloop.models.inbox import MessageStatus
+from museloop.models.terminal import (
     TerminalInputBlockedError,
     TerminalInputBlockedReason,
     TerminalStatus,
 )
-from cli_agent_orchestrator.services import delegation_callback_service as svc
-from cli_agent_orchestrator.services import inbox_service as inbox_module
-from cli_agent_orchestrator.services import status_monitor as monitor_module
-from cli_agent_orchestrator.services import terminal_service
-from cli_agent_orchestrator.services.herdr_inbox_service import HerdrInboxService
-from cli_agent_orchestrator.services.inbox_service import InboxService
-from cli_agent_orchestrator.services.status_monitor import StatusMonitor
+from museloop.services import delegation_callback_service as svc
+from museloop.services import inbox_service as inbox_module
+from museloop.services import status_monitor as monitor_module
+from museloop.services import terminal_service
+from museloop.services.herdr_inbox_service import HerdrInboxService
+from museloop.services.inbox_service import InboxService
+from museloop.services.status_monitor import StatusMonitor
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
@@ -69,7 +69,7 @@ def _forwards_to(receiver_id: str) -> list:
     return [
         m.message
         for m in get_inbox_messages(receiver_id, limit=50)
-        if m.message.startswith("[CAO auto-forward]")
+        if m.message.startswith("[MUSELOOP auto-forward]")
     ]
 
 
@@ -80,9 +80,9 @@ def world(monkeypatch):
     ``inside`` records ``(terminal_id, forwarded)`` for every evaluation made
     from inside a submit confirmation; ``screens`` is what each pane shows.
     """
-    create_terminal(TOP, "cao-s", "top", "claude_code", "supervisor")
-    create_terminal(SUP, "cao-s", "sup", "claude_code", "supervisor", caller_id=TOP)
-    create_terminal(W1, "cao-s", "w1", "claude_code", "developer", caller_id=SUP)
+    create_terminal(TOP, "museloop-s", "top", "claude_code", "supervisor")
+    create_terminal(SUP, "museloop-s", "sup", "claude_code", "supervisor", caller_id=TOP)
+    create_terminal(W1, "museloop-s", "w1", "claude_code", "developer", caller_id=SUP)
 
     monitor = StatusMonitor()
     monkeypatch.setattr(svc, "status_monitor", monitor)
@@ -92,7 +92,7 @@ def world(monkeypatch):
     monkeypatch.setattr(monitor_module, "provider_manager", no_provider)
     backend = MagicMock()
     backend.supports_event_inbox.return_value = False
-    monkeypatch.setattr("cli_agent_orchestrator.backends.registry._backend", backend)
+    monkeypatch.setattr("museloop.backends.registry._backend", backend)
     monkeypatch.setattr(inbox_module, "INBOX_SUBMIT_CONFIRMATION", True)
 
     screens = {TOP: "TOP ANSWER", SUP: "SUP PREVIOUS ANSWER", W1: "PREVIOUS ANSWER"}
@@ -274,7 +274,7 @@ class TestDeliveryNeverPickedUp:
         svc.sweep()
 
         (forward,) = _pickup_timeouts_to(SUP)
-        assert forward.startswith(f"[CAO auto-forward] Worker {W1} (profile developer) ")
+        assert forward.startswith(f"[MUSELOOP auto-forward] Worker {W1} (profile developer) ")
         assert "may not have been picked up" in forward
         assert (
             "Check its terminal before you send the message again: "
@@ -298,7 +298,7 @@ class TestHerdrReportsTheTurnStart:
     def herdr(self, world, monkeypatch):
         backend = MagicMock()
         backend.supports_event_inbox.return_value = True
-        monkeypatch.setattr("cli_agent_orchestrator.backends.registry._backend", backend)
+        monkeypatch.setattr("museloop.backends.registry._backend", backend)
         monkeypatch.setattr(monitor_module, "status_monitor", world.monitor)
         # herdr derives status on demand; here it reads the previous turn's "done".
         monkeypatch.setattr(world.monitor, "get_status", lambda _t: TerminalStatus.COMPLETED)
@@ -395,7 +395,7 @@ def _notices_to(receiver_id: str) -> list:
     return [
         m.message
         for m in get_inbox_messages(receiver_id, limit=50)
-        if m.message.startswith("[CAO delivery failed]")
+        if m.message.startswith("[MUSELOOP delivery failed]")
     ]
 
 
@@ -432,7 +432,7 @@ class TestEdgesThatCanNeverBeArmed:
         # been typed, says so (reply-delivery-failure ruling on edge notices).
         (notice,) = _notices_to(SUP)
         lost_id = next(m.id for m in get_inbox_messages(W1, limit=5) if m.message == "lost")
-        assert notice.startswith("[CAO delivery failed] Your message")
+        assert notice.startswith("[MUSELOOP delivery failed] Your message")
         assert f"worker {W1} (profile developer)" in notice
         assert f"delivered: {reason}." in notice
         assert "Check the worker's terminal before you send it again." in notice
@@ -498,7 +498,7 @@ class TestEdgesThatCanNeverBeArmed:
         assert list_open_edges_out_of(SUP) == []
         (notice,) = get_inbox_messages(SUP, limit=50, status=MessageStatus.PENDING)
         assert notice.message == (
-            f"[CAO delivery failed] cao-server restarted before the task for worker {W1} "
+            f"[MUSELOOP delivery failed] museloop-server restarted before the task for worker {W1} "
             "(profile developer) was delivered. Check the worker's terminal; it may never "
             "have received the task."
         )
@@ -514,5 +514,5 @@ class TestEdgesThatCanNeverBeArmed:
         svc.handle_worker_ended(W1, "reached ERROR", may_be_running=True)
         assert len(_notices_to(SUP)) == 1
         assert not any(
-            m.message.startswith("[CAO worker ended]") for m in get_inbox_messages(SUP, limit=50)
+            m.message.startswith("[MUSELOOP worker ended]") for m in get_inbox_messages(SUP, limit=50)
         )

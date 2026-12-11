@@ -23,22 +23,22 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import WebSocketDisconnect
 
-from cli_agent_orchestrator.api import main as main_module
-from cli_agent_orchestrator.backends.base import TerminalBackendError
-from cli_agent_orchestrator.clients.database import create_terminal as db_create
-from cli_agent_orchestrator.clients.tmux import TmuxLookupError
+from museloop.api import main as main_module
+from museloop.backends.base import TerminalBackendError
+from museloop.clients.database import create_terminal as db_create
+from museloop.clients.tmux import TmuxLookupError
 
 _TID, _TID_B = "5a1e0c42", "5a1e0c43"
 _SCOPE, _PANE, _PANE_B = "@3", "%7", "%8"
-_ARGV = ["tmux", "attach-session", "-t", "caoweb-x"]
+_ARGV = ["tmux", "attach-session", "-t", "museloopweb-x"]
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
 
 @pytest.fixture(autouse=True)
 def _rows(isolated_memory_db):
-    db_create(_TID, "cao-session", "worker-abcd", "claude_code", "developer")
-    db_create(_TID_B, "cao-session", "worker-efgh", "claude_code", "developer")
+    db_create(_TID, "museloop-session", "worker-abcd", "claude_code", "developer")
+    db_create(_TID_B, "museloop-session", "worker-efgh", "claude_code", "developer")
 
 
 @pytest.fixture(autouse=True)

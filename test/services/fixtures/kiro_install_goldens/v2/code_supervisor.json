@@ -2,7 +2,7 @@
   "name": "code_supervisor",
   "description": "Coding Supervisor Agent in a multi-agent system",
   "tools": [
-    "@cao-mcp-server",
+    "@museloop-mcp-server",
     "fs_read",
     "glob",
     "grep",
@@ -10,7 +10,7 @@
     "read"
   ],
   "allowedTools": [
-    "@cao-mcp-server",
+    "@museloop-mcp-server",
     "fs_read",
     "fs_list"
   ],
@@ -21,9 +21,9 @@
     "skill://<ROOT>/skills/*/SKILL.md"
   ],
   "mcpServers": {
-    "cao-mcp-server": {
+    "museloop-mcp-server": {
       "type": "stdio",
-      "command": "/fixture/bin/cao-mcp-server",
+      "command": "/fixture/bin/museloop-mcp-server",
       "args": [],
       "timeout": 1200000
     }

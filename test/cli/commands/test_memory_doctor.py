@@ -1,14 +1,14 @@
-"""Safety contract for ``cao memory doctor --fixtures``."""
+"""Safety contract for ``museloop memory doctor --fixtures``."""
 
 from pathlib import Path
 
 from click.testing import CliRunner
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.cli.commands import memory as command_module
-from cli_agent_orchestrator.cli.commands.memory import memory
-from cli_agent_orchestrator.clients.database import MemoryMetadataModel
-from cli_agent_orchestrator.services.memory_service import MemoryService
+from museloop.cli.commands import memory as command_module
+from museloop.cli.commands.memory import memory
+from museloop.clients.database import MemoryMetadataModel
+from museloop.services.memory_service import MemoryService
 
 
 def _fixture_home(tmp_path: Path, monkeypatch) -> tuple[Path, tuple[Path, ...]]:

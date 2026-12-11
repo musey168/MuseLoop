@@ -1,4 +1,4 @@
-"""``cao skills`` against the agent-plugin lifecycle and projection (R6, R7).
+"""``museloop skills`` against the agent-plugin lifecycle and projection (R6, R7).
 
 Two defects this PR introduced, both in ``cli/commands/skills.py``:
 
@@ -29,16 +29,16 @@ from typing import Callable, Iterator
 import pytest
 from click.testing import CliRunner
 
-from cli_agent_orchestrator.agent_plugins import installer as installer_module
-from cli_agent_orchestrator.agent_plugins.installer import install
-from cli_agent_orchestrator.agent_plugins.models import PluginSource
-from cli_agent_orchestrator.agent_plugins.projection import (
+from museloop.agent_plugins import installer as installer_module
+from museloop.agent_plugins.installer import install
+from museloop.agent_plugins.models import PluginSource
+from museloop.agent_plugins.projection import (
     MARKER_FILENAME,
     rebuild_projection,
 )
-from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
-from cli_agent_orchestrator.cli.commands import skills as skills_module
-from cli_agent_orchestrator.cli.main import cli
+from museloop.agent_plugins.store import InstalledPluginStore
+from museloop.cli.commands import skills as skills_module
+from museloop.cli.main import cli
 
 from .conftest import build_plugin
 
@@ -70,18 +70,18 @@ def world(tmp_path, monkeypatch):
     skills_dir = tmp_path / "skills"
     skills_dir.mkdir()
 
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
+    monkeypatch.setattr("museloop.agent_plugins.store.AGENT_PLUGINS_DIR", plugins_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
+        "museloop.agent_plugins.store.AGENT_PLUGIN_DATA_DIR", data_dir
     )
-    monkeypatch.setattr("cli_agent_orchestrator.agent_plugins.projection.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.utils.skills.SKILLS_DIR", skills_dir)
-    monkeypatch.setattr("cli_agent_orchestrator.cli.commands.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.agent_plugins.projection.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.utils.skills.SKILLS_DIR", skills_dir)
+    monkeypatch.setattr("museloop.cli.commands.skills.SKILLS_DIR", skills_dir)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.agent_plugins.installer._refresh_agent_artifacts", lambda: None
+        "museloop.agent_plugins.installer._refresh_agent_artifacts", lambda: None
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.cli.commands.skills._refresh_installed_agents", lambda: None
+        "museloop.cli.commands.skills._refresh_installed_agents", lambda: None
     )
 
     return {
@@ -163,7 +163,7 @@ class TestABusyStoreIsReportedNotLeaked:
     """R6 — the handler that could never fire.
 
     The completion predicate from requirements R6: a test holding the lifecycle
-    lock and running ``cao skills add --force`` sees *"Refusing to replace the
+    lock and running ``museloop skills add --force`` sees *"Refusing to replace the
     skill … Nothing was changed"*.
     """
 
@@ -273,8 +273,8 @@ class TestRemovingAProjectedSkill:
     """R7 — ``remove()`` crashed on a symlink and silently lost to the next rebuild.
 
     Semantics implemented: a plugin-owned projection is **refused** with a pointer
-    to ``cao plugin remove`` (design.md §3.2). Unlinking it would let
-    ``cao skills remove`` delete plugin-owned content, which is the category
+    to ``museloop plugin remove`` (design.md §3.2). Unlinking it would let
+    ``museloop skills remove`` delete plugin-owned content, which is the category
     confusion the projection-ownership work exists to prevent — and in copy mode it
     would be undone by the next ``rebuild_projection`` anyway.
     """
@@ -299,7 +299,7 @@ class TestRemovingAProjectedSkill:
         assert "[Errno None]" not in result.output
         assert "Cannot call rmtree on a symbolic link" not in result.output
         assert result.exit_code != 0
-        assert "cao plugin remove" in result.output
+        assert "museloop plugin remove" in result.output
         assert "donor" in result.output
         assert projected.is_symlink(), "the projection was removed despite the refusal"
 
@@ -313,7 +313,7 @@ class TestRemovingAProjectedSkill:
         leaving the records describing a projection that is not on disk.
         """
         monkeypatch.setattr(
-            "cli_agent_orchestrator.services.settings_service.get_skill_projection_mode",
+            "museloop.services.settings_service.get_skill_projection_mode",
             lambda: "copy",
         )
         _install_donor(world, "shared-skill")
@@ -324,7 +324,7 @@ class TestRemovingAProjectedSkill:
         result = CliRunner().invoke(cli, ["skills", "remove", "shared-skill"])
 
         assert result.exit_code != 0
-        assert "cao plugin remove" in result.output
+        assert "museloop plugin remove" in result.output
         assert projected.is_dir(), "a copy-mode projection was deleted"
         assert world["store"].get("donor").projected_skill_names == ("shared-skill",)
 

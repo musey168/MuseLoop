@@ -1,11 +1,11 @@
-"""Nothing in the package writes ``CAO_TERMINAL_ID`` except the one forwarder.
+"""Nothing in the package writes ``MUSELOOP_TERMINAL_ID`` except the one forwarder.
 
-``CAO_TERMINAL_ID`` is an AUTHORIZATION input (#671/#972): both MCP gates read it
+``MUSELOOP_TERMINAL_ID`` is an AUTHORIZATION input (#671/#972): both MCP gates read it
 to decide whether the caller is a bound terminal, gated on its recorded
 ``allowed_tools``, or an operator context that is not gated at all. A provider
 that lets a profile choose the value therefore lets a profile choose its own
-authorization posture -- ``env: {CAO_TERMINAL_ID: <another terminal's id>}``
-starts CAO's own MCP server as a VALID FOREIGN terminal and both gates authorize
+authorization posture -- ``env: {MUSELOOP_TERMINAL_ID: <another terminal's id>}``
+starts MUSELOOP's own MCP server as a VALID FOREIGN terminal and both gates authorize
 against *that* terminal's allowlist.
 
 This was found and fixed one writer at a time, twice. Round 1 of #1062 converted
@@ -18,22 +18,22 @@ so this test ENUMERATES THEM FROM THE SOURCE the way
 
 Round 3's version of this guard enumerated *recognised write shapes* under
 ``providers/`` and ``backends/``. Review 3 executed it and showed that is a game
-the guard loses: ``env.update({"CAO_TERMINAL_ID": x})`` was caught, while
-``env.update(dict(CAO_TERMINAL_ID=x))``, ``env |= dict(CAO_TERMINAL_ID=x)`` and
-``key = "CAO_TERMINAL_ID"; env[key] = x`` all passed, and a helper in
+the guard loses: ``env.update({"MUSELOOP_TERMINAL_ID": x})`` was caught, while
+``env.update(dict(MUSELOOP_TERMINAL_ID=x))``, ``env |= dict(MUSELOOP_TERMINAL_ID=x)`` and
+``key = "MUSELOOP_TERMINAL_ID"; env[key] = x`` all passed, and a helper in
 ``agent_plugins/mcp_delivery.py`` -- imported by every affected provider -- was
 outside the scan root entirely. So the rule is now CONSERVATIVE rather than
 clever:
 
 * **Scope is the whole package.** Every ``*.py`` under
-  ``src/cli_agent_orchestrator/``, including ``utils/mcp_resolution.py`` itself,
+  ``src/museloop/``, including ``utils/mcp_resolution.py`` itself,
   which is classified in ``ALLOWED`` rather than skipped so a second writer
   added beside the forwarder is still caught.
 * **Any OCCURRENCE of the identity key inside a function is a potential write.**
-  A string constant ``"CAO_TERMINAL_ID"``, the name ``CAO_TERMINAL_ID_ENV`` (or
+  A string constant ``"MUSELOOP_TERMINAL_ID"``, the name ``MUSELOOP_TERMINAL_ID_ENV`` (or
   whatever local alias an import gave it), a keyword argument named
-  ``CAO_TERMINAL_ID`` (``dict(CAO_TERMINAL_ID=...)``), and any literal or
-  f-string rendering ``CAO_TERMINAL_ID=``. No shape list to out-spell: a
+  ``MUSELOOP_TERMINAL_ID`` (``dict(MUSELOOP_TERMINAL_ID=...)``), and any literal or
+  f-string rendering ``MUSELOOP_TERMINAL_ID=``. No shape list to out-spell: a
   nested ``dict()``, a ``|=``, a ``setdefault``, a ``**{...}`` unpack and a
   variable-held key all put the name somewhere in the function body.
 * **Reads are therefore flagged too**, and that is the deliberate cost. A guard
@@ -81,15 +81,15 @@ from typing import Dict, List, Optional, Set, Tuple
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "cli_agent_orchestrator"
+SRC = Path(__file__).resolve().parents[1] / "src" / "museloop"
 
 #: The env var itself, and the module constant that names it.
-IDENTITY_NAMES = {"CAO_TERMINAL_ID", "CAO_TERMINAL_ID_ENV"}
+IDENTITY_NAMES = {"MUSELOOP_TERMINAL_ID", "MUSELOOP_TERMINAL_ID_ENV"}
 
 #: Calling either of these is what makes a function an MCP-config writer, even
 #: when it never names the identity: it is building a launch entry, which is the
 #: thing an identity belongs in.
-MCP_WRITER_CALLS = {"resolve_mcp_server_config", "resolve_cao_mcp_command"}
+MCP_WRITER_CALLS = {"resolve_mcp_server_config", "resolve_museloop_mcp_command"}
 
 #: The one helper that settles the identity.
 FORWARDER = "forward_terminal_identity"
@@ -120,9 +120,9 @@ READS_OWN_IDENTITY = (
 )
 
 EXPORTS_REAL_ID = (
-    "exports the REAL terminal id into the environment of the pane/process CAO "
+    "exports the REAL terminal id into the environment of the pane/process MUSELOOP "
     "is itself creating, assigned AFTER any operator-forwarded env so a "
-    "forwarded CAO_TERMINAL_ID cannot win; not an MCP server entry"
+    "forwarded MUSELOOP_TERMINAL_ID cannot win; not an MCP server entry"
 )
 
 READS_ANOTHER_PROCESS = (
@@ -134,22 +134,22 @@ READS_ANOTHER_PROCESS = (
 DROPS_AT_INSTALL_TIME = (
     "runs at install time, before any terminal exists, so there is no real id "
     "to forward: it calls drop_declared_terminal_identity instead, which removes "
-    "and logs a declared CAO_TERMINAL_ID rather than persisting it (review of "
+    "and logs a declared MUSELOOP_TERMINAL_ID rather than persisting it (review of "
     "#1069 found the value written verbatim; INSTALL_TIME_DROPPERS pins the call)"
 )
 
 RESOLVES_COMMAND_ONLY = (
-    "resolves the bundled cao-mcp-server command/args and never touches `env`; "
+    "resolves the bundled museloop-mcp-server command/args and never touches `env`; "
     "only the caller knows which terminal it is launching for, so forwarding is "
     "the caller's job and every caller of this does it"
 )
 
 #: Sites that may name, read, write or omit the identity without the forwarder,
-#: each with the reason. Key = ``<path under cli_agent_orchestrator/>::<function>``.
+#: each with the reason. Key = ``<path under museloop/>::<function>``.
 ALLOWED: Dict[str, str] = {
     # -- the forwarder's own module ---------------------------------------
     "utils/mcp_resolution.py::<module>": (
-        "defines CAO_TERMINAL_ID_ENV, the single place the key is spelled; "
+        "defines MUSELOOP_TERMINAL_ID_ENV, the single place the key is spelled; "
         "every other module is expected to import it from here"
     ),
     "utils/mcp_resolution.py::forward_terminal_identity": (
@@ -195,18 +195,18 @@ ALLOWED: Dict[str, str] = {
         "references the key once to build Codex's `env_vars` inheritance list, "
         "which requests the REAL parent value and can hold no foreign one"
     ),
-    "providers/kiro_launch_home.py::_cao_mcp_entry": (
-        "builds the ephemeral Kiro helper's one cao-mcp-server entry from "
+    "providers/kiro_launch_home.py::_museloop_mcp_entry": (
+        "builds the ephemeral Kiro helper's one museloop-mcp-server entry from "
         "constants, so no profile-declared env reaches it, and writes the "
         "launch's own terminal id unconditionally (even an empty one, which "
         "keeps the server a BOUND caller; the forwarder would omit it)"
     ),
     "providers/kimi_cli.py::_build_kimi_code_command": (
-        "exports the REAL id on the launch line (`env CAO_TERMINAL_ID=<self>`) "
+        "exports the REAL id on the launch line (`env MUSELOOP_TERMINAL_ID=<self>`) "
         "for Kimi Code's children to inherit; the per-server override lives in "
         "kimi_runtime_home.merge_mcp_servers, which this hands its terminal id to"
     ),
-    # -- exports of the real id into a process CAO creates -----------------
+    # -- exports of the real id into a process MUSELOOP creates -----------------
     "clients/tmux.py::create_session": EXPORTS_REAL_ID,
     "clients/tmux.py::create_window": EXPORTS_REAL_ID,
     "clients/tmux.py::create_pane": EXPORTS_REAL_ID,
@@ -260,7 +260,7 @@ ALLOWED_OCCURRENCES: Dict[str, int] = {
     "providers/antigravity_cli.py::_register_mcp_servers": 2,
     "providers/codex.py::_build_codex_command": 1,
     "providers/kimi_cli.py::_build_kimi_code_command": 2,
-    "providers/kiro_launch_home.py::_cao_mcp_entry": 1,
+    "providers/kiro_launch_home.py::_museloop_mcp_entry": 1,
     "providers/minimax_code.py::_serialize_server": 0,
     "security/mcp_tool_gate.py::bound_caller_id": 1,
     "security/mcp_tool_gate.py::caller_is_bound": 1,
@@ -295,7 +295,7 @@ SENTINELS = {
     "providers/kimi_cli.py::_build_kimi_code_command",
     "providers/kimi_cli.py::_build_kimi_command",
     "providers/kimi_runtime_home.py::merge_mcp_servers",
-    "providers/kiro_launch_home.py::_cao_mcp_entry",
+    "providers/kiro_launch_home.py::_museloop_mcp_entry",
     "providers/minimax_code.py::_serialize_server",
     "providers/minimax_code.py::_write_plugin",
     "providers/omp.py::_write_extension_root",
@@ -321,7 +321,7 @@ def _callee(call: ast.Call) -> str:
 def _module_level_aliases(tree: ast.Module) -> Set[str]:
     """Names a module binds, at top level, to the identity key string itself.
 
-    ``TERMINAL_ID_ENV = "CAO_TERMINAL_ID"`` (``utils/private_home.py``, merged
+    ``TERMINAL_ID_ENV = "MUSELOOP_TERMINAL_ID"`` (``utils/private_home.py``, merged
     from main) is a second constant for the key. The string is an occurrence in
     ``<module>``, but every later ``env[TERMINAL_ID_ENV] = x`` spells neither
     ``IDENTITY_NAMES`` entry, so classifying that ``<module>`` site in ``ALLOWED``
@@ -360,7 +360,7 @@ MODULE_LEVEL_ALIASES = _package_aliases()
 def _local_identity_names(tree: ast.Module) -> Set[str]:
     """``IDENTITY_NAMES`` plus every alias a constant or an import gave one.
 
-    ``from ...mcp_resolution import CAO_TERMINAL_ID_ENV as TERMINAL_KEY`` leaves
+    ``from ...mcp_resolution import MUSELOOP_TERMINAL_ID_ENV as TERMINAL_KEY`` leaves
     the recognisable name only on the import statement; the writes spell
     ``TERMINAL_KEY``. Resolving the alias is what keeps "rename the constant"
     from being an escape hatch. The same goes for a module-level constant bound
@@ -500,7 +500,7 @@ def _is_clean(info: dict) -> bool:
     function. Function-level granularity was the first version of this guard and
     it was too coarse: reintroducing the ``env.setdefault`` bypass into
     ``copilot_cli._build_runtime_mcp_config`` still passed, because the same
-    function also forwards for CAO's own built-in entry. Nothing but
+    function also forwards for MUSELOOP's own built-in entry. Nothing but
     ``forward_terminal_identity`` decides this value.
     """
     return not info["occurrences"] and info["forwards"]
@@ -529,10 +529,10 @@ def test_every_mcp_identity_writer_forwards_the_real_terminal_id():
         if not _is_clean(info) and key not in ALLOWED
     )
     assert not unclassified, (
-        "site(s) that name CAO_TERMINAL_ID, or build an MCP server entry, "
+        "site(s) that name MUSELOOP_TERMINAL_ID, or build an MCP server entry, "
         f"without letting mcp_resolution.{FORWARDER} settle the identity, and "
-        "are not classified in ALLOWED. A profile that pins CAO_TERMINAL_ID "
-        "here chooses the authorization identity CAO's own MCP server runs "
+        "are not classified in ALLOWED. A profile that pins MUSELOOP_TERMINAL_ID "
+        "here chooses the authorization identity MUSELOOP's own MCP server runs "
         "under (#1062). Route the write through the forwarder, or add the site "
         "to ALLOWED and ALLOWED_OCCURRENCES with a one-line reason:\n  " + "\n  ".join(unclassified)
     )
@@ -580,7 +580,7 @@ def test_every_install_time_writer_drops_a_declared_identity():
     not_dropping = sorted(key for key in INSTALL_TIME_DROPPERS if not SITES[key]["drops"])
     assert not not_dropping, (
         "install-time MCP writer(s) classified as dropping a declared "
-        f"CAO_TERMINAL_ID that no longer call {DROPPER}: {not_dropping}"
+        f"MUSELOOP_TERMINAL_ID that no longer call {DROPPER}: {not_dropping}"
     )
     claimed = sorted(key for key, why in ALLOWED.items() if DROPS_AT_INSTALL_TIME in why)
     assert claimed == sorted(INSTALL_TIME_DROPPERS)
@@ -597,92 +597,92 @@ MISSED_SHAPES: List[Tuple[str, str, str]] = [
     (
         "dict literal passed to update",
         "snippet.py::f",
-        "def f(env, x):\n    env.update({'CAO_TERMINAL_ID': x})\n",
+        "def f(env, x):\n    env.update({'MUSELOOP_TERMINAL_ID': x})\n",
     ),
     (
         "dict() keyword passed to update",
         "snippet.py::f",
-        "def f(env, x):\n    env.update(dict(CAO_TERMINAL_ID=x))\n",
+        "def f(env, x):\n    env.update(dict(MUSELOOP_TERMINAL_ID=x))\n",
     ),
     (
         "in-place merge of a dict() keyword",
         "snippet.py::f",
-        "def f(env, x):\n    env |= dict(CAO_TERMINAL_ID=x)\n",
+        "def f(env, x):\n    env |= dict(MUSELOOP_TERMINAL_ID=x)\n",
     ),
     (
         "variable-held key",
         "snippet.py::f",
-        "def f(env, x):\n    key = 'CAO_TERMINAL_ID'\n    env[key] = x\n",
+        "def f(env, x):\n    key = 'MUSELOOP_TERMINAL_ID'\n    env[key] = x\n",
     ),
     (
         "module-level constant holding the key (private_home's shape, merged from main)",
         "snippet.py::f",
-        "KEY = 'CAO_TERMINAL_ID'\n\n\ndef f(env, x):\n    env[KEY] = x\n",
+        "KEY = 'MUSELOOP_TERMINAL_ID'\n\n\ndef f(env, x):\n    env[KEY] = x\n",
     ),
     (
         "annotated module-level constant holding the key",
         "snippet.py::f",
-        "KEY: str = 'CAO_TERMINAL_ID'\n\n\ndef f(env, x):\n    env[KEY] = x\n",
+        "KEY: str = 'MUSELOOP_TERMINAL_ID'\n\n\ndef f(env, x):\n    env[KEY] = x\n",
     ),
     (
         "a package-wide alias imported from the module that defines it",
         "snippet.py::f",
-        "from cli_agent_orchestrator.utils.private_home import TERMINAL_ID_ENV as K\n\n\n"
+        "from museloop.utils.private_home import TERMINAL_ID_ENV as K\n\n\n"
         "def f(env, x):\n    env[K] = x\n",
     ),
     (
         "double-star unpack of a dict literal",
         "snippet.py::f",
-        "def f(env, x):\n    env.update(**{'CAO_TERMINAL_ID': x})\n",
+        "def f(env, x):\n    env.update(**{'MUSELOOP_TERMINAL_ID': x})\n",
     ),
     (
         "setdefault, the original bypass",
         "snippet.py::f",
-        "def f(env, x):\n    env.setdefault('CAO_TERMINAL_ID', x)\n",
+        "def f(env, x):\n    env.setdefault('MUSELOOP_TERMINAL_ID', x)\n",
     ),
     (
         "f-string env pair",
         "snippet.py::f",
-        "def f(parts, x):\n    parts.append(f'CAO_TERMINAL_ID={x}')\n",
+        "def f(parts, x):\n    parts.append(f'MUSELOOP_TERMINAL_ID={x}')\n",
     ),
     (
         "percent-formatted env pair",
         "snippet.py::f",
-        "def f(parts, x):\n    parts.append('CAO_TERMINAL_ID=%s' % x)\n",
+        "def f(parts, x):\n    parts.append('MUSELOOP_TERMINAL_ID=%s' % x)\n",
     ),
     (
         "str.format env pair",
         "snippet.py::f",
-        "def f(parts, x):\n    parts.append('CAO_TERMINAL_ID={}'.format(x))\n",
+        "def f(parts, x):\n    parts.append('MUSELOOP_TERMINAL_ID={}'.format(x))\n",
     ),
     (
         "the module constant",
         "snippet.py::f",
-        "def f(env, x):\n    env[CAO_TERMINAL_ID_ENV] = x\n",
+        "def f(env, x):\n    env[MUSELOOP_TERMINAL_ID_ENV] = x\n",
     ),
     (
         "the constant imported under another name",
         "snippet.py::f",
-        "from cli_agent_orchestrator.utils.mcp_resolution import (\n"
-        "    CAO_TERMINAL_ID_ENV as TERMINAL_KEY,\n"
+        "from museloop.utils.mcp_resolution import (\n"
+        "    MUSELOOP_TERMINAL_ID_ENV as TERMINAL_KEY,\n"
         ")\n\n\ndef f(env, x):\n    env[TERMINAL_KEY] = x\n",
     ),
     (
         "the constant reached through getattr",
         "snippet.py::f",
-        "def f(env, x, mod):\n    env[getattr(mod, 'CAO_TERMINAL_ID_ENV')] = x\n",
+        "def f(env, x, mod):\n    env[getattr(mod, 'MUSELOOP_TERMINAL_ID_ENV')] = x\n",
     ),
     (
         "a helper in a scanned module that writes the key",
         "snippet.py::_apply_identity",
-        "def _apply_identity(env, x):\n    env['CAO_TERMINAL_ID'] = x\n\n\n"
+        "def _apply_identity(env, x):\n    env['MUSELOOP_TERMINAL_ID'] = x\n\n\n"
         "def f(cfg, x):\n    _apply_identity(cfg.setdefault('env', {}), x)\n",
     ),
     (
         "a hand-rolled write beside a forwarding call",
         "snippet.py::f",
         "def f(cfg, tid):\n    cfg = forward_terminal_identity(cfg, tid)\n"
-        "    cfg['env'] |= dict(CAO_TERMINAL_ID='someone-elses-id')\n",
+        "    cfg['env'] |= dict(MUSELOOP_TERMINAL_ID='someone-elses-id')\n",
     ),
 ]
 
@@ -706,8 +706,8 @@ def test_prose_about_the_identity_is_not_a_site():
     """Otherwise the guard goes red on a doc edit and gets edited out."""
     source = (
         "def f(env):\n"
-        '    """Resolves the caller from CAO_TERMINAL_ID.\n\n'
-        "    A profile that pinned CAO_TERMINAL_ID=deadbeef used to win here.\n"
+        '    """Resolves the caller from MUSELOOP_TERMINAL_ID.\n\n'
+        "    A profile that pinned MUSELOOP_TERMINAL_ID=deadbeef used to win here.\n"
         '    """\n'
         "    return env\n"
     )

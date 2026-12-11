@@ -8,8 +8,8 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from cli_agent_orchestrator.clients.database import _migrate_workflow_run
-from cli_agent_orchestrator.services import workflow_journal
+from museloop.clients.database import _migrate_workflow_run
+from museloop.services import workflow_journal
 
 
 @given(
@@ -23,7 +23,7 @@ def test_backstop_preserves_terminal_state(
 ) -> None:
     """A failure backstop cannot overwrite any terminal state or its finish time."""
     monkeypatch.setattr(
-        "cli_agent_orchestrator.constants.DATABASE_FILE", tmp_path / "property-journal.db"
+        "museloop.constants.DATABASE_FILE", tmp_path / "property-journal.db"
     )
     _migrate_workflow_run()
     run_id = str(uuid4())

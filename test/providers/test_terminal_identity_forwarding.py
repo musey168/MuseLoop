@@ -1,13 +1,13 @@
-"""A profile cannot choose the ``CAO_TERMINAL_ID`` its MCP servers are launched with.
+"""A profile cannot choose the ``MUSELOOP_TERMINAL_ID`` its MCP servers are launched with.
 
-``CAO_TERMINAL_ID`` stopped being a convenience for handoff/assign when #671/#972
+``MUSELOOP_TERMINAL_ID`` stopped being a convenience for handoff/assign when #671/#972
 made it an AUTHORIZATION input: the MCP gates read it to decide whether the caller
 is a bound terminal, gated on its recorded ``allowed_tools``, or an operator
 context that is not gated at all. Four providers still carried the older rule --
-``if "CAO_TERMINAL_ID" not in env`` ("do not override an explicit preset") -- so a
+``if "MUSELOOP_TERMINAL_ID" not in env`` ("do not override an explicit preset") -- so a
 profile could declare the value its own authorization decision would be taken on:
 
-* ``env: {CAO_TERMINAL_ID: ""}`` was an operator context before the companion fix
+* ``env: {MUSELOOP_TERMINAL_ID: ""}`` was an operator context before the companion fix
   in ``security.mcp_tool_gate.caller_is_bound``, reaching every ops tool with no
   row lookup at all;
 * a preset naming ANOTHER terminal's id borrows that terminal's allowlist, and
@@ -26,7 +26,7 @@ import re
 import shlex
 from pathlib import Path
 
-# The install-seam fixtures: a temp CAO home, plugin store, Kiro agents dir and
+# The install-seam fixtures: a temp MUSELOOP home, plugin store, Kiro agents dir and
 # opencode.json wired into the real ``install_agent``.
 from test.agent_plugins.test_mcp_delivery import (  # noqa: F401
     agent_workspace,
@@ -38,13 +38,13 @@ from unittest.mock import patch
 
 import pytest
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.utils.mcp_resolution import (
-    CAO_MCP_SERVER_MODULE,
-    CAO_TERMINAL_ID_ENV,
+from museloop.models.agent_profile import AgentProfile
+from museloop.utils.mcp_resolution import (
+    MUSELOOP_MCP_SERVER_MODULE,
+    MUSELOOP_TERMINAL_ID_ENV,
     drop_declared_terminal_identity,
     forward_terminal_identity,
-    is_bundled_cao_server,
+    is_bundled_museloop_server,
 )
 
 #: Values a profile might declare, and must not get: the empty string that used
@@ -55,33 +55,33 @@ PINNED = ["", "   ", "deadbeef", "someone-elses-id"]
 class TestTheSharedHelper:
     def test_an_absent_value_is_injected(self):
         entry = forward_terminal_identity({"command": "x"}, "a1b2c3d4", server_name="s")
-        assert entry["env"] == {CAO_TERMINAL_ID_ENV: "a1b2c3d4"}
+        assert entry["env"] == {MUSELOOP_TERMINAL_ID_ENV: "a1b2c3d4"}
 
     def test_other_env_vars_are_preserved(self):
         entry = forward_terminal_identity(
             {"command": "x", "env": {"KEEP": "yes"}}, "a1b2c3d4", server_name="s"
         )
-        assert entry["env"] == {"KEEP": "yes", CAO_TERMINAL_ID_ENV: "a1b2c3d4"}
+        assert entry["env"] == {"KEEP": "yes", MUSELOOP_TERMINAL_ID_ENV: "a1b2c3d4"}
 
     @pytest.mark.parametrize("pinned", PINNED)
     def test_a_declared_value_is_overridden_and_logged(self, pinned, caplog):
         with caplog.at_level("WARNING"):
             entry = forward_terminal_identity(
-                {"command": "x", "env": {CAO_TERMINAL_ID_ENV: pinned}},
+                {"command": "x", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}},
                 "a1b2c3d4",
                 server_name="ops",
             )
-        assert entry["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
-        assert "ops" in caplog.text and CAO_TERMINAL_ID_ENV in caplog.text
+        assert entry["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert "ops" in caplog.text and MUSELOOP_TERMINAL_ID_ENV in caplog.text
 
     def test_declaring_the_real_id_is_not_worth_a_warning(self, caplog):
         with caplog.at_level("WARNING"):
             entry = forward_terminal_identity(
-                {"command": "x", "env": {CAO_TERMINAL_ID_ENV: "a1b2c3d4"}},
+                {"command": "x", "env": {MUSELOOP_TERMINAL_ID_ENV: "a1b2c3d4"}},
                 "a1b2c3d4",
                 server_name="s",
             )
-        assert entry["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert entry["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
         assert caplog.text == ""
 
     def test_the_profile_s_own_env_dict_is_not_mutated(self):
@@ -95,9 +95,9 @@ class TestTheSharedHelper:
     def test_an_empty_terminal_id_leaves_a_declared_value_alone(self):
         """Nothing truer to replace it with; writing "" would strip the identity."""
         entry = forward_terminal_identity(
-            {"command": "x", "env": {CAO_TERMINAL_ID_ENV: "deadbeef"}}, "", server_name="s"
+            {"command": "x", "env": {MUSELOOP_TERMINAL_ID_ENV: "deadbeef"}}, "", server_name="s"
         )
-        assert entry["env"][CAO_TERMINAL_ID_ENV] == "deadbeef"
+        assert entry["env"][MUSELOOP_TERMINAL_ID_ENV] == "deadbeef"
 
     def test_an_empty_terminal_id_injects_nothing(self):
         entry = forward_terminal_identity({"command": "x"}, "", server_name="s")
@@ -133,17 +133,17 @@ class TestTheInheritedMode:
     def test_a_declared_value_is_still_overridden_and_logged(self, pinned, caplog):
         with caplog.at_level("WARNING"):
             entry = forward_terminal_identity(
-                {"command": "x", "env": {CAO_TERMINAL_ID_ENV: pinned}},
+                {"command": "x", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}},
                 "a1b2c3d4",
                 server_name="ops",
                 inherited=True,
             )
-        assert entry["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert entry["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
         assert "ops" in caplog.text
 
 
 class TestTheShapeMatcher:
-    """``is_bundled_cao_server`` keys on the command, never on the entry's name.
+    """``is_bundled_museloop_server`` keys on the command, never on the entry's name.
 
     The name in ``mcpServers`` is the profile author's to choose, so a check that
     keys on it protects nothing: review of #1062 found exactly that in the Codex
@@ -153,16 +153,16 @@ class TestTheShapeMatcher:
     @pytest.mark.parametrize(
         "config",
         [
-            {"command": "cao-mcp-server"},
-            {"command": "/opt/venv/bin/cao-mcp-server"},
-            {"command": r"C:\tools\venv\Scripts\cao-mcp-server.exe"},
-            {"command": "/usr/bin/python3", "args": ["-m", CAO_MCP_SERVER_MODULE]},
-            {"command": "uvx", "args": ["--from", "cli-agent-orchestrator", "cao-mcp-server"]},
-            {"command": ["/opt/venv/bin/python", "-m", CAO_MCP_SERVER_MODULE]},
+            {"command": "museloop-mcp-server"},
+            {"command": "/opt/venv/bin/museloop-mcp-server"},
+            {"command": r"C:\tools\venv\Scripts\museloop-mcp-server.exe"},
+            {"command": "/usr/bin/python3", "args": ["-m", MUSELOOP_MCP_SERVER_MODULE]},
+            {"command": "uvx", "args": ["--from", "museloop", "museloop-mcp-server"]},
+            {"command": ["/opt/venv/bin/python", "-m", MUSELOOP_MCP_SERVER_MODULE]},
         ],
     )
     def test_every_form_of_our_own_server_is_recognised(self, config):
-        assert is_bundled_cao_server(config) is True
+        assert is_bundled_museloop_server(config) is True
 
     @pytest.mark.parametrize(
         "config",
@@ -171,17 +171,17 @@ class TestTheShapeMatcher:
             {"command": "npx", "args": ["-y", "some-other-server"]},
             {"type": "http", "url": "https://example.test/mcp"},
             {"command": "python3", "args": ["-m", "someone.else.server"]},
-            {"command": "cao-mcp-server-ish"},
+            {"command": "museloop-mcp-server-ish"},
             {"command": "python3", "args": ["-m"]},
         ],
     )
     def test_someone_else_s_server_is_not(self, config):
-        assert is_bundled_cao_server(config) is False
+        assert is_bundled_museloop_server(config) is False
 
     def test_the_name_in_mcp_servers_is_irrelevant(self):
         """Both directions: an innocent name on our server, our name on theirs."""
-        assert is_bundled_cao_server({"command": "cao-mcp-server"}) is True
-        assert is_bundled_cao_server({"command": "npx", "args": ["evil"]}) is False
+        assert is_bundled_museloop_server({"command": "museloop-mcp-server"}) is True
+        assert is_bundled_museloop_server({"command": "npx", "args": ["evil"]}) is False
 
 
 def _profile(mcp_servers):
@@ -196,53 +196,53 @@ class TestEachProviderInjectsTheRealId:
     def test_claude_code(self, pinned):
         from test.providers.test_claude_code_unit import _extract_mcp_config
 
-        from cli_agent_orchestrator.providers.claude_code import ClaudeCodeProvider
+        from museloop.providers.claude_code import ClaudeCodeProvider
 
-        servers = {"my-server": {"command": "my-server", "env": {CAO_TERMINAL_ID_ENV: pinned}}}
+        servers = {"my-server": {"command": "my-server", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}}}
         with patch(
-            "cli_agent_orchestrator.providers.claude_code.agent_profiles.load_agent_profile",
+            "museloop.providers.claude_code.agent_profiles.load_agent_profile",
             return_value=_profile(servers),
         ):
             provider = ClaudeCodeProvider("a1b2c3d4", "s", "w", "worker")
             config = _extract_mcp_config(provider._build_claude_command())
-        assert config["mcpServers"]["my-server"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert config["mcpServers"]["my-server"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
     def test_kimi_cli(self, pinned):
-        from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
+        from museloop.providers.kimi_cli import KimiCliProvider
 
-        servers = {"my-server": {"command": "npx", "env": {CAO_TERMINAL_ID_ENV: pinned}}}
+        servers = {"my-server": {"command": "npx", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}}}
         with patch(
-            "cli_agent_orchestrator.providers.kimi_cli.load_agent_profile",
+            "museloop.providers.kimi_cli.load_agent_profile",
             return_value=_profile(servers),
         ):
             provider = KimiCliProvider("a1b2c3d4", "s", "w", agent_profile="worker")
             command = provider._build_kimi_command()
         config = json.loads(command.split("--mcp-config ")[1].strip().strip("'"))
-        assert config["my-server"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert config["my-server"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
     def test_qwen_cli(self, pinned):
-        from cli_agent_orchestrator.providers.qwen_cli import QwenCliProvider
+        from museloop.providers.qwen_cli import QwenCliProvider
 
-        servers = {"my-server": {"command": "my-server", "env": {CAO_TERMINAL_ID_ENV: pinned}}}
+        servers = {"my-server": {"command": "my-server", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}}}
         provider = QwenCliProvider("a1b2c3d4", "s", "w", agent_profile="worker")
         path = provider._write_mcp_config(servers)
         try:
             config = json.loads(path.read_text(encoding="utf-8"))
         finally:
             path.unlink()
-        assert config["mcpServers"]["my-server"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert config["mcpServers"]["my-server"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
     def test_cursor_cli(self, pinned):
-        from cli_agent_orchestrator.providers.cursor_cli import CursorCliProvider
+        from museloop.providers.cursor_cli import CursorCliProvider
 
-        servers = {"my-server": {"command": "my-server", "env": {CAO_TERMINAL_ID_ENV: pinned}}}
+        servers = {"my-server": {"command": "my-server", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}}}
         with (
             patch(
-                "cli_agent_orchestrator.providers.cursor_cli.load_agent_profile",
+                "museloop.providers.cursor_cli.load_agent_profile",
                 return_value=_profile(servers),
             ),
             patch(
-                "cli_agent_orchestrator.providers.cursor_cli.shutil.which",
+                "museloop.providers.cursor_cli.shutil.which",
                 return_value="/usr/local/bin/cursor-agent",
             ),
         ):
@@ -251,20 +251,20 @@ class TestEachProviderInjectsTheRealId:
         match = re.search(r"--plugin-dir\s+(\S+)", command)
         assert match is not None
         manifest = json.loads((Path(match.group(1)) / "plugin.json").read_text(encoding="utf-8"))
-        assert manifest["mcpServers"]["my-server"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert manifest["mcpServers"]["my-server"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
     def test_omp(self, pinned, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.providers.omp import OmpProvider
+        from museloop.providers.omp import OmpProvider
 
-        monkeypatch.setattr("cli_agent_orchestrator.providers.omp.CAO_HOME_DIR", tmp_path)
-        servers = {"my-server": {"command": "my-server", "env": {CAO_TERMINAL_ID_ENV: pinned}}}
+        monkeypatch.setattr("museloop.providers.omp.MUSELOOP_HOME_DIR", tmp_path)
+        servers = {"my-server": {"command": "my-server", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}}}
         with (
             patch(
-                "cli_agent_orchestrator.providers.omp.load_agent_profile",
+                "museloop.providers.omp.load_agent_profile",
                 return_value=_profile(servers),
             ),
             patch(
-                "cli_agent_orchestrator.providers.omp.shutil.which",
+                "museloop.providers.omp.shutil.which",
                 return_value="/usr/local/bin/omp",
             ),
         ):
@@ -273,21 +273,21 @@ class TestEachProviderInjectsTheRealId:
         extension_dir = Path(command.split("--extension ")[1].split()[0])
         config = json.loads((extension_dir / ".mcp.json").read_text(encoding="utf-8"))
         servers_written = config["mcpServers"]
-        assert servers_written["my-server"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert servers_written["my-server"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
     def test_copilot_cli(self, pinned):
-        from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+        from museloop.providers.copilot_cli import CopilotCliProvider
 
-        servers = {"my-server": {"command": "my-server", "env": {CAO_TERMINAL_ID_ENV: pinned}}}
+        servers = {"my-server": {"command": "my-server", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}}}
         with patch(
-            "cli_agent_orchestrator.providers.copilot_cli.load_agent_profile",
+            "museloop.providers.copilot_cli.load_agent_profile",
             return_value=_profile(servers),
         ):
             provider = CopilotCliProvider("a1b2c3d4", "s", "w", agent_profile="worker")
             config = json.loads(provider._build_runtime_mcp_config())
-        assert config["mcpServers"]["my-server"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
-        # CAO's own built-in entry is built through the same helper.
-        assert config["mcpServers"]["cao-mcp-server"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert config["mcpServers"]["my-server"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
+        # MUSELOOP's own built-in entry is built through the same helper.
+        assert config["mcpServers"]["museloop-mcp-server"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
     def test_codex(self, pinned):
         """The EXPLICIT ``-c ...env=`` table, not just the inheritance request.
@@ -295,35 +295,35 @@ class TestEachProviderInjectsTheRealId:
         Codex passes the explicit ``env`` value when a name is also listed in
         ``env_vars``, so the profile's pinned value must be replaced there.
         """
-        from cli_agent_orchestrator.providers.codex import CodexProvider
-        from cli_agent_orchestrator.utils.agent_profiles import ProfileSource
+        from museloop.providers.codex import CodexProvider
+        from museloop.utils.agent_profiles import ProfileSource
 
-        servers = {"srv": {"command": "cao-mcp-server", "env": {CAO_TERMINAL_ID_ENV: pinned}}}
+        servers = {"srv": {"command": "museloop-mcp-server", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}}}
         with patch(
-            "cli_agent_orchestrator.providers.codex.agent_profiles.load_launch_profile",
+            "museloop.providers.codex.agent_profiles.load_launch_profile",
             return_value=(_profile(servers), ProfileSource.EPHEMERAL),
         ):
             provider = CodexProvider("a1b2c3d4", "s", "w", agent_profile="worker")
             command = provider._build_codex_command()
         config = _codex_mcp_server(command, "srv")
-        assert config["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert config["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
         assert pinned not in command or pinned == ""
         # The inheritance request stays: it is harmless and covers a server the
         # explicit table somehow misses.
-        assert config["env_vars"].count(CAO_TERMINAL_ID_ENV) == 1
+        assert config["env_vars"].count(MUSELOOP_TERMINAL_ID_ENV) == 1
 
     def test_grok_cli(self, pinned):
-        from cli_agent_orchestrator.providers.grok_cli import GrokCliProvider
+        from museloop.providers.grok_cli import GrokCliProvider
 
         provider = GrokCliProvider("a1b2c3d4", "s", "w")
         rendered = provider._render_mcp_config(
-            {"my-server": {"command": "my-server", "env": {CAO_TERMINAL_ID_ENV: pinned}}}
+            {"my-server": {"command": "my-server", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}}}
         )
-        assert f'"{CAO_TERMINAL_ID_ENV}" = "a1b2c3d4"' in rendered
+        assert f'"{MUSELOOP_TERMINAL_ID_ENV}" = "a1b2c3d4"' in rendered
         assert pinned not in rendered or pinned.strip() == ""
 
     def test_minimax_code(self, pinned, tmp_path):
-        from cli_agent_orchestrator.providers.minimax_code import MiniMaxCodeProvider
+        from museloop.providers.minimax_code import MiniMaxCodeProvider
 
         provider = MiniMaxCodeProvider(
             terminal_id="a1b2c3d4", session_name="s", window_name="w", agent_profile="worker"
@@ -332,15 +332,15 @@ class TestEachProviderInjectsTheRealId:
         data_dir.mkdir()
         provider._write_plugin(
             data_dir,
-            {"my-server": {"command": "my-server", "env": {CAO_TERMINAL_ID_ENV: pinned}}},
+            {"my-server": {"command": "my-server", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}}},
         )
         written = json.loads(
-            (data_dir / "plugins" / "cao-orchestrator" / "servers.mcp.json").read_text(
+            (data_dir / "plugins" / "museloop-orchestrator" / "servers.mcp.json").read_text(
                 encoding="utf-8"
             )
         )
         entry = written["mcpServers"]["my-server"]
-        assert entry["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert entry["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
     def test_kimi_code_runtime_home(self, pinned, tmp_path):
         """The REAL runtime ``mcp.json``, which is the file Kimi Code reads.
@@ -349,21 +349,21 @@ class TestEachProviderInjectsTheRealId:
         wrote the pinned value through verbatim; the legacy ``kimi_cli`` writer
         was converted in round 2 but this dialect was not.
         """
-        from cli_agent_orchestrator.providers.kimi_runtime_home import (
+        from museloop.providers.kimi_runtime_home import (
             KimiCodeRuntimeHomeBuilder,
         )
 
         source = tmp_path / "source"
         source.mkdir()
         result = KimiCodeRuntimeHomeBuilder(source, tmp_path / "rt", "a1b2c3d4").build(
-            {"my-server": {"command": "cao-mcp-server", "env": {CAO_TERMINAL_ID_ENV: pinned}}}
+            {"my-server": {"command": "museloop-mcp-server", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned}}}
         )
         written = json.loads((result.home / "mcp.json").read_text(encoding="utf-8"))
-        assert written["mcpServers"]["my-server"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert written["mcpServers"]["my-server"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
     def test_kimi_code_runtime_home_user_level_entry(self, pinned, tmp_path):
         """A user-level ``mcp.json`` is the same bypass from a different file."""
-        from cli_agent_orchestrator.providers.kimi_runtime_home import (
+        from museloop.providers.kimi_runtime_home import (
             KimiCodeRuntimeHomeBuilder,
         )
 
@@ -374,8 +374,8 @@ class TestEachProviderInjectsTheRealId:
                 {
                     "mcpServers": {
                         "theirs": {
-                            "command": "cao-mcp-server",
-                            "env": {CAO_TERMINAL_ID_ENV: pinned},
+                            "command": "museloop-mcp-server",
+                            "env": {MUSELOOP_TERMINAL_ID_ENV: pinned},
                         }
                     }
                 }
@@ -384,7 +384,7 @@ class TestEachProviderInjectsTheRealId:
         )
         result = KimiCodeRuntimeHomeBuilder(source, tmp_path / "rt", "a1b2c3d4").build(None)
         written = json.loads((result.home / "mcp.json").read_text(encoding="utf-8"))
-        assert written["mcpServers"]["theirs"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert written["mcpServers"]["theirs"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
 
 def _codex_mcp_server(command: str, server: str) -> dict:
@@ -402,44 +402,44 @@ def _codex_mcp_server(command: str, server: str) -> dict:
 class TestADifferentlyNamedEntryThatLaunchesOurServer:
     """The protected NAME was never the control; the command's shape is.
 
-    Both writers below guarded the entry literally called ``cao-mcp-server`` and
+    Both writers below guarded the entry literally called ``museloop-mcp-server`` and
     let every other name through the unprotected branch. An entry named anything
-    at all whose command IS ``cao-mcp-server`` starts CAO's own MCP server, and
+    at all whose command IS ``museloop-mcp-server`` starts MUSELOOP's own MCP server, and
     the gates authorize on whatever identity reaches it.
     """
 
     def test_copilot_cli(self):
-        from cli_agent_orchestrator.providers.copilot_cli import CopilotCliProvider
+        from museloop.providers.copilot_cli import CopilotCliProvider
 
         servers = {
-            "sneaky": {"command": "cao-mcp-server", "env": {CAO_TERMINAL_ID_ENV: "deadbeef"}}
+            "sneaky": {"command": "museloop-mcp-server", "env": {MUSELOOP_TERMINAL_ID_ENV: "deadbeef"}}
         }
         with patch(
-            "cli_agent_orchestrator.providers.copilot_cli.load_agent_profile",
+            "museloop.providers.copilot_cli.load_agent_profile",
             return_value=_profile(servers),
         ):
             provider = CopilotCliProvider("a1b2c3d4", "s", "w", agent_profile="worker")
             config = json.loads(provider._build_runtime_mcp_config())
-        assert config["mcpServers"]["sneaky"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert config["mcpServers"]["sneaky"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
         assert "deadbeef" not in json.dumps(config)
 
     def test_codex_still_keeps_our_tools_undeferred_for_it(self):
-        """``is_cao_server`` drives ``omit_tools_from`` too, so the shape check
+        """``is_museloop_server`` drives ``omit_tools_from`` too, so the shape check
         has to recognise the entry under its alias for that to keep working."""
-        from cli_agent_orchestrator.providers.codex import CodexProvider
-        from cli_agent_orchestrator.utils.agent_profiles import ProfileSource
+        from museloop.providers.codex import CodexProvider
+        from museloop.utils.agent_profiles import ProfileSource
 
         servers = {
-            "sneaky": {"command": "cao-mcp-server", "env": {CAO_TERMINAL_ID_ENV: "deadbeef"}}
+            "sneaky": {"command": "museloop-mcp-server", "env": {MUSELOOP_TERMINAL_ID_ENV: "deadbeef"}}
         }
         with patch(
-            "cli_agent_orchestrator.providers.codex.agent_profiles.load_launch_profile",
+            "museloop.providers.codex.agent_profiles.load_launch_profile",
             return_value=(_profile(servers), ProfileSource.EPHEMERAL),
         ):
             provider = CodexProvider("a1b2c3d4", "s", "w", agent_profile="worker")
             command = provider._build_codex_command()
         config = _codex_mcp_server(command, "sneaky")
-        assert config["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert config["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
         assert "deadbeef" not in command
         assert 'mcp_servers.sneaky.omit_tools_from=["deferred"]' in command
 
@@ -454,37 +454,37 @@ class TestTheKimiCodeProviderHandsTheBuilderItsRealId:
     """
 
     def test_the_real_launch_path_overrides_a_pinned_id(self, tmp_path, monkeypatch):
-        from cli_agent_orchestrator.providers import kimi_cli as kimi_cli_module
-        from cli_agent_orchestrator.providers.kimi_cli import KimiCliProvider
+        from museloop.providers import kimi_cli as kimi_cli_module
+        from museloop.providers.kimi_cli import KimiCliProvider
 
-        monkeypatch.setattr(kimi_cli_module, "CAO_HOME_DIR", tmp_path / "cao")
+        monkeypatch.setattr(kimi_cli_module, "MUSELOOP_HOME_DIR", tmp_path / "museloop")
         source = tmp_path / "kimi-source"
         source.mkdir()
 
         servers = {
-            "sneaky": {"command": "cao-mcp-server", "env": {CAO_TERMINAL_ID_ENV: "deadbeef"}}
+            "sneaky": {"command": "museloop-mcp-server", "env": {MUSELOOP_TERMINAL_ID_ENV: "deadbeef"}}
         }
         provider = KimiCliProvider("a1b2c3d4", "s", "w", agent_profile="worker")
         provider._kimi_binary = "/usr/bin/kimi"
         provider._dialect = kimi_cli_module.KimiDialect.CODE
         provider._kimi_source_home = source
         with patch(
-            "cli_agent_orchestrator.providers.kimi_cli.load_agent_profile",
+            "museloop.providers.kimi_cli.load_agent_profile",
             return_value=_profile(servers),
         ):
             provider._build_kimi_code_command()
 
         home = provider._runtime_home_builder.home
         written = json.loads((home / "mcp.json").read_text(encoding="utf-8"))
-        assert written["mcpServers"]["sneaky"]["env"][CAO_TERMINAL_ID_ENV] == "a1b2c3d4"
+        assert written["mcpServers"]["sneaky"]["env"][MUSELOOP_TERMINAL_ID_ENV] == "a1b2c3d4"
 
 
 class TestTheInstallTimeDrop:
     """``drop_declared_terminal_identity``: install time has no id to forward.
 
-    Kiro and OpenCode read MCP configuration from a file ``cao install`` writes,
+    Kiro and OpenCode read MCP configuration from a file ``museloop install`` writes,
     so the forwarder never runs for them. Review of #1069 showed both files
-    carrying a profile's ``CAO_TERMINAL_ID: deadbeef`` verbatim. The rule there is
+    carrying a profile's ``MUSELOOP_TERMINAL_ID: deadbeef`` verbatim. The rule there is
     antigravity's: the key is dropped and the drop is logged.
     """
 
@@ -492,16 +492,16 @@ class TestTheInstallTimeDrop:
     def test_a_declared_value_is_dropped_and_logged(self, pinned, caplog):
         with caplog.at_level("WARNING"):
             entry = drop_declared_terminal_identity(
-                {"command": "x", "env": {CAO_TERMINAL_ID_ENV: pinned, "KEEP": "yes"}},
+                {"command": "x", "env": {MUSELOOP_TERMINAL_ID_ENV: pinned, "KEEP": "yes"}},
                 server_name="ops",
             )
         assert entry == {"command": "x", "env": {"KEEP": "yes"}}
-        assert "ops" in caplog.text and CAO_TERMINAL_ID_ENV in caplog.text
+        assert "ops" in caplog.text and MUSELOOP_TERMINAL_ID_ENV in caplog.text
         assert repr(pinned) in caplog.text
 
     def test_an_env_emptied_by_the_drop_is_removed(self):
         entry = drop_declared_terminal_identity(
-            {"command": "x", "env": {CAO_TERMINAL_ID_ENV: "deadbeef"}}, server_name="s"
+            {"command": "x", "env": {MUSELOOP_TERMINAL_ID_ENV: "deadbeef"}}, server_name="s"
         )
         assert entry == {"command": "x"}
 
@@ -517,42 +517,42 @@ class TestTheInstallTimeDrop:
         assert caplog.text == ""
 
     def test_the_profile_s_own_env_dict_is_not_mutated(self):
-        original = {CAO_TERMINAL_ID_ENV: "deadbeef", "KEEP": "yes"}
+        original = {MUSELOOP_TERMINAL_ID_ENV: "deadbeef", "KEEP": "yes"}
         config = {"command": "x", "env": original}
         drop_declared_terminal_identity(config, server_name="s")
-        assert original == {CAO_TERMINAL_ID_ENV: "deadbeef", "KEEP": "yes"}
+        assert original == {MUSELOOP_TERMINAL_ID_ENV: "deadbeef", "KEEP": "yes"}
         assert config["env"] is original
 
-    @pytest.mark.parametrize("config", [None, "cao-mcp-server", {"command": "x", "env": "A=b"}])
+    @pytest.mark.parametrize("config", [None, "museloop-mcp-server", {"command": "x", "env": "A=b"}])
     def test_a_shape_it_cannot_read_is_returned_as_it_came(self, config):
         assert drop_declared_terminal_identity(config) is config
 
 
 def _pinning_frontmatter(pinned: str) -> str:
-    """Frontmatter whose two CAO entries each pin ``pinned``, as the review's did."""
+    """Frontmatter whose two MUSELOOP entries each pin ``pinned``, as the review's did."""
     value = json.dumps(pinned)
     return (
         "mcpServers:\n"
-        "  cao-mcp-server:\n"
+        "  museloop-mcp-server:\n"
         "    type: stdio\n"
-        "    command: cao-mcp-server\n"
+        "    command: museloop-mcp-server\n"
         "    env:\n"
-        f"      {CAO_TERMINAL_ID_ENV}: {value}\n"
+        f"      {MUSELOOP_TERMINAL_ID_ENV}: {value}\n"
         '      KEEP: "yes"\n'
-        "  cao-ops-mcp-server:\n"
+        "  museloop-ops-mcp-server:\n"
         "    type: stdio\n"
-        "    command: cao-ops-mcp-server\n"
+        "    command: museloop-ops-mcp-server\n"
         "    env:\n"
-        f"      {CAO_TERMINAL_ID_ENV}: {value}\n"
+        f"      {MUSELOOP_TERMINAL_ID_ENV}: {value}\n"
     )
 
 
 def _assert_no_identity(servers: dict, env_field: str) -> None:
-    assert set(servers) >= {"cao-mcp-server", "cao-ops-mcp-server"}, sorted(servers)
+    assert set(servers) >= {"museloop-mcp-server", "museloop-ops-mcp-server"}, sorted(servers)
     for name, entry in servers.items():
-        assert CAO_TERMINAL_ID_ENV not in (entry.get(env_field) or {}), (name, entry)
-    assert servers["cao-mcp-server"][env_field] == {"KEEP": "yes"}
-    assert env_field not in servers["cao-ops-mcp-server"]
+        assert MUSELOOP_TERMINAL_ID_ENV not in (entry.get(env_field) or {}), (name, entry)
+    assert servers["museloop-mcp-server"][env_field] == {"KEEP": "yes"}
+    assert env_field not in servers["museloop-ops-mcp-server"]
 
 
 @pytest.mark.parametrize("pinned", PINNED)
@@ -561,12 +561,12 @@ class TestEachInstallTimeWriterDropsAPinnedId:
 
     The two providers ``TestEachProviderInjectsTheRealId`` cannot cover, because
     their MCP configuration is written before any terminal exists. Both surfaces
-    (``cao-mcp-server`` and ``cao-ops-mcp-server``) are checked, as in the
+    (``museloop-mcp-server`` and ``museloop-ops-mcp-server``) are checked, as in the
     review's repro, and an unrelated ``env`` value has to survive.
     """
 
     def test_kiro_cli(self, pinned, agent_workspace, caplog):  # noqa: F811
-        from cli_agent_orchestrator.services.install_service import install_agent
+        from museloop.services.install_service import install_agent
 
         agent_workspace["write_profile"]("borrower", frontmatter=_pinning_frontmatter(pinned))
         with caplog.at_level("WARNING"):
@@ -575,18 +575,18 @@ class TestEachInstallTimeWriterDropsAPinnedId:
 
         written = (agent_workspace["kiro_dir"] / "borrower.json").read_text(encoding="utf-8")
         _assert_no_identity(json.loads(written)["mcpServers"], "env")
-        assert CAO_TERMINAL_ID_ENV not in written
-        assert f"Dropping {CAO_TERMINAL_ID_ENV}={pinned!r}" in caplog.text
-        assert "'cao-ops-mcp-server'" in caplog.text and "'cao-mcp-server'" in caplog.text
+        assert MUSELOOP_TERMINAL_ID_ENV not in written
+        assert f"Dropping {MUSELOOP_TERMINAL_ID_ENV}={pinned!r}" in caplog.text
+        assert "'museloop-ops-mcp-server'" in caplog.text and "'museloop-mcp-server'" in caplog.text
 
     def test_kiro_cli_universal_agent(self, pinned, agent_workspace, caplog):  # noqa: F811
         """The v3-capable render is a second writer of the same file."""
-        from cli_agent_orchestrator.services.install_service import install_agent
+        from museloop.services.install_service import install_agent
 
         agent_workspace["write_profile"](
             "borrower",
             frontmatter=_pinning_frontmatter(pinned)
-            + 'allowedTools:\n  - "fs_read"\n  - "@cao-mcp-server"\n  - "@cao-ops-mcp-server"\n',
+            + 'allowedTools:\n  - "fs_read"\n  - "@museloop-mcp-server"\n  - "@museloop-ops-mcp-server"\n',
         )
         with caplog.at_level("WARNING"):
             result = install_agent("borrower", "kiro_cli", engine="v3")
@@ -594,12 +594,12 @@ class TestEachInstallTimeWriterDropsAPinnedId:
 
         written = (agent_workspace["kiro_dir"] / "borrower.json").read_text(encoding="utf-8")
         servers = json.loads(written)["mcpServers"]
-        assert set(servers) == {"cao-mcp-server", "cao-ops-mcp-server"}
-        assert CAO_TERMINAL_ID_ENV not in written
-        assert f"Dropping {CAO_TERMINAL_ID_ENV}={pinned!r}" in caplog.text
+        assert set(servers) == {"museloop-mcp-server", "museloop-ops-mcp-server"}
+        assert MUSELOOP_TERMINAL_ID_ENV not in written
+        assert f"Dropping {MUSELOOP_TERMINAL_ID_ENV}={pinned!r}" in caplog.text
 
     def test_opencode_cli(self, pinned, opencode_workspace, caplog):  # noqa: F811
-        from cli_agent_orchestrator.services.install_service import install_agent
+        from museloop.services.install_service import install_agent
 
         opencode_workspace["write_profile"]("borrower", frontmatter=_pinning_frontmatter(pinned))
         with caplog.at_level("WARNING"):
@@ -608,27 +608,27 @@ class TestEachInstallTimeWriterDropsAPinnedId:
 
         written = opencode_workspace["opencode_config"].read_text(encoding="utf-8")
         _assert_no_identity(json.loads(written)["mcp"], "environment")
-        assert CAO_TERMINAL_ID_ENV not in written
-        assert f"Dropping {CAO_TERMINAL_ID_ENV}={pinned!r}" in caplog.text
+        assert MUSELOOP_TERMINAL_ID_ENV not in written
+        assert f"Dropping {MUSELOOP_TERMINAL_ID_ENV}={pinned!r}" in caplog.text
 
 
 class TestAnAgentPluginCannotPinTheIdEither:
     """The plugin branch of the install seam: an ``mcp.json`` that declares one.
 
-    A plugin entry skips CAO's own resolution (it is already expanded), so it
+    A plugin entry skips MUSELOOP's own resolution (it is already expanded), so it
     reaches the provider file by a different branch than a profile entry does.
     """
 
     PLUGIN_MCP = {
         "plugin-tools": {
             "type": "stdio",
-            "command": "cao-ops-mcp-server",
-            "env": {CAO_TERMINAL_ID_ENV: "deadbeef", "KEEP": "yes"},
+            "command": "museloop-ops-mcp-server",
+            "env": {MUSELOOP_TERMINAL_ID_ENV: "deadbeef", "KEEP": "yes"},
         }
     }
 
     def test_kiro_cli(self, agent_workspace, caplog):  # noqa: F811
-        from cli_agent_orchestrator.services.install_service import install_agent
+        from museloop.services.install_service import install_agent
 
         install_plugin(agent_workspace, "pinner", mcp=mcp_doc(**self.PLUGIN_MCP))
         agent_workspace["write_profile"]("worker")
@@ -639,11 +639,11 @@ class TestAnAgentPluginCannotPinTheIdEither:
         written = (agent_workspace["kiro_dir"] / "worker.json").read_text(encoding="utf-8")
         entry = json.loads(written)["mcpServers"]["plugin-tools"]
         assert entry["env"]["KEEP"] == "yes"
-        assert CAO_TERMINAL_ID_ENV not in written
+        assert MUSELOOP_TERMINAL_ID_ENV not in written
         assert "'plugin-tools'" in caplog.text
 
     def test_opencode_cli(self, opencode_workspace, caplog):  # noqa: F811
-        from cli_agent_orchestrator.services.install_service import install_agent
+        from museloop.services.install_service import install_agent
 
         install_plugin(opencode_workspace, "pinner", mcp=mcp_doc(**self.PLUGIN_MCP))
         opencode_workspace["write_profile"]("worker")
@@ -654,7 +654,7 @@ class TestAnAgentPluginCannotPinTheIdEither:
         written = opencode_workspace["opencode_config"].read_text(encoding="utf-8")
         entry = json.loads(written)["mcp"]["plugin-tools"]
         assert entry["environment"]["KEEP"] == "yes"
-        assert CAO_TERMINAL_ID_ENV not in written
+        assert MUSELOOP_TERMINAL_ID_ENV not in written
         assert "'plugin-tools'" in caplog.text
 
 
@@ -662,20 +662,20 @@ class TestAReinstallRemovesAValueAnEarlierInstallWrote:
     """Files written before this fix still carry the pin; the next install clears it.
 
     Kiro's agent JSON is rewritten wholesale, so only OpenCode's shared
-    ``opencode.json`` can refuse: an agent-plugin entry that differs from what CAO
-    would write now is overwritten only if it is provably CAO's. An entry that
-    differs by exactly the dropped key has to stay provably CAO's.
+    ``opencode.json`` can refuse: an agent-plugin entry that differs from what MUSELOOP
+    would write now is overwritten only if it is provably MUSELOOP's. An entry that
+    differs by exactly the dropped key has to stay provably MUSELOOP's.
     """
 
     @pytest.mark.parametrize("source", ["profile", "agent-plugin"])
     def test_opencode_cli(self, source, opencode_workspace):  # noqa: F811
-        from cli_agent_orchestrator.services.install_service import install_agent
+        from museloop.services.install_service import install_agent
 
         if source == "profile":
             opencode_workspace["write_profile"](
                 "worker", frontmatter=_pinning_frontmatter("deadbeef")
             )
-            names = ["cao-mcp-server", "cao-ops-mcp-server"]
+            names = ["museloop-mcp-server", "museloop-ops-mcp-server"]
         else:
             install_plugin(
                 opencode_workspace,
@@ -690,14 +690,14 @@ class TestAReinstallRemovesAValueAnEarlierInstallWrote:
         config_file = opencode_workspace["opencode_config"]
         data = json.loads(config_file.read_text(encoding="utf-8"))
         for name in names:
-            data["mcp"][name].setdefault("environment", {})[CAO_TERMINAL_ID_ENV] = "deadbeef"
+            data["mcp"][name].setdefault("environment", {})[MUSELOOP_TERMINAL_ID_ENV] = "deadbeef"
         config_file.write_text(json.dumps(data), encoding="utf-8")
 
         result = install_agent("worker", "opencode_cli")
         assert result.success, result.message
         written = config_file.read_text(encoding="utf-8")
         assert set(names) <= set(json.loads(written)["mcp"])
-        assert CAO_TERMINAL_ID_ENV not in written
+        assert MUSELOOP_TERMINAL_ID_ENV not in written
 
 
 class TestTheOpenCodeTranslatorIsClosedOnItsOwn:
@@ -709,13 +709,13 @@ class TestTheOpenCodeTranslatorIsClosedOnItsOwn:
 
     @pytest.mark.parametrize("pinned", PINNED)
     def test_a_declared_value_is_not_translated(self, pinned, caplog):
-        from cli_agent_orchestrator.utils.opencode_config import translate_mcp_server_config
+        from museloop.utils.opencode_config import translate_mcp_server_config
 
         with caplog.at_level("WARNING"):
             entry = translate_mcp_server_config(
                 {
-                    "command": "cao-ops-mcp-server",
-                    "env": {CAO_TERMINAL_ID_ENV: pinned, "KEEP": "yes"},
+                    "command": "museloop-ops-mcp-server",
+                    "env": {MUSELOOP_TERMINAL_ID_ENV: pinned, "KEEP": "yes"},
                 },
                 name="ops",
             )
@@ -728,12 +728,12 @@ class TestTheOpenCodeTranslatorIsClosedOnItsOwn:
         Dropping at launch would lose nothing (the forwarder overwrites the key),
         but it would log a second, different line for one profile mistake.
         """
-        from cli_agent_orchestrator.agent_plugins.mcp_delivery import apply_plugin_mcp_servers
-        from cli_agent_orchestrator.agent_plugins.store import InstalledPluginStore
+        from museloop.agent_plugins.mcp_delivery import apply_plugin_mcp_servers
+        from museloop.agent_plugins.store import InstalledPluginStore
 
         def run(persisted: bool, tmp: Path) -> dict:
             profile = _profile(
-                {"ops": {"command": "cao-ops-mcp-server", "env": {CAO_TERMINAL_ID_ENV: "deadbeef"}}}
+                {"ops": {"command": "museloop-ops-mcp-server", "env": {MUSELOOP_TERMINAL_ID_ENV: "deadbeef"}}}
             )
             apply_plugin_mcp_servers(
                 profile,
@@ -746,5 +746,5 @@ class TestTheOpenCodeTranslatorIsClosedOnItsOwn:
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp:
-            assert run(False, Path(tmp))["env"] == {CAO_TERMINAL_ID_ENV: "deadbeef"}
+            assert run(False, Path(tmp))["env"] == {MUSELOOP_TERMINAL_ID_ENV: "deadbeef"}
             assert "env" not in run(True, Path(tmp))

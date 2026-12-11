@@ -4,12 +4,12 @@ import copy
 import itertools
 from typing import Any, Dict, List, Optional
 
-from cli_agent_orchestrator.clients.hc_rpc import REQUIRED_METHODS, HcRpcError
+from museloop.clients.hc_rpc import REQUIRED_METHODS, HcRpcError
 
 
 class FakeHc:
     def __init__(self, generation: int = 1) -> None:
-        self.session = "cao"
+        self.session = "museloop"
         self.generation = generation
         self.terminals: Dict[str, Dict[str, Any]] = {}
         self.docs: Dict[str, Dict[str, Any]] = {}
@@ -59,7 +59,7 @@ class FakeHc:
         self.closed = True
 
     def hello(self) -> Dict[str, Any]:
-        from cli_agent_orchestrator.clients.hc_rpc import HcProtocolError
+        from museloop.clients.hc_rpc import HcProtocolError
 
         if self.generation != 1:
             raise HcProtocolError(f"herdr-core speaks protocol generation {self.generation}")

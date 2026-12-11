@@ -8,13 +8,13 @@ from typing import Any, Dict, Optional
 
 import pytest
 
-from cli_agent_orchestrator.services.agui.base import (
+from museloop.services.agui.base import (
     AguiConstruct,
     InProcessUiEmitter,
     RecordingUiEmitter,
     apply_json_patch_strict,
 )
-from cli_agent_orchestrator.services.agui_stream import (
+from museloop.services.agui_stream import (
     _MAX_GENERATIVE_PROPS_BYTES,
 )
 
@@ -309,14 +309,14 @@ class TestInProcessUiEmitterDisabled:
     """InProcessUiEmitter refuses when AG-UI surface is disabled."""
 
     def test_raises_when_surface_disabled(self, monkeypatch):
-        monkeypatch.delenv("CAO_AGUI_ENABLED", raising=False)
-        monkeypatch.setenv("CAO_MCP_APPS_ENABLED", "false")
+        monkeypatch.delenv("MUSELOOP_AGUI_ENABLED", raising=False)
+        monkeypatch.setenv("MUSELOOP_MCP_APPS_ENABLED", "false")
         emitter = InProcessUiEmitter()
         with pytest.raises(RuntimeError, match="disabled"):
             emitter.emit_intent("metric", {"v": 1})
 
     def test_succeeds_when_surface_enabled(self, monkeypatch):
-        monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+        monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
         emitter = InProcessUiEmitter()
         # Should not raise; it will append to the event log and bus.
         emitter.emit_intent("metric", {"v": 1})

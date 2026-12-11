@@ -5,7 +5,7 @@ methods. Route resolution is asserted structurally against the app's route table
 
 from starlette.routing import Route
 
-from cli_agent_orchestrator.api.main import app
+from museloop.api.main import app
 
 
 def _memory_routes():
@@ -72,7 +72,7 @@ def test_create_maps_unserialisable_attributes_to_400_not_500(monkeypatch):
 
     from fastapi import HTTPException
 
-    from cli_agent_orchestrator.api.main import (
+    from museloop.api.main import (
         RelationshipCreateRequest,
         create_relationship_endpoint,
     )

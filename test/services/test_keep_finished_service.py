@@ -1,7 +1,7 @@
 """Keeping finished children and reaping them (#1225 phase 1), on a real SQLite store.
 
 Reuses the ephemeral runtime fixtures, so the kept child is a real ephemeral launch
-(caller ``CALLER``, session ``cao-session``): its name release, launch record and
+(caller ``CALLER``, session ``museloop-session``): its name release, launch record and
 snapshot files are the real ones. Only the backend, the provider and the status
 reads are doubles.
 """
@@ -22,12 +22,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from cli_agent_orchestrator.backends.base import TerminalCleanupOutcome
-from cli_agent_orchestrator.clients import database
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services import keep_service, terminal_service
+from museloop.backends.base import TerminalCleanupOutcome
+from museloop.clients import database
+from museloop.models.terminal import TerminalStatus
+from museloop.services import keep_service, terminal_service
 
-SESSION = "cao-session"
+SESSION = "museloop-session"
 
 
 @pytest.fixture
@@ -375,7 +375,7 @@ async def test_reaper_never_reaps_a_working_child_and_restarts_its_window(keep, 
     assert database.get_terminal_metadata(CHILD) is not None
     assert database.get_kept_terminal(CHILD)["kept_until"] == NOW + timedelta(hours=5, minutes=10)
     assert keep.calls == []
-    # Idle again: the window counts from when CAO last saw it work.
+    # Idle again: the window counts from when MUSELOOP last saw it work.
     keep.statuses[CHILD] = TerminalStatus.IDLE
     keep.clock[0] = NOW + timedelta(hours=5, minutes=9)
     assert keep_service.reap() == {}
@@ -412,7 +412,7 @@ def test_reaper_purges_marks_whose_terminal_is_gone(keep):
     keep.setting()
     _child("a0000001")
     keep_service.keep_finished("a0000001", reason="handoff")
-    with database.SessionLocal() as db:  # a row removed behind CAO's back
+    with database.SessionLocal() as db:  # a row removed behind MUSELOOP's back
         db.query(database.TerminalModel).filter(database.TerminalModel.id == "a0000001").delete()
         db.commit()
     assert keep_service.reap() == {"orphans": 1}
@@ -478,7 +478,7 @@ async def test_an_operator_delete_of_a_kept_child_deletes_it_at_once(keep):
 
 @pytest.mark.asyncio
 async def test_session_teardown_drops_kept_marks(keep):
-    from cli_agent_orchestrator.services import session_service
+    from museloop.services import session_service
 
     await launch_runtime(release_runtime_of(keep))
     keep.setting()
@@ -532,8 +532,8 @@ async def test_the_route_deletes_a_kept_child_that_is_working_again(keep, monkey
     """End to end: DELETE ?keep_if_enabled=true on a kept, busy child deletes it."""
     from fastapi.testclient import TestClient
 
-    from cli_agent_orchestrator.api import main
-    from cli_agent_orchestrator.plugins.registry import PluginRegistry
+    from museloop.api import main
+    from museloop.plugins.registry import PluginRegistry
 
     monkeypatch.setitem(app_state_items(main.app), "plugin_registry", PluginRegistry())
     await launch_runtime(release_runtime_of(keep))

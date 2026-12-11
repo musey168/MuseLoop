@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
 
-from cli_agent_orchestrator.services.agui.capabilities import build_capabilities
+from museloop.services.agui.capabilities import build_capabilities
 
 
-def test_identity_names_cao_and_its_version():
+def test_identity_names_museloop_and_its_version():
     try:
-        expected = version("cli-agent-orchestrator")
+        expected = version("museloop")
     except PackageNotFoundError:  # pragma: no cover - source tree without metadata
         expected = None
     identity = build_capabilities()["identity"]
-    assert identity["name"] == "cli-agent-orchestrator"
+    assert identity["name"] == "museloop"
     if expected is not None:
         assert identity["version"] == expected
 
@@ -48,7 +48,7 @@ def test_run_plane_never_reads_client_tools():
     """tools.clientProvided is declared false: the run plane must not read tools."""
     import inspect
 
-    from cli_agent_orchestrator.services.agui import run_plane
+    from museloop.services.agui import run_plane
 
     source = inspect.getsource(run_plane)
     assert "run_input.tools" not in source

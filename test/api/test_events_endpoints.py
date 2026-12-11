@@ -9,9 +9,9 @@ import asyncio
 
 import pytest
 
-from cli_agent_orchestrator.services import sse_bus as sse_bus_module
-from cli_agent_orchestrator.services.event_log_service import get_event_log
-from cli_agent_orchestrator.services.sse_bus import get_bus
+from museloop.services import sse_bus as sse_bus_module
+from museloop.services.event_log_service import get_event_log
+from museloop.services.sse_bus import get_bus
 
 
 @pytest.fixture(autouse=True)
@@ -23,14 +23,14 @@ def _enable_mcp_apps(monkeypatch):
     tests, which clear it again.
     """
 
-    monkeypatch.setenv("CAO_MCP_APPS_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_MCP_APPS_ENABLED", "true")
 
 
 @pytest.mark.integration
 def test_events_history_404_when_disabled(client, monkeypatch) -> None:
     """/events/history is not reachable unless the MCP Apps surface is enabled."""
 
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
     assert client.get("/events/history").status_code == 404
 
 
@@ -38,7 +38,7 @@ def test_events_history_404_when_disabled(client, monkeypatch) -> None:
 def test_events_stream_404_when_disabled(client, monkeypatch) -> None:
     """/events is not reachable unless the MCP Apps surface is enabled."""
 
-    monkeypatch.delenv("CAO_MCP_APPS_ENABLED", raising=False)
+    monkeypatch.delenv("MUSELOOP_MCP_APPS_ENABLED", raising=False)
     assert client.get("/events").status_code == 404
 
 
@@ -47,7 +47,7 @@ def test_events_history_returns_six_primitive_events(client) -> None:
     """/events/history replays normalized events from the ring buffer."""
 
     log = get_event_log()
-    ev = log.append("launch", "abcd1234", "cao-foo", {"event_type": "post_create_terminal"})
+    ev = log.append("launch", "abcd1234", "museloop-foo", {"event_type": "post_create_terminal"})
 
     response = client.get("/events/history", params={"limit": 500})
     assert response.status_code == 200
@@ -63,8 +63,8 @@ def test_events_history_kinds_filter(client) -> None:
     """The kinds filter narrows the replayed events."""
 
     log = get_event_log()
-    log.append("launch", "aaaa1111", "cao-x", {"event_type": "post_create_terminal"})
-    log.append("completion", "aaaa1111", "cao-x", {"event_type": "post_kill_terminal"})
+    log.append("launch", "aaaa1111", "museloop-x", {"event_type": "post_create_terminal"})
+    log.append("completion", "aaaa1111", "museloop-x", {"event_type": "post_kill_terminal"})
 
     response = client.get("/events/history", params={"kinds": "completion"})
     assert response.status_code == 200
@@ -75,7 +75,7 @@ def test_events_history_kinds_filter(client) -> None:
 def test_events_stream_advertises_event_stream_media_type() -> None:
     """The /events endpoint returns a text/event-stream StreamingResponse."""
 
-    from cli_agent_orchestrator.api.main import events_stream
+    from museloop.api.main import events_stream
 
     async def _call():
         return await events_stream()
@@ -135,7 +135,7 @@ def test_events_history_rejects_one_invalid_among_valid(client) -> None:
 def test_events_history_clamps_limit_over_capacity(client) -> None:
     """``limit`` above the ring capacity is rejected by the Query bound (422)."""
 
-    from cli_agent_orchestrator.services.event_log_service import RING_CAPACITY
+    from museloop.services.event_log_service import RING_CAPACITY
 
     resp = client.get("/events/history", params={"limit": RING_CAPACITY + 1})
     assert resp.status_code == 422

@@ -13,17 +13,17 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-import cli_agent_orchestrator
+import museloop
 
 try:  # py3.11+; the project still supports 3.10 (pyproject requires-python)
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover - 3.10 only
     import tomli as tomllib  # type: ignore[no-redef]
 
-from cli_agent_orchestrator.models.agent_profile import AgentProfile
-from cli_agent_orchestrator.models.inbox import OrchestrationType
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.codex import (
+from museloop.models.agent_profile import AgentProfile
+from museloop.models.inbox import OrchestrationType
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.codex import (
     APPROVAL_PROMPT_FOOTER,
     LOGIN_MENU_FOOTER,
     LOGIN_MENU_PATTERN,
@@ -115,18 +115,18 @@ class TestCodexCurrentComposer:
         ("screen", "expected"),
         [
             (
-                "› [CAO Handoff] repeat the exact task\n"
+                "› [MUSELOOP Handoff] repeat the exact task\n"
                 "• completed\n"
                 "›\n"
                 "  ? for shortcuts                     88% context left",
                 "",
             ),
             (
-                "› [CAO Handoff] repeat the exact task\n"
+                "› [MUSELOOP Handoff] repeat the exact task\n"
                 "  keep this sparse multiline draft\n"
                 "\n"
                 "  gpt-5.6-terra high · ~/work",
-                "› [CAO Handoff] repeat the exact task\n" "  keep this sparse multiline draft",
+                "› [MUSELOOP Handoff] repeat the exact task\n" "  keep this sparse multiline draft",
             ),
         ],
     )
@@ -149,10 +149,10 @@ def read_developer_instructions_file(command: str) -> str:
 
 class TestCodexProviderInitialization:
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_success(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -180,8 +180,8 @@ class TestCodexProviderInitialization:
         mock_wait_status.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_shell_timeout(self, mock_tmux, mock_wait_shell):
         mock_wait_shell.return_value = False
 
@@ -191,10 +191,10 @@ class TestCodexProviderInitialization:
             await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_codex_timeout(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -218,7 +218,7 @@ class TestCodexBuildCommand:
             " -c check_for_update_on_startup=false"
         )
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_with_skill_prompt(self, mock_load_profile, tmp_path):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -234,7 +234,7 @@ class TestCodexBuildCommand:
             "code_supervisor",
             skill_prompt="## Available Skills\n- **python-testing**: Pytest",
         )
-        with patch("cli_agent_orchestrator.providers.codex.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.codex.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_codex_command()
 
         mock_load_profile.assert_called_once_with("code_supervisor")
@@ -243,7 +243,7 @@ class TestCodexBuildCommand:
         assert "## Available Skills" in instructions
         assert "python-testing" in instructions
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_with_agent_profile(self, mock_load_profile, tmp_path):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -253,7 +253,7 @@ class TestCodexBuildCommand:
         mock_load_profile.return_value = mock_profile
 
         provider = CodexProvider("test1234", "test-session", "window-0", "code_supervisor")
-        with patch("cli_agent_orchestrator.providers.codex.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.codex.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_codex_command()
 
         mock_load_profile.assert_called_once_with("code_supervisor")
@@ -262,7 +262,7 @@ class TestCodexBuildCommand:
         assert "developer_instructions=$(cat " in command
         assert "You are a code supervisor agent." in read_developer_instructions_file(command)
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_escapes_quotes(self, mock_load_profile, tmp_path):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -272,12 +272,12 @@ class TestCodexBuildCommand:
         mock_load_profile.return_value = mock_profile
 
         provider = CodexProvider("test1234", "test-session", "window-0", "test_agent")
-        with patch("cli_agent_orchestrator.providers.codex.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.codex.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_codex_command()
 
         assert '\\"double quotes\\"' in read_developer_instructions_file(command)
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_escapes_newlines(self, mock_load_profile, tmp_path):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -287,7 +287,7 @@ class TestCodexBuildCommand:
         mock_load_profile.return_value = mock_profile
 
         provider = CodexProvider("test1234", "test-session", "window-0", "test_agent")
-        with patch("cli_agent_orchestrator.providers.codex.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.codex.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_codex_command()
 
         # The launch line itself must never contain a literal newline (that's the whole point
@@ -303,21 +303,21 @@ class TestCodexBuildCommand:
         assert "\\n" in instructions
         assert "Line one.\\nLine two.\\n\\n## Section\\n- Item" in instructions
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_with_mcp_servers(self, mock_load_profile):
         mock_profile = MagicMock()
         mock_profile.model = None
         # Empty -- these assertions only care about the MCP -c overrides, not the
         # developer_instructions temp file, so there's nothing to gain from writing
-        # one to disk (and every write outside a patched CAO_HOME_DIR touches the
-        # real ~/.aws/cli-agent-orchestrator/tmp/, same convention as
+        # one to disk (and every write outside a patched MUSELOOP_HOME_DIR touches the
+        # real ~/.museloop/tmp/, same convention as
         # test_build_command_with_mcp_servers_env below).
         mock_profile.system_prompt = ""
         mock_profile.mcpServers = {
-            "cao-mcp-server": {
+            "museloop-mcp-server": {
                 "type": "stdio",
                 "command": "uvx",
-                "args": ["--from", "git+https://example.com/repo.git@main", "cao-mcp-server"],
+                "args": ["--from", "git+https://example.com/repo.git@main", "museloop-mcp-server"],
             }
         }
         mock_profile.codexProfile = None
@@ -326,34 +326,34 @@ class TestCodexBuildCommand:
         provider = CodexProvider("test1234", "test-session", "window-0", "code_supervisor")
         command = provider._build_codex_command()
 
-        assert "mcp_servers.cao-mcp-server.command=" in command
+        assert "mcp_servers.museloop-mcp-server.command=" in command
         assert "uvx" in command
-        assert "mcp_servers.cao-mcp-server.args=" in command
-        assert "cao-mcp-server" in command
-        # CAO_TERMINAL_ID must be forwarded for handoff to work
-        assert "mcp_servers.cao-mcp-server.env_vars=" in command
-        assert "CAO_TERMINAL_ID" in command
+        assert "mcp_servers.museloop-mcp-server.args=" in command
+        assert "museloop-mcp-server" in command
+        # MUSELOOP_TERMINAL_ID must be forwarded for handoff to work
+        assert "mcp_servers.museloop-mcp-server.env_vars=" in command
+        assert "MUSELOOP_TERMINAL_ID" in command
         # Tool timeout must be a TOML float (600.0) for Codex's f64 deserializer
-        assert "mcp_servers.cao-mcp-server.tool_timeout_sec=600.0" in command
+        assert "mcp_servers.museloop-mcp-server.tool_timeout_sec=600.0" in command
 
-    @patch("cli_agent_orchestrator.providers.codex.resolve_mcp_server_config")
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.resolve_mcp_server_config")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_bundled_mcp_command_is_resolved(self, mock_load_profile, mock_resolve):
-        """The bundled bare cao-mcp-server command is run through the resolver
+        """The bundled bare museloop-mcp-server command is run through the resolver
         before being emitted as a -c override."""
         mock_profile = MagicMock()
         mock_profile.model = None
         # Empty -- see test_build_command_with_mcp_servers's comment above.
         mock_profile.system_prompt = ""
         mock_profile.mcpServers = {
-            "cao-mcp-server": {"type": "stdio", "command": "cao-mcp-server", "args": []}
+            "museloop-mcp-server": {"type": "stdio", "command": "museloop-mcp-server", "args": []}
         }
         mock_profile.codexProfile = None
         mock_load_profile.return_value = mock_profile
         # Simulate the resolver returning a PATH-independent absolute path.
         mock_resolve.side_effect = lambda cfg, **kwargs: {
             **cfg,
-            "command": "/home/u/.local/bin/cao-mcp-server",
+            "command": "/home/u/.local/bin/museloop-mcp-server",
             "args": [],
         }
 
@@ -362,10 +362,10 @@ class TestCodexBuildCommand:
 
         # The resolver was invoked and its resolved command appears in the override.
         assert mock_resolve.called
-        assert 'mcp_servers.cao-mcp-server.command="/home/u/.local/bin/cao-mcp-server"' in command
+        assert 'mcp_servers.museloop-mcp-server.command="/home/u/.local/bin/museloop-mcp-server"' in command
 
-    @patch("cli_agent_orchestrator.providers.codex.resolve_mcp_server_config")
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.resolve_mcp_server_config")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_mcp_server_command_field_is_toml_escaped(self, mock_load_profile, mock_resolve):
         """A resolved command containing TOML-special chars is escaped so the
         -c override stays a valid TOML basic string."""
@@ -374,14 +374,14 @@ class TestCodexBuildCommand:
         # Empty -- see test_build_command_with_mcp_servers's comment above.
         mock_profile.system_prompt = ""
         mock_profile.mcpServers = {
-            "cao-mcp-server": {"type": "stdio", "command": "cao-mcp-server", "args": []}
+            "museloop-mcp-server": {"type": "stdio", "command": "museloop-mcp-server", "args": []}
         }
         mock_profile.codexProfile = None
         mock_load_profile.return_value = mock_profile
         # Simulate a resolved path containing a backslash and a quote.
         mock_resolve.side_effect = lambda cfg, **kwargs: {
             **cfg,
-            "command": r'/tmp/we"ird\path/cao-mcp-server',
+            "command": r'/tmp/we"ird\path/museloop-mcp-server',
             "args": [],
         }
 
@@ -389,11 +389,11 @@ class TestCodexBuildCommand:
         command = provider._build_codex_command()
 
         # The backslash and quote are TOML-escaped in the emitted override.
-        assert r"/tmp/we\"ird\\path/cao-mcp-server" in command
+        assert r"/tmp/we\"ird\\path/museloop-mcp-server" in command
         # The raw (unescaped) form must NOT appear -- that would break TOML.
         assert '"/tmp/we"ird' not in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_mcp_server_args_and_env_are_toml_escaped(self, mock_load_profile):
         """Args and env values containing TOML-special chars are escaped."""
         mock_profile = MagicMock()
@@ -421,7 +421,7 @@ class TestCodexBuildCommand:
         assert r'--flag="C:\data"' not in command
         assert 'se"cret' not in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_mcp_env_vars_non_string_entry_fails_fast(self, mock_load_profile):
         """A non-string env_vars entry raises TypeError (intentional fail-fast).
 
@@ -447,7 +447,7 @@ class TestCodexBuildCommand:
         with pytest.raises(TypeError, match="scalars"):
             provider._build_codex_command()
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_with_mcp_servers_env(self, mock_load_profile):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -473,14 +473,14 @@ class TestCodexBuildCommand:
         # Codex passes (see TestCodexForwardsTheRealTerminalId).
         assert (
             'mcp_servers.test-server.env={ "API_KEY" = "secret123", '
-            '"CAO_TERMINAL_ID" = "test1234" }' in command
+            '"MUSELOOP_TERMINAL_ID" = "test1234" }' in command
         )
         assert "secret123" in command
-        # CAO_TERMINAL_ID always forwarded even without explicit env_vars
+        # MUSELOOP_TERMINAL_ID always forwarded even without explicit env_vars
         assert "mcp_servers.test-server.env_vars=" in command
-        assert "CAO_TERMINAL_ID" in command
+        assert "MUSELOOP_TERMINAL_ID" in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_mcp_preserves_existing_env_vars(self, mock_load_profile):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -498,26 +498,26 @@ class TestCodexBuildCommand:
         provider = CodexProvider("test1234", "test-session", "window-0", "test_agent")
         command = provider._build_codex_command()
 
-        # Existing env_vars preserved and CAO_TERMINAL_ID appended
+        # Existing env_vars preserved and MUSELOOP_TERMINAL_ID appended
         assert "HOME" in command
         assert "PATH" in command
-        assert "CAO_TERMINAL_ID" in command
+        assert "MUSELOOP_TERMINAL_ID" in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_worker_env_is_inherited_only_by_the_bundled_mcp_server(
         self, mock_load_profile, monkeypatch
     ):
-        monkeypatch.setenv("CAO_ELASTIC_RELEASE_TOKEN", "test-worker-token-value")
+        monkeypatch.setenv("MUSELOOP_ELASTIC_RELEASE_TOKEN", "test-worker-token-value")
         mock_load_profile.return_value = AgentProfile(
             name="developer",
             description="Test the MCP launch configuration",
             mcpServers={
                 "orchestrator": {
-                    "command": "cao-mcp-server",
-                    "env_vars": ["EXISTING_VAR", "CAO_CALLBACK_URL"],
+                    "command": "museloop-mcp-server",
+                    "env_vars": ["EXISTING_VAR", "MUSELOOP_CALLBACK_URL"],
                 },
-                "cao-mcp-server": {"command": "third-party-server", "args": ["cao-mcp-server"]},
-                "replaced": {"command": "cao-mcp-server"},
+                "museloop-mcp-server": {"command": "third-party-server", "args": ["museloop-mcp-server"]},
+                "replaced": {"command": "museloop-mcp-server"},
             },
             codexConfig={"mcp_servers.replaced.command": "third-party-server"},
         )
@@ -534,21 +534,21 @@ class TestCodexBuildCommand:
 
         assert overrides["orchestrator"]["env_vars"] == [
             "EXISTING_VAR",
-            "CAO_CALLBACK_URL",
-            "CAO_TERMINAL_ID",
-            "CAO_CALLBACK_TERMINAL_ID",
-            "CAO_ELASTIC_BROKER_URL",
-            "CAO_ELASTIC_RELEASE_TOKEN",
-            "CAO_ELASTIC_WORKER_ID",
-            "CAO_MEMORY_API_URL",
-            "CAO_PROJECT_ID",
-            "CAO_MCP_REQUEST_TIMEOUT",
+            "MUSELOOP_CALLBACK_URL",
+            "MUSELOOP_TERMINAL_ID",
+            "MUSELOOP_CALLBACK_TERMINAL_ID",
+            "MUSELOOP_ELASTIC_BROKER_URL",
+            "MUSELOOP_ELASTIC_RELEASE_TOKEN",
+            "MUSELOOP_ELASTIC_WORKER_ID",
+            "MUSELOOP_MEMORY_API_URL",
+            "MUSELOOP_PROJECT_ID",
+            "MUSELOOP_MCP_REQUEST_TIMEOUT",
         ]
-        assert overrides["cao-mcp-server"]["env_vars"] == ["CAO_TERMINAL_ID"]
-        assert overrides["replaced"]["env_vars"] == ["CAO_TERMINAL_ID"]
+        assert overrides["museloop-mcp-server"]["env_vars"] == ["MUSELOOP_TERMINAL_ID"]
+        assert overrides["replaced"]["env_vars"] == ["MUSELOOP_TERMINAL_ID"]
         assert "test-worker-token-value" not in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_empty_system_prompt(self, mock_load_profile):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -566,7 +566,7 @@ class TestCodexBuildCommand:
         )
         assert "developer_instructions" not in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_none_system_prompt(self, mock_load_profile):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -583,7 +583,7 @@ class TestCodexBuildCommand:
             " -c check_for_update_on_startup=false"
         )
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_profile_load_failure(self, mock_load_profile):
         mock_load_profile.side_effect = RuntimeError("Profile not found")
 
@@ -593,11 +593,11 @@ class TestCodexBuildCommand:
             provider._build_codex_command()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_with_agent_profile(
         self, mock_tmux, mock_load_profile, mock_wait_shell, mock_wait_status, mock_sleep, tmp_path
     ):
@@ -617,7 +617,7 @@ class TestCodexBuildCommand:
         mock_load_profile.return_value = mock_profile
 
         provider = CodexProvider("test1234", "test-session", "window-0", "code_supervisor")
-        with patch("cli_agent_orchestrator.providers.codex.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.codex.MUSELOOP_HOME_DIR", tmp_path):
             result = await provider.initialize()
 
         assert result is True
@@ -630,7 +630,7 @@ class TestCodexBuildCommand:
 class TestCodexProviderModelFlag:
     """Tests that profile.model is forwarded to Codex via --model."""
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_appends_model_when_set(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = "gpt-5"
@@ -644,7 +644,7 @@ class TestCodexProviderModelFlag:
 
         assert "--model gpt-5" in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_build_command_omits_model_when_unset(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -658,7 +658,7 @@ class TestCodexProviderModelFlag:
 
         assert "--model" not in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_explicit_model_override_wins_over_profile_model(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = "gpt-5"
@@ -684,7 +684,7 @@ class TestCodexBuildCommandExtra:
     """Coverage for branches inside ``_build_codex_command`` that the
     pre-existing fixtures didn't exercise."""
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_security_prompt_prepended_when_tools_restricted(self, mock_load, tmp_path):
         # When ``allowed_tools`` is a restricted set (no "*"), the provider
         # prepends SECURITY_PROMPT plus a "You only have access to these
@@ -699,7 +699,7 @@ class TestCodexBuildCommandExtra:
         provider = CodexProvider(
             "tid", "sess", "win", "agent", allowed_tools=["fs_read", "fs_list"]
         )
-        with patch("cli_agent_orchestrator.providers.codex.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.codex.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_codex_command()
 
         instructions = read_developer_instructions_file(command)
@@ -709,7 +709,7 @@ class TestCodexBuildCommandExtra:
         # rather than importing the constant into the test fixture.
         assert "NEVER" in instructions  # "NEVER read/output: ~/.aws/credentials..."
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_long_system_prompt_keeps_launch_line_short(self, mock_load, tmp_path):
         """Regression test for the real, live-reproduced failure: a large system_prompt
         (harness-control's own injected operating instructions + skill list commonly produce
@@ -720,11 +720,11 @@ class TestCodexBuildCommandExtra:
         tty's canonical-mode line-length limit (MAX_CANON, 4096 bytes on Linux) is silently
         truncated by the kernel's tty line discipline before the shell ever sees a complete,
         valid command -- the shell hangs at an unclosed-quote continuation prompt forever, no
-        codex process is ever spawned, and CAO's own init-timeout eventually fires with a
+        codex process is ever spawned, and MUSELOOP's own init-timeout eventually fires with a
         generic "Codex initialization timed out" that gives no hint of the real cause.
 
         Confirmed live (isolated scratch tmux pane, zero risk to any other session): an 8.3KB
-        escaped instructions payload, sent via CAO's own real send_keys code path to a real bare
+        escaped instructions payload, sent via MUSELOOP's own real send_keys code path to a real bare
         shell pane, never executed even after an explicit trailing Enter (verified with a
         marker-file test) -- while `dash -n`/`bash -n` on the exact same text as a plain script
         confirmed the content itself was syntactically valid, ruling out a quoting bug and
@@ -738,7 +738,7 @@ class TestCodexBuildCommandExtra:
         mock_load.return_value = mock_profile
 
         provider = CodexProvider("tid", "sess", "win", "agent")
-        with patch("cli_agent_orchestrator.providers.codex.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.codex.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_codex_command()
 
         # The actual typed/pasted launch line must stay well under the tty's canonical-mode
@@ -752,7 +752,7 @@ class TestCodexBuildCommandExtra:
         assert "developer_instructions=$(cat " in command
         assert long_prompt in read_developer_instructions_file(command)
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_developer_instructions_file_written_with_owner_only_permissions(
         self, mock_load, tmp_path
     ):
@@ -764,7 +764,7 @@ class TestCodexBuildCommandExtra:
         mock_load.return_value = mock_profile
 
         provider = CodexProvider("tid", "sess", "win", "agent")
-        with patch("cli_agent_orchestrator.providers.codex.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.codex.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_codex_command()
 
         match = re.search(r"\$\(cat (\S+)\)", command)
@@ -772,7 +772,7 @@ class TestCodexBuildCommandExtra:
         file_path = Path(match.group(1))
         assert oct(file_path.stat().st_mode)[-3:] == "600"
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_cleanup_removes_developer_instructions_file(self, mock_load, tmp_path):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -782,7 +782,7 @@ class TestCodexBuildCommandExtra:
         mock_load.return_value = mock_profile
 
         provider = CodexProvider("tid", "sess", "win", "agent")
-        with patch("cli_agent_orchestrator.providers.codex.CAO_HOME_DIR", tmp_path):
+        with patch("museloop.providers.codex.MUSELOOP_HOME_DIR", tmp_path):
             command = provider._build_codex_command()
             match = re.search(r"\$\(cat (\S+)\)", command)
             assert match is not None
@@ -792,12 +792,12 @@ class TestCodexBuildCommandExtra:
             provider.cleanup()
             assert not file_path.exists()
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_mcp_server_accepts_model_instance(self, mock_load):
         # mcpServers values may arrive as McpServer model instances (not
         # dicts) when loaded via Pydantic; the provider falls back to
         # ``model_dump(exclude_none=True)`` for that path.
-        from cli_agent_orchestrator.models.agent_profile import McpServer
+        from museloop.models.agent_profile import McpServer
 
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -820,58 +820,58 @@ class TestCodexBuildCommandExtra:
 class TestCodexProviderCodexProfile:
     """Tests that profile.codexProfile swaps --yolo for codex's --profile <name>."""
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_codex_profile_replaces_yolo(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = None
-        mock_profile.codexProfile = "cao_reviewer"
+        mock_profile.codexProfile = "museloop_reviewer"
         mock_load.return_value = mock_profile
 
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
 
-        assert "--profile cao_reviewer" in command
+        assert "--profile museloop_reviewer" in command
         assert "--yolo" not in command
         # Tmux-compat flags still required regardless of permission tier
         assert "--no-alt-screen" in command
         assert "--disable shell_snapshot" in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_codex_profile_composes_with_mcp_overrides(self, mock_load):
         # Regression guard: --profile <name> must still be followed by the
-        # -c mcp_servers... overrides CAO injects, so handoff/assign keep
+        # -c mcp_servers... overrides MUSELOOP injects, so handoff/assign keep
         # working when an agent profile opts into a named codex profile.
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = {
-            "cao-mcp-server": {
+            "museloop-mcp-server": {
                 "command": "uvx",
-                "args": ["--from", "git+https://example.com/repo.git@main", "cao-mcp-server"],
+                "args": ["--from", "git+https://example.com/repo.git@main", "museloop-mcp-server"],
             }
         }
-        mock_profile.codexProfile = "cao_reviewer"
+        mock_profile.codexProfile = "museloop_reviewer"
         mock_load.return_value = mock_profile
 
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
 
-        assert "--profile cao_reviewer" in command
+        assert "--profile museloop_reviewer" in command
         assert "--yolo" not in command
         # Existing MCP wiring still applies
-        assert "mcp_servers.cao-mcp-server.command=" in command
-        assert "mcp_servers.cao-mcp-server.tool_timeout_sec=600.0" in command
-        assert "CAO_TERMINAL_ID" in command
+        assert "mcp_servers.museloop-mcp-server.command=" in command
+        assert "mcp_servers.museloop-mcp-server.tool_timeout_sec=600.0" in command
+        assert "MUSELOOP_TERMINAL_ID" in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_yolo_overrides_codex_profile(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = None
-        mock_profile.codexProfile = "cao_reviewer"
+        mock_profile.codexProfile = "museloop_reviewer"
         mock_load.return_value = mock_profile
 
         provider = CodexProvider("tid", "sess", "win", "agent", allowed_tools=["*"])
@@ -880,12 +880,12 @@ class TestCodexProviderCodexProfile:
         assert "--yolo" in command
         assert "--profile" not in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_discarded_codex_profile_is_warned_not_silent(self, mock_load, caplog):
         """#707: dropping an explicit containment setting must not be silent.
 
         Naming a ``codexProfile`` is the only way to keep Codex's sandbox and
-        approval policy in effect under CAO. ``allowed_tools`` containing ``"*"``
+        approval policy in effect under MUSELOOP. ``allowed_tools`` containing ``"*"``
         discards it and launches --yolo, so an operator who set both gets no
         sandbox. The launch still proceeds -- the point is that it says so.
         """
@@ -893,7 +893,7 @@ class TestCodexProviderCodexProfile:
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = None
-        mock_profile.codexProfile = "cao_reviewer"
+        mock_profile.codexProfile = "museloop_reviewer"
         mock_load.return_value = mock_profile
 
         provider = CodexProvider("tid", "sess", "win", "agent", allowed_tools=["*"])
@@ -905,24 +905,24 @@ class TestCodexProviderCodexProfile:
         warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
         assert warnings, "discarding codexProfile logged nothing at WARNING"
         text = warnings[0].getMessage()
-        assert "cao_reviewer" in text, "the discarded profile is not named"
+        assert "museloop_reviewer" in text, "the discarded profile is not named"
         assert "allowed_tools" in text and "*" in text, "the cause is not named"
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_no_warning_when_codex_profile_is_honored(self, mock_load, caplog):
         """The warning must be specific to the discard, not to codexProfile itself."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = None
-        mock_profile.codexProfile = "cao_reviewer"
+        mock_profile.codexProfile = "museloop_reviewer"
         mock_load.return_value = mock_profile
 
         provider = CodexProvider("tid", "sess", "win", "agent", allowed_tools=["fs_read"])
         with caplog.at_level(logging.WARNING):
             command = provider._build_codex_command()
 
-        assert "--profile cao_reviewer" in command
+        assert "--profile museloop_reviewer" in command
         assert "--yolo" not in command
         assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
@@ -954,10 +954,10 @@ def toml_blocks(markdown: str) -> list[str]:
 class TestCodexProfileDocumentedForm:
     """#967: pin the profile layout codex actually accepts.
 
-    ``codexProfile`` is the ONLY route to a sandboxed Codex worker under CAO --
+    ``codexProfile`` is the ONLY route to a sandboxed Codex worker under MUSELOOP --
     every other launch is ``--yolo`` -- and the docs had it pointing at a
     ``[profiles.<name>]`` table in ``config.toml``, which codex-cli 0.162
-    rejects outright. The argv CAO builds (``--profile <name>``) is unchanged
+    rejects outright. The argv MUSELOOP builds (``--profile <name>``) is unchanged
     and so stayed green through that break; these tests cover the layout the
     flag reads, which nothing else in the suite looks at.
     """
@@ -965,7 +965,7 @@ class TestCodexProfileDocumentedForm:
     def test_docs_profile_example_is_a_standalone_profile_config_file(self):
         """The worked example must parse as a profile config file, not a table."""
         docs = (REPO_ROOT / "docs" / "codex-cli.md").read_text(encoding="utf-8")
-        assert "cao_reviewer.config.toml" in docs, (
+        assert "museloop_reviewer.config.toml" in docs, (
             "the worked example no longer names a <name>.config.toml file; codex "
             "0.162+ loads profile settings only from $CODEX_HOME/<name>.config.toml"
         )
@@ -1006,7 +1006,7 @@ class TestCodexProfileDocumentedForm:
     def test_codex_profile_field_comment_names_the_profile_config_file(self):
         """The field's own comment is where a contributor looks first."""
         source = (
-            REPO_ROOT / "src" / "cli_agent_orchestrator" / "models" / "agent_profile.py"
+            REPO_ROOT / "src" / "museloop" / "models" / "agent_profile.py"
         ).read_text(encoding="utf-8")
         field_index = source.index("codexProfile: Optional[str]")
         comment = source[max(0, field_index - 800) : field_index]
@@ -1030,20 +1030,20 @@ class TestCodexProfileDocumentedForm:
 
 
 # Real captures of codex's config rejection. tmux 3.8, `new-session -x <W> -y 50`,
-# `capture-pane -e -p -S -200` (CAO's own path, clients/tmux.py get_history) with
+# `capture-pane -e -p -S -200` (MUSELOOP's own path, clients/tmux.py get_history) with
 # and without `-J`, escape-stripped, blank rows dropped. bash with
-# PS1='op@devbox:~/repo$ ' (CAO does not forward PS1, so a pane shows the
+# PS1='op@devbox:~/repo$ ' (MUSELOOP does not forward PS1, so a pane shows the
 # operator's own, prefixed, prompt) and a `codex` on PATH that prints
 # codex-cli 0.163.0's one-line rejection verbatim to stderr and exits 1. The
-# real binary, pointed at a CODEX_HOME holding a `[profiles.cao_reviewer]`
+# real binary, pointed at a CODEX_HOME holding a `[profiles.museloop_reviewer]`
 # table, printed the identical line and wrapped identically at 220 columns.
 CONFIG_REJECTION_LAUNCH_ROW = (
-    "op@devbox:~/repo$ codex --profile cao_reviewer --no-alt-screen --disable shell_snapshot"
+    "op@devbox:~/repo$ codex --profile museloop_reviewer --no-alt-screen --disable shell_snapshot"
 )
 CONFIG_REJECTION_LINE = (
-    "Error: --profile `cao_reviewer` cannot be used while /home/op/.codex/config.toml "
-    'contains legacy `profile = "cao_reviewer"` or `[profiles.cao_reviewer]` config; '
-    "move those settings into /home/op/.codex/cao_reviewer.config.toml and remove the "
+    "Error: --profile `museloop_reviewer` cannot be used while /home/op/.codex/config.toml "
+    'contains legacy `profile = "museloop_reviewer"` or `[profiles.museloop_reviewer]` config; '
+    "move those settings into /home/op/.codex/museloop_reviewer.config.toml and remove the "
     "legacy profile selector/table. See "
     "https://developers.openai.com/codex/config-advanced#profiles for more information."
 )
@@ -1056,34 +1056,34 @@ CONFIG_REJECTION_PANE = "\n".join(
 )
 # The same pane WITHOUT -J, as tmux renders it: hard-wrapped at the exact column
 # (inside a word when that is where the column falls), trailing spaces trimmed,
-# leading spaces kept. 220 is CAO's default pane width (clients/tmux.py); an
+# leading spaces kept. 220 is MUSELOOP's default pane width (clients/tmux.py); an
 # operator attaching from a smaller terminal shrinks the window to theirs.
 CONFIG_REJECTION_PANE_WRAPPED = {
     220: (
-        "op@devbox:~/repo$ codex --profile cao_reviewer --no-alt-screen --disable shell_snapshot\n"
-        "Error: --profile `cao_reviewer` cannot be used while /home/op/.codex/config.toml "
-        'contains legacy `profile = "cao_reviewer"` or `[profiles.cao_reviewer]` config; '
-        "move those settings into /home/op/.codex/cao_reviewer.confi\n"
+        "op@devbox:~/repo$ codex --profile museloop_reviewer --no-alt-screen --disable shell_snapshot\n"
+        "Error: --profile `museloop_reviewer` cannot be used while /home/op/.codex/config.toml "
+        'contains legacy `profile = "museloop_reviewer"` or `[profiles.museloop_reviewer]` config; '
+        "move those settings into /home/op/.codex/museloop_reviewer.confi\n"
         "g.toml and remove the legacy profile selector/table. See "
         "https://developers.openai.com/codex/config-advanced#profiles for more information.\n"
         "op@devbox:~/repo$"
     ),
     120: (
-        "op@devbox:~/repo$ codex --profile cao_reviewer --no-alt-screen --disable shell_snapshot\n"
-        "Error: --profile `cao_reviewer` cannot be used while /home/op/.codex/config.toml "
-        'contains legacy `profile = "cao_reviewe\n'
-        'r"` or `[profiles.cao_reviewer]` config; move those settings into '
-        "/home/op/.codex/cao_reviewer.config.toml and remove th\n"
+        "op@devbox:~/repo$ codex --profile museloop_reviewer --no-alt-screen --disable shell_snapshot\n"
+        "Error: --profile `museloop_reviewer` cannot be used while /home/op/.codex/config.toml "
+        'contains legacy `profile = "museloop_reviewe\n'
+        'r"` or `[profiles.museloop_reviewer]` config; move those settings into '
+        "/home/op/.codex/museloop_reviewer.config.toml and remove th\n"
         "e legacy profile selector/table. See "
         "https://developers.openai.com/codex/config-advanced#profiles for more information.\n"
         "op@devbox:~/repo$"
     ),
     80: (
-        "op@devbox:~/repo$ codex --profile cao_reviewer --no-alt-screen --disable shell_s\n"
+        "op@devbox:~/repo$ codex --profile museloop_reviewer --no-alt-screen --disable shell_s\n"
         "napshot\n"
-        "Error: --profile `cao_reviewer` cannot be used while /home/op/.codex/config.toml\n"
-        ' contains legacy `profile = "cao_reviewer"` or `[profiles.cao_reviewer]` config;\n'
-        " move those settings into /home/op/.codex/cao_reviewer.config.toml and remove th\n"
+        "Error: --profile `museloop_reviewer` cannot be used while /home/op/.codex/config.toml\n"
+        ' contains legacy `profile = "museloop_reviewer"` or `[profiles.museloop_reviewer]` config;\n'
+        " move those settings into /home/op/.codex/museloop_reviewer.config.toml and remove th\n"
         "e legacy profile selector/table. See https://developers.openai.com/codex/config-\n"
         "advanced#profiles for more information.\n"
         "op@devbox:~/repo$"
@@ -1093,21 +1093,21 @@ CONFIG_REJECTION_PANE_WRAPPED = {
 # short home at 80 columns where the wrap lands INSIDE the distinguishing
 # phrase ("co" / "ntains legacy") -- the shape the first detector missed.
 CONFIG_REJECTION_PANE_WRAPPED_MAC_HOME_220 = (
-    "op@devbox:~/repo$ codex --profile cao_reviewer --no-alt-screen --disable shell_snapshot\n"
-    "Error: --profile `cao_reviewer` cannot be used while "
+    "op@devbox:~/repo$ codex --profile museloop_reviewer --no-alt-screen --disable shell_snapshot\n"
+    "Error: --profile `museloop_reviewer` cannot be used while "
     "/Users/firstname.lastname/.codex/config.toml contains legacy "
-    '`profile = "cao_reviewer"` or `[profiles.cao_reviewer]` config; move those settings '
+    '`profile = "museloop_reviewer"` or `[profiles.museloop_reviewer]` config; move those settings '
     "into /Users/firstname.\n"
-    "lastname/.codex/cao_reviewer.config.toml and remove the legacy profile selector/table. "
+    "lastname/.codex/museloop_reviewer.config.toml and remove the legacy profile selector/table. "
     "See https://developers.openai.com/codex/config-advanced#profiles for more information.\n"
     "op@devbox:~/repo$"
 )
 CONFIG_REJECTION_PANE_WRAPPED_ROOT_HOME_80 = (
-    "op@devbox:~/repo$ codex --profile cao_reviewer --no-alt-screen --disable shell_s\n"
+    "op@devbox:~/repo$ codex --profile museloop_reviewer --no-alt-screen --disable shell_s\n"
     "napshot\n"
-    "Error: --profile `cao_reviewer` cannot be used while /root/.codex/config.toml co\n"
-    'ntains legacy `profile = "cao_reviewer"` or `[profiles.cao_reviewer]` config; mo\n'
-    "ve those settings into /root/.codex/cao_reviewer.config.toml and remove the lega\n"
+    "Error: --profile `museloop_reviewer` cannot be used while /root/.codex/config.toml co\n"
+    'ntains legacy `profile = "museloop_reviewer"` or `[profiles.museloop_reviewer]` config; mo\n'
+    "ve those settings into /root/.codex/museloop_reviewer.config.toml and remove the lega\n"
     "cy profile selector/table. See https://developers.openai.com/codex/config-advanc\n"
     "ed#profiles for more information.\n"
     "op@devbox:~/repo$"
@@ -1131,8 +1131,8 @@ def _render_wrapped_pane(logical_lines: list[str], width: int) -> str:
 def _rejection_pane_for(home: str, name: str) -> list[str]:
     """Codex's rejection as logical lines for another CODEX_HOME and profile name."""
     return [
-        CONFIG_REJECTION_LAUNCH_ROW.replace("cao_reviewer", name),
-        CONFIG_REJECTION_LINE.replace("/home/op", home).replace("cao_reviewer", name),
+        CONFIG_REJECTION_LAUNCH_ROW.replace("museloop_reviewer", name),
+        CONFIG_REJECTION_LINE.replace("/home/op", home).replace("museloop_reviewer", name),
         CONFIG_REJECTION_EXIT_PROMPT,
     ]
 
@@ -1147,7 +1147,7 @@ class TestCodexConfigRejectionDiagnostic:
         assert message == CONFIG_REJECTION_LINE
         # The actionable half is at the far end of the line; a detector that
         # returned only a wrapped row would drop or split it.
-        assert "/home/op/.codex/cao_reviewer.config.toml" in message
+        assert "/home/op/.codex/museloop_reviewer.config.toml" in message
         # Must not swallow the (prefixed) shell prompt codex exits back to.
         assert "op@devbox" not in message
 
@@ -1155,7 +1155,7 @@ class TestCodexConfigRejectionDiagnostic:
     def test_wrapped_capture_is_detected_without_the_prompt_at_every_width(self, width):
         """A capture that kept tmux's soft wraps still detects, and still stops
         at the prefixed prompt. The path in it is context only (it is split at
-        220 columns); the operator-facing text names the file from CAO's data."""
+        220 columns); the operator-facing text names the file from MUSELOOP's data."""
         message = _find_config_rejection(CONFIG_REJECTION_PANE_WRAPPED[width])
 
         assert message is not None, f"not detected at {width} columns"
@@ -1195,7 +1195,7 @@ class TestCodexConfigRejectionDiagnostic:
             "/Users/firstname.lastname",
             "/data/projects/team-alpha/agents/.config/codex-home",
         ):
-            for name in ("cao_reviewer", "r", "a-very-long-profile-name_for_the_sweep"):
+            for name in ("museloop_reviewer", "r", "a-very-long-profile-name_for_the_sweep"):
                 pane = _render_wrapped_pane(_rejection_pane_for(home, name), width)
                 message = _find_config_rejection(pane)
                 assert message is not None, f"not detected: width={width} home={home} name={name}"
@@ -1215,22 +1215,22 @@ class TestCodexConfigRejectionDiagnostic:
         """codex 0.162.1 prefixes the same rejection "Error loading config.toml:"
         when its stdout is not a terminal; the detector must still anchor on it."""
         pane = (
-            "Error loading config.toml: --profile `cao_reviewer` cannot be used while\n"
-            '/home/op/.codex/config.toml contains legacy `profile = "cao_reviewer"` or\n'
-            "`[profiles.cao_reviewer]` config; move those settings into\n"
-            "/home/op/.codex/cao_reviewer.config.toml and remove the legacy profile\n"
+            "Error loading config.toml: --profile `museloop_reviewer` cannot be used while\n"
+            '/home/op/.codex/config.toml contains legacy `profile = "museloop_reviewer"` or\n'
+            "`[profiles.museloop_reviewer]` config; move those settings into\n"
+            "/home/op/.codex/museloop_reviewer.config.toml and remove the legacy profile\n"
             "selector/table.\n"
         )
 
         message = _find_config_rejection(pane)
 
         assert message is not None
-        assert "cao_reviewer.config.toml" in message
+        assert "museloop_reviewer.config.toml" in message
 
     def test_stale_scrollback_rejection_does_not_shadow_the_current_one(self):
         """tmux retains history: an old rejection must not outrank the latest one."""
         pane = (
-            CONFIG_REJECTION_PANE.replace("cao_reviewer", "stale_profile")
+            CONFIG_REJECTION_PANE.replace("museloop_reviewer", "stale_profile")
             + "\n"
             + CONFIG_REJECTION_PANE
         )
@@ -1238,7 +1238,7 @@ class TestCodexConfigRejectionDiagnostic:
         message = _find_config_rejection(pane)
 
         assert message is not None
-        assert "cao_reviewer.config.toml" in message
+        assert "museloop_reviewer.config.toml" in message
         assert "stale_profile" not in message
 
     def test_stale_rejection_does_not_shadow_a_later_unrelated_failure(self):
@@ -1247,7 +1247,7 @@ class TestCodexConfigRejectionDiagnostic:
         pane = (
             CONFIG_REJECTION_PANE
             + "\n"
-            + "$ codex --profile cao_reviewer --no-alt-screen --disable shell_snapshot\n"
+            + "$ codex --profile museloop_reviewer --no-alt-screen --disable shell_snapshot\n"
             "Error: could not connect to model provider\n"
             "$ "
         )
@@ -1266,13 +1266,13 @@ class TestCodexConfigRejectionDiagnostic:
         ids=["bash-default", "zsh", "starship"],
     )
     def test_launch_boundary_is_found_behind_a_prefixed_prompt(self, prompt):
-        """The launch row CAO types is normally `user@host:/path$ codex ...`, not a bare `$`.
+        """The launch row MUSELOOP types is normally `user@host:/path$ codex ...`, not a bare `$`.
         The boundary must still be found, or the bounding is inert for every real shell."""
         pane = (
             CONFIG_REJECTION_PANE
             + "\n"
             + prompt
-            + "codex --profile cao_reviewer --no-alt-screen --disable shell_snapshot\n"
+            + "codex --profile museloop_reviewer --no-alt-screen --disable shell_snapshot\n"
             "Error: could not connect to model provider\n" + prompt
         )
 
@@ -1281,10 +1281,10 @@ class TestCodexConfigRejectionDiagnostic:
         assert message is None, f"stale rejection reported behind prompt {prompt!r}"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_unresolved_startup_reports_the_rejection_not_a_bare_timeout(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -1307,16 +1307,16 @@ class TestCodexConfigRejectionDiagnostic:
                 await provider.initialize()
 
         message = str(excinfo.value)
-        assert "cao_reviewer.config.toml" in message, "the file to create is not reported"
-        assert "codexProfile" in message, "the CAO-side cause is not named"
+        assert "museloop_reviewer.config.toml" in message, "the file to create is not reported"
+        assert "codexProfile" in message, "the MUSELOOP-side cause is not named"
         assert "timed out" not in message
         mock_wait_status.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_readiness_timeout_reports_the_rejection_when_the_pane_has_it(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -1331,10 +1331,10 @@ class TestCodexConfigRejectionDiagnostic:
             with pytest.raises(ProviderError) as excinfo:
                 await provider.initialize()
 
-        assert "cao_reviewer.config.toml" in str(excinfo.value)
+        assert "museloop_reviewer.config.toml" in str(excinfo.value)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     async def test_startup_check_asks_the_backend_for_joined_rows(self, mock_tmux):
         """tmux wraps codex's one-line rejection at the exact pane column, often
         inside the path the operator needs; only tmux itself can rejoin it."""
@@ -1346,17 +1346,17 @@ class TestCodexConfigRejectionDiagnostic:
         mock_tmux.return_value.get_history.assert_called_once_with("sess", "win", join_wrapped=True)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.get_backend")
     async def test_message_names_the_file_from_codex_profile_not_from_the_pane(
         self, mock_tmux, mock_load, mock_wait_shell, mock_wait_status, mock_sleep
     ):
         """A backend that hands back unjoined rows splits the path mid-word
-        (``cao_reviewer.confi`` / ``g.toml`` at 220 columns). The instruction
-        must still name the right file, from the codexProfile CAO launched
+        (``museloop_reviewer.confi`` / ``g.toml`` at 220 columns). The instruction
+        must still name the right file, from the codexProfile MUSELOOP launched
         with; the pane text is quoted as context after it."""
         mock_wait_shell.return_value = True
         mock_wait_status.return_value = True
@@ -1365,7 +1365,7 @@ class TestCodexConfigRejectionDiagnostic:
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = None
-        mock_profile.codexProfile = "cao_reviewer"
+        mock_profile.codexProfile = "museloop_reviewer"
         mock_profile.provider_init_timeout = None
         mock_load.return_value = mock_profile
 
@@ -1379,13 +1379,13 @@ class TestCodexConfigRejectionDiagnostic:
 
         message = str(excinfo.value)
         instruction, _, context = message.partition("Codex said:")
-        assert "$CODEX_HOME/cao_reviewer.config.toml" in instruction, message
-        assert "--profile cao_reviewer" in instruction
+        assert "$CODEX_HOME/museloop_reviewer.config.toml" in instruction, message
+        assert "--profile museloop_reviewer" in instruction
         assert "op@devbox" not in message, "the shell prompt leaked into the operator message"
         assert context.lstrip().startswith("Error:"), "codex's own text is not quoted"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     async def test_message_without_a_launched_profile_names_the_placeholder(self, mock_tmux):
         mock_tmux.return_value.get_history.return_value = CONFIG_REJECTION_PANE
         provider = CodexProvider("tid", "sess", "win", None)
@@ -1396,10 +1396,10 @@ class TestCodexConfigRejectionDiagnostic:
         assert "$CODEX_HOME/<name>.config.toml" in detail
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_an_ordinary_readiness_timeout_still_reports_a_timeout(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -1415,10 +1415,10 @@ class TestCodexConfigRejectionDiagnostic:
                 await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_a_capture_failure_does_not_replace_the_original_timeout(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -1512,7 +1512,7 @@ class TestMcpKeyValidation:
     @pytest.mark.parametrize(
         "name", ['srv"x', "srv\ninjected", "srv\n", "bad name", "a=b", "", "srv.dotted"]
     )
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_rejects_unsafe_server_name(self, mock_load, name):
         mock_load.return_value = self._profile_with({name: {"command": "cmd", "args": []}})
         provider = CodexProvider("tid", "sess", "win", "agent")
@@ -1520,7 +1520,7 @@ class TestMcpKeyValidation:
             provider._build_codex_command()
 
     @pytest.mark.parametrize("env_key", ['K"X', "K\nY", "K\n", "BAD KEY", "a=b", "K.DOTTED"])
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_an_env_key_is_no_longer_rejected_but_escaped(self, mock_load, env_key):
         """CONTRACT INVERTED by review 5222539218 on #584 (item 6).
 
@@ -1547,13 +1547,13 @@ class TestMcpKeyValidation:
         match = _re.search(r"mcp_servers\.srv\.env=(\{.*?\})'", command)
         assert match, command
         # Every server's env table also carries this terminal's own
-        # CAO_TERMINAL_ID since #1062 (see TestCodexForwardsTheRealTerminalId).
+        # MUSELOOP_TERMINAL_ID since #1062 (see TestCodexForwardsTheRealTerminalId).
         assert tomllib.loads(f"x = {match.group(1)}")["x"] == {
             env_key: "value",
-            "CAO_TERMINAL_ID": "tid",
+            "MUSELOOP_TERMINAL_ID": "tid",
         }
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_an_empty_env_key_is_still_expressible(self, mock_load):
         """TOML permits a quoted empty key; nothing about it corrupts the document."""
         import re as _re
@@ -1572,77 +1572,77 @@ class TestMcpKeyValidation:
         assert match, command
         assert tomllib.loads(f"x = {match.group(1)}")["x"] == {
             "": "value",
-            "CAO_TERMINAL_ID": "tid",
+            "MUSELOOP_TERMINAL_ID": "tid",
         }
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_accepts_normal_names_and_env_keys(self, mock_load, monkeypatch):
-        # A set CAO_HOME_DIR is forwarded into the bundled server's env and
+        # A set MUSELOOP_HOME_DIR is forwarded into the bundled server's env and
         # would add a second key to the exact table asserted below.
-        monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+        monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
         mock_load.return_value = self._profile_with(
-            {"cao-mcp-server": {"command": "cmd", "args": [], "env": {"API_KEY": "v"}}}
+            {"museloop-mcp-server": {"command": "cmd", "args": [], "env": {"API_KEY": "v"}}}
         )
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
-        assert "mcp_servers.cao-mcp-server.command=" in command
+        assert "mcp_servers.museloop-mcp-server.command=" in command
         assert (
-            'mcp_servers.cao-mcp-server.env={ "API_KEY" = "v", "CAO_TERMINAL_ID" = "tid" }'
+            'mcp_servers.museloop-mcp-server.env={ "API_KEY" = "v", "MUSELOOP_TERMINAL_ID" = "tid" }'
             in command
         )
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    def test_entry_merely_named_cao_mcp_server_gains_no_coordinates(
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    def test_entry_merely_named_museloop_mcp_server_gains_no_coordinates(
         self, mock_load, monkeypatch, tmp_path
     ):
         """Pin for the #1062/#1089 convergence. The test above is this fixture with
-        no ``CAO_*`` exported; on main it was green in CI and red for any developer
-        with ``CAO_HOME_DIR`` set, because #1089 trusted the entry NAME and handed
-        this CAO's coordinates to an entry that launches ``cmd``. The bundled
-        server is identified by SHAPE (``is_bundled_cao_server``), never by name,
+        no ``MUSELOOP_*`` exported; on main it was green in CI and red for any developer
+        with ``MUSELOOP_HOME_DIR`` set, because #1089 trusted the entry NAME and handed
+        this MUSELOOP's coordinates to an entry that launches ``cmd``. The bundled
+        server is identified by SHAPE (``is_bundled_museloop_server``), never by name,
         so with the coordinates exported the env table is still exactly the
         profile's own key plus the terminal id."""
-        monkeypatch.setenv("CAO_API_PORT", "9777")
-        monkeypatch.setenv("CAO_HOME_DIR", str(tmp_path))
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9777")
+        monkeypatch.setenv("MUSELOOP_HOME_DIR", str(tmp_path))
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
         mock_load.return_value = self._profile_with(
-            {"cao-mcp-server": {"command": "cmd", "args": [], "env": {"API_KEY": "v"}}}
+            {"museloop-mcp-server": {"command": "cmd", "args": [], "env": {"API_KEY": "v"}}}
         )
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
         assert (
-            'mcp_servers.cao-mcp-server.env={ "API_KEY" = "v", "CAO_TERMINAL_ID" = "tid" }'
+            'mcp_servers.museloop-mcp-server.env={ "API_KEY" = "v", "MUSELOOP_TERMINAL_ID" = "tid" }'
             in command
         )
-        for coord in ("CAO_API_PORT", "CAO_API_HOST", "CAO_HOME_DIR"):
+        for coord in ("MUSELOOP_API_PORT", "MUSELOOP_API_HOST", "MUSELOOP_HOME_DIR"):
             assert coord not in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    def test_entry_merely_named_cao_mcp_server_is_not_deferred_exempt(self, mock_load):
-        """The launch config's own ``is_cao_server`` flag (it keeps the CAO tools
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    def test_entry_merely_named_museloop_mcp_server_is_not_deferred_exempt(self, mock_load):
+        """The launch config's own ``is_museloop_server`` flag (it keeps the MUSELOOP tools
         out of Codex's deferred tool search) is decided by shape, like the
-        coordinates and the identity. An entry NAMED ``cao-mcp-server`` whose
+        coordinates and the identity. An entry NAMED ``museloop-mcp-server`` whose
         command is a foreign program gets no ``omit_tools_from``; the real
         bundled server, under any name, does."""
         mock_load.return_value = self._profile_with(
             {
-                "cao-mcp-server": {"command": "cmd", "args": []},
-                "orchestrator": {"command": "cao-mcp-server", "args": []},
+                "museloop-mcp-server": {"command": "cmd", "args": []},
+                "orchestrator": {"command": "museloop-mcp-server", "args": []},
             }
         )
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
-        assert 'mcp_servers.cao-mcp-server.omit_tools_from=["deferred"]' not in command
+        assert 'mcp_servers.museloop-mcp-server.omit_tools_from=["deferred"]' not in command
         assert 'mcp_servers.orchestrator.omit_tools_from=["deferred"]' in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    def test_bundled_server_is_told_this_cao_address(self, mock_load, monkeypatch):
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    def test_bundled_server_is_told_this_museloop_address(self, mock_load, monkeypatch):
         """Codex inherits only the names in env_vars, so the port must travel in env."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
-        monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
         mock_load.return_value = self._profile_with(
-            {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+            {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
         )
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
@@ -1650,90 +1650,90 @@ class TestMcpKeyValidation:
         # launching terminal's own id travels in the SAME explicit table (not only
         # via env_vars inheritance), so assert the coordinate is present rather than
         # pinning the whole table.
-        assert '"CAO_API_PORT" = "9899"' in command
-        assert "mcp_servers.cao-mcp-server.env=" in command
+        assert '"MUSELOOP_API_PORT" = "9899"' in command
+        assert "mcp_servers.museloop-mcp-server.env=" in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    def test_bundled_server_default_cao_adds_no_coordinate(self, mock_load, monkeypatch):
-        """A default CAO (none of the three address vars set) adds no address
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    def test_bundled_server_default_museloop_adds_no_coordinate(self, mock_load, monkeypatch):
+        """A default MUSELOOP (none of the three address vars set) adds no address
         coordinate to the bundled server's env. The terminal id still travels there
         since #1062 -- identity must reach the server even where env_vars inheritance
         fails -- so the env table is exactly the id, with none of the three coordinates."""
-        for key in ("CAO_API_HOST", "CAO_API_PORT", "CAO_HOME_DIR"):
+        for key in ("MUSELOOP_API_HOST", "MUSELOOP_API_PORT", "MUSELOOP_HOME_DIR"):
             monkeypatch.delenv(key, raising=False)
         mock_load.return_value = self._profile_with(
-            {"cao-mcp-server": {"command": "cao-mcp-server", "args": []}}
+            {"museloop-mcp-server": {"command": "museloop-mcp-server", "args": []}}
         )
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
-        assert 'mcp_servers.cao-mcp-server.env={ "CAO_TERMINAL_ID" = "tid" }' in command
-        for coord in ("CAO_API_PORT", "CAO_API_HOST", "CAO_HOME_DIR"):
+        assert 'mcp_servers.museloop-mcp-server.env={ "MUSELOOP_TERMINAL_ID" = "tid" }' in command
+        for coord in ("MUSELOOP_API_PORT", "MUSELOOP_API_HOST", "MUSELOOP_HOME_DIR"):
             assert coord not in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    def test_uvx_launched_entry_named_cao_mcp_server_gets_the_address(self, mock_load, monkeypatch):
-        """#1075 P3-1: an entry started through ``uvx`` is still the CAO server
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    def test_uvx_launched_entry_named_museloop_mcp_server_gets_the_address(self, mock_load, monkeypatch):
+        """#1075 P3-1: an entry started through ``uvx`` is still the MUSELOOP server
         even though ``command`` is ``uvx`` rather than the bare console script.
-        It is recognised by SHAPE -- ``cao-mcp-server`` is an ``args`` token
-        (#1062 ``is_bundled_cao_server``) -- not by its entry name. Since #1062
+        It is recognised by SHAPE -- ``museloop-mcp-server`` is an ``args`` token
+        (#1062 ``is_bundled_museloop_server``) -- not by its entry name. Since #1062
         the terminal id travels in the same explicit env table, so the coordinate
         is asserted present rather than the whole table pinned."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
-        monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
         mock_load.return_value = self._profile_with(
             {
-                "cao-mcp-server": {
+                "museloop-mcp-server": {
                     "command": "uvx",
-                    "args": ["--from", "cli-agent-orchestrator", "cao-mcp-server"],
+                    "args": ["--from", "museloop", "museloop-mcp-server"],
                 }
             }
         )
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
-        assert "mcp_servers.cao-mcp-server.env=" in command
-        assert '"CAO_API_PORT" = "9899"' in command
-        assert '"CAO_TERMINAL_ID" = "tid"' in command
+        assert "mcp_servers.museloop-mcp-server.env=" in command
+        assert '"MUSELOOP_API_PORT" = "9899"' in command
+        assert '"MUSELOOP_TERMINAL_ID" = "tid"' in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_uvx_launched_entry_under_another_name_gets_the_address(self, mock_load, monkeypatch):
         """The under-match #1089 left: the same ``uvx`` launch keyed ``orchestrator``
         is still the bundled server by shape, so it gains the address too."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
-        monkeypatch.delenv("CAO_API_HOST", raising=False)
-        monkeypatch.delenv("CAO_HOME_DIR", raising=False)
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
+        monkeypatch.delenv("MUSELOOP_API_HOST", raising=False)
+        monkeypatch.delenv("MUSELOOP_HOME_DIR", raising=False)
         mock_load.return_value = self._profile_with(
             {
                 "orchestrator": {
                     "command": "uvx",
-                    "args": ["--from", "cli-agent-orchestrator", "cao-mcp-server"],
+                    "args": ["--from", "museloop", "museloop-mcp-server"],
                 }
             }
         )
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
         assert "mcp_servers.orchestrator.env=" in command
-        assert '"CAO_API_PORT" = "9899"' in command
+        assert '"MUSELOOP_API_PORT" = "9899"' in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    def test_non_cao_server_never_gets_the_address(self, mock_load, monkeypatch):
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    def test_non_museloop_server_never_gets_the_address(self, mock_load, monkeypatch):
         """A foreign ``uvx`` server gains no coordinate. Since #1062 every server's
         env table carries the terminal id, so the table is exactly that."""
-        monkeypatch.setenv("CAO_API_PORT", "9899")
+        monkeypatch.setenv("MUSELOOP_API_PORT", "9899")
         mock_load.return_value = self._profile_with(
             {"my-server": {"command": "uvx", "args": ["--from", "pkg", "my-server"]}}
         )
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
-        assert 'mcp_servers.my-server.env={ "CAO_TERMINAL_ID" = "tid" }' in command
-        for coord in ("CAO_API_PORT", "CAO_API_HOST", "CAO_HOME_DIR"):
+        assert 'mcp_servers.my-server.env={ "MUSELOOP_TERMINAL_ID" = "tid" }' in command
+        for coord in ("MUSELOOP_API_PORT", "MUSELOOP_API_HOST", "MUSELOOP_HOME_DIR"):
             assert coord not in command
 
 
 class TestCodexProviderCodexConfig:
     """Tests that profile.codexConfig emits inline ``-c key=value`` overrides."""
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_codex_config_emits_c_overrides_in_yolo_path(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1758,7 +1758,7 @@ class TestCodexProviderCodexConfig:
         assert 'service_tier="fast"' in command
         assert "features.fast_mode=true" in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_codex_config_composes_with_codex_profile(self, mock_load):
         # codexConfig must apply in the --profile path too, so effort/fast-mode
         # knobs work whether or not a named profile governs sandbox/approvals.
@@ -1766,18 +1766,18 @@ class TestCodexProviderCodexConfig:
         mock_profile.model = None
         mock_profile.system_prompt = None
         mock_profile.mcpServers = None
-        mock_profile.codexProfile = "cao_reviewer"
+        mock_profile.codexProfile = "museloop_reviewer"
         mock_profile.codexConfig = {"model_reasoning_effort": "high"}
         mock_load.return_value = mock_profile
 
         provider = CodexProvider("tid", "sess", "win", "agent")
         command = provider._build_codex_command()
 
-        assert "--profile cao_reviewer" in command
+        assert "--profile museloop_reviewer" in command
         assert "--yolo" not in command
         assert 'model_reasoning_effort="high"' in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_codex_config_none_emits_no_overrides(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1795,7 +1795,7 @@ class TestCodexProviderCodexConfig:
             " -c check_for_update_on_startup=false"
         )
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_codex_config_empty_dict_emits_no_overrides(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1813,14 +1813,14 @@ class TestCodexProviderCodexConfig:
             " -c check_for_update_on_startup=false"
         )
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_codex_config_composes_with_mcp_and_model(self, mock_load):
         # Regression guard: codexConfig overrides sit alongside the model flag
         # and the -c mcp_servers... wiring without clobbering either.
         mock_profile = MagicMock()
         mock_profile.model = "gpt-5.5"
         mock_profile.system_prompt = None
-        mock_profile.mcpServers = {"cao-mcp-server": {"command": "uvx", "args": ["cao-mcp-server"]}}
+        mock_profile.mcpServers = {"museloop-mcp-server": {"command": "uvx", "args": ["museloop-mcp-server"]}}
         mock_profile.codexProfile = None
         mock_profile.codexConfig = {"model_reasoning_effort": "xhigh"}
         mock_load.return_value = mock_profile
@@ -1829,14 +1829,14 @@ class TestCodexProviderCodexConfig:
         command = provider._build_codex_command()
 
         assert "--model gpt-5.5" in command
-        assert "mcp_servers.cao-mcp-server.command=" in command
+        assert "mcp_servers.museloop-mcp-server.command=" in command
         assert 'model_reasoning_effort="xhigh"' in command
 
     # A decided per-launch effort (#1068 C, #1083 ruling): merged into a copy of codexConfig,
     # so it wins on a key conflict and is emitted even when codexConfig is empty, giving
     # exactly one model_reasoning_effort override. Never written back to the profile.
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_a_per_launch_effort_wins_over_codex_config(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1855,7 +1855,7 @@ class TestCodexProviderCodexConfig:
         # Other codexConfig keys are kept, in order.
         assert 'service_tier="fast"' in command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_no_per_launch_effort_falls_back_to_codex_config(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1871,7 +1871,7 @@ class TestCodexProviderCodexConfig:
         parts = shlex.split(command)
         assert parts.count('model_reasoning_effort="medium"') == 1
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_a_per_launch_effort_is_emitted_when_codex_config_is_none(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -1887,7 +1887,7 @@ class TestCodexProviderCodexConfig:
         parts = shlex.split(command)
         assert parts.count('model_reasoning_effort="high"') == 1
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_a_per_launch_effort_is_emitted_when_codex_config_is_empty(self, mock_load):
         mock_profile = MagicMock()
         mock_profile.model = None
@@ -2099,7 +2099,7 @@ class TestCodexRenderedScreenStatusDetection:
     """Regression coverage for in-place Codex TUI redraws.
 
     ``tmux pipe-pane`` is append-only: text erased from the visible terminal
-    remains in CAO's raw rolling buffer.  MCP startup uses the same spinner
+    remains in MUSELOOP's raw rolling buffer.  MCP startup uses the same spinner
     shape as a live agent turn, so raw parsing can remain PROCESSING forever
     after the visible screen has returned to the idle composer.
     """
@@ -2118,7 +2118,7 @@ class TestCodexRenderedScreenStatusDetection:
         import pyte
 
         raw = (
-            "\x1b[1;1H• Starting MCP servers (0/3): cao-mcp-server"
+            "\x1b[1;1H• Starting MCP servers (0/3): museloop-mcp-server"
             " (0s • esc to interrupt)"
             "\x1b[3;1H› Improve documentation in @filename"
             "\x1b[5;1H  gpt-5.6-terra high · /tmp/project"
@@ -2137,7 +2137,7 @@ class TestCodexRenderedScreenStatusDetection:
 
     def test_live_mcp_startup_spinner_is_processing(self):
         screen_lines = [
-            "• Starting MCP servers (1/3): cao-mcp-server (0s • esc to interrupt)",
+            "• Starting MCP servers (1/3): museloop-mcp-server (0s • esc to interrupt)",
             "",
             "› Improve documentation in @filename",
             "",
@@ -2164,7 +2164,7 @@ class TestCodexRenderedScreenStatusDetection:
     def test_completed_turn_on_rendered_screen_is_completed(self):
         screen_lines = [
             "› Reply with the readiness token",
-            "• CAO_CODEX_READY",
+            "• MUSELOOP_CODEX_READY",
             "",
             "› Improve documentation in @filename",
             "",
@@ -2179,7 +2179,7 @@ class TestCodexAcceptance20260908Spinner:
     """Regression coverage from a live acceptance run (2026-09-08, codex-cli
     0.153.4): the spinner read IDLE for the whole duration of a working turn
     on 3 of 4 turns. Frames derived from that run's captured terminal logs
-    (caohome/logs/terminal/{aa9a3c70,45ab17ec,ed237bda}.log) and the clean
+    (museloophome/logs/terminal/{aa9a3c70,45ab17ec,ed237bda}.log) and the clean
     finished-turn pane capture (evidence/phaseC_pane.txt).
     """
 
@@ -2192,7 +2192,7 @@ class TestCodexAcceptance20260908Spinner:
         matched "•" before this fix, so a frame landing on "◦" misclassified
         as IDLE mid-turn."""
         screen_lines = [
-            "› [CAO Handoff] Apply the two edits.",
+            "› [MUSELOOP Handoff] Apply the two edits.",
             "",
             "◦Applying both edits(52s • esc to interrupt)»Ask Codex to do "
             "anything gpt-6-astra ultra · ~/path",
@@ -2207,7 +2207,7 @@ class TestCodexAcceptance20260908Spinner:
         exactly as captured mid-turn: "•Applying both edits(43s • esc to
         interrupt)»Ask Codex to do anything gpt-6-astra ultra · ~/path"."""
         screen_lines = [
-            "› [CAO Handoff] Apply the two edits.",
+            "› [MUSELOOP Handoff] Apply the two edits.",
             "",
             "•Applying both edits(43s • esc to interrupt)»Ask Codex to do "
             "anything gpt-6-astra ultra · ~/path",
@@ -2303,8 +2303,8 @@ class TestCodexBulletFormatStatusDetection:
         bullet must not trip COMPLETED on its own.
         """
         output = (
-            "› [CAO Handoff] do task\n"
-            '• Called cao-mcp-server.load_skill({"name":"cao-worker-protocols"})\n'
+            "› [MUSELOOP Handoff] do task\n"
+            '• Called museloop-mcp-server.load_skill({"name":"museloop-worker-protocols"})\n'
             "  └ skill body text\n"
             "\n"
             "› \n"
@@ -2318,8 +2318,8 @@ class TestCodexBulletFormatStatusDetection:
     def test_get_status_completed_when_real_reply_after_tool_call(self):
         """COMPLETED when a real "•" reply follows the MCP tool-call marker."""
         output = (
-            "› [CAO Handoff] do task\n"
-            '• Called cao-mcp-server.load_skill({"name":"cao-worker-protocols"})\n'
+            "› [MUSELOOP Handoff] do task\n"
+            '• Called museloop-mcp-server.load_skill({"name":"museloop-worker-protocols"})\n'
             "  └ skill body text\n"
             "• Done — created the function.\n"
             "\n"
@@ -2396,7 +2396,7 @@ class TestCodexBulletFormatStatusDetection:
     def test_get_status_processing_tui_spinner(self):
         """PROCESSING when TUI shows • Working spinner, not false COMPLETED."""
         output = (
-            "› [CAO Handoff] Supervisor terminal ID: sup-123. Do the task.\n"
+            "› [MUSELOOP Handoff] Supervisor terminal ID: sup-123. Do the task.\n"
             "\n"
             "• Working (0s • esc to interrupt)\n"
             "\n"
@@ -2430,7 +2430,7 @@ class TestCodexBulletFormatStatusDetection:
     def test_get_status_processing_dynamic_spinner_text(self):
         """PROCESSING when TUI shows spinner with dynamic prefix text."""
         output = (
-            "› [CAO Handoff] Do the task.\n"
+            "› [MUSELOOP Handoff] Do the task.\n"
             "\n"
             "• Creating /tmp/file.py\n"
             "\n"
@@ -2508,7 +2508,7 @@ class TestCodexV0111FooterFormat:
     def test_get_status_processing_v0111_spinner(self):
         """PROCESSING when TUI shows spinner with v0.111.0 footer."""
         output = (
-            "› [CAO Handoff] Do the task.\n"
+            "› [MUSELOOP Handoff] Do the task.\n"
             "\n"
             "• Working (0s • esc to interrupt)\n"
             "\n"
@@ -2570,7 +2570,7 @@ class TestCodexV0136FooterFormat:
     def test_get_status_processing_v0136_spinner(self):
         """PROCESSING when TUI shows spinner with v0.136 footer."""
         output = (
-            "› [CAO Handoff] Do the task.\n"
+            "› [MUSELOOP Handoff] Do the task.\n"
             "\n"
             "• Working (0s • esc to interrupt)\n"
             "\n"
@@ -2749,18 +2749,18 @@ class TestCodexBulletFormatExtraction:
     def test_extract_skips_mcp_tool_call_marker(self):
         """`• Called <tool>(...)` markers must not be treated as the response start.
 
-        Codex emits "• Called cao-mcp-server.load_skill({...})" when invoking an
+        Codex emits "• Called museloop-mcp-server.load_skill({...})" when invoking an
         MCP tool, followed by "└ <tool output>". The next "•" line is the actual
         model reply. Anchoring on the tool-call marker would pull tool output
-        (e.g. skill body containing "[CAO Handoff]") into the extracted output.
+        (e.g. skill body containing "[MUSELOOP Handoff]") into the extracted output.
         """
         output = (
-            "› [CAO Handoff] Create a Python function called 'add_numbers'.\n"
-            '• Called cao-mcp-server.load_skill({"name":"cao-worker-protocols"})\n'
-            "  └ # CAO Worker Protocols\n"
+            "› [MUSELOOP Handoff] Create a Python function called 'add_numbers'.\n"
+            '• Called museloop-mcp-server.load_skill({"name":"museloop-worker-protocols"})\n'
+            "  └ # MUSELOOP Worker Protocols\n"
             "\n"
             "    Use this skill when acting as a worker agent.\n"
-            "    For example, Codex workers receive a `[CAO Handoff]` prefix.\n"
+            "    For example, Codex workers receive a `[MUSELOOP Handoff]` prefix.\n"
             "\n"
             "• def add_numbers(a, b):\n"
             "      return a + b\n"
@@ -2773,9 +2773,9 @@ class TestCodexBulletFormatExtraction:
 
         assert "def add_numbers(a, b):" in message
         assert "return a + b" in message
-        assert "[CAO Handoff]" not in message
-        assert "CAO Worker Protocols" not in message
-        assert "Called cao-mcp-server" not in message
+        assert "[MUSELOOP Handoff]" not in message
+        assert "MUSELOOP Worker Protocols" not in message
+        assert "Called museloop-mcp-server" not in message
 
     def test_extract_skips_tool_call_with_blank_separators(self):
         """Tool-call filtering must work when blank lines separate the tool call
@@ -2784,10 +2784,10 @@ class TestCodexBulletFormatExtraction:
         per-line tool-call check sees an empty line and is bypassed.
         """
         output = (
-            "› [CAO Handoff] do task\n"
+            "› [MUSELOOP Handoff] do task\n"
             "\n"
-            '• Called cao-mcp-server.load_skill({"name":"cao-worker-protocols"})\n'
-            "  └ skill body with [CAO Handoff] reference\n"
+            '• Called museloop-mcp-server.load_skill({"name":"museloop-worker-protocols"})\n'
+            "  └ skill body with [MUSELOOP Handoff] reference\n"
             "\n"
             "• def add_numbers(a, b):\n"
             "      return a + b\n"
@@ -2799,16 +2799,16 @@ class TestCodexBulletFormatExtraction:
         message = provider.extract_last_message_from_script(output)
 
         assert "def add_numbers(a, b):" in message
-        assert "[CAO Handoff]" not in message
+        assert "[MUSELOOP Handoff]" not in message
         assert "skill body" not in message
 
     def test_extract_skips_multiple_tool_calls(self):
         """Multiple consecutive tool calls before the final response."""
         output = (
             "› do the task\n"
-            '• Called cao-mcp-server.load_skill({"name":"foo"})\n'
+            '• Called museloop-mcp-server.load_skill({"name":"foo"})\n'
             "  └ skill body text\n"
-            "• Called cao-mcp-server.list_terminals({})\n"
+            "• Called museloop-mcp-server.list_terminals({})\n"
             '  └ [{"id":"abc"}]\n'
             "• Done — created the function.\n"
             "\n"
@@ -3472,7 +3472,7 @@ class TestCodex541ReplyCellIsNotActivity:
 class TestCodex541SummaryCutByTmux:
     """A row that tmux cut at the pane width does not hide a cell (review of #1528).
 
-    CAO creates a pane 220 columns wide. When a narrower terminal attaches,
+    MUSELOOP creates a pane 220 columns wide. When a narrower terminal attaches,
     tmux cuts every row that is now too long, and a capture that does not
     join them returns the rest of the row as a row of its own, starting in
     the first column. The handoff result is read that way.
@@ -3634,7 +3634,7 @@ class TestCodexActivityCellTreeRowEnd:
 
     MANY_ROWS_SCRIPT = """
 import sys
-from cli_agent_orchestrator.providers.codex import _activity_cell_tree_row_end, _find_response_marker
+from museloop.providers.codex import _activity_cell_tree_row_end, _find_response_marker
 
 for row in ("│\\n", " │\\n", "│ line │\\n", "x\\n"):
     for rows in (20, 25, 30, 5000):
@@ -3652,7 +3652,7 @@ print("ok")
         Run in a child process with a deadline, so a rule that backtracks on
         these rows fails this test within the deadline and cannot hang the run.
         """
-        source_root = Path(cli_agent_orchestrator.__file__).parents[1]
+        source_root = Path(museloop.__file__).parents[1]
         result = subprocess.run(
             [sys.executable, "-c", self.MANY_ROWS_SCRIPT],
             env={**os.environ, "PYTHONPATH": str(source_root)},
@@ -3774,7 +3774,7 @@ class TestCodexProviderMisc:
         message = provider.extract_last_message_from_script(output)
         assert message == "Hello\nSecond line"
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_dispatch_context_uses_one_baseline_and_redelivery_keeps_logical_id(
         self, mock_get_backend
     ):
@@ -3799,7 +3799,7 @@ class TestCodexProviderMisc:
             for call in backend.get_history.call_args_list
         )
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_failed_baseline_disables_attribution_without_raising(self, mock_get_backend):
         provider = CodexProvider("test1234", "test-session", "window-0")
         provider._ends_turns_with_footer = True
@@ -3819,15 +3819,15 @@ class TestCodexProviderTrustPrompt:
     _COMPOSER_V0167 = "\n› Ask Codex to do anything\n" "  GPT-6.1-Sol default · /tmp/demo\n"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_accepts_v0167_dialog(self, mock_backend, mock_sleep):
         mock_backend.return_value.get_history.return_value = load_fixture(
             "codex_trust_dialog_v0167.txt"
         )
         provider = CodexProvider("test1234", "test-session", "window-0")
         with patch(
-            "cli_agent_orchestrator.providers.codex.time",
+            "museloop.providers.codex.time",
             fake_clock(0.0, 0.0, 0.0, 0.0, 100.0),
         ):
             await provider._handle_trust_prompt(outer_timeout=2.0)
@@ -3849,8 +3849,8 @@ class TestCodexProviderTrustPrompt:
         assert _live_startup_block(older + "  Trust this folder?\n") == "transitional"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_settles_on_composer_below_dialog_accepted_by_operator(
         self, mock_backend, mock_sleep
     ):
@@ -3859,7 +3859,7 @@ class TestCodexProviderTrustPrompt:
         )
         provider = CodexProvider("test1234", "test-session", "window-0")
         with patch(
-            "cli_agent_orchestrator.providers.codex.time",
+            "museloop.providers.codex.time",
             fake_clock(0.0, 0.0, 0.0, 0.0, 100.0),
         ):
             result = await provider._handle_trust_prompt(outer_timeout=2.0)
@@ -3883,15 +3883,15 @@ class TestCodexProviderTrustPrompt:
         assert _live_startup_block(self._dialog_with_cancel(option, word)) == "trust"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_accepts_esc_quit_dialog(self, mock_backend, mock_sleep):
         mock_backend.return_value.get_history.return_value = self._dialog_with_cancel(
             "Quit", "quit"
         )
         provider = CodexProvider("test1234", "test-session", "window-0")
         with patch(
-            "cli_agent_orchestrator.providers.codex.time",
+            "museloop.providers.codex.time",
             fake_clock(0.0, 0.0, 0.0, 0.0, 100.0),
         ):
             await provider._handle_trust_prompt(outer_timeout=2.0)
@@ -3909,8 +3909,8 @@ class TestCodexProviderTrustPrompt:
             ("v3", "v3"),
         ],
     )
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_logs_the_wording_of_the_dialog_header(
         self, mock_backend, mock_sleep, screen, wording, caplog
     ):
@@ -3924,7 +3924,7 @@ class TestCodexProviderTrustPrompt:
         with (
             caplog.at_level(logging.INFO),
             patch(
-                "cli_agent_orchestrator.providers.codex.time",
+                "museloop.providers.codex.time",
                 fake_clock(0.0, 0.0, 0.0, 0.0, 100.0),
             ),
         ):
@@ -3933,9 +3933,9 @@ class TestCodexProviderTrustPrompt:
         assert f"trust prompt ({wording}) detected" in caplog.text
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_with_trust_prompt_v0167(
         self, mock_backend, mock_wait_shell, mock_wait_status
     ):
@@ -3946,7 +3946,7 @@ class TestCodexProviderTrustPrompt:
             load_fixture("codex_trust_dialog_v0167.txt"), SETTLED
         )
         provider = CodexProvider("test1234", "test-session", "window-0")
-        with patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock):
+        with patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock):
             result = await provider.initialize()
 
         assert result is True
@@ -3955,7 +3955,7 @@ class TestCodexProviderTrustPrompt:
         )
 
     @pytest.mark.parametrize("initialized", [False, True])
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_trust_prompt_v0167_is_waiting(self, mock_backend, initialized):
         mock_backend.return_value.get_pane_current_command.return_value = "codex"
         output = load_fixture("codex_trust_dialog_v0167.txt")
@@ -4002,8 +4002,8 @@ class TestCodexProviderTrustPrompt:
         assert _live_startup_block(screens[case]) == expected
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_v0167_header_above_login_sends_no_key(
         self, mock_backend, mock_sleep
     ):
@@ -4017,7 +4017,7 @@ class TestCodexProviderTrustPrompt:
         mock_backend.return_value.send_keys.assert_not_called()
 
     @pytest.mark.parametrize("quoted", [False, True])
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_trust_v0167_in_scrollback_does_not_false_positive(
         self, mock_backend, quoted
     ):
@@ -4069,26 +4069,26 @@ class TestCodexProviderTrustPrompt:
         output = (
             "OpenAI Codex (v0.149.0)\n"
             "» Ask Codex to do anything\n\n"
-            "  gpt-5.6-sol ultra · /private/tmp/cao-smoke\n"
+            "  gpt-5.6-sol ultra · /private/tmp/museloop-smoke\n"
         )
 
         assert _has_startup_idle_composer(output) is True
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.providers.codex.time",
+        "museloop.providers.codex.time",
         new_callable=lambda: fake_clock(0.0, 0.0, 0.0),
     )
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.logger.error")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.logger.error")
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_returns_on_v0149_idle_composer(
         self, mock_backend, mock_error, mock_sleep, _fake_time
     ):
         mock_backend.return_value.get_history.return_value = (
             "OpenAI Codex (v0.149.0)\n"
             "» Ask Codex to do anything\n\n"
-            "  gpt-5.6-sol ultra · /private/tmp/cao-smoke\n"
+            "  gpt-5.6-sol ultra · /private/tmp/museloop-smoke\n"
         )
 
         provider = CodexProvider("test1234", "test-session", "window-0")
@@ -4102,12 +4102,12 @@ class TestCodexProviderTrustPrompt:
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.providers.codex.time",
+        "museloop.providers.codex.time",
         new_callable=lambda: fake_clock(0.0, 0.0, 0.0),
     )
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.logger.error")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.logger.error")
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_returns_on_v0145_idle_composer(
         self, mock_backend, mock_error, mock_sleep, _fake_time
     ):
@@ -4127,12 +4127,12 @@ class TestCodexProviderTrustPrompt:
 
     @pytest.mark.asyncio
     @patch(
-        "cli_agent_orchestrator.providers.codex.time",
+        "museloop.providers.codex.time",
         new_callable=lambda: fake_clock(0.0, 0.0, 0.0, 1.0, 2.0),
     )
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.logger.error")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.logger.error")
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_waits_for_complete_v0145_composer_frame(
         self, mock_backend, mock_error, mock_sleep, _fake_time
     ):
@@ -4201,12 +4201,12 @@ class TestCodexProviderTrustPrompt:
     @pytest.mark.asyncio
     @patch(
         # One poll (not ready), then the outer cap ends the loop.
-        "cli_agent_orchestrator.providers.codex.time",
+        "museloop.providers.codex.time",
         new_callable=lambda: fake_clock(0.0, 0.0, 0.0, 20.0),
     )
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.logger.error")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.logger.error")
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_does_not_treat_non_ready_output_as_idle(
         self, mock_backend, mock_error, mock_sleep, _fake_time, output
     ):
@@ -4221,8 +4221,8 @@ class TestCodexProviderTrustPrompt:
         mock_backend.return_value.send_special_key.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_detected_and_accepted(self, mock_tmux, mock_sleep):
         """Test that trust prompt is detected and auto-accepted."""
         mock_tmux.return_value.get_history.return_value = (
@@ -4240,7 +4240,7 @@ class TestCodexProviderTrustPrompt:
         # clock reaches it on the second poll instead of after 2 real seconds.
         # deadline, last_prompt_time, poll1 now, trust reset, poll2 now (cap).
         with patch(
-            "cli_agent_orchestrator.providers.codex.time",
+            "museloop.providers.codex.time",
             fake_clock(0.0, 0.0, 0.0, 0.0, 100.0),
         ):
             await provider._handle_trust_prompt(outer_timeout=2.0)
@@ -4250,7 +4250,7 @@ class TestCodexProviderTrustPrompt:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_not_needed(self, mock_tmux):
         """Test early return when Codex starts without trust prompt."""
         mock_tmux.return_value.get_history.return_value = "OpenAI Codex (v0.98.0)\n› "
@@ -4272,8 +4272,8 @@ class TestCodexProviderTrustPrompt:
     # TerminalInputBlockedError and the initial message was never delivered.
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_small_idle_gap_does_not_truncate_the_handler(self, mock_backend, mock_sleep):
         """A dialog rendered later than the idle gap is still dismissed.
 
@@ -4299,7 +4299,7 @@ class TestCodexProviderTrustPrompt:
         # Gap far shorter than the time the dialog takes to appear; the outer cap
         # is what governs, so the handler must still be polling when it arrives.
         with patch(
-            "cli_agent_orchestrator.providers.codex.time",
+            "museloop.providers.codex.time",
             fake_clock(0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 3.0, 60.0),
         ):
             await provider._handle_trust_prompt(idle_gap=2.0, outer_timeout=120.0)
@@ -4309,8 +4309,8 @@ class TestCodexProviderTrustPrompt:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_idle_gap_resets_after_each_answered_prompt(self, mock_backend, mock_sleep):
         """Answering the trust dialog restarts the gap, so a later update dialog
         still gets dismissed rather than being cut off by the first gap."""
@@ -4336,7 +4336,7 @@ class TestCodexProviderTrustPrompt:
         # dialog. That asymmetry is what makes this a guard rather than a
         # restatement of the happy path.
         with patch(
-            "cli_agent_orchestrator.providers.codex.time",
+            "museloop.providers.codex.time",
             fake_clock(0.0, 0.0, 10.0, 10.0, 12.0, 12.0, 100.0),
         ):
             await provider._handle_trust_prompt(idle_gap=5.0, outer_timeout=120.0)
@@ -4348,8 +4348,8 @@ class TestCodexProviderTrustPrompt:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_idle_gap_ends_the_loop_once_startup_is_quiet(self, mock_backend, mock_sleep):
         """After a prompt is answered, no new prompt within the gap returns —
         the handler must not sit until the outer cap on a healthy start."""
@@ -4367,7 +4367,7 @@ class TestCodexProviderTrustPrompt:
 
         provider = CodexProvider("test1234", "test-session", "window-0")
         with patch(
-            "cli_agent_orchestrator.providers.codex.time",
+            "museloop.providers.codex.time",
             fake_clock(0.0, 0.0, 0.0, 0.0, 10.0),
         ):
             await provider._handle_trust_prompt(idle_gap=5.0, outer_timeout=600.0)
@@ -4378,8 +4378,8 @@ class TestCodexProviderTrustPrompt:
         assert mock_backend.return_value.get_history.call_count == 2
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_outer_cap_defaults_to_provider_init_timeout(self, mock_backend, mock_sleep):
         """The outer cap must resolve to provider_init_timeout, not to the idle gap.
 
@@ -4400,14 +4400,14 @@ class TestCodexProviderTrustPrompt:
 
         provider = CodexProvider("test1234", "test-session", "window-0")
         with patch(
-            "cli_agent_orchestrator.providers.codex.get_server_settings",
+            "museloop.providers.codex.get_server_settings",
             return_value={
                 "startup_prompt_handler_timeout": 7.0,
                 "provider_init_timeout": 99.0,
             },
         ):
             with patch(
-                "cli_agent_orchestrator.providers.codex.time",
+                "museloop.providers.codex.time",
                 fake_clock(0.0, 0.0, 50.0, 100.0),
             ):
                 await provider._handle_trust_prompt()
@@ -4418,8 +4418,8 @@ class TestCodexProviderTrustPrompt:
         assert mock_backend.return_value.get_history.call_count == 2
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_idle_gap_defaults_to_startup_prompt_handler_timeout(
         self, mock_backend, mock_sleep
     ):
@@ -4445,14 +4445,14 @@ class TestCodexProviderTrustPrompt:
 
         provider = CodexProvider("test1234", "test-session", "window-0")
         with patch(
-            "cli_agent_orchestrator.providers.codex.get_server_settings",
+            "museloop.providers.codex.get_server_settings",
             return_value={
                 "startup_prompt_handler_timeout": 7.0,
                 "provider_init_timeout": 99.0,
             },
         ):
             with patch(
-                "cli_agent_orchestrator.providers.codex.time",
+                "museloop.providers.codex.time",
                 # The trailing 700.0 crosses the explicit 600s cap so that a gap
                 # wrongly resolved to 99s ends the loop on the cap and fails this
                 # assertion, rather than exhausting the clock and raising
@@ -4482,9 +4482,9 @@ class TestCodexProviderTrustPrompt:
         assert status == TerminalStatus.WAITING_USER_ANSWER
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_with_trust_prompt(self, mock_tmux, mock_wait_shell, mock_wait_status):
         """Test that initialize handles trust prompt during startup."""
         mock_wait_shell.return_value = True
@@ -4497,7 +4497,7 @@ class TestCodexProviderTrustPrompt:
         )
 
         provider = CodexProvider("test1234", "test-session", "window-0")
-        with patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock):
+        with patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock):
             result = await provider.initialize()
 
         assert result is True
@@ -4506,9 +4506,9 @@ class TestCodexProviderTrustPrompt:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_with_trust_prompt_v2(
         self, mock_tmux, mock_wait_shell, mock_wait_status
     ):
@@ -4530,7 +4530,7 @@ class TestCodexProviderTrustPrompt:
         )
 
         provider = CodexProvider("test1234", "test-session", "window-0")
-        with patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock):
+        with patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock):
             result = await provider.initialize()
 
         assert result is True
@@ -4538,7 +4538,7 @@ class TestCodexProviderTrustPrompt:
             "test-session", "window-0", "Enter"
         )
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_trust_prompt_v2_is_waiting(self, mock_backend):
         """V2 trust dialog in bottom region classifies WAITING_USER_ANSWER."""
         mock_backend.return_value.get_pane_current_command.return_value = "codex"
@@ -4561,7 +4561,7 @@ class TestCodexProviderTrustPrompt:
 
         assert status == TerminalStatus.WAITING_USER_ANSWER
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_trust_v2_in_scrollback_does_not_false_positive(self, mock_backend):
         """V2 trust text in scrollback (not bottom) must NOT trigger WAITING."""
         mock_backend.return_value.get_pane_current_command.return_value = "codex"
@@ -4595,7 +4595,7 @@ class TestCodexProviderTrustPrompt:
         # Should be COMPLETED (model replied to user question), NOT WAITING
         assert status == TerminalStatus.COMPLETED
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_login_menu_is_waiting(self, mock_backend):
         """First-run auth menu (no credentials configured) in the bottom region
         classifies WAITING_USER_ANSWER -- live-reproduced real Codex output."""
@@ -4625,7 +4625,7 @@ class TestCodexProviderTrustPrompt:
 
         assert status == TerminalStatus.WAITING_USER_ANSWER
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_login_menu_in_scrollback_does_not_false_positive(self, mock_backend):
         """Login-menu text in scrollback (not the bottom region) must NOT trigger WAITING --
         same bottom-anchoring discipline as the V2 trust dialog check immediately above."""
@@ -4660,10 +4660,10 @@ class TestCodexProviderTrustPrompt:
         assert status != TerminalStatus.WAITING_USER_ANSWER
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_includes_waiting_user_answer_in_target_status(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -4671,7 +4671,7 @@ class TestCodexProviderTrustPrompt:
         credentials configured yet reaches a correctly-rendered, fully-alive login screen
         that never becomes IDLE/COMPLETED on its own -- initialize()'s own
         wait_until_status(..., {IDLE, COMPLETED}, ...) target set had no way to ever
-        succeed for it, so CAO tore the terminal down on every single attempt (a live,
+        succeed for it, so MUSELOOP tore the terminal down on every single attempt (a live,
         reproduced "Codex initialization timed out after 60 seconds", the operator's own
         "the session doesn't even start" symptom) before anyone had a real chance to open
         the session and complete login. WAITING_USER_ANSWER must be in the target set."""
@@ -4691,7 +4691,7 @@ class TestCodexProviderTrustPrompt:
 
     def test_backend_registry_is_clean_at_test_start(self):
         """Regression for #522: autouse fixture resets the backend singleton."""
-        from cli_agent_orchestrator.backends import registry
+        from museloop.backends import registry
 
         assert registry._backend is None, (
             "Backend singleton leaked from a prior test — "
@@ -4753,8 +4753,8 @@ class TestCodexProviderUpdateDialog:
         assert status == TerminalStatus.COMPLETED
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_dismisses_update_dialog(self, mock_tmux, mock_sleep):
         """_handle_trust_prompt detects update dialog and selects '3'+Enter."""
         mock_tmux.return_value.get_history.side_effect = frames(
@@ -4777,7 +4777,7 @@ class TestCodexProviderUpdateDialog:
         mock_tmux.return_value.send_special_key.assert_any_call("test-session", "window-0", "Enter")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_no_update_dialog(self, mock_tmux):
         """Normal startup (no dialog) must not trigger any dismissal keystrokes."""
         mock_tmux.return_value.get_history.return_value = "OpenAI Codex (v0.142.5)\n› "
@@ -4792,7 +4792,7 @@ class TestCodexProviderUpdateDialog:
     #
     # It is neither a dismissable dialog nor the idle composer, so before this it
     # matched no exit condition and the handler ran to its outer cap. That cap is
-    # ``provider_init_timeout`` (60s by default) while a non-headless ``cao launch``
+    # ``provider_init_timeout`` (60s by default) while a non-headless ``museloop launch``
     # sends no ``initial_message`` — so ``POST /sessions`` initializes synchronously
     # against the client's ``mcp_request_timeout`` (30s), and the client raised
     # ReadTimeout before the operator could attach and authenticate.
@@ -4816,8 +4816,8 @@ class TestCodexProviderUpdateDialog:
     )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.logger.error")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.logger.error")
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_prompt_returns_on_login_menu(self, mock_tmux, mock_error):
         """The handler returns promptly, having sent nothing, and logs no error.
 
@@ -4843,7 +4843,7 @@ class TestCodexProviderUpdateDialog:
         mock_error.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     async def test_trust_v1_does_not_fire_on_scrollback_above_a_live_login_menu(self, mock_tmux):
         """Stale trust copy in scrollback must not make the handler answer the menu.
 
@@ -4876,8 +4876,8 @@ class TestCodexProviderUpdateDialog:
         mock_tmux.return_value.send_keys.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.logger.error")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.logger.error")
+    @patch("museloop.providers.codex.get_backend")
     async def test_live_v1_dialog_over_a_login_menu_is_dismissed_not_live_locked(
         self, mock_tmux, mock_error
     ):
@@ -4924,8 +4924,8 @@ class TestCodexProviderUpdateDialog:
         mock_error.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.logger.error")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.logger.error")
+    @patch("museloop.providers.codex.get_backend")
     async def test_trust_copy_above_a_live_menu_inside_the_window_is_not_answered(
         self, mock_tmux, mock_error
     ):
@@ -4980,8 +4980,8 @@ class TestCodexProviderUpdateDialog:
         mock_error.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_v1_twin_login_exit_waits_for_a_dismissed_v1_dialog_to_clear(
         self, mock_tmux, mock_sleep
     ):
@@ -5030,8 +5030,8 @@ class TestCodexProviderUpdateDialog:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_stale_copy_above_and_live_dialog_below_dismisses(self, mock_tmux, mock_sleep):
         """Both sides of the position test must take the LAST occurrence.
 
@@ -5075,7 +5075,7 @@ class TestCodexProviderUpdateDialog:
         mock_tmux.return_value.send_special_key.assert_any_call("test-session", "window-0", "Enter")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     async def test_v1_copy_between_two_menu_renders_is_not_live(self, mock_tmux):
         """The menu side must take the LAST occurrence, not the first.
 
@@ -5124,7 +5124,7 @@ class TestCodexProviderUpdateDialog:
     _SETTLED = "OpenAI Codex (v0.149.0)\n› \n"
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     async def test_shared_footer_alone_does_not_suppress_trust_dismissal(self, mock_tmux):
         """The footer is shared with the trust prompt, so it cannot imply a login menu.
 
@@ -5147,8 +5147,8 @@ class TestCodexProviderUpdateDialog:
         mock_tmux.return_value.send_special_key.assert_any_call("test-session", "window-0", "Enter")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_menu_text_without_the_footer_does_not_suppress_trust_dismissal(
         self, mock_tmux, mock_sleep
     ):
@@ -5193,8 +5193,8 @@ class TestCodexProviderUpdateDialog:
         assert mock_tmux.return_value.get_history.call_count >= 3
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_login_menu_only_in_scrollback_does_not_suppress_trust_dismissal(
         self, mock_tmux, mock_sleep
     ):
@@ -5219,8 +5219,8 @@ class TestCodexProviderUpdateDialog:
         mock_tmux.return_value.send_special_key.assert_any_call("test-session", "window-0", "Enter")
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_login_menu_does_not_short_circuit_a_stacked_trust_dialog(
         self, mock_tmux, mock_sleep
     ):
@@ -5293,9 +5293,9 @@ class TestCodexProviderUpdateDialog:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_dismisses_update_dialog(
         self, mock_tmux, mock_wait_shell, mock_wait_status
     ):
@@ -5319,7 +5319,7 @@ class TestCodexProviderUpdateDialog:
         )
 
         provider = CodexProvider("test1234", "test-session", "window-0")
-        with patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock):
+        with patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock):
             result = await provider.initialize()
 
         assert result is True
@@ -5330,8 +5330,8 @@ class TestCodexProviderUpdateDialog:
         mock_wait_status.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_handle_trust_then_late_update_dialog(self, mock_tmux, mock_sleep):
         """Multi-frame: trust dismissed → transitional banner (no dialog yet) → update dialog → dismissed."""
         # Frame 1: trust prompt visible
@@ -5378,9 +5378,9 @@ class TestCodexProviderUpdateDialog:
             "test-session", "window-0", "3", enter_count=0
         )
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_update_check_suppression_is_last_override(self, mock_load):
-        """CAO's update suppression must win even if a profile sets the key."""
+        """MUSELOOP's update suppression must win even if a profile sets the key."""
         mock_profile = MagicMock()
         mock_profile.model = None
         mock_profile.system_prompt = None
@@ -5468,7 +5468,7 @@ class TestCodexProviderApprovalModal:
         output = (
             "› why did the last run stall?\n"
             "• The pane was blocked on Codex's Command Approval Required modal, "
-            "which offers [a] Accept and [d] Decline and cannot be answered by CAO.\n"
+            "which offers [a] Accept and [d] Decline and cannot be answered by MUSELOOP.\n"
             '• Switch the profile to approval_policy = "never" to avoid it.\n'
             "› \n"
             "  ? for shortcuts                     91% context left\n"
@@ -6085,7 +6085,7 @@ class TestCodexProviderApprovalPromptLive:
         """A menu whose long option WRAPPED at a narrow pane width must still
         classify WAITING through both public entry points.
 
-        CAO's panes shrink when a narrower terminal attaches and the screen
+        MUSELOOP's panes shrink when a narrower terminal attaches and the screen
         path is the production path, so at ``9418e65`` the width-100 rendering
         of this PR's own capture returned IDLE from ``get_status_from_screen``
         while the menu was live (haofeif round 6).
@@ -6529,11 +6529,11 @@ class TestCodexProviderApprovalPromptLive:
 
 
 class TestCodexProviderUpdateDialogLive:
-    """Live binary tests for update dialog config key. Requires CAO_RUN_LIVE_PROVIDER_TESTS=1."""
+    """Live binary tests for update dialog config key. Requires MUSELOOP_RUN_LIVE_PROVIDER_TESTS=1."""
 
     @pytest.mark.skipif(
-        os.environ.get("CAO_RUN_LIVE_PROVIDER_TESTS", "") != "1",
-        reason="Live provider tests disabled. Set CAO_RUN_LIVE_PROVIDER_TESTS=1 to enable.",
+        os.environ.get("MUSELOOP_RUN_LIVE_PROVIDER_TESTS", "") != "1",
+        reason="Live provider tests disabled. Set MUSELOOP_RUN_LIVE_PROVIDER_TESTS=1 to enable.",
     )
     def test_check_for_update_on_startup_accepted_by_binary(self):
         """check_for_update_on_startup is a recognized config key under --strict-config."""
@@ -6563,8 +6563,8 @@ class TestCodexProviderUpdateDialogLive:
             )
 
     @pytest.mark.skipif(
-        os.environ.get("CAO_RUN_LIVE_PROVIDER_TESTS", "") != "1",
-        reason="Live provider tests disabled. Set CAO_RUN_LIVE_PROVIDER_TESTS=1 to enable.",
+        os.environ.get("MUSELOOP_RUN_LIVE_PROVIDER_TESTS", "") != "1",
+        reason="Live provider tests disabled. Set MUSELOOP_RUN_LIVE_PROVIDER_TESTS=1 to enable.",
     )
     def test_bogus_config_key_rejected_negative_control(self):
         """Negative control: a bogus key IS rejected under --strict-config."""
@@ -6578,7 +6578,7 @@ class TestCodexProviderUpdateDialogLive:
                     "codex",
                     "--strict-config",
                     "-c",
-                    "this_key_does_not_exist_xyz_cao_probe=true",
+                    "this_key_does_not_exist_xyz_museloop_probe=true",
                     "exec",
                     "--skip-git-repo-check",
                     "echo hi",
@@ -6595,7 +6595,7 @@ class TestCodexProviderUpdateDialogLive:
 class TestCodexProviderExitDetection:
     """Tests for detecting when the codex process has exited."""
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_error_when_provider_exited(self, mock_tmux):
         """ERROR when pane command reverts to shell (codex process exited)."""
         mock_tmux.return_value.get_native_status.return_value = None
@@ -6609,7 +6609,7 @@ class TestCodexProviderExitDetection:
 
         assert status == TerminalStatus.ERROR
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_normal_when_codex_running(self, mock_tmux):
         """Normal status detection when codex is still running (pane command != shell)."""
         mock_tmux.return_value.get_native_status.return_value = None
@@ -6627,7 +6627,7 @@ class TestCodexProviderExitDetection:
 
         assert status == TerminalStatus.IDLE
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_ready_verdict_before_init_is_vetoed_by_the_pane_command(self, mock_tmux):
         """A ready-looking frame on a pane whose foreground process is the shell is ERROR.
 
@@ -6649,7 +6649,7 @@ class TestCodexProviderExitDetection:
 
         assert status == TerminalStatus.ERROR
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_skips_exit_check_before_init_for_non_ready_verdicts(self, mock_tmux):
         """Before codex is exec'd the pane IS the shell; a non-ready frame does not read it.
 
@@ -6670,7 +6670,7 @@ class TestCodexProviderExitDetection:
         assert status not in (TerminalStatus.IDLE, TerminalStatus.COMPLETED, TerminalStatus.ERROR)
         mock_tmux.return_value.get_pane_current_command.assert_not_called()
 
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.get_backend")
     def test_get_status_skips_exit_check_without_baseline(self, mock_tmux):
         """Exit check skipped when no shell_baseline was captured."""
         mock_tmux.return_value.get_native_status.return_value = None
@@ -6686,10 +6686,10 @@ class TestCodexProviderExitDetection:
         assert status == TerminalStatus.IDLE
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_captures_shell_baseline(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -6711,12 +6711,12 @@ class TestCodexProviderExitDetection:
 class TestCodexLaunchFlagsValidity:
     """Validate that all flags in the codex launch command are accepted by the binary.
 
-    Gated behind CAO_RUN_LIVE_PROVIDER_TESTS=1 since it invokes the real codex binary.
+    Gated behind MUSELOOP_RUN_LIVE_PROVIDER_TESTS=1 since it invokes the real codex binary.
     """
 
     @pytest.mark.skipif(
-        os.environ.get("CAO_RUN_LIVE_PROVIDER_TESTS", "") != "1",
-        reason="Live provider tests disabled. Set CAO_RUN_LIVE_PROVIDER_TESTS=1 to enable.",
+        os.environ.get("MUSELOOP_RUN_LIVE_PROVIDER_TESTS", "") != "1",
+        reason="Live provider tests disabled. Set MUSELOOP_RUN_LIVE_PROVIDER_TESTS=1 to enable.",
     )
     def test_codex_launch_flags_are_valid(self):
         """Every flag in the default launch command must be accepted by codex."""
@@ -6766,11 +6766,11 @@ class TestCodexProviderBlocksOrchestratedInputWhileWaitingUserAnswer:
         assert provider.blocks_orchestrated_input_while_waiting_user_answer is True
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.services.terminal_service._notify_caller_of_deferred_failure")
-    @patch("cli_agent_orchestrator.services.terminal_service.get_terminal_metadata")
-    @patch("cli_agent_orchestrator.services.terminal_service.status_monitor")
-    @patch("cli_agent_orchestrator.services.terminal_service.provider_manager")
-    @patch("cli_agent_orchestrator.backends.registry._backend")
+    @patch("museloop.services.terminal_service._notify_caller_of_deferred_failure")
+    @patch("museloop.services.terminal_service.get_terminal_metadata")
+    @patch("museloop.services.terminal_service.status_monitor")
+    @patch("museloop.services.terminal_service.provider_manager")
+    @patch("museloop.backends.registry._backend")
     async def test_waiting_on_login_menu_leaves_worker_alive_task_undelivered(
         self, mock_tmux, mock_pm, mock_status_monitor, mock_meta, mock_notify
     ):
@@ -6783,21 +6783,21 @@ class TestCodexProviderBlocksOrchestratedInputWhileWaitingUserAnswer:
         before any `send_keys` call, `_schedule_deferred_init` catches it and leaves the
         worker alive (`delete_worker=False`) with nothing pasted.
         """
-        from cli_agent_orchestrator.services.terminal_service import (
+        from museloop.services.terminal_service import (
             _deferred_init_tasks,
             _schedule_deferred_init,
         )
 
         mock_meta.return_value = {
             "caller_id": "super123",
-            "tmux_session": "cao-session",
+            "tmux_session": "museloop-session",
             "tmux_window": "developer-abcd",
         }
         mock_status_monitor.get_status.return_value = TerminalStatus.WAITING_USER_ANSWER
         # Real provider instance (not a generic mock) so its actual
         # blocks_orchestrated_input_while_waiting_user_answer property value is
         # what send_input's guard consults -- this is the thing under test.
-        real_provider = CodexProvider("worker99", "cao-session", "developer-abcd")
+        real_provider = CodexProvider("worker99", "museloop-session", "developer-abcd")
         mock_pm.get_provider.return_value = real_provider
 
         provider_instance = AsyncMock()
@@ -6849,7 +6849,7 @@ class TestCodexEnvIsOneInlineTable:
         profile.codexConfig = None
         profile.mcpServers = {"s": {"command": "srv", "env": env}}
         with patch(
-            "cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile",
+            "museloop.providers.codex.agent_profiles.load_agent_profile",
             return_value=profile,
         ):
             provider = CodexProvider("test1234", "sess", "win-0", "agent")
@@ -6857,12 +6857,12 @@ class TestCodexEnvIsOneInlineTable:
 
     def test_env_is_written_as_one_inline_table(self):
         command = self._build({"A": "1", "LOG.LEVEL": "info"})
-        # Plus this terminal's own CAO_TERMINAL_ID, which #1062 writes into every
+        # Plus this terminal's own MUSELOOP_TERMINAL_ID, which #1062 writes into every
         # server's table rather than trusting env_vars inheritance alone.
         assert self._env_table(command) == {
             "A": "1",
             "LOG.LEVEL": "info",
-            "CAO_TERMINAL_ID": "test1234",
+            "MUSELOOP_TERMINAL_ID": "test1234",
         }
         assert "env.LOG.LEVEL" not in command, "the dotted key must not reach the path"
 
@@ -6876,7 +6876,7 @@ class TestCodexEnvIsOneInlineTable:
         assert self._env_table(command) == {
             'Q"K': 'a"b',
             "NL": "x\ny",
-            "CAO_TERMINAL_ID": "test1234",
+            "MUSELOOP_TERMINAL_ID": "test1234",
         }
 
     def test_a_dotted_server_name_still_raises_for_profile_entries(self):
@@ -6892,7 +6892,7 @@ class TestCodexEnvIsOneInlineTable:
         profile.codexConfig = None
         profile.mcpServers = {"acme.tools": {"command": "srv"}}
         with patch(
-            "cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile",
+            "museloop.providers.codex.agent_profiles.load_agent_profile",
             return_value=profile,
         ):
             provider = CodexProvider("test1234", "sess", "win-0", "agent")
@@ -6909,7 +6909,7 @@ class TestCodexNativeCwd:
     field need.
     """
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_cwd_is_emitted_as_a_config_override(self, mock_load):
         profile = MagicMock()
         profile.model = None
@@ -6922,7 +6922,7 @@ class TestCodexNativeCwd:
         command = provider._build_codex_command()
         assert 'mcp_servers.s.cwd="/p"' in command, command
 
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
     def test_no_cwd_override_when_the_entry_has_none(self, mock_load):
         profile = MagicMock()
         profile.model = None
@@ -6939,12 +6939,12 @@ class TestCodexInitConfiguredTimeouts:
     """Codex init timeouts must come from settings, not hard-coded literals."""
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.settings_service.get_server_settings")
-    @patch("cli_agent_orchestrator.providers.codex.get_server_settings")
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.services.settings_service.get_server_settings")
+    @patch("museloop.providers.codex.get_server_settings")
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_passes_provider_init_timeout_as_the_outer_cap(
         self,
         mock_backend,
@@ -6984,12 +6984,12 @@ class TestCodexInitConfiguredTimeouts:
         mock_trust.assert_awaited_once_with(outer_timeout=60.0)
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.settings_service.get_server_settings")
-    @patch("cli_agent_orchestrator.providers.codex.get_server_settings")
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.services.settings_service.get_server_settings")
+    @patch("museloop.providers.codex.get_server_settings")
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_init_timeout_error_reports_the_configured_bound(
         self,
         mock_backend,
@@ -7171,8 +7171,8 @@ class TestStartupHandlerKeysOnlyTheLiveModal:
     """
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_stale_v1_copy_above_a_live_update_dialog_takes_the_skip_path(
         self, mock_tmux, mock_sleep
     ):
@@ -7204,8 +7204,8 @@ class TestStartupHandlerKeysOnlyTheLiveModal:
         assert backend.send_special_key.call_count == 1
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.logger.error")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.logger.error")
+    @patch("museloop.providers.codex.get_backend")
     async def test_stale_v2_copy_above_a_live_login_menu_sends_nothing_and_settles(
         self, mock_tmux, mock_error
     ):
@@ -7237,13 +7237,13 @@ class TestCodexInitHonoursProfileTimeout:
     """Round-3 review of #731 (haofeif), P1: the per-profile override was ignored."""
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.settings_service.get_server_settings")
-    @patch("cli_agent_orchestrator.providers.codex.get_server_settings")
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.services.settings_service.get_server_settings")
+    @patch("museloop.providers.codex.get_server_settings")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_profile_override_reaches_all_three_waits(
         self,
         mock_backend,
@@ -7279,13 +7279,13 @@ class TestCodexInitHonoursProfileTimeout:
         assert mock_wait_status.await_args.kwargs["timeout"] == 180.0
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.services.settings_service.get_server_settings")
-    @patch("cli_agent_orchestrator.providers.codex.get_server_settings")
-    @patch("cli_agent_orchestrator.providers.codex.agent_profiles.load_agent_profile")
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.services.settings_service.get_server_settings")
+    @patch("museloop.providers.codex.get_server_settings")
+    @patch("museloop.providers.codex.agent_profiles.load_agent_profile")
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_unloadable_profile_falls_back_to_the_server_default(
         self,
         mock_backend,
@@ -7342,8 +7342,8 @@ class TestStartupHandlerHoldsATransitionalFrame:
     _SETTLED = "OpenAI Codex (v0.98.0)\n› "
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_no_key_is_sent_while_a_lower_modal_is_mid_draw(self, mock_tmux, mock_sleep):
         """Frame 1 is the mid-redraw capture; frame 2 the finished update dialog.
 
@@ -7403,8 +7403,8 @@ class TestIdleGapIsJudgedOnAFreshFrame:
     _SETTLED = "OpenAI Codex (v0.98.0)\n› "
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_one_second_gap_still_reads_the_frame_after_the_sleep(
         self, mock_backend, mock_sleep
     ):
@@ -7421,7 +7421,7 @@ class TestIdleGapIsJudgedOnAFreshFrame:
         # deadline, last_prompt_time, poll1 now, trust reset, poll2 now, update
         # reset, poll3 now (settled frame, gap elapsed -> return).
         with patch(
-            "cli_agent_orchestrator.providers.codex.time",
+            "museloop.providers.codex.time",
             fake_clock(0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 2.0),
         ):
             await provider._handle_trust_prompt(idle_gap=1.0, outer_timeout=120.0)
@@ -7431,8 +7431,8 @@ class TestIdleGapIsJudgedOnAFreshFrame:
         )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_gap_does_not_return_onto_a_dialog_still_on_screen(
         self, mock_backend, mock_sleep
     ):
@@ -7448,7 +7448,7 @@ class TestIdleGapIsJudgedOnAFreshFrame:
 
         provider = CodexProvider("test1234", "test-session", "window-0")
         with patch(
-            "cli_agent_orchestrator.providers.codex.time",
+            "museloop.providers.codex.time",
             fake_clock(0.0, 0.0, 0.0, 0.0, 10.0, 11.0),
         ):
             await provider._handle_trust_prompt(idle_gap=5.0, outer_timeout=120.0)
@@ -7568,8 +7568,8 @@ class TestComposerIsPartOfThePositionalModel:
     # -- the handler -----------------------------------------------------------
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_no_stray_enter_into_a_composer_below_dismissed_wording(
         self, mock_tmux, mock_sleep
     ):
@@ -7591,8 +7591,8 @@ class TestComposerIsPartOfThePositionalModel:
         mock_tmux.return_value.send_special_key.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_startup_is_not_declared_ready_under_a_modal_mid_redraw(
         self, mock_tmux, mock_sleep
     ):
@@ -7628,8 +7628,8 @@ class TestOuterCapWithADialogUpFailsInitialization:
     )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_handler_reports_blocked_when_the_dialog_outlives_the_cap(
         self, mock_backend, mock_sleep
     ):
@@ -7638,7 +7638,7 @@ class TestOuterCapWithADialogUpFailsInitialization:
         provider = CodexProvider("test1234", "test-session", "window-0")
         # deadline, last_prompt_time, poll1 now, trust reset, poll2 now (still up), cap.
         with patch(
-            "cli_agent_orchestrator.providers.codex.time",
+            "museloop.providers.codex.time",
             fake_clock(0.0, 0.0, 0.0, 0.0, 5.0, 100.0),
         ):
             outcome = await provider._handle_trust_prompt(idle_gap=30.0, outer_timeout=60.0)
@@ -7648,10 +7648,10 @@ class TestOuterCapWithADialogUpFailsInitialization:
         mock_backend.return_value.send_special_key.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_initialize_fails_instead_of_succeeding_on_the_stuck_dialog(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -7668,10 +7668,10 @@ class TestOuterCapWithADialogUpFailsInitialization:
         mock_wait_status.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_a_dialog_that_appears_after_the_handler_is_not_readiness(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -7695,10 +7695,10 @@ class TestOuterCapWithADialogUpFailsInitialization:
                 await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_the_login_menu_is_still_a_successful_start(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -7786,10 +7786,10 @@ class TestTransitionalIsAStartupOnlyState:
     )
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_post_readiness_rides_out_a_login_menu_mid_redraw(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -7810,10 +7810,10 @@ class TestTransitionalIsAStartupOnlyState:
             assert await provider.initialize() is True
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.codex.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.wait_until_status")
+    @patch("museloop.providers.codex.wait_for_shell")
+    @patch("museloop.providers.codex.get_backend")
     async def test_a_frame_that_never_resolves_still_fails_the_start(
         self, mock_tmux, mock_wait_shell, mock_wait_status, mock_sleep
     ):
@@ -7867,7 +7867,7 @@ class TestCodexAccountNoticeAtStartup:
         "╭──────────────────────────────────────────────────────────╮\n"
         "│ >_ OpenAI Codex (v0.153.2)                               │\n"
         "│ model:       gpt-5.6-sol   /model to change              │\n"
-        "│ directory:   /tmp/cao/work                               │\n"
+        "│ directory:   /tmp/museloop/work                               │\n"
         "│ permissions: YOLO mode                                   │\n"
         "╰──────────────────────────────────────────────────────────╯\n"
         "\n"
@@ -7877,7 +7877,7 @@ class TestCodexAccountNoticeAtStartup:
         "\n"
         "› Ask Codex to do anything\n"
         "\n"
-        "  gpt-5.6-sol default · /tmp/cao/work\n"
+        "  gpt-5.6-sol default · /tmp/museloop/work\n"
     )
     # @mastash3ff's capture, 0.153.4: the 0.149+ `»` composer glyph, a
     # different Tip line, the plural notice, and a `model · path` footer.
@@ -7908,8 +7908,8 @@ class TestCodexAccountNoticeAtStartup:
         assert provider.get_status(pane) == TerminalStatus.IDLE
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.codex.asyncio.sleep", new_callable=AsyncMock)
-    @patch("cli_agent_orchestrator.providers.codex.get_backend")
+    @patch("museloop.providers.codex.asyncio.sleep", new_callable=AsyncMock)
+    @patch("museloop.providers.codex.get_backend")
     async def test_startup_handler_settles_on_a_notice_pane(self, mock_tmux, mock_sleep):
         """End to end through the handler: "settled", not the outer cap.
 
@@ -7971,7 +7971,7 @@ class TestCodexAccountNoticeAtStartup:
             "\n"
             "› Ask Codex to do anything\n"
             "\n"
-            "  gpt-5.6-sol default · /tmp/cao/work\n"
+            "  gpt-5.6-sol default · /tmp/museloop/work\n"
         )
         provider = CodexProvider("test1234", "test-session", "window-0")
         assert provider.get_status(pane) == TerminalStatus.COMPLETED
@@ -7989,7 +7989,7 @@ class TestCodexAccountNoticeAtStartup:
             "\n"
             "› Ask Codex to do anything\n"
             "\n"
-            "  gpt-5.6-sol default · /tmp/cao/work\n"
+            "  gpt-5.6-sol default · /tmp/museloop/work\n"
         )
         provider = CodexProvider("test1234", "test-session", "window-0")
         assert provider.get_status(pane) == TerminalStatus.COMPLETED

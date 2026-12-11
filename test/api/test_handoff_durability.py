@@ -9,23 +9,23 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.constants import HANDOFF_RESULTS_ROUTE, TERMINALS_RUN_STEP_ROUTE
-from cli_agent_orchestrator.models.terminal import (
+from museloop.constants import HANDOFF_RESULTS_ROUTE, TERMINALS_RUN_STEP_ROUTE
+from museloop.models.terminal import (
     AgentStepResult,
     TerminalLimitError,
     TerminalStatus,
 )
-from cli_agent_orchestrator.providers.base import OutputExtractionError
-from cli_agent_orchestrator.providers.kiro_capabilities import KiroV3LaunchError
-from cli_agent_orchestrator.providers.kiro_workspace import KiroWorkspaceError
-from cli_agent_orchestrator.services.agent_step import StepExecutionError
-from cli_agent_orchestrator.services.ephemeral_service import EphemeralPolicyError
-from cli_agent_orchestrator.services.install_service import KiroAgentPathError
-from cli_agent_orchestrator.services.worktree_service import WorktreeError
+from museloop.providers.base import OutputExtractionError
+from museloop.providers.kiro_capabilities import KiroV3LaunchError
+from museloop.providers.kiro_workspace import KiroWorkspaceError
+from museloop.services.agent_step import StepExecutionError
+from museloop.services.ephemeral_service import EphemeralPolicyError
+from museloop.services.install_service import KiroAgentPathError
+from museloop.services.worktree_service import WorktreeError
 
-_RUN_STEP = "cli_agent_orchestrator.api.main.run_agent_step"
-_UPSERT = "cli_agent_orchestrator.api.main.upsert_handoff_result"
-_GET = "cli_agent_orchestrator.api.main.get_handoff_result"
+_RUN_STEP = "museloop.api.main.run_agent_step"
+_UPSERT = "museloop.api.main.upsert_handoff_result"
+_GET = "museloop.api.main.get_handoff_result"
 
 
 def _body(**overrides):
@@ -167,7 +167,7 @@ class TestRunStepDurabilityErrorBranches:
                 400,
                 "beneath the agent directory",
             ),
-            (TerminalLimitError("node is at CAO_MAX_TERMINALS"), 429, "CAO_MAX_TERMINALS"),
+            (TerminalLimitError("node is at MUSELOOP_MAX_TERMINALS"), 429, "MUSELOOP_MAX_TERMINALS"),
             (WorktreeError("not a git repository"), 400, "not a git repository"),
             (EphemeralPolicyError("not_owner"), 400, "not_owner"),
         ],
@@ -325,7 +325,7 @@ class TestPersistFailureLogDoesNotLeakTheCapability:
         with (
             patch(_RUN_STEP, new=AsyncMock(return_value=result)),
             patch(_UPSERT, side_effect=exc),
-            caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.api.main"),
+            caplog.at_level(logging.WARNING, logger="museloop.api.main"),
         ):
             resp = client.post(TERMINALS_RUN_STEP_ROUTE, json=_body(job_id=self.JOB))
 
@@ -373,7 +373,7 @@ class TestLookupFailureDoesNotLeakTheCapability:
 
         with (
             patch(_GET, side_effect=exc),
-            caplog.at_level(logging.ERROR, logger="cli_agent_orchestrator.api.main"),
+            caplog.at_level(logging.ERROR, logger="museloop.api.main"),
         ):
             resp = client.get(HANDOFF_RESULTS_ROUTE.format(job_id=self.JOB))
 

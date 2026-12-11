@@ -1,7 +1,7 @@
 """Guard tests locking the skills single-source-of-truth invariant.
 
 Canonical skills live in the repo-root ``skills/`` tree; the package copies under
-``src/cli_agent_orchestrator/skills/`` are generated mirrors kept in lockstep by
+``src/museloop/skills/`` are generated mirrors kept in lockstep by
 ``scripts/sync_skills.py``. These tests fail loudly (with the fix command) if the
 mirror drifts, if a shipped skill is invalid, or if the MCP Apps skill bridge
 loses its required cross-references.
@@ -14,12 +14,12 @@ from typing import List
 
 import pytest
 
-from cli_agent_orchestrator.cli.commands.init import seed_default_skills
-from cli_agent_orchestrator.utils.skills import validate_skill_folder
+from museloop.cli.commands.init import seed_default_skills
+from museloop.utils.skills import validate_skill_folder
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CANONICAL_SKILLS_DIR = REPO_ROOT / "skills"
-PACKAGE_SKILLS_DIR = REPO_ROOT / "src" / "cli_agent_orchestrator" / "skills"
+PACKAGE_SKILLS_DIR = REPO_ROOT / "src" / "museloop" / "skills"
 SYNC_COMMAND = "python scripts/sync_skills.py"
 
 
@@ -110,9 +110,9 @@ class TestPackagingParity:
         missing = set(SHIPPED_SKILLS) - package_skill_dirs
         assert not missing, f"Shipped skills missing from package: {sorted(missing)}."
 
-    @pytest.mark.parametrize("name", ["cao-event-plugin", "cao-provider"])
+    @pytest.mark.parametrize("name", ["museloop-event-plugin", "museloop-provider"])
     def test_plugin_and_provider_skills_are_packaged(self, name):
-        """Workstream B: cao-event-plugin / cao-provider must ship so `cao init` seeds them."""
+        """Workstream B: museloop-event-plugin / museloop-provider must ship so `museloop init` seeds them."""
         assert (PACKAGE_SKILLS_DIR / name / "SKILL.md").is_file()
         validate_skill_folder(PACKAGE_SKILLS_DIR / name)
 
@@ -122,16 +122,16 @@ class TestSeedDefaultSkillsClassroom:
 
     def test_seed_includes_mcp_and_plugin_provider_skills(self, tmp_path, monkeypatch):
         skill_store = tmp_path / "skill-store"
-        monkeypatch.setattr("cli_agent_orchestrator.cli.commands.init.SKILLS_DIR", skill_store)
+        monkeypatch.setattr("museloop.cli.commands.init.SKILLS_DIR", skill_store)
 
         seeded_count = seed_default_skills()
 
         assert seeded_count >= len(SHIPPED_SKILLS)
-        for name in ["cao-mcp-apps", "mcp-apps-builder", "cao-event-plugin", "cao-provider"]:
-            assert (skill_store / name / "SKILL.md").is_file(), f"{name} not seeded by cao init"
+        for name in ["museloop-mcp-apps", "mcp-apps-builder", "museloop-event-plugin", "museloop-provider"]:
+            assert (skill_store / name / "SKILL.md").is_file(), f"{name} not seeded by museloop init"
         # references/ subdirs must survive the seed copy.
-        assert (skill_store / "cao-event-plugin" / "references").is_dir()
-        assert (skill_store / "cao-provider" / "references").is_dir()
+        assert (skill_store / "museloop-event-plugin" / "references").is_dir()
+        assert (skill_store / "museloop-provider" / "references").is_dir()
 
 
 class TestMcpAppsBuilderBridge:
@@ -161,17 +161,17 @@ class TestMcpAppsBuilderBridge:
         assert canonical_source in self.builder_text
 
 
-class TestCaoMcpAppsCrossReference:
-    """Workstream D: cao-mcp-apps must point back at mcp-apps-builder."""
+class TestMuseloopMcpAppsCrossReference:
+    """Workstream D: museloop-mcp-apps must point back at mcp-apps-builder."""
 
-    def test_cao_mcp_apps_present_in_package(self):
-        assert (PACKAGE_SKILLS_DIR / "cao-mcp-apps" / "SKILL.md").is_file()
-        validate_skill_folder(PACKAGE_SKILLS_DIR / "cao-mcp-apps")
+    def test_museloop_mcp_apps_present_in_package(self):
+        assert (PACKAGE_SKILLS_DIR / "museloop-mcp-apps" / "SKILL.md").is_file()
+        validate_skill_folder(PACKAGE_SKILLS_DIR / "museloop-mcp-apps")
 
     def test_extending_section_mentions_mcp_apps_builder(self):
-        text = (PACKAGE_SKILLS_DIR / "cao-mcp-apps" / "SKILL.md").read_text()
+        text = (PACKAGE_SKILLS_DIR / "museloop-mcp-apps" / "SKILL.md").read_text()
         assert "## Extending the surface" in text
         extending = text.split("## Extending the surface", 1)[1]
         assert (
             "mcp-apps-builder" in extending
-        ), "cao-mcp-apps 'Extending the surface' section must mention mcp-apps-builder."
+        ), "museloop-mcp-apps 'Extending the surface' section must mention mcp-apps-builder."

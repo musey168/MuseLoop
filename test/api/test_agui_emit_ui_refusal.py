@@ -2,7 +2,7 @@
 
 A real off-list call still gets the same 400, and the server now also publishes
 a metadata-only refusal record: built from a fixed schema, with no props,
-attributed only to a terminal CAO knows, rate-limited, appended to the event log
+attributed only to a terminal MUSELOOP knows, rate-limited, appended to the event log
 and published lossily. These tests drive the real route.
 """
 
@@ -18,11 +18,11 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
-from cli_agent_orchestrator.security import auth
-from cli_agent_orchestrator.services import event_log_service, sse_bus
-from cli_agent_orchestrator.services.agui import ambient_run
-from cli_agent_orchestrator.services.agui.refusal import reset_refusal_limiter
+from museloop.api.main import app
+from museloop.security import auth
+from museloop.services import event_log_service, sse_bus
+from museloop.services.agui import ambient_run
+from museloop.services.agui.refusal import reset_refusal_limiter
 
 client = TestClient(app, base_url="http://localhost")
 
@@ -31,18 +31,18 @@ MARKER = "PROPS-MARKER-7f3a9c"
 
 @pytest.fixture(autouse=True)
 def _fresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setenv("CAO_AGUI_ENABLED", "true")
+    monkeypatch.setenv("MUSELOOP_AGUI_ENABLED", "true")
     monkeypatch.delenv("AUTH0_DOMAIN", raising=False)
-    monkeypatch.delenv("CAO_AUTH_JWKS_URI", raising=False)
+    monkeypatch.delenv("MUSELOOP_AUTH_JWKS_URI", raising=False)
     event_log_service.reset_event_log()
     sse_bus.reset_bus()
     reset_refusal_limiter()
     ambient_run.reset_stop()
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.terminal_exists", lambda tid: False
+        "museloop.clients.database.terminal_exists", lambda tid: False
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.get_session_incarnation",
+        "museloop.clients.database.get_session_incarnation",
         lambda name: f"inc-{name}",
     )
     yield
@@ -144,17 +144,17 @@ def test_a_spoofed_subagent_and_an_unknown_terminal_are_ignored(monkeypatch) -> 
         assert spoof not in body
 
 
-def test_a_known_terminal_is_attributed_and_its_session_comes_from_cao(monkeypatch) -> None:
+def test_a_known_terminal_is_attributed_and_its_session_comes_from_museloop(monkeypatch) -> None:
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.terminal_exists", lambda tid: tid == "t-known"
+        "museloop.clients.database.terminal_exists", lambda tid: tid == "t-known"
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.get_terminal_metadata",
-        lambda tid: {"tmux_session": "cao-real"},
+        "museloop.clients.database.get_terminal_metadata",
+        lambda tid: {"tmux_session": "museloop-real"},
     )
     _off_list(terminal_id="t-known", session_name="spoofed-session", subagentRunId="x")
     [record] = _refusals()
-    assert (record["terminal_id"], record["session_name"]) == ("t-known", "cao-real")
+    assert (record["terminal_id"], record["session_name"]) == ("t-known", "museloop-real")
     _, events = _stream(monkeypatch)
     [raw] = _raw_refusals(events)
     assert raw["subagentRunId"] == "terminal:t-known"
@@ -163,7 +163,7 @@ def test_a_known_terminal_is_attributed_and_its_session_comes_from_cao(monkeypat
 def test_an_overlong_terminal_id_is_not_looked_up(monkeypatch) -> None:
     looked: List[str] = []
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.terminal_exists",
+        "museloop.clients.database.terminal_exists",
         lambda tid: looked.append(tid) or True,
     )
     _off_list(terminal_id="t" * 129)
@@ -178,7 +178,7 @@ def test_the_same_call_twice_publishes_once() -> None:
 
 
 def test_folded_refusals_reach_the_stream_as_a_count(monkeypatch) -> None:
-    from cli_agent_orchestrator.services.agui import refusal
+    from museloop.services.agui import refusal
 
     clock = {"now": 0.0}
     monkeypatch.setattr(
@@ -194,11 +194,11 @@ def test_folded_refusals_reach_the_stream_as_a_count(monkeypatch) -> None:
     assert [r["event"].get("more_refused") for r in raws] == [None, 2]
 
 
-def test_without_cao_write_nothing_is_published(monkeypatch) -> None:
+def test_without_museloop_write_nothing_is_published(monkeypatch) -> None:
     """Design point D: with auth on, the scope dependency answers before the
-    handler runs, so a caller without cao:write gets 403 (not the 400) and no
-    record is published. With cao:write the 400 and the record come back."""
-    monkeypatch.setenv("CAO_AUTH_JWKS_URI", "https://idp.example/jwks")
+    handler runs, so a caller without museloop:write gets 403 (not the 400) and no
+    record is published. With museloop:write the 400 and the record come back."""
+    monkeypatch.setenv("MUSELOOP_AUTH_JWKS_URI", "https://idp.example/jwks")
     app.dependency_overrides[auth.get_current_scopes] = lambda: [auth.SCOPE_READ]
     assert _off_list().status_code == 403
     assert _refusals() == []
@@ -215,7 +215,7 @@ def test_a_reconnect_from_a_refusal_id_does_not_replay_the_history(monkeypatch) 
     refusal_id = _refusals()[0]["id"]
     later = client.post("/agui/v1/emit_ui", json={"component": "metric", "props": {"v": 2}})
     _, events = _stream(monkeypatch, headers={"Last-Event-ID": refusal_id})
-    seen = [e["metadata"]["cao"]["eventId"] for e in events if e["type"] in ("CUSTOM", "RAW")]
+    seen = [e["metadata"]["museloop"]["eventId"] for e in events if e["type"] in ("CUSTOM", "RAW")]
     assert seen == [later.json()["event_id"]]
     assert first.json()["event_id"] not in seen
 
@@ -226,7 +226,7 @@ def test_a_since_reconnect_does_not_duplicate_the_refusal(monkeypatch) -> None:
     later = client.post("/agui/v1/emit_ui", json={"component": "metric", "props": {}})
     _, events = _stream(monkeypatch, since=record["timestamp"])
     assert _raw_refusals(events) == []
-    assert [e["metadata"]["cao"]["eventId"] for e in events if e["type"] == "CUSTOM"] == [
+    assert [e["metadata"]["museloop"]["eventId"] for e in events if e["type"] == "CUSTOM"] == [
         later.json()["event_id"]
     ]
 
@@ -237,8 +237,8 @@ def test_a_sustained_flood_holds_at_most_a_tenth_of_the_ring(monkeypatch) -> Non
     rate-limit windows the limiter alone would let 150 refusals in beside 450 real
     events, evicting 100 real ones. Refusals stop at 50 (folded into
     more_refused), so every real event stays replayable."""
-    from cli_agent_orchestrator.services.agui import refusal
-    from cli_agent_orchestrator.services.event_log_service import RING_CAPACITY
+    from museloop.services.agui import refusal
+    from museloop.services.event_log_service import RING_CAPACITY
 
     clock = {"now": 0.0}
     monkeypatch.setattr(refusal, "_limiter", refusal.RefusalLimiter(clock=lambda: clock["now"]))
@@ -254,7 +254,7 @@ def test_a_sustained_flood_holds_at_most_a_tenth_of_the_ring(monkeypatch) -> Non
     assert len(_refusals()) == RING_CAPACITY // 10
     assert [e["id"] for e in history if e["id"] in set(real_ids)] == real_ids
     _, events = _stream(monkeypatch)
-    replayed = [e["metadata"]["cao"]["eventId"] for e in events if e["type"] == "CUSTOM"]
+    replayed = [e["metadata"]["museloop"]["eventId"] for e in events if e["type"] == "CUSTOM"]
     assert replayed == real_ids
     raws = _raw_refusals(events)
     assert len(raws) == RING_CAPACITY // 10
@@ -264,7 +264,7 @@ def test_a_failing_terminal_lookup_still_answers_400(monkeypatch, caplog) -> Non
     def boom(_tid: str) -> bool:
         raise RuntimeError("database unavailable")
 
-    monkeypatch.setattr("cli_agent_orchestrator.clients.database.terminal_exists", boom)
+    monkeypatch.setattr("museloop.clients.database.terminal_exists", boom)
     caplog.set_level("WARNING")
     assert _off_list(terminal_id="t1").status_code == 400
     assert _refusals() == []
@@ -338,7 +338,7 @@ def test_expired_refusals_do_not_keep_the_share_full(monkeypatch) -> None:
     against the share: another terminal's first refusal must still be published.
     (The limiter has no window here, so each call is its own window and nothing is folded
     by it; only the share can stop a publish.)"""
-    from cli_agent_orchestrator.services.agui import refusal
+    from museloop.services.agui import refusal
 
     clock = {"now": 0.0}
 
@@ -354,7 +354,7 @@ def test_expired_refusals_do_not_keep_the_share_full(monkeypatch) -> None:
         ),
     )
     monkeypatch.setattr(
-        "cli_agent_orchestrator.clients.database.terminal_exists",
+        "museloop.clients.database.terminal_exists",
         lambda tid: tid == "t-other",
     )
     for i in range(50):
@@ -371,7 +371,7 @@ def test_expired_refusals_do_not_keep_the_share_full(monkeypatch) -> None:
 
 def test_the_share_counts_only_refusal_rows_inside_the_ttl() -> None:
     """The count the share uses is of the rows history() would return."""
-    from cli_agent_orchestrator.services.event_log_service import RING_CAPACITY, get_event_log
+    from museloop.services.event_log_service import RING_CAPACITY, get_event_log
 
     log = get_event_log()
     for i in range(50):
@@ -409,7 +409,7 @@ def test_the_share_warning_is_logged_once_per_fill(monkeypatch, caplog) -> None:
     """#1295 review (P2): when the share fills, operators get one warning, not one per fold."""
     import logging
 
-    from cli_agent_orchestrator.services.agui import refusal
+    from museloop.services.agui import refusal
 
     clock = {"now": 0.0}
 
@@ -425,7 +425,7 @@ def test_the_share_warning_is_logged_once_per_fill(monkeypatch, caplog) -> None:
         ),
     )
     refusal._share_full = False
-    with caplog.at_level(logging.WARNING, logger="cli_agent_orchestrator.services.agui.refusal"):
+    with caplog.at_level(logging.WARNING, logger="museloop.services.agui.refusal"):
         for i in range(50):
             _off_list(f"w{i}")
         assert not [r for r in caplog.records if "fill their share" in r.getMessage()]

@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.services.agent_step import StepExecutionError, run_agent_step
+from museloop.models.terminal import TerminalStatus
+from museloop.services.agent_step import StepExecutionError, run_agent_step
 
 
 def _run(hook, **kwargs):
@@ -114,7 +114,7 @@ def test_a_reused_terminal_never_asks():
 
 
 def test_cancellation_tears_down_without_asking():
-    from cli_agent_orchestrator.services.agent_step import StepCancelledError
+    from museloop.services.agent_step import StepCancelledError
 
     hook = Mock(return_value=True)
     cancel = asyncio.Event()
@@ -125,7 +125,7 @@ def test_cancellation_tears_down_without_asking():
 
 
 def test_an_extraction_failure_tears_down_without_asking():
-    from cli_agent_orchestrator.providers.base import OutputExtractionError
+    from museloop.providers.base import OutputExtractionError
 
     hook = Mock(return_value=True)
     create, send, delete, _get_output, exit_cli, _get_wd, wait, status = _patch_terminal_layer()

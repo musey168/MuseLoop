@@ -30,7 +30,7 @@ def _no_ci_event(monkeypatch):
     These tests choose their mode explicitly, so the runner's own event must not leak in.
     """
     monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
-    monkeypatch.delenv("CAO_DEPSEC_BASE_REV", raising=False)
+    monkeypatch.delenv("MUSELOOP_DEPSEC_BASE_REV", raising=False)
 
 
 def result(path="package-lock.json", ecosystem="npm", severity=None, fixed=""):
@@ -508,14 +508,14 @@ def test_dependency_security_fetches_and_checks_merge_group_base():
         == expected
     )
     assert (
-        next(step for step in steps if step.get("env", {}).get("CAO_DEPSEC_BASE_REV"))["env"][
-            "CAO_DEPSEC_BASE_REV"
+        next(step for step in steps if step.get("env", {}).get("MUSELOOP_DEPSEC_BASE_REV"))["env"][
+            "MUSELOOP_DEPSEC_BASE_REV"
         ]
         == expected
     )
 
 
-@pytest.mark.parametrize("project", ["docusaurus", "web", "cao_mcp_apps"])
+@pytest.mark.parametrize("project", ["docusaurus", "web", "museloop_mcp_apps"])
 def test_all_affected_projects_install_the_shared_patch_and_regressions(project):
     manifest = json.loads((ROOT / project / "package.json").read_text())
     assert manifest["dependencies"]["braces"] == "file:braces-compat"
@@ -542,7 +542,7 @@ def test_all_affected_projects_install_the_shared_patch_and_regressions(project)
     }
     adapter = json.loads((ROOT / project / "braces-compat" / "package.json").read_text())
     assert adapter["private"] is True
-    assert adapter["name"] == "cao-braces-compat"
+    assert adapter["name"] == "museloop-braces-compat"
     assert adapter["peerDependencies"] == {"@dieub/braces-depth-guard": "3.0.3-pn.3"}
     entry = lock["packages"]["node_modules/@dieub/braces-depth-guard"]
     assert entry["version"] == "3.0.3-pn.3"
@@ -575,7 +575,7 @@ def test_vendored_fork_retains_the_reviewed_registry_bytes_and_metadata():
 @pytest.mark.parametrize(
     ("project", "package", "minimum"),
     [
-        ("cao_mcp_apps", "source-map-js", "1.2.2"),
+        ("museloop_mcp_apps", "source-map-js", "1.2.2"),
         ("docusaurus", "source-map-js", "1.2.2"),
         ("web", "source-map-js", "1.2.2"),
         ("docusaurus", "compression", "1.8.2"),
@@ -603,7 +603,7 @@ def test_all_locked_copies_include_upstream_security_fixes(project, package, min
     [None]
     + [
         (project, stage)
-        for project in ("docusaurus", "web", "cao_mcp_apps")
+        for project in ("docusaurus", "web", "museloop_mcp_apps")
         for stage in ("ci", "run")
     ],
 )
@@ -620,10 +620,10 @@ def test_mitigation_step_checks_all_projects_and_preserves_failures(tmp_path, fa
     npm.chmod(0o755)
     commands = {
         (project, "ci"): f"ci --prefix {project} --no-audit --no-fund"
-        for project in ("docusaurus", "web", "cao_mcp_apps")
+        for project in ("docusaurus", "web", "museloop_mcp_apps")
     } | {
         (project, "run"): f"run test:dependencies --prefix {project}"
-        for project in ("docusaurus", "web", "cao_mcp_apps")
+        for project in ("docusaurus", "web", "museloop_mcp_apps")
     }
     calls = tmp_path / "calls"
     summary = tmp_path / "summary"
@@ -642,7 +642,7 @@ def test_mitigation_step_checks_all_projects_and_preserves_failures(tmp_path, fa
     )
     assert run.returncode == int(failure is not None), run.stderr
     expected = []
-    for project in ("docusaurus", "web", "cao_mcp_apps"):
+    for project in ("docusaurus", "web", "museloop_mcp_apps"):
         expected.append(commands[project, "ci"])
         if failure != (project, "ci"):
             expected.append(commands[project, "run"])

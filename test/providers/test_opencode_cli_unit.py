@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.models.terminal import TerminalStatus
-from cli_agent_orchestrator.providers.opencode_cli import (
+from museloop.models.terminal import TerminalStatus
+from museloop.providers.opencode_cli import (
     ANSI_CODE_PATTERN,
     COMPLETION_MARKER_PATTERN,
     IDLE_FOOTER_PATTERN,
@@ -25,7 +25,7 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures"
 def mock_cli_probe():
     """Legacy provider tests must not depend on a locally installed binary."""
     with patch(
-        "cli_agent_orchestrator.providers.opencode_cli.detect_opencode_major", return_value=1
+        "museloop.providers.opencode_cli.detect_opencode_major", return_value=1
     ):
         yield
 
@@ -382,7 +382,7 @@ class TestExtractLastMessage:
         # the input box (┃ lines) below it. No ┃  appears before the completion marker.
         output = (
             "\n"
-            "➜  cli-agent-orchestrator\n"  # shell prompt from 2-line tmux scrollback
+            "➜  museloop\n"  # shell prompt from 2-line tmux scrollback
             "     Response line 1.\n"
             "     Response line 2.\n"
             "\n"
@@ -395,7 +395,7 @@ class TestExtractLastMessage:
         assert "Response line 1." in result
         assert "Response line 2." in result
         # Shell prompt must not leak into extracted content
-        assert "cli-agent-orchestrator" not in result
+        assert "museloop" not in result
 
     def test_strips_ansi_before_extraction(self):
         provider = make_provider()
@@ -485,9 +485,9 @@ class TestInitialize:
             yield
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.get_backend")
+    @patch("museloop.providers.opencode_cli.wait_until_status")
+    @patch("museloop.providers.opencode_cli.wait_for_shell")
+    @patch("museloop.providers.opencode_cli.get_backend")
     async def test_initialize_success_returns_true(self, mock_tmux, mock_shell, mock_wait):
         mock_tmux.return_value.get_history.return_value = ""
         mock_shell.return_value = True
@@ -496,9 +496,9 @@ class TestInitialize:
         assert await provider.initialize() is True
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.get_backend")
+    @patch("museloop.providers.opencode_cli.wait_until_status")
+    @patch("museloop.providers.opencode_cli.wait_for_shell")
+    @patch("museloop.providers.opencode_cli.get_backend")
     async def test_initialize_uses_120s_timeout(self, mock_tmux, mock_shell, mock_wait):
         mock_tmux.return_value.get_history.return_value = ""
         mock_shell.return_value = True
@@ -509,9 +509,9 @@ class TestInitialize:
         assert kwargs.get("timeout") == 120.0 or _args[2] == 120.0
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.get_backend")
+    @patch("museloop.providers.opencode_cli.wait_until_status")
+    @patch("museloop.providers.opencode_cli.wait_for_shell")
+    @patch("museloop.providers.opencode_cli.get_backend")
     async def test_initialize_sends_agent_flag(self, mock_tmux, mock_shell, mock_wait):
         mock_tmux.return_value.get_history.return_value = ""
         mock_shell.return_value = True
@@ -522,9 +522,9 @@ class TestInitialize:
         assert "--agent developer" in sent_cmd
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.get_backend")
+    @patch("museloop.providers.opencode_cli.wait_until_status")
+    @patch("museloop.providers.opencode_cli.wait_for_shell")
+    @patch("museloop.providers.opencode_cli.get_backend")
     async def test_initialize_includes_model_when_set(self, mock_tmux, mock_shell, mock_wait):
         mock_tmux.return_value.get_history.return_value = ""
         mock_shell.return_value = True
@@ -535,9 +535,9 @@ class TestInitialize:
         assert "--model anthropic/claude-sonnet-4-6" in sent_cmd
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.get_backend")
+    @patch("museloop.providers.opencode_cli.wait_until_status")
+    @patch("museloop.providers.opencode_cli.wait_for_shell")
+    @patch("museloop.providers.opencode_cli.get_backend")
     async def test_initialize_no_model_flag_when_unset(self, mock_tmux, mock_shell, mock_wait):
         mock_tmux.return_value.get_history.return_value = ""
         mock_shell.return_value = True
@@ -548,8 +548,8 @@ class TestInitialize:
         assert "--model" not in sent_cmd
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.get_backend")
+    @patch("museloop.providers.opencode_cli.wait_for_shell")
+    @patch("museloop.providers.opencode_cli.get_backend")
     async def test_initialize_raises_on_shell_timeout(self, mock_tmux, mock_shell):
         mock_shell.return_value = False
         provider = make_provider()
@@ -557,9 +557,9 @@ class TestInitialize:
             await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.get_backend")
+    @patch("museloop.providers.opencode_cli.wait_until_status")
+    @patch("museloop.providers.opencode_cli.wait_for_shell")
+    @patch("museloop.providers.opencode_cli.get_backend")
     async def test_initialize_raises_on_opencode_timeout(self, mock_tmux, mock_shell, mock_wait):
         mock_tmux.return_value.get_history.return_value = ""
         mock_shell.return_value = True
@@ -569,9 +569,9 @@ class TestInitialize:
             await provider.initialize()
 
     @pytest.mark.asyncio
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_until_status")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.wait_for_shell")
-    @patch("cli_agent_orchestrator.providers.opencode_cli.get_backend")
+    @patch("museloop.providers.opencode_cli.wait_until_status")
+    @patch("museloop.providers.opencode_cli.wait_for_shell")
+    @patch("museloop.providers.opencode_cli.get_backend")
     async def test_initialize_sets_env_vars_in_command(self, mock_tmux, mock_shell, mock_wait):
         mock_tmux.return_value.get_history.return_value = ""
         mock_shell.return_value = True
@@ -581,7 +581,7 @@ class TestInitialize:
         sent_cmd = mock_tmux.return_value.send_keys.call_args[0][2]
         assert "OPENCODE_DISABLE_AUTOUPDATE=1" in sent_cmd
         assert "OPENCODE_DISABLE_MOUSE=1" in sent_cmd
-        assert "OPENCODE_CLIENT=cao" in sent_cmd
+        assert "OPENCODE_CLIENT=museloop" in sent_cmd
         assert "TERM=xterm-256color" in sent_cmd
         assert "OPENCODE_CONFIG=" in sent_cmd
         assert "OPENCODE_CONFIG_DIR=" in sent_cmd
@@ -640,7 +640,7 @@ class TestProviderManagerRegistration:
     """ProviderManager.create_provider('opencode_cli', …) returns an OpenCodeCliProvider."""
 
     def test_create_provider_returns_opencode_instance(self):
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers.manager import ProviderManager
 
         pm = ProviderManager()
         provider = pm.create_provider(
@@ -653,7 +653,7 @@ class TestProviderManagerRegistration:
         assert isinstance(provider, OpenCodeCliProvider)
 
     def test_unknown_provider_type_raises(self):
-        from cli_agent_orchestrator.providers.manager import ProviderManager
+        from museloop.providers.manager import ProviderManager
 
         pm = ProviderManager()
         with pytest.raises(ValueError, match="Unknown provider type"):
@@ -672,7 +672,7 @@ class TestProviderManagerRegistration:
 
 class TestWorkspaceAccess:
     def test_opencode_cli_in_workspace_access_set(self):
-        from cli_agent_orchestrator.cli.commands.launch import (
+        from museloop.cli.commands.launch import (
             PROVIDERS_REQUIRING_WORKSPACE_ACCESS,
         )
 

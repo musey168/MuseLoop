@@ -12,14 +12,14 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from cli_agent_orchestrator.clients.database import (
+from museloop.clients.database import (
     Base,
     MemoryMetadataModel,
     MemoryRelationshipModel,
     VaultNoteAliasModel,
     VaultNoteModel,
 )
-from cli_agent_orchestrator.services.vault.reconcile import rebuild, reconcile
+from museloop.services.vault.reconcile import rebuild, reconcile
 
 BYTE_EQUAL_COLUMNS = {
     "vault_note": {
@@ -27,7 +27,7 @@ BYTE_EQUAL_COLUMNS = {
         "vault_id",
         "scope",
         "scope_id",
-        "cao_key",
+        "museloop_key",
         "vault_relpath",
         "managed",
         "content_sha256",
@@ -42,7 +42,7 @@ BYTE_EQUAL_COLUMNS = {
     "vault_note_alias": {
         "vault_id",
         "former_relpath",
-        "cao_key",
+        "museloop_key",
         "scope",
         "scope_id",
         "content_sha256",
@@ -103,8 +103,8 @@ def deterministic_vaults(tmp_path):
 
 
 def test_live_schema_columns_are_completely_classified(tmp_path, monkeypatch):
-    from cli_agent_orchestrator.services import memory_relationship_service
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services import memory_relationship_service
+    from museloop.services.vault import reconcile as reconcile_module
 
     engine = _database(
         tmp_path / "schema.db", monkeypatch, reconcile_module, memory_relationship_service
@@ -115,8 +115,8 @@ def test_live_schema_columns_are_completely_classified(tmp_path, monkeypatch):
 def test_rename_alias_is_retained_incrementally_but_rebuild_derives_current_path(
     tmp_path, monkeypatch, deterministic_vaults
 ):
-    from cli_agent_orchestrator.services import memory_relationship_service
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services import memory_relationship_service
+    from museloop.services.vault import reconcile as reconcile_module
 
     forward, _reverse = deterministic_vaults
     engine = _database(
@@ -125,7 +125,7 @@ def test_rename_alias_is_retained_incrementally_but_rebuild_derives_current_path
     incremental_key = _stage_incremental_rename(engine, forward)
     with sessionmaker(bind=engine)() as db:
         alias = db.query(VaultNoteAliasModel).one()
-    assert (alias.former_relpath, alias.cao_key, alias.created_at is not None) == (
+    assert (alias.former_relpath, alias.museloop_key, alias.created_at is not None) == (
         "Projects/CAO Design/Don't Panic.md",
         incremental_key,
         True,
@@ -140,7 +140,7 @@ def test_rename_alias_is_retained_incrementally_but_rebuild_derives_current_path
             db.query(VaultNoteModel)
             .filter_by(vault_relpath="Projects/CAO Design/Renamed.md")
             .one()
-            .cao_key
+            .museloop_key
         )
     assert rebuilt_key != incremental_key
 
@@ -148,8 +148,8 @@ def test_rename_alias_is_retained_incrementally_but_rebuild_derives_current_path
 def test_two_rebuilds_are_byte_deterministic_with_rename_in_place(
     tmp_path, monkeypatch, deterministic_vaults
 ):
-    from cli_agent_orchestrator.services import memory_relationship_service
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services import memory_relationship_service
+    from museloop.services.vault import reconcile as reconcile_module
 
     forward, _reverse = deterministic_vaults
     engine = _database(
@@ -163,8 +163,8 @@ def test_two_rebuilds_are_byte_deterministic_with_rename_in_place(
 
 
 def test_two_rebuilds_refresh_every_structural_column(tmp_path, monkeypatch, deterministic_vaults):
-    from cli_agent_orchestrator.services import memory_relationship_service
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services import memory_relationship_service
+    from museloop.services.vault import reconcile as reconcile_module
 
     forward, _reverse = deterministic_vaults
     engine = _database(
@@ -187,8 +187,8 @@ def test_two_rebuilds_refresh_every_structural_column(tmp_path, monkeypatch, det
 def test_unchanged_incremental_reconcile_is_byte_deterministic_and_refreshes_all_structural_columns(
     tmp_path, monkeypatch, deterministic_vaults
 ):
-    from cli_agent_orchestrator.services import memory_relationship_service
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services import memory_relationship_service
+    from museloop.services.vault import reconcile as reconcile_module
 
     forward, _reverse = deterministic_vaults
     engine = _database(
@@ -208,8 +208,8 @@ def test_unchanged_incremental_reconcile_is_byte_deterministic_and_refreshes_all
 def test_reverse_creation_order_rebuild_matches_forward_byte_state(
     tmp_path, monkeypatch, deterministic_vaults
 ):
-    from cli_agent_orchestrator.services import memory_relationship_service
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services import memory_relationship_service
+    from museloop.services.vault import reconcile as reconcile_module
 
     forward, reverse = deterministic_vaults
     for fixture in (forward, reverse):
@@ -230,8 +230,8 @@ def test_reverse_creation_order_rebuild_matches_forward_byte_state(
 
 
 def test_rebuild_leaves_native_rows_untouched(tmp_path, monkeypatch, deterministic_vaults):
-    from cli_agent_orchestrator.services import memory_relationship_service
-    from cli_agent_orchestrator.services.vault import reconcile as reconcile_module
+    from museloop.services import memory_relationship_service
+    from museloop.services.vault import reconcile as reconcile_module
 
     forward, _reverse = deterministic_vaults
     engine = _database(
@@ -254,7 +254,7 @@ def _stage_incremental_rename(engine, fixture) -> str:
             db.query(VaultNoteModel)
             .filter_by(vault_relpath="Projects/CAO Design/Renamed.md")
             .one()
-            .cao_key
+            .museloop_key
         )
 
 

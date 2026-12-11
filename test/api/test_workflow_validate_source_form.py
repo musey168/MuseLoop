@@ -4,7 +4,7 @@ Added so an agent can lint a DRAFT before creating it — the validate-then-crea
 wants. Two properties carry the change:
 
 * ``test_the_path_form_is_unchanged`` — the whole point of widening rather than replacing. Every existing
-  caller, including ``cao workflow validate``, sends ``{path}`` and must be byte-identically unaffected.
+  caller, including ``museloop workflow validate``, sends ``{path}`` and must be byte-identically unaffected.
 * ``test_a_source_only_validate_writes_nothing`` — no temp file. ``lint_script`` accepts a placeholder
   path, so materialising the source would add a write and a cleanup path to a read-only route, and would
   create a path this endpoint would then have to contain.
@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from cli_agent_orchestrator.api.main import app
+from museloop.api.main import app
 
 CLEAN = 'def main():\n    """Lints clean."""\n    return {"ok": True}\n'
 UNRUNNABLE = 'def main():\n    step("do-thing")\n'  # missing recovery= -> a lint ERROR
@@ -32,10 +32,10 @@ def client():
 
 @pytest.fixture()
 def spec_dir(monkeypatch):
-    base = Path.home() / ".cao-test-wf-validate-source" / uuid.uuid4().hex
+    base = Path.home() / ".museloop-test-wf-validate-source" / uuid.uuid4().hex
     base.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(
-        "cli_agent_orchestrator.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
+        "museloop.services.workflow_spec_service.WORKFLOW_SPEC_DIR",
         base,
         raising=True,
     )
@@ -72,7 +72,7 @@ def test_a_source_only_validate_writes_nothing(client, spec_dir):
 def test_the_path_form_is_unchanged(client, spec_dir):
     """The reason this is a widening rather than a replacement.
 
-    ``cao workflow validate`` and every other existing caller send ``{path}``. If this regressed, the
+    ``museloop workflow validate`` and every other existing caller send ``{path}``. If this regressed, the
     change would have broken a shipped verb to add an agent convenience.
     """
     target = spec_dir / "on-disk.py"
@@ -103,7 +103,7 @@ def test_exactly_one_form_is_required(client, body, why):
 
 def test_an_oversize_draft_returns_a_fail_verdict_and_names_the_limit(client):
     """The same cap the write path enforces, so a caller cannot learn the limit only by trying to create."""
-    from cli_agent_orchestrator.constants import WORKFLOW_MAX_SPEC_BYTES
+    from museloop.constants import WORKFLOW_MAX_SPEC_BYTES
 
     oversize = "# " + ("x" * (WORKFLOW_MAX_SPEC_BYTES + 10)) + "\ndef main():\n    return {}\n"
 

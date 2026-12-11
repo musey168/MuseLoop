@@ -19,10 +19,10 @@ from pathlib import Path
 
 import pytest
 
-from cli_agent_orchestrator.clients.database import _migrate_workflow_index
-from cli_agent_orchestrator.clients.tmux import tmux_client
-from cli_agent_orchestrator.services import workflow_spec_service as svc
-from cli_agent_orchestrator.utils.sqlite_connection import closing_transaction
+from museloop.clients.database import _migrate_workflow_index
+from museloop.clients.tmux import tmux_client
+from museloop.services import workflow_spec_service as svc
+from museloop.utils.sqlite_connection import closing_transaction
 
 _GOOD_SPEC = """\
 version: 2
@@ -46,7 +46,7 @@ def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     call, so patching the constant is sufficient.
     """
     db_path = tmp_path / "wf.db"
-    monkeypatch.setattr("cli_agent_orchestrator.constants.DATABASE_FILE", db_path, raising=True)
+    monkeypatch.setattr("museloop.constants.DATABASE_FILE", db_path, raising=True)
     _migrate_workflow_index()  # zero-arg, self-connecting, idempotent
     return db_path
 
@@ -58,7 +58,7 @@ def spec_dir() -> Path:
     Verified against the real shared validator so the test exercises the same
     path policy production does.
     """
-    base = Path.home() / ".cao-test-workflows" / uuid.uuid4().hex
+    base = Path.home() / ".museloop-test-workflows" / uuid.uuid4().hex
     base.mkdir(parents=True, exist_ok=True)
     # Assert the dir is NOT rejected by the shared validator (NB-F1 guard).
     tmux_client._resolve_and_validate_working_directory(str(base))
@@ -139,7 +139,7 @@ class TestLoadAndValidate:
         derived from the file's own parent (tautological)."""
         # Write a valid spec in one allowed dir, but bind the base to a DIFFERENT
         # allowed dir. The spec resolves outside that base -> ValueError.
-        other_base = Path.home() / ".cao-test-workflows" / uuid.uuid4().hex
+        other_base = Path.home() / ".museloop-test-workflows" / uuid.uuid4().hex
         other_base.mkdir(parents=True, exist_ok=True)
         try:
             tmux_client._resolve_and_validate_working_directory(str(other_base))
@@ -174,7 +174,7 @@ class TestLoadAndValidate:
         first — ``fh.read()`` is called with a bounded size argument (MAX+1),
         so a multi-gigabyte spec is rejected after reading only MAX+1 bytes,
         not after buffering the whole file."""
-        from cli_agent_orchestrator.constants import WORKFLOW_MAX_SPEC_BYTES
+        from museloop.constants import WORKFLOW_MAX_SPEC_BYTES
 
         path = _write_spec(spec_dir, "huge", "x" * (WORKFLOW_MAX_SPEC_BYTES * 4))
         real_open = open
@@ -246,7 +246,7 @@ class TestValidateOnly:
         """The model-level ``validate_only`` is text-only: it must NEVER call
         ``open`` even when handed a string that happens to be a real file path
         (PR #326 — removes the path-injection sink at the source)."""
-        from cli_agent_orchestrator.models import workflow as model
+        from museloop.models import workflow as model
 
         path = _write_spec(spec_dir, "decoy")
 
@@ -373,7 +373,7 @@ class TestScriptTierGetWorkflow:
     """Tier detection + ScriptSpec resolution (issue #312, Bolt 4 / U5, A1)."""
 
     def test_py_extension_resolves_to_scriptspec(self, spec_dir):
-        from cli_agent_orchestrator.models.workflow import ScriptSpec
+        from museloop.models.workflow import ScriptSpec
 
         path = _write_script(spec_dir, "scr")
         spec = svc.get_workflow(str(path), scan_dir=str(spec_dir))
@@ -410,7 +410,7 @@ class TestScriptTierGetWorkflow:
             svc.get_workflow(str(path), scan_dir=str(spec_dir))
 
     def test_cross_tier_collision_raises_at_access_time(self, spec_dir):
-        from cli_agent_orchestrator.models.workflow import TierCollisionError
+        from museloop.models.workflow import TierCollisionError
 
         _write_spec(spec_dir, "dup")
         _write_script(spec_dir, "dup")
@@ -519,7 +519,7 @@ class TestScriptTierRebuildIndex:
 
 class TestRenderFindings:
     def test_renders_lint_findings_as_dicts(self):
-        from cli_agent_orchestrator.models.workflow import LintFinding
+        from museloop.models.workflow import LintFinding
 
         findings = [LintFinding(rule_id="syntax", severity="error", line=1, message="bad")]
         rendered = svc.render_findings(findings)

@@ -6,7 +6,7 @@ built-in tool. The pane strings below are the ones measured on kiro-cli 2.32.0,
 plus real captures from ``fixtures/``.
 
 ``kiro_cli_tui_2_34_2_fallback_launch.txt`` is the rendered screen (220x50,
-``capture-pane -p``) of a CAO launch on kiro-cli 2.34.2 whose agent file did
+``capture-pane -p``) of a MUSELOOP launch on kiro-cli 2.34.2 whose agent file did
 not load: requested ``sk1-broken``, header ``kiro_default · auto · ◔ 4%``.
 ``kiro_cli_tui_2_34_2_plan_mode_reconstructed.txt`` is NOT a capture: it is that
 screen with the agent loaded and in Kiro's plan mode, as a reviewer described it
@@ -21,8 +21,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cli_agent_orchestrator.providers.kiro_cli import KiroCliProvider
-from cli_agent_orchestrator.providers.kiro_identity import (
+from museloop.providers.kiro_cli import KiroCliProvider
+from museloop.providers.kiro_identity import (
     _HEADER_ROW,
     KIRO_FALLBACK_AGENTS,
     PLAN_MODE_AGENT,
@@ -35,7 +35,7 @@ from cli_agent_orchestrator.providers.kiro_identity import (
     require_header_identity,
     require_kiro_agent_defined,
 )
-from cli_agent_orchestrator.utils.text import strip_terminal_escapes
+from museloop.utils.text import strip_terminal_escapes
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 SEPARATOR = "─" * 60
@@ -170,7 +170,7 @@ class TestHeaderAgents:
 
 
 # A row naming the requested agent, placed on the real 2.34.2 fallback screen at
-# CAO's fixed pane width (clients/tmux.py: 220 columns). Whether kiro-cli ever
+# MUSELOOP's fixed pane width (clients/tmux.py: 220 columns). Whether kiro-cli ever
 # renders such a row is not known; what each case models is named on it.
 _WIDTH = 220
 _REQUESTED = "sk1-broken"
@@ -315,8 +315,8 @@ class TestARequestedAgentRowOnTheRealFallbackScreen:
         backend.get_history.return_value = build()
         provider = KiroCliProvider("rv000001", "rv-session", "rv-window", _REQUESTED)
         with (
-            patch("cli_agent_orchestrator.providers.kiro_cli.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
+            patch("museloop.providers.kiro_cli.get_backend", return_value=backend),
+            patch("museloop.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
             pytest.raises(KiroAgentIdentityError) as excinfo,
         ):
             await provider._verify_agent_identity()
@@ -334,7 +334,7 @@ class TestARequestedAgentRowOnTheRealFallbackScreen:
         backend = MagicMock()
         backend.get_history.return_value = "\n".join(rows)
         provider = KiroCliProvider("rv000001", "rv-session", "rv-window", _REQUESTED)
-        with patch("cli_agent_orchestrator.providers.kiro_cli.get_backend", return_value=backend):
+        with patch("museloop.providers.kiro_cli.get_backend", return_value=backend):
             await provider._verify_agent_identity()
         assert provider.identity_verified is True
         assert backend.get_history.call_count == 1
@@ -414,14 +414,14 @@ class TestAPartialNameIsNotAnIdentity:
 
     @pytest.mark.asyncio
     async def test_the_provider_reads_again_then_refuses(self):
-        from cli_agent_orchestrator.providers.kiro_cli import IDENTITY_HEADER_READS
+        from museloop.providers.kiro_cli import IDENTITY_HEADER_READS
 
         backend = MagicMock()
         backend.get_history.return_value = _with_header(["kiro-rev-correctness-a… · auto · ◔ 1%"])
         provider = KiroCliProvider("rv000001", "rv-session", "rv-window", _LONG_AGENT)
         with (
-            patch("cli_agent_orchestrator.providers.kiro_cli.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
+            patch("museloop.providers.kiro_cli.get_backend", return_value=backend),
+            patch("museloop.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
             pytest.raises(KiroAgentIdentityError) as excinfo,
         ):
             await provider._verify_agent_identity()
@@ -439,8 +439,8 @@ class TestAPartialNameIsNotAnIdentity:
         ]
         provider = KiroCliProvider("rv000001", "rv-session", "rv-window", _LONG_AGENT)
         with (
-            patch("cli_agent_orchestrator.providers.kiro_cli.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
+            patch("museloop.providers.kiro_cli.get_backend", return_value=backend),
+            patch("museloop.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
         ):
             await provider._verify_agent_identity()
         assert provider.identity_verified is True
@@ -473,14 +473,14 @@ class TestPlanMode:
 
     @pytest.mark.asyncio
     async def test_persistent_plan_mode_is_read_again_then_refused(self):
-        from cli_agent_orchestrator.providers.kiro_cli import IDENTITY_HEADER_READS
+        from museloop.providers.kiro_cli import IDENTITY_HEADER_READS
 
         backend = MagicMock()
         backend.get_history.return_value = _fixture(_PLAN_SCREEN)
         provider = KiroCliProvider("rv000001", "rv-session", "rv-window", "developer")
         with (
-            patch("cli_agent_orchestrator.providers.kiro_cli.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
+            patch("museloop.providers.kiro_cli.get_backend", return_value=backend),
+            patch("museloop.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
             pytest.raises(KiroAgentIdentityError) as excinfo,
         ):
             await provider._verify_agent_identity()
@@ -498,8 +498,8 @@ class TestPlanMode:
         backend.get_history.side_effect = [_fixture(_PLAN_SCREEN), loaded]
         provider = KiroCliProvider("rv000001", "rv-session", "rv-window", "developer")
         with (
-            patch("cli_agent_orchestrator.providers.kiro_cli.get_backend", return_value=backend),
-            patch("cli_agent_orchestrator.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
+            patch("museloop.providers.kiro_cli.get_backend", return_value=backend),
+            patch("museloop.providers.kiro_cli.IDENTITY_HEADER_READ_INTERVAL_S", 0),
         ):
             await provider._verify_agent_identity()
         assert provider.identity_verified is True
@@ -513,7 +513,7 @@ class TestPlanMode:
         )
         provider = KiroCliProvider("rv000001", "rv-session", "rv-window", "developer")
         with (
-            patch("cli_agent_orchestrator.providers.kiro_cli.get_backend", return_value=backend),
+            patch("museloop.providers.kiro_cli.get_backend", return_value=backend),
             pytest.raises(KiroAgentIdentityError) as excinfo,
         ):
             await provider._verify_agent_identity()
@@ -565,7 +565,7 @@ class TestRequireHeaderIdentity:
 
 
 class TestKiroAgentDefined:
-    def test_the_file_cao_install_writes_counts(self, tmp_path):
+    def test_the_file_museloop_install_writes_counts(self, tmp_path):
         (tmp_path / "developer.json").write_text(json.dumps({"name": "developer"}))
         assert kiro_agent_defined("developer", [tmp_path])
 
@@ -671,13 +671,13 @@ class TestRequireKiroAgentDefined:
         message = str(excinfo.value)
         assert excinfo.value.kind == "agent_not_found"
         assert "kiro_default" in message
-        assert "cao install developer --provider kiro_cli" in message
+        assert "museloop install developer --provider kiro_cli" in message
 
     def test_the_searched_directories_go_to_the_server_log_not_the_message(self, tmp_path, caplog):
         """The message is the API's 400 body; a shared server's paths stay in its log."""
         workspace, installed = tmp_path / "repo" / ".kiro" / "agents", tmp_path / "installed"
         with (
-            caplog.at_level("WARNING", logger="cli_agent_orchestrator.providers.kiro_identity"),
+            caplog.at_level("WARNING", logger="museloop.providers.kiro_identity"),
             pytest.raises(KiroAgentIdentityError) as excinfo,
         ):
             require_kiro_agent_defined("developer", [workspace, installed])
