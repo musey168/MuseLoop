@@ -81,11 +81,13 @@ type Issue struct {
 // IssueDetail 是工单详情：工单本身 + 认领 / 运行 / 成本聚合。
 type IssueDetail struct {
 	Issue
-	ClaimedBy string  `json:"claimed_by"`
-	Attempt   int     `json:"attempt"`
-	Runs      int     `json:"runs"`
-	CostUSD   float64 `json:"cost_usd"`
-	CostCNY   float64 `json:"cost_cny"`
+	ClaimedBy       string  `json:"claimed_by"`
+	Attempt         int     `json:"attempt"`
+	LeaseAcquiredAt string  `json:"lease_acquired_at"`
+	LeaseExpiresAt  string  `json:"lease_expires_at"`
+	Runs            int     `json:"runs"`
+	CostUSD         float64 `json:"cost_usd"`
+	CostCNY         float64 `json:"cost_cny"`
 }
 
 // ListIssues 调用 GET /api/v1/issues，q 为过滤参数（status/source/repo/label/q/project）。
@@ -110,11 +112,48 @@ func (c *Client) GetIssue(ctx context.Context, id string) (IssueDetail, error) {
 	return d, err
 }
 
+// ClaimIssue 调用 POST /api/v1/issues/{id}/claim，holder 为认领者标识。
+func (c *Client) ClaimIssue(ctx context.Context, id, holder string) (IssueDetail, error) {
+	var d IssueDetail
+	err := c.post(ctx, "/api/v1/issues/"+url.PathEscape(id)+"/claim", map[string]string{"holder": holder}, &d)
+	return d, err
+}
+
+// ReleaseIssue 调用 POST /api/v1/issues/{id}/release。
+func (c *Client) ReleaseIssue(ctx context.Context, id string) (IssueDetail, error) {
+	var d IssueDetail
+	err := c.post(ctx, "/api/v1/issues/"+url.PathEscape(id)+"/release", nil, &d)
+	return d, err
+}
+
 func (c *Client) get(ctx context.Context, path string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
 	if err != nil {
 		return err
 	}
+	return c.do(req, out)
+}
+
+func (c *Client) post(ctx context.Context, path string, in, out any) error {
+	var body io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return fmt.Errorf("编码请求体失败：%w", err)
+		}
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+path, body)
+	if err != nil {
+		return err
+	}
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return c.do(req, out)
+}
+
+func (c *Client) do(req *http.Request, out any) error {
 	resp, err := c.hc.Do(req)
 	if err != nil {
 		return fmt.Errorf("引擎不可用：连不上 %s（%v）", c.base, err)

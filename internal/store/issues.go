@@ -50,11 +50,13 @@ type Issue struct {
 // IssueDetail 是工单详情：工单本身 + 认领人 / 尝试次数 / 运行次数 / 成本聚合。
 type IssueDetail struct {
 	Issue
-	ClaimedBy string  `json:"claimed_by"`
-	Attempt   int     `json:"attempt"`
-	Runs      int     `json:"runs"`
-	CostUSD   float64 `json:"cost_usd"`
-	CostCNY   float64 `json:"cost_cny"`
+	ClaimedBy       string  `json:"claimed_by"`
+	Attempt         int     `json:"attempt"`
+	LeaseAcquiredAt string  `json:"lease_acquired_at"`
+	LeaseExpiresAt  string  `json:"lease_expires_at"`
+	Runs            int     `json:"runs"`
+	CostUSD         float64 `json:"cost_usd"`
+	CostCNY         float64 `json:"cost_cny"`
 }
 
 // IssueInput 是落库一张工单的输入：统一模型 + 同步元数据。
@@ -238,7 +240,7 @@ func (s *Store) ListIssues(ctx context.Context, f IssueFilter) ([]Issue, error) 
 }
 
 // GetIssue 取工单详情；认领人 / 尝试次数 / 运行次数 / 成本从 leases / runs / costs 聚合。
-// 这三张表由后续票（#68 / #91 / #89）建；建表前缺失则相应字段留空/计 0，建表后自动生效。
+// leases 由 #68 建；runs / costs 由后续票 #91 / #89 建。缺失则相应字段留空/计 0，建表后自动生效。
 func (s *Store) GetIssue(ctx context.Context, id string) (IssueDetail, error) {
 	row := s.db.QueryRowContext(ctx, "SELECT "+issueColumns+" FROM issues WHERE id = ?", id)
 	iss, err := scanIssue(row)
@@ -251,17 +253,21 @@ func (s *Store) GetIssue(ctx context.Context, id string) (IssueDetail, error) {
 	d := IssueDetail{Issue: iss}
 
 	if s.tableExists(ctx, "leases") {
-		var holder string
+		var holder, acquiredAt, expiresAt string
 		var attempt int
 		switch err := s.db.QueryRowContext(ctx,
-			"SELECT holder, attempt FROM leases WHERE issue_id = ?", id,
-		).Scan(&holder, &attempt); {
+			"SELECT holder, attempt, acquired_at, expires_at FROM leases WHERE issue_id = ?", id,
+		).Scan(&holder, &attempt, &acquiredAt, &expiresAt); {
 		case errors.Is(err, sql.ErrNoRows):
 		case err != nil:
 			return IssueDetail{}, fmt.Errorf("查询租约失败：%w", err)
 		default:
-			d.ClaimedBy = holder
 			d.Attempt = attempt
+			if holder != "" {
+				d.ClaimedBy = holder
+				d.LeaseAcquiredAt = acquiredAt
+				d.LeaseExpiresAt = expiresAt
+			}
 		}
 	}
 	if s.tableExists(ctx, "runs") {

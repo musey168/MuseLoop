@@ -19,13 +19,17 @@ var migration002SQL string
 //go:embed sql/003_issues.sql
 var migration003SQL string
 
-//go:embed sql/004_issue_sync.sql
+//go:embed sql/004_leases.sql
 var migration004SQL string
+
+//go:embed sql/005_issue_sync.sql
+var migration005SQL string
 
 // migrations 必须按 version 严格升序。
 var migrations = []migration{
 	{version: 1, description: "初始建表：settings 键值表", sql: migration001SQL},
 	{version: 2, description: "工作区登记表 workspaces", sql: migration002SQL},
 	{version: 3, description: "统一工单表 + 全文检索虚表", sql: migration003SQL},
-	{version: 4, description: "工单同步基线（保护本地已改字段）", sql: migration004SQL},
+	{version: 4, description: "认领租约表 leases", sql: migration004SQL},
+	{version: 5, description: "工单同步基线（保护本地已改字段）", sql: migration005SQL},
 }

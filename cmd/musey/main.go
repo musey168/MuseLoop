@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,7 +61,7 @@ func usage() {
   doctor   体检：codex、git、配置、磁盘与内存
   serve    启动引擎（HTTP 只绑 127.0.0.1:7878）
   status   查看引擎状态（经 HTTP 调 GET /api/v1/health）
-  issue    工单列表与详情（issue list / issue show）
+  issue    工单列表、详情与认领（issue list / show / claim / release）
   version  打印版本`)
 }
 
@@ -169,10 +170,11 @@ func runStatus(args []string) {
 	fmt.Printf("引擎状态：%s\n版本：%s\n最后心跳：%s\n", h.Status, h.Version, h.LastTick.Format(time.RFC3339))
 }
 
-// runIssue 分派 issue 子命令：list / show。
+// runIssue 分派 issue 子命令：list / show / claim / release。
 func runIssue(args []string) {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "用法：musey issue list [--status --source --repo --label --q --project] [--json] | musey issue show <工单号> [--json]")
+		fmt.Fprintln(os.Stderr, "用法：musey issue list [--status --source --repo --label --q --project] [--json] | "+
+			"musey issue show|claim|release <工单号> [--json]")
 		os.Exit(1)
 	}
 	switch args[0] {
@@ -180,8 +182,12 @@ func runIssue(args []string) {
 		runIssueList(args[1:])
 	case "show":
 		runIssueShow(args[1:])
+	case "claim":
+		runIssueClaim(args[1:])
+	case "release":
+		runIssueRelease(args[1:])
 	default:
-		fmt.Fprintf(os.Stderr, "未知子命令：musey issue %s（可用 list / show）\n", args[0])
+		fmt.Fprintf(os.Stderr, "未知子命令：musey issue %s（可用 list / show / claim / release）\n", args[0])
 		os.Exit(1)
 	}
 }
@@ -237,11 +243,9 @@ func runIssueList(args []string) {
 	}
 }
 
-// runIssueShow 经 HTTP 读取单张工单详情。
-func runIssueShow(args []string) {
-	addr := server.ListenAddr
-	asJSON := false
-	var id string
+// parseIssueTarget 解析「[--addr host:port] [--json] <工单号>」这类参数，show/claim/release 共用。
+func parseIssueTarget(args []string, usageText string) (addr string, asJSON bool, id string) {
+	addr = server.ListenAddr
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--addr":
@@ -261,16 +265,57 @@ func runIssueShow(args []string) {
 		}
 	}
 	if id == "" {
-		fmt.Fprintln(os.Stderr, "用法：musey issue show <工单号> [--json]")
+		fmt.Fprintln(os.Stderr, "用法："+usageText)
 		os.Exit(1)
 	}
+	return addr, asJSON, id
+}
 
+// runIssueShow 经 HTTP 读取单张工单详情。
+func runIssueShow(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey issue show <工单号> [--json]")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	d, err := client.New(addr).GetIssue(ctx, id)
 	if err != nil {
 		failClient(err, addr)
 	}
+	outputIssueDetail(d, asJSON)
+}
+
+// runIssueClaim 经 HTTP 手动认领一张票，holder 记为 cli:<pid>，防止自动派工抢走。
+func runIssueClaim(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey issue claim <工单号> [--json]")
+	holder := "cli:" + strconv.Itoa(os.Getpid())
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := client.New(addr).ClaimIssue(ctx, id, holder)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if !asJSON {
+		fmt.Printf("已认领：%s（持有人 %s，第 %d 次尝试）\n", d.ID, d.ClaimedBy, d.Attempt)
+	}
+	outputIssueDetail(d, asJSON)
+}
+
+// runIssueRelease 经 HTTP 释放一张票的认领，票回到 todo。
+func runIssueRelease(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey issue release <工单号> [--json]")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := client.New(addr).ReleaseIssue(ctx, id)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if !asJSON {
+		fmt.Printf("已释放：%s（状态回到 %s）\n", d.ID, d.Status)
+	}
+	outputIssueDetail(d, asJSON)
+}
+
+// outputIssueDetail 打印工单详情；asJSON 时输出原始 JSON，否则输出中文可读版。
+func outputIssueDetail(d client.IssueDetail, asJSON bool) {
 	if asJSON {
 		out, _ := json.MarshalIndent(d, "", "  ")
 		fmt.Println(string(out))
