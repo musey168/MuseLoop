@@ -38,8 +38,8 @@ export function FleetWorkers({ suspended = false }: { suspended?: boolean }) {
           if (cancelled) return
           setWorkers(null)
           setError(e?.status === 503
-            ? `No fleet reachable: ${e?.detail || 'no broker configured'}`
-            : e?.detail || e?.message || 'Failed to load fleet workers')
+            ? `无法连接集群：${e?.detail || '未配置 broker'}`
+            : e?.detail || e?.message || '加载集群工作节点失败')
         })
     load()
     const id = setInterval(load, POLL_MS)
@@ -53,7 +53,7 @@ export function FleetWorkers({ suspended = false }: { suspended?: boolean }) {
       setDetail(await api.getFleetWorker(workerId))
     } catch (e: any) {
       setDetail(null)
-      setDetailError(e?.detail || e?.message || `Failed to load worker ${workerId}`)
+      setDetailError(e?.detail || e?.message || `加载工作节点 ${workerId} 失败`)
     } finally {
       setLoadingId(null)
     }
@@ -68,32 +68,32 @@ export function FleetWorkers({ suspended = false }: { suspended?: boolean }) {
         className="flex w-full items-center gap-2 text-sm font-semibold text-gray-300"
       >
         {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-        <Server size={15} aria-hidden="true" /> Fleet workers
+        <Server size={15} aria-hidden="true" /> 集群工作节点
       </button>
 
       {open && (
         <div className="mt-3 space-y-3">
           <label className="inline-flex items-center gap-2 text-xs text-gray-400">
             <input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} />
-            Include settled leases
+            包含已结束的租约
           </label>
 
           {error ? (
             <p className="text-sm text-gray-500" role="status">{error}</p>
           ) : workers === null ? (
-            <Loader2 size={16} className="animate-spin text-gray-500" aria-label="Loading" />
+            <Loader2 size={16} className="animate-spin text-gray-500" aria-label="加载中" />
           ) : workers.length === 0 ? (
-            <p className="text-sm text-gray-500">{showAll ? 'No workers.' : 'No live workers.'}</p>
+            <p className="text-sm text-gray-500">{showAll ? '暂无工作节点。' : '没有存活的工作节点。'}</p>
           ) : (
             <table className="w-full text-left text-xs">
               <thead className="text-gray-500">
                 <tr>
-                  <th className="py-1 pr-3 font-medium">Worker</th>
-                  <th className="py-1 pr-3 font-medium">State</th>
-                  <th className="py-1 pr-3 font-medium">Agent</th>
-                  <th className="py-1 pr-3 font-medium">Provider</th>
-                  <th className="py-1 pr-3 font-medium">Age</th>
-                  <th className="py-1 pr-3 font-medium">Reason</th>
+                  <th className="py-1 pr-3 font-medium">工作节点</th>
+                  <th className="py-1 pr-3 font-medium">状态</th>
+                  <th className="py-1 pr-3 font-medium">智能体</th>
+                  <th className="py-1 pr-3 font-medium">提供方</th>
+                  <th className="py-1 pr-3 font-medium">存活时长</th>
+                  <th className="py-1 pr-3 font-medium">原因</th>
                   <th className="py-1" />
                 </tr>
               </thead>
@@ -101,7 +101,7 @@ export function FleetWorkers({ suspended = false }: { suspended?: boolean }) {
                 {workers.map(w => (
                   <tr key={w.worker_id} className="border-t border-gray-800">
                     <td className="py-1 pr-3 font-mono">{w.worker_id}</td>
-                    <td className="py-1 pr-3">{w.state}{w.cleanup_pending ? ' (cleanup pending)' : ''}</td>
+                    <td className="py-1 pr-3">{w.state}{w.cleanup_pending ? '（待清理）' : ''}</td>
                     <td className="py-1 pr-3">{w.agent_profile || 'N/A'}</td>
                     <td className="py-1 pr-3">{w.provider || 'N/A'}</td>
                     <td className="py-1 pr-3">{w.age_seconds != null ? `${w.age_seconds}s` : ''}</td>
@@ -113,7 +113,7 @@ export function FleetWorkers({ suspended = false }: { suspended?: boolean }) {
                         disabled={loadingId !== null}
                         className="rounded border border-gray-700 px-2 py-0.5 text-gray-300 hover:bg-gray-800 disabled:opacity-40"
                       >
-                        {loadingId === w.worker_id ? 'Loading…' : 'Details'}
+                        {loadingId === w.worker_id ? '加载中…' : '详情'}
                       </button>
                     </td>
                   </tr>
@@ -125,16 +125,16 @@ export function FleetWorkers({ suspended = false }: { suspended?: boolean }) {
           {detailError && <p className="text-xs text-red-400" role="alert">{detailError}</p>}
           {detail && (
             <div className="rounded-lg border border-gray-800 bg-gray-950 p-3 text-xs text-gray-300 space-y-1">
-              <p><span className="text-gray-500">Worker:</span> <span className="font-mono">{detail.worker_id}</span></p>
+              <p><span className="text-gray-500">工作节点：</span> <span className="font-mono">{detail.worker_id}</span></p>
               <p>
-                <span className="text-gray-500">Lease:</span>{' '}
+                <span className="text-gray-500">租约：</span>{' '}
                 {detail.lease
                   ? `${detail.lease.state} (${detail.lease.age_seconds ?? '?'}s)${detail.lease.reason ? ` — ${detail.lease.reason}` : ''}`
-                  : "not in the broker's ledger (it may have restarted)"}
+                  : '不在 broker 台账中（可能已重启）'}
               </p>
               {detail.terminal && (
                 <p>
-                  <span className="text-gray-500">Terminal:</span>{' '}
+                  <span className="text-gray-500">终端：</span>{' '}
                   <span className="font-mono">{detail.terminal.id}</span>{' '}
                   {detail.terminal.agent_profile || ''} · {detail.terminal.status || 'unknown'}
                 </p>

@@ -50,7 +50,7 @@ const okJson = (data: unknown) => ({
 
 function stubFetch(memoryEnabled: boolean) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    if (url.includes('/health')) return okJson({ status: 'ok', components: {} })
+    if (url.includes('/health')) return okJson({ status: '正常', components: {} })
     if (url.includes('/settings/memory')) return okJson({ enabled: memoryEnabled })
     return okJson([])
   }))
@@ -94,11 +94,11 @@ describe('tab routes', () => {
   it('makes the phone bar inert for confirmation and inbox overlays, then releases it on close or unmount', async () => {
     HTMLElement.prototype.scrollIntoView = vi.fn()
     await renderApp('#/agents')
-    const bar = screen.getByRole('button', { name: 'New agent' }).closest('nav')?.parentElement
+    const bar = screen.getByRole('button', { name: '新建智能体' }).closest('nav')?.parentElement
     expect(bar).not.toHaveAttribute('inert')
     fireEvent.click(screen.getByRole('button', { name: 'open confirmation' }))
     expect(bar).toHaveAttribute('inert')
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(bar).not.toHaveAttribute('inert')
     fireEvent.click(screen.getByRole('button', { name: 'open inbox overlay' }))
     expect(bar).toHaveAttribute('inert')
@@ -226,7 +226,7 @@ describe('agent route', () => {
 describe('phone shell routes', () => {
   it('returns to Inbox when New is cancelled from its opener', async () => {
     await renderApp('#/inbox')
-    fireEvent.click(screen.getByRole('button', { name: 'New agent' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
     expect(window.location.hash).toBe('#/new')
     fireEvent.click(screen.getByRole('button', { name: 'close spawn' }))
     await waitFor(() => expect(window.location.hash).toBe('#/inbox'))
@@ -235,7 +235,7 @@ describe('phone shell routes', () => {
 
   it('opens New from Sessions and returns on close without trapping Back', async () => {
     await renderApp('#/agents')
-    fireEvent.click(screen.getByRole('button', { name: 'New agent' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
     expect(window.location.hash).toBe('#/new')
     expect(panel()).toContain('spawn open')
     fireEvent.click(screen.getByRole('button', { name: 'close spawn' }))
@@ -247,7 +247,7 @@ describe('phone shell routes', () => {
 
   it('closes New on a route change and uses Sessions for a subsequent direct New route', async () => {
     await renderApp('#/inbox')
-    fireEvent.click(screen.getByRole('button', { name: 'New agent' }))
+    fireEvent.click(screen.getByRole('button', { name: '新建智能体' }))
     expect(panel()).toContain('spawn open')
     goHash('#/agents')
     expect(panel()).toContain('spawn closed')
@@ -275,7 +275,7 @@ describe('phone shell routes', () => {
 
   it('opens the agent detail from the bottom-bar Inbox and returns on Back', async () => {
     await renderApp('#/home')
-    fireEvent.click(screen.getByRole('button', { name: 'Inbox' }))
+    fireEvent.click(screen.getByRole('button', { name: '收件箱' }))
     expect(window.location.hash).toBe('#/inbox')
     fireEvent.click(screen.getByRole('button', { name: 'open inbox agent' }))
     expect(window.location.hash).toBe('#/agent/alpha001')

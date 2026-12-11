@@ -40,21 +40,21 @@ describe('URL building under a path prefix', () => {
   it('prefixes both runtime transports', async () => {
     // BASE is read once at module load, so the stub has to be in place before
     // the re-import.
-    vi.stubEnv('BASE_URL', '/cao/')
+    vi.stubEnv('BASE_URL', '/museloop/')
     vi.resetModules()
     const api = await import('../api')
 
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     expect(api.terminalSocketUrl('term-1')).toBe(
-      `${protocol}//${location.host}/cao/terminals/term-1/ws`
+      `${protocol}//${location.host}/museloop/terminals/term-1/ws`
     )
     expect(api.eventStreamUrl('run-1', 42)).toBe(
-      '/cao/workflows/runs/run-1/events?after_seq=42'
+      '/museloop/workflows/runs/run-1/events?after_seq=42'
     )
   })
 
   it('prefixes REST calls', async () => {
-    vi.stubEnv('BASE_URL', '/cao/')
+    vi.stubEnv('BASE_URL', '/museloop/')
     vi.resetModules()
     const api = await import('../api')
 
@@ -68,7 +68,7 @@ describe('URL building under a path prefix', () => {
     vi.stubGlobal('fetch', mockFetch)
     await api.api.listSessions()
     expect(mockFetch).toHaveBeenCalledWith(
-      '/cao/sessions',
+      '/museloop/sessions',
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     vi.unstubAllGlobals()

@@ -1,6 +1,6 @@
 // FlowDiagram — draws a FlowModel left to right: a node per step, a diamond for
 // each deciding step, an edge per `next` labelled with its case's comparison,
-// and a "Run ends" box wherever a path ends. The same renderer serves the small
+// and a "运行结束" box wherever a path ends. The same renderer serves the small
 // preview (compact) and the flow modal (full); the caller positions and scales it.
 
 import type { ReactNode } from 'react'
@@ -100,7 +100,7 @@ export function FlowDiagram({ model, compact = false, states = null, path = null
           style={{ left: d.x, top: d.y, width: d.w, height: d.h }}
           data-testid={`flow-decision-${d.decision.stepId}`}
         >
-          <span className="text-[10.5px] text-gray-400">decides on</span>
+          <span className="text-[10.5px] text-gray-400">据此判断</span>
           <span className="max-w-[7rem] truncate font-mono text-xs text-amber-300">{d.decision.fields.join(', ') || 'its answer'}</span>
         </div>
       ))}
@@ -125,13 +125,13 @@ export function FlowDiagram({ model, compact = false, states = null, path = null
             key={el.id}
             data-testid={`flow-end-${el.sourceKey}`}
             data-hot={taken ? 'true' : undefined}
-            title="The run ends on this path"
+            title="运行在这条路径上结束"
             className={`absolute flex items-center justify-center rounded-lg border-[1.5px] border-dashed text-center ${
               taken ? 'border-emerald-500/70 text-emerald-200' : 'border-gray-600 text-gray-400'
             } bg-[#111a27] ${compact ? 'text-[11px]' : 'text-xs'}`}
             style={{ left: el.x, top: el.y, width: el.w, height: el.h }}
           >
-            Run ends
+            运行结束
           </div>
         )
       })}
@@ -152,7 +152,7 @@ export function FlowDiagram({ model, compact = false, states = null, path = null
             onMouseEnter={onNodeHover ? () => onNodeHover(n.id) : undefined}
             onMouseLeave={onNodeHover ? () => onNodeHover(null) : undefined}
             onFocus={onNodeHover ? () => onNodeHover(n.id) : undefined}
-            aria-label={interactive ? `Step ${stepNumber(n.id)}: ${n.id}` : undefined}
+            aria-label={interactive ? `步骤 ${stepNumber(n.id)}：${n.id}` : undefined}
             aria-pressed={interactive ? isSelected : undefined}
             data-testid={`flow-node-${n.id}`}
             data-state={states ? state : undefined}
@@ -169,7 +169,7 @@ export function FlowDiagram({ model, compact = false, states = null, path = null
             ) : (
               <>
                 <span className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-gray-500">
-                  Step {stepNumber(n.id)}
+                  步骤 {stepNumber(n.id)}
                   {badge?.(n.id)}
                 </span>
                 <span className="mt-0.5 block truncate font-mono text-[13.5px] font-semibold text-gray-100">{n.id}</span>

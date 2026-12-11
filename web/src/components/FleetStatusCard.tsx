@@ -31,7 +31,7 @@ export function FleetStatusCard({ suspended = false }: { suspended?: boolean }) 
         .catch((e: any) => {
           if (cancelled) return
           if (first && e?.status === 404) { setHidden(true); return }
-          setUnreachable(e?.detail || e?.message || 'Fleet not reachable')
+          setUnreachable(e?.detail || e?.message || '集群不可达')
         })
         .finally(() => { first = false })
     }
@@ -43,24 +43,24 @@ export function FleetStatusCard({ suspended = false }: { suspended?: boolean }) 
   if (hidden) return null
 
   return (
-    <div className="rounded-xl border border-gray-700/50 bg-gray-900/40 p-4" aria-label="Fleet status">
+    <div className="rounded-xl border border-gray-700/50 bg-gray-900/40 p-4" aria-label="集群状态">
       <div className="flex items-center gap-2 text-sm font-semibold text-gray-300">
-        <Activity size={15} aria-hidden="true" /> Fleet
+        <Activity size={15} aria-hidden="true" /> 集群
         {fleet && <span className="ml-auto truncate font-mono text-xs text-gray-500" title={fleet.broker}>{fleet.broker}</span>}
       </div>
       {unreachable ? (
         <div className="mt-2 text-xs" role="status">
-          <p className="text-amber-300">Fleet not reachable</p>
+          <p className="text-amber-300">连不上集群</p>
           <p className="mt-0.5 text-gray-500">{unreachable}</p>
         </div>
       ) : !fleet ? (
-        <p className="mt-2 text-xs text-gray-500">Reading fleet…</p>
+        <p className="mt-2 text-xs text-gray-500">正在读取集群状态…</p>
       ) : (
         <div className="mt-2 space-y-1.5 text-xs">
           <p className="text-gray-300">
-            <span className="text-lg font-bold text-white">{fleet.live}</span> live
+            <span className="text-lg font-bold text-white">{fleet.live}</span> 在线
             <span className="mx-2 text-gray-600">·</span>
-            {fleet.cleanup_pending} cleanup pending
+            {fleet.cleanup_pending} 待清理
           </p>
           <div className="flex flex-wrap gap-1.5">
             {Object.entries(fleet.states ?? {}).map(([state, n]) => (

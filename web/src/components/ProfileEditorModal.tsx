@@ -35,7 +35,7 @@ type ParamsView =
   | { kind: 'text-only'; reason: TextOnlyReason; findings: ProfileValidationMessage[] }
   | { kind: 'cant-read' }
 
-const PARAMS_NOTE = 'Changing a param here rewrites the params block in the text below. Comments inside that block are not kept.'
+const PARAMS_NOTE = '在这里改参数会重写下方文本里的 params 块，块内的注释不会保留。'
 
 interface ProfileEditorModalProps {
   open: boolean
@@ -174,7 +174,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
         updateContent(res.content)
         readParams(res.content)
       })
-      .catch((e: ApiError) => setLoadError(e?.detail || e?.message || 'Failed to load profile source'))
+      .catch((e: ApiError) => setLoadError(e?.detail || e?.message || '加载配置档案原文失败'))
       .finally(() => setLoading(false))
   }, [open, mode, name])
 
@@ -210,15 +210,15 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
     const line = (text: string) => <p className="text-xs text-gray-500" data-testid="params-status">{text}</p>
     switch (paramsView.kind) {
       case 'reading':
-        return line('Reading the params from the text...')
+        return line('正在从文本中读取 params…')
       case 'editable':
         return line(PARAMS_NOTE)
       case 'cant-read':
-        return line('Fix the frontmatter to edit params here.')
+        return line('修正 frontmatter 后即可在这里编辑参数。')
       case 'text-only':
         return (
           <>
-            {line(`Text only. ${TEXT_ONLY_REASONS[paramsView.reason]} Edit the params in the text below.`)}
+            {line(`只能用文本编辑。${TEXT_ONLY_REASONS[paramsView.reason]}请在下方文本里改参数。`)}
             <ValidationFindings findings={paramsView.findings} />
           </>
         )
@@ -243,13 +243,13 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
         const check = await api.validateProfile(document)
         setFindings(check.messages ?? [])
         if (!check.valid) {
-          setSaveError('Validation failed — fix the errors below before saving.')
+          setSaveError('校验未通过，请先修正下方错误再保存。')
           return
         }
       } catch (ve: any) {
         const status = (ve as ApiError)?.status
         if (typeof status === 'number' && status < 500) {
-          setSaveError((ve as ApiError)?.detail || ve?.message || 'Validation failed')
+          setSaveError((ve as ApiError)?.detail || ve?.message || '校验未通过')
           return
         }
         // Transport failure or server error on the pre-save check: this gate
@@ -265,11 +265,11 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
     } catch (e: any) {
       const err = e as ApiError
       if (err.status === 409) {
-        setSaveError(err.detail || `A profile named '${targetName}' already exists.`)
+        setSaveError(err.detail || `已存在同名配置档案 '${targetName}'。`)
       } else if (err.status === 404) {
-        setSaveError(err.detail || `Profile '${name}' is not editable: only local-store profiles can be replaced.`)
+        setSaveError(err.detail || `配置档案 '${name}' 不可编辑：只有本地存储里的配置档案才能被覆盖。`)
       } else {
-        setSaveError(err.detail || err.message || 'Failed to save profile')
+        setSaveError(err.detail || err.message || '保存配置档案失败')
         // Same {severity, message, path} shape as validate findings — render
         // through the findings panel rather than a separate flat list.
         const meta = err.detailMeta as { errors?: ProfileValidationMessage[] } | undefined
@@ -282,7 +282,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
   }
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center" role="dialog" aria-label={mode === 'edit' ? 'Edit profile' : 'Clone profile'}>
+    <div className="fixed inset-0 z-60 flex items-center justify-center" role="dialog" aria-label={mode === 'edit' ? '编辑配置档案' : '克隆配置档案'}>
       {/* Backdrop close is gated on !saving: Cancel is already disabled
           during a save, and an overlay click mid-flight would unmount the
           modal while the request resolves — success snackbar with no modal,
@@ -295,12 +295,12 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
             <FilePen size={18} className="text-blue-400" />
           </div>
           <h3 className="text-base font-semibold text-white flex-1">
-            {mode === 'edit' ? <>Edit <span className="font-mono">{name}</span></> : <>Clone <span className="font-mono">{name}</span></>}
+            {mode === 'edit' ? <>编辑 <span className="font-mono">{name}</span></> : <>克隆 <span className="font-mono">{name}</span></>}
           </h3>
           {/* Gated like Cancel and the backdrop: closing mid-save unmounts
               the modal, so a late 400 rejection lands nowhere and the user
               believes the save succeeded (#692 review). */}
-          <button onClick={saving ? undefined : onClose} disabled={saving} aria-label="Close" className="p-1 text-gray-500 hover:text-white rounded-sm transition-colors disabled:opacity-50">
+          <button onClick={saving ? undefined : onClose} disabled={saving} aria-label="关闭" className="p-1 text-gray-500 hover:text-white rounded-sm transition-colors disabled:opacity-50">
             <X size={16} />
           </button>
         </div>
@@ -310,15 +310,15 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
           {mode === 'clone' && (
             <div>
               <label className="block text-xs text-gray-400 mb-1" htmlFor="clone-name">
-                <span className="text-gray-300">New profile name</span>
+                <span className="text-gray-300">新配置档案名称</span>
                 <span className="text-red-400 ml-0.5">*</span>
                 <span className="block text-gray-600 mt-0.5">
-                  The copy is created in the local store; the frontmatter name is updated to match.
+                  副本会写进本地存储，frontmatter 里的 name 会同步成新名称。
                 </span>
               </label>
               <input
                 id="clone-name"
-                aria-label="New profile name"
+                aria-label="新配置档案名称"
                 type="text"
                 value={cloneName}
                 onChange={e => setCloneName(e.target.value)}
@@ -329,7 +329,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
 
           {loading && (
             <div className="flex items-center gap-2 text-sm text-gray-500" data-testid="source-loading">
-              <Loader2 size={14} className="animate-spin" /> Loading source…
+              <Loader2 size={14} className="animate-spin" /> 正在读取源码…
             </div>
           )}
 
@@ -353,7 +353,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
 
           {!loading && !loadError && (
             <textarea
-              aria-label="Profile source"
+              aria-label="配置档案来源"
               value={content}
               onChange={e => {
                 updateContent(e.target.value)
@@ -389,7 +389,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
             disabled={saving}
             className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
           >
-            Cancel
+            取消
           </button>
           <button
             onClick={handleSave}
@@ -397,7 +397,7 @@ export function ProfileEditorModal({ open, mode, name, onClose, onSaved }: Profi
             className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-all disabled:opacity-50 flex items-center gap-2"
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
-            {saving ? 'Saving…' : mode === 'edit' ? 'Save changes' : 'Create copy'}
+            {saving ? '正在保存…' : mode === 'edit' ? '保存修改' : '创建副本'}
           </button>
         </div>
       </div>

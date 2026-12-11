@@ -40,7 +40,7 @@ describe('Workflow API methods (#504 / U8)', () => {
   })
 
   it('inspectWorkflowRun fetches /workflows/runs/{id}', async () => {
-    mockResponse({ run_id: 'r1', workflow_name: 'wf', state: 'running', started_at: '', tier: 'yaml', steps: [] })
+    mockResponse({ run_id: 'r1', workflow_name: 'wf', state: '运行中', started_at: '', tier: 'yaml', steps: [] })
     await api.inspectWorkflowRun('r1')
     expect(mockFetch).toHaveBeenCalledWith('/workflows/runs/r1', expect.any(Object))
   })

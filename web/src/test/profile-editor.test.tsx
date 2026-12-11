@@ -126,7 +126,7 @@ describe('Stage 4 — edit flow', () => {
   it('a transport failure on the pre-save validate falls through to the authoritative save', async () => {
     // The pre-save validate is a UX gate; the write route re-validates.
     // A network failure/timeout on the gate must not hard-block the save
-    // behind a phantom 'Validation failed' -- real 4xx findings still block.
+    // behind a phantom '校验未通过' -- real 4xx findings still block.
     const mock = routedFetch({
       '/agents/profiles/validate': () => Promise.reject(new TypeError('network down')),
     })
@@ -199,7 +199,7 @@ describe('Stage 4 — delete flow', () => {
     expect(mock.mock.calls.filter(([, o]) => o?.method === 'DELETE')).toHaveLength(0)
     expect(screen.getByText('Delete profile')).toBeInTheDocument()
 
-    // Two "Delete" buttons exist now (detail pane + modal); confirm inside the modal.
+    // Two "删除" buttons exist now (detail pane + modal); confirm inside the modal.
     const modal = screen.getByText('Delete profile').closest('.fixed') as HTMLElement
     // Type-to-confirm gate: Delete stays disabled until the exact name is typed
     expect(within(modal).getByRole('button', { name: 'Delete' })).toBeDisabled()
@@ -285,7 +285,7 @@ describe('Stage 4 — delete flow', () => {
     vi.stubGlobal('fetch', mock)
     const detail = await openDetail('local-agent')
     fireEvent.click(within(detail).getByRole('button', { name: /delete/i }))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(mock.mock.calls.filter(([, o]) => o?.method === 'DELETE')).toHaveLength(0)
     expect(screen.queryByText('Delete profile')).not.toBeInTheDocument()
   })
@@ -412,7 +412,7 @@ describe('backdrop close gating during save', () => {
     // The header X is gated the same way: the panel renders the editor
     // conditionally, so a mid-flight close UNMOUNTS it and a late 400
     // rejection lands nowhere (#692 review)
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }))
     expect(onClose).not.toHaveBeenCalled()
 
     // Release the save; modal closes through the normal success path
@@ -423,7 +423,7 @@ describe('backdrop close gating during save', () => {
     // And once idle, the backdrop and X work again on a fresh modal
     fireEvent.click(backdrop)
     expect(onClose).toHaveBeenCalledTimes(2)
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }))
     expect(onClose).toHaveBeenCalledTimes(3)
   })
 })

@@ -76,7 +76,7 @@ async function openEditor(mode: 'edit' | 'clone' = 'edit') {
   await flush()
 }
 
-const section = () => screen.getByRole('region', { name: 'Params a workflow step must fill' })
+const section = () => screen.getByRole('region', { name: '工作流步骤需要填写的参数' })
 const status = () => within(section()).getByTestId('params-status')
 const sourceText = () => (screen.getByRole('textbox', { name: 'Profile source' }) as HTMLTextAreaElement).value
 const typeSource = (value: string) => fireEvent.change(screen.getByRole('textbox', { name: 'Profile source' }), { target: { value } })
@@ -107,7 +107,7 @@ describe('Edit: the Params section', () => {
     expect(screen.getByLabelText('Param 2 type')).toHaveValue('int')
     expect(screen.getByLabelText('Param 2 default')).toHaveValue('1')
     expect(status()).toHaveTextContent(
-      'Changing a param here rewrites the params block in the text below. Comments inside that block are not kept.',
+      '在这里改参数会重写下方文本里的 params 块，块内的注释不会保留。',
     )
     const box = screen.getByRole('textbox', { name: 'Profile source' })
     expect(section().compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -162,7 +162,7 @@ describe('Edit: the Params section', () => {
     mockEditor()
     await openEditor()
     fireEvent.change(screen.getByLabelText('Param 2 default'), { target: { value: 'ten' } })
-    expect(screen.getByLabelText('Param 2 default')).toHaveAccessibleDescription('Use a whole number, up to 18 digits.')
+    expect(screen.getByLabelText('Param 2 default')).toHaveAccessibleDescription('请使用整数，最多 18 位。')
     expect(sourceText()).toBe(SOURCE)
     expect(saveButton()).toBeDisabled()
     fireEvent.change(screen.getByLabelText('Param 2 default'), { target: { value: '10' } })
@@ -195,7 +195,7 @@ describe('Edit: the Params section', () => {
     await openEditor()
     const typed = SOURCE.replace('    default: 1\n', '    default: 1\n  region:\n    required: true\n')
     typeSource(typed)
-    expect(status()).toHaveTextContent('Reading the params from the text...')
+    expect(status()).toHaveTextContent('正在从文本中读取 params…')
     expect(screen.getByLabelText('Param 1 name')).toBeDisabled()
     expect(screen.getByLabelText('Param 2 default')).toBeDisabled()
     expect(within(section()).getByRole('button', { name: /Add param/ })).toBeDisabled()
@@ -262,7 +262,7 @@ describe('Edit: the Params section', () => {
   ])("says it can't read the params when validate fails with %s", async (_label, failure) => {
     mockEditor({ validate: async () => { throw failure() } })
     await openEditor()
-    expect(status()).toHaveTextContent('Fix the frontmatter to edit params here.')
+    expect(status()).toHaveTextContent('修正 frontmatter 后即可在这里编辑参数。')
     expect(within(section()).queryAllByTestId('param-row')).toHaveLength(0)
     expect(saveButton()).toBeEnabled()
   })
@@ -288,7 +288,7 @@ describe('Clone: the Params section', () => {
     render(<StepEditor step={{ ...newStep('step-1'), agent: 'query-agent' }} index={0} providers={[]} onChange={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Clone profile query-agent' }))
     await flush()
-    expect(screen.getByRole('dialog', { name: 'Clone profile' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '克隆配置档案' })).toBeInTheDocument()
     expect(screen.getByLabelText('Param 2 name')).toHaveValue('limit')
   })
 })
@@ -312,7 +312,7 @@ describe('the profile page lists the params', () => {
     }, 'local')
     render(<ProfilesPanel />)
     fireEvent.click(await screen.findByRole('option', { name: /query-agent/ }))
-    const list = await screen.findByRole('list', { name: 'Params' })
+    const list = await screen.findByRole('list', { name: '参数' })
     const items = within(list).getAllByTestId('profile-param')
     expect(items.map(item => item.dataset.name)).toEqual(['limit', 'table_name', 'partition_key_type', 'dry_run'])
     expect(items[0]).toHaveTextContent('limitintdefault: 1Max items to return')
@@ -322,8 +322,8 @@ describe('the profile page lists the params', () => {
   })
 
   it.each([
-    ['local', 'This profile declares no params. Edit it to add some.'],
-    ['built-in', 'This profile declares no params. Clone it to add some.'],
+    ['local', '该配置档案没有声明参数。编辑它即可添加。'],
+    ['built-in', '该配置档案没有声明参数。克隆一份即可添加。'],
   ])('says how to add params to a %s profile that declares none', async (source, line) => {
     mockPanel({ name: 'plain-agent', description: '' }, source)
     render(<ProfilesPanel />)

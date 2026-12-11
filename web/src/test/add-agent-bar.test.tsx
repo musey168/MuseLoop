@@ -35,13 +35,13 @@ afterEach(() => {
 it('keeps the bottom bar usable while Add Agent is open and after deselecting the session', async () => {
   render(<App />)
   await act(async () => { await useStore.getState().fetchSessions() })
-  const bar = screen.getByRole('button', { name: 'New agent' }).closest('nav')?.parentElement
+  const bar = screen.getByRole('button', { name: '新建智能体' }).closest('nav')?.parentElement
   fireEvent.click(await screen.findByText('alpha'))
   fireEvent.click(await screen.findByRole('button', { name: /Add Agent/ }))
   expect(bar).not.toHaveAttribute('inert')
   fireEvent.click(screen.getAllByText('alpha')[0])
   await waitFor(() => expect(useStore.getState().activeSessionDetail).toBeNull())
   expect(bar).not.toHaveAttribute('inert')
-  fireEvent.click(screen.getByRole('button', { name: 'Inbox' }))
+  fireEvent.click(screen.getByRole('button', { name: '收件箱' }))
   expect(window.location.hash).toBe('#/inbox')
 })

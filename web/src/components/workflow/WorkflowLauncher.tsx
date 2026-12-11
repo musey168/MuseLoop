@@ -8,7 +8,7 @@
 //
 // Approval gate (issue #583): the first run of a new plan is refused with
 // approval_required + a plan id. The launcher shows that plan id and an
-// "Approve & run" button (POST /workflows/plans/approve, then resubmit) — the
+// "放行并运行" button (POST /workflows/plans/approve, then resubmit) — the
 // human act the MCP surface deliberately withholds from agents. The approval
 // binds the script AND these inputs, so editing anything clears the prompt.
 //
@@ -66,7 +66,7 @@ export function coerceInput(row: InputRow): { value?: unknown; error?: string } 
       return { value: low === 'true' }
     case 'int':
       if (!low) return {}
-      return Number.isSafeInteger(int) ? { value: int } : { error: 'Must be a whole number' }
+      return Number.isSafeInteger(int) ? { value: int } : { error: '必须是整数' }
     case 'string':
     case 'path':
       return { value: row.value }
@@ -96,7 +96,7 @@ export interface WorkflowLauncherProps {
    */
   name?: string
   /**
-   * Render only the run form, always open, with no "Run a workflow" header, no
+   * Render only the run form, always open, with no "运行工作流" header, no
    * picker and no Edit or Delete (the page around it has those).
    */
   embedded?: boolean
@@ -193,7 +193,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
     try {
       setValidation(await api.validateWorkflow(def.source_path))
     } catch (e: any) {
-      setValidation({ status: 'fail', errors: [e?.detail || e?.message || 'Validation request failed'] })
+      setValidation({ status: 'fail', errors: [e?.detail || e?.message || '校验请求失败'] })
     } finally {
       setValidating(false)
     }
@@ -224,7 +224,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
       const result = await api.getWorkflowSpec(selected)
       if (request === specRequest.current) setSpec(result)
     } catch (e: any) {
-      if (request === specRequest.current) setSpecError(e?.detail || e?.message || 'Failed to load the workflow spec')
+      if (request === specRequest.current) setSpecError(e?.detail || e?.message || '加载工作流定义失败')
     } finally {
       if (request === specRequest.current) setLoadingSpec(false)
     }
@@ -252,7 +252,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
         }
       })
       .catch((e: any) => {
-        if (!cancelled) setLoadError(e?.detail || e?.message || 'Failed to load workflows')
+        if (!cancelled) setLoadError(e?.detail || e?.message || '加载工作流失败')
       })
     return () => { cancelled = true }
   }, [open, selected, reloadKey, listVersion])
@@ -338,7 +338,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
       setPendingApproval(null)
       await run()
     } catch (e: any) {
-      showNotice({ type: 'error', message: e?.detail || e?.message || 'Failed to approve plan' })
+      showNotice({ type: 'error', message: e?.detail || e?.message || '放行方案失败' })
     } finally {
       setSubmitting(false)
     }
@@ -354,7 +354,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
           className="flex w-full items-center gap-2 text-sm font-semibold text-gray-300"
         >
           {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-          Run a workflow
+          运行工作流
         </button>
       )}
 
@@ -364,13 +364,13 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
             <p className="text-sm text-red-400" role="alert">{loadError}</p>
           ) : workflows.length === 0 && !embedded ? (
             <p className="text-sm text-gray-500">
-              No stored workflows yet. Create one with New workflow, or author one with the workflow agent, and it appears here.
+              还没有保存过工作流。用「新建工作流」建一个，或让工作流智能体编写，之后就会出现在这里。
             </p>
           ) : (
             <>
               {!embedded && (
                 <label className="block">
-                  <span className="text-xs text-gray-400">Workflow</span>
+                  <span className="text-xs text-gray-400">工作流</span>
                   <select
                     value={selected}
                     onChange={e => pickWorkflow(e.target.value)}
@@ -389,10 +389,10 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                     <button
                       type="button"
                       onClick={() => onEdit(selectedDef.name)}
-                      aria-label={`Edit workflow ${selectedDef.name}`}
+                      aria-label={`编辑工作流 ${selectedDef.name}`}
                       className="inline-flex items-center gap-1 rounded-lg border border-gray-700 px-2 py-1 text-xs text-gray-200 hover:bg-gray-800"
                     >
-                      <Pencil size={13} aria-hidden="true" /> Edit
+                      <Pencil size={13} aria-hidden="true" /> 编辑
                     </button>
                   )}
                   <DeleteWorkflowButton name={selectedDef.name} onDeleted={() => setListVersion(v => v + 1)} />
@@ -403,18 +403,18 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                 <p className="text-xs text-gray-500" data-testid="run-form-no-inputs">
                   This workflow declares no inputs.{' '}
                   <button type="button" onClick={() => edited(rows => [...rows])} className="text-gray-300 underline-offset-2 hover:underline">
-                    Add an input
+                    添加输入
                   </button>
                 </p>
               ) : (
               <div>
-                <span className="text-xs text-gray-400">Inputs</span>
+                <span className="text-xs text-gray-400">输入</span>
                 <div className="mt-1 space-y-1.5">
                   {inputs.map((row, i) => (
                     <div key={i}>
                       <div className="flex items-center gap-1.5">
                         <input
-                          aria-label={`Input ${i + 1} name`}
+                          aria-label={`第 ${i + 1} 个输入的名称`}
                           value={row.key}
                           onChange={e => setRow(i, { key: e.target.value })}
                           placeholder="name"
@@ -424,7 +424,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                           <label className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-sm text-gray-300">
                             <input
                               type="checkbox"
-                              aria-label={`Input ${i + 1} value`}
+                              aria-label={`第 ${i + 1} 个输入的值`}
                               checked={row.value.trim().toLowerCase() === 'true'}
                               onChange={e => setRow(i, { value: e.target.checked ? 'true' : 'false' })}
                             />
@@ -432,7 +432,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                           </label>
                         ) : (
                           <input
-                            aria-label={`Input ${i + 1} value`}
+                            aria-label={`第 ${i + 1} 个输入的值`}
                             aria-invalid={!!coerced[i].error}
                             inputMode={row.type === 'int' ? 'numeric' : undefined}
                             value={row.value}
@@ -444,7 +444,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                         <button
                           type="button"
                           onClick={() => removeRow(i)}
-                          aria-label={`Remove input ${i + 1}`}
+                          aria-label={`移除第 ${i + 1} 个输入`}
                           className="shrink-0 p-1 text-gray-500 hover:text-red-400"
                         >
                           <X size={14} aria-hidden="true" />
@@ -460,7 +460,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                     onClick={addRow}
                     className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-200"
                   >
-                    <Plus size={13} aria-hidden="true" /> Add input
+                    <Plus size={13} aria-hidden="true" /> 添加输入
                   </button>
                 </div>
               </div>
@@ -468,22 +468,22 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
 
               {embedded ? (
                 <details className="text-xs text-gray-500" open={runId ? true : undefined}>
-                  <summary className="cursor-pointer select-none hover:text-gray-300">Run id (optional)</summary>
+                  <summary className="cursor-pointer select-none hover:text-gray-300">运行 ID（可选）</summary>
                   <input
-                    aria-label="Run id"
+                    aria-label="运行 ID"
                     value={runId}
                     onChange={e => setRunId(e.target.value)}
-                    placeholder="auto-generated"
+                    placeholder="自动生成"
                     className="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-sm text-gray-200 font-mono"
                   />
                 </details>
               ) : (
                 <label className="block">
-                  <span className="text-xs text-gray-400">Run id (optional)</span>
+                  <span className="text-xs text-gray-400">运行 ID（可选）</span>
                   <input
                     value={runId}
                     onChange={e => setRunId(e.target.value)}
-                    placeholder="auto-generated"
+                    placeholder="自动生成"
                     className="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-sm text-gray-200 font-mono"
                   />
                 </label>
@@ -499,7 +499,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                   className="col-span-2 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submitting ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-                  Run workflow
+                  运行工作流
                 </button>
                 <button
                   type="button"
@@ -508,7 +508,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                   className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-gray-700 px-3 py-1.5 text-sm text-gray-200 hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {validating ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ListChecks size={14} aria-hidden="true" />}
-                  Validate
+            校验
                 </button>
                 <button
                   ref={viewSpecRef}
@@ -518,7 +518,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                   className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-gray-700 px-3 py-1.5 text-sm text-gray-200 hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <FileCode size={14} aria-hidden="true" />
-                  View spec
+                  查看规格
                 </button>
               </div>
 
@@ -538,11 +538,11 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                   className={`rounded-lg border p-2 text-xs ${validation.status === 'fail' ? 'border-red-800/60 text-red-300' : 'border-emerald-800/60 text-emerald-300'}`}
                 >
                   <p className="font-medium">
-                    {validation.status === 'fail' ? 'Validation failed' : 'Valid'}
+                    {validation.status === 'fail' ? '校验未通过' : '校验通过'}
                     {validation.findings?.length ? ` — ${validation.findings.length} finding${validation.findings.length > 1 ? 's' : ''}` : ''}
                   </p>
                   {[...validation.errors.map(e => ({ key: `e:${e}`, text: e })),
-                    ...(validation.findings ?? []).map((f, i) => ({ key: `f:${i}`, text: `line ${f.line} [${f.severity}] ${f.rule_id}: ${f.message}` })),
+                    ...(validation.findings ?? []).map((f, i) => ({ key: `f:${i}`, text: `第 ${f.line} 行 [${f.severity}] ${f.rule_id}：${f.message}` })),
                   ].map(row => <p key={row.key} className="mt-1 font-mono text-gray-300">{row.text}</p>)}
                 </div>
               )}
@@ -550,11 +550,10 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
               {pendingApproval && (
                 <div role="alert" className="rounded-lg border border-amber-700/60 bg-amber-950/30 p-3 space-y-2">
                   <p className="text-sm text-amber-200">
-                    This workflow plan needs your approval before it can run. Approving covers this
-                    script with exactly these inputs; changing either needs a new approval.
+                    这个工作流方案需要你批准后才能运行。批准即认可「这份脚本 + 这组输入」；两者任一改动都要重新批准。
                   </p>
                   <p className="text-xs text-gray-400">
-                    Plan id: <code className="break-all font-mono text-gray-300">{pendingApproval.planId}</code>
+                    方案 ID：<code className="break-all font-mono text-gray-300">{pendingApproval.planId}</code>
                   </p>
                   <div className="flex gap-2">
                     <button
@@ -564,7 +563,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                       className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {submitting ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ShieldCheck size={14} aria-hidden="true" />}
-                      Approve &amp; run
+                      批准并运行
                     </button>
                     <button
                       type="button"
@@ -572,7 +571,7 @@ export function WorkflowLauncher({ reloadKey = 0, focus = null, onEdit, name, em
                       disabled={submitting}
                       className="rounded-lg px-3 py-1.5 text-sm text-gray-400 hover:text-gray-200"
                     >
-                      Not now
+                      暂不
                     </button>
                   </div>
                 </div>

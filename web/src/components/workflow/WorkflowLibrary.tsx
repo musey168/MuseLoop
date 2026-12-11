@@ -1,10 +1,10 @@
 // WorkflowLibrary — the Workflows page's left column: New workflow, a search box,
 // filter chips and every stored workflow with its last run. It stays on screen
-// while a workflow is open on the right. A last "Other runs" entry holds runs
+// while a workflow is open on the right. A last "其他运行" entry holds runs
 // whose workflow is no longer stored, so no run in the page is hidden.
 //
-// A workflow whose file is in an older YAML format carries a "Needs upgrade"
-// badge, a filter chip gathers them, and "Upgrade all" rewrites every one of
+// A workflow whose file is in an older YAML format carries a "需要升级"
+// badge, a filter chip gathers them, and "全部升级" rewrites every one of
 // them to the current format. It first shows one confirm step that lists what
 // each upgrade drops, then lists what each one did.
 
@@ -17,7 +17,7 @@ import { UpgradeAllDialog, type UpgradeTarget } from './UpgradeAllDialog'
 import { describeUpgradeError, isStaleUpgrade } from './UpgradeDialog'
 
 /** An Upgrade all write refused because the file changed after its preview. */
-export const UPGRADE_ALL_STALE_MESSAGE = 'changed on disk after it was read, so it was not written. Run Upgrade all again.'
+export const UPGRADE_ALL_STALE_MESSAGE = '读取后文件在磁盘上已变化，因此未写入。请重新执行「全部升级」。'
 import {
   OTHER_RUNS,
   formatAgo,
@@ -70,12 +70,12 @@ interface UpgradeOutcome {
 
 function OutcomeText({ outcome }: { outcome: UpgradeOutcome }) {
   if (!outcome.ok) return <>{outcome.reason}</>
-  if (outcome.wrote === false) return <>already current</>
+  if (outcome.wrote === false) return <>已是当前格式</>
   return (
     <>
-      upgraded
+      已升级
       {outcome.removed && outcome.removed.length > 0 && (
-        <span className="text-gray-400">, removed <span className="font-mono">{outcome.removed.join(', ')}</span></span>
+        <span className="text-gray-400">，移除了 <span className="font-mono">{outcome.removed.join(', ')}</span></span>
       )}
     </>
   )
@@ -96,11 +96,11 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
     upgrade: old.length,
   }
   const chips: { key: LibraryFilter; label: string }[] = [
-    { key: 'all', label: `All ${counts.all}` },
-    { key: 'failed', label: `Last run failed ${counts.failed}` },
+    { key: 'all', label: `全部 ${counts.all}` },
+    { key: 'failed', label: `上次运行失败 ${counts.failed}` },
     { key: 'yaml', label: 'YAML' },
     { key: 'python', label: 'Python' },
-    ...(counts.upgrade > 0 ? [{ key: 'upgrade' as LibraryFilter, label: `Needs upgrade ${counts.upgrade}` }] : []),
+    ...(counts.upgrade > 0 ? [{ key: 'upgrade' as LibraryFilter, label: `待升级 ${counts.upgrade}` }] : []),
   ]
 
   // Upgrade all: every listed workflow in an older format, with the same two
@@ -148,7 +148,7 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
 
   return (
     <aside
-      aria-label="Workflow library"
+      aria-label="工作流库"
       className="flex min-w-0 flex-col gap-3 rounded-xl border border-gray-800 bg-gray-900/40 p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-11rem)] lg:self-start"
     >
       <button
@@ -156,7 +156,7 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
         onClick={onNew}
         className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-600"
       >
-        <Plus size={15} aria-hidden="true" /> New workflow
+        <Plus size={15} aria-hidden="true" /> 新建工作流
       </button>
 
       {counts.upgrade > 0 && (
@@ -168,11 +168,11 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber-700/60 bg-amber-950/30 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-900/40 disabled:opacity-60"
           >
             {upgrading ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowUpCircle size={14} aria-hidden="true" />}
-            {upgrading ? 'Upgrading…' : `Upgrade all ${counts.upgrade}`}
+            {upgrading ? '正在升级…' : `全部升级（${counts.upgrade}）`}
           </button>
           <p className="mt-1 text-[11px] text-gray-500">
-            {counts.upgrade === 1 ? 'One workflow uses' : `${counts.upgrade} workflows use`} an older format and cannot run until upgraded.
-            You see what each upgrade drops before anything is written.
+            {counts.upgrade === 1 ? '有一个工作流使用' : `有 ${counts.upgrade} 个工作流使用`}旧格式，升级后才能运行。
+            写入之前，你能看到每次升级会丢掉什么。
           </p>
         </div>
       )}
@@ -181,7 +181,7 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
       )}
 
       {outcomes && (
-        <ul role="status" aria-label="Upgrade results" data-testid="library-upgrade-results" className="space-y-1 text-[11px]">
+        <ul role="status" aria-label="升级结果" data-testid="library-upgrade-results" className="space-y-1 text-[11px]">
           {outcomes.map(o => (
             <li key={o.name} className={`break-words ${o.ok ? 'text-emerald-300' : 'text-red-300'}`}>
               <span className="font-mono">{o.name}</span>: <OutcomeText outcome={o} />
@@ -194,20 +194,20 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
         <Search size={14} aria-hidden="true" className="shrink-0 text-gray-500" />
         <input
           type="search"
-          aria-label="Search workflows"
+          aria-label="搜索工作流"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Search workflows"
+          placeholder="搜索工作流"
           className="min-w-0 flex-1 bg-transparent text-sm text-gray-200 placeholder:text-gray-600 focus:outline-hidden"
         />
         {query && (
-          <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-gray-500 hover:text-gray-300">
+          <button type="button" onClick={() => setQuery('')} aria-label="清除搜索" className="text-gray-500 hover:text-gray-300">
             <X size={14} aria-hidden="true" />
           </button>
         )}
       </label>
 
-      <div role="group" aria-label="Filter workflows" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label="筛选工作流" className="flex flex-wrap gap-1.5">
         {chips.map(chip => (
           <button
             key={chip.key}
@@ -227,21 +227,21 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {loading && entries.length === 0 ? (
-          <p role="status" className="px-1 py-4 text-sm text-gray-500">Loading workflows…</p>
+          <p role="status" className="px-1 py-4 text-sm text-gray-500">正在加载工作流…</p>
         ) : error && entries.length === 0 ? (
           <p role="alert" className="px-1 py-4 text-sm text-red-400">{error}</p>
         ) : entries.length === 0 ? (
           <p className="px-1 py-4 text-sm text-gray-500" data-testid="library-empty">
-            No stored workflows yet. Create one with New workflow, or author one with the workflow agent.
+            还没有保存过工作流。用「新建工作流」建一个，或让工作流智能体编写。
           </p>
         ) : shown.length === 0 ? (
-          <p className="px-1 py-4 text-sm text-gray-500" data-testid="library-no-match">No workflow matches.</p>
+          <p className="px-1 py-4 text-sm text-gray-500" data-testid="library-no-match">没有匹配的工作流。</p>
         ) : (
-          <ul aria-label="Workflows" className="space-y-1">
+          <ul aria-label="工作流" className="space-y-1">
             {shown.map(entry => {
               const last = entry.lastRun
               const active = entry.name === selected
-              const label = entry.def === null ? 'Other runs' : entry.name
+              const label = entry.def === null ? '其他运行' : entry.name
               return (
                 <li key={entry.name}>
                   <button
@@ -263,10 +263,10 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
                       {needsUpgrade(entry.def) && (
                         <span
                           data-testid={`library-upgrade-badge-${entry.name}`}
-                          title={`This workflow is written in YAML format ${entry.def?.format_version}. Upgrade it to run it.`}
+                          title={`这个工作流是 YAML 格式 ${entry.def?.format_version}。升级后才能运行。`}
                           className="mt-0.5 inline-block rounded-full border border-amber-700/60 bg-amber-950/40 px-1.5 text-[10px] text-amber-200"
                         >
-                          Needs upgrade
+                          待升级
                         </span>
                       )}
                     </span>
@@ -277,7 +277,7 @@ export function WorkflowLibrary({ defs, runs, loading, error, selected, onSelect
                           <span className={`block ${runCue(last.state).color}`}>{runCue(last.state).label}</span>
                         </>
                       ) : (
-                        <span className="text-gray-600">{entry.partial ? 'No recent runs' : 'Never run'}</span>
+                        <span className="text-gray-600">{entry.partial ? '暂无最近运行' : '从未运行'}</span>
                       )}
                     </span>
                   </button>

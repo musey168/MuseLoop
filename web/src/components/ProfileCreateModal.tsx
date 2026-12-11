@@ -14,7 +14,7 @@ export const PREVIEW_DEBOUNCE_MS = 300
 
 /**
  * Frontmatter fields shown directly in the from-scratch form. Everything else
- * in the server schema renders inside the "Advanced" expander, in schema
+ * in the server schema renders inside the "高级设置" expander, in schema
  * order. The list is a display-priority hint only — the set of fields and
  * their types always come from `GET /agents/profiles/schema`.
  */
@@ -155,7 +155,7 @@ function SchemaField({
           ariaLabel={name}
           value={(value as string) ?? ''}
           onChange={v => onChange(name, v || undefined)}
-          options={[{ value: '', label: '(unset)' }, ...selectOptions]}
+          options={[{ value: '', label: '（未设置）' }, ...selectOptions]}
           invalid={hasError}
         />
       </div>
@@ -169,7 +169,7 @@ function SchemaField({
           ariaLabel={name}
           value={(value as string) ?? ''}
           onChange={v => onChange(name, v || undefined)}
-          options={[{ value: '', label: '(unset)' }, ...schema.enum.map(opt => ({ value: opt, label: opt }))]}
+          options={[{ value: '', label: '（未设置）' }, ...schema.enum.map(opt => ({ value: opt, label: opt }))]}
           invalid={hasError}
         />
       </div>
@@ -209,7 +209,7 @@ function SchemaField({
   if (schema.type === 'array') {
     return (
       <div>
-        <FieldLabel name={name} required={required} description={`${schema.description ?? ''} (comma-separated)`.trim()} />
+        <FieldLabel name={name} required={required} description={`${schema.description ?? ''}（逗号分隔）`.trim()} />
         <input
           id={id}
           aria-label={name}
@@ -381,7 +381,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
       .catch(() => { if (token.isCurrent()) setTemplates([]) })
     api.getProfileSchema()
       .then(s => { if (token.isCurrent()) { setProfileSchema(s); setSchemaError(null) } })
-      .catch(e => { if (token.isCurrent()) { setProfileSchema(null); setSchemaError(e?.detail || e?.message || 'Failed to load profile schema') } })
+      .catch(e => { if (token.isCurrent()) { setProfileSchema(null); setSchemaError(e?.detail || e?.message || '加载配置档案结构失败') } })
     api.listProviders()
       .then(p => { if (token.isCurrent()) setProviders(p) })
       .catch(() => { if (token.isCurrent()) setProviders([]) })
@@ -429,7 +429,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
       })
       .catch(e => {
         if (!token.isCurrent()) return
-        setPreviewError(e?.detail || e?.message || 'Failed to load template schema')
+        setPreviewError(e?.detail || e?.message || '加载模板结构失败')
       })
   }, [template])
 
@@ -472,7 +472,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
           if (!token.isCurrent()) return
           // A config failing template validation is a normal mid-edit state.
           setPreview(null)
-          setPreviewError(e?.detail || e?.message || 'Preview failed')
+          setPreviewError(e?.detail || e?.message || '预览失败')
         })
         .finally(() => {
           if (token.isCurrent()) setPreviewLoading(false)
@@ -531,10 +531,10 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
       try {
         const parsed = JSON.parse(draft)
         if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          errs[k] = 'Must be a JSON object'
+          errs[k] = '必须是 JSON 对象'
         }
       } catch (e: any) {
-        errs[k] = `Invalid JSON: ${e.message}`
+        errs[k] = `JSON 无效：${e.message}`
       }
     }
     return errs
@@ -556,7 +556,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
   const providerOptions: SelectOption[] = providers.map(p => ({
     value: p.name,
     label: p.name,
-    sublabel: p.installed ? undefined : 'Not installed',
+    sublabel: p.installed ? undefined : '未安装',
   }))
   const fieldOverrides = (k: string) => ({
     selectOptions: k === 'provider' && providerOptions.length > 0 ? providerOptions : undefined,
@@ -628,20 +628,20 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
         const check = await api.validateProfile(content)
         setFindings(check.messages ?? [])
         if (!check.valid) {
-          setSaveError('Validation failed — fix the errors below before creating.')
+          setSaveError('校验未通过 —— 请先修正下方错误再创建。')
           return
         }
       } catch (ve: any) {
         const status = (ve as ApiError)?.status
         if (typeof status === 'number' && status < 500) {
           // 400 = the document is unparseable (not even frontmatter). Block.
-          setSaveError((ve as ApiError)?.detail || ve?.message || 'Validation failed')
+          setSaveError((ve as ApiError)?.detail || ve?.message || '校验未通过')
           return
         }
         // Transport failure or server error on the pre-save check: this gate
         // is UX only -- the write route re-validates authoritatively -- so
         // fall through to the save instead of hard-blocking behind a
-        // phantom 'Validation failed'.
+        // phantom '校验未通过'.
       }
       const res = await api.createProfile(name, content)
       onCreated(res.name, res.warnings ?? [])
@@ -649,9 +649,9 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
     } catch (e: any) {
       const err = e as ApiError
       if (err.status === 409) {
-        setSaveError(err.detail || `A profile named '${profileName.trim()}' already exists.`)
+        setSaveError(err.detail || `已存在同名配置档案 '${profileName.trim()}'。`)
       } else {
-        setSaveError(err.detail || err.message || 'Failed to create profile')
+        setSaveError(err.detail || err.message || '创建配置档案失败')
         // Write-rejection errors carry the same {severity, message, path}
         // shape as validate findings (_profile_write_rejection), so feed them
         // through the same rendering: red field boundaries + bulleted list.
@@ -670,7 +670,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
     }`
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center" role="dialog" aria-label="Create profile">
+    <div className="fixed inset-0 z-60 flex items-center justify-center" role="dialog" aria-label="新建配置档案">
       {/* Backdrop close is gated on !saving: Cancel is already disabled
           during a save, and an overlay click mid-flight would unmount the
           modal while the request resolves — success snackbar with no modal,
@@ -682,23 +682,23 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
           <div className="w-9 h-9 rounded-xl bg-blue-900/50 flex items-center justify-center">
             <Package size={18} className="text-blue-400" />
           </div>
-          <h3 className="text-base font-semibold text-white flex-1">Create profile</h3>
+          <h3 className="text-base font-semibold text-white flex-1">新建配置档案</h3>
           {/* Tabs are disabled while a save is in flight: a validation/POST
               started in the old mode completing after a switch would
               repopulate old-mode errors and red boundaries on the newly
               selected form (round-4 review). */}
-          <div className="flex gap-1" role="tablist" aria-label="Create mode">
+          <div className="flex gap-1" role="tablist" aria-label="创建模式">
             <button role="tab" aria-selected={mode === 'template'} disabled={saving} className={`${tabClass(mode === 'template')} disabled:opacity-50`} onClick={() => setMode('template')}>
-              From template
+              从模板
             </button>
             <button role="tab" aria-selected={mode === 'scratch'} disabled={saving} className={`${tabClass(mode === 'scratch')} disabled:opacity-50`} onClick={() => setMode('scratch')}>
-              From scratch
+              从空白
             </button>
           </div>
           {/* Gated like Cancel and the backdrop: closing mid-save leaves the
               modal rendering null, so a late 400's saveError is invisible and
               then wiped by the next open's reset (#692 review). */}
-          <button onClick={saving ? undefined : onClose} disabled={saving} aria-label="Close" className="p-1 text-gray-500 hover:text-white rounded-sm transition-colors disabled:opacity-50">
+          <button onClick={saving ? undefined : onClose} disabled={saving} aria-label="关闭" className="p-1 text-gray-500 hover:text-white rounded-sm transition-colors disabled:opacity-50">
             <X size={16} />
           </button>
         </div>
@@ -707,10 +707,10 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {/* Profile name — shared by both modes; it is the storage name. */}
           <div>
-            <FieldLabel name="Profile name" required description="Used as the local-store filename; must match the frontmatter name." />
+            <FieldLabel name="配置档案名称" required description="用作本地存储的文件名，必须与 frontmatter 里的 name 一致。" />
             <input
               id="field-Profile name"
-              aria-label="Profile name"
+              aria-label="配置档案名称"
               type="text"
               value={profileName}
               onChange={e => { nameTouched.current = true; clearBlockedSave(); setProfileName(e.target.value) }}
@@ -722,19 +722,19 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
           {mode === 'template' && (
             <>
               <div>
-                <FieldLabel name="Template" required />
+                <FieldLabel name="模板" required />
                 <CustomSelect
-                  ariaLabel="Template"
+                  ariaLabel="模板"
                   value={template}
                   onChange={setTemplate}
-                  placeholder="Select a template…"
+                  placeholder="选择模板…"
                   options={templates.map(t => ({ value: t.name, label: t.name, sublabel: t.description }))}
                 />
               </div>
 
               {template && !templateSchema && !previewError && (
                 <div className="flex items-center gap-2 text-sm text-gray-500" data-testid="template-schema-loading">
-                  <Loader2 size={14} className="animate-spin" /> Loading template schema…
+                  <Loader2 size={14} className="animate-spin" /> 正在读取模板结构…
                 </div>
               )}
 
@@ -758,7 +758,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
               {(templateSchema || previewError) && (
                 <div>
                   <div className="flex items-center gap-2 text-xs text-gray-500 uppercase tracking-wide mb-1.5">
-                    Live preview
+                    实时预览
                     {previewLoading && <Loader2 size={12} className="animate-spin" data-testid="preview-spinner" />}
                   </div>
                   {previewError && (
@@ -790,7 +790,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 text-sm text-gray-500" data-testid="profile-schema-loading">
-                    <Loader2 size={14} className="animate-spin" /> Loading profile schema…
+                    <Loader2 size={14} className="animate-spin" /> 正在读取档案结构…
                   </div>
                 )
               ) : (
@@ -817,15 +817,15 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
                   </div>
 
                   <div>
-                    <FieldLabel name="System prompt" description="Markdown body of the profile document." />
+                    <FieldLabel name="系统提示词" description="配置档案文档的 Markdown 正文。" />
                     <textarea
                       id="field-System prompt"
-                      aria-label="System prompt"
+                      aria-label="系统提示词"
                       rows={5}
                       value={systemPrompt}
                       onChange={e => setSystemPrompt(e.target.value)}
                       className={`${inputClass} font-mono text-xs`}
-                      placeholder="# You are…"
+                      placeholder="# 你是一位…"
                     />
                   </div>
 
@@ -845,7 +845,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
                       className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-400 hover:text-white transition-colors"
                     >
                       {advancedOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                      Advanced properties ({advancedKeys.length})
+                      高级属性（{advancedKeys.length}）
                     </button>
                     {advancedOpen && (
                       <div className="grid grid-cols-2 gap-4 p-3 pt-1">
@@ -887,7 +887,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
             disabled={saving}
             className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
           >
-            Cancel
+            取消
           </button>
           <button
             onClick={handleCreate}
@@ -895,7 +895,7 @@ export function ProfileCreateModal({ open, onClose, onCreated }: ProfileCreateMo
             className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-all disabled:opacity-50 flex items-center gap-2"
           >
             {saving && <Loader2 size={14} className="animate-spin" />}
-            {saving ? 'Creating…' : 'Create profile'}
+            {saving ? '正在创建…' : '创建配置档案'}
           </button>
         </div>
       </div>

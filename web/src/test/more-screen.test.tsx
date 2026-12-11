@@ -5,9 +5,9 @@ import { MoreScreen, type MoreItem } from '../components/mobile/MoreScreen'
 afterEach(cleanup)
 
 const ITEMS: MoreItem[] = [
-  { key: 'agents', label: 'Sessions', description: 'Spawn and manage sessions', icon: null },
-  { key: 'profiles', label: 'Profiles', icon: null },
-  { key: 'flows', label: 'Flows', icon: null },
+  { key: 'agents', label: '会话', description: 'Spawn and manage sessions', icon: null },
+  { key: 'profiles', label: '配置档案', icon: null },
+  { key: 'flows', label: '定时任务', icon: null },
 ]
 
 describe('MoreScreen', () => {
@@ -15,9 +15,9 @@ describe('MoreScreen', () => {
     render(<MoreScreen items={ITEMS} locked={false} onNavigate={() => {}} />)
     const rows = screen.getAllByRole('button')
     expect(rows).toHaveLength(3)
-    expect(rows[0]).toHaveTextContent('Sessions')
+    expect(rows[0]).toHaveTextContent('会话')
     expect(rows[0]).toHaveTextContent('Spawn and manage sessions')
-    expect(rows[2]).toHaveTextContent('Flows')
+    expect(rows[2]).toHaveTextContent('定时任务')
   })
 
   it('opens the tapped item', () => {

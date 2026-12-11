@@ -38,16 +38,16 @@ function Duration({ run }: { run: RunSummaryRow }) {
   if (seconds != null) return <>{formatDuration(seconds)}</>
   const start = eventTimeMs(run.started_at)
   if (LIVE_STATES.has(run.state) && start != null) return <Elapsed since={start} />
-  return <span className="text-gray-600">Unknown</span>
+  return <span className="text-gray-600">未知</span>
 }
 
-export function RunList({ runs, selectedRunId = null, loading, error, onSelect, progress = {}, showWorkflow = true, label = 'Workflow runs' }: RunListProps) {
+export function RunList({ runs, selectedRunId = null, loading, error, onSelect, progress = {}, showWorkflow = true, label = '工作流运行记录' }: RunListProps) {
   const columns = showWorkflow ? COLUMNS : COLUMNS_NO_WORKFLOW
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-sm text-gray-500 py-8 justify-center" role="status">
         <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-        Loading runs…
+        正在读取运行列表…
       </div>
     )
   }
@@ -63,7 +63,7 @@ export function RunList({ runs, selectedRunId = null, loading, error, onSelect, 
     return (
       <div className="flex flex-col items-center gap-2 text-sm text-gray-500 py-12" data-testid="runlist-empty">
         <Inbox size={24} className="text-gray-600" aria-hidden="true" />
-        No workflow runs yet.
+        还没有工作流运行记录。
       </div>
     )
   }
@@ -74,12 +74,12 @@ export function RunList({ runs, selectedRunId = null, loading, error, onSelect, 
         aria-hidden="true"
         className={`grid ${columns} gap-3 border-b border-gray-800 px-4 py-2 text-[10.5px] font-semibold uppercase tracking-wider text-gray-500`}
       >
-        <span>State</span>
-        {showWorkflow && <span>Workflow</span>}
-        <span>Run</span>
-        <span>Started</span>
-        <span>Duration</span>
-        <span>Steps</span>
+        <span>状态</span>
+        {showWorkflow && <span>工作流</span>}
+        <span>运行</span>
+        <span>开始时间</span>
+        <span>耗时</span>
+        <span>步骤数</span>
         <span />
       </div>
       <ul aria-label={label} className="divide-y divide-gray-800/70">
@@ -93,7 +93,7 @@ export function RunList({ runs, selectedRunId = null, loading, error, onSelect, 
                 type="button"
                 onClick={() => onSelect(run.run_id)}
                 aria-current={active ? 'true' : undefined}
-                title={`Open run ${run.run_id}`}
+                title={`打开运行 ${run.run_id}`}
                 data-testid={`run-row-${run.run_id}`}
                 className={`grid w-full ${columns} items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-800/40 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 ${
                   active ? 'bg-emerald-900/20' : ''
@@ -110,7 +110,7 @@ export function RunList({ runs, selectedRunId = null, loading, error, onSelect, 
                   </span>
                 )}
                 <span className="truncate font-mono text-xs text-gray-400">{shortRunId(run.run_id)}</span>
-                <span className="truncate text-xs tabular-nums text-gray-400">{formatRunStart(run.started_at) || 'Unknown'}</span>
+                <span className="truncate text-xs tabular-nums text-gray-400">{formatRunStart(run.started_at) || '未知'}</span>
                 <span className="truncate text-xs tabular-nums text-gray-400" data-testid="run-row-duration">
                   <Duration run={run} />
                 </span>

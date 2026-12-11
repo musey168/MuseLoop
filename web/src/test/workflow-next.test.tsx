@@ -85,7 +85,7 @@ describe('toYaml writes version and every next', () => {
     expect(toYaml(DECIDE)).toBe(
       [
         '"version": 2',
-        '"name": "wf"',
+        '"名称": "wf"',
         '"description": ""',
         '"mode": "sequential"',
         '"inputs": {}',
@@ -137,7 +137,7 @@ describe('toYaml writes version and every next', () => {
         next: {
           kind: 'decide',
           cases: [
-            { condition: { stepId: 'a', field: 'v', op: 'contains', value: 'stuck' }, to: '' },
+            { condition: { stepId: 'a', field: 'v', op: '包含', value: 'stuck' }, to: '' },
             { condition: null, to: 'b' },
           ],
         },
@@ -151,12 +151,12 @@ describe('toYaml writes version and every next', () => {
   it('types a case value by the answer the deciding step itself returns', () => {
     const out = toYaml(workflow([
       step('a', {
-        answer: [field('n', 'integer'), field('ok', 'boolean')],
+        answer: [field('n', 'integer'), field('正常', 'boolean')],
         next: {
           kind: 'decide',
           cases: [
             { condition: { stepId: 'a', field: 'n', op: '==', value: ' 3 ' }, to: 'b' },
-            { condition: { stepId: 'a', field: 'ok', op: '!=', value: 'true' }, to: 'b' },
+            { condition: { stepId: 'a', field: '正常', op: '!=', value: 'true' }, to: 'b' },
             { condition: null, to: 'b' },
           ],
         },
@@ -241,9 +241,9 @@ describe('validateBuilder: next', () => {
   })
 
   it('needs a target that exists and is below this step', () => {
-    expect(errorsOf([step('a', { next: { kind: 'step', to: '' } }), step('b')], 0).next).toBe('Pick a step, or end the run.')
-    expect(errorsOf([step('a', { next: { kind: 'step', to: 'gone' } }), step('b')], 0).next).toBe('No step has this id. Pick another.')
-    expect(errorsOf([step('a'), step('b', { next: { kind: 'step', to: 'a' } })], 1).next).toBe('Pick a step below this one.')
+    expect(errorsOf([step('a', { next: { kind: 'step', to: '' } }), step('b')], 0).next).toBe('请选择一个步骤，或结束本次运行。')
+    expect(errorsOf([step('a', { next: { kind: 'step', to: 'gone' } }), step('b')], 0).next).toBe('没有这个步骤 ID，请换一个。')
+    expect(errorsOf([step('a'), step('b', { next: { kind: 'step', to: 'a' } })], 1).next).toBe('请选择下面的步骤。')
     expect(errorsOf([step('a', { next: { kind: 'step', to: 'b' } }), step('b')], 0).next).toBeUndefined()
     // Ending the run is always allowed.
     expect(errorsOf([step('a'), step('b')], 0).next).toBeUndefined()
@@ -267,10 +267,10 @@ describe('validateBuilder: next', () => {
       ],
       0,
     )
-    expect(errors['next.0.field']).toBe('Otherwise must be the last case.')
+    expect(errors['next.0.field']).toBe('「否则」分支必须是最后一个分支。')
     expect(errors['next.1.value']).toBe('Use one of: x, y.')
-    expect(errors['next.1.to']).toBe('No step has this id. Pick another.')
-    expect(errors['next.2.field']).toBe('Nothing this step can read returns this name. Pick another.')
+    expect(errors['next.1.to']).toBe('没有这个步骤 ID，请换一个。')
+    expect(errors['next.2.field']).toBe('本步骤可读取的内容里没有这个名称，请换一个。')
   })
 
   it('refuses a step that both decides and has a Run this step condition', () => {
@@ -285,7 +285,7 @@ describe('validateBuilder: next', () => {
       ],
       1,
     )
-    expect(errors.next).toBe('A step that decides cannot also have a "Run this step" condition.')
+    expect(errors.next).toBe('带条件分支的步骤不能再设「运行此步骤」条件。')
   })
 
   it('needs an Otherwise when a case reads a step that can be skipped', () => {
@@ -302,8 +302,8 @@ describe('validateBuilder: next', () => {
       ...over,
     })
     const base = (d: BuilderStep) => [
-      step('gate', { answer: [field('ok', 'boolean')], next: { kind: 'step', to: 'report' } }),
-      step('report', { answer: [field('n')], condition: { stepId: 'gate', field: 'ok', op: '==', value: 'true' }, next: { kind: 'step', to: 'decide' } }),
+      step('gate', { answer: [field('正常', 'boolean')], next: { kind: 'step', to: 'report' } }),
+      step('report', { answer: [field('n')], condition: { stepId: 'gate', field: '正常', op: '==', value: 'true' }, next: { kind: 'step', to: 'decide' } }),
       d,
       step('end'),
     ]
@@ -383,7 +383,7 @@ describe('appendStep, dropStep and followRenames', () => {
       1,
     )
     expect(viaCase[0].next).toMatchObject({ cases: [{ to: 'check' }, { to: '' }] })
-    expect(validateBuilder(workflow(viaCase))['steps.0.next.0.to']).toBe('No step has this id. Pick another.')
+    expect(validateBuilder(workflow(viaCase))['steps.0.next.0.to']).toBe('没有这个步骤 ID，请换一个。')
     const cases = dropStep(
       [DECIDE.steps[0], step('report', { next: { kind: 'step', to: 'escalate' } }), step('escalate')],
       1,
@@ -429,10 +429,10 @@ describe('appendStep, dropStep and followRenames', () => {
   it('moves the targets on the keystroke after an id is cleared, as conditions move', () => {
     // a goes to b; c reads b's answer. Backspace b, then type x.
     const a = step('a', { next: { kind: 'step', to: 'b' } })
-    const b = step('b', { answer: [field('ok', 'boolean')], next: { kind: 'step', to: 'c' } })
+    const b = step('b', { answer: [field('正常', 'boolean')], next: { kind: 'step', to: 'c' } })
     const c = step('c', {
-      condition: { stepId: 'b', field: 'ok', op: '==', value: 'true' },
-      next: { kind: 'decide', cases: [{ condition: { stepId: 'b', field: 'ok', op: '==', value: 'true' }, to: '' }, { condition: null, to: '' }] },
+      condition: { stepId: 'b', field: '正常', op: '==', value: 'true' },
+      next: { kind: 'decide', cases: [{ condition: { stepId: 'b', field: '正常', op: '==', value: 'true' }, to: '' }, { condition: null, to: '' }] },
     })
     const cleared = { ...b, id: '' }
     const once = followRenames([a, cleared, c], b, cleared, undefined)
@@ -463,13 +463,13 @@ describe('appendStep, dropStep and followRenames', () => {
       1,
     )
     expect(steps[0].next).toEqual({ kind: 'step', to: '' })
-    expect(validateBuilder(workflow(steps))['steps.0.next']).toBe('Pick a step, or end the run.')
+    expect(validateBuilder(workflow(steps))['steps.0.next']).toBe('请选择一个步骤，或结束本次运行。')
   })
 
   it('words where a step sends the run', () => {
-    expect(nextLabel({ kind: 'end' })).toBe('then the run ends')
+    expect(nextLabel({ kind: 'end' })).toBe('然后运行结束')
     expect(nextLabel({ kind: 'step', to: 'b' })).toBe('then b')
-    expect(nextLabel({ kind: 'step', to: '' })).toBe('then nowhere yet')
+    expect(nextLabel({ kind: 'step', to: '' })).toBe('然后尚未指定去向')
     expect(nextLabel(DECIDE.steps[0].next)).toBe('decides between 3 paths')
   })
 })
@@ -604,7 +604,7 @@ describe('the Then control', () => {
     )
     const row = screen.getByTestId('step-1-case-1')
     expect(within(row).getByText('Use one of: pass, fail.')).toBeInTheDocument()
-    expect(within(row).getByText('No step has this id. Pick another.')).toBeInTheDocument()
+    expect(within(row).getByText('没有这个步骤 ID，请换一个。')).toBeInTheDocument()
   })
 })
 

@@ -24,7 +24,7 @@ function specStep(over: Partial<WorkflowSpecStep> = {}): WorkflowSpecStep {
 function spec(step: Partial<WorkflowSpecStep> = {}): WorkflowSpec {
   return {
     name: 'nightly-check', description: 'Nightly check', mode: 'sequential', inputs: {},
-    steps: [specStep(step)], path: '/wf/nightly-check.yaml', source: '"name": "nightly-check"\n', content_hash: 'hash-1',
+    steps: [specStep(step)], path: '/wf/nightly-check.yaml', source: '"名称": "nightly-check"\n', content_hash: 'hash-1',
   }
 }
 
@@ -68,13 +68,13 @@ afterEach(() => {
 
 describe('the param whitespace warning', () => {
   it('names where the spaces are, and says nothing for a value without them', () => {
-    expect(paramSpaceWarning(' orders')).toBe('This value starts with a space.')
-    expect(paramSpaceWarning('orders ')).toBe('This value ends with a space.')
-    expect(paramSpaceWarning(' orders ')).toBe('This value starts and ends with a space.')
-    expect(paramSpaceWarning('   ')).toBe('This value starts and ends with a space.')
+    expect(paramSpaceWarning(' orders')).toBe('该值开头有空格。')
+    expect(paramSpaceWarning('orders ')).toBe('该值结尾有空格。')
+    expect(paramSpaceWarning(' orders ')).toBe('该值开头和结尾都有空格。')
+    expect(paramSpaceWarning('   ')).toBe('该值开头和结尾都有空格。')
     // A tab or a non-breaking space pasted from a document is as hard to see.
-    expect(paramSpaceWarning('\torders')).toBe('This value starts with a space.')
-    expect(paramSpaceWarning('orders\u00a0')).toBe('This value ends with a space.')
+    expect(paramSpaceWarning('\torders')).toBe('该值开头有空格。')
+    expect(paramSpaceWarning('orders\u00a0')).toBe('该值结尾有空格。')
     expect(paramSpaceWarning('order items')).toBeNull()
     expect(paramSpaceWarning('orders')).toBeNull()
     expect(paramSpaceWarning('')).toBeNull()
@@ -87,12 +87,12 @@ describe('the param whitespace warning', () => {
     expect(input).not.toHaveAttribute('aria-describedby')
 
     fireEvent.change(input, { target: { value: ' orders' } })
-    expect(screen.getByTestId('param-space-warning')).toHaveTextContent('This value starts with a space.')
+    expect(screen.getByTestId('param-space-warning')).toHaveTextContent('该值开头有空格。')
     fireEvent.change(input, { target: { value: 'orders ' } })
-    expect(screen.getByTestId('param-space-warning')).toHaveTextContent('This value ends with a space.')
+    expect(screen.getByTestId('param-space-warning')).toHaveTextContent('该值结尾有空格。')
     fireEvent.change(input, { target: { value: ' orders ' } })
     const warning = screen.getByTestId('param-space-warning')
-    expect(warning).toHaveTextContent('This value starts and ends with a space.')
+    expect(warning).toHaveTextContent('该值开头和结尾都有空格。')
     // Not trimmed: the field and the step keep the spaces.
     expect(input).toHaveValue(' orders ')
     expect(current().params[0].value).toBe(' orders ')
@@ -113,7 +113,7 @@ describe('the param whitespace warning', () => {
     render(<StepHarness initial={initial} />)
     const input = screen.getByLabelText('Step 1 param table_name')
     const warning = screen.getByTestId('param-space-warning')
-    expect(warning).toHaveTextContent('This value ends with a space.')
+    expect(warning).toHaveTextContent('该值结尾有空格。')
     expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(warning.id)
     expect(input).toHaveValue('example-table ')
   })
@@ -126,8 +126,8 @@ describe('the param whitespace warning', () => {
     const update = vi.spyOn(api, 'updateWorkflow').mockResolvedValue({ name: 'nightly-check', path: '/wf/nightly-check.yaml', content_hash: 'hash-2', findings: [] })
     const onSaved = vi.fn()
     render(<WorkflowBuilder mode="edit" name="nightly-check" onClose={() => {}} onSaved={onSaved} />)
-    expect(await screen.findByTestId('param-space-warning')).toHaveTextContent('This value starts and ends with a space.')
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByTestId('param-space-warning')).toHaveTextContent('该值开头和结尾都有空格。')
+    fireEvent.click(screen.getByRole('button', { name: '保存修改' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith('nightly-check', expect.objectContaining({ content_hash: 'hash-2' })))
     expect(update.mock.calls[0][1]).toContain('      "table": " orders "\n')
     expect(screen.queryByText(/Fix the .*marked in the form first/)).toBeNull()
@@ -149,7 +149,7 @@ describe('the future-runs note', () => {
     const note = await screen.findByRole('note', { name: 'Changes apply to new runs only' })
     expect(note).toHaveTextContent(FUTURE_RUNS_NOTE)
     expect(FUTURE_RUNS_NOTE).toBe(
-      'Changes apply to new runs only. Runs that already started, including runs you resume, keep the version they started with.',
+      '改动只对新运行生效。已经开始的运行（包括你恢复的那些）保持启动时的版本。',
     )
     expect(list).toHaveBeenCalledWith(RUN_LIST_MAX_LIMIT)
     expect(RUN_LIST_MAX_LIMIT).toBe(500)

@@ -33,7 +33,7 @@ describe('workflow run-control client methods', () => {
   })
 
   it('submitWorkflowRun POSTs the async :submit twin with a JSON body', async () => {
-    mockFetch.mockResolvedValueOnce(ok({ run_id: 'run-1', state: 'running' }))
+    mockFetch.mockResolvedValueOnce(ok({ run_id: 'run-1', state: '运行中' }))
     const body = { name_or_path: 'review_flow', inputs: { topic: 't', report: '/tmp/report.md' }, run_id: 'run-1' }
     const ack = await api.submitWorkflowRun(body)
     expect(ack.run_id).toBe('run-1')
@@ -49,7 +49,7 @@ describe('workflow run-control client methods', () => {
     await api.cancelWorkflowRun('run-1')
     expect(mockFetch.mock.calls[0][0]).toBe('/workflows/runs/run-1/cancel')
     expect(mockFetch.mock.calls[0][1].body).toBeUndefined()
-    mockFetch.mockResolvedValueOnce(ok({ run_id: 'run-1', state: 'running' }))
+    mockFetch.mockResolvedValueOnce(ok({ run_id: 'run-1', state: '运行中' }))
     await api.resumeWorkflowRun('run-1')
     expect(mockFetch.mock.calls[1][0]).toBe('/workflows/runs/run-1/resume')
     expect(mockFetch.mock.calls[1][1].method).toBe('POST')
@@ -192,7 +192,7 @@ describe('WorkflowLauncher', () => {
       concurrency: { type: 'int', required: false, default: 2 },
       strict: { type: 'bool', required: false, default: false },
     } })
-    const submit = vi.spyOn(api, 'submitWorkflowRun').mockResolvedValue({ run_id: 'r1', state: 'running' })
+    const submit = vi.spyOn(api, 'submitWorkflowRun').mockResolvedValue({ run_id: 'r1', state: '运行中' })
     vi.spyOn(api, 'listWorkflowRuns').mockResolvedValue([])
     render(<WorkflowLauncher />)
     fireEvent.click(screen.getByRole('button', { name: /Run a workflow/ }))
@@ -237,7 +237,7 @@ describe('WorkflowLauncher', () => {
     localStorage.setItem(LAUNCHER_DRAFT_KEY, JSON.stringify({ selected: 'review_flow', runId: 'run-1', inputs, pendingApproval: { planId: 'plan-v2:abc', forDraft } }))
     vi.spyOn(api, 'listWorkflows').mockResolvedValue([DEF])
     const approve = vi.spyOn(api, 'approveWorkflowPlan').mockResolvedValue({ plan_id: 'plan-v2:abc', approved: true, changed: true })
-    const submit = vi.spyOn(api, 'submitWorkflowRun').mockResolvedValue({ run_id: 'run-1', state: 'running' })
+    const submit = vi.spyOn(api, 'submitWorkflowRun').mockResolvedValue({ run_id: 'run-1', state: '运行中' })
     vi.spyOn(api, 'listWorkflowRuns').mockResolvedValue([])
     // Opening the run's page replaces the Workflows list, so the launcher
     // unmounts before startWorkflowRun returns to it.
@@ -310,7 +310,7 @@ describe('PlanApprovalForm', () => {
     fireEvent.click(screen.getByText('Approve a plan id'))
     fireEvent.change(screen.getByLabelText('Plan id'), { target: { value: 'p' } })
     fireEvent.click(screen.getByRole('button', { name: /Approve$/ }))
-    expect((await screen.findByRole('status')).textContent).toContain('Already approved')
+    expect((await screen.findByRole('status')).textContent).toContain('已放行过了')
   })
 })
 

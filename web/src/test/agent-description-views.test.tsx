@@ -10,10 +10,10 @@ vi.mock('../components/TerminalView', () => ({ TerminalView: () => null }))
 let detail: SessionDetail
 beforeEach(() => {
   detail = {
-    session: { id: 'cao-demo', name: 'cao-demo', status: 'active' },
-    terminals: [{ id: 'abcd1234', tmux_session: 'cao-demo', tmux_window: 'developer-abcd1234', provider: 'kiro_cli', agent_profile: 'developer', description: 'Original responsibility', created_at: null, last_active: null }],
+    session: { id: 'museloop-demo', name: 'museloop-demo', status: 'active' },
+    terminals: [{ id: 'abcd1234', tmux_session: 'museloop-demo', tmux_window: 'developer-abcd1234', provider: 'kiro_cli', agent_profile: 'developer', description: 'Original responsibility', created_at: null, last_active: null }],
   }
-  useStore.setState({ sessions: [detail.session], activeSession: 'cao-demo', activeSessionDetail: detail, terminalStatuses: {} })
+  useStore.setState({ sessions: [detail.session], activeSession: 'museloop-demo', activeSessionDetail: detail, terminalStatuses: {} })
   vi.spyOn(api, 'getSession').mockImplementation(async () => structuredClone(detail))
   vi.spyOn(api, 'listProfiles').mockResolvedValue([])
   vi.spyOn(api, 'listProviders').mockResolvedValue([])
@@ -26,13 +26,13 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers() })
 
-for (const view of ['Home', 'Agents']) {
-  for (const withOpenAgent of view === 'Home' ? [false, true] : [false]) {
+for (const view of ['首页', '智能体']) {
+  for (const withOpenAgent of view === '首页' ? [false, true] : [false]) {
     describe(`${view} ephemeral marker with onOpenAgent=${withOpenAgent}`, () => {
       it.each([true, false, undefined])('shows a badge only for ephemeral=%s', async ephemeral => {
         detail.terminals[0].ephemeral = ephemeral
         useStore.setState({ activeSessionDetail: detail })
-        render(view === 'Home'
+        render(view === '首页'
           ? <DashboardHome onNavigate={vi.fn()} onOpenAgent={withOpenAgent ? vi.fn() : undefined} />
           : <AgentPanel />)
         await screen.findByText('Original responsibility')
@@ -46,37 +46,37 @@ for (const view of ['Home', 'Agents']) {
   }
   describe(`${view} quick send`, () => {
     it('opts into waiting refusal and directs the user to open the agent', async () => {
-      const send = vi.spyOn(api, 'sendInput').mockRejectedValue(Object.assign(new Error('waiting'), { status: 409, kind: 'terminal_waiting_for_answer' }))
-      render(view === 'Home' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
+      const send = vi.spyOn(api, 'sendInput').mockRejectedValue(Object.assign(new Error('等待中'), { status: 409, kind: 'terminal_waiting_for_answer' }))
+      render(view === '首页' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
       await screen.findByText('Original responsibility')
       fireEvent.click(screen.getByText('Message agent...'))
       fireEvent.change(screen.getByPlaceholderText('Type a message...'), { target: { value: '3' } })
-      fireEvent.keyDown(screen.getByPlaceholderText('Type a message...'), { key: 'Enter' })
+      fireEvent.keyDown(screen.getByPlaceholderText('Type a message...'), { key: '进入' })
       await waitFor(() => expect(send).toHaveBeenCalledWith('abcd1234', '3', true))
       expect(useStore.getState().snackbar?.message).toContain('open it to answer')
     })
   })
   describe(`${view} descriptions`, () => {
     it('renders, saves, clears and revalidates the confirmed value', async () => {
-      render(view === 'Home' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
+      render(view === '首页' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />)
       await screen.findByText('Original responsibility')
       fireEvent.click(screen.getByRole('button', { name: 'Edit agent description' }))
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'New responsibility' } })
-      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: '进入' })
       await screen.findByText('New responsibility')
       expect(api.updateTerminalDescription).toHaveBeenCalledWith('abcd1234', 'New responsibility')
       fireEvent.click(screen.getByRole('button', { name: 'Edit agent description' }))
       fireEvent.change(screen.getByRole('textbox'), { target: { value: ' ' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      fireEvent.click(screen.getByRole('button', { name: '保存' }))
       await waitFor(() => expect(screen.queryByText('New responsibility')).toBeNull())
       expect(api.updateTerminalDescription).toHaveBeenLastCalledWith('abcd1234', null)
       expect(useStore.getState().activeSessionDetail?.terminals[0].description).toBeNull()
-      expect(api.getSession).toHaveBeenCalledWith('cao-demo')
+      expect(api.getSession).toHaveBeenCalledWith('museloop-demo')
     })
 
     it('preserves a draft across the five second poll', async () => {
       vi.useFakeTimers()
-      await act(async () => { render(view === 'Home' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />) })
+      await act(async () => { render(view === '首页' ? <DashboardHome onNavigate={vi.fn()} /> : <AgentPanel />) })
       expect(screen.getByText('Original responsibility')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Edit agent description' }))
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'My draft' } })

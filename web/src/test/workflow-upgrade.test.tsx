@@ -103,7 +103,7 @@ describe('WorkflowLibrary: needs upgrade', () => {
     expect(screen.queryByTestId('library-upgrade-badge-release-smoke')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Needs upgrade 1' }))
-    const rows = within(screen.getByRole('list', { name: 'Workflows' })).getAllByRole('button')
+    const rows = within(screen.getByRole('list', { name: '工作流' })).getAllByRole('button')
     expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveTextContent('nightly-check')
   })
@@ -156,7 +156,7 @@ describe('WorkflowLibrary: needs upgrade', () => {
     vi.spyOn(api, 'upgradeWorkflow').mockRejectedValue(conflict('tier_collision', "nightly-check.py and nightly-check.yaml both exist"))
     renderLibrary([OLD])
     fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 1' }))
-    await confirmUpgradeAll('Upgrade 1 workflow')
+    await confirmUpgradeAll('升级 1 个工作流')
     const results = await screen.findByTestId('library-upgrade-results')
     expect(results).toHaveTextContent('nightly-check: nightly-check.py and nightly-check.yaml both exist')
     expect(results).not.toHaveTextContent(UPGRADE_ALL_STALE_MESSAGE)
@@ -167,7 +167,7 @@ describe('WorkflowLibrary: needs upgrade', () => {
     vi.spyOn(api, 'upgradeWorkflow').mockRejectedValue(apiError(404, 'unknown workflow'))
     renderLibrary([OLD])
     fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 1' }))
-    await confirmUpgradeAll('Upgrade 1 workflow')
+    await confirmUpgradeAll('升级 1 个工作流')
     const results = await screen.findByTestId('library-upgrade-results')
     expect(results).toHaveTextContent("nightly-check: No workflow named 'nightly-check' exists any more.")
     expect(within(results).getByRole('listitem').className).toContain('break-words')
@@ -214,7 +214,7 @@ describe('WorkflowLibrary: needs upgrade', () => {
     expect(show).toHaveBeenCalledTimes(2)
     expect(write).not.toHaveBeenCalled()
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
     expect(screen.queryByRole('dialog', { name: 'Upgrade all workflows' })).toBeNull()
     expect(write).not.toHaveBeenCalled()
     expect(onUpgraded).not.toHaveBeenCalled()
@@ -247,7 +247,7 @@ describe('WorkflowLibrary: needs upgrade', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Upgrade all 2' }))
     const dialog = await screen.findByRole('dialog', { name: 'Upgrade all workflows' })
     expect(await within(dialog).findByTestId('upgrade-all-item-nightly-check')).toHaveTextContent('it does not validate. It is left as it is.')
-    await confirmUpgradeAll('Upgrade 1 workflow')
+    await confirmUpgradeAll('升级 1 个工作流')
     const results = await screen.findByTestId('library-upgrade-results')
     expect(write.mock.calls).toEqual([['other', 'h2']])
     expect(results).toHaveTextContent('nightly-check: it does not validate.')
@@ -267,8 +267,8 @@ describe('WorkflowLibrary: a full run page', () => {
       <WorkflowLibrary defs={[def('busy'), def('quiet')]} runs={full} loading={false} error={null}
         selected={null} onSelect={() => {}} onNew={() => {}} />,
     )
-    expect(screen.getByTestId('library-row-quiet')).toHaveTextContent('No recent runs')
-    expect(screen.getByTestId('library-row-quiet')).not.toHaveTextContent('Never run')
+    expect(screen.getByTestId('library-row-quiet')).toHaveTextContent('暂无最近运行')
+    expect(screen.getByTestId('library-row-quiet')).not.toHaveTextContent('从未运行')
   })
 
   it('says Never run when the page is not full', () => {
@@ -276,17 +276,17 @@ describe('WorkflowLibrary: a full run page', () => {
       <WorkflowLibrary defs={[def('busy'), def('quiet')]} runs={[run('busy', 1)]} loading={false} error={null}
         selected={null} onSelect={() => {}} onNew={() => {}} />,
     )
-    expect(screen.getByTestId('library-row-quiet')).toHaveTextContent('Never run')
+    expect(screen.getByTestId('library-row-quiet')).toHaveTextContent('从未运行')
   })
 
   it('marks every entry partial only when the page is full, and keeps each last run', () => {
-    const full = Array.from({ length: RUN_PAGE_LIMIT }, (_, i) => run(i === RUN_PAGE_LIMIT - 1 ? 'b' : 'a', i, i === RUN_PAGE_LIMIT - 1 ? 'failed' : 'completed'))
+    const full = Array.from({ length: RUN_PAGE_LIMIT }, (_, i) => run(i === RUN_PAGE_LIMIT - 1 ? 'b' : 'a', i, i === RUN_PAGE_LIMIT - 1 ? '失败' : 'completed'))
     const entries = libraryEntries([def('a'), def('b'), def('c')], full)
     expect(entries.map(e => e.partial)).toEqual([true, true, true])
     // The page is the newest runs, so a workflow with any run in it has its real last run.
-    expect(entries[1].lastRun?.state).toBe('failed')
-    expect(matchesLibrary(entries[1], '', 'failed')).toBe(true)
-    expect(matchesLibrary(entries[2], '', 'failed')).toBe(false)
+    expect(entries[1].lastRun?.state).toBe('失败')
+    expect(matchesLibrary(entries[1], '', '失败')).toBe(true)
+    expect(matchesLibrary(entries[2], '', '失败')).toBe(false)
     expect(libraryEntries([def('a')], full.slice(1)).every(e => !e.partial)).toBe(true)
   })
 })
@@ -440,6 +440,6 @@ describe('UpgradeDialog', () => {
     expect(describeUpgradeError(conflict('tier_collision', "wf.py and wf.yaml both exist"), 'wf')).toBe('wf.py and wf.yaml both exist')
     expect(describeUpgradeError(conflict('write_conflict', 'the file is in a subfolder'), 'wf')).toBe('the file is in a subfolder')
     expect(describeUpgradeError(apiError(400, 'bad yaml'), 'wf')).toBe('bad yaml')
-    expect(describeUpgradeError(undefined, 'wf')).toBe('Failed to upgrade this workflow.')
+    expect(describeUpgradeError(undefined, 'wf')).toBe('升级该工作流失败。')
   })
 })

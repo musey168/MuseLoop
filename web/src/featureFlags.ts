@@ -6,7 +6,7 @@
  */
 
 /**
- * Whether the agent-plugins ("Plugins") tab is offered.
+ * Whether the agent-plugins ("插件") tab is offered.
  *
  * **OFF by default.** The agent-plugin surfaces do not ship to end users until
  * they graduate (#1244), and a visible tab is exactly such a surface. Their verb is

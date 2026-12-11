@@ -81,9 +81,9 @@ describe('Profiles tab navigation (stage 1)', () => {
   it('renders the Profiles tab between Home and Agents', async () => {
     render(<App />)
     const tabs = screen.getAllByRole('tab').map(t => t.textContent)
-    const home = tabs.findIndex(t => t?.includes('Home'))
-    const profiles = tabs.findIndex(t => t?.includes('Profiles'))
-    const agents = tabs.findIndex(t => t?.includes('Agents'))
+    const home = tabs.findIndex(t => t?.includes('首页'))
+    const profiles = tabs.findIndex(t => t?.includes('配置档案'))
+    const agents = tabs.findIndex(t => t?.includes('智能体'))
     expect(profiles).toBe(home + 1)
     expect(agents).toBe(profiles + 1)
   })
@@ -317,7 +317,7 @@ describe('round-4 review: mutation vs search/catalog ordering (#692)', () => {
   it('creating under an ACTIVE search clears the query and selects the new profile', async () => {
     // The visible rows are `results ?? catalog`; refreshing only the catalog
     // left the stale results in place, so the created profile was invisible
-    // and the detail pane read "Select a profile…" under a success snackbar
+    // and the detail pane read "选择配置档案…" under a success snackbar
     // (haofeif's round-4 P2 probe).
     let created = false
     const NEW_ROW = { name: 'fresh-agent', description: 'Newly made', source: 'local' }
@@ -864,7 +864,7 @@ describe('ProfilesPanel — install from file', () => {
         bodies.push(body)
         return fail[body.source]
           ? errJson(400, fail[body.source])
-          : okJson({ success: true, message: 'ok', agent_name: body.source })
+          : okJson({ success: true, message: '正常', agent_name: body.source })
       },
     })
     return { fetchMock, bodies }
@@ -898,7 +898,7 @@ describe('ProfilesPanel — install from file', () => {
     const fetchMock = routedFetch({
       '/agents/providers': () => okJson(PROVIDERS),
       '/ui-presets': () => okJson({}),
-      '/agents/profiles/install': () => okJson({ success: true, message: 'ok', agent_name: 'report_generator' }),
+      '/agents/profiles/install': () => okJson({ success: true, message: '正常', agent_name: 'report_generator' }),
     })
     vi.stubGlobal('fetch', fetchMock)
     const input = await openInstallRow()
@@ -955,7 +955,7 @@ describe('ProfilesPanel — install from file', () => {
 
     const banner = await screen.findByTestId('install-error')
     expect(banner).toHaveTextContent("Failed: dup.md: Profile 'dup' is owned by another install")
-    const heading = screen.getByRole('heading', { name: 'Profiles' })
+    const heading = screen.getByRole('heading', { name: '配置档案' })
     expect(banner.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -986,7 +986,7 @@ describe('ProfilesPanel — install from file', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /^install$/i })[1])
       const banner = await screen.findByTestId('install-success')
       expect(banner).toHaveTextContent("Agent 'reviewer' installed successfully")
-      const heading = screen.getByRole('heading', { name: 'Profiles' })
+      const heading = screen.getByRole('heading', { name: '配置档案' })
       expect(banner.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       await act(async () => { vi.advanceTimersByTime(60_000) })
       expect(screen.getByTestId('install-success')).toBeInTheDocument()
@@ -1028,6 +1028,6 @@ describe('profileFileProblem', () => {
   it('accepts a valid .md file and rejects oversize ones', () => {
     expect(profileFileProblem(new File(['x'], 'ok_name-1.md'))).toBeNull()
     const big = new File(['x'.repeat(PROFILE_FILE_MAX_BYTES + 1)], 'big.md')
-    expect(profileFileProblem(big)).toBe('larger than 256 KiB')
+    expect(profileFileProblem(big)).toBe('超过 256 KiB')
   })
 })

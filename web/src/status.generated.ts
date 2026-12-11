@@ -15,38 +15,38 @@ export interface StatusStyle {
 
 export const STATUS_CONFIG: Record<string, StatusStyle> = {
   IDLE: {
-    label: "Idle",
+    label: "空闲",
     dotClass: "bg-museloop-success",
     bgClass: "bg-museloop-success/10",
     textClass: "text-museloop-success",
   },
   PROCESSING: {
-    label: "Processing",
+    label: "处理中",
     dotClass: "bg-museloop-info",
     bgClass: "bg-museloop-info/10",
     textClass: "text-museloop-info",
     pulse: true,
   },
   COMPLETED: {
-    label: "Completed",
+    label: "已完成",
     dotClass: "bg-museloop-accent",
     bgClass: "bg-museloop-accent/10",
     textClass: "text-museloop-accent",
   },
   WAITING_USER_ANSWER: {
-    label: "Awaiting Input",
+    label: "等待输入",
     dotClass: "bg-museloop-warning",
     bgClass: "bg-museloop-warning/10",
     textClass: "text-museloop-warning",
   },
   ERROR: {
-    label: "Error",
+    label: "错误",
     dotClass: "bg-museloop-danger",
     bgClass: "bg-museloop-danger/10",
     textClass: "text-museloop-danger",
   },
   STOPPED: {
-    label: "Stopped",
+    label: "已停止",
     dotClass: "bg-museloop-neutral",
     bgClass: "bg-museloop-neutral/10",
     textClass: "text-museloop-neutral",
@@ -54,7 +54,7 @@ export const STATUS_CONFIG: Record<string, StatusStyle> = {
 };
 
 export const UNKNOWN_CONFIG: StatusStyle = {
-  label: "Unknown",
+  label: "未知",
   dotClass: "bg-museloop-neutral",
   bgClass: "bg-museloop-neutral/10",
   textClass: "text-museloop-neutral",

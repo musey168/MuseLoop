@@ -26,7 +26,7 @@ const PLUGIN_WITH_SESSIONS = {
   projected_skill_names: ['alpha'],
   findings: [
     {
-      severity: 'skipped' as const,
+      severity: '已跳过' as const,
       code: 'projection.preexisting_collision',
       spec_ref: 'MUSELOOP policy',
       message: "Skill 'beta' was not projected: a built-in skill of that name already exists",
@@ -36,7 +36,7 @@ const PLUGIN_WITH_SESSIONS = {
   affected_sessions: [
     {
       terminal_id: 'abcd1234',
-      session_name: 'cao-live',
+      session_name: 'museloop-live',
       profile_name: 'worker',
       skill_names: ['alpha'],
     },
@@ -83,7 +83,7 @@ describe('PluginsPanel', () => {
       fireEvent.click(await screen.findByRole('button', { expanded: false }))
 
       expect(await screen.findByText(/projection.preexisting_collision/)).toBeInTheDocument()
-      expect(screen.getByText('skipped')).toBeInTheDocument()
+      expect(screen.getByText('已跳过')).toBeInTheDocument()
       expect(screen.getByText(/not projected: beta/)).toBeInTheDocument()
     })
 
@@ -133,13 +133,13 @@ describe('PluginsPanel', () => {
       })
       fireEvent.change(screen.getByLabelText('Git ref'), { target: { value: 'main' } })
       fireEvent.change(screen.getByLabelText('Subdirectory'), {
-        target: { value: 'agent-plugin/cao' },
+        target: { value: 'agent-plugin/museloop' },
       })
       fireEvent.click(screen.getByRole('button', { name: /install/i }))
 
       await waitFor(() =>
         expect(install).toHaveBeenCalledWith(
-          expect.objectContaining({ ref: 'main', subdir: 'agent-plugin/cao' }),
+          expect.objectContaining({ ref: 'main', subdir: 'agent-plugin/museloop' }),
         ),
       )
     })
@@ -173,7 +173,7 @@ describe('PluginsPanel', () => {
       fireEvent.change(screen.getByLabelText('Plugin source'), { target: { value: '/src/demo' } })
       fireEvent.click(screen.getByRole('button', { name: /validate/i }))
 
-      expect(await screen.findByText('NOT loadable')).toBeInTheDocument()
+      expect(await screen.findByText('无法加载')).toBeInTheDocument()
       expect(screen.getByText(/manifest.schema_unsupported/)).toBeInTheDocument()
       expect(install).not.toHaveBeenCalled()
     })
@@ -200,7 +200,7 @@ describe('PluginsPanel', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Remove demo' }))
 
       const dialog = await screen.findByRole('dialog')
-      expect(dialog).toHaveTextContent('cao-live')
+      expect(dialog).toHaveTextContent('museloop-live')
       expect(dialog).toHaveTextContent('abcd1234')
       expect(dialog).toHaveTextContent('worker')
       expect(dialog).toHaveTextContent('alpha')
@@ -223,7 +223,7 @@ describe('PluginsPanel', () => {
 
       render(<PluginsPanel />)
       fireEvent.click(await screen.findByRole('button', { name: 'Remove demo' }))
-      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+      fireEvent.click(await screen.findByRole('button', { name: '取消' }))
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(uninstall).not.toHaveBeenCalled()

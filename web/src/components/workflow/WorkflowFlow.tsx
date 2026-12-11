@@ -46,16 +46,16 @@ interface StateView {
 // Text for each step state the journal writes, plus the two the playback fold
 // derives (retried, cancelled). The cue supplies the icon, glyph and colour.
 const STATE_VIEWS: Record<string, { cue: DerivedStepState; text: string }> = {
-  pending: { cue: 'pending', text: 'Pending' },
-  running: { cue: 'running', text: 'Running' },
-  completed: { cue: 'completed', text: 'Completed' },
-  completed_unvalidated: { cue: 'completed', text: 'Completed, output not validated' },
-  failed: { cue: 'failed', text: 'Failed' },
-  skipped: { cue: 'skipped', text: 'Skipped' },
-  rerun_authorized: { cue: 'retried', text: 'Rerun authorized' },
-  replay_authorized: { cue: 'skipped', text: 'Replay authorized' },
-  retried: { cue: 'retried', text: 'Retried' },
-  cancelled: { cue: 'cancelled', text: 'Cancelled' },
+  pending: { cue: 'pending', text: '等待中' },
+  running: { cue: 'running', text: '运行中' },
+  completed: { cue: 'completed', text: '已完成' },
+  completed_unvalidated: { cue: 'completed', text: '已完成，输出未校验' },
+  failed: { cue: 'failed', text: '失败' },
+  skipped: { cue: 'skipped', text: '已跳过' },
+  rerun_authorized: { cue: 'retried', text: '已授权重跑' },
+  replay_authorized: { cue: 'skipped', text: '已授权重放' },
+  retried: { cue: 'retried', text: '重试过' },
+  cancelled: { cue: 'cancelled', text: '已取消' },
 }
 
 /** How a step state reads in the flow. An unknown state shows as its raw text. */
@@ -79,7 +79,7 @@ const NODE_BORDER: Partial<Record<DerivedStepState, string>> = {
   cancelled: 'border-orange-700/70',
 }
 
-export function WorkflowFlow({ steps, states, label = 'Workflow flow' }: WorkflowFlowProps) {
+export function WorkflowFlow({ steps, states, label = '工作流流程图' }: WorkflowFlowProps) {
   return (
     <div role="group" aria-label={label} className="text-xs" data-testid="workflow-flow">
       <div
@@ -87,14 +87,14 @@ export function WorkflowFlow({ steps, states, label = 'Workflow flow' }: Workflo
         data-testid="flow-orchestrator"
       >
         <Cpu size={14} aria-hidden="true" />
-        <span className="font-medium">Orchestrator (MUSELOOP engine)</span>
+        <span className="font-medium">编排器（museloop 引擎）</span>
       </div>
       {steps.length === 0 ? (
-        <p className="mt-2 text-gray-500">No steps yet.</p>
+        <p className="mt-2 text-gray-500">暂无步骤。</p>
       ) : (
         <>
           <span aria-hidden="true" className="ml-4 block h-2 border-l-2 border-gray-600" />
-          <ol aria-label="Steps called by the orchestrator">
+          <ol aria-label="编排器调用的步骤">
             {steps.map((step, i) => (
               <FlowRow
                 key={`${i}:${step.id}`}
@@ -143,7 +143,7 @@ function FlowRow({ step, number, last, state, stateKey }: FlowRowProps) {
         data-reserved={reserved ? 'true' : 'false'}
       >
         <span className="self-end whitespace-nowrap pb-0.5 pl-3 text-[11px] text-gray-300">
-          <span className="sr-only">Orchestrator to step </span>
+          <span className="sr-only">编排器到步骤 </span>
           <span>{step.call ? `${number} · ${step.call}` : `${number}`}</span>
         </span>
         <div className="flex items-center">
@@ -155,7 +155,7 @@ function FlowRow({ step, number, last, state, stateKey }: FlowRowProps) {
           <ChevronRight size={14} aria-hidden="true" className={`-ml-1.5 shrink-0 ${reserved ? 'text-amber-500/80' : conditional ? 'text-emerald-500/80' : 'text-gray-500'}`} />
         </div>
         {reserved ? (
-          <span className="self-start whitespace-nowrap pl-3 pt-0.5 text-[11px] text-amber-300">not built yet</span>
+          <span className="self-start whitespace-nowrap pl-3 pt-0.5 text-[11px] text-amber-300">尚未实现</span>
         ) : conditional ? (
           <span
             className="line-clamp-2 self-start break-words pl-3 pr-3 pt-0.5 font-mono text-[10.5px] leading-snug text-emerald-300"
@@ -170,7 +170,7 @@ function FlowRow({ step, number, last, state, stateKey }: FlowRowProps) {
       </div>
       <div className={`my-1.5 min-w-0 flex-1 rounded-lg border ${border} bg-gray-900/60 px-3 py-2`}>
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-mono text-gray-100" title={step.id}>{step.id || '(no id)'}</span>
+          <span className="truncate font-mono text-gray-100" title={step.id}>{step.id || '（无 id）'}</span>
           {state && (
             <span className={`ml-auto inline-flex shrink-0 items-center gap-1 ${state.cue.color}`} data-testid={`flow-state-${number}`}>
               <state.cue.Icon size={12} aria-hidden="true" />
@@ -180,9 +180,9 @@ function FlowRow({ step, number, last, state, stateKey }: FlowRowProps) {
           )}
         </div>
         {(step.agent || step.provider) && (
-          <p className="mt-0.5 truncate text-gray-500" title={[step.agent, step.provider].filter(Boolean).join(' on ')}>
-            {step.agent || 'no agent'}
-            {step.provider ? ` on ${step.provider}` : ''}
+          <p className="mt-0.5 truncate text-gray-500" title={[step.agent, step.provider].filter(Boolean).join(' · ')}>
+            {step.agent || '无智能体'}
+            {step.provider ? ` · ${step.provider}` : ''}
           </p>
         )}
         {step.next && (

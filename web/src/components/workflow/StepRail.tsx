@@ -33,11 +33,11 @@ const LINE: Record<DerivedStepState, string> = {
 }
 
 const SKIP_REASONS: Record<string, string> = {
-  cancelled: 'Stopped when the run was cancelled.',
-  upstream_halt: 'Skipped because an earlier step stopped the run.',
-  condition_false: 'Skipped because its condition was false:',
-  upstream_skipped: 'Skipped because its prompt uses the answer of a skipped step.',
-  not_on_path: 'Skipped because the workflow took another path.',
+  cancelled: '运行被取消，本步骤随之停止。',
+  upstream_halt: '前面的步骤已停止运行，本步骤被跳过。',
+  condition_false: '条件不成立，本步骤被跳过：',
+  upstream_skipped: '本步骤的提示词用到了某个被跳过步骤的输出，因此被跳过。',
+  not_on_path: '工作流走了另一条路径，本步骤被跳过。',
 }
 
 export interface StepRailProps {
@@ -72,17 +72,17 @@ export function StepRail({
 }: StepRailProps) {
   const startMs = eventTimeMs(startedAt)
   return (
-    <aside aria-label="Steps" className="flex min-h-0 flex-col border-r border-gray-800 bg-[#0c1118]">
+    <aside aria-label="步骤" className="flex min-h-0 flex-col border-r border-gray-800 bg-[#0c1118]">
       <h3
         className="shrink-0 px-5 pb-2 pt-3.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500"
         data-testid="rail-progress"
       >
-        Steps · {progress.reached} of {progress.total}
+        步骤 · {progress.reached}/{progress.total}
       </h3>
       {steps.length === 0 ? (
-        <p className="px-5 text-xs text-gray-500">No steps recorded for this run.</p>
+        <p className="px-5 text-xs text-gray-500">本次运行没有记录步骤。</p>
       ) : (
-        <ol aria-label="Steps of this run" className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3 pt-1">
+        <ol aria-label="本次运行的步骤" className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3 pt-1">
           {steps.map((step, i) => (
             <RailItem
               key={step.id}
@@ -104,19 +104,19 @@ export function StepRail({
         </ol>
       )}
       <dl
-        aria-label="Run facts"
+        aria-label="运行信息"
         className="grid shrink-0 grid-cols-[5.5rem_minmax(0,1fr)] gap-x-2 gap-y-1.5 border-t border-gray-800 px-5 py-3 text-xs"
         data-testid="run-facts"
       >
-        <dt className="text-gray-500">Started</dt>
-        <dd className="tabular-nums text-gray-200">{formatRunStart(startedAt) || 'Unknown'}</dd>
-        <dt className="text-gray-500">Duration</dt>
+        <dt className="text-gray-500">开始时间</dt>
+        <dd className="tabular-nums text-gray-200">{formatRunStart(startedAt) || '未知'}</dd>
+        <dt className="text-gray-500">耗时</dt>
         <dd className="tabular-nums text-gray-200">
-          {!runEnded && startMs != null ? <Elapsed since={startMs} /> : runSeconds != null ? formatDuration(runSeconds) : 'Unknown'}
+          {!runEnded && startMs != null ? <Elapsed since={startMs} /> : runSeconds != null ? formatDuration(runSeconds) : '未知'}
         </dd>
-        <dt className="text-gray-500">Run id</dt>
+        <dt className="text-gray-500">运行 ID</dt>
         <dd className="break-all font-mono text-gray-200">{runId}</dd>
-        <dt className="text-gray-500">Tier</dt>
+        <dt className="text-gray-500">层级</dt>
         <dd className="text-gray-200">{tier}</dd>
       </dl>
     </aside>
@@ -136,7 +136,7 @@ function RailItem({ step, selected, onSelect, runEnded, connector }: RailItemPro
   const key = flowStateKey(step.state)
   const pending = step.activity === 'pending'
   const view = flowStateView(step.state)
-  const srState = pending ? (runEnded ? 'did not run' : 'waiting') : view.cue.sr
+  const srState = pending ? (runEnded ? '未运行' : '等待中') : view.cue.sr
   return (
     <li className="relative" data-testid={`rail-step-${step.number}`} data-state={step.state}>
       {connector && (
@@ -244,7 +244,7 @@ function DurationChip({ step, runEnded }: { step: RailStep; runEnded: boolean })
   const text = flowStateView(step.state).text
   let content: React.ReactNode
   if (step.activity === 'running') content = step.since != null ? <ClockSince since={step.since} /> : text
-  else if (step.activity === 'pending') content = runEnded ? 'Not run' : 'Waiting'
+  else if (step.activity === 'pending') content = runEnded ? '未运行' : '等待中'
   else if (step.seconds != null && (key === 'completed' || key === 'failed')) content = formatDuration(step.seconds)
   else content = text
   return (
@@ -274,10 +274,10 @@ function StepDetail({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
     const params = Object.keys(step.spec?.params ?? {})
     return line(
       <>
-        {step.attemptsTotal ? `Attempt ${step.attempt} of ${step.attemptsTotal}` : `Attempt ${step.attempt}`}
+        {step.attemptsTotal ? `第 ${step.attempt} 次尝试，共 ${step.attemptsTotal} 次` : `第 ${step.attempt} 次尝试`}
         {params.length > 0 && (
           <>
-            {' · params: '}
+            {' · 参数：'}
             {params.map((name, i) => (
               <Fragment key={name}>
                 {i > 0 && ', '}
@@ -290,23 +290,23 @@ function StepDetail({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
     )
   }
   if (step.activity === 'pending') {
-    if (runEnded) return line('The run ended before this step started.')
+    if (runEnded) return line('运行在这一步开始之前就结束了。')
     // A conditional step says what it waits for: the condition, decided when it is reached.
     if (step.spec?.when) {
       return line(
         <>
-          {'Runs only if '}
+          {'仅当'}
           <span className="font-mono">{step.spec.when}</span>
         </>,
       )
     }
-    if (!step.previousId) return line('Waiting to start.')
+    if (!step.previousId) return line('等待开始。')
     // With `next`, the step above is often not the way in, so name the steps
     // that lead here.
     if (step.comesFrom) {
-      return line(step.comesFrom.length ? `Starts after ${orList(step.comesFrom)}.` : 'Waiting for its turn.')
+      return line(step.comesFrom.length ? `在 ${orList(step.comesFrom)} 之后开始。` : '等待轮到本步骤。')
     }
-    return line(`Starts when ${step.previousId} finishes.`)
+    return line(`在 ${step.previousId} 完成后开始。`)
   }
   if (key === 'failed') {
     const kind = step.inspection?.error_kind
@@ -319,7 +319,7 @@ function StepDetail({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
           {first}
         </>
       ) : (
-        'The step failed.'
+        '本步骤失败。'
       ),
       'text-red-300/90',
     )
@@ -335,19 +335,19 @@ function StepDetail({ step, runEnded }: { step: RailStep; runEnded: boolean }) {
         </>,
       )
     }
-    if (step.skipReason === 'condition_false') return line('Skipped because its condition was false.')
-    return line(SKIP_REASONS[step.skipReason] ?? `Skipped: ${step.skipReason}`)
+    if (step.skipReason === 'condition_false') return line('条件不成立，本步骤被跳过。')
+    return line(SKIP_REASONS[step.skipReason] ?? `已跳过：${step.skipReason}`)
   }
-  if (key === 'cancelled') return line('Stopped when the run was cancelled.')
+  if (key === 'cancelled') return line('因运行被取消而停止。')
   if (key === 'completed') {
     const preview = answerPreview(step.inspection)
-    if (!preview) return line('No answer was recorded')
+    if (!preview) return line('未记录回答')
     return (
       <span
         className="mt-2 block rounded-lg border border-gray-800 bg-[#0f151d] px-2.5 py-1.5 text-xs leading-normal text-gray-300"
         data-testid={`rail-answer-${step.number}`}
       >
-        <span className="mb-0.5 block text-[10.5px] font-semibold uppercase tracking-wider text-gray-500">Answer</span>
+        <span className="mb-0.5 block text-[10.5px] font-semibold uppercase tracking-wider text-gray-500">回答</span>
         <span className="line-clamp-2 whitespace-pre-line wrap-break-word">{preview}</span>
       </span>
     )
@@ -375,7 +375,7 @@ function ResultItem({
         : key === 'cancelled'
           ? 'border-orange-500 bg-[#170e06] text-orange-400'
           : 'border-gray-600 bg-[#0a0d12] text-gray-400'
-  const chip = key === 'completed' && seconds != null ? `Completed in ${formatDuration(seconds)}` : flowStateView(state).text
+  const chip = key === 'completed' && seconds != null ? `用时 ${formatDuration(seconds)} 完成` : flowStateView(state).text
   return (
     <li className="relative" data-testid="rail-result">
       <button
@@ -393,7 +393,7 @@ function ResultItem({
         </span>
         <span className="block min-w-0 flex-1 pt-0.5">
           <span className="flex items-center gap-2">
-            <span className="text-[14.5px] font-semibold text-gray-100">Result</span>
+            <span className="text-[14.5px] font-semibold text-gray-100">结果</span>
             <span
               className={`ml-auto inline-flex h-[21px] shrink-0 items-center rounded-full px-2 text-[11.5px] font-semibold ${CHIP_TONES[key]}`}
               data-testid="rail-result-chip"
@@ -401,7 +401,7 @@ function ResultItem({
               {chip}
             </span>
           </span>
-          <span className="mt-1.5 block text-xs text-gray-500">Report, artifacts and run comparison.</span>
+          <span className="mt-1.5 block text-xs text-gray-500">报告、产物与运行对比。</span>
         </span>
       </button>
     </li>

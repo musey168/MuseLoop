@@ -113,13 +113,13 @@ describe('WorkflowSpecViewer', () => {
   })
 
   it('offers real full screen when enabled and hides the toggle otherwise', async () => {
-    expect(renderViewer().queryByRole('button', { name: 'Full screen' })).toBeNull()
+    expect(renderViewer().queryByRole('button', { name: '全屏' })).toBeNull()
     cleanup()
     Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true })
     const requestFullscreen = vi.fn().mockResolvedValue(undefined)
     HTMLElement.prototype.requestFullscreen = requestFullscreen
     renderViewer()
-    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    fireEvent.click(screen.getByRole('button', { name: '全屏' }))
     await waitFor(() => expect(requestFullscreen).toHaveBeenCalledOnce())
   })
 
@@ -142,8 +142,8 @@ describe('WorkflowSpecViewer', () => {
     })
     const { rerender } = renderViewer()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
-    expect(await screen.findByRole('button', { name: 'Leave full screen' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '全屏' }))
+    expect(await screen.findByRole('button', { name: '退出全屏' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
     fullscreenElement = null
     rerender(
@@ -168,7 +168,7 @@ describe('WorkflowSpecViewer', () => {
         returnFocusRef={createRef<HTMLButtonElement>()}
       />,
     )
-    expect(screen.getByRole('button', { name: 'Full screen' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '全屏' })).toBeInTheDocument()
   })
 
   it.each([false, true])('keeps each number with its code and marks/scrolls a finding row (wrap=%s)', wrap => {

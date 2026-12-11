@@ -7,13 +7,13 @@ import type { PrimaryKey, ShellKey } from '../../router'
 // keeps its tab strip and never shows this.
 
 const ITEMS: { key: PrimaryKey; route: ShellKey; label: string; short: string; icon: React.ReactNode }[] = [
-  { key: 'overview', route: 'home', label: 'Agents', short: 'Agents', icon: <Bot size={20} aria-hidden="true" /> },
-  { key: 'inbox', route: 'inbox', label: 'Inbox', short: 'Inbox', icon: <Inbox size={20} aria-hidden="true" /> },
-  { key: 'new', route: 'new', label: 'New agent', short: 'New', icon: <Plus size={20} aria-hidden="true" /> },
-  { key: 'more', route: 'more', label: 'More', short: 'More', icon: <Menu size={20} aria-hidden="true" /> },
+  { key: 'overview', route: 'home', label: '智能体', short: '智能体', icon: <Bot size={20} aria-hidden="true" /> },
+  { key: 'inbox', route: 'inbox', label: '收件箱', short: '收件箱', icon: <Inbox size={20} aria-hidden="true" /> },
+  { key: 'new', route: 'new', label: '新建智能体', short: '新建', icon: <Plus size={20} aria-hidden="true" /> },
+  { key: 'more', route: 'more', label: '更多', short: '更多', icon: <Menu size={20} aria-hidden="true" /> },
 ]
 
-const LOCKED_TITLE = 'Finish or cancel the in-flight save first'
+const LOCKED_TITLE = '请先完成或取消当前正在进行的保存'
 
 interface BottomBarProps {
   active: PrimaryKey
@@ -25,7 +25,7 @@ interface BottomBarProps {
 export function BottomBar({ active, locked, onNavigate }: BottomBarProps) {
   return (
     <nav
-      aria-label="Primary"
+      aria-label="主导航"
       className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-800 bg-gray-900/95 backdrop-blur-xs pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
     >
       <div className="flex">

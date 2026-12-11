@@ -5,7 +5,7 @@
 // memory bodies are untrusted agent output), and export the loaded scope to an
 // Obsidian vault. All I/O goes through api.ts; this component never fetch()es.
 //
-// Visual constants mirror cao_mcp_apps/src/graph/GraphView.tsx exactly.
+// Visual constants mirror the upstream graph view component exactly.
 
 import { useEffect, useRef, useState } from 'react'
 import Graph from 'graphology'
@@ -121,7 +121,7 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
     } catch (e) {
       const err = e as ApiError
       setSelectedNode(current => {
-        if (current === nodeId) setDetailError(err.detail || err.message || 'Failed to load memory')
+        if (current === nodeId) setDetailError(err.detail || err.message || '加载记忆失败')
         return current
       })
     }
@@ -144,20 +144,20 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
       const err = e as ApiError
       setView(null)
       if (err.status === 400) {
-        setError(err.detail || 'This scope cannot be viewed as a graph.')
+        setError(err.detail || '该范围无法以图谱方式查看。')
       } else if (err.status === 404) {
-        setError(err.detail || 'Graph provider not found (is memory enabled?).')
+        setError(err.detail || '未找到图谱后端（记忆功能是否已启用？）。')
       } else if (err.status === 504 && err.kind === 'graph_projection_timeout') {
         const timeout = err.detailMeta?.timeout_s
-        const timeoutText = typeof timeout === 'number' ? `${timeout}s` : 'the server limit'
-        setError(`Graph projection timed out on the server after ${timeoutText}. The MUSELOOP server stayed responsive; refresh to retry or disable memory lint enrichment.`)
+        const timeoutText = typeof timeout === 'number' ? `${timeout}s` : '服务端上限'
+        setError(`图谱投影在服务端超时（${timeoutText}）。museloop 服务器仍有响应；请刷新重试，或关闭记忆 lint 增强。`)
       } else if (err.name === 'AbortError') {
         // The AbortController in api.ts fired after the 120s graph budget. The
         // wiki-lint projection is ~30s typical / up to ~148s under load, so a
         // full timeout usually means the MUSELOOP server is stuck or down rather
         // than merely slow.
         setError(
-          'Graph fetch timed out (waited 120s). The wiki-lint projection is ~30s typical, up to ~148s under load, so a full timeout usually means the MUSELOOP server is stuck or down. In dev the UI proxies to museloop-server on :9889 — check it’s running (uv run museloop-server), then Refresh.',
+          '图谱读取超时（已等 120 秒）。wiki-lint 投影通常约 30 秒，高负载下可达约 148 秒，因此完全超时通常意味着 museloop 服务器卡住或已停止。开发环境下界面代理到 :9889 的 museloop-server——请确认它在运行（uv run museloop-server），然后刷新。',
         )
       } else if (err.status === undefined) {
         // No HTTP status = the fetch never reached a server (connection
@@ -165,10 +165,10 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
         // proxies /graph + /memory to museloop-server on :9889; the bundled UI is
         // served by that same server. Either way the target isn’t answering.
         setError(
-          'Couldn’t reach the MUSELOOP server. In dev the UI proxies to museloop-server on :9889 — make sure it’s running (uv run museloop-server). On the bundled UI, the MUSELOOP server serves this page directly, so it should already be up.',
+          '连不上 museloop 服务器。开发环境下界面代理到 :9889 的 museloop-server——请确认它在运行（uv run museloop-server）。打包后的界面由 museloop 服务器直接提供，正常情况下它应该已在运行。',
         )
       } else {
-        setError(err.detail || err.message || 'The MUSELOOP server returned an error.')
+        setError(err.detail || err.message || 'museloop 服务器返回了一个错误。')
       }
     } finally {
       // Only the latest request may flip the spinner off — a stale finally
@@ -298,21 +298,21 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
       const first = n ? ` (${res.written_files[0]})` : ''
       showSnackbar({
         type: 'success',
-        message: `Exported ${n} note${n === 1 ? '' : 's'} to vault "${res.dest}"${first}`,
+        message: `已导出 ${n} 条笔记到库 "${res.dest}"${first}`,
       })
     } catch (e) {
       const err = e as ApiError
       let message: string
       if (err.status === 401 || err.status === 403) {
-        message = 'Export not authorized (needs cao:write). With auth off this should not happen.'
+        message = '导出未授权（需要写权限）。若服务未开启鉴权，不应出现此情况。'
       } else if (err.status === 422) {
         // Secret gate: err.detail names only the matched PATTERN, never the
         // content. Surface it verbatim; nothing was written.
-        message = `Export blocked by the secret gate: ${err.detail || 'a secret pattern matched'}. Nothing was written.`
+        message = `导出被密钥闸门拦下：${err.detail || '匹配到密钥特征'}。没有写入任何内容。`
       } else if (err.status === 400) {
-        message = err.detail || 'Bad export destination or private scope.'
+        message = err.detail || '导出目标无效，或属于私有范围。'
       } else {
-        message = err.detail || err.message || 'Export failed.'
+        message = err.detail || err.message || '导出失败。'
       }
       showSnackbar({ type: 'error', message })
     } finally {
@@ -328,9 +328,9 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
     return (
       <div className="bg-gray-800/60 border border-gray-700/50 rounded-xl p-8 text-center">
         <Brain size={32} className="mx-auto text-gray-600 mb-3" />
-        <p className="text-gray-400 text-sm">Pick <span className="text-emerald-400">global</span> or <span className="text-emerald-400">project</span> to view the graph.</p>
+        <p className="text-gray-400 text-sm">选择 <span className="text-emerald-400">global</span> 或 <span className="text-emerald-400">project</span> 才能查看图谱。</p>
         <p className="text-gray-600 text-xs mt-1">
-          The <span className="text-gray-400">All scopes</span>, <span className="text-gray-400">session</span> and <span className="text-gray-400">agent</span> tiers are private and cannot be projected as a graph.
+          <span className="text-gray-400">全部范围</span>、<span className="text-gray-400">session</span> 和 <span className="text-gray-400">agent</span> 层属于私有范围，不能投影成图谱。
         </p>
       </div>
     )
@@ -341,32 +341,32 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
       {/* Toolbar */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-wide">
-          Knowledge Graph{view ? ` (${view.nodes.length} node${view.nodes.length === 1 ? '' : 's'})` : ''}
+          知识图谱{view ? `（${view.nodes.length} 个节点）` : ''}
         </h3>
         <div className="flex items-center gap-2">
           <button
             onClick={fetchGraph}
             disabled={loading}
             className="flex items-center gap-2 bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-gray-200 text-sm font-medium px-3 py-2 rounded-lg transition-colors"
-            title="Rebuild the graph"
+            title="重新构建图谱"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            Refresh
+            刷新
           </button>
           <button
             onClick={handleExport}
             disabled={!hasGraph || exporting}
             className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-medium px-3 py-2 rounded-lg transition-colors"
-            title={hasGraph ? 'Export this graph to an Obsidian vault' : 'Load a graph first'}
+            title={hasGraph ? '把这张图谱导出到 Obsidian 库' : '请先加载图谱'}
           >
             <Download size={14} />
-            {exporting ? 'Exporting…' : 'Export to Obsidian'}
+            {exporting ? '正在导出…' : '导出到 Obsidian'}
           </button>
         </div>
       </div>
       {lintDisabled ? (
         <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-          Memory lint enrichment is disabled; this graph shows related-key topology only.
+          记忆 lint 增强已关闭；这张图谱只显示键的关联拓扑。
         </div>
       ) : null}
 
@@ -377,19 +377,19 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
           {loading ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6" data-testid="graph-loading">
               <RefreshCw size={26} className="text-emerald-500 animate-spin mb-3" />
-              <p className="text-gray-300 text-sm">Building graph…</p>
-              <p className="text-gray-500 text-xs mt-1">This can take ~30s (up to ~148s under load) — the server runs wiki-lint detectors.</p>
+              <p className="text-gray-300 text-sm">正在构建图谱…</p>
+              <p className="text-gray-500 text-xs mt-1">这可能需要约 30 秒（高负载下可达约 148 秒）——服务器要跑 wiki-lint 检测。</p>
             </div>
           ) : error ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6" data-testid="graph-error">
               <X size={28} className="text-red-500 mb-3" />
               <p className="text-red-400 text-sm">{error}</p>
-              <button onClick={fetchGraph} className="mt-3 text-emerald-400 text-xs hover:underline">Retry</button>
+              <button onClick={fetchGraph} className="mt-3 text-emerald-400 text-xs hover:underline">重试</button>
             </div>
           ) : !hasGraph ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6" data-testid="graph-empty">
               <Brain size={32} className="text-gray-600 mb-3" />
-              <p className="text-gray-500 text-sm">No graph for this scope.</p>
+              <p className="text-gray-500 text-sm">该范围没有图谱。</p>
               <p className="text-gray-600 text-xs mt-1">
                 Scope <code className="text-emerald-400">{scope}</code>{scopeId ? <> / <code className="text-emerald-400">{scopeId}</code></> : null} has no topics yet.
               </p>
@@ -410,7 +410,7 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
                 {detail && detail.id === selectedNode && (
                   <div className="text-xs text-gray-500 mt-1">
                     {detail.data.memory_type}
-                    {detail.data.updated_at ? ` · updated ${new Date(detail.data.updated_at).toLocaleString()}` : ''}
+                    {detail.data.updated_at ? ` · 更新于 ${new Date(detail.data.updated_at).toLocaleString()}` : ''}
                   </div>
                 )}
               </div>
@@ -422,13 +422,13 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
                     {detail.data.content}
                   </div>
                 ) : (
-                  <div className="text-gray-500 text-sm">Loading “{selectedNode}”…</div>
+                  <div className="text-gray-500 text-sm">正在读取「{selectedNode}」…</div>
                 )}
               </div>
             </>
           ) : (
             <div className="flex-1 flex items-center justify-center text-center px-6">
-              <p className="text-gray-500 text-sm">Click a node in the graph to read that memory.</p>
+              <p className="text-gray-500 text-sm">点击图谱中的节点即可查看对应记忆。</p>
             </div>
           )}
         </aside>
@@ -436,10 +436,10 @@ export function MemoryGraphView({ scope, scopeId }: MemoryGraphViewProps) {
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-gray-500">
-        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: DEFAULT_NODE_COLOR }} /> topic</span>
-        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: ORPHAN_COLOR }} /> orphan</span>
-        <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-full" style={{ background: DEFAULT_NODE_COLOR }} /> larger = hub</span>
-        <span className="flex items-center gap-1.5"><span className="inline-block w-3.5 h-0.5" style={{ background: CONTRADICTION_COLOR }} /> contradiction edge</span>
+        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: DEFAULT_NODE_COLOR }} /> 主题</span>
+        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ background: ORPHAN_COLOR }} /> 孤立</span>
+        <span className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-full" style={{ background: DEFAULT_NODE_COLOR }} /> 越大越是枢纽</span>
+        <span className="flex items-center gap-1.5"><span className="inline-block w-3.5 h-0.5" style={{ background: CONTRADICTION_COLOR }} /> 矛盾边</span>
       </div>
     </div>
   )

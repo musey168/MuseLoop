@@ -132,7 +132,7 @@ describe('CustomSelect — searchable', () => {
   ]
   const setup = () => {
     const onChange = vi.fn()
-    render(<><button>Previous</button><CustomSelect searchable ariaLabel="Agent Profile" value="a" onChange={onChange} options={options} /><button>Next</button></>)
+    render(<><button>Previous</button><CustomSelect searchable ariaLabel="配置档案" value="a" onChange={onChange} options={options} /><button>Next</button></>)
     const trigger = screen.getByRole('button', { name: 'Agent Profile' })
     fireEvent.click(trigger)
     return { trigger, input: screen.getByRole('combobox', { name: 'Agent Profile' }), onChange }
@@ -150,20 +150,20 @@ describe('CustomSelect — searchable', () => {
     const menu = screen.getByTestId('custom-select-menu')
     expect(menu.textContent?.indexOf('First')).toBeLessThan(menu.textContent!.indexOf('Second'))
     fireEvent.change(input, { target: { value: 'no match' } })
-    expect(screen.getByRole('status')).toHaveTextContent('No options match')
+    expect(screen.getByRole('status')).toHaveTextContent('没有匹配的选项')
     fireEvent.change(input, { target: { value: '   ' } })
     expect(screen.getAllByRole('option')).toHaveLength(4)
   })
   it('navigates enabled options, selects with Enter and restores focus and empty query', () => {
     const { input, trigger, onChange } = setup()
-    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: '进入' })
     expect(onChange).not.toHaveBeenCalled()
     fireEvent.keyDown(input, { key: 'ArrowUp' })
     expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: /Alpha, code review/ }).id)
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: /Reviewer, CODE analysis/ }).id)
-    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: '进入' })
     expect(onChange).toHaveBeenCalledWith('b')
     expect(trigger).toHaveFocus()
     fireEvent.click(trigger)
@@ -178,7 +178,7 @@ describe('CustomSelect — searchable', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.change(input, { target: { value: 'nothing' } })
     expect(input).not.toHaveAttribute('aria-activedescendant')
-    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: '进入' })
     expect(onChange).not.toHaveBeenCalled()
     fireEvent.keyDown(input, { key: 'Tab' })
     expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus()
@@ -191,7 +191,7 @@ describe('CustomSelect — searchable', () => {
     fireEvent.scroll(screen.getByTestId('custom-select-menu'))
     fireEvent.compositionStart(input)
     fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true })
-    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(input, { key: '进入', isComposing: true })
     expect(onChange).not.toHaveBeenCalled()
     expect(input).not.toHaveAttribute('aria-activedescendant')
     fireEvent.compositionEnd(input)
@@ -259,7 +259,7 @@ describe('CustomSelect — review regressions', () => {
   it.each(['ArrowDown', 'ArrowUp'])('starts %s at the confirmed selection then moves to its neighbour', key => {
     const options = [...OPTIONS, { value: 'd', label: 'Delta' }]
     const { input, onChange } = setup('b', options)
-    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: '进入' })
     expect(onChange).not.toHaveBeenCalled()
     fireEvent.keyDown(input, { key })
     const beta = screen.getByRole('option', { name: 'Beta' })
@@ -273,7 +273,7 @@ describe('CustomSelect — review regressions', () => {
     expect(beta).not.toHaveClass('ring-2')
     expect(screen.getAllByRole('option', { selected: true })).toEqual([beta])
     expect(onChange).not.toHaveBeenCalled()
-    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: '进入' })
     expect(onChange).toHaveBeenCalledExactlyOnceWith(key === 'ArrowDown' ? 'd' : 'a')
   })
 
@@ -317,14 +317,14 @@ describe('CustomSelect — review regressions', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     rerender(<CustomSelect searchable ariaLabel="pick" value="b" options={[OPTIONS[0]]} onChange={onChange} />)
     expect(input).not.toHaveAttribute('aria-activedescendant')
-    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: '进入' })
     expect(onChange).not.toHaveBeenCalled()
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option').id)
     for (const options of [[OPTIONS[2]], []]) {
       rerender(<CustomSelect searchable ariaLabel="pick" value="b" options={options} onChange={onChange} />)
       fireEvent.keyDown(input, { key: 'ArrowUp' })
-      fireEvent.keyDown(input, { key: 'Enter' })
+      fireEvent.keyDown(input, { key: '进入' })
       expect(input).not.toHaveAttribute('aria-activedescendant')
       expect(onChange).not.toHaveBeenCalled()
     }
@@ -334,9 +334,9 @@ describe('CustomSelect — review regressions', () => {
 
   it('uses generic search copy and accepts caller overrides without changing the trigger placeholder', () => {
     const { input, rerender, onChange } = setup('')
-    expect(input).toHaveAttribute('placeholder', 'Search options...')
+    expect(input).toHaveAttribute('placeholder', '搜索选项…')
     fireEvent.change(input, { target: { value: 'missing' } })
-    expect(screen.getByRole('status')).toHaveTextContent('No options match')
+    expect(screen.getByRole('status')).toHaveTextContent('没有匹配的选项')
     rerender(<CustomSelect searchable ariaLabel="pick" value="" options={OPTIONS} onChange={onChange} placeholder="Pick letter" searchPlaceholder="Find letters" noResultsMessage="No letters" />)
     expect(input).toHaveAttribute('placeholder', 'Find letters')
     expect(screen.getByRole('status')).toHaveTextContent('No letters')
@@ -345,7 +345,7 @@ describe('CustomSelect — review regressions', () => {
 
   it('leaves Home and End to input editing', () => {
     const { input } = setup()
-    for (const key of ['Home', 'End']) {
+    for (const key of ['首页', 'End']) {
       expect(fireEvent.keyDown(input, { key })).toBe(true)
       expect(input).not.toHaveAttribute('aria-activedescendant')
     }

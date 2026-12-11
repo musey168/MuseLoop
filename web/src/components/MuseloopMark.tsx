@@ -3,17 +3,16 @@
  *
  * At 32px this is smaller than the HTTP request that would fetch it, and the
  * dashboard build output is force-included into the Python wheel
- * (`src/cli_agent_orchestrator/web_ui/**` in pyproject.toml), so keeping the
+ * (`src/museloop/web_ui/**` in pyproject.toml), so keeping the
  * logo out of the asset pipeline means one less packaged file to lose.
  *
- * These are the dark-surface colors from docusaurus/static/img/cao-mark-dark.svg
+ * These are the dark-surface colors from the upstream dark-surface mark asset
  * because the dashboard chrome is always dark. The navy of the light variant
  * contrasts at roughly 2:1 on this header and is not an option here.
  *
- * docusaurus/static/img/cao-mark.svg is the canonical geometry. Four files carry
- * a copy of these paths, each with a different color treatment: that one, its
- * dark counterpart, cao-social-card.svg, and this component. Only the colors are
- * meant to differ, so a change to the shape has to land in all four.
+ * The upstream mark SVG is the canonical geometry. Several files carry a copy of
+ * these paths, each with a different color treatment. Only the colors are meant
+ * to differ, so a change to the shape has to land in all of them.
  */
 export function MuseloopMark({ size = 32 }: { size?: number }) {
   return (

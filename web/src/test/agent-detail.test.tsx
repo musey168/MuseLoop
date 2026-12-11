@@ -27,7 +27,7 @@ vi.mock('../components/TerminalView', () => ({
 
 function terminal(over: Partial<Terminal> = {}): Terminal {
   return {
-    id: 'review01', name: 'reviewer-d5b3', provider: 'mock_cli', session_name: 'cao-demo-alpha',
+    id: 'review01', name: 'reviewer-d5b3', provider: 'mock_cli', session_name: 'museloop-demo-alpha',
     agent_profile: 'reviewer', status: 'waiting_user_answer', last_active: null, ...over,
   } as Terminal
 }
@@ -90,7 +90,7 @@ describe('AgentDetail', () => {
     render(<AgentDetail terminalId="review01" onBack={() => {}} />)
     await settle()
     expect(screen.getByRole('heading', { name: 'reviewer' })).toBeInTheDocument()
-    expect(screen.getByText(/cao-demo-alpha/)).toBeInTheDocument()
+    expect(screen.getByText(/museloop-demo-alpha/)).toBeInTheDocument()
     expect(screen.getByText('Awaiting Input')).toBeInTheDocument()
   })
 
@@ -182,10 +182,10 @@ describe('AgentDetail', () => {
     render(<AgentDetail terminalId="review01" onBack={() => {}} />)
     await settle()
     expect(screen.getByTestId('latest')).toHaveTextContent('compact=false')
-    expect(screen.getByText(/cao-demo-alpha/)).toBeInTheDocument()
+    expect(screen.getByText(/museloop-demo-alpha/)).toBeInTheDocument()
     act(() => { vv.height = 300; vv.dispatchEvent(new Event('resize')) })
     expect(screen.getByTestId('latest')).toHaveTextContent('compact=true')
-    expect(screen.queryByText(/cao-demo-alpha/)).toBeNull()
+    expect(screen.queryByText(/museloop-demo-alpha/)).toBeNull()
   })
 
   it('stays full on a short screen while the keyboard is closed, as a phone in landscape', async () => {

@@ -13,9 +13,9 @@
 export type Attention = 'waiting' | 'done' | 'error'
 
 export const ATTENTION_LABEL: Record<Attention, string> = {
-  waiting: 'Waiting for your answer',
-  done: 'Finished while you were away',
-  error: 'Hit an error',
+  waiting: '等待你回答',
+  done: '你不在时已完成',
+  error: '出现错误',
 }
 
 export function normalizeStatus(status: string | null | undefined): string {

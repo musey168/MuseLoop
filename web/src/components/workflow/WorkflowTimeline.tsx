@@ -86,7 +86,7 @@ export function WorkflowTimeline({
         className="rounded-lg border border-gray-700/50 bg-gray-900/40 p-6 text-center text-sm text-gray-500"
         data-testid="timeline-empty"
       >
-        No events recorded for this run yet.
+        这次运行还没有记录任何事件。
       </div>
     )
   }
@@ -103,12 +103,11 @@ export function WorkflowTimeline({
         role="alert"
       >
         <p className="font-medium text-amber-300">
-          {GAP_CUE.glyph} {lost} event{lost === 1 ? '' : 's'} declared lost
+          {GAP_CUE.glyph} 已声明丢失 {lost} 条事件
         </p>
         <p className="mt-1 text-gray-400">
-          No events were durably recorded for this run, but the journal shows{' '}
-          {lost} {lost === 1 ? 'was' : 'were'} allocated — every append was lost.
-          This is a data-loss report, not an idle run.
+          本次运行没有持久化记录任何事件，但日志显示已分配 {lost} 条——每次写入都丢失了。
+          这是数据丢失报告，不是空闲的运行。
         </p>
       </div>
     )
@@ -143,15 +142,15 @@ export function WorkflowTimeline({
             <button
               type="button"
               onClick={latest}
-              title="Select the newest event and follow new ones"
+              title="选中最新事件并自动跟随新事件"
               className="inline-flex items-center gap-1 rounded-lg border border-emerald-700/60 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-900/30"
             >
-              <ChevronsDown size={13} aria-hidden="true" /> Latest
+              <ChevronsDown size={13} aria-hidden="true" /> 最新
             </button>
           )}
           {onLatest && following && live && (
             <span className="text-[11px] text-gray-500" data-testid="timeline-following">
-              Following the newest event
+              跟随最新事件
             </span>
           )}
         </div>
@@ -175,7 +174,7 @@ export function WorkflowTimeline({
       </div>
 
       {/* Ordered event list — declared gaps render as hatched segments. */}
-      <ol className="space-y-1" aria-label="Event timeline">
+      <ol className="space-y-1" aria-label="事件时间线">
         {events.map((ev, i) => {
           const gap = gapByBeforeSeq.get(ev.seq)
           const outcome = eventOutcome(ev)
@@ -191,14 +190,14 @@ export function WorkflowTimeline({
               {gap && (
                 <li
                   data-testid="timeline-gap"
-                  aria-label={`${GAP_CUE.sr}: ${gap.missing_count} event(s) missing between seq ${gap.after_seq} and ${gap.before_seq}, reason ${gap.reason}`}
+                  aria-label={`${GAP_CUE.sr}：seq ${gap.after_seq} 与 ${gap.before_seq} 之间缺失 ${gap.missing_count} 条事件，原因 ${gap.reason}`}
                   className="flex items-center gap-2 my-1 px-3 py-1.5 rounded-sm border border-yellow-600/40 text-xs text-yellow-300 bg-[repeating-linear-gradient(45deg,rgba(250,204,21,0.12),rgba(250,204,21,0.12)_6px,transparent_6px,transparent_12px)]"
                 >
                   <GAP_CUE.Icon size={14} aria-hidden="true" className={GAP_CUE.color} />
-                  <span className="font-medium">Declared gap</span>
+                  <span className="font-medium">记录缺口</span>
                   <span aria-hidden="true">{GAP_CUE.glyph}</span>
                   <span className="text-yellow-400/80">
-                    {gap.missing_count} missing (seq {gap.after_seq}→{gap.before_seq}) · {gap.reason}
+                    缺失 {gap.missing_count} 条（seq {gap.after_seq}→{gap.before_seq}）· {gap.reason}
                   </span>
                 </li>
               )}
@@ -246,14 +245,14 @@ export function WorkflowTimeline({
           <li
             key={`trailing-${gap.before_seq}`}
             data-testid="timeline-trailing-gap"
-            aria-label={`${GAP_CUE.sr}: ${gap.missing_count} event(s) lost after seq ${gap.after_seq}; the run ended before they were recorded, reason ${gap.reason}`}
+            aria-label={`${GAP_CUE.sr}：seq ${gap.after_seq} 之后丢失 ${gap.missing_count} 条事件；运行在记录前就结束了，原因 ${gap.reason}`}
             className="flex items-center gap-2 my-1 px-3 py-1.5 rounded-sm border border-yellow-600/40 text-xs text-yellow-300 bg-[repeating-linear-gradient(45deg,rgba(250,204,21,0.12),rgba(250,204,21,0.12)_6px,transparent_6px,transparent_12px)]"
           >
             <GAP_CUE.Icon size={14} aria-hidden="true" className={GAP_CUE.color} />
-            <span className="font-medium">Trailing gap</span>
+            <span className="font-medium">尾部缺口</span>
             <span aria-hidden="true">{GAP_CUE.glyph}</span>
             <span className="text-yellow-400/80">
-              {gap.missing_count} event(s) lost after seq {gap.after_seq} · {gap.reason}
+              seq {gap.after_seq} 之后丢失 {gap.missing_count} 条 · {gap.reason}
             </span>
           </li>
         ))}

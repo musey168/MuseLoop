@@ -26,7 +26,7 @@ describe('Store', () => {
 
   it('notifies subscribers only when failed polling changes the connection state', async () => {
     useStore.setState({ connected: false, sessionsFetchAttempted: false })
-    vi.spyOn(api, 'listSessions').mockRejectedValue(new Error('Offline'))
+    vi.spyOn(api, 'listSessions').mockRejectedValue(new Error('离线'))
     const notified = vi.fn()
     const unsubscribe = useStore.subscribe(notified)
     try {
@@ -45,56 +45,56 @@ describe('Store', () => {
   })
 
   it('preserves session details when polling fails', async () => {
-    const detail = { session: { id: 'cao-demo', name: 'cao-demo', status: 'active' }, terminals: [] } as SessionDetail
-    useStore.setState({ activeSession: 'cao-demo', activeSessionDetail: detail })
-    vi.spyOn(api, 'getSession').mockRejectedValue(new Error('Offline'))
-    await useStore.getState().selectSession('cao-demo')
+    const detail = { session: { id: 'museloop-demo', name: 'museloop-demo', status: 'active' }, terminals: [] } as SessionDetail
+    useStore.setState({ activeSession: 'museloop-demo', activeSessionDetail: detail })
+    vi.spyOn(api, 'getSession').mockRejectedValue(new Error('离线'))
+    await useStore.getState().selectSession('museloop-demo')
     expect(useStore.getState().activeSessionDetail).toEqual(detail)
   })
 
   it('clears the detail of a deleted session on a 404 poll', async () => {
-    const detail: SessionDetail = { session: { id: 'cao-gone', name: 'cao-gone', status: 'active' }, terminals: [] }
-    useStore.setState({ activeSession: 'cao-gone', activeSessionDetail: detail })
+    const detail: SessionDetail = { session: { id: 'museloop-gone', name: 'museloop-gone', status: 'active' }, terminals: [] }
+    useStore.setState({ activeSession: 'museloop-gone', activeSessionDetail: detail })
     vi.spyOn(api, 'getSession').mockRejectedValue(Object.assign(new Error('Gone'), { status: 404 }))
-    await useStore.getState().selectSession('cao-gone')
+    await useStore.getState().selectSession('museloop-gone')
     expect(useStore.getState().activeSessionDetail).toBeNull()
-    expect(useStore.getState().activeSession).toBe('cao-gone')
+    expect(useStore.getState().activeSession).toBe('museloop-gone')
   })
 
   it('ignores a late 404 after another session has loaded', async () => {
     let fail!: (error: unknown) => void
-    const detail: SessionDetail = { session: { id: 'cao-new', name: 'cao-new', status: 'active' }, terminals: [] }
+    const detail: SessionDetail = { session: { id: 'museloop-new', name: 'museloop-new', status: 'active' }, terminals: [] }
     vi.spyOn(api, 'getSession')
       .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
       .mockResolvedValueOnce(detail)
-    const selecting = useStore.getState().selectSession('cao-old')
-    await useStore.getState().selectSession('cao-new')
+    const selecting = useStore.getState().selectSession('museloop-old')
+    await useStore.getState().selectSession('museloop-new')
     fail(Object.assign(new Error('Gone'), { status: 404 }))
     await selecting
     expect(useStore.getState().activeSessionDetail).toEqual(detail)
   })
 
-  it.each(['cao-demo', 'cao-other'])('bounds revalidations during continuous edits with %s detail', async previous => {
+  it.each(['museloop-demo', 'museloop-other'])('bounds revalidations during continuous edits with %s detail', async previous => {
     const detail: SessionDetail = { session: { id: previous, name: previous, status: 'active' }, terminals: [] }
-    useStore.setState({ activeSession: 'cao-demo', activeSessionDetail: detail })
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, text: async () => JSON.stringify({ id: 'abcd1234', description: 'New' }) }))
+    useStore.setState({ activeSession: 'museloop-demo', activeSessionDetail: detail })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, text: async () => JSON.stringify({ id: 'abcd1234', description: '新建' }) }))
     const read = vi.spyOn(api, 'getSession').mockImplementation(async () => {
-      await api.updateTerminalDescription('abcd1234', 'New')
+      await api.updateTerminalDescription('abcd1234', '新建')
       // Guard the regression test itself against the old unbounded recursion.
       if (read.mock.calls.length > 5) throw new Error('Too many reads')
       return detail
     })
-    await useStore.getState().selectSession('cao-demo')
+    await useStore.getState().selectSession('museloop-demo')
     expect(read).toHaveBeenCalledTimes(SESSION_DESCRIPTION_READ_ATTEMPTS)
-    expect(useStore.getState().activeSessionDetail).toEqual(previous === 'cao-demo' ? detail : null)
+    expect(useStore.getState().activeSessionDetail).toEqual(previous === 'museloop-demo' ? detail : null)
   })
 
   it('ignores an earlier response after another session is selected', async () => {
     let finish!: (detail: SessionDetail) => void
     vi.spyOn(api, 'getSession').mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
-    const selecting = useStore.getState().selectSession('cao-old')
+    const selecting = useStore.getState().selectSession('museloop-old')
     await useStore.getState().selectSession(null)
-    finish({ session: { id: 'cao-old', name: 'cao-old', status: 'active' }, terminals: [] })
+    finish({ session: { id: 'museloop-old', name: 'museloop-old', status: 'active' }, terminals: [] })
     await selecting
     expect(useStore.getState().activeSessionDetail).toBeNull()
   })

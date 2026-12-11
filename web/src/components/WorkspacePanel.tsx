@@ -119,14 +119,14 @@ function Pane({
             <StatusBadge status={status ?? null} />
           </div>
         ) : (
-          <span className="text-xs text-gray-500">Empty pane</span>
+          <span className="text-xs text-gray-500">空面板</span>
         )}
         {canClose && (
           <button
             onClick={e => { e.stopPropagation(); onClose() }}
             className="p-0.5 text-gray-500 hover:text-white rounded-sm"
-            title="Close pane (the agent keeps running)"
-            aria-label={`Close pane ${index + 1}`}
+            title="关闭面板（智能体继续运行）"
+            aria-label={`关闭第 ${index + 1} 个面板`}
           >
             <X size={14} />
           </button>
@@ -136,7 +136,7 @@ function Pane({
         <div ref={hostRef} className="absolute inset-0" />
         {!terminal && (
           <div className="absolute inset-0 flex items-center justify-center text-xs text-gray-600 p-4 text-center">
-            Pick an agent tab to show it here. Shift+click a tab to open it in another pane.
+            选中一个智能体标签页即可在这里显示。Shift+点击标签页可在另一面板中打开。
           </div>
         )}
       </div>
@@ -188,7 +188,7 @@ function QuickSwitcher({ items, onPick, onClose }: {
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 bg-black/50" onMouseDown={onClose}>
       <div
         role="dialog"
-        aria-label="Jump to agent"
+        aria-label="跳转到智能体"
         className="w-full max-w-xl bg-gray-900 border border-gray-700 rounded-xl shadow-2xl overflow-hidden"
         onMouseDown={e => e.stopPropagation()}
       >
@@ -199,14 +199,14 @@ function QuickSwitcher({ items, onPick, onClose }: {
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Jump to an agent: session, profile, or id"
+            placeholder="跳转到智能体：会话、配置档案或 ID"
             className="flex-1 bg-transparent text-sm text-gray-200 focus:outline-hidden"
-            aria-label="Search agents"
+            aria-label="搜索智能体"
           />
-          <span className="text-[10px] text-gray-600">Enter open · Shift+Enter split · Esc close</span>
+          <span className="text-[10px] text-gray-600">Enter 打开 · Shift+Enter 分屏 · Esc 关闭</span>
         </div>
         <ul className="max-h-80 overflow-y-auto py-1" role="listbox">
-          {filtered.length === 0 && <li className="px-4 py-3 text-sm text-gray-500">No matching agents</li>}
+          {filtered.length === 0 && <li className="px-4 py-3 text-sm text-gray-500">没有匹配的智能体</li>}
           {filtered.map((item, i) => (
             <li
               key={item.terminal.id}
@@ -218,7 +218,7 @@ function QuickSwitcher({ items, onPick, onClose }: {
             >
               <StatusDot status={item.status} />
               <span className="text-gray-200">{agentLabel(item.terminal)}</span>
-              {item.terminal.ephemeral === true && <span className="text-[10px] text-amber-300">ephemeral</span>}
+              {item.terminal.ephemeral === true && <span className="text-[10px] text-amber-300">临时</span>}
               <span className="text-xs font-mono text-gray-500">{item.terminal.id}</span>
               <span className="ml-auto text-xs text-gray-500 font-mono">{item.session}</span>
               {item.flag && <AttentionBadge flag={item.flag} />}
@@ -337,14 +337,14 @@ export function WorkspacePanel() {
   return (
     <div className="flex h-full min-h-0 gap-3">
       {/* Sessions sidebar */}
-      <aside className="w-64 shrink-0 flex flex-col min-h-0 bg-gray-900/60 border border-gray-800 rounded-lg" aria-label="Sessions">
+      <aside className="w-64 shrink-0 flex flex-col min-h-0 bg-gray-900/60 border border-gray-800 rounded-lg" aria-label="会话">
         <div className="px-3 pt-3 pb-2 border-b border-gray-800">
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Sessions ({sessions.length})</h3>
+            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide">会话（{sessions.length}）</h3>
             <button
               onClick={() => setSwitcherOpen(true)}
               className="text-[10px] text-gray-500 hover:text-gray-200 border border-gray-700 rounded-sm px-1.5 py-0.5"
-              title="Jump to an agent (Alt+K, or Ctrl+K outside a terminal)"
+              title="跳转到智能体（Alt+K，或在终端外按 Ctrl+K）"
             >
               Jump · Alt+K
             </button>
@@ -353,15 +353,15 @@ export function WorkspacePanel() {
             <input
               value={filter}
               onChange={e => setFilter(e.target.value)}
-              placeholder="Filter sessions..."
-              aria-label="Filter sessions"
+              placeholder="筛选会话…"
+              aria-label="筛选会话"
               className="w-full bg-gray-950 border border-gray-700 text-gray-200 text-xs rounded-md px-2 py-1 focus:border-emerald-500 focus:outline-hidden"
             />
           )}
         </div>
         <ul className="flex-1 overflow-y-auto p-2 space-y-1">
           {sessions.length === 0 && (
-            <li className="text-xs text-gray-500 p-2">No sessions. Spawn an agent from the Agents tab.</li>
+            <li className="text-xs text-gray-500 p-2">暂无会话。到「智能体」标签页创建一个。</li>
           )}
           {visibleSessions.map(s => {
             const ts = ws.details[s.id]?.terminals ?? []
@@ -392,13 +392,13 @@ export function WorkspacePanel() {
         {!selected || !detail ? (
           <div className="flex-1 flex items-center justify-center text-sm text-gray-500 border border-gray-800 rounded-lg">
             {sessions.length === 0
-              ? 'No active sessions.'
-              : Object.keys(ws.details).length === 0 ? 'Loading agents…' : 'Select a session.'}
+              ? '没有活动会话。'
+              : Object.keys(ws.details).length === 0 ? '正在加载智能体…' : '请选择一个会话。'}
           </div>
         ) : (
           <>
             <div className="flex items-end gap-2 border-b border-gray-800 shrink-0">
-              <div role="tablist" aria-label={`Agents in ${selected}`} className="flex gap-1 overflow-x-auto flex-1 min-w-0">
+              <div role="tablist" aria-label={`${selected} 的智能体`} className="flex gap-1 overflow-x-auto flex-1 min-w-0">
                 {terminals.map(t => {
                   const flag = ws.attention[t.id]
                   const shown = layout.panes.includes(t.id)
@@ -408,7 +408,7 @@ export function WorkspacePanel() {
                       role="tab"
                       aria-selected={focusedId === t.id}
                       onClick={e => ws.open(selected, t.id, e.shiftKey ? 'split' : 'focused')}
-                      title={`${t.description ? `${t.description}\n` : ''}${t.id} · ${t.provider}\nClick: show in focused pane · Shift+click: open in another pane`}
+                      title={`${t.description ? `${t.description}\n` : ''}${t.id} · ${t.provider}\n点击：在当前面板显示 · Shift+点击：在另一面板打开`}
                       className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-t-md border-b-2 whitespace-nowrap ${
                         focusedId === t.id
                           ? 'border-emerald-500 bg-gray-800/80 text-white'
@@ -420,13 +420,13 @@ export function WorkspacePanel() {
                       <StatusDot status={ws.statuses[t.id]} />
                       <Bot size={12} className="shrink-0" />
                       <span className={flag ? 'font-semibold text-white' : ''}>{agentLabel(t)}</span>
-                      {t.ephemeral === true && <span className="text-[10px] text-amber-300">ephemeral</span>}
+                      {t.ephemeral === true && <span className="text-[10px] text-amber-300">临时</span>}
                       {flag && <AttentionBadge flag={flag} />}
                     </button>
                   )
                 })}
               </div>
-              <div className="flex items-center gap-1 pb-1 shrink-0" role="group" aria-label="Pane layout">
+              <div className="flex items-center gap-1 pb-1 shrink-0" role="group" aria-label="面板布局">
                 {([1, 2, 4] as PaneCount[]).map(n => {
                   const Icon = n === 1 ? Square : n === 2 ? Columns2 : Grid2x2
                   return (
@@ -434,7 +434,7 @@ export function WorkspacePanel() {
                       key={n}
                       onClick={() => ws.setPaneCount(n)}
                       aria-pressed={layout.count === n}
-                      title={`${n} pane${n > 1 ? 's' : ''}`}
+                      title={`${n} 个面板`}
                       className={`p-1.5 rounded-sm ${layout.count === n ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-white'}`}
                     >
                       <Icon size={14} />
@@ -442,12 +442,12 @@ export function WorkspacePanel() {
                   )
                 })}
                 <span className="w-px h-4 bg-gray-700 mx-1" aria-hidden="true" />
-                <div role="group" aria-label="Terminal font size" className="flex items-center gap-1">
+                <div role="group" aria-label="终端字号" className="flex items-center gap-1">
                   <button
                     onClick={() => ws.stepFontSize(-1)}
                     disabled={ws.fontSize <= FONT_SIZES[0]}
-                    title={`Smaller terminal text (now ${ws.fontSize}px)`}
-                    aria-label="Smaller terminal text"
+                    title={`缩小终端文字（当前 ${ws.fontSize}px）`}
+                    aria-label="缩小终端文字"
                     className="w-6 h-6 flex items-center justify-center rounded-sm text-gray-400 hover:text-white disabled:opacity-30 disabled:hover:text-gray-400"
                   >
                     <span className="text-[11px] font-semibold leading-none">a</span>
@@ -455,8 +455,8 @@ export function WorkspacePanel() {
                   <button
                     onClick={() => ws.stepFontSize(1)}
                     disabled={ws.fontSize >= FONT_SIZES[FONT_SIZES.length - 1]}
-                    title={`Larger terminal text (now ${ws.fontSize}px)`}
-                    aria-label="Larger terminal text"
+                    title={`放大终端文字（当前 ${ws.fontSize}px）`}
+                    aria-label="放大终端文字"
                     className="w-6 h-6 flex items-center justify-center rounded-sm text-gray-400 hover:text-white disabled:opacity-30 disabled:hover:text-gray-400"
                   >
                     <span className="text-base font-semibold leading-none">A</span>

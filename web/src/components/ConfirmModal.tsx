@@ -27,8 +27,8 @@ export function ConfirmModal({
   title,
   message,
   details,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel = '确认',
+  cancelLabel = '取消',
   variant = 'danger',
   loading = false,
   confirmationText,
@@ -84,7 +84,7 @@ export function ConfirmModal({
             <h3 id="confirm-modal-title" className="text-base font-semibold text-white">{title}</h3>
             <p id="confirm-modal-message" className="text-sm text-gray-400 mt-1">{message}</p>
           </div>
-          <button onClick={onCancel} aria-label="Close" className="shrink-0 p-1 text-gray-500 hover:text-white rounded-sm transition-colors">
+          <button onClick={onCancel} aria-label="关闭" className="shrink-0 p-1 text-gray-500 hover:text-white rounded-sm transition-colors">
             <X size={16} />
           </button>
         </div>
@@ -105,11 +105,11 @@ export function ConfirmModal({
         {confirmationText !== undefined && (
           <div className="mx-6 mb-4">
             <label htmlFor="confirm-typed" className="block text-xs text-gray-400 mb-1.5">
-              Type <span className="font-mono text-gray-200 select-all">{confirmationText}</span> to confirm:
+              输入 <span className="font-mono text-gray-200 select-all">{confirmationText}</span> 以确认：
             </label>
             <input
               id="confirm-typed"
-              aria-label="Confirmation text"
+              aria-label="确认提示文本"
               type="text"
               autoComplete="off"
               spellCheck={false}
@@ -136,7 +136,7 @@ export function ConfirmModal({
             className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-all focus:outline-hidden focus:ring-2 disabled:opacity-60 flex items-center gap-2 ${colors.btn}`}
           >
             {loading && <Loader2 size={14} className="animate-spin" />}
-            {loading ? 'Closing...' : confirmLabel}
+            {loading ? '正在关闭…' : confirmLabel}
           </button>
         </div>
       </div>

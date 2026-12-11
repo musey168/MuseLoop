@@ -236,7 +236,7 @@ describe('createBudgetMs', () => {
 
   it('derives the budget from the health value and reads health only once', async () => {
     const fetchMock = vi.fn(async (_url: string, _opts?: RequestInit) =>
-      jsonResponse({ status: 'ok', provider_init_timeout: 180 }),
+      jsonResponse({ status: '正常', provider_init_timeout: 180 }),
     )
     vi.stubGlobal('fetch', fetchMock)
     vi.resetModules()
@@ -250,7 +250,7 @@ describe('createBudgetMs', () => {
   })
 
   it('reads health once for concurrent callers', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ status: 'ok', provider_init_timeout: 60 }))
+    const fetchMock = vi.fn(async () => jsonResponse({ status: '正常', provider_init_timeout: 60 }))
     vi.stubGlobal('fetch', fetchMock)
     vi.resetModules()
     const mod = await import('../api')
@@ -276,7 +276,7 @@ describe('createBudgetMs', () => {
   })
 
   it('falls back when an older server omits the field or reports nonsense', async () => {
-    for (const payload of [{ status: 'ok' }, { provider_init_timeout: 'soon' }, { provider_init_timeout: 0 }]) {
+    for (const payload of [{ status: '正常' }, { provider_init_timeout: 'soon' }, { provider_init_timeout: 0 }]) {
       vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(payload)))
       vi.resetModules()
       const mod = await import('../api')
@@ -298,7 +298,7 @@ describe('a create call carries the derived budget end to end', () => {
   it('does not abort createSession before the server-sized deadline', async () => {
     const fetchMock = vi.fn((url: string, opts: RequestInit) => {
       if (String(url).includes('/health')) {
-        return Promise.resolve(jsonResponse({ status: 'ok', provider_init_timeout: 180 }))
+        return Promise.resolve(jsonResponse({ status: '正常', provider_init_timeout: 180 }))
       }
       // A create the server has not answered yet: resolve only on abort, so the
       // client's own deadline is the only thing that can settle this promise.
@@ -312,7 +312,7 @@ describe('a create call carries the derived budget end to end', () => {
     vi.resetModules()
     const mod = await import('../api')
 
-    let settled: 'pending' | 'aborted' = 'pending'
+    let settled: '等待中' | 'aborted' = '等待中'
     const pending = mod.api.createSession('antigravity', 'engineer').catch(() => {
       settled = 'aborted'
     })
@@ -324,11 +324,11 @@ describe('a create call carries the derived budget end to end', () => {
     // 90_000 was the old literal; a successful Antigravity init runs well past
     // it, so the request must still be in flight here.
     await vi.advanceTimersByTimeAsync(90_000)
-    expect(settled).toBe('pending')
+    expect(settled).toBe('等待中')
 
     // Still in flight just shy of the derived 780s budget, gone just after it.
     await vi.advanceTimersByTimeAsync(780_000 - 90_000 - 1)
-    expect(settled).toBe('pending')
+    expect(settled).toBe('等待中')
     await vi.advanceTimersByTimeAsync(2)
     await pending
     expect(settled).toBe('aborted')

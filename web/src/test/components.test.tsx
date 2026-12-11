@@ -18,11 +18,11 @@ describe('StatusBadge', () => {
 
   it('renders completed status', () => {
     render(<StatusBadge status="completed" />)
-    expect(screen.getByText('Completed')).toBeInTheDocument()
+    expect(screen.getByText('已完成')).toBeInTheDocument()
   })
 
   it('renders error status', () => {
-    render(<StatusBadge status="error" />)
+    render(<StatusBadge status="错误" />)
     expect(screen.getByText('Error')).toBeInTheDocument()
   })
 
@@ -33,7 +33,7 @@ describe('StatusBadge', () => {
 
   it('renders null status as unknown', () => {
     render(<StatusBadge status={null} />)
-    expect(screen.getByText('Unknown')).toBeInTheDocument()
+    expect(screen.getByText('未知')).toBeInTheDocument()
   })
 })
 
@@ -96,7 +96,7 @@ describe('ConfirmModal', () => {
         title="Delete Item"
         message="Are you sure?"
         details={[]}
-        confirmLabel="Delete"
+        confirmLabel="删除"
         variant="danger"
         loading={false}
         onConfirm={() => {}}
@@ -106,7 +106,7 @@ describe('ConfirmModal', () => {
     expect(screen.getByText('Delete Item')).toBeInTheDocument()
     expect(screen.getByText('Are you sure?')).toBeInTheDocument()
     expect(screen.getByText('Delete')).toBeInTheDocument()
-    expect(screen.getByText('Cancel')).toBeInTheDocument()
+    expect(screen.getByText('取消')).toBeInTheDocument()
   })
 
   it('does not render when closed', () => {
@@ -116,7 +116,7 @@ describe('ConfirmModal', () => {
         title="Delete Item"
         message="Are you sure?"
         details={[]}
-        confirmLabel="Delete"
+        confirmLabel="删除"
         variant="danger"
         loading={false}
         onConfirm={() => {}}
@@ -132,7 +132,7 @@ describe('ConfirmModal', () => {
         open={true}
         title="Confirm"
         message="Check details"
-        details={[{ label: 'Name', value: 'test-flow' }, { label: 'Schedule', value: '0 9 * * *' }]}
+        details={[{ label: '名称', value: 'test-flow' }, { label: '调度', value: '0 9 * * *' }]}
         confirmLabel="OK"
         variant="danger"
         loading={false}
@@ -140,9 +140,9 @@ describe('ConfirmModal', () => {
         onCancel={() => {}}
       />
     )
-    expect(screen.getByText('Name')).toBeInTheDocument()
+    expect(screen.getByText('名称')).toBeInTheDocument()
     expect(screen.getByText('test-flow')).toBeInTheDocument()
-    expect(screen.getByText('Schedule')).toBeInTheDocument()
+    expect(screen.getByText('调度')).toBeInTheDocument()
   })
 
   it('shows loading state', () => {
@@ -152,14 +152,14 @@ describe('ConfirmModal', () => {
         title="Deleting"
         message="Please wait"
         details={[]}
-        confirmLabel="Delete"
+        confirmLabel="删除"
         variant="danger"
         loading={true}
         onConfirm={() => {}}
         onCancel={() => {}}
       />
     )
-    const button = screen.getByText('Closing...').closest('button')
+    const button = screen.getByText('正在关闭…').closest('button')
     expect(button).toBeDisabled()
   })
 })

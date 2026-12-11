@@ -21,10 +21,10 @@ describe('client methods', () => {
   afterEach(() => { vi.restoreAllMocks(); mockFetch.mockReset() })
 
   it('installProfile sends {source} alone, and {source,provider} when given', async () => {
-    mockFetch.mockResolvedValueOnce(ok({ success: true, message: 'ok' }))
+    mockFetch.mockResolvedValueOnce(ok({ success: true, message: '正常' }))
     await api.installProfile('reviewer')
     expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ source: 'reviewer' })
-    mockFetch.mockResolvedValueOnce(ok({ success: true, message: 'ok' }))
+    mockFetch.mockResolvedValueOnce(ok({ success: true, message: '正常' }))
     await api.installProfile('https://example.com/p.md', 'claude_code')
     expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({ source: 'https://example.com/p.md', provider: 'claude_code' })
     expect(mockFetch.mock.calls[1][0]).toBe('/agents/profiles/install')
@@ -47,7 +47,7 @@ describe('client methods', () => {
   })
 
   it('getHealth reads /health', async () => {
-    mockFetch.mockResolvedValueOnce(ok({ status: 'ok', version: '2.5.4' }))
+    mockFetch.mockResolvedValueOnce(ok({ status: '正常', version: '2.5.4' }))
     expect((await api.getHealth()).version).toBe('2.5.4')
     expect(mockFetch.mock.calls[0][0]).toBe('/health')
   })
@@ -83,8 +83,8 @@ describe('prompt-preset persistence helpers', () => {
   it('ignores malformed JSON and non-preset entries', () => {
     localStorage.setItem(PROMPT_PRESETS_KEY, 'not json')
     expect(loadPromptPresets()).toEqual([])
-    localStorage.setItem(PROMPT_PRESETS_KEY, JSON.stringify([{ label: 'ok', text: 't' }, { label: 42 }, { text: 'no label' }, null]))
-    expect(loadPromptPresets()).toEqual([{ label: 'ok', text: 't' }])
+    localStorage.setItem(PROMPT_PRESETS_KEY, JSON.stringify([{ label: '正常', text: 't' }, { label: 42 }, { text: 'no label' }, null]))
+    expect(loadPromptPresets()).toEqual([{ label: '正常', text: 't' }])
   })
 })
 
@@ -92,7 +92,7 @@ describe('HealthCard', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
   it('shows backend, components and version', async () => {
-    vi.spyOn(api, 'getHealth').mockResolvedValue({ status: 'ok', terminal_backend: 'herdr', version: '2.5.4', components: { cao: 'ok', herdr: 'ok', claude: 'unavailable' } })
+    vi.spyOn(api, 'getHealth').mockResolvedValue({ status: '正常', terminal_backend: 'herdr', version: '2.5.4', components: { museloop: '正常', herdr: '正常', claude: 'unavailable' } })
     render(<HealthCard />)
     expect(await screen.findByText('herdr')).toBeTruthy()
     expect(screen.getByText('v2.5.4')).toBeTruthy()
@@ -100,7 +100,7 @@ describe('HealthCard', () => {
   })
 
   it('shows a binary that is not on PATH as neutral, and a failed probe in red', async () => {
-    vi.spyOn(api, 'getHealth').mockResolvedValue({ status: 'ok', terminal_backend: 'tmux', components: { herdr: 'unavailable', db: 'error' } })
+    vi.spyOn(api, 'getHealth').mockResolvedValue({ status: '正常', terminal_backend: 'tmux', components: { herdr: 'unavailable', db: 'error' } })
     render(<HealthCard />)
     const missing = await screen.findByText('herdr: not installed')
     expect(missing.className).toContain('text-gray-400')
@@ -112,7 +112,7 @@ describe('HealthCard', () => {
 describe('ConfirmModal accessibility', () => {
   afterEach(() => cleanup())
   it('is an alertdialog labelled by its title and message', () => {
-    render(<ConfirmModal open title="Shut down all sessions" message="This stops 5 sessions." onConfirm={() => {}} onCancel={() => {}} />)
+    render(<ConfirmModal open title="关闭全部会话" message="This stops 5 sessions." onConfirm={() => {}} onCancel={() => {}} />)
     const dlg = screen.getByRole('alertdialog', { name: 'Shut down all sessions' })
     expect(dlg.getAttribute('aria-modal')).toBe('true')
     expect(dlg.getAttribute('aria-describedby')).toBe('confirm-modal-message')

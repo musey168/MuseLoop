@@ -20,7 +20,7 @@ interface MoreScreenProps {
 
 export function MoreScreen({ items, locked, onNavigate }: MoreScreenProps) {
   return (
-    <ul aria-label="More pages" className="divide-y divide-gray-800 overflow-hidden rounded-xl border border-gray-800 bg-gray-900/60">
+    <ul aria-label="更多页面" className="divide-y divide-gray-800 overflow-hidden rounded-xl border border-gray-800 bg-gray-900/60">
       {items.map(item => (
         <li key={item.key}>
           <button

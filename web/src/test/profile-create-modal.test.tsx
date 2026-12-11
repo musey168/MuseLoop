@@ -393,8 +393,8 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
     // cannot clip it — find it by testid, not by DOM adjacency.
     const menu = screen.getByTestId('custom-select-menu')
     const texts = within(menu).getAllByRole('button').map(b => b.textContent)
-    // Uninstalled providers carry the 'Not installed' sublabel, same as Flows
-    expect(texts).toEqual(['(unset)', 'kiro_cli', 'claude_codeNot installed'])
+    // Uninstalled providers carry the '未安装' sublabel, same as Flows
+    expect(texts).toEqual(['（未设置）', 'kiro_cli', 'claude_codeNot installed'])
     // Uninstalled stays selectable
     fireEvent.click(within(menu).getAllByRole('button')[2])
     expect(trigger).toHaveTextContent('claude_code')
@@ -416,7 +416,7 @@ describe('ProfileCreateModal — from-scratch flow (stage 3)', () => {
     // Datalist attached with the three built-in roles
     expect(role).toHaveAttribute('list', 'field-role-suggestions')
     const datalist = screen.getByTestId('role-suggestions')
-    expect(Array.from(datalist.querySelectorAll('option')).map(o => o.getAttribute('value')))
+    expect(Array.from(datalist.querySelectorAll('option')).map(o => o.getAttribute('值')))
       .toEqual(['supervisor', 'developer', 'reviewer'])
     // Free text: a custom settings.json role is accepted
     fireEvent.change(role, { target: { value: 'my-custom-role' } })
@@ -657,7 +657,7 @@ describe('ProfileCreateModal — round-3 review fixes (#692)', () => {
     await act(async () => {})
 
     // POST parked on the gate: X must be inert, matching Cancel and backdrop
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: '关闭' }))
     expect(onClose).not.toHaveBeenCalled()
 
     await act(async () => { releasePost() })

@@ -10,15 +10,15 @@
 // terminal closes, so a 404 right after a step settles is retried a few times.
 // If there is still none, it looks at the screen once more: a step that timed
 // out or crashed keeps its terminal open, and then the view shows that screen
-// as "Terminal still open" until the terminal ends.
+// as "终端仍开着" until the terminal ends.
 //
 // It never opens a WebSocket and never attaches to the terminal, so it cannot
 // resize the agent's window or send it keys. The Agents tab's xterm view is not
 // used here.
 //
 // The `console` variant is the run page's large terminal: it fills its
-// container, says "Watch only", and shows whether it is following the output
-// or offers "Jump to latest" once the user has scrolled up. `onText` hands the
+// container, says "仅观察", and shows whether it is following the output
+// or offers "跳到最新" once the user has scrolled up. `onText` hands the
 // text on screen to the parent, for its Copy button.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -123,7 +123,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
           setReceivedAt(Date.now())
           setLiveError(null)
         } else {
-          setLiveError('The server sent an empty screen.')
+          setLiveError('服务器发来一屏空内容。')
         }
       } catch (e) {
         if (stopped) return
@@ -134,7 +134,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
         }
         // A 404 can come just after the terminal opened, before its id is saved
         // on the step: keep polling. Any other error is shown, and polling goes on.
-        if ((e as ApiError)?.status !== 404) setLiveError(errorText(e, 'Failed to read the screen'))
+        if ((e as ApiError)?.status !== 404) setLiveError(errorText(e, '读取屏幕失败'))
       } finally {
         inFlight = false
       }
@@ -173,7 +173,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
         setTranscript(
           next && typeof next.text === 'string'
             ? { kind: 'ready', transcript: next }
-            : { kind: 'error', message: 'The server sent an empty transcript.' },
+            : { kind: 'error', message: '服务器发来一份空记录。' },
         )
       } catch (e) {
         if (stopped) return
@@ -202,7 +202,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
           setTranscript({ kind: 'none' })
           return
         }
-        setTranscript({ kind: 'error', message: errorText(e, 'Failed to read the transcript') })
+        setTranscript({ kind: 'error', message: errorText(e, '读取记录失败') })
       }
     }
     void load()
@@ -264,17 +264,17 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
   let body: React.ReactNode
   let showsText = false
   if (mode === 'not-started') {
-    body = status('This step has not started.')
+    body = status('该步骤尚未开始。')
   } else if (mode === 'waiting') {
-    body = status("Waiting for the step's terminal.", Loader2, true)
+    body = status("等待该步骤的终端。", Loader2, true)
   } else if (mode === 'no-terminal') {
-    body = status('No transcript was saved for this step.')
+    body = status('该步骤没有保存记录。')
   } else if (mode === 'live' && !screen) {
-    body = liveError ? alert(liveError) : status("Waiting for the step's terminal.", Loader2, true)
+    body = liveError ? alert(liveError) : status("等待该步骤的终端。", Loader2, true)
   } else if (mode === 'transcript' && transcript.kind === 'loading') {
-    body = status('Loading the transcript...', Loader2, true)
+    body = status('正在加载记录…', Loader2, true)
   } else if (mode === 'transcript' && transcript.kind === 'none') {
-    body = status('No transcript was saved for this step.')
+    body = status('该步骤没有保存记录。')
   } else if (mode === 'transcript' && transcript.kind === 'error') {
     body = alert(transcript.message)
   } else {
@@ -285,7 +285,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
           ref={preRef}
           onScroll={onScroll}
           tabIndex={0}
-          aria-label={mode === 'live' ? `Live screen of step ${stepId}` : `Saved transcript of step ${stepId}`}
+          aria-label={mode === 'live' ? `步骤 ${stepId} 的实时画面` : `步骤 ${stepId} 的存档记录`}
           data-testid="step-terminal-text"
           className={
             isConsole
@@ -295,7 +295,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
         >
           {text || (
             <span className="italic text-gray-600">
-              {mode === 'live' ? 'Nothing on the screen yet.' : 'The transcript is empty.'}
+              {mode === 'live' ? '屏幕上还没有内容。' : '记录是空的。'}
             </span>
           )}
         </pre>
@@ -307,12 +307,12 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
   }
 
   const updatedSeconds = receivedAt != null ? Math.max(0, Math.floor((now - receivedAt) / 1000)) : null
-  const liveLabel = activity === 'running' ? 'Live' : 'Terminal still open'
+  const liveLabel = activity === 'running' ? '实时' : '终端仍未关闭'
 
   if (isConsole) {
     return (
       <section
-        aria-label={`Terminal of step ${stepId}`}
+        aria-label={`步骤 ${stepId} 的终端`}
         className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-800 bg-[#0b1016]"
         data-testid="step-terminal"
         data-mode={mode}
@@ -330,22 +330,22 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
                 <span
                   className="tabular-nums"
                   data-testid="step-terminal-updated"
-                  title={screen?.captured_at ? `Captured at ${screen.captured_at}` : undefined}
+                  title={screen?.captured_at ? `抓取于 ${screen.captured_at}` : undefined}
                 >
                   · updated {updatedSeconds} s ago
                 </span>
               )}
             </span>
           )}
-          {mode === 'transcript' && transcript.kind === 'ready' && <span className="shrink-0 text-gray-400">Saved transcript</span>}
-          {shown?.truncated && <Badge>Truncated</Badge>}
-          {shown?.redacted && <Badge>Secrets redacted</Badge>}
+          {mode === 'transcript' && transcript.kind === 'ready' && <span className="shrink-0 text-gray-400">已保存记录</span>}
+          {shown?.truncated && <Badge>已截断</Badge>}
+          {shown?.redacted && <Badge>密钥已脱敏</Badge>}
           <span
             className="inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-700 px-2 py-0.5 text-[11px] text-gray-400"
-            title="This view reads the screen. It cannot type into the agent's terminal or resize it."
+            title="此视图只读取屏幕内容，不能向智能体的终端输入，也不能调整窗口大小。"
             data-testid="step-terminal-watch-only"
           >
-            <Lock size={11} aria-hidden="true" /> Watch only
+            <Lock size={11} aria-hidden="true" /> 只读
           </span>
         </header>
         <div className={`relative min-h-0 flex-1 ${showsText ? '' : 'p-4'}`}>
@@ -356,7 +356,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
                 className="pointer-events-none absolute bottom-3 right-4 inline-flex items-center gap-1.5 rounded-full border border-blue-400/50 bg-[#10233f] px-3 py-1.5 text-xs font-semibold text-blue-200"
                 data-testid="step-terminal-following"
               >
-                <ArrowDown size={12} aria-hidden="true" /> Following the output
+                <ArrowDown size={12} aria-hidden="true" /> 正在跟随输出
               </span>
             )
           ) : (
@@ -365,7 +365,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
               onClick={jumpToLatest}
               className="absolute bottom-3 right-4 inline-flex items-center gap-1.5 rounded-full border border-blue-400/50 bg-[#10233f] px-3 py-1.5 text-xs font-semibold text-blue-200 hover:bg-[#15305a]"
             >
-              <ArrowDown size={12} aria-hidden="true" /> Jump to latest
+              <ArrowDown size={12} aria-hidden="true" /> 跳到最新
             </button>
           ))}
         </div>
@@ -375,7 +375,7 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
 
   return (
     <section
-      aria-label={`Terminal of step ${stepId}`}
+      aria-label={`步骤 ${stepId} 的终端`}
       className="overflow-hidden rounded-lg border border-gray-700/50 bg-[#0d1117]"
       data-testid="step-terminal"
       data-mode={mode}
@@ -392,14 +392,14 @@ function StepTerminalView({ runId, stepId, state, terminalId, runEnded, variant 
           <span
             className="text-gray-500 tabular-nums"
             data-testid="step-terminal-updated"
-            title={screen?.captured_at ? `Captured at ${screen.captured_at}` : undefined}
+            title={screen?.captured_at ? `抓取于 ${screen.captured_at}` : undefined}
           >
             Updated {updatedSeconds} s ago
           </span>
         )}
-        {mode === 'transcript' && transcript.kind === 'ready' && <span className="text-gray-400">Saved transcript</span>}
-        {shown?.truncated && <Badge>Truncated</Badge>}
-        {shown?.redacted && <Badge>Secrets redacted</Badge>}
+        {mode === 'transcript' && transcript.kind === 'ready' && <span className="text-gray-400">已保存记录</span>}
+        {shown?.truncated && <Badge>已截断</Badge>}
+        {shown?.redacted && <Badge>密钥已脱敏</Badge>}
       </header>
       <div className="min-h-16 p-3">{body}</div>
     </section>

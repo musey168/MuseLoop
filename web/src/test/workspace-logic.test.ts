@@ -30,8 +30,8 @@ describe('nextAttention', () => {
   })
 
   it('flags waiting immediately, even on first sight, and drops it once answered', () => {
-    expect(nextAttention(undefined, 'waiting_user_answer', undefined, false)).toBe('waiting')
-    expect(nextAttention('WAITING_USER_ANSWER', 'PROCESSING', 'waiting', false)).toBeUndefined()
+    expect(nextAttention(undefined, 'waiting_user_answer', undefined, false)).toBe('等待中')
+    expect(nextAttention('WAITING_USER_ANSWER', 'PROCESSING', '等待中', false)).toBeUndefined()
   })
 
   it('flags a move into ERROR, and keeps an unread flag until viewed', () => {
@@ -42,7 +42,7 @@ describe('nextAttention', () => {
 
   it('summarises by severity', () => {
     expect(strongest(['done', undefined, 'error'])).toBe('error')
-    expect(strongest(['done', 'waiting', 'error'])).toBe('waiting')
+    expect(strongest(['done', '等待中', 'error'])).toBe('等待中')
     expect(summaryStatus(['idle', 'processing'])).toBe('PROCESSING')
     expect(summaryStatus(['idle', 'waiting_user_answer', 'error'])).toBe('WAITING_USER_ANSWER')
     expect(summaryStatus([])).toBeNull()

@@ -49,10 +49,10 @@ describe('API wrapper', () => {
   it('revalidates a session response that started before a successful description PATCH', async () => {
     let finish!: (response: unknown) => void
     mockFetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
-    const reading = api.getSession('cao-demo')
-    mockResponse({ id: 'abcd1234', description: 'New' })
-    await api.updateTerminalDescription('abcd1234', 'New')
-    const fresh = { session: { name: 'cao-demo' }, terminals: [{ id: 'abcd1234', description: 'New' }] }
+    const reading = api.getSession('museloop-demo')
+    mockResponse({ id: 'abcd1234', description: '新建' })
+    await api.updateTerminalDescription('abcd1234', '新建')
+    const fresh = { session: { name: 'museloop-demo' }, terminals: [{ id: 'abcd1234', description: '新建' }] }
     mockResponse(fresh)
     finish({ ok: true, text: async () => JSON.stringify({ terminals: [{ id: 'abcd1234', description: 'Old' }] }) })
     expect(await reading).toEqual(fresh)
@@ -72,14 +72,14 @@ describe('API wrapper', () => {
       text: async () => {
         if (url.startsWith('/sessions/')) {
           if (++reads > 5) throw new Error('Too many reads')
-          await api.updateTerminalDescription('abcd1234', 'New')
+          await api.updateTerminalDescription('abcd1234', '新建')
           return JSON.stringify({ terminals: [{ description: 'Old' }] })
         }
-        return JSON.stringify({ id: 'abcd1234', description: 'New' })
+        return JSON.stringify({ id: 'abcd1234', description: '新建' })
       },
     }))
-    await expect(api.getSession('cao-demo')).rejects.toThrow('Session descriptions kept changing')
-    expect(mockFetch.mock.calls.filter(([url]) => url === '/sessions/cao-demo')).toHaveLength(3)
+    await expect(api.getSession('museloop-demo')).rejects.toThrow('Session descriptions kept changing')
+    expect(mockFetch.mock.calls.filter(([url]) => url === '/sessions/museloop-demo')).toHaveLength(3)
   })
 
   it('listProviders fetches /agents/providers', async () => {
@@ -323,7 +323,7 @@ describe('API wrapper', () => {
     mockResponse({ success: false })
     await expect(api.deleteTerminal('t1')).rejects.toMatchObject({
       status: 409,
-      message: 'Terminal cleanup is pending; retry delete',
+      message: '终端清理进行中，请稍后重试删除',
     })
   })
 

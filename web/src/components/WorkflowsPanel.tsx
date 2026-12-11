@@ -8,7 +8,7 @@
 //   plan id"), and the selected workflow on the right: its steps, Edit and
 //   Delete, the run form, a few numbers, and its recent runs. A run row opens
 //   the run page. Launching a run selects it too.
-// - The run page (RunDetail), with a run selected. Its "Workflows" back button
+// - The run page (RunDetail), with a run selected. Its "工作流" back button
 //   clears the selection. While a re-select of the same run is loading (after
 //   Cancel or Resume), the page keeps showing the run it had, so it does not
 //   flash.
@@ -70,7 +70,7 @@ function WorkflowsPage() {
     let cancelled = false
     api.listWorkflows()
       .then(rows => { if (!cancelled) { setDefs(rows); setDefsError(null) } })
-      .catch((e: any) => { if (!cancelled) setDefsError(e?.detail || e?.message || 'Failed to load workflows') })
+      .catch((e: any) => { if (!cancelled) setDefsError(e?.detail || e?.message || '加载工作流失败') })
       .finally(() => { if (!cancelled) setDefsLoading(false) })
     return () => { cancelled = true }
   }, [reloadKey])
@@ -86,8 +86,8 @@ function WorkflowsPage() {
     setSelected(name)
     showNotice(
       result?.status === 'pass_reserved'
-        ? { type: 'info', message: `Saved ${name}. It uses call types that are not built yet, so a run is refused until they are built.` }
-        : { type: 'success', message: `Saved workflow ${name}` },
+        ? { type: 'info', message: `已保存 ${name}。它用到了尚未实现的调用类型，实现前不会放行运行。` }
+        : { type: 'success', message: `工作流 ${name} 已保存` },
     )
   }
 
@@ -177,7 +177,7 @@ function WorkflowsPage() {
           onOpenRun={id => void selectWorkflowRun(id)}
           onUpgraded={name => {
             setReloadKey(k => k + 1)
-            showNotice({ type: 'success', message: `Upgraded ${name} to the current workflow format` })
+            showNotice({ type: 'success', message: `已将 ${name} 升级到当前工作流格式` })
           }}
         />
       ) : (
@@ -187,7 +187,7 @@ function WorkflowsPage() {
           ) : (
             <>
               <Inbox size={24} className="text-gray-600" aria-hidden="true" />
-              {defsLoading || loading ? 'Loading workflows…' : 'No workflows yet. Create one with New workflow.'}
+              {defsLoading || loading ? '正在加载工作流…' : '还没有工作流。用「新建工作流」创建一个。'}
             </>
           )}
         </section>
@@ -229,19 +229,19 @@ function RunPagePending({
         {error ? (
           <div role="alert" className="flex flex-col items-center gap-3 text-sm text-red-300">
             <span className="inline-flex items-center gap-2">
-              <AlertCircle size={16} aria-hidden="true" /> Could not load run {runId}: {error}
+              <AlertCircle size={16} aria-hidden="true" /> 无法加载运行 {runId}：{error}
             </span>
             <button
               type="button"
               onClick={onRetry}
               className="rounded-lg border border-gray-700 px-3 py-1.5 text-xs text-gray-200 hover:bg-gray-800"
             >
-              Try again
+              重试
             </button>
           </div>
         ) : (
           <div role="status" className="inline-flex items-center gap-2 text-sm text-gray-400">
-            <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" /> Loading run…
+            <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" /> 正在读取运行…
           </div>
         )}
       </div>

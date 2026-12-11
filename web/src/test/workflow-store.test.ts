@@ -59,7 +59,7 @@ describe('workflowRuns store slice (#504 / U8)', () => {
 
   it('clearSelectedRun resets the playback view', () => {
     useStore.setState({
-      selectedRun: { run_id: 'r1', workflow_name: 'w', state: 'running', started_at: '', tier: 'yaml', steps: [] },
+      selectedRun: { run_id: 'r1', workflow_name: 'w', state: '运行中', started_at: '', tier: 'yaml', steps: [] },
       wfEvents: [ev(1)],
       wfGaps: [{ after_seq: 1, before_seq: 3, missing_count: 1, reason: 'x' }],
       selectedIndex: 0,

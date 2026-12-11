@@ -23,12 +23,12 @@ export function DeleteWorkflowButton({ name, onDeleted }: DeleteWorkflowButtonPr
     setLoading(true)
     try {
       await api.deleteWorkflow(name)
-      showNotice({ type: 'success', message: `Deleted workflow ${name}` })
+      showNotice({ type: 'success', message: `已删除工作流 ${name}` })
       setOpen(false)
       onDeleted?.(name)
     } catch (e) {
       const err = e as ApiError
-      showNotice({ type: 'error', message: err?.detail || err?.message || 'Failed to delete the workflow' })
+      showNotice({ type: 'error', message: err?.detail || err?.message || '删除工作流失败' })
     } finally {
       setLoading(false)
     }
@@ -39,17 +39,17 @@ export function DeleteWorkflowButton({ name, onDeleted }: DeleteWorkflowButtonPr
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`Delete workflow ${name}`}
+        aria-label={`删除工作流 ${name}`}
         className="inline-flex items-center gap-1 rounded-lg border border-red-900/60 px-2 py-1 text-xs text-red-300 hover:bg-red-950/40"
       >
-        <Trash2 size={13} aria-hidden="true" /> Delete
+        <Trash2 size={13} aria-hidden="true" /> 删除
       </button>
       <ConfirmModal
         open={open}
-        title="Delete workflow"
-        message="This deletes the workflow file and removes it from the list. This cannot be undone."
-        details={[{ label: 'Workflow', value: name }]}
-        confirmLabel="Delete"
+        title="删除工作流"
+        message="这会删除工作流文件并把它从列表中移除，无法撤销。"
+        details={[{ label: '工作流', value: name }]}
+        confirmLabel="删除"
         variant="danger"
         loading={loading}
         confirmationText={name}

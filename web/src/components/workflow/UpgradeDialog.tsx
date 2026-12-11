@@ -22,7 +22,7 @@ export interface UpgradeDialogProps {
 }
 
 export const UPGRADE_STALE_MESSAGE =
-  'This workflow changed since the upgrade was shown. Close this and open the upgrade again.'
+  '显示升级预览后这个工作流被改过。请关闭后重新打开升级。'
 
 /**
  * Whether a failed upgrade is the file changing after its preview. The server says so
@@ -34,11 +34,11 @@ export function isStaleUpgrade(err: ApiError | undefined): boolean {
 
 /** The inline message for a failed upgrade. */
 export function describeUpgradeError(err: ApiError | undefined, name: string): string {
-  if (err?.status === 404) return `No workflow named '${name}' exists any more.`
+  if (err?.status === 404) return `已经没有名为 '${name}' 的工作流了。`
   // Only a stale file is fixed by reopening. Another 409 (a .py file with the same
   // name, a file outside the workflows folder) shows the server's reason.
   if (isStaleUpgrade(err)) return UPGRADE_STALE_MESSAGE
-  return err?.detail || err?.message || 'Failed to upgrade this workflow.'
+  return err?.detail || err?.message || '升级该工作流失败。'
 }
 
 function Source({ title, text, testid }: { title: string; text: string; testid: string }) {
@@ -103,7 +103,7 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label={`Upgrade ${name}`}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label={`升级 ${name}`}>
       <div className="absolute inset-0 bg-black/70" />
       <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-gray-700 bg-[#0d131d] shadow-2xl">
         <header className="flex items-center gap-3 border-b border-gray-800 px-5 py-3">
@@ -111,14 +111,14 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
             <ArrowUpCircle size={18} className="text-amber-300" aria-hidden="true" />
           </div>
           <h2 className="flex-1 text-base font-semibold text-white">
-            Upgrade <span className="font-mono">{name}</span>
+            升级 <span className="font-mono">{name}</span>
           </h2>
           <button
             ref={closeRef}
             type="button"
             onClick={saving ? undefined : onClose}
             disabled={saving}
-            aria-label="Close upgrade"
+            aria-label="关闭升级"
             className="rounded p-1 text-gray-400 hover:text-gray-200 disabled:opacity-50"
           >
             <X size={18} aria-hidden="true" />
@@ -130,18 +130,18 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
             <p role="alert" className="text-red-300">{loadError}</p>
           ) : !preview ? (
             <p role="status" className="flex items-center gap-2 text-gray-500">
-              <Loader2 size={14} className="animate-spin" aria-hidden="true" /> Reading the upgrade…
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" /> 正在读取升级预览…
             </p>
           ) : (
             <>
               <p className="text-xs text-gray-300" data-testid="upgrade-summary">
                 {preview.needs_upgrade
-                  ? `This file is written in YAML format ${preview.from_version}. The upgrade rewrites it in format ${preview.to_version}, giving every step a next that keeps the order it runs in today.`
-                  : `This file is already written in YAML format ${preview.to_version}. There is nothing to upgrade.`}
+                  ? `这个文件是 YAML 格式 ${preview.from_version}。升级会把它重写为格式 ${preview.to_version}，为每个步骤补上 next，保持现在的运行顺序。`
+                  : `这个文件已经是 YAML 格式 ${preview.to_version}，没有需要升级的内容。`}
               </p>
               {preview.removed_keys.length > 0 && (
                 <div role="note" data-testid="upgrade-removed" className="rounded-lg border border-gray-800 bg-gray-950/40 p-2 text-xs text-gray-300">
-                  <p>The upgrade drops these keys, which the old format ignored:</p>
+                  <p>升级会丢弃以下键（旧格式会忽略它们）：</p>
                   <ul className="mt-1 list-disc pl-5 font-mono">
                     {preview.removed_keys.map(key => <li key={key}>{key}</li>)}
                   </ul>
@@ -150,15 +150,15 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
               {preview.has_comments && (
                 <p role="note" data-testid="upgrade-comments" className="flex items-start gap-2 rounded-lg border border-amber-700/50 bg-amber-950/30 p-2 text-xs text-amber-200">
                   <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  This file has comments, and comments are not kept when the file is rewritten.
+                  这个文件里有注释，重写文件时注释不会保留。
                 </p>
               )}
               <div className="grid gap-3 lg:grid-cols-2">
-                <Source title="Now" text={preview.source} testid="upgrade-before" />
-                <Source title={`Format ${preview.to_version}`} text={preview.upgraded_source} testid="upgrade-after" />
+                <Source title="现在" text={preview.source} testid="upgrade-before" />
+                <Source title={`格式 ${preview.to_version}`} text={preview.upgraded_source} testid="upgrade-after" />
               </div>
               <p className="text-[11px] text-gray-500">
-                Runs that already started keep the version they started with. The file's path does not change:{' '}
+                已经开始的运行仍按启动时的版本执行。文件路径不变：{' '}
                 <code className="break-all font-mono text-gray-400">{preview.path}</code>
               </p>
             </>
@@ -173,7 +173,7 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
             disabled={saving}
             className="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700 disabled:opacity-50"
           >
-            Cancel
+            取消
           </button>
           <button
             type="button"
@@ -182,7 +182,7 @@ export function UpgradeDialog({ name, onClose, onUpgraded }: UpgradeDialogProps)
             className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowUpCircle size={14} aria-hidden="true" />}
-            {saving ? 'Saving…' : 'Save the upgrade'}
+            {saving ? '正在保存…' : '保存升级结果'}
           </button>
         </footer>
       </div>

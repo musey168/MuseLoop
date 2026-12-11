@@ -108,7 +108,7 @@ describe('InboxScreen', () => {
       { id: 'beta', name: 'beta', status: 'active' },
     ] }) })
     expect(screen.getByRole('button', { name: 'reviewer in alpha: 2 pending messages' })).toBeInTheDocument()
-    expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
+    expect(screen.queryByText('加载中…')).not.toBeInTheDocument()
 
     await act(async () => {
       resolveAlpha(detail('alpha', []))
@@ -141,7 +141,7 @@ describe('InboxScreen', () => {
     vi.spyOn(api, 'getSession').mockRejectedValue(new Error('unavailable'))
     render(<InboxScreen onOpenAgent={() => {}} />)
     await settle()
-    expect(screen.getByText('Could not read your agents. It will try again.')).toBeInTheDocument()
+    expect(screen.getByText('读取智能体失败，稍后会自动重试。')).toBeInTheDocument()
     expect(screen.queryByText(/showing the rest/)).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Agent inboxes' })).not.toBeInTheDocument()
   })
@@ -154,7 +154,7 @@ describe('InboxScreen', () => {
     await settle()
     await act(async () => { useStore.setState({ sessions: [{ id: 'alpha', name: 'alpha', status: 'active' }], connected: true }) })
     await settle()
-    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    expect(screen.getByText('加载中…')).toBeInTheDocument()
     expect(screen.queryByText('No agents are running.')).not.toBeInTheDocument()
     await act(async () => { resolveDetail(detail('alpha', [terminal('alpha', 'dev1', 'developer', 1)])) })
     expect(screen.getByRole('button', { name: 'developer in alpha: 1 pending message' })).toBeInTheDocument()
@@ -173,7 +173,7 @@ describe('InboxScreen', () => {
     useStore.setState({ sessions: [], connected: false })
     render(<InboxScreen onOpenAgent={() => {}} />)
     await settle()
-    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    expect(screen.getByText('加载中…')).toBeInTheDocument()
   })
 
   it('keeps Loading while the initial list fetch is pending, then reports failure and recovers on retry', async () => {
@@ -184,10 +184,10 @@ describe('InboxScreen', () => {
     vi.spyOn(api, 'getSession').mockResolvedValue(detail('alpha', [terminal('alpha', 'dev1', 'developer', 1)]))
     render(<InboxScreen onOpenAgent={() => {}} />)
     const firstFetch = useStore.getState().fetchSessions()
-    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    expect(screen.getByText('加载中…')).toBeInTheDocument()
     await act(async () => { rejectList(new Error('offline')); await firstFetch })
     expect(screen.getByText('Could not load agents. It will try again.')).toBeInTheDocument()
-    expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
+    expect(screen.queryByText('加载中…')).not.toBeInTheDocument()
     await act(async () => { await useStore.getState().fetchSessions() })
     await settle()
     expect(screen.getByRole('button', { name: 'developer in alpha: 1 pending message' })).toBeInTheDocument()

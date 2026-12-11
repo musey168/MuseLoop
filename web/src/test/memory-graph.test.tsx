@@ -1,7 +1,7 @@
 // Tests for the Memory panel's List⇄Graph toggle and the graph sub-view.
 //
 // Sigma needs a real WebGL2 context which jsdom lacks, so `sigma` is mocked
-// (mirroring cao_mcp_apps/src/graph/GraphView.test.tsx): the fake records the
+// (mirroring the deleted upstream GraphView test): the fake records the
 // graphology graph it was constructed with and lets tests simulate clickNode.
 // Assertions target the graph data + wired handlers + api calls, not canvas
 // pixels.
@@ -131,7 +131,7 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
   // text — but that same string also appears in the graph scope-guard message,
   // so target the FIRST match (the select trigger, rendered before the guard).
   function selectGlobalScope() {
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     // The dropdown option is a <button>; "global" also appears as text in the
     // guard message, so disambiguate by role.
     fireEvent.click(screen.getByRole('button', { name: 'global' }))
@@ -271,7 +271,7 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
     selectGlobalScope()
     await waitFor(() => expect(getLastSigma()).toBeDefined())
 
-    fireEvent.click(screen.getByText('Export to Obsidian'))
+    fireEvent.click(screen.getByText('导出到 Obsidian'))
 
     // Feedback goes through the shared store snackbar (rendered by <App>, not
     // this isolated panel), so assert on the store state.
@@ -407,7 +407,7 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
     await screen.findByText('project-conventions')
     fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
     // Pick the project scope; the panel defaults graphScopeId from MEMORIES.
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
 
     await waitFor(() => expect(getLastSigma()).toBeDefined())
@@ -429,7 +429,7 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
     fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
 
     // First select project so a scope_id ('my-proj') lands in shared state.
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
     await waitFor(() => expect(graphUrls.some(u => u.includes('scope=project'))).toBe(true))
     expect(graphUrls.some(u => u === '/graph/memory?scope=project&scope_id=my-proj')).toBe(true)
@@ -552,7 +552,7 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
     fireEvent.click(screen.getByRole('tab', { name: /graph/i }))
 
     // Start the (slow) project fetch.
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
 
     // Switch to global before the project fetch resolves; global resolves first
@@ -613,7 +613,7 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
 
     // Start the (slow, doomed) project fetch, then switch to global before it
     // settles. Global resolves first and renders its graph.
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
     fireEvent.click(screen.getByRole('button', { name: 'global' }))
@@ -671,7 +671,7 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
 
     // Start project (fetch A, loading=true), then switch to global (fetch B,
     // still pending). Both leave loading=true; the spinner is showing.
-    fireEvent.click(screen.getAllByText('All scopes')[0])
+    fireEvent.click(screen.getAllByText('全部范围')[0])
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
     fireEvent.click(screen.getByRole('button', { name: 'project' }))
     fireEvent.click(screen.getByRole('button', { name: 'global' }))
@@ -703,7 +703,7 @@ describe('MemoryPanel — List⇄Graph toggle & graph view', () => {
     selectGlobalScope()
     await waitFor(() => expect(getLastSigma()).toBeDefined())
 
-    fireEvent.click(screen.getByText('Export to Obsidian'))
+    fireEvent.click(screen.getByText('导出到 Obsidian'))
 
     await waitFor(() => expect(useStore.getState().snackbar).toBeTruthy())
     const snack = useStore.getState().snackbar!

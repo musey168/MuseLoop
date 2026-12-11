@@ -44,7 +44,7 @@ const MAX_ALLOWED_VALUES = 32
 const MAX_DESCRIPTION_CHARS = 200
 const INT_RE = /^-?[0-9]{1,18}$/
 
-const NAME_HINT = 'Start with a letter, then use up to 63 letters, digits, "_", "." or "-".'
+const NAME_HINT = '以字母开头，之后最多使用 63 个字母、数字、"_"、"." 或 "-"。'
 
 export function newParamRow(name = ''): ParamRow {
   return { name, type: 'string', required: false, default: '', allowed: '', description: '' }
@@ -93,22 +93,22 @@ function hasPlaceholder(value: string): boolean {
 }
 
 function defaultError(type: ParamType, value: string): string | null {
-  if (type === 'int') return INT_RE.test(value) ? null : 'Use a whole number, up to 18 digits.'
-  if (type === 'bool') return value === 'true' || value === 'false' ? null : 'Use true or false.'
-  if (LINE_BREAK_RE.test(value)) return 'Use one line.'
-  if (tooLong(value, MAX_PARAM_VALUE_CHARS)) return `Use at most ${MAX_PARAM_VALUE_CHARS} characters.`
+  if (type === 'int') return INT_RE.test(value) ? null : '请使用整数，最多 18 位。'
+  if (type === 'bool') return value === 'true' || value === 'false' ? null : '请使用 true 或 false。'
+  if (LINE_BREAK_RE.test(value)) return '请使用一行。'
+  if (tooLong(value, MAX_PARAM_VALUE_CHARS)) return `最多 ${MAX_PARAM_VALUE_CHARS} 个字符。`
   if (hasPlaceholder(value)) {
-    return "A default can't hold a {{...}} placeholder. It is copied into workflow steps, where values are fixed when the workflow is built."
+    return "默认值不能含 {{...}} 占位符：它会被复制进工作流步骤，而那些值在工作流构建时就固定了。"
   }
   return null
 }
 
 function allowedValueError(type: ParamType, value: string): string | null {
-  if (type === 'int') return INT_RE.test(value) ? null : 'Each allowed value must be a whole number, up to 18 digits.'
-  if (LINE_BREAK_RE.test(value)) return 'Use one line for each allowed value.'
-  if (tooLong(value, MAX_PARAM_VALUE_CHARS)) return `Each allowed value can have at most ${MAX_PARAM_VALUE_CHARS} characters.`
+  if (type === 'int') return INT_RE.test(value) ? null : '每个允许值都必须是整数，最多 18 位。'
+  if (LINE_BREAK_RE.test(value)) return '每个允许值请单独一行。'
+  if (tooLong(value, MAX_PARAM_VALUE_CHARS)) return `每个允许值最多 ${MAX_PARAM_VALUE_CHARS} 个字符。`
   if (hasPlaceholder(value)) {
-    return "An allowed value can't hold a {{...}} placeholder. Values are fixed when the workflow is built."
+    return "允许值不能含 {{...}} 占位符：这些值在工作流构建时就固定了。"
   }
   return null
 }
@@ -122,9 +122,9 @@ export function paramRowErrors(rows: ParamRow[]): ParamRowErrors[] {
   return rows.map(row => {
     const errors: ParamRowErrors = {}
 
-    if (row.name === '') errors.name = 'Enter a name.'
+    if (row.name === '') errors.name = '请输入名称。'
     else if (!PARAM_KEY_RE.test(row.name)) errors.name = NAME_HINT
-    else if (seen.has(row.name)) errors.name = 'Another param has this name.'
+    else if (seen.has(row.name)) errors.name = '已有同名参数。'
     seen.add(row.name)
 
     // The allowed values, compared the way the server compares them: an int by value.
@@ -132,24 +132,24 @@ export function paramRowErrors(rows: ParamRow[]): ParamRowErrors[] {
     let allowed: Set<string> | null = null
     const values = parseAllowed(row.allowed)
     if (values.length > 0) {
-      if (row.type === 'bool') errors.allowed = "A bool param can't have allowed values."
-      else if (values.length > MAX_ALLOWED_VALUES) errors.allowed = `Use at most ${MAX_ALLOWED_VALUES} allowed values.`
+      if (row.type === 'bool') errors.allowed = "布尔型参数不能设置允许值。"
+      else if (values.length > MAX_ALLOWED_VALUES) errors.allowed = `允许值最多 ${MAX_ALLOWED_VALUES} 个。`
       else {
         const problem = values.map(v => allowedValueError(row.type, v)).find(p => p !== null)
         if (problem) errors.allowed = problem
-        else if (new Set(values.map(key)).size !== values.length) errors.allowed = 'Each allowed value must be different.'
+        else if (new Set(values.map(key)).size !== values.length) errors.allowed = '每个允许值必须互不相同。'
         else allowed = new Set(values.map(key))
       }
     }
 
     if (row.default !== '') {
-      const problem = row.required ? "A required param can't have a default." : defaultError(row.type, row.default)
+      const problem = row.required ? "必填参数不能有默认值。" : defaultError(row.type, row.default)
       if (problem) errors.default = problem
-      else if (allowed && !allowed.has(key(row.default))) errors.default = 'Use one of the allowed values.'
+      else if (allowed && !allowed.has(key(row.default))) errors.default = '请使用允许值之一。'
     }
 
-    if (LINE_BREAK_RE.test(row.description)) errors.description = 'Use one line.'
-    else if (tooLong(row.description, MAX_DESCRIPTION_CHARS)) errors.description = `Use at most ${MAX_DESCRIPTION_CHARS} characters.`
+    if (LINE_BREAK_RE.test(row.description)) errors.description = '请使用一行。'
+    else if (tooLong(row.description, MAX_DESCRIPTION_CHARS)) errors.description = `最多 ${MAX_DESCRIPTION_CHARS} 个字符。`
 
     return errors
   })
@@ -186,7 +186,7 @@ function scalar(type: ParamType, value: string): string {
 }
 
 /**
- * The params block for `rows`, in the layout of the AWS examples, with every
+ * The params block for `rows`, in the layout of the upstream examples, with every
  * line ended by `eol`. No rows give no block.
  *
  * Entries are in row order. Inside an entry: description, type, required,
@@ -231,17 +231,17 @@ export type TextOnlyReason =
   | 'frontmatter-errors'
 
 export const TEXT_ONLY_REASONS: Record<TextOnlyReason, string> = {
-  'no-frontmatter': 'The text has no frontmatter.',
-  'line-breaks': 'The frontmatter has a line break this editor does not read.',
-  'key-form': "The frontmatter is written in a form this editor can't change safely.",
-  'duplicate-key': 'The frontmatter has more than one params key.',
-  'quoted-key': 'The params key is quoted.',
-  anchor: 'The params block uses a YAML anchor, alias or tag.',
-  'multi-line': 'A value in the params block runs onto another line.',
-  'other-value': 'Something other than a comment follows "params:" on its line.',
-  values: "The params block has a value this form can't show exactly.",
-  'block-errors': 'The params block has errors. The findings below list them.',
-  'frontmatter-errors': "The frontmatter has errors, so its params can't be read. The findings below list them.",
+  'no-frontmatter': '文本没有 frontmatter。',
+  'line-breaks': 'frontmatter 里存在本编辑器无法解析的换行。',
+  'key-form': "frontmatter 的写法本编辑器无法安全修改。",
+  'duplicate-key': 'frontmatter 里有多个 params 键。',
+  'quoted-key': 'params 键被加了引号。',
+  anchor: 'params 块使用了 YAML 锚点、别名或标签。',
+  'multi-line': 'params 块里有值跨了行。',
+  'other-value': '「params:」所在行后面跟的不是注释。',
+  values: "params 块里有本表单无法精确显示的值。",
+  'block-errors': 'params 块存在错误，下方列出了具体问题。',
+  'frontmatter-errors': 'frontmatter 有错误，因此读不到 params，具体问题见下方列表。',
 }
 
 type Eol = '\n' | '\r\n'
@@ -517,7 +517,7 @@ export interface ParamSuggestions {
  * when the text assigns it as a shell variable, when it looks like a secret,
  * when its lower-case form is not a valid param name, or when a row covers it:
  * its lower-case form equals the row's name or ends with "_" and the row's
- * name, so a `region` row covers AWS_REGION.
+ * name, so a `region` row covers the region setting.
  */
 export function suggestParams(text: string, rows: ParamRow[]): ParamSuggestions {
   const assigned = new Set<string>()

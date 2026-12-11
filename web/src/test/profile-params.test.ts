@@ -123,24 +123,24 @@ describe('writeParamsBlock', () => {
 
 describe('the row rules', () => {
   it('a name is required, follows the name rule, and no two rows share one', () => {
-    expect(errorsOf(row({ name: '' }))[0].name).toBe('Enter a name.')
+    expect(errorsOf(row({ name: '' }))[0].name).toBe('请输入名称。')
     for (const bad of ['1st', '_x', 'has space', 'a'.repeat(65), 'a:b']) {
       expect(errorsOf(row({ name: bad }))[0].name).toMatch(/^Start with a letter/)
     }
     for (const good of ['a', 'table_name', 'aws.region', 'key-type', 'A'.repeat(64)]) expect(errorsOf(row({ name: good }))[0]).toEqual({})
-    expect(errorsOf(row({ name: 'limit' }), row({ name: 'limit' })).map(e => e.name)).toEqual([undefined, 'Another param has this name.'])
+    expect(errorsOf(row({ name: 'limit' }), row({ name: 'limit' })).map(e => e.name)).toEqual([undefined, '已有同名参数。'])
   })
 
   it('checking required clears the default, and a required row with a default is an error', () => {
     expect(updateParamRow(row({ name: 'x', default: 'orders' }), { required: true })).toMatchObject({ required: true, default: '' })
-    expect(errorsOf(row({ name: 'x', required: true, default: 'orders' }))[0].default).toBe("A required param can't have a default.")
+    expect(errorsOf(row({ name: 'x', required: true, default: 'orders' }))[0].default).toBe("必填参数不能有默认值。")
   })
 
   it('type bool clears the allowed values and keeps only a true or false default', () => {
     expect(updateParamRow(row({ name: 'x', allowed: 'a, b', default: 'a' }), { type: 'bool' })).toMatchObject({ allowed: '', default: '' })
     expect(updateParamRow(row({ name: 'x', default: 'true' }), { type: 'bool' })).toMatchObject({ default: 'true' })
-    expect(errorsOf(row({ name: 'x', type: 'bool', default: 'yes' }))[0].default).toBe('Use true or false.')
-    expect(errorsOf(row({ name: 'x', type: 'bool', allowed: 'true' }))[0].allowed).toBe("A bool param can't have allowed values.")
+    expect(errorsOf(row({ name: 'x', type: 'bool', default: 'yes' }))[0].default).toBe('请使用 true 或 false。')
+    expect(errorsOf(row({ name: 'x', type: 'bool', allowed: 'true' }))[0].allowed).toBe("布尔型参数不能设置允许值。")
   })
 
   it('type int takes a whole number of up to 18 digits, as the default and as each allowed value', () => {
@@ -148,11 +148,11 @@ describe('the row rules', () => {
       expect(errorsOf(row({ name: 'n', type: 'int', default: good }))[0]).toEqual({})
     }
     for (const bad of ['1.5', '1e3', ' 1', '+1', 'ten', '9'.repeat(19)]) {
-      expect(errorsOf(row({ name: 'n', type: 'int', default: bad }))[0].default).toBe('Use a whole number, up to 18 digits.')
+      expect(errorsOf(row({ name: 'n', type: 'int', default: bad }))[0].default).toBe('请使用整数，最多 18 位。')
     }
-    expect(errorsOf(row({ name: 'n', type: 'int', allowed: '1, x' }))[0].allowed).toBe('Each allowed value must be a whole number, up to 18 digits.')
+    expect(errorsOf(row({ name: 'n', type: 'int', allowed: '1, x' }))[0].allowed).toBe('每个允许值都必须是整数，最多 18 位。')
     // Compared by value, as the server compares ints.
-    expect(errorsOf(row({ name: 'n', type: 'int', allowed: '1, 01' }))[0].allowed).toBe('Each allowed value must be different.')
+    expect(errorsOf(row({ name: 'n', type: 'int', allowed: '1, 01' }))[0].allowed).toBe('每个允许值必须互不相同。')
     expect(errorsOf(row({ name: 'n', type: 'int', allowed: '1, 2', default: '02' }))[0]).toEqual({})
   })
 
@@ -161,7 +161,7 @@ describe('the row rules', () => {
     expect(defaultError('x'.repeat(512))).toBeUndefined()
     expect(defaultError('🚀'.repeat(512))).toBeUndefined()
     expect(defaultError('x'.repeat(513))).toBe('Use at most 512 characters.')
-    expect(defaultError('a\nb')).toBe('Use one line.')
+    expect(defaultError('a\nb')).toBe('请使用一行。')
     expect(defaultError('{{ workflow.inputs.table }}')).toMatch(/^A default can't hold a \{\{\.\.\.\}\} placeholder/)
     expect(defaultError('{{\t }}')).toMatch(/placeholder/)
     expect(defaultError('{x} and {{}}')).toBeUndefined()
@@ -176,15 +176,15 @@ describe('the row rules', () => {
     const values = Array.from({ length: 33 }, (_, i) => `v${i}`)
     expect(errorsOf(row({ name: 's', allowed: values.join(', ') }))[0].allowed).toBe('Use at most 32 allowed values.')
     expect(errorsOf(row({ name: 's', allowed: values.slice(0, 32).join(', ') }))[0]).toEqual({})
-    expect(errorsOf(row({ name: 's', allowed: 'S, N, S' }))[0].allowed).toBe('Each allowed value must be different.')
-    expect(errorsOf(row({ name: 's', allowed: 'S, N', default: 'B' }))[0].default).toBe('Use one of the allowed values.')
+    expect(errorsOf(row({ name: 's', allowed: 'S, N, S' }))[0].allowed).toBe('每个允许值必须互不相同。')
+    expect(errorsOf(row({ name: 's', allowed: 'S, N', default: 'B' }))[0].default).toBe('请使用允许值之一。')
     expect(errorsOf(row({ name: 's', allowed: 'S, N', default: 'N' }))[0]).toEqual({})
   })
 
   it('a description is one line of at most 200 characters', () => {
     expect(errorsOf(row({ name: 'd', description: 'x'.repeat(200) }))[0]).toEqual({})
     expect(errorsOf(row({ name: 'd', description: 'x'.repeat(201) }))[0].description).toBe('Use at most 200 characters.')
-    expect(errorsOf(row({ name: 'd', description: 'a\rb' }))[0].description).toBe('Use one line.')
+    expect(errorsOf(row({ name: 'd', description: 'a\rb' }))[0].description).toBe('请使用一行。')
   })
 
   it.each([
@@ -192,15 +192,15 @@ describe('the row rules', () => {
     ['NEL', '\u0085'], ['LS', '\u2028'], ['PS', '\u2029'],
   ])('a default, an allowed value and a description with %s are not one line', (_label, lineBreak) => {
     const value = `a${lineBreak}b`
-    expect(errorsOf(row({ name: 'd', default: value }))[0].default).toBe('Use one line.')
-    expect(errorsOf(row({ name: 'e', allowed: `ok, ${value}` }))[0].allowed).toBe('Use one line for each allowed value.')
-    expect(errorsOf(row({ name: 't', description: value }))[0].description).toBe('Use one line.')
+    expect(errorsOf(row({ name: 'd', default: value }))[0].default).toBe('请使用一行。')
+    expect(errorsOf(row({ name: 'e', allowed: `ok, ${value}` }))[0].allowed).toBe('每个允许值请单独一行。')
+    expect(errorsOf(row({ name: 't', description: value }))[0].description).toBe('请使用一行。')
   })
 
   it('hasParamRowErrors is true for any row error and for more than 32 rows', () => {
     expect(hasParamRowErrors([])).toBe(false)
-    expect(hasParamRowErrors([row({ name: 'ok' })])).toBe(false)
-    expect(hasParamRowErrors([row({ name: 'ok' }), row({ name: '' })])).toBe(true)
+    expect(hasParamRowErrors([row({ name: '正常' })])).toBe(false)
+    expect(hasParamRowErrors([row({ name: '正常' }), row({ name: '' })])).toBe(true)
     expect(hasParamRowErrors(Array.from({ length: 33 }, (_, i) => row({ name: `p${i}` })))).toBe(true)
   })
 })

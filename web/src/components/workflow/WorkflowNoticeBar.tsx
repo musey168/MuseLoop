@@ -53,7 +53,7 @@ export function WorkflowNoticeBar() {
       <button
         type="button"
         onClick={hide}
-        aria-label="Dismiss message"
+        aria-label="关闭提示"
         className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"
       >
         <X size={14} aria-hidden="true" />

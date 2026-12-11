@@ -63,7 +63,7 @@ describe('buildFlow', () => {
       'get>d:get', 'd:get>exception', 'd:get>check-dlq', 'check-dlq>step-4', 'exception>step-4', 'step-4>step-4:end',
     ])
     expect(model.variables.map(v => [v.key, v.choices.map(c => c.label)])).toEqual([
-      ['get.location', ['"Failure"', 'anything else']],
+      ['get.location', ['"Failure"', '其它情况']],
     ])
   })
 
@@ -95,7 +95,7 @@ describe('buildFlow', () => {
       step('b'),
     ])
     expect(model.decisions[0].open).toBe(true)
-    expect(model.edges.filter(e => e.to === 'd:check:end').map(e => e.label)).toEqual(['no case matches'])
+    expect(model.edges.filter(e => e.to === 'd:check:end').map(e => e.label)).toEqual(['无匹配分支'])
   })
 
   it('keeps a `when` guard on the step it guards, not as a branch of its own', () => {
@@ -192,7 +192,7 @@ describe('whatIf and the path', () => {
   })
 
   it('compares the way the engine does', () => {
-    expect(branchHolds('contains', 'stuck', 'STUCK orders')).toBe(true)
+    expect(branchHolds('包含', 'stuck', 'STUCK orders')).toBe(true)
     expect(branchHolds('!contains', 'stuck', null)).toBe(true)
     expect(branchHolds('==', 'x', null)).toBe(false)
     expect(branchHolds('>', '1', '2')).toBe(true)
@@ -306,7 +306,7 @@ describe('whatIf and the path', () => {
     it('Run history reads the taken case as the first case target the run reached', () => {
       const pass = runStates([{ id: 'check', state: 'completed' }, { id: 'report', state: 'completed' }, { id: 'escalate', state: 'completed' }])
       expect(hot(onPath(REJOIN, pass))).toEqual(['check>d:check', 'd:check>report', 'report>escalate', 'escalate>escalate:end'])
-      const fail = runStates([{ id: 'check', state: 'completed' }, { id: 'report', state: 'skipped' }, { id: 'escalate', state: 'completed' }])
+      const fail = runStates([{ id: 'check', state: 'completed' }, { id: 'report', state: '已跳过' }, { id: 'escalate', state: 'completed' }])
       expect(hot(onPath(REJOIN, fail))).toEqual(['check>d:check', 'd:check>escalate', 'escalate>escalate:end'])
     })
 
@@ -333,8 +333,8 @@ describe('whatIf and the path', () => {
   })
 
   it("reads a run's step rows as node states", () => {
-    expect(runStates([{ id: 'a', state: 'completed' }, { id: 'b', state: 'skipped' }, { id: 'c', state: 'failed' }, { id: 'd', state: 'pending' }]))
-      .toEqual({ a: 'run', b: 'skip', c: 'fail', d: 'none' })
+    expect(runStates([{ id: 'a', state: 'completed' }, { id: 'b', state: '已跳过' }, { id: 'c', state: '失败' }, { id: 'd', state: '等待中' }]))
+      .toEqual({ a: 'run', b: 'skip', c: 'fail', d: '无' })
   })
 })
 
@@ -413,8 +413,8 @@ describe('FlowModal', () => {
     vi.spyOn(api, 'inspectWorkflowRun').mockImplementation(async id => ({
       run_id: id, workflow_name: 'wf', state: 'completed', started_at: '', tier: 'yaml',
       steps: id === 'run-a'
-        ? [{ id: 'get', state: 'completed', attempts: 1 }, { id: 'check-dlq', state: 'skipped', attempts: 0 }, { id: 'exception', state: 'completed', attempts: 1 }, { id: 'step-4', state: 'completed', attempts: 1 }]
-        : [{ id: 'get', state: 'failed', attempts: 1 }, { id: 'check-dlq', state: 'pending', attempts: 0 }, { id: 'exception', state: 'pending', attempts: 0 }, { id: 'step-4', state: 'pending', attempts: 0 }],
+        ? [{ id: 'get', state: 'completed', attempts: 1 }, { id: 'check-dlq', state: '已跳过', attempts: 0 }, { id: 'exception', state: 'completed', attempts: 1 }, { id: 'step-4', state: 'completed', attempts: 1 }]
+        : [{ id: 'get', state: '失败', attempts: 1 }, { id: 'check-dlq', state: '等待中', attempts: 0 }, { id: 'exception', state: '等待中', attempts: 0 }, { id: 'step-4', state: '等待中', attempts: 0 }],
     }))
     vi.spyOn(api, 'getWorkflowRunEvents').mockResolvedValue({ events: [], gaps: [], next_after_seq: null })
   })
@@ -424,7 +424,7 @@ describe('FlowModal', () => {
   })
 
   const open = (onClose = vi.fn(), onOpenRun = vi.fn()) => {
-    render(<FlowModal name="wf" kind="yaml" model={buildFlow(STEPS)} runs={[run('run-a', 'completed', 1000), run('run-b', 'failed', 5000)]} onClose={onClose} onOpenRun={onOpenRun} />)
+    render(<FlowModal name="wf" kind="yaml" model={buildFlow(STEPS)} runs={[run('run-a', 'completed', 1000), run('run-b', '失败', 5000)]} onClose={onClose} onOpenRun={onOpenRun} />)
     return { onClose, onOpenRun }
   }
 
@@ -433,12 +433,12 @@ describe('FlowModal', () => {
     expect(screen.getByRole('dialog', { name: 'Flow of wf' })).toBeInTheDocument()
     expect(screen.getByTestId('flow-node-exception')).toHaveAttribute('data-state', 'run')
     expect(screen.getByTestId('flow-node-check-dlq')).toHaveAttribute('data-state', 'skip')
-    expect(screen.getByTestId('flow-node-exception')).toHaveTextContent('would run')
+    expect(screen.getByTestId('flow-node-exception')).toHaveTextContent('将运行')
     // Each case labels its own edge out of the diamond.
     expect(screen.getByTestId('flow-edge-label-d:get-exception')).toHaveTextContent('location is Failure')
     expect(screen.getByTestId('flow-edge-label-d:get-check-dlq')).toHaveTextContent('otherwise')
 
-    fireEvent.click(screen.getByRole('button', { name: 'anything else' }))
+    fireEvent.click(screen.getByRole('button', { name: '其它情况' }))
     expect(screen.getByTestId('flow-node-exception')).toHaveAttribute('data-state', 'skip')
     expect(screen.getByTestId('flow-node-check-dlq')).toHaveAttribute('data-state', 'run')
     expect(screen.getByTestId('flow-edge-d:get-check-dlq')).toHaveAttribute('data-hot', 'true')
@@ -448,8 +448,8 @@ describe('FlowModal', () => {
     const { onOpenRun } = open()
     fireEvent.click(await screen.findByTestId('flow-run-run-b'))
     await waitFor(() => expect(screen.getByTestId('flow-node-get')).toHaveAttribute('data-state', 'fail'))
-    expect(screen.getByTestId('flow-node-exception')).toHaveAttribute('data-state', 'none')
-    expect(screen.getByRole('button', { name: 'Run history' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('flow-node-exception')).toHaveAttribute('data-state', '无')
+    expect(screen.getByRole('button', { name: '运行历史' })).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(screen.getByTestId('flow-run-run-a'))
     await waitFor(() => expect(screen.getByTestId('flow-node-exception')).toHaveAttribute('data-state', 'run'))
@@ -487,7 +487,7 @@ describe('FlowModal', () => {
     expect(screen.getByTestId('flow-card')).toHaveTextContent('Runs if location is Failure (from check)')
   })
 
-  it('ends a decision path in a "Run ends" box, lit when that case is taken', () => {
+  it('ends a decision path in a "运行结束" box, lit when that case is taken', () => {
     const model = buildFlow([
       step('get', {
         output_schema: SCHEMA,
@@ -500,7 +500,7 @@ describe('FlowModal', () => {
     const box = screen.getByTestId('flow-end-d:get')
     expect(box).toHaveTextContent('Run ends')
     expect(box).not.toHaveAttribute('data-hot')
-    fireEvent.click(screen.getByRole('button', { name: 'anything else' }))
+    fireEvent.click(screen.getByRole('button', { name: '其它情况' }))
     expect(screen.getByTestId('flow-end-d:get')).toHaveAttribute('data-hot', 'true')
     expect(screen.getByTestId('flow-node-a')).toHaveAttribute('data-state', 'skip')
   })
@@ -522,13 +522,13 @@ describe('FlowModal', () => {
 
 describe('FlowModal on a decision into a guarded step', () => {
   const skippedEvent = (seq: number, stepId: string, reason: string) => ({
-    run_id: 'run-t', seq, event_type: 'step.skipped', event_schema_version: 1, ts: '', step_id: stepId, state: 'skipped', reason,
+    run_id: 'run-t', seq, event_type: 'step.skipped', event_schema_version: 1, ts: '', step_id: stepId, state: '已跳过', reason,
   })
   const inspection = (replaceState: string, notifyState = 'completed') => ({
     run_id: 'run-t', workflow_name: 'wf', state: 'completed', started_at: '', tier: 'yaml',
     steps: [
       { id: 'triage', state: 'completed', attempts: 1 },
-      { id: 'refund', state: 'skipped', attempts: 0 },
+      { id: 'refund', state: '已跳过', attempts: 0 },
       { id: 'replace', state: replaceState, attempts: replaceState === 'completed' ? 1 : 0 },
       { id: 'notify', state: notifyState, attempts: notifyState === 'completed' ? 1 : 0 },
     ],
@@ -560,7 +560,7 @@ describe('FlowModal on a decision into a guarded step', () => {
   })
 
   it("Run history: a step its guard skipped stays on the run's path", async () => {
-    vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(inspection('skipped'))
+    vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(inspection('已跳过'))
     vi.spyOn(api, 'getWorkflowRunEvents').mockResolvedValue({
       events: [skippedEvent(4, 'refund', 'not_on_path'), skippedEvent(5, 'replace', 'condition_false')],
       gaps: [],
@@ -576,7 +576,7 @@ describe('FlowModal on a decision into a guarded step', () => {
   })
 
   it('Run history: reads every event page, and leaves a step another path skipped off the path', async () => {
-    vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(inspection('skipped', 'skipped'))
+    vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(inspection('已跳过', '已跳过'))
     const pages = vi.spyOn(api, 'getWorkflowRunEvents')
       .mockResolvedValueOnce({ events: [skippedEvent(4, 'refund', 'not_on_path')], gaps: [], next_after_seq: 4 })
       .mockResolvedValueOnce({ events: [skippedEvent(5, 'replace', 'not_on_path')], gaps: [], next_after_seq: null })
@@ -589,7 +589,7 @@ describe('FlowModal on a decision into a guarded step', () => {
   })
 
   it('Run history: draws the run without the guard skips when its events cannot be read', async () => {
-    vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(inspection('skipped'))
+    vi.spyOn(api, 'inspectWorkflowRun').mockResolvedValue(inspection('已跳过'))
     vi.spyOn(api, 'getWorkflowRunEvents').mockRejectedValue(new Error('offline'))
     openTriage()
     fireEvent.click(await screen.findByTestId('flow-run-run-t'))
@@ -622,6 +622,6 @@ describe('the flow from the workflow page', () => {
     fireEvent.keyDown(document.body, { key: 'f' })
     expect(screen.getByRole('dialog', { name: 'Flow of wf' })).toBeInTheDocument()
     // History is off when the workflow has no runs.
-    expect(screen.getByRole('button', { name: 'Run history' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '运行历史' })).toBeDisabled()
   })
 })

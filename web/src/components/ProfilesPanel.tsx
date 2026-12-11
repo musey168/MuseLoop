@@ -29,10 +29,10 @@ type InstallNotice = { kind: 'success' | 'error'; message: string }
 const errorNotice = (message: string): InstallNotice => ({ kind: 'error', message })
 const PROFILE_STEM_RE = /^[A-Za-z0-9_-]{1,64}$/
 export function profileFileProblem(file: File): string | null {
-  if (!file.name.endsWith('.md')) return 'not a .md file'
+  if (!file.name.endsWith('.md')) return '不是 .md 文件'
   const stem = file.name.slice(0, -'.md'.length)
-  if (!PROFILE_STEM_RE.test(stem)) return 'file name must match [A-Za-z0-9_-]{1,64}.md'
-  if (file.size > PROFILE_FILE_MAX_BYTES) return 'larger than 256 KiB'
+  if (!PROFILE_STEM_RE.test(stem)) return '文件名须匹配 [A-Za-z0-9_-]{1,64}.md'
+  if (file.size > PROFILE_FILE_MAX_BYTES) return '超过 256 KiB'
   return null
 }
 
@@ -104,27 +104,27 @@ function ParamsList({ params, editable }: { params: AgentProfileDetail['params']
     <div data-testid="profile-params">
       <div className="flex items-center gap-1.5 text-xs text-gray-500 uppercase tracking-wide mb-1.5">
         <SlidersHorizontal size={12} />
-        Params
+        参数
       </div>
       {declared.length === 0 ? (
         <p className="text-sm text-gray-500">
           {editable
-            ? 'This profile declares no params. Edit it to add some.'
-            : 'This profile declares no params. Clone it to add some.'}
+            ? '该配置档案没有声明参数。编辑它即可添加。'
+            : '该配置档案没有声明参数。克隆一份即可添加。'}
         </p>
       ) : (
-        <ul aria-label="Params" className="space-y-1.5">
+        <ul aria-label="参数" className="space-y-1.5">
           {declared.map(p => (
             <li key={p.name} data-testid="profile-param" data-name={p.name} className="text-sm">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-mono text-gray-200">
                   {p.name}
                   {p.required && <span aria-hidden="true" className="ml-0.5 text-red-400">*</span>}
-                  {p.required && <span className="sr-only"> (required)</span>}
+                  {p.required && <span className="sr-only">（必填）</span>}
                 </span>
                 <span className="text-xs text-gray-500">{p.type}</span>
-                {p.default !== null && <span className="text-xs text-gray-400">default: <span className="font-mono">{p.default}</span></span>}
-                {p.enum && <span className="text-xs text-gray-400">allowed: <span className="font-mono">{p.enum.join(', ')}</span></span>}
+                {p.default !== null && <span className="text-xs text-gray-400">默认：<span className="font-mono">{p.default}</span></span>}
+                {p.enum && <span className="text-xs text-gray-400">允许值：<span className="font-mono">{p.enum.join(', ')}</span></span>}
               </div>
               {p.description && <div className="text-xs text-gray-500">{p.description}</div>}
             </li>
@@ -168,7 +168,7 @@ function ProfileDetail({
     setDetail(null)
     api.getProfile(row.name)
       .then(d => { if (!cancelled) setDetail(d) })
-      .catch(e => { if (!cancelled) setError(e?.detail || e?.message || 'Failed to load profile') })
+      .catch(e => { if (!cancelled) setError(e?.detail || e?.message || '加载配置档案失败') })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [row.name])
@@ -189,28 +189,28 @@ function ProfileDetail({
                 onClick={() => onEdit(row.name)}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
               >
-                <FilePen size={12} /> Edit
+                <FilePen size={12} /> 编辑
               </button>
               <button
                 onClick={() => onClone(row.name)}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
               >
-                <CopyPlus size={12} /> Clone
+                <CopyPlus size={12} /> 克隆
               </button>
               <button
                 onClick={() => onDelete(row.name)}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-red-300 bg-red-900/30 hover:bg-red-900/50 rounded-lg transition-colors"
               >
-                <Trash2 size={12} /> Delete
+                <Trash2 size={12} /> 删除
               </button>
             </>
           ) : (
             <button
               onClick={() => onClone(row.name)}
-              title="This profile is read-only; create an editable copy in the local store."
+              title="该配置档案是只读的；可在本地库中创建一个可编辑副本。"
               className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
             >
-              <CopyPlus size={12} /> Clone to customise
+              <CopyPlus size={12} /> 克隆后自定义
             </button>
           )}
         </div>
@@ -230,14 +230,14 @@ function ProfileDetail({
         <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-900/20 border border-amber-700/40 text-amber-300 text-xs">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
           <span>
-            Also defined in: {duplicatedIn.join(', ')}. The <span className="font-mono">{row.source}</span> copy is what loads.
+            也定义于：{duplicatedIn.join('、')}。实际加载的是 <span className="font-mono">{row.source}</span> 副本。
           </span>
         </div>
       )}
 
       {loading && (
         <div className="flex items-center gap-2 text-sm text-gray-500" data-testid="detail-loading">
-          <Loader2 size={14} className="animate-spin" /> Loading profile…
+          <Loader2 size={14} className="animate-spin" /> 正在读取档案…
         </div>
       )}
 
@@ -251,12 +251,12 @@ function ProfileDetail({
       {detail && (
         <>
           <div className="grid grid-cols-2 gap-4">
-            <DetailField label="Provider" value={detail.provider} />
-            <DetailField label="Model" value={detail.model} />
-            <DetailField label="Role" value={detail.role} />
+            <DetailField label="提供方" value={detail.provider} />
+            <DetailField label="模型" value={detail.model} />
+            <DetailField label="角色" value={detail.role} />
           </div>
-          <ChipList label="Tags" icon={<Tag size={12} />} items={detail.tags ?? []} />
-          <ChipList label="Capabilities" icon={<Wrench size={12} />} items={detail.capabilities ?? []} />
+          <ChipList label="标签" icon={<Tag size={12} />} items={detail.tags ?? []} />
+          <ChipList label="能力" icon={<Wrench size={12} />} items={detail.capabilities ?? []} />
           <ParamsList params={detail.params} editable={row.source === 'local'} />
         </>
       )}
@@ -330,7 +330,7 @@ export function ProfilesPanel() {
       })
       .catch(e => {
         if (!token.isCurrent()) return false
-        setCatalogError(e?.detail || e?.message || 'Failed to load profiles')
+        setCatalogError(e?.detail || e?.message || '加载配置档案失败')
         return false
       })
       .finally(() => { if (token.isCurrent()) setCatalogLoading(false) })
@@ -338,7 +338,7 @@ export function ProfilesPanel() {
 
   // After a successful write, the ACTIVE search's rows are stale (they never
   // carry the new/renamed profile), so selecting the new name rendered
-  // "Select a profile…" under a success snackbar (round-4 review). Clear the
+  // "选择配置档案…" under a success snackbar (round-4 review). Clear the
   // search and select only once the refreshed catalog is the visible row set;
   // a failed refresh stays a failure instead of continuing to selection.
   const clearSearch = () => {
@@ -379,11 +379,11 @@ export function ProfilesPanel() {
         }
         await refreshCatalog()
       } else {
-        setInstallNotice(errorNotice(res.message || `Failed to install '${source}'`))
+        setInstallNotice(errorNotice(res.message || `安装失败：'${source}'`))
       }
     } catch (e: any) {
       const detail = typeof e?.detail === 'string' ? e.detail : e?.message
-      setInstallNotice(errorNotice(detail || `Failed to install '${source}'`))
+      setInstallNotice(errorNotice(detail || `安装失败：'${source}'`))
     } finally {
       setInstalling(false)
     }
@@ -415,10 +415,10 @@ export function ProfilesPanel() {
             const agent = res.agent_name || stem
             installed.push(agent === stem ? agent : `${file.name} → ${agent}`)
           }
-          else failed.push(`${file.name}: ${res.message || 'install failed'}`)
+          else failed.push(`${file.name}：${res.message || '安装失败'}`)
         } catch (e: any) {
           const detail = typeof e?.detail === 'string' ? e.detail : e?.message
-          failed.push(`${file.name}: ${detail || 'install failed'}`)
+          failed.push(`${file.name}：${detail || '安装失败'}`)
         }
       }
       if (installed.length > 0) {
@@ -426,12 +426,12 @@ export function ProfilesPanel() {
         if (failed.length === 0) setInstallOpen(false)
       }
       if (failed.length > 0) {
-        const prefix = installed.length > 0 ? `Installed ${installed.join(', ')}. ` : ''
+        const prefix = installed.length > 0 ? `已安装 ${installed.join('、')}。` : ''
         // Server messages often end with a period; drop it so the join
         // reads "...differ; next.md: ..." rather than "...differ.; next.md".
-        setInstallNotice(errorNotice(`${prefix}Failed: ${failed.map(f => f.replace(/\.+\s*$/, '')).join('; ')}`))
+        setInstallNotice(errorNotice(`${prefix}失败：${failed.map(f => f.replace(/\.+\s*$/, '')).join('；')}`))
       } else {
-        setInstallNotice({ kind: 'success', message: `Installed ${installed.join(', ')}` })
+        setInstallNotice({ kind: 'success', message: `已安装 ${installed.join('、')}` })
       }
     } finally {
       setInstalling(false)
@@ -445,8 +445,8 @@ export function ProfilesPanel() {
   const handleSaved = async (name: string, warnings: ProfileValidationMessage[]) => {
     showSnackbar(
       warnings.length > 0
-        ? { type: 'info', message: `Profile '${name}' saved with ${warnings.length} warning${warnings.length !== 1 ? 's' : ''}: ${warnings[0].message}` }
-        : { type: 'success', message: `Profile '${name}' saved` },
+        ? { type: 'info', message: `档案「${name}」已保存，有 ${warnings.length} 条警告：${warnings[0].message}` }
+        : { type: 'success', message: `档案「${name}」已保存` },
     )
     // Clear mutation-time state BEFORE the refresh (stale filtered rows
     // never carry the new/renamed profile), then select only after the
@@ -496,7 +496,7 @@ export function ProfilesPanel() {
       setPendingDelete(null)
       refreshCatalog()
     } catch (e: any) {
-      showSnackbar({ type: 'error', message: e?.detail || e?.message || 'Failed to delete profile' })
+      showSnackbar({ type: 'error', message: e?.detail || e?.message || '删除配置档案失败' })
     } finally {
       setDeleting(false)
     }
@@ -507,8 +507,8 @@ export function ProfilesPanel() {
     // warning-severity findings a user should still see).
     showSnackbar(
       warnings.length > 0
-        ? { type: 'info', message: `Profile '${name}' created with ${warnings.length} warning${warnings.length !== 1 ? 's' : ''}: ${warnings[0].message}` }
-        : { type: 'success', message: `Profile '${name}' created` },
+        ? { type: 'info', message: `档案「${name}」已创建，有 ${warnings.length} 条警告：${warnings[0].message}` }
+        : { type: 'success', message: `档案「${name}」已创建` },
     )
     // Same shape as handleSaved: clear mutation-time state up front, select
     // only after a SUCCESSFUL refetch (round-4 review), and yield to any
@@ -547,7 +547,7 @@ export function ProfilesPanel() {
         })
         .catch(e => {
           if (!token.isCurrent()) return
-          setSearchError(e?.detail || e?.message || 'Search failed')
+          setSearchError(e?.detail || e?.message || '搜索失败')
         })
         .finally(() => {
           if (token.isCurrent()) setSearching(false)
@@ -583,7 +583,7 @@ export function ProfilesPanel() {
           <button
             type="button"
             onClick={() => setInstallNotice(null)}
-            aria-label={installNotice.kind === 'error' ? 'Dismiss install error' : 'Dismiss install message'}
+            aria-label={installNotice.kind === 'error' ? '关闭安装错误提示' : '关闭安装提示'}
             className={`shrink-0 rounded p-0.5 ${
               installNotice.kind === 'error'
                 ? 'text-red-300 hover:bg-red-900/40 hover:text-red-100'
@@ -598,7 +598,7 @@ export function ProfilesPanel() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <Package size={20} className="text-blue-400" />
-          <h2 className="text-lg font-bold text-white">Profiles</h2>
+          <h2 className="text-lg font-bold text-white">配置档案</h2>
           <span className="text-xs text-gray-500">
             {results !== null ? `${results.length} match${results.length !== 1 ? 'es' : ''}` : `${catalog.length} profile${catalog.length !== 1 ? 's' : ''}`}
           </span>
@@ -609,13 +609,13 @@ export function ProfilesPanel() {
             aria-expanded={installOpen}
             className="flex items-center gap-2 border border-gray-700 hover:bg-gray-800 text-gray-200 text-sm font-medium px-3 py-2 rounded-lg transition-colors"
           >
-            <Download size={14} /> Install
+            <Download size={14} /> 安装
           </button>
           <button
             onClick={() => setCreateOpen(true)}
             className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-3 py-2 rounded-lg transition-colors"
           >
-            <Plus size={14} /> New profile
+            <Plus size={14} /> 新建档案
           </button>
         </div>
       </div>
@@ -644,19 +644,19 @@ export function ProfilesPanel() {
             value={installName}
             onChange={e => setInstallName(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') handleInstall() }}
-            placeholder="Profile name or https:// URL (e.g. reviewer)"
-            aria-label="Profile name to install"
+            placeholder="配置档案名称或 https:// 地址（例如 reviewer）"
+            aria-label="要安装的配置档案名称"
             className="flex-1 bg-gray-900 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-1.5 focus:border-emerald-500 focus:outline-none"
             autoFocus
           />
           <div className="w-48 shrink-0">
             <CustomSelect
-              ariaLabel="Install provider"
+              ariaLabel="安装提供方"
               value={installProvider}
               onChange={setInstallProvider}
               options={[
-                { value: '', label: 'Profile default' },
-                ...providers.map(p => ({ value: p.name, label: p.name, sublabel: p.installed ? undefined : 'Not installed' })),
+                { value: '', label: '配置档案默认值' },
+                ...providers.map(p => ({ value: p.name, label: p.name, sublabel: p.installed ? undefined : '未安装' })),
               ]}
             />
           </div>
@@ -666,16 +666,16 @@ export function ProfilesPanel() {
             className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-medium rounded-lg transition-colors"
           >
             {installing ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
-            {installing ? 'Installing…' : 'Install'}
+            {installing ? '正在安装…' : '安装'}
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={installing}
-            title="Install one or more local .md profile files, like `museloop install ./agent.md`"
+            title="安装一个或多个本地 .md 配置档案文件，例如 `museloop install ./agent.md`"
             className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-700 hover:bg-gray-800 disabled:opacity-40 text-gray-200 text-sm font-medium rounded-lg transition-colors"
           >
-            <FileUp size={13} aria-hidden="true" /> From file…
+            <FileUp size={13} aria-hidden="true" /> 从文件安装…
           </button>
           <input
             ref={fileInputRef}
@@ -684,7 +684,7 @@ export function ProfilesPanel() {
             multiple
             hidden
             data-testid="install-file-input"
-            aria-label="Profile files to install"
+            aria-label="要安装的配置档案文件"
             onChange={e => handleInstallFiles(Array.from(e.target.files ?? []))}
           />
         </div>
@@ -696,8 +696,8 @@ export function ProfilesPanel() {
         <input
           type="text"
           role="searchbox"
-          aria-label="Search profiles"
-          placeholder="Search by capability, e.g. 'monitor sqs'…"
+          aria-label="搜索配置档案"
+          placeholder="按能力搜索，例如 'monitor sqs'…"
           value={query}
           onChange={e => { navGen.invalidate(); setQuery(e.target.value) }}
           className="w-full pl-9 pr-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-sm text-gray-200 placeholder-gray-600 focus:outline-hidden focus:border-emerald-600"
@@ -721,15 +721,15 @@ export function ProfilesPanel() {
 
       {catalogLoading ? (
         <div className="flex items-center gap-2 text-sm text-gray-500 py-12 justify-center" data-testid="catalog-loading">
-          <Loader2 size={16} className="animate-spin" /> Loading profiles…
+          <Loader2 size={16} className="animate-spin" /> 正在读取档案列表…
         </div>
       ) : (
         <div className="grid grid-cols-[minmax(260px,1fr)_2fr] gap-4 items-start">
           {/* List pane */}
-          <div className="bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden" role="listbox" aria-label="Profile list">
+          <div className="bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden" role="listbox" aria-label="配置档案列表">
             {rows.length === 0 ? (
               <div className="p-6 text-sm text-gray-500 text-center">
-                {results !== null ? 'No profiles match this search.' : 'No profiles found.'}
+                {results !== null ? '没有匹配该搜索的配置档案。' : '没有找到配置档案。'}
               </div>
             ) : (
               <ul className="divide-y divide-gray-800 max-h-[65vh] overflow-y-auto">
@@ -747,7 +747,7 @@ export function ProfilesPanel() {
                         <span className="text-sm font-medium text-gray-200 font-mono truncate">{row.name}</span>
                         <SourceBadge source={row.source} />
                         {!isSearchRow(row) && row.duplicated_in && row.duplicated_in.length > 0 && (
-                          <span title={`Also defined in: ${row.duplicated_in.join(', ')}`}>
+                          <span title={`同时定义在：${row.duplicated_in.join(', ')}`}>
                             <Copy size={12} className="text-amber-400 shrink-0" />
                           </span>
                         )}
@@ -775,7 +775,7 @@ export function ProfilesPanel() {
               />
             ) : (
               <div className="p-6 text-sm text-gray-500 text-center py-16">
-                Select a profile to see its details.
+                选择一个配置档案查看详情。
               </div>
             )}
           </div>
@@ -794,10 +794,10 @@ export function ProfilesPanel() {
       )}
       <ConfirmModal
         open={pendingDelete !== null}
-        title="Delete profile"
-        message="This removes the profile document from the local store. Running agents are unaffected; the document cannot be recovered from the UI."
-        details={pendingDelete ? [{ label: 'Profile', value: pendingDelete }] : []}
-        confirmLabel="Delete"
+        title="删除配置档案"
+        message="这会从本地存储删除该配置档案文档。正在运行的智能体不受影响；删除后无法从界面上恢复。"
+        details={pendingDelete ? [{ label: '配置档案', value: pendingDelete }] : []}
+        confirmLabel="删除"
         variant="danger"
         loading={deleting}
         confirmationText={pendingDelete ?? undefined}

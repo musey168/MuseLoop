@@ -128,14 +128,14 @@ export function formatAgo(ts: string | null | undefined, nowMs: number = Date.no
   if (ms == null) return ''
   const diff = Math.max(0, nowMs - ms)
   const min = Math.floor(diff / 60000)
-  if (min < 1) return 'just now'
-  if (min < 60) return `${min} min ago`
+  if (min < 1) return '刚刚'
+  if (min < 60) return `${min} 分钟前`
   const at = new Date(ms)
   const now = new Date(nowMs)
-  if (at.toDateString() === now.toDateString()) return `${Math.floor(min / 60)} h ago`
+  if (at.toDateString() === now.toDateString()) return `${Math.floor(min / 60)} 小时前`
   const yesterday = new Date(nowMs)
   yesterday.setDate(now.getDate() - 1)
-  if (at.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  if (at.toDateString() === yesterday.toDateString()) return '昨天'
   return at.toLocaleDateString([], { month: 'short', day: 'numeric' })
 }
 
@@ -143,5 +143,5 @@ export function formatAgo(ts: string | null | undefined, nowMs: number = Date.no
 export function stepConditionLabel(step: Pick<WorkflowSpecStep, 'when'>): string | null {
   const condition = readCondition(step.when)
   if (!condition) return null
-  return `if ${condition.field} ${CONDITION_OP_LABELS[condition.op]} ${condition.value}`
+  return `若 ${condition.field} ${CONDITION_OP_LABELS[condition.op]} ${condition.value}`
 }
