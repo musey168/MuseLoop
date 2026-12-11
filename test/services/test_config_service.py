@@ -147,7 +147,7 @@ class TestMemoryCompileModeConflict:
 
 
 class TestGetConfig:
-    """ConfigService.get_config() assembles a validated MUSELOOPConfig."""
+    """ConfigService.get_config() assembles a validated MuseloopConfig."""
 
     def test_assembles_full_typed_config(self, _isolated_settings, monkeypatch):
         _isolated_settings["settings"].write_text(

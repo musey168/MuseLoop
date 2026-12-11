@@ -447,7 +447,7 @@ async def test_an_installed_launch_keeps_its_v2_remedies(opted_out, agents, repo
     (agents / "reviewer.json").write_text(_universal("reviewer"))
     with pytest.raises(KiroV3UnverifiedVersionError) as excinfo:
         await _create(PROFILE, repo, version="2.36.0")
-    assert str(excinfo.value).endswith("so MUSELOOP does not launch v3 on it. Retry with engine 'v2'.")
+    assert str(excinfo.value).endswith("so museloop does not launch v3 on it. Retry with engine 'v2'.")
     with pytest.raises(KiroV3UnsupportedVersionError) as excinfo:
         await _create(PROFILE, repo, version="2.40.0")
     assert str(excinfo.value).endswith(

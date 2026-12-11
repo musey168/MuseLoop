@@ -183,7 +183,7 @@ class LoggingConfig(BaseModel):
     level: str = "INFO"
 
 
-class MUSELOOPConfig(BaseModel):
+class MuseloopConfig(BaseModel):
     """The full unified schema. See issue #357."""
 
     agents: AgentsConfig = Field(default_factory=AgentsConfig)
@@ -782,11 +782,11 @@ class ConfigService:
         return values
 
     @staticmethod
-    def get_config() -> MUSELOOPConfig:
+    def get_config() -> MuseloopConfig:
         """Assemble and validate the full typed config from resolved values."""
         from museloop.services import settings_service
 
-        return MUSELOOPConfig(
+        return MuseloopConfig(
             agents=AgentsConfig(
                 dirs=_get_value("agents.dirs", default={}),
                 extra_dirs=_get_value("agents.extra_dirs", default=[]),

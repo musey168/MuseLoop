@@ -104,7 +104,7 @@ def test_observed_pending_schema_needs_allow_unverified(monkeypatch, version, bo
     assert err.value.kind == "kiro_v3_unverified_version"
     assert str(err.value) == (
         f"kiro_v3_unverified_version: kiro-cli {version} would borrow kiro-cli "
-        f"{borrowed}'s schema, which is pending operator verification, so MUSELOOP does "
+        f"{borrowed}'s schema, which is pending operator verification, so museloop does "
         "not launch v3 on it. Use a supported verified kiro-cli version, or enable "
         "kiro.v3_allow_unverified_versions to admit this borrowed schema."
     )
@@ -121,7 +121,7 @@ def test_listed_pending_refusal_text_unchanged(observed_mode):
         gate("3.1.0")
     assert str(err.value) == (
         "kiro_v3_unverified_version: kiro-cli 3.1.0's v3 engine schema was derived "
-        "statically and is pending operator verification, so MUSELOOP does not launch "
+        "statically and is pending operator verification, so museloop does not launch "
         "v3 on it. Retry with engine 'v2'."
     )
 

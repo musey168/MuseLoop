@@ -485,7 +485,7 @@ class TestVersion:
     def test_a_newer_format_needs_a_newer_museloop(self):
         text = _spec_text([_step("s1", None)], version=3)
         assert _errors(text) == [
-            "this workflow uses YAML format 3, which needs a newer MUSELOOP (this MUSELOOP reads format 2)"
+            "this workflow uses YAML format 3, which needs a newer museloop (this museloop reads format 2)"
         ]
 
     @pytest.mark.parametrize("version", ["2", 2.5, True, 0, -1, None, [2]])
