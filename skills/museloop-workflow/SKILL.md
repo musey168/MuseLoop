@@ -1,324 +1,298 @@
 ---
 name: museloop-workflow
-description: Author and run museloop Python workflow scripts — multi-step, parameterized, fan-out
-  orchestrations executed by `museloop workflow run`. Use when the user wants a repeatable multi-step
-  job (e.g. data analysis over many files, a review pipeline, a parameterized batch). Also use
-  when the user says "write a museloop workflow script" or "fan this out over every file", or asks why
-  a resumed run halted with a 409. Authoring ends at a validated script file; running it is a
-  separate, user-approved step.
+description: 编写并运行 museloop 的 Python 工作流脚本——由 `museloop workflow run` 执行的多步骤、
+  带参数、可扇出的编排。用户想要可重复的多步骤任务时使用（例如对一堆文件做数据分析、
+  一条评审流水线、一次带参数的批量处理）。用户说「写一个 museloop 工作流脚本」
+  或「对每个文件都做一遍」，或者问「恢复的运行为什么以 409 中止」时也用本技能。
+  编写阶段止于一个通过校验的脚本文件；运行是另一件事，需要用户批准。
 ---
 
-# museloop Workflows
+# museloop 工作流
 
-A museloop workflow is a **Python script** you write, validate, and — only after asking the user —
-run through `museloop workflow run`. Each script drives one or more agent *steps* through museloop's
-shared substrate, so you can fan work out across agents, collect their results, and resume a
-run that was interrupted.
+museloop 工作流是一个**Python 脚本**：你编写它、校验它，然后——只有在征得用户同意之后——
+用 `museloop workflow run` 运行它。每个脚本通过 museloop 的共享底座驱动一个或多个助手的*步骤*，
+你可以把工作扇出到多个助手、收集它们的结果，并恢复一个被中断的运行。
 
-> Your job as an author ends at a **validated script file on disk**. Authoring does NOT run the
-> workflow. Never claim a workflow ran, or will run, when all you did was write it. Running is a
-> separate step the user must approve (see Lifecycle step c).
+> 作为编写者，你的职责止于**磁盘上一个通过校验的脚本文件**。编写不等于运行工作流。
+> 当你只是把脚本写出来时，绝不能声称工作流已经跑过或将要运行。运行是独立的步骤，
+> 必须由用户批准（见生命周期步骤 c）。
 
-## When to use
+## 何时使用
 
-Reach for this skill when the user asks to **build or run a multi-step or parameterized
-workflow** — for example:
+用户要求**搭一套或跑一套多步骤 / 带参数的工作流**时用本技能——例如：
 
-- "Analyze every file in `reports/` and summarize the findings."
-- "Run a review pipeline: implement, then review, then verify."
-- "Do the same batch job but with a different input directory each time."
+- 「分析 `reports/` 下的每个文件并总结结论。」
+- 「跑一条评审流水线：先实现，再评审，再验证。」
+- 「同样的批量任务，但每次换一个输入目录。」
 
-If the work is a single one-off agent call, you don't need a workflow. Workflows earn their
-keep when there are multiple steps, fan-out, parameterization, or a need to resume.
+如果只是一次性的单次助手调用，你不需要工作流。工作流在有多个步骤、需要扇出、需要参数化、
+或者需要恢复时才划算。
 
-## The script API
+## 脚本 API
 
-Author scripts import from the `museloop_workflow` package. This package runs **only in the script
-subprocess** and imports nothing from `museloop.*` — it talks to museloop over HTTP.
-Its public surface:
+脚本从 `museloop_workflow` 包导入。这个包**只在脚本子进程里**运行，不导入 `museloop.*`
+的任何东西——它通过 HTTP 和 museloop 说话。它的公开接口：
 
 - `step(provider, agent, prompt, *, recovery, step_id=None, timeout=None, **opts) -> StepHandle` —
-  run one agent step and **declare** what re-running it would mean. `recovery` is keyword-only
-  with no default, so omitting it is a `TypeError` at the call. See "Declaring a recovery
-  policy" below before you pick a value.
+  运行一个助手步骤，并**声明**重跑它意味着什么。`recovery` 是仅限关键字的参数且没有默认值，
+  所以不传它会在调用处抛 `TypeError`。在选定取值之前先看下面的「声明恢复策略」。
 - `run_step(provider, agent, prompt, *, step_id=None, timeout=None, **opts) -> StepHandle` —
-  the same call, **declaring no policy**. That is the only difference between the two. A
-  `recovery=` passed to `run_step` lands in `**opts`; the server validates it, the shim does
-  not — see below.
-- `StepHandle` has **five** fields: `.step_id`, `.terminal_id`, `.output`, `.status`, and
-  `.replayed`. **`.replayed` qualifies `.terminal_id`.** When it is `True` the server returned
-  a stored result and ran nothing, and `.terminal_id` is the ORIGINAL id — it names a terminal
-  that **no longer exists**. That flag is the only thing standing between you and reading,
-  writing to, or waiting on a dead id, so check it before you touch `.terminal_id`. A
-  replayed `.terminal_id` is `None` when the stored attempt failed before its terminal existed.
-- `get_inputs() -> dict` — the run's resolved inputs (see Parameterized workflows). Returns
-  `{}` when nothing was declared; never raises on absence.
-- `emit_output(value)` — print the run-level `MUSELOOP_WORKFLOW_OUTPUT:` sentinel (the run's return).
-- `ShimError` (and `ShimIdentityError`, `ShimTransportError`, `ShimHTTPError`) — the failure
-  hierarchy `step` and `run_step` raise. Failures surface **unchanged** — the shim never
-  retries. A structured HTTP error with a non-empty string `detail.kind` prints as
-  `run-step returned HTTP <status> (<kind>): <message>` (without the message suffix when
-  absent); an unstructured error keeps the original `run-step returned HTTP <status>` text.
+  同样的调用，但**不声明任何策略**。两者唯一的差别就是这个。传给 `run_step` 的 `recovery=`
+  会落进 `**opts`；服务端会校验它，shim 不会——见下文。
+- `StepHandle` 有**五个**字段：`.step_id`、`.terminal_id`、`.output`、`.status`、`.replayed`。
+  **`.replayed` 限定 `.terminal_id` 的含义。** 它为 `True` 时，服务端返回的是存好的结果，
+  什么都没跑，而 `.terminal_id` 是原始那个 id——它指向一个**已经不存在**的 terminal。
+  这个标志是你和「拿着一个死 id 去读、去写、去等」之间唯一的东西，所以在碰 `.terminal_id`
+  之前先看它。存好的那次尝试在 terminal 出现之前就失败时，重放出来的 `.terminal_id` 是 `None`。
+- `get_inputs() -> dict` — 本次运行解析出的输入（见「带参数的工作流」）。没声明任何输入时
+  返回 `{}`；缺失时不会抛异常。
+- `emit_output(value)` — 打印运行级的 `MUSELOOP_WORKFLOW_OUTPUT:` 哨兵（也就是本次运行的返回值）。
+- `ShimError`（以及 `ShimIdentityError`、`ShimTransportError`、`ShimHTTPError`）——`step` 和
+  `run_step` 会抛的失败层级。失败原样透出——shim 从不重试。带非空字符串 `detail.kind`
+  的结构化 HTTP 错误会打印成 `run-step returned HTTP <status> (<kind>): <message>`
+  （没有 message 后缀时省略）；非结构化错误保留原来的 `run-step returned HTTP <status>` 文本。
 
-## Declaring a recovery policy
+## 声明恢复策略
 
-`recovery=` is **the author's claim about the step, and nothing more.** museloop has no mechanism to
-prove what a step does to the outside world, so it cannot and does not verify the claim. A
-recovery policy **DECLARES what re-running this step would mean; it never grants permission.**
+`recovery=` 是**你对这个步骤的声明，仅此而已。** museloop 没有机制能证明一个步骤对外界做了什么，
+所以它不能也不会核对这个声明。恢复策略**声明的是重跑这个步骤意味着什么；它从不授予许可。**
 
-The three values, all of which are statements you are making, not protections you are getting:
+三个取值，都是你在做陈述，不是在获取保护：
 
-| Value | What you are asserting |
+| 取值 | 你在断言什么 |
 | --- | --- |
-| `"idempotent"` | re-running this step has the same effect as running it once |
-| `"reconcile"` | re-running it needs a reconciliation step first (**deferred** — today museloop treats it exactly like `idempotent`) |
-| `"manual"` | do not decide this one without me — halt and ask |
+| `"idempotent"` | 重跑这个步骤和跑一次效果相同 |
+| `"reconcile"` | 重跑它之前需要先做一次对账（**暂缓**——目前 museloop 的处理与 `idempotent` 完全一样） |
+| `"manual"` | 这一步不要自己拿主意——停下来问 |
 
-**`"idempotent"` grants nothing and protects nothing.** It does not make a step safe to re-run;
-it tells the resume gate that *you* believe it already is — and wherever the gate would otherwise
-stop and ask a human, it re-executes the step on your word instead. Declare it on a step that
-charges a card, sends mail, or files a ticket and museloop will charge the card again, exactly as
-instructed. If you cannot show the step is safe to repeat, `"manual"` is the honest declaration.
+**`"idempotent"` 不授予任何东西，也不保护任何东西。** 它不会让一个步骤变得可以安全重跑；
+它只是告诉恢复闸门：*你*认为它已经可以安全重跑——于是凡是闸门原本会停下来问人的地方，
+它会凭你的一句话把步骤重新执行一遍。你在一个要刷卡、发邮件或开工单的步骤上声明它，
+museloop 就会照你说的再刷一次卡。如果你没法证明这个步骤可以安全重复，`"manual"` 才是诚实的声明。
 
-Omitting a policy is a **fourth, distinct state** — it is never silently read as `"manual"`. Use
-`run_step` for it deliberately: an undeclared step still replays (replay executes nothing), but
-where the alternative is re-execution it halts for a human.
+不声明策略是**第四种、独立的状态**——它绝不会被悄悄当成 `"manual"`。
+有意识地用 `run_step` 来表达它：没声明的步骤照样能重放（重放不执行任何东西），
+但在该重新执行的地方它会停下来等人。
 
-**`recovery=` on `run_step` is checked late, not never.** `run_step` has no `recovery`
-parameter, so the value rides `**opts` to the server, which stores it, lets the resume gate
-honour it, and **rejects an unknown value with a `422`** — the route types that field as the
-closed policy enum. What `run_step` lacks is `step()`'s client-side check, which refuses a bad
-value *before any HTTP attempt*; on `run_step` a typo instead fails that step mid-run. Neither
-surface has its value checked by `validate` (the linter sees the keyword, not its contents),
-which is why `validate` reports the `run_step` form as `unenforced-recovery-policy`. Use
-`step()` to declare, and `run_step` only to declare nothing.
+**`run_step` 上的 `recovery=` 是后置检查，不是完全不检查。** `run_step` 没有 `recovery` 参数，
+所以这个值搭着 `**opts` 送到服务端，服务端会存下它、让恢复闸门认它，
+并且**对未知取值返回 `422`**——这条路由把这个字段定义成封闭的策略枚举。
+`run_step` 缺的是 `step()` 的客户端检查：后者会在*任何 HTTP 尝试之前*拒掉坏值；
+在 `run_step` 上，写错取值会变成那个步骤在运行中途失败。两个入口的取值都不是由 `validate`
+检查的（lint 器看到的是关键字，不是它的内容），所以 `validate` 把 `run_step` 这种写法报成
+`unenforced-recovery-policy`。用 `step()` 声明，用 `run_step` 只表示「什么都不声明」。
 
-## Lifecycle
+## 生命周期
 
-The whole sequence, in order: **describe → author → validate → present plan → approve → run →
-observe**. **No step may be skipped** — validate is mandatory, approval is a human act, and you must
-ask before running.
+整个顺序：**描述 → 编写 → 校验 → 提交计划 → 批准 → 运行 → 观察**。**任何一步都不能跳过**——
+校验是强制的，批准是人类的行为，运行前你必须询问用户。
 
-**Python is the format.** You are never asked to choose between YAML and Python, and you must never
-ask the user to: workflows you author are Python, full stop. (YAML workflows still *run* — they
-predate this — but nothing new is generated in YAML.)
+**Python 就是格式。** 你从来不需要在 YAML 和 Python 之间做选择，也绝不询问用户：
+你编写的工作流就是 Python，没有例外。（YAML 工作流仍然*可以运行*——它们比这更早——
+但不会再有新的 YAML 流程被生成。）
 
-### a. AUTHOR
+### a. 编写
 
-**Create the spec through museloop, not by writing the file yourself.**
+**通过 museloop 创建规格文件，不要自己动手写文件。**
 
 ```
 museloop workflow create <name> --from-file ./draft.py     # human at a terminal
 workflow_create(name="<name>", source="<the Python>")  # agent, via MCP
 ```
 
-Both return the `path` and a `content_hash` — **keep the hash**, because `museloop workflow update` /
-`workflow_update` require it to prove you edited the version you last read.
+两者都返回 `path` 和一个 `content_hash`——**把哈希留好**，因为 `museloop workflow update` /
+`workflow_update` 需要它来证明你改的正是你上次读的那一版。
 
-The workflow is **run by its stem** (`<name>`), so the name must be a bare stem — **no path
-separators**, no directory prefix.
+工作流**按文件名主干运行**（`<name>`），所以名字必须是不带路径的纯主干——**不能有路径分隔符**，
+不能带目录前缀。
 
-Going through `create` rather than writing into
-`~/.museloop/workflows/` yourself is what gets you three checks that only exist on
-that path: the write is contained and size-capped, validate-then-index is atomic with it, and a
-**same-stem cross-tier collision is refused before anything is written**. That last one matters more
-than it sounds: a raw write of `<name>.py` beside an existing `<name>.yaml` *succeeds*, and then
-every attempt to run or inspect `<name>` fails with a tier collision — a file that is unreachable
-the moment it lands.
+走 `create` 而不是自己往 `~/.museloop/workflows/` 里写，能拿到三个只在这条路径上才存在的检查：
+写入被限制在目录内且有大小上限，校验与索引和写入是原子操作，
+而且**同名跨层冲突会在写入任何东西之前就被拒绝**。最后一条比听上去更重要：
+在已有的 `<name>.yaml` 旁边直接写一个 `<name>.py` 会*成功*，
+然后每次运行或查看 `<name>` 都会因为层冲突失败——文件一落地就变成了够不到的东西。
 
-### b. VALIDATE (mandatory gate)
+### b. 校验（强制闸门）
 
-You can lint a **draft that does not exist on disk yet**, which is the cheapest order — validate,
-revise, then create:
+你可以 lint 一份**还不在磁盘上**的草稿，这也是最省事的顺序——先校验，再改，再创建：
 
 ```
 workflow_validate(source="<the Python>")               # agent: no file needed
 museloop workflow validate ~/.museloop/workflows/<name>.py   # a spec on disk
 ```
 
-`create` and `update` lint server-side too and **refuse to write** a spec with a blocking error, so
-validating first saves a round trip rather than replacing a check.
+`create` 和 `update` 在服务端也会 lint，并且**拒绝写入**有阻断性错误的规格，
+所以先校验能省一次往返，而不是替掉一次检查。
 
-Fix **every** finding before proceeding — the lint findings are **load-bearing**, not style
-nits:
+继续之前把**每一条**发现都修掉——lint 的这些发现是**承重的**，不是风格挑刺：
 
-- **`import museloop` is banned.** The script runs in a separate subprocess and
-  must reach museloop only over HTTP (the `museloop_workflow` shim). Importing the server package breaks
-  that boundary.
-- **`random` / `time` / `datetime` / `uuid` warnings.** Resume **re-executes the script
-  top-to-bottom** and replays journaled step results. Any nondeterministic value computed at
-  the top level will differ on replay and raise `ReplayDivergenceError`. Keep the script
-  deterministic: derive IDs from inputs, not from the clock or an RNG.
-- **`missing-recovery-policy` is a blocking ERROR.** A `step()` call with no `recovery=`
-  keyword fails validation — the signature requires one and so does the linter. Two related
-  warnings fire without blocking: `unverifiable-recovery-policy` (a `step()` call passing
-  `**kwargs`, so the linter cannot see whether a policy is in there) and
-  `unenforced-recovery-policy` (a `recovery=` on `run_step`, which is honoured at resume and
-  validated by the server with a `422`, but is not checked client-side before it is sent). See
-  "Declaring a recovery policy" above.
+- **`import museloop` 是禁止的。** 脚本跑在独立子进程里，
+  只能通过 HTTP（`museloop_workflow` shim）访问 museloop。导入服务端包会破坏这条边界。
+- **`random` / `time` / `datetime` / `uuid` 的警告。** 恢复会**从头重新执行脚本**，
+  并重放已记账的步骤结果。任何在顶层算出来的非确定性值在重放时都会不同，
+  从而抛 `ReplayDivergenceError`。让脚本保持确定性：id 从输入推导，不要从时钟或随机数来。
+- **`missing-recovery-policy` 是阻断性 ERROR。** 没有 `recovery=` 关键字的 `step()` 调用
+  通不过校验——函数签名要求有它，lint 器也要求。相关但不停阻断的有两个警告：
+  `unverifiable-recovery-policy`（`step()` 调用传了 `**kwargs`，lint 器看不到里面有没有策略）
+  和 `unenforced-recovery-policy`（`recovery=` 写在 `run_step` 上，恢复时会被认，
+  服务端也会用 `422` 校验，但发出去之前客户端不检查）。见上面「声明恢复策略」。
 
-### c. ASK the user — NEVER auto-run
+### c. 询问用户——绝不自动运行
 
-The script tier executes generated Python. **Never run a workflow without the user's explicit
-approval.** Present the validated file and ask before doing anything in steps d–e.
+脚本层会执行生成的 Python 代码。**绝不在没有用户明确批准的情况下运行工作流。**
+把校验过的文件给用户看，得到批准再做步骤 d–e 的事。
 
-Ask **before** step d, not after it: step d learns the plan identifier by *attempting* the run, and if
-that plan already happens to be approved the attempt does not stop — it executes.
+在步骤 d **之前**问，不要在它之后问：步骤 d 是靠*尝试运行*来得知计划标识符的，
+而如果那个计划碰巧已经被批准，这次尝试不会停下——它会执行。
 
-### d. PRESENT THE PLAN and get it APPROVED
+### d. 提交计划并取得批准
 
-**The first run of a new or changed workflow is refused, by design.** A *plan identifier* is computed
-at run start from everything that affects execution, so it does not exist until you try to run — the
-refusal is how you learn it.
+**一个新建或改动过的工作流，首次运行会被拒绝，这是设计使然。** *计划标识符*是在运行开始时
+根据一切会影响执行的东西算出来的，所以在你尝试运行之前它并不存在——被拒绝正是你得知它的方式。
 
-Attempt the run. If it is refused, the response tells you which of two things happened, as a
-**field** — read the field, never the sentence:
+尝试运行。如果被拒绝，响应会告诉你是下面两种情况中的哪一种，以一个**字段**给出——
+读字段，别读句子：
 
-| `class` / `kind` | What happened | What to do |
+| `class` / `kind` | 发生了什么 | 怎么办 |
 | --- | --- | --- |
-| `approval_required` | this plan has no approval yet | present the `plan_id` to the user and **stop** |
-| `plan_identity_unavailable` | museloop could not compute a plan identifier for the working directory | there is nothing to approve; follow `message`, retrying only when it says so, otherwise tell the user |
+| `approval_required` | 这个计划还没有批准 | 把 `plan_id` 呈现给用户，然后**停止** |
+| `plan_identity_unavailable` | museloop 无法为当前工作目录算出计划标识符 | 没有东西可批准；照 `message` 处理，只有它明说可以重试时才重试，否则告诉用户 |
 
-On `approval_required`, show the user the identifier and the one command that grants it:
+遇到 `approval_required`，把标识符和那条授予批准的命令给用户看：
 
 ```
 museloop workflow approve <plan_id>
 ```
 
-Then **stop and wait.** Do not retry the run, do not poll for the approval to appear, and do not look
-for a tool that grants one — **there deliberately isn't one.** An agent that could approve the plan it
-just wrote would make the check decorative in exactly the case it exists for. Approving is a human act
-at a human's terminal.
+然后**停止并等待**。不要重试运行，不要轮询等批准出现，也不要去寻找授予批准的工具——
+**刻意没有这样的工具。** 一个能批准自己刚写下的计划的助手，会让它存在的那个场景彻底失去意义。
+批准是人类在人类终端上做的动作。
 
-Once approved, run again and it proceeds. Approval binds the script, its inputs, the working
-directory's state and the installed agent profile set: change any of them and the next run needs its
-own approval. Editing or installing ANY agent profile changes the `plan_id` of every plan, not just
-the plans that name it. Edits to museloop memory, to managed `.env` values a profile references, to
-installed skills or to plugin MCP servers do not change the `plan_id`, so a later run of the same plan
-uses them without asking again. Tell the user whenever you change any of these.
+批准之后，再跑一次就会继续。批准绑定脚本、它的输入、工作目录的状态和已安装的助手 profile 集合：
+改动其中任何一项，下一次运行都需要自己的批准。改动或安装**任何**助手 profile
+都会改变所有计划的 `plan_id`，不只是提到它的那些计划。改动 museloop 记忆、
+改动某个 profile 引用的受管 `.env` 值、改动已安装的技能或插件 MCP server，都不会改变 `plan_id`，
+所以同一个计划之后运行时不用再问。你每次改动这些内容时都要告诉用户。
 
-> **This pause is not a defect, and it does not fail FR-10.** The requirement's failure condition is
-> *asking the user to choose a format* — which never happens, since Python is the format. A human
-> approving what is about to execute on their machine is the requirement working.
+> **这个暂停不是缺陷，它也不会让 FR-10 失败。** 这条需求的失败条件是*要求用户选择格式*——
+> 而这从来不会发生，因为 Python 就是格式。由人类批准即将在自家机器上执行的内容，
+> 正是这条需求在正常工作。
 
-### e. RUN with an explicit, pre-announced run-id
+### e. 运行：使用明确且事先公布的 run-id
 
-Announce the run-id before you start so the user can cancel it:
-"Starting run `kb-1` — cancel with `museloop workflow cancel kb-1`."
+开始之前先公布 run-id，用户才能取消它：
+「开始运行 `kb-1`——用 `museloop workflow cancel kb-1` 取消。」
 
-Choose the invocation by how the run is triggered, because the two paths have very
-different client-side ceilings:
+按运行的触发方式选择调用形式，因为这两条路径的客户端上限差别很大：
 
-- **`museloop workflow run` (CLI)** submits the run, prints the run id, then follows it by
-  polling until it finishes. It exits 0 on `completed` and 1 on `failed` or `cancelled`.
-  No single request has to last the whole run. **Ctrl-C detaches and never cancels**: the
-  run keeps going server-side, and `museloop workflow wait <id>` picks it up again.
-  - `--detach` submits, prints the id, and exits 0 without following.
-  - `--wait` is the fully blocking path. It holds one request open until the run finishes,
-    with a client socket timeout of **~8820s (~2.45h)**, and is the only `run` form whose
-    `--json` returns the full `WorkflowRunResult`.
-- **`workflow_run` MCP tool** blocks, and is bounded by the **MCP host's own per-tool-call
-  timeout** — a host-dependent, much-shorter limit that can **drop a long blocking call and lose its return
-  value even though the server run keeps going**.
+- **`museloop workflow run`（CLI）** 提交运行，打印 run id，然后轮询跟到结束。
+  `completed` 时退出码 0，`failed` 或 `cancelled` 时退出码 1。
+  没有哪个单次请求需要撑完整场运行。**Ctrl-C 只是脱离，不会取消**：运行在服务端继续，
+  `museloop workflow wait <id>` 可以重新接上。
+  - `--detach` 提交后打印 id，不跟踪，直接退出 0。
+  - `--wait` 是完全阻塞的路径。它把一个请求一直挂到运行结束，
+    客户端 socket 超时是 **~8820s（约 2.45 小时）**，也是唯一一种 `--json`
+    会返回完整 `WorkflowRunResult` 的 `run` 形式。
+- **`workflow_run` MCP 工具** 会阻塞，且受**MCP 宿主自身的单次工具调用超时**限制——
+  这是取决于宿主的、更短的上限，可能会**丢掉一次长时间阻塞调用及其返回值，
+  即使服务端的运行还在继续**。
 
-So:
+所以：
 
-- **Short runs**: call the `workflow_run` MCP tool (blocking) and read the result directly.
-- **Long runs from an agent**: submit without blocking, then poll. Over MCP, call
-  `workflow_start` with the pre-announced run id, then `workflow_status` or
-  `workflow_wait`, then `workflow_result`. From a shell:
+- **短运行**：调用 `workflow_run` MCP 工具（阻塞）并直接读结果。
+- **助手发起的长运行**：不带阻塞地提交，然后轮询。走 MCP 时，用事先公布的 run id
+  调 `workflow_start`，再 `workflow_status` 或 `workflow_wait`，最后 `workflow_result`。
+  从 shell 走：
   ```
   museloop workflow run <name> --run-id <id> --detach
   museloop workflow status <id>
   museloop workflow result <id> --json
   ```
-- **Long runs from a user's terminal**: plain `museloop workflow run <name> --run-id <id>` is
-  fine; it follows the run and Ctrl-C only detaches.
+- **用户在自己终端里跑长运行**：直接 `museloop workflow run <name> --run-id <id>` 就行；
+  它会跟踪运行，Ctrl-C 只是脱离。
 
-### f. RESUME
+### f. 恢复
 
 ```
 museloop workflow resume <run-id>
 ```
 
-Resume **re-executes the script top-to-bottom** — that is what step b's determinism warning is
-about — and the server decides each step call as it arrives. Never assume your top-level code
-does not re-run. Each step lands on one of three outcomes:
+恢复会**从头重新执行脚本**——步骤 b 的确定性警告说的就是这件事——
+服务端则对每个到达的步骤调用单独做决定。绝不要假设你的顶层代码不会被重跑。
+每个步骤落在三种结果之一：
 
-- **replayed** — the stored result is returned and **nothing runs**. `StepHandle.replayed` is
-  `True`, and its `.terminal_id` names a terminal that no longer exists, or is `None` if the
-  stored attempt failed before its terminal existed.
-- **executed** — the step runs again for real.
-- **halted** — museloop will not decide this one alone, so the run stops there and waits for a human.
+- **replayed**——返回存好的结果，**什么都不跑**。`StepHandle.replayed` 是
+  `True`，它的 `.terminal_id` 指向一个已经不存在的 terminal；如果存好的那次尝试在 terminal
+  出现之前就失败，它则是 `None`。
+- **executed**——这个步骤真的又跑了一遍。
+- **halted**——museloop 不愿独自决定这一步，于是运行停在那里等人。
 
-A fourth outcome ends the whole run rather than one step: if the script changed at a step's key,
-that step **diverges** and the run fails with `ReplayDivergenceError`. Deterministic scripts (see
-step b) resume clean; nondeterministic ones diverge.
+还有第四种结果终结的是整个运行，而不是单个步骤：如果脚本在某一步的键上变了，
+那一步就**发散**了，运行会以 `ReplayDivergenceError` 失败。确定性脚本（见步骤 b）恢复得很干净；
+非确定性的会发散。
 
-#### Resolving a halt
+#### 解除停机
 
-A halt reaches your script as a `ShimHTTPError` whose `.status` is `409` and whose `.body` names
-`kind: "decision_required"`, the `step_id`, and which condition halted it; `str(exc)` now shows
-`(decision_required)` and the message too. A step halts when its outcome is genuinely unknown or
-unverifiable: it was dispatched and never settled and no declared policy permits re-execution; its
-stored result is unreadable; its recorded provenance cannot be verified under the current scheme;
-or its author declared `recovery="manual"` and asked to see it.
+停机会以 `ShimHTTPError` 的形式到达脚本，`.status` 是 `409`，`.body` 里标明
+`kind: "decision_required"`、对应的 `step_id` 以及是什么条件让它停下来的；
+`str(exc)` 现在会同时显示 `(decision_required)` 和消息本身。
+一个步骤会在这些情况下停机：它被派发出去了却始终没有落定，且没有声明的策略允许重新执行；
+它存好的结果读不出来；它记录的来源在当前方案下无法核验；
+或者它的编写者声明了 `recovery="manual"` 并要求人工过目。
 
-Resolve it by naming a decision per halted step and resuming again:
+做法是给每个停机的步骤指定一个决定，然后再次恢复：
 
 ```
 museloop workflow resume <run-id> --decide <step_id>=rerun   # re-execute that step
 museloop workflow resume <run-id> --decide <step_id>=skip    # accept its stored result
 ```
 
-`--decide` is repeatable, one per halted step.
+`--decide` 可以重复给，每个停机步骤一个。
 
-**A decision authorises exactly ONE attempt.** If that attempt crashes before it settles, the
-next resume asks again rather than re-executing on the old consent. Consent does not carry
-forward — never present one `rerun` to a user as standing authorisation for later resumes.
+**一个决定只授权一次尝试。** 如果那次尝试在落定之前崩了，
+下一次恢复会重新发问，而不是拿旧的授权去重跑。授权不会延续——
+绝不要把一个 `rerun` 当成后续恢复的长期授权告诉用户。
 
-**Do not let a blanket `except ShimError` swallow a halt** (see R4): `ShimHTTPError` is a
-`ShimError`, so a catch-all around a step absorbs the 409 and the run finishes with a sentinel
-where a human decision was required. Re-raise when `.status == 409`.
+**绝不要用一个笼统的 `except ShimError` 吞掉停机**（见 R4）：`ShimHTTPError` 是
+`ShimError`，所以一个包住步骤的兜底捕获会一起吞掉恢复时抛的 409——运行于是带着一个哨兵结束，
+而那本该由人做决定的地方，结果被人替了。`.status == 409` 时要重新抛出。
 
-### g. OBSERVE — and decide resume vs repair from a field, not a message
+### g. 观察——根据字段而不是消息来决定恢复还是修复
 
 ```
 museloop workflow result <run-id> --json
 workflow_result(run_id="<run-id>")
 ```
 
-A failed run's `failure_envelope` carries a **`classification`**. Read it; do not infer the failure
-class from the message, the state, or the status:
+失败运行的 `failure_envelope` 带一个 **`classification`**。读它；
+不要从消息、状态或状态码去推断失败类别：
 
-| `classification` | What it means | What to do |
+| `classification` | 含义 | 怎么办 |
 | --- | --- | --- |
-| `transient` | a persisted timeout; the artifact may still be usable | **Retry — transient failure**: resume the same run |
-| `artifact_defect` | `error` and `provider_error` map here. A `provider_error` is the provider refusing the step in band (authentication, quota, unknown model, rate limit). | **Fix the spec — artifact defect.** For `error`: inspect and repair the script before authoring a new run. If the failing step's `error_kind` is `provider_error`: read its error and tell the user; don't edit the script unless it names the wrong model, and don't resume in a loop. |
-| `cancelled` | the run was deliberately cancelled | **Cancelled by a human**: inspect the intent before taking another action; no automatic retry is promised |
+| `transient` | 一次已持久化的超时；产物可能仍然可用 | **重试——瞬时失败**：恢复同一个运行 |
+| `artifact_defect` | `error` 和 `provider_error` 都归到这里。`provider_error` 指 provider 在带内拒绝了这一步（鉴权、配额、未知模型、限流）。 | **修规格——产物缺陷。** 对 `error`：先检查并修好脚本，再编写新的一次运行。如果失败步骤的 `error_kind` 是 `provider_error`：读它的错误并告诉用户；除非它指错了模型，否则不要改脚本，也不要陷入恢复循环。 |
+| `cancelled` | 这次运行是被有意取消的 | **人类取消了它**：先看取消意图再决定下一步；不承诺自动重试 |
 
-`plan_inputs_changed` surfaces later, from an agent step's `POST /terminals/run-step`, rather than
-from the initial run attempt. It reaches your script as a `ShimHTTPError` whose `.status` is `409`
-and whose `.body` names `kind: "plan_inputs_changed"` and the reason; no step is recorded. The run
-record does not carry that `kind`: if the script lets the error escape, the run ends `FAILED` with
-kind `error` (classified `artifact_defect` above) and its stderr tail shows
-`run-step returned HTTP 409 (plan_inputs_changed): <message>`. While approval enforcement is on, it means the recorded profile or
-memory setting changed, the launch state is unreadable, or approval settings could not be read. It
-also means approval enforcement was turned on after this run started. Start a new run for changed
-inputs, unreadable launch state, or newly enabled enforcement. If approval settings could not be
-read, repair `settings.json`, then resume.
+`plan_inputs_changed` 会出现得更晚，来自助手的步骤调用 `POST /terminals/run-step`，
+而不是来自最初那次运行尝试。它以 `ShimHTTPError` 的形式到达脚本，`.status` 是 `409`，
+`.body` 里标明 `kind: "plan_inputs_changed"` 以及原因；没有步骤被记录。
+运行记录里不带这个 `kind`：如果脚本让这个错误逃逸，运行会以 `FAILED` 结束，
+kind 是 `error`（归类为上面的 `artifact_defect`），它的 stderr 尾部会显示
+`run-step returned HTTP 409 (plan_inputs_changed): <message>`。审批强制开启时，
+这意味着记录在案的 profile 或记忆设置变了、启动状态读不出来，或者审批设置读不出来。
+审批强制是在本次运行开始之后才打开的，也属于这一种。
+输入变了、启动状态读不出来、或者刚开启了强制，就重新发起一次运行；
+如果审批设置读不出来，先修好 `settings.json`，然后再恢复。
 
-This is the second half of what the sequence promises: branch on the emitted field, then resume only a
-known transient timeout. For a provider refusal, read the failing step's error and tell the user; do not
-resume in a loop or infer a provider-specific retry cause that the persisted record does not contain.
-For a generic persisted error, inspect and repair before authoring a new run.
+这就是这个顺序承诺的后半段：按发出的字段分支，然后只对已知的瞬时超时做恢复。
+provider 拒绝时，读失败步骤的错误并告诉用户；不要陷入恢复循环，也不要推断持久化记录里
+根本没有的 provider 专属重试原因。遇到普通的持久化错误，先检查并修好，再编写新的一次运行。
 
-## Parameterized workflows
+## 带参数的工作流
 
-Instead of editing a constant per run, declare inputs once and pass values at invocation time.
+不要为每次运行改一个常量，而是声明一次输入，在调用时传值。
 
-Add a **module-level `INPUTS` dict** and read the resolved values at runtime with
-`get_inputs()`:
+加一个**模块级的 `INPUTS` 字典**，运行时用 `get_inputs()` 读解析后的值：
 
 ```python
 from museloop_workflow import get_inputs
@@ -334,87 +308,78 @@ target_dir = inputs["target_dir"]
 max_files = inputs.get("max_files", 20)
 ```
 
-Each entry declares `type` (`string` | `int` | `bool` | `path`), `required`, and an optional
-`default`. This makes one authored script reusable — "author once, invoke with inputs."
+每个条目声明 `type`（`string` | `int` | `bool` | `path`）、`required` 和可选的 `default`。
+这样一份编写好的脚本可以复用——「编写一次，带输入调用」。
 
-## Operational discipline
+## 运行纪律
 
-These rules are load-bearing. Each is paired with the reason it exists.
+这些规则是承重的。每条都配有它存在的原因。
 
-### R1 — Fan-out determinism
+### R1 —— 扇出确定性
 
-To run steps concurrently, use a `ThreadPoolExecutor` and give **every concurrent `run_step` an
-explicit, stable `step_id`**. The sequential `call-N` counter fallback is race-free but *not*
-deterministic across runs under concurrent scheduling — so resume would replay the wrong
-results. Iterate over `sorted()` inputs so the mapping from item → step_id is stable.
+要并发跑步骤，用 `ThreadPoolExecutor`，并且给**每一个并发的 `run_step` 一个明确、稳定的
+`step_id`**。顺序执行的 `call-N` 计数兜底没有竞态，但*不是*跨运行确定的——并发调度下
+恢复会重放错误的结果。遍历时用 `sorted()`，让「条目 → step_id」的映射保持稳定。
 
-A `step_id` must be 1-64 characters from `[A-Za-z0-9_-]`; anything else gets a 422 from
-`run-step`. `validate` checks only the literal text of an f-string id, so every value you
-format into it must obey the rule too. File names carry `.` and often spaces, so build the id
-from a slug plus a digest of the name, as the worked example below does. Do not use the list
-index: if the inputs change between a halt and a resume, the same id points at a different item.
+`step_id` 必须是 1-64 个 `[A-Za-z0-9_-]` 字符；别的会从 `run-step` 得到 422。
+`validate` 只检查 f-string id 的字面文本，所以你格式化进去的每个值也必须守规矩。
+文件名带 `.`，还经常带空格，所以像下面的示例那样，用 slug 加名字的摘要来拼 id。
+不要用列表下标：如果输入在停机和恢复之间变了，同一个 id 会指向另一个条目。
 
-Default `max_workers=2` for `claude_code` (measured: 4 starved the heaviest lens). Expose it as
-a tunable input; higher values are fine when steps are light.
+`claude_code` 的 `max_workers` 默认取 2（实测：4 会让最重的那条任务饿着）。
+把它做成可调的输入；步骤轻量时调大没问题。
 
-### R2 — Secrets as references, never literals
+### R2 —— 密钥只作引用，绝不作字面量
 
-Inputs are **journaled in plaintext and replayed on resume**. Never pass a literal secret
-(token, key, password) as an input. Pass a **name/reference** and resolve the actual secret at
-step time (env var, secrets manager) inside the step.
+输入会**明文记账，并在恢复时重放**。绝不要把字面密钥（token、key、口令）当输入传。
+传一个**名字/引用**，在步骤内部（环境变量、密钥管理器）解析出真正的密钥。
 
-### R3 — Role-capability matching
+### R3 —— 角色与能力匹配
 
-Only **write-capable roles** (e.g. `developer`) should be told to write files. A **read-only
-role** (e.g. `reviewer`) instructed to write will **hang the full step budget** waiting on a
-permission it can't get. Read-only steps must READ their inputs and **RETURN findings inline**.
+只有**可写的角色**（例如 `developer`）才该被告知去写文件。
+一个**只读角色**（例如 `reviewer`）被要求写文件，会**耗尽整个步骤预算**，
+等一个它永远拿不到的权限。只读步骤必须读取自己的输入并**把发现内联返回**。
 
-### R4 — Per-unit fault tolerance
+### R4 —— 按单元容错
 
-**Catch `ShimError` inside each fan-out unit** so one step's timeout degrades to a survivor set
-rather than failing the whole run with a 504. Return a sentinel/`None` for the failed unit and
-let the aggregate proceed.
+**在每个扇出单元内部捕获 `ShimError`**，这样一个步骤的超时降级成「存活下来的那批」，
+而不是整个运行以 504 失败。失败的单元返回一个哨兵/`None`，让聚合继续。
 
-**But do not swallow a halt or a divergence.** `ShimHTTPError` is a `ShimError`, so the same
-catch also absorbs the `409` a resume raises when a step halts or diverges — and the run then
-completes with a sentinel in place of a result a human was supposed to decide on. Re-raise when
-`.status == 409` (see Resolving a halt).
+**但不要吞掉停机或发散。** `ShimHTTPError` 是 `ShimError`，所以同一个捕获也会吞掉
+恢复时步骤停机或发散抛的 409——运行于是带着一个哨兵结束，替掉了那本该由人决定的结果。
+`.status == 409` 时重新抛出（见「解除停机」）。
 
-### Big-outputs discipline
+### 大输出纪律
 
-For large results, have the step **write to a file and return the path** — don't return
-megabytes inline. Per-step output is `null` for schema-less steps; the files (and the aggregate
-you build) are the source of truth.
+结果很大时，让步骤**写文件并返回路径**——不要内联返回几兆字节。
+无 schema 的步骤的单步输出是 `null`；文件（以及你据此构建的聚合结果）才是准的。
 
-### R5 (INTERIM) — Prefer a headless provider
+### R5（临时）—— 优先用无头 provider
 
-Prefer **`claude_code`** as the step provider. `kiro_cli` currently launches an interactive TUI
-that hangs `run_step`. **This is interim guidance** — a kiro mitigation is a tracked follow-up,
-not a permanent verdict — but until it lands, use a headless provider.
+优先用 **`claude_code`** 作为步骤 provider。`kiro_cli` 目前会启动一个交互式 TUI，把 `run_step`
+卡住。**这只是临时指引**——kiro 的缓解措施是一个在跟踪的后续项，不是一劳永逸的结论——
+但在那之前，请用无头 provider。
 
-### Projection ranking
+### 投影排序
 
-The **runtime journal is the primary truth** for progress and UI — it reflects what actually
-ran. A static script→YAML preview is **optional and lossy**; never treat it as the truth source
-and never author against it.
+**运行时的日志是进度和界面的准绳**——它反映真正跑过什么。
+静态的脚本→YAML 预览是**可选且有损的**；绝不要把它当成准绳，也绝不要照着它编写。
 
-## Handoff when you're read-only
+## 只读时的交接
 
-If you lack write permission (you can't create the `.py` file), **hand off authoring to a
-`developer` agent**, and pass this skill's name (`museloop-workflow`) in the handoff message so the
-developer follows the same lifecycle.
+如果你没有写权限（建不了那个 `.py` 文件），**把编写工作交接给一个 `developer` 助手**，
+并在交接消息里带上本技能的名称（`museloop-workflow`），让 developer 遵守同一个生命周期。
 
-## Honesty discipline
+## 诚实纪律
 
-- Never claim a workflow ran that didn't.
-- Authoring ends at a **validated file**; running is a separate, user-approved step.
-- Be honest about failures — surface `ShimError`s and non-zero validate findings; don't paper
-  over them.
+- 绝不声称一个没跑过的工作流跑过了。
+- 编写止于一个**通过校验的文件**；运行是独立的、需要用户批准的步骤。
+- 对失败要诚实——把 `ShimError` 和非零的校验发现摆出来，不要粉饰。
 
-## Worked example — parameterized fan-out
+## 示例 —— 带参数的扇出
 
-A script that summarizes each file in a directory concurrently, with a stable `step_id` per
-file, per-unit fault tolerance, and results written to disk:
+一个并发总结目录里每个文件的脚本，每个文件一个稳定的 `step_id`，
+带按单元容错，结果写到磁盘：
 
 ```python
 """summarize_dir — fan out a summary step over every file in target_dir."""
@@ -490,8 +455,7 @@ with open(out_path, "w") as fh:
 emit_output({"summarized": len(results), "output_file": out_path})
 ```
 
-The whole sequence for it, end to end — note that the **first run is refused** and that the identifier
-comes out of that refusal:
+它从头到尾的完整流程——注意**首次运行会被拒绝**，而标识符正是从那次拒绝里出来的：
 
 ```
 # b. validate the draft before it exists anywhere

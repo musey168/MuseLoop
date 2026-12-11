@@ -64,8 +64,8 @@ def test_a_refusal_names_the_exact_approve_command(runner, monkeypatch):
 
     assert result.exit_code != 0
     assert PLAN_ID in result.output
-    assert "needs human approval" in result.output
-    assert "an operator approves it with" in result.output
+    assert "需要人工审批后才能运行" in result.output
+    assert "由操作者用" in result.output
     assert "Approve it with:" not in result.output
 
 
@@ -80,7 +80,7 @@ def test_a_refusal_says_the_grant_is_not_available_from_here(runner, monkeypatch
 
     result = runner.invoke(wf.workflow, ["run", "wf"])
 
-    assert "human decision" in result.output
+    assert "审批是人的决策" in result.output
 
 
 def test_a_failed_freeze_does_not_offer_an_approval(runner, monkeypatch):
@@ -99,8 +99,8 @@ def test_a_failed_freeze_does_not_offer_an_approval(runner, monkeypatch):
         "no identifier exists to approve; offering the command sends the operator to grant something "
         "that cannot be named"
     )
-    assert "Retry the run" not in result.output
-    assert "The reason above says what to change" in result.output
+    assert "重试" not in result.output
+    assert "上面给出的原因说明了需要改什么" in result.output
 
 
 def test_the_resume_verb_reports_a_refusal_the_same_way(runner, monkeypatch):
@@ -155,8 +155,8 @@ def test_approval_output_has_one_human_command_for_all_paths(
 ):
     command = f"museloop workflow approve {PLAN_ID}"
     human_message = (
-        f"Plan '{PLAN_ID}' needs human approval before it can run: "
-        + f"an operator approves it with `{command}`, then runs it again."
+        f"计划 '{PLAN_ID}' 需要人工审批后才能运行："
+        + f"由操作者用 `{command}` 批准，然后再次运行。"
     )
     if server_variant == "current":
         message = human_message
@@ -164,7 +164,7 @@ def test_approval_output_has_one_human_command_for_all_paths(
         message = f"Plan '{PLAN_ID}' has not been approved."
     else:
         message = f"{command}\nThen run again."
-    expected = human_message + "\nApproval is a human decision; an agent must not grant it."
+    expected = human_message + "\n审批是人的决策；智能体不得代行授权。"
     payload = {"detail": {"kind": "approval_required", "plan_id": PLAN_ID, "message": message}}
     response = SimpleNamespace(
         status_code=403, json=lambda: payload, text=json.dumps(payload), headers={}
@@ -213,5 +213,5 @@ def test_identity_refusal_does_not_invent_retry(runner, monkeypatch):
     result = runner.invoke(wf.workflow, ["run", "wf"])
     assert result.exit_code == 1
     assert message in result.output
-    assert "Retry" not in result.output
-    assert "The reason above says what to change" in result.output
+    assert "重试" not in result.output
+    assert "上面给出的原因说明了需要改什么" in result.output

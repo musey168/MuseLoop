@@ -1,6 +1,6 @@
-# Provider Template
+# Provider 模板
 
-Annotated template for creating a new museloop provider. Replace `NewCli` / `new_cli` with your provider name.
+创建新 museloop provider 的带注释模板。把 `NewCli` / `new_cli` 换成你自己的 provider 名。
 
 ```python
 """New CLI provider implementation."""
@@ -243,20 +243,23 @@ class NewCliProvider(BaseProvider):
         self._initialized = False
 ```
 
-## Key Design Decisions
+## 关键设计决策
 
-### Why check COMPLETED before PROCESSING?
+### 为什么先检查 COMPLETED 再检查 PROCESSING？
 
-The tmux buffer retains old output. A spinner line like `✽ Cooking…` from 5 minutes ago is still in the buffer. If you check PROCESSING first, you'll match the old spinner and never see COMPLETED — even though the agent finished and the idle prompt is at the bottom.
+tmux 缓冲区会保留旧输出。5 分钟前的一行转圈（比如 `✽ Cooking…`）到现在还在缓冲区里。如果先检查
+PROCESSING，就会匹配到那行旧转圈，再也看不到 COMPLETED——哪怕 agent 早就干完了、空闲提示就
+在底部。
 
-By checking COMPLETED first (response marker + idle prompt), you correctly detect that the agent is done regardless of historical spinners.
+先检查 COMPLETED（回复标记 + 空闲提示），无论历史上有多少转圈，都能正确判断 agent 已经结束。
 
-### Why define patterns at module level?
+### 为什么把模式定义在模块层级？
 
-1. Testability — unit tests can import and test patterns directly
-2. Performance — patterns compiled once, not per-call
-3. Visibility — easy to see all patterns in one place at the top of the file
+1. 便于测试——单元测试可以直接 import 并测试这些模式
+2. 性能——模式只编译一次，不是每次调用都编译
+3. 可见性——文件顶部一眼能看到所有模式
 
-### Why inject MUSELOOP_TERMINAL_ID into MCP env?
+### 为什么要把 MUSELOOP_TERMINAL_ID 注入 MCP 的 env？
 
-MCP servers (like museloop-mcp-server) need to know which terminal they're running in for handoff/assign operations. Some CLIs don't forward parent env vars to MCP subprocesses, so you must inject it explicitly.
+MCP server（比如 museloop-mcp-server）做 handoff/assign 时需要知道自己跑在哪个终端里。有些 CLI
+不会把父进程的环境变量传给 MCP 子进程，所以必须显式注入。

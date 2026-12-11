@@ -1,32 +1,30 @@
 ---
 name: museloop-agent-plugin-creator
-description: Author a new Agent Plugins 1.0.0 package from an empty directory - write the plugin.json manifest, lay out skills/, optionally add an mcp.json, and check the result with museloop's own validator. Use when the user says "create an Agent Plugin", "scaffold a plugin.json", "package these skills as an Agent Plugin", "which keys does the manifest need", "why is my plugin.json rejected", or "add an mcp.json to my package". States the manifest contract from the schema bytes museloop vendors and pins, and the Agent Skills limits museloop's loader does not check. Not for museloop event plugins, the Python packages that react to museloop-server lifecycle events (use museloop-event-plugin). Not for migrating an existing client-specific agent plugin to the portable structure (use migrate-agent-plugin). Not for auditing an existing Agent Plugin package against the limits (use museloop-agent-plugin-audit).
+description: 从一个空目录写出一个 Agent Plugins 1.0.0 包 —— 写 plugin.json manifest、铺 skills/ 目录、可选地加一个 mcp.json，再用 museloop 自己的校验器检查结果。当用户说"创建一个 Agent Plugin"、"搭一个 plugin.json"、"把这些技能打包成 Agent Plugin"、"manifest 需要哪些键"、"我的 plugin.json 为什么被拒"、"给我的包加个 mcp.json"时使用。文中给出的 manifest 约定来自 museloop 内置并锁版本的 schema 字节，也给出 museloop 的加载器不检查的 Agent Skills 限制。不适用于 museloop 事件插件（即那些响应 museloop-server 生命周期事件的 Python 包，用 museloop-event-plugin）。不适用于把已有的客户端专属 agent plugin 迁到可移植结构（用 migrate-agent-plugin）。不适用于按限制审计已有的 Agent Plugin 包（用 museloop-agent-plugin-audit）。
 ---
 
-# Create an Agent Plugin
+# 创建一个 Agent Plugin
 
-Take a contributor from an empty directory to an Agent Plugins 1.0.0 package that
-museloop's own validator reports as loadable. Every rule below is read from the schema
-bytes museloop vendors, or from museloop's validator code, and each one names its source so
-you can check it rather than trust it.
+带一个贡献者从空目录走到一个 museloop 自己的校验器判定可加载的 Agent Plugins 1.0.0 包。
+下面每一条规则都读自 museloop 内置的 schema 字节，或者 museloop 的校验器代码，并且都标了出处，
+你可以自己核对，而不必照单全收。
 
-## Two unrelated things share the word "plugin"
+## 两件不相干的事共用 "plugin" 这个词
 
-museloop has two systems that both use the word. Never write it unqualified.
+museloop 里有两套系统都用了这个词。永远不要不加限定地写它。
 
-| Term | What it is | Where it lives in museloop |
+| 术语 | 是什么 | 在 museloop 里的位置 |
 |---|---|---|
-| **Agent Plugin** | A portable directory of Agent Skills, optionally with MCP servers, described by a `plugin.json` manifest | `src/museloop/agent_plugins/`, `docs/agent-plugins.md` |
-| **event plugin** | A Python package running inside `museloop-server`, reacting to lifecycle events | `src/museloop/plugins/`, `docs/plugins.md` |
-| **Agent Skill** | A directory holding a `SKILL.md`; the unit an Agent Plugin ships | `skills/`, `docs/skills.md` |
+| **Agent Plugin** | 一个可移植的目录，里面是 Agent Skills，可选带 MCP 服务器，由 `plugin.json` manifest 描述 | `src/museloop/agent_plugins/`、`docs/agent-plugins.md` |
+| **事件插件** | 一个跑在 `museloop-server` 里的 Python 包，响应生命周期事件 | `src/museloop/plugins/`、`docs/plugins.md` |
+| **Agent Skill** | 一个放着 `SKILL.md` 的目录；Agent Plugin 发布的最小单元 | `skills/`、`docs/skills.md` |
 
-This skill is about the first row only. For an event plugin, load `museloop-event-plugin`.
-To convert an agent plugin that already exists for one client, load
-`migrate-agent-plugin`; this skill starts from nothing.
+本技能只讲第一行。事件插件请加载 `museloop-event-plugin`。要把已经为某个客户端写的
+agent plugin 转成可移植结构，请加载 `migrate-agent-plugin`；本技能是从零开始。
 
-## The smallest valid package
+## 最小可用包
 
-An Agent Plugin root needs exactly one file:
+一个 Agent Plugin 根目录只需要一个文件：
 
 ```text
 my-package/
@@ -40,8 +38,7 @@ my-package/
 }
 ```
 
-That manifest is complete. Everything else is optional. A package that ships
-skills adds a `skills/` directory:
+这个 manifest 就是完整的，其余都是可选的。要发布技能的包再加一个 `skills/` 目录：
 
 ```text
 my-package/
@@ -56,129 +53,116 @@ my-package/
             └── notes.md
 ```
 
-## The manifest contract
+## manifest 约定
 
-The authority is the vendored schema,
-`src/museloop/schemas/agent_plugins/1.0.0/plugin.schema.json`.
-Line numbers below are into that file.
+权威来源是内置的 schema 文件
+`src/museloop/schemas/agent_plugins/1.0.0/plugin.schema.json`。
+下面提到的行号都是指这个文件里的行号。
 
-### Required keys: `$schema` and `name`, nothing else
+### 必填键：只有 `$schema` 和 `name`
 
-`"required": ["$schema", "name"]` (`:63`). Those two keys are the whole required
-set. A manifest with only them is valid.
+`"required": ["$schema", "name"]`（`:63`）。这两个键就是全部必填项。
+只写它们的 manifest 是合法的。
 
-- **`$schema`** must be exactly the string
-  `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json` (a `const`, `:8-11`).
-  It is an identifier, not a download location; see "Vendored bytes" below.
-- **`name`** is a string of **1 to 64 characters** (`minLength`, `maxLength`,
-  `:14-15`) matching this pattern (`:16`):
+- **`$schema`** 必须正好是
+  `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json` 这个字符串
+  （`const`，`:8-11`）。它是标识符，不是下载地址；见下面的"内置字节"。
+- **`name`** 是**1 到 64 个字符**的字符串（`minLength`、`maxLength`，`:14-15`），
+  且要符合这个正则（`:16`）：
 
   ```text
   ^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$
   ```
 
-  In words: lowercase ASCII letters, digits, `.` and `-`; it starts and ends with a
-  letter or digit; and it never contains `--` or `..`.
+  翻成大白话：小写 ASCII 字母、数字、`.` 和 `-`；开头和结尾必须是字母或数字；
+  并且永远不能出现 `--` 或 `..`。
 
-| `name` value | Valid? | Why |
+| `name` 取值 | 合法？ | 为什么 |
 |---|---|---|
-| `my-package` | yes | |
-| `tools.v2` | yes | `.` is allowed inside the name |
-| `a` | yes | one character is within 1-64 |
-| `My-Package` | no | uppercase |
-| `-tools` | no | starts with `-` |
-| `tools-` | no | ends with `-` |
-| `my--tools` | no | contains `--` |
-| `my..tools` | no | contains `..` |
-| `my_tools` | no | `_` is not in the character set |
+| `my-package` | 是 | |
+| `tools.v2` | 是 | 名字里允许 `.` |
+| `a` | 是 | 一个字符在 1-64 范围内 |
+| `My-Package` | 否 | 有大写字母 |
+| `-tools` | 否 | 以 `-` 开头 |
+| `tools-` | 否 | 以 `-` 结尾 |
+| `my--tools` | 否 | 含 `--` |
+| `my..tools` | 否 | 含 `..` |
+| `my_tools` | 否 | `_` 不在字符集里 |
 
-### Optional keys
+### 可选键
 
-These are the only other keys the schema defines (`:19-61`):
+schema 定义的其余键就这些（`:19-61`）：
 
-| Key | Type |
+| 键 | 类型 |
 |---|---|
-| `version` | string |
-| `description` | string |
-| `author` | object with only `name`, `email`, `url`, all strings; closed (`:25-39`) |
-| `homepage` | string |
-| `repository` | string |
-| `license` | string |
-| `keywords` | array of strings |
-| `extensions` | object whose every member is an object, keyed by a reverse-domain namespace (`:55-61`) |
+| `version` | 字符串 |
+| `description` | 字符串 |
+| `author` | 对象，只含 `name`、`email`、`url`，都是字符串；封闭（`:25-39`） |
+| `homepage` | 字符串 |
+| `repository` | 字符串 |
+| `license` | 字符串 |
+| `keywords` | 字符串数组 |
+| `extensions` | 对象，每个成员都是对象，键用反向域名命名空间（`:55-61`） |
 
-`description` is free text. Nothing checks that it matches the skills you ship, so
-keep it accurate yourself: describe what the package contains today, not what you
-plan to add.
+`description` 是自由文本。没有任何检查会确认它和你发布的技能对得上，所以你自己负责写准：
+描述这个包**今天**包含什么，不要写你**打算**加什么。
 
-### The schema is closed
+### schema 是封闭的
 
-`"additionalProperties": false` (`:64`), and `author` is closed too (`:38`). Any key
-outside the sets above is a schema violation. How museloop's validator reports one
-depends on where it is, and this was observed by running it:
+`"additionalProperties": false`（`:64`），`author` 也是封闭的（`:38`）。任何超出上面那几组
+的键都是 schema 违规。museloop 的校验器怎么报，取决于是哪个位置 —— 下面这些是实际跑出来的：
 
-- **An unknown key inside a defined object**, such as `author.twitter`, is
-  **FATAL** (`manifest.invalid`). The package is not loadable.
-- **An unrecognized top-level key** is the one tolerance museloop's validator applies
-  (`_apply_manifest_tolerances` in
-  `src/museloop/agent_plugins/validation.py`): a **WARNING**
-  (`manifest.unknown_field`), the key is ignored, and the package still loads. The
-  conformance fixture `test/agent_plugins/fixtures/corpus/manifest-unknown-field/`
-  records exactly this outcome.
-- **A non-object `extensions`** is likewise a WARNING and is ignored. A well-formed
-  `extensions` object is dropped without validating its contents, because museloop
-  implements no extension namespace.
+- **已定义对象里的未知键**，比如 `author.twitter`，是 **FATAL**（`manifest.invalid`）。
+  这个包加载不了。
+- **不认识的顶层键**是 museloop 校验器唯一容忍的地方
+  （`src/museloop/agent_plugins/validation.py` 里的 `_apply_manifest_tolerances`）：
+  一条 **WARNING**（`manifest.unknown_field`），该键被忽略，包照样能加载。
+  一致性测试样本 `test/agent_plugins/fixtures/corpus/manifest-unknown-field/`
+  记录的就是这个结果。
+- **`extensions` 不是对象**同样是 WARNING 并被忽略。格式正确的 `extensions` 对象
+  会在不校验内容的情况下被丢弃，因为 museloop 没有实现任何扩展命名空间。
 
-Do not rely on the tolerance. Against the schema an unknown key is invalid, and
-another conforming client is free to reject it. Put client-specific data in
-`extensions`, under a namespace you control.
+不要依赖这个容忍。对 schema 来说未知键就是非法，别的合规客户端有权拒绝它。
+客户端专属的数据请放进 `extensions`，用你自己控制的命名空间。
 
-### Files the schema does not require
+### schema 不要求的文件
 
-**`README.md`, `CHANGELOG.md` and `LICENSE` are not required by either vendored
-schema.** Neither `plugin.schema.json` nor `mcp.schema.json` mentions them. museloop's
-own packages carry all three only because museloop's builder writes them
-(`render_readme`, `render_changelog` and `SHARED_FILES` in
-`scripts/build_agent_plugin.py`). Add them because your readers need them, not
-because validation does.
+**`README.md`、`CHANGELOG.md` 和 `LICENSE` 两个内置 schema 都没要求。**
+`plugin.schema.json` 和 `mcp.schema.json` 里都没有提到它们。museloop 自己的包三个都带，
+只是因为 museloop 的构建脚本会写它们（`scripts/build_agent_plugin.py` 里的
+`render_readme`、`render_changelog` 和 `SHARED_FILES`）。加它们是因为你的读者需要，
+不是因为校验需要。
 
-## The `skills/` directory
+## `skills/` 目录
 
-- **It is optional.** A missing `skills/` is not an error; the package simply ships
-  no skills.
-- **Each immediate child directory of `skills/` is one Agent Skill, one level
-  only.** museloop's discovery (`_discover_skills` in `validation.py`) lists
-  `skills/` and never recurses into a grandchild to look for more skills. A skill
-  nested at `skills/group/my-skill/` is not discovered as `my-skill`.
-- A child whose name starts with `.` is ignored. A stray file directly under
-  `skills/` is ignored.
-- Each skill directory must contain a regular file named exactly `SKILL.md`, with
-  YAML frontmatter declaring non-blank `name` and `description`.
-- **The directory name must equal the frontmatter `name`.** museloop checks this.
-- **Each skill is validated on its own.** A broken skill is reported as `SKIPPED`
-  and its siblings still load. A broken skill never makes the whole package
-  unloadable; a broken manifest does.
+- **它是可选的。** 没有 `skills/` 不是错误；这个包只是不带技能。
+- **`skills/` 的每个直接子目录就是一个 Agent Skill，只有一层。** museloop 的发现逻辑
+  （`validation.py` 里的 `_discover_skills`）只列 `skills/`，从不递归进孙目录去找技能。
+  嵌在 `skills/group/my-skill/` 的技能不会被当成 `my-skill` 发现。
+- 名字以 `.` 开头的子目录会被忽略。直接放在 `skills/` 下的散文件也会被忽略。
+- 每个技能目录里必须有一个正好叫 `SKILL.md` 的普通文件，YAML frontmatter 里声明非空的
+  `name` 和 `description`。
+- **目录名必须等于 frontmatter 里的 `name`。** museloop 会检查这一点。
+- **每个技能单独校验。** 坏掉的技能被报成 `SKIPPED`，它的兄弟照样加载。坏技能永远不会
+  让整个包加载不了；坏 manifest 才会。
 
-### The Agent Skills limits museloop's loader does not check
+### museloop 的加载器不检查的 Agent Skills 限制
 
-museloop's skill check is exactly three things: `name` is non-blank, `description` is
-non-blank (`src/museloop/models/skill.py`), and the folder name
-equals `name`. It does **not** enforce these Agent Skills limits, and
-`museloop plugin validate` reports a skill that breaks one only as a `WARNING`:
+museloop 对技能的检查就三件事：`name` 非空、`description` 非空
+（`src/museloop/models/skill.py`），以及目录名等于 `name`。它**不**强制下面这些
+Agent Skills 限制，而 `museloop plugin validate` 对违反它们的技能只报 `WARNING`：
 
-| Limit | Value |
+| 限制 | 取值 |
 |---|---|
-| Skill `name` | 1-64 characters, matching `^[a-z0-9]+(-[a-z0-9]+)*$` |
-| `description` | at most 1024 characters |
-| Body | at most 500 lines |
+| 技能 `name` | 1-64 个字符，符合 `^[a-z0-9]+(-[a-z0-9]+)*$` |
+| `description` | 最多 1024 个字符 |
+| 正文 | 最多 500 行 |
 
-**The body is the text after the closing `---` of the frontmatter, with leading and
-trailing whitespace stripped.** Do not measure it with `wc -l SKILL.md`: that
-counts the frontmatter and any trailing blank lines, over-counts, and sends you
-trimming prose you did not need to trim.
+**正文是指 frontmatter 结束的 `---` 之后的首尾空白已剥掉的文本。** 别用
+`wc -l SKILL.md` 去量：那会把 frontmatter 和末尾空行算进去，量出来的数偏大，
+会让你去删本来不用删的正文。
 
-Measure all three directly. This needs only `pyyaml` and the standard library; set
-`SKILL` to your skill directory first:
+这三项都要直接量。这只需要 `pyyaml` 和标准库；先把 `SKILL` 设成你的技能目录：
 
 ```bash
 SKILL=my-package/skills/first-skill
@@ -206,29 +190,26 @@ sys.exit(0 if ok else 1)
 PY
 ```
 
-It exits 0 when every limit holds and 1 on any breach. A SKILL.md it cannot
-measure, with no frontmatter or with `name` or `description` missing or blank,
-prints the reason and exits 2, so "cannot measure" is never mistaken for "over a
-limit". Like museloop, it strips surrounding whitespace from `name` and `description`
-before comparing them. For a whole package at once,
-load `museloop-agent-plugin-audit`, whose bundled validator checks every skill in a
-package against all five rules (name pattern, name length, folder equals `name`,
-description length, body length) and also checks the manifest.
+所有限制都满足时它以 0 退出，任何一项违规以 1 退出。量不了的 SKILL.md（没有 frontmatter，
+或者 `name`、`description` 缺失或为空）会打印原因并以 2 退出，所以"量不了"永远不会被误认为
+"超了限制"。和 museloop 一样，它在比较之前会剥掉 `name` 和 `description` 周围的空白。
+要一次量整个包，加载 `museloop-agent-plugin-audit`，它自带的校验器会检查包里每个技能的
+全部五条规则（name 正则、name 长度、目录名等于 `name`、description 长度、正文长度），
+manifest 也一起查。
 
-## `mcp.json`, if the package ships MCP servers
+## 包里带 MCP 服务器时的 `mcp.json`
 
-`mcp.json` is optional and sits at the Agent Plugin root next to `plugin.json`. Its
-vendored schema is `src/museloop/schemas/agent_plugins/1.0.0/mcp.schema.json`:
+`mcp.json` 是可选的，放在 Agent Plugin 根目录，和 `plugin.json` 并排。它对应的内置 schema
+是 `src/museloop/schemas/agent_plugins/1.0.0/mcp.schema.json`：
 
-- Required: `$schema`, exactly
-  `https://agent-plugins.org/schemas/1.0.0/mcp.schema.json`, and `mcpServers`, an
-  object keyed by server name.
-- Closed at the top level, and every server entry is closed too.
-- Each server is one of three shapes: `stdio` (requires `type` and `command`;
-  optional `args`, `env`, `cwd`), streamable HTTP or SSE (each requires `type` and
-  `url`; optional `headers`).
+- 必填：`$schema`，正好是
+  `https://agent-plugins.org/schemas/1.0.0/mcp.schema.json`，以及 `mcpServers`，
+  一个以服务器名为键的对象。
+- 顶层封闭，每个服务器条目也封闭。
+- 每个服务器是三种形态之一：`stdio`（必须有 `type` 和 `command`；可选 `args`、`env`、
+  `cwd`）、streamable HTTP 或 SSE（各需 `type` 和 `url`；可选 `headers`）。
 
-A minimal stdio example:
+最小的 stdio 示例：
 
 ```json
 {
@@ -243,103 +224,88 @@ A minimal stdio example:
 }
 ```
 
-An unusable `mcp.json` disables MCP for the package and nothing else: the skills
-still load (`_map_mcp` in `validation.py`). Never put a credential in `env` or
-`headers`; a package is data that gets copied around.
+一份不可用的 `mcp.json` 只会禁用这个包的 MCP，别的都不影响：技能照样加载
+（`validation.py` 里的 `_map_mcp`）。绝不要把凭据放进 `env` 或 `headers`；
+包是会被到处拷贝的数据。
 
-## Vendored bytes: museloop never fetches a schema
+## 内置的 schema 字节：museloop 永远不联网取 schema
 
-museloop validates against the schema files vendored under
-`src/museloop/schemas/agent_plugins/1.0.0/`, whose sha256 hashes and
-upstream commit are recorded in `PIN.json` in the same directory. **It never
-retrieves a schema over the network while loading an Agent Plugin.** The
-validator's registry hook refuses every remote retrieval (`_refuse_retrieval` in
-`validation.py`). So:
+museloop 用的是内置在 `src/museloop/schemas/agent_plugins/1.0.0/` 下的 schema 文件，
+它们的 sha256 哈希和上游 commit 记在同目录的 `PIN.json` 里。
+**加载 Agent Plugin 时，它绝不会通过网络去取 schema。** 校验器的注册表钩子
+（`validation.py` 里的 `_refuse_retrieval`）拒绝一切远程获取。所以：
 
-- The `$schema` URL in your manifest is matched as a string. Nothing downloads it.
-- What "valid" means is fixed by those vendored bytes, not by whatever the URL
-  serves today.
-- Do not edit the vendored files or `PIN.json` to make a package pass. A
-  `make check-agent-plugins-schemas` failure means the vendored bytes changed.
+- manifest 里的 `$schema` URL 是当字符串比对的。不会下载它。
+- "合法"的含义由那些内置字节决定，不是由那个 URL 今天返回什么决定。
+- 不要改内置文件或 `PIN.json` 来让一个包通过。
+  `make check-agent-plugins-schemas` 失败说明内置字节变了。
 
-## Check the package with museloop's validator
+## 用 museloop 的校验器检查包
 
-The `museloop plugin` commands are behind a release gate. **`MUSELOOP_AGENT_PLUGINS_ENABLED`
-must be set to a truthy value**: museloop strips the value and lowercases it, then
-compares it against `1`, `true` and `yes`, so `TRUE` and ` yes ` both work
-(`src/museloop/agent_plugins/gate.py`). Set it inline, on the
-command, rather than exporting it into your shell:
+`museloop plugin` 相关命令在发布门禁后面。**`MUSELOOP_AGENT_PLUGINS_ENABLED`
+必须设成一个真值**：museloop 会把值剥掉空白并转成小写，再和 `1`、`true`、`yes` 比较，
+所以 `TRUE` 和 ` yes ` 都能用（`src/museloop/agent_plugins/gate.py`）。
+把它内联写在命令上，别 export 到 shell 里：
 
 ```bash
 MUSELOOP_AGENT_PLUGINS_ENABLED=1 museloop plugin validate ./my-package
 ```
 
-**With `MUSELOOP_AGENT_PLUGINS_ENABLED` unset, `museloop plugin validate` exits 1, prints a
-refusal on stderr, and emits no JSON at all, even with `--json`.** It has not looked at your package.
-That exit 1 is not a conformance result, so do not conclude the package is broken
-from it.
+**`MUSELOOP_AGENT_PLUGINS_ENABLED` 没设时，`museloop plugin validate` 退出码是 1，
+在 stderr 打印一条拒绝信息，一个 JSON 都不输出，加了 `--json` 也没有。** 它根本没看你的包。
+这个退出码 1 不是一致性结论，别据此判断包坏了。
 
-For a machine-readable report, add `--json`, still with `MUSELOOP_AGENT_PLUGINS_ENABLED`
-set inline:
+要机器可读的报告，加 `--json`，同样把 `MUSELOOP_AGENT_PLUGINS_ENABLED` 内联写上：
 
 ```bash
 MUSELOOP_AGENT_PLUGINS_ENABLED=1 museloop plugin validate --json ./my-package
 ```
 
-With the gate set, the command exits 0 when the package is loadable and 1 when it
-is not. A FATAL finding still prints the JSON report, with `"loadable": false`,
-before exiting 1. So when you script around this command, **decide by whether
-stdout parses as JSON, never by the exit status**, which is 1 both for an unset gate
-and for a FATAL finding.
+设了门禁之后，包能加载时命令退出 0，不能加载时退出 1。FATAL 发现仍然会打印 JSON 报告，
+带 `"loadable": false`，然后才退出 1。所以脚本包住这条命令时，
+**要靠 stdout 能不能解析成 JSON 来判断，不要看退出码** —— 门禁没设和出现 FATAL 时
+退出码都是 1。
 
-Read the findings by severity. Text output prints the severity in capitals; the
-JSON report spells it in lowercase (`"severity": "fatal"`).
+按严重级别读发现。文本输出用大写，JSON 报告用小写（`"severity": "fatal"`）。
 
-| Severity | Meaning |
+| 级别 | 含义 |
 |---|---|
-| `FATAL` | The package is not loadable. Usually the manifest. |
-| `SKIPPED` | One skill, the `skills/` directory, or one MCP server entry was dropped; the rest of the package still loads. |
-| `WARNING` | Reported, and nothing was dropped; the package still loads. |
+| `FATAL` | 包加载不了。通常是 manifest 的问题。 |
+| `SKIPPED` | 某个技能、`skills/` 目录或某个 MCP 服务器条目被丢弃；包的其余部分照样加载。 |
+| `WARNING` | 报告出来了，但什么都没丢；包照样加载。 |
 
-A loadable package can still break the Agent Skills limits, because the validator
-only warns about them. Read every `WARNING`, and run the measurement above or the
-audit skill as well.
+能加载的包仍然可能违反 Agent Skills 限制，因为校验器对这些只发警告。
+每一条 `WARNING` 都要读，同时跑一下上面的度量脚本或者审计技能。
 
-## Step by step
+## 分步操作
 
-1. **Pick the name.** Check it against the manifest pattern and the 64-character
-   bound before you create the directory. Use the same string for the directory.
-2. **Write `plugin.json`** with `$schema` and `name`. Add `version`,
-   `description`, `license` and the other optional keys only if you will keep them
-   accurate.
-3. **Add skills**, one directory per skill directly under `skills/`, each with a
-   `SKILL.md` whose frontmatter `name` equals its directory name.
-4. **Measure each skill** against the three limits with the block above.
-5. **Add `mcp.json`** only if the package ships MCP servers.
-6. **Validate**: `MUSELOOP_AGENT_PLUGINS_ENABLED=1 museloop plugin validate --json ./my-package`.
-   Expect `"loadable": true`. Read every finding, including the WARNINGs.
-7. **Audit** the finished package with `museloop-agent-plugin-audit`.
+1. **定名字。** 建目录之前先对着 manifest 的正则和 64 字符上限核对。
+   目录用同一个字符串。
+2. **写 `plugin.json`**，带上 `$schema` 和 `name`。`version`、`description`、`license`
+   等可选键只在你打算一直维护准确时才加。
+3. **加技能**，`skills/` 下每个技能一个目录，每个都有 `SKILL.md`，
+   其 frontmatter 的 `name` 等于目录名。
+4. **用上面那段脚本量每个技能**的三项限制。
+5. **只有在包要带 MCP 服务器时才加 `mcp.json`。**
+6. **校验**：`MUSELOOP_AGENT_PLUGINS_ENABLED=1 museloop plugin validate --json ./my-package`。
+   期望看到 `"loadable": true`。每一条发现都要读，包括 WARNING。
+7. **用 `museloop-agent-plugin-audit` 审计**做好的包。
 
-## Mistakes that look like success
+## 看着像成功其实是错的
 
-- **Validating with the gate unset.** Exit 1 with no JSON looks like a broken
-  package. It is a refused command.
-- **Trusting the unknown-key tolerance.** museloop loads a manifest with an extra
-  top-level key, with a WARNING. The schema does not allow it.
-- **Nesting skills.** `skills/group/my-skill/` is not discovered as `my-skill`.
-- **A folder name that differs from the frontmatter `name`.** The skill is
-  `SKIPPED`, its siblings load, and the package still reports loadable, so the
-  missing skill is easy to overlook. Compare the reported skill list with what you
-  meant to ship.
-- **Treating `loadable` as "meets the Agent Skills limits".** It does not measure
-  them.
-- **Adding README, CHANGELOG or LICENSE because "validation needs them".** It does
-  not.
+- **门禁没设就去校验。** 退出码 1 且没有 JSON，看着像包坏了，其实是命令被拒绝了。
+- **相信"未知键容忍"。** museloop 会在多一个顶层键的情况下加载包，只发 WARNING。
+  schema 不允许这样。
+- **把技能嵌套起来。** `skills/group/my-skill/` 不会被当成 `my-skill` 发现。
+- **目录名和 frontmatter 的 `name` 不一致。** 技能被 `SKIPPED`，兄弟照样加载，
+  包还是报可加载，所以漏掉的技能很容易被忽略。把报告出来的技能列表和你本来想发布的
+  清单对一遍。
+- **把 `loadable` 当成"符合 Agent Skills 限制"。** 它并不度量那些限制。
+- **因为"校验需要"就加 README、CHANGELOG 或 LICENSE。** 不需要。
 
-## Related skills
+## 相关技能
 
-- `museloop-agent-plugin-audit`: audit an existing Agent Plugin package, including the
-  limits museloop's loader does not check.
-- `museloop-event-plugin`: museloop event plugins, which are unrelated to Agent Plugins.
-- `migrate-agent-plugin`: convert an existing client-specific agent plugin to the
-  portable structure.
+- `museloop-agent-plugin-audit`：审计已有的 Agent Plugin 包，包括 museloop 加载器
+  不检查的那些限制。
+- `museloop-event-plugin`：museloop 事件插件，和 Agent Plugin 无关。
+- `migrate-agent-plugin`：把已有的客户端专属 agent plugin 转成可移植结构。

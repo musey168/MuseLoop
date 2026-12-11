@@ -1,6 +1,6 @@
 {
   "name": "museloop-skills",
-  "description": "museloop development skills — provider creation, plugin creation, dev workflow, and orchestration protocols",
+  "description": "museloop 开发技能 —— provider 创建、插件创建、开发流程和编排协议",
   "version": "1.0.0",
   "author": {
     "name": "musey168"

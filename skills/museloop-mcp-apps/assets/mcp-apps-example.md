@@ -1,9 +1,9 @@
-# Example: the MCP Apps fleet UI
+# 示例：MCP Apps 集群 UI
 
-A minimal walk-through of enabling museloop's host-rendered MCP Apps surface and
-driving it. Full reference: [`docs/mcp-apps.md`](https://github.com/musey168/museloop/blob/main/docs/mcp-apps.md).
+一次最小化的走查：启用 museloop 宿主端渲染的 MCP Apps 入口并驱动它。完整参考：
+[`docs/mcp-apps.md`](https://github.com/musey168/museloop/blob/main/docs/mcp-apps.md)。
 
-## 1. Start museloop with the surface enabled
+## 1. 开着这个入口启动 museloop
 
 ```bash
 export MUSELOOP_MCP_APPS_ENABLED=true
@@ -11,7 +11,7 @@ uv run museloop-server        # FastAPI + SSE /events on http://127.0.0.1:9889
 uv run museloop-mcp-server    # registers the MCP App tools/resources/widget
 ```
 
-## 2. Confirm the surface is live
+## 2. 确认入口是活的
 
 ```bash
 # Topology widget (build-free; works without the React bundles):
@@ -24,20 +24,20 @@ curl -N http://127.0.0.1:9889/events
 curl -s "http://127.0.0.1:9889/events/history?limit=20"
 ```
 
-## 3. Use it from an MCP App host
+## 3. 从 MCP App 宿主里使用
 
-Point an MCP App-capable host (Claude / Claude Desktop, ChatGPT, VS Code GitHub
-Copilot, Microsoft 365 Copilot, Goose, Postman, MCPJam, Archestra.AI — see the
-[client matrix](https://modelcontextprotocol.io/extensions/client-matrix))
-at `museloop-mcp-server`. The host discovers the `io.modelcontextprotocol/ui`
-capability during `initialize` and offers the views:
+把一个支持 MCP App 的宿主（Claude / Claude Desktop、ChatGPT、VS Code GitHub
+Copilot、Microsoft 365 Copilot、Goose、Postman、MCPJam、Archestra.AI —— 见
+[客户端矩阵](https://modelcontextprotocol.io/extensions/client-matrix)）
+指向 `museloop-mcp-server`。宿主会在 `initialize` 期间发现
+`io.modelcontextprotocol/ui` 能力，并提供这些视图：
 
-- **Dashboard** (`ui://museloop/dashboard`) — call `render_dashboard` to see sessions,
-  terminals, and provider status, then act on the fleet.
-- **Agent detail** (`ui://museloop/agent`) — call `render_agent_view` for one terminal.
-- **Event stream** (`ui://museloop/event-stream`) — a live governance ticker.
+- **仪表盘**（`ui://museloop/dashboard`）—— 调用 `render_dashboard` 看会话、
+  终端和 provider 状态，然后对集群下手。
+- **agent 详情**（`ui://museloop/agent`）—— 调用 `render_agent_view` 看单个终端。
+- **事件流**（`ui://museloop/event-stream`）—— 实时治理流水。
 
-All state changes go through the single `submit_command` choke point, e.g.:
+所有状态变更都走同一个 `submit_command` 卡点，例如：
 
 ```jsonc
 // send a message to a terminal's inbox
@@ -47,62 +47,61 @@ All state changes go through the single `submit_command` choke point, e.g.:
 { "kind": "shutdown_session", "payload": { "session_name": "museloop-demo" } }
 ```
 
-The views also use the spec's bidirectional channel beyond tool calls:
+除了工具调用，这些视图还用到规范里的双向通道：
 
-- **Host-delegated open-link** — when the host advertises the `openLinks`
-  capability (returned in `McpUiInitializeResult.hostCapabilities`), the
-  dashboard shows an **"Open full Web UI ↗"** button that calls `ui/open-link`
-  to pop museloop's bundled browser UI (`http://127.0.0.1:9889`) out of the chat
-  host. The sandbox forbids `window.open`, so this is delegated to the host.
-- **Display modes** — the views declare `availableDisplayModes: ["inline",
-  "fullscreen"]` in `ui/initialize` and can request a change via
-  `ui/request-display-mode` (the host returns the actual resulting mode).
-- **Streamed tool input** — the views register `ui/notifications/tool-input`
-  (and tolerate `tool-input-partial`) so they can render as soon as the host
-  streams the tool arguments, before the result arrives.
-- **Silent model-context notes** — after a material gesture the view posts a
-  body-free `ui/update-model-context` summary so the agent stays aware of
-  operator actions without leaking message contents.
+- **宿主代理的打开链接** —— 当宿主声明了 `openLinks`
+  能力（通过 `McpUiInitializeResult.hostCapabilities` 返回）时，
+  仪表盘会显示一个 **"Open full Web UI ↗"** 按钮，调用 `ui/open-link`
+  把 museloop 自带的浏览器 UI（`http://127.0.0.1:9889`）从聊天宿主里弹出来。
+  沙箱禁止 `window.open`，所以这件事交给宿主代劳。
+- **显示模式** —— 视图在 `ui/initialize` 里声明
+  `availableDisplayModes: ["inline", "fullscreen"]`，也可以通过
+  `ui/request-display-mode` 请求切换（宿主会返回实际生效的模式）。
+- **流式工具入参** —— 视图注册 `ui/notifications/tool-input`
+  （并容忍 `tool-input-partial`），这样宿主一开始流式推送工具参数就能渲染，
+  不必等结果。
+- **静默的模型上下文备注** —— 一次有实质影响的手势之后，视图会发一条不含正文的
+  `ui/update-model-context` 摘要，让 agent 知道操作者做了什么，又不泄露消息内容。
 
-## 4. (Optional) turn on authorization
+## 4.（可选）开启鉴权
 
 ```bash
 export MUSELOOP_AUTH_JWKS_URI="https://your-idp/.well-known/jwks.json"
 export MUSELOOP_AUTH_AUDIENCE="museloop-api"
 ```
 
-With an IdP configured, mutating endpoints require `museloop:write`/`museloop:admin`
-(`delete_session` requires `museloop:admin`); a read-only `museloop:read` token gets `403`.
-With no IdP set, the layer is off and the localhost posture is unchanged.
+配了 IdP 之后，会改状态的端点需要 `museloop:write`/`museloop:admin`
+（`delete_session` 需要 `museloop:admin`）；只读的 `museloop:read` token 会拿到 403。
+不设 IdP 时这一层是关的，localhost 下的行为不变。
 
-## 5. How museloop maps onto the MCP Apps capability surface
+## 5. museloop 如何对应 MCP Apps 能力面
 
-This example *dogfoods* the extension end-to-end. museloop's surface against the
-stable [2026-01-26 spec](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx):
+这个示例是**自用**（dogfooding）整套扩展：把 museloop 的入口对照稳定的
+[2026-01-26 规范](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx)：
 
-| MCP Apps capability (spec) | museloop surface |
+| MCP Apps 能力（规范） | museloop 对应物 |
 |---|---|
-| `ui://` UI resources + `text/html;profile=mcp-app` | `ui://museloop/dashboard`, `ui://museloop/agent`, `ui://museloop/event-stream` |
-| Tool→UI linkage (`_meta.ui.resourceUri` + `visibility`) | `render_dashboard` / `render_agent_view` carry `_meta.ui` |
-| Resource `_meta.ui` `csp` / `permissions` / `domain` / `prefersBorder` | structured loopback `csp`; **no elevated `permissions`** by design; per-view `domain`; `prefersBorder` |
-| `ui/initialize` handshake + `appCapabilities.availableDisplayModes` | bridge handshake, declares `inline` + `fullscreen` |
-| `tools/call` from the app | every read/poll + the `submit_command` choke point |
-| `ui/open-link` (host-delegated) | "Open full Web UI ↗" → `http://127.0.0.1:9889` |
+| `ui://` UI 资源 + `text/html;profile=mcp-app` | `ui://museloop/dashboard`、`ui://museloop/agent`、`ui://museloop/event-stream` |
+| 工具→UI 关联（`_meta.ui.resourceUri` + `visibility`） | `render_dashboard` / `render_agent_view` 携带 `_meta.ui` |
+| 资源 `_meta.ui` 的 `csp` / `permissions` / `domain` / `prefersBorder` | 结构化的回环 `csp`；设计上**不申请提权的 `permissions`**；按视图的 `domain`；`prefersBorder` |
+| `ui/initialize` 握手 + `appCapabilities.availableDisplayModes` | bridge 握手，声明 `inline` + `fullscreen` |
+| 来自 app 的 `tools/call` | 所有读操作/轮询 + `submit_command` 卡点 |
+| `ui/open-link`（宿主代理） | "Open full Web UI ↗" → `http://127.0.0.1:9889` |
 | `ui/request-display-mode` | `requestDisplayMode(...)` |
-| `ui/update-model-context` | body-free gesture notes |
-| `ui/notifications/tool-input` (+ `-partial`) / `tool-result` | live hydration + streamed-input handling |
-| `ui/notifications/host-context-changed` / `resource-teardown` | theme/size merge + listener teardown |
-| Capability negotiation (`io.modelcontextprotocol/ui`) | advertised on `initialize` (see below) |
+| `ui/update-model-context` | 不含正文的手势备注 |
+| `ui/notifications/tool-input`（+ `-partial`）/ `tool-result` | 实时填充 + 流式入参处理 |
+| `ui/notifications/host-context-changed` / `resource-teardown` | 主题/尺寸合并 + 监听器拆卸 |
+| 能力协商（`io.modelcontextprotocol/ui`） | 在 `initialize` 时声明（见下文） |
 
-museloop-specific (not spec) additions: `preferredFrameSize` (an additive sizing
-hint — the spec sizes via `containerDimensions` + `ui/notifications/size-changed`)
-and `requiredScopes` (read by the `submit_command` scope pre-check).
+museloop 自己的（非规范）新增：`preferredFrameSize`（一个附加的尺寸提示
+—— 规范用 `containerDimensions` + `ui/notifications/size-changed` 定尺寸）
+和 `requiredScopes`（供 `submit_command` 的权限预检查读取）。
 
-## 6. Capability negotiation
+## 6. 能力协商
 
-The surface is offered only after the host advertises support during
-`initialize` via the standard
-[extensions mechanism](https://modelcontextprotocol.io/extensions/overview#negotiation):
+只有宿主在 `initialize` 期间通过标准
+[extensions 机制](https://modelcontextprotocol.io/extensions/overview#negotiation)
+声明支持之后，这个入口才会被提供：
 
 ```jsonc
 { "method": "initialize", "params": { "capabilities": { "extensions": {
@@ -110,19 +109,19 @@ The surface is offered only after the host advertises support during
 } } } }
 ```
 
-Non-MCP-Apps hosts get text-only tool results (graceful degradation).
+不支持 MCP Apps 的宿主会拿到纯文本的工具结果（优雅降级）。
 
-## 7. Build your own MCP App
+## 7. 构建你自己的 MCP App
 
-museloop's views are hand-rolled (single-file, JIT-free) but follow the same spec.
-To scaffold your own, see the [build guide](https://modelcontextprotocol.io/extensions/apps/build)
-and the official [ext-apps Agent Skills](https://github.com/modelcontextprotocol/ext-apps)
-(`create-mcp-app`, `migrate-oai-app`, `add-app-to-server`, `convert-web-app`),
-or the [`@modelcontextprotocol/ext-apps`](https://www.npmjs.com/package/@modelcontextprotocol/ext-apps)
-SDK (v1.7.4) with its [API reference](https://apps.extensions.modelcontextprotocol.io/api/index.html).
+museloop 的视图是手写的（单文件、无 JIT），但遵循同一套规范。要搭自己的，
+见[构建指南](https://modelcontextprotocol.io/extensions/apps/build)
+和官方 [ext-apps Agent Skills](https://github.com/modelcontextprotocol/ext-apps)
+（`create-mcp-app`、`migrate-oai-app`、`add-app-to-server`、`convert-web-app`），
+或者用 [`@modelcontextprotocol/ext-apps`](https://www.npmjs.com/package/@modelcontextprotocol/ext-apps)
+SDK（v1.7.4）和它的 [API 参考](https://apps.extensions.modelcontextprotocol.io/api/index.html)。
 
-**Sources of truth:** [MCP Apps Overview](https://modelcontextprotocol.io/extensions/apps/overview) ·
-[Build](https://modelcontextprotocol.io/extensions/apps/build) ·
-[client matrix](https://modelcontextprotocol.io/extensions/client-matrix) ·
-[stable spec 2026-01-26](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx) ·
-[SEP-1865 PR #1865](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/1865).
+**权威来源：** [MCP Apps 概览](https://modelcontextprotocol.io/extensions/apps/overview) ·
+[构建](https://modelcontextprotocol.io/extensions/apps/build) ·
+[客户端矩阵](https://modelcontextprotocol.io/extensions/client-matrix) ·
+[稳定版规范 2026-01-26](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx) ·
+[SEP-1865 PR #1865](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/1865)。

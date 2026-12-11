@@ -1,9 +1,9 @@
-# AG-UI Run Plane Reference
+# AG-UI 运行面参考
 
-The run plane (`POST /agui/v1/run`) provides a stock AG-UI wire dialect for
-driving and observing a museloop session as a single SSE stream.
+运行面（`POST /agui/v1/run`）提供了一套标准的 AG-UI 线格式，用来把一个 museloop 会话的
+驱动与观察合并成单条 SSE 流。
 
-## Endpoint
+## 端点
 
 ```
 POST /agui/v1/run
@@ -17,73 +17,66 @@ Content-Type: application/json
 }
 ```
 
-`threadId`, `runId` and `messages` are required (an empty `messages` array is
-valid; it is not read). `resume[]` is optional. Each entry needs `interruptId`,
-`status` (`resolved` or `cancelled`, where `cancelled` is a deny) and a
-`payload` of `{"approved": true|false}`, plus `"editedArgs": "..."` (the edited
-answer text) where the interrupt offers edit. A body that
-is not a valid `RunAgentInput` gets HTTP 422 before the stream starts.
+`threadId`、`runId` 和 `messages` 是必填的（`messages` 传空数组也合法，它不会被读取）。
+`resume[]` 可选。每一项需要 `interruptId`、`status`（`resolved` 或 `cancelled`，其中
+`cancelled` 表示驳回）和形如 `{"approved": true|false}` 的 `payload`，在打断提供编辑选项时还要
+带上 `"editedArgs": "..."`（编辑后的回答文本）。请求体不是合法的 `RunAgentInput` 时，
+在流开始之前就返回 HTTP 422。
 
-**Requires:** `MUSELOOP_AGUI_ENABLED=true`
+**前置条件：** `MUSELOOP_AGUI_ENABLED=true`
 
-## Capabilities
+## 能力
 
-`GET /agui/v1/capabilities` returns the run plane's AG-UI 1.0
-`AgentCapabilities` object, so a client can check what the run plane supports
-before it sends a run. Like the other AG-UI routes it returns 404 unless
-`MUSELOOP_AGUI_ENABLED` is set, and needs `museloop:read` when auth is on. A field left
-out is undeclared, not unsupported. The full object is in `docs/agui.md`
-(Capabilities).
+`GET /agui/v1/capabilities` 返回运行面的 AG-UI 1.0 `AgentCapabilities` 对象，客户端可以在
+发起运行之前先查清楚运行面支持什么。和其它 AG-UI 路由一样，未设置 `MUSELOOP_AGUI_ENABLED`
+时返回 404，开启鉴权时还需要 `museloop:read` 权限。字段没写出来表示"未声明"，而不是
+"不支持"。完整对象见 `docs/agui.md`（Capabilities 一节）。
 
-## Lifecycle Frames
+## 生命周期帧
 
-Every run ends, and the response body closes right after its last frame (a
-stock AG-UI client completes a run only when the body ends):
+每次运行都会结束，响应体在最后一帧之后立刻关闭（标准的 AG-UI 客户端只在响应体结束时才认为
+一次运行完成）：
 
-| Situation | Frames |
+| 情形 | 帧 |
 |---|---|
-| Interrupts pending | `RUN_STARTED`, `STATE_SNAPSHOT`, `RUN_FINISHED` (`outcome: interrupt`) |
-| Nothing pending | `RUN_STARTED`, `STATE_SNAPSHOT`, `RUN_FINISHED` (`outcome: success`) |
-| `resume[]` delivered, nothing left pending | `RUN_STARTED`, `STATE_SNAPSHOT`, `RUN_FINISHED` (`outcome: success`) |
-| `resume[]` delivered, other interrupts still pending | `RUN_STARTED`, `STATE_SNAPSHOT`, `RUN_FINISHED` (`outcome: interrupt`, the remaining ones) |
-| `resume[]` names an unknown or expired interrupt | That entry is skipped with a server-side warning and listed in `RUN_FINISHED.result.skippedResume`; the run ends as one of the rows above |
-| Resume failed (bad payload, delivery failure) | `RUN_STARTED`, `RUN_ERROR` |
-| `resume[]` sent, but the server has no approval bridge | HTTP 404 "Approval bridge not initialized", no stream |
+| 有待处理的打断 | `RUN_STARTED`、`STATE_SNAPSHOT`、`RUN_FINISHED`（`outcome: interrupt`） |
+| 没有待处理项 | `RUN_STARTED`、`STATE_SNAPSHOT`、`RUN_FINISHED`（`outcome: success`） |
+| `resume[]` 已投递，没有剩余待处理项 | `RUN_STARTED`、`STATE_SNAPSHOT`、`RUN_FINISHED`（`outcome: success`） |
+| `resume[]` 已投递，其他打断仍待处理 | `RUN_STARTED`、`STATE_SNAPSHOT`、`RUN_FINISHED`（`outcome: interrupt`，含剩余那些） |
+| `resume[]` 指向未知或已过期的打断 | 该项被跳过，服务端给一条警告，并列在 `RUN_FINISHED.result.skippedResume` 里；运行按上表某一行结束 |
+| 恢复失败（请求体不对、投递失败） | `RUN_STARTED`、`RUN_ERROR` |
+| 发了 `resume[]`，但服务端没有审批桥 | HTTP 404 "Approval bridge not initialized"，不产生流 |
 
-A `success` after `resume[]` means every entry that named a pending interrupt
-was delivered; skipped entries are logged and listed in
-`result.skippedResume`. It does not mean the agent finished its work. If the agent prompts again, the next run returns that
-prompt as an interrupt. Live fleet activity is the ambient plane,
-`GET /agui/v1/stream`.
+`resume[]` 之后的 `success` 表示每个指向待处理打断的条目都已投递；被跳过的条目会被记录并
+列在 `result.skippedResume` 里。它不表示 agent 已经干完活。如果 agent 再次提问，下一次运行
+会把那个提问作为打断返回。实时集群活动属于常驻流 `GET /agui/v1/stream`。
 
-### Frame Types
+### 帧类型
 
-| Frame | When |
+| 帧 | 何时出现 |
 |-------|------|
-| `RUN_STARTED` | Stream opens, run ID assigned |
-| `STATE_SNAPSHOT` | Initial fleet state (always first after RUN_STARTED) |
-| `STATE_DELTA` | Incremental fleet updates |
-| `TOOL_CALL_START` | An orchestration tool was invoked |
-| `TOOL_CALL_END` | Tool completed (`toolCallId` only) |
-| `TOOL_CALL_RESULT` | Tool output |
-| `CUSTOM` (`name: "museloop.generative_ui"`) | Your `emit_ui` intents, with `value` = `{component, props, ...}` |
-| `RUN_FINISHED` | Run ends: `outcome.type` is `success`, or `interrupt` with the pending approval prompts in `outcome.interrupts` (see Interrupts) |
-| `RUN_ERROR` | Error (delivery failure, timeout, etc.) |
+| `RUN_STARTED` | 流打开，分配 run ID |
+| `STATE_SNAPSHOT` | 初始集群状态（总是在 RUN_STARTED 之后） |
+| `STATE_DELTA` | 集群状态增量更新 |
+| `TOOL_CALL_START` | 某个编排工具被调用 |
+| `TOOL_CALL_END` | 工具执行完毕（只有 `toolCallId`） |
+| `TOOL_CALL_RESULT` | 工具输出 |
+| `CUSTOM`（`name: "museloop.generative_ui"`） | 你的 `emit_ui` 意图，`value` = `{component, props, ...}` |
+| `RUN_FINISHED` | 运行结束：`outcome.type` 是 `success`，或者 `interrupt`（待处理的审批提示列在 `outcome.interrupts` 里，见「打断」） |
+| `RUN_ERROR` | 错误（投递失败、超时等） |
 
-### Heartbeat
+### 心跳
 
-While projecting live events, the run plane emits `:keep-alive` SSE comments
-at a configurable interval (default 15s, env `MUSELOOP_AGUI_HEARTBEAT_SECONDS`) to
-prevent proxy timeouts. Live projection is available to embedders that inject
-an event source into `run_plane_stream`; `POST /agui/v1/run` does not.
+在投影实时事件期间，运行面按可配置的间隔（默认 15 秒，环境变量
+`MUSELOOP_AGUI_HEARTBEAT_SECONDS`）发出 `:keep-alive` SSE 注释，防止代理超时。实时投影只对
+向 `run_plane_stream` 注入事件源的嵌入方可用；`POST /agui/v1/run` 没有。
 
-## Interrupts
+## 打断
 
-When a terminal enters `WAITING_USER_ANSWER`, museloop records an interrupt. The
-next run ends with `RUN_FINISHED` whose `outcome.interrupts` lists it. An
-interrupt is not an event of its own and has no `type` field (the 1.0 schema
-closes `Interrupt`, so an extra key is invalid). This is a real frame from the
-run plane, with one interrupt raised by a `kiro_cli` terminal:
+终端进入 `WAITING_USER_ANSWER` 时，museloop 会记录一次打断。下一次运行以 `RUN_FINISHED`
+结束，其 `outcome.interrupts` 列出它。打断不是独立事件，也没有 `type` 字段（1.0 schema
+关闭了 `Interrupt`，多一个键就非法）。下面是一条真实的运行面帧，由一个 `kiro_cli` 终端
+抛出打断：
 
 ```json
 {
@@ -121,23 +114,21 @@ run plane, with one interrupt raised by a `kiro_cli` terminal:
 }
 ```
 
-- `reason` is top-level: the classified prompt, `<provider>:<kind>`.
-- `message` is the prompt text museloop could extract, which may be empty.
-- `metadata` holds museloop's own detail: `provider`, `terminalId`, `sessionName`
-  and the `options` the prompt offers.
-- `subagentRunId` is `terminal:<id>`, the id the ambient stream
-  (`GET`/`POST /agui/v1/stream`) gives that terminal's `SUBAGENT_STARTED`, so a
-  client can tie the prompt to the invocation it already shows. It is absent,
-  never null, when an interrupt has no terminal. `RUN_*` frames never carry it.
-- `expiresAt` appears only when museloop knows a deadline, which today it does not.
+- `reason` 在顶层：归类后的提问，格式为 `<provider>:<kind>`。
+- `message` 是 museloop 能提取到的提问文本，可能为空。
+- `metadata` 存放 museloop 自己的信息：`provider`、`terminalId`、`sessionName`，以及该提问
+  提供的 `options`。
+- `subagentRunId` 是 `terminal:<id>`，即常驻流（`GET`/`POST /agui/v1/stream`）给该终端的
+  `SUBAGENT_STARTED` 用的 id，客户端可以据此把提问对应到它已经在展示的那次调用。打断没有
+  对应终端时这个字段是缺失，绝不会是 null。`RUN_*` 帧从不带它。
+- `expiresAt` 只在 museloop 知道截止时间时出现，目前没有。
 
-`responseSchema` is built per interrupt. `editedArgs` appears only when that
-interrupt offers `edit`, and it is the edited answer text typed into the
-agent's prompt, not replacement tool arguments.
+`responseSchema` 按打断逐个构造。`editedArgs` 只在该打断提供 `edit` 时出现，它是要输入到
+agent 提示里的编辑后回答文本，不是替换工具参数。
 
-### Resuming an interrupt
+### 恢复打断
 
-**Via the run plane:** Include `resume` in a new `POST /agui/v1/run` request:
+**通过运行面：** 在新的 `POST /agui/v1/run` 请求里带上 `resume`：
 ```json
 {
   "threadId": "t1",
@@ -147,51 +138,45 @@ agent's prompt, not replacement tool arguments.
 }
 ```
 
-**Via REST:** `POST /agui/v1/interrupts/{id}/resume`
+**通过 REST：** `POST /agui/v1/interrupts/{id}/resume`
 ```json
 {"decision": "approve"}
 {"decision": "deny"}
 {"decision": "edit", "edited_text": "modified command"}
 ```
 
-`edit` is offered only where the interrupt's `options` include it: `claude-code:permission_request` offers only approve and deny, and an `edit` decision on it is refused (422 on REST, `RUN_ERROR` on the run plane) before anything is typed, with the interrupt left pending. If an approve or deny delivery for the same interrupt is already in flight, a later `edit` joins it instead and returns that decision's outcome, which names the delivered decision; nothing is typed for the edit.
+只有当打断的 `options` 里包含 `edit` 时才会提供 `edit`：`claude-code:permission_request`
+只提供批准和驳回，对它做 `edit` 决定会被拒绝（REST 上 422，运行面上 `RUN_ERROR`），而且
+发生在任何输入之前，打断保持待处理状态。如果同一个打断的批准或驳回投递已经在路上，后来的
+`edit` 会并入那次投递并返回该决定的结果，其中会写明实际投递的决定；`edit` 本身不会被输入。
 
-### Error handling
+### 错误处理
 
-- Delivery failure → `RUN_ERROR` frame (retryable)
-- Expired interrupt (terminal moved on) → an answer for it is skipped with a
-  server-side warning, and a `status: "cancelled"` entry for it is skipped
-  quietly. Either way the run proceeds and ends with `RUN_FINISHED`
-  (`success`, or `interrupt` if others are pending). There is no `expired`
-  outcome. A resolved record is evicted when a later interrupt is raised after
-  the record is 5 minutes old, or sooner if the registry is over its cap. From
-  then on the id is unknown: the entry is skipped with a server-side warning,
-  the run proceeds, and anything still pending is reported again.
-- Skipped entries are also reported in-band, on `RUN_FINISHED`:
-  `"result": {"skippedResume": [{"interruptId": "<id>", "reason": "unknown" | "expired"}]}`.
-  An evicted id is reported as `unknown`. Ids and reasons only, never prompt
-  text. With nothing skipped there is no `result` key. `skippedResume` appears
-  only on `RUN_FINISHED`; a run that exits with `RUN_ERROR` carries no list.
-  A `cancelled` entry for
-  an expired interrupt, and a re-sent answer for a resolved one, are not
-  listed.
-- Surface disabled → HTTP 404 (not 403)
+- 投递失败 → `RUN_ERROR` 帧（可重试）
+- 打断已过期（终端已经往下走了）→ 对它的回答被跳过，服务端给一条警告，对应的
+  `status: "cancelled"` 条目也被静默跳过。无论哪种情况，运行都会继续，并以 `RUN_FINISHED`
+  结束（`success`，或者还有其他待处理项时是 `interrupt`）。没有 `expired` 这种结果。当一次
+  记录存在超过 5 分钟之后又抛出新的打断时，已解决的记录会被淘汰；如果登记表超过上限会更早
+  淘汰。此后该 id 就是未知的：条目被跳过并给出警告，运行继续，仍然待处理的内容会再次上报。
+- 被跳过的条目也会在带内上报，出现在 `RUN_FINISHED` 上：
+  `"result": {"skippedResume": [{"interruptId": "<id>", "reason": "unknown" | "expired"}]}`。
+  被淘汰的 id 报成 `unknown`。这里只有 id 和原因，绝不包含提问文本。没有条目被跳过时就没有
+  `result` 键。`skippedResume` 只出现在 `RUN_FINISHED` 上；以 `RUN_ERROR` 退出的运行不带这个
+  列表。已过期打断对应的 `cancelled` 条目，以及重复发送的已解决打断的回答，都不会列在其中。
+- 入口未开启 → HTTP 404（不是 403）
 
-## Replay Contract
+## 重放约定
 
-Each connection to `GET`/`POST /agui/v1/stream` is a new AG-UI run. A cursor
-(a museloop extension) only chooses which buffered records that run narrates first,
-before its `STATE_SNAPSHOT`:
-- `since` (`?since=` on GET, `forwardedProps.museloop.since` on POST) must be valid
-  ISO-8601 (datetime comparison, not lexicographic); malformed → HTTP 400
-- `Last-Event-ID` (sent by a browser `EventSource` on its own) replays the
-  records after that id
-- Multi-frame records get derived ids (`<rid>.<i>`) on all but their last frame;
-  a `<rid>.<i>` cursor replays that record whole
-- `?framing=museloop-legacy` serves the deprecated pre-1.0 wire, which
-  `AguiStreamReader` requests
+每次连接 `GET`/`POST /agui/v1/stream` 都是一次新的 AG-UI 运行。游标（museloop 的扩展）
+只决定这次运行先叙述缓冲区里的哪些记录，在它的 `STATE_SNAPSHOT` 之前：
 
-## Observing the stream (read-only)
+- `since`（GET 上的 `?since=`，POST 上的 `forwardedProps.museloop.since`）必须是合法的
+  ISO-8601（按时间比较，不是字典序）；格式错误 → HTTP 400
+- `Last-Event-ID`（浏览器 `EventSource` 自己会发）重放该 id 之后的记录
+- 多帧记录除了最后一帧都会拿到派生 id（`<rid>.<i>`）；用 `<rid>.<i>` 作游标会整条重放该记录
+- `?framing=museloop-legacy` 提供已废弃的 1.0 之前的线格式，`AguiStreamReader` 请求的就是它
+
+## 观察流（只读）
 
 ```bash
 # Watch live events
@@ -201,8 +186,8 @@ curl -N 'http://localhost:9889/agui/v1/stream'
 curl -N 'http://localhost:9889/agui/v1/stream?since=2026-07-21T00:00:00Z'
 ```
 
-## See also
+## 相关文档
 
-- `docs/agui.md` — full AG-UI reference documentation
-- `examples/ag-ui/ag-ui-stock-client-live/` — stock `@ag-ui/client` HttpAgent demo
-- `examples/ag-ui/ag-ui-meta-dogfood/` — real fleet captured through the stream
+- `docs/agui.md`——完整的 AG-UI 参考文档
+- `examples/ag-ui/ag-ui-stock-client-live/`——标准 `@ag-ui/client` HttpAgent 演示
+- `examples/ag-ui/ag-ui-meta-dogfood/`——通过流抓下来的真实集群

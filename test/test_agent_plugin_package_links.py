@@ -115,7 +115,7 @@ class TestTheContributingSkillNamesTheStep:
     def test_the_checklist_and_the_gate_map_mention_the_package_link_check(self):
         text = (REPO_ROOT / "skills" / "museloop-contributing" / "SKILL.md").read_text(encoding="utf-8")
         assert text.count("make check-agent-plugin-links") >= 2, "checklist item 7 and the gate map"
-        assert "Check links inside each built agent plugin package" in text
+        assert "检查每个已构建的 Agent 插件包内部的链接" in text
 
 
 class TestOnePackageAtATime:

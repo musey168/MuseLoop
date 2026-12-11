@@ -1,126 +1,106 @@
 ---
 name: museloop-session-liveness
-description: Verify whether a museloop session is actually alive and what it really
-  said, before reporting progress or completion to a user. Use alongside
-  museloop-session-management whenever you launch, poll, or report on a museloop session —
-  especially when a session appears stalled, a send times out, or a status value
-  looks inconsistent with the output.
+description: 在向用户汇报进展或完成之前，先确认 museloop 会话是否真的活着、它到底说了什么。
+  每次启动、轮询或汇报 museloop 会话时都和 museloop-session-management 搭配使用——
+  尤其在会话看起来停滞、发送超时、或状态值和输出对不上的时候。
 ---
 
-# museloop Session Liveness
+# museloop 会话存活
 
-Companion to `museloop-session-management`, which covers the mechanics of launching
-and messaging sessions. This skill covers a single question that mechanics alone
-cannot answer: **is the session actually alive, and is the status telling me the
-truth?**
+`museloop-session-management` 的配套技能，后者讲的是启动和发消息这些机制。
+本技能只回答一个机制本身回答不了的问题：**会话到底还活着吗？状态说的是真话吗？**
 
-## Why this matters
+## 为什么重要
 
-Every museloop provider infers agent state by pattern-matching the rendered terminal
-screen. There is no structured protocol between museloop and the provider CLI. A
-provider that has exited, crashed, or stalled on an unanswerable dialog can
-leave a screen that still matches an `idle` or `processing` pattern.
+每个 museloop provider 都是靠模式匹配渲染出来的终端画面来推断助手状态的。
+museloop 和 provider CLI 之间没有结构化协议。一个已经退出、崩溃、
+或者卡在一个没人能回答的对话框上的 provider，可能留下一个仍然匹配 `idle` 或
+`processing` 模式的画面。
 
-The consequence is specific and it is the failure this skill exists to prevent:
-**reporting progress on a session that is already dead.**
+后果很具体，也正是本技能要防的那一种：**给一个已经死掉的会话汇报进展。**
 
-## The two-signal rule
+## 双信号规则
 
-Never report readiness, progress, or completion from a status value alone.
-Always corroborate with output before you tell a user anything:
+绝不只凭状态值就汇报就绪、进展或完成。告诉用户任何事情之前，总要用输出印证：
 
-1. Read the status (`get_terminal_status`, or `museloop session status SESSION`).
-2. Read the output tail (`read_session_output` / `get_terminal_output`, or
-   `museloop session status SESSION --json` and inspect `last_output`).
-3. If the two disagree, **the output wins.**
+1. 读状态（`get_terminal_status`，或 `museloop session status SESSION`）。
+2. 读输出尾部（`read_session_output` / `get_terminal_output`，或
+   `museloop session status SESSION --json` 然后看 `last_output`）。
+3. 两个信号不一致时，**以输出为准。**
 
-A status of `idle` with an output tail showing a shell prompt means the CLI
-exited. Report the session as dead, not as ready.
+状态是 `idle` 而输出尾部显示 shell 提示符，说明 CLI 已经退出。把这个会话报成死了，
+不要报成就绪。
 
-## Dead-session discriminators
+## 死会话的判别特征
 
-Treat any of the following in the output tail as proof the provider is no longer
-running, regardless of the reported status:
+只要输出尾部出现下面任何一种，就认为 provider 已经不再运行，无论上报的状态是什么：
 
-| Signal | Means |
+| 信号 | 含义 |
 |---|---|
-| `Session ended.` / `Resume with: <cli> --resume-id ...` | The CLI exited on its own |
-| `error: Conflicting options:` or a usage/help banner | The CLI rejected its launch flags and never started |
-| `API Error (...)`, `400`, or a model/auth failure | The provider started but cannot reach a model |
-| A bare shell prompt with a directory and timestamp, no agent chrome | The pane fell back to the shell |
-| An output read that fails with an extraction error | No response boundary on screen; corroborate before trusting |
+| `Session ended.` / `Resume with: <cli> --resume-id ...` | CLI 自己退出了 |
+| `error: Conflicting options:` 或一段用法 / 帮助横幅 | CLI 拒绝了自己的启动参数，从没启动起来 |
+| `API Error (...)`、`400`，或模型 / 鉴权失败 | provider 起来了但连不上模型 |
+| 只有 shell 提示符，带目录和时间戳，没有助手的界面元素 | 面板退回了 shell |
+| 一次输出读取报抽取错误 | 屏幕上没有响应边界；先印证再相信 |
 
-A session parked in `waiting_user_answer` that never advances is usually stalled
-on a dialog nothing will answer. Treat it as dead weight, report it to the user,
-and do not silently kill it.
+一个停在 `waiting_user_answer` 却不往前走的会话，通常是卡在一个没人会回答的对话框上。
+把它当成死重，报给用户，不要悄悄把它杀掉。
 
-### Not a dead session: a finished handoff worker
+### 不是死会话：已完成的交接型 worker
 
-A blocking `handoff` tears its worker down once it returns. The worker terminal
-ID the conductor reports was valid **during** the call and is gone afterwards, so
-querying it later is expected to fail:
+阻塞式 `handoff` 在 worker 返回后会把它拆掉。conductor 报的 worker 终端 ID
+在**调用期间**有效，之后就没了，所以之后再查它失败是预期的：
 
-- `get_terminal_status` / `GET /terminals/<id>` returns not-found
-- `museloop session status SESSION --workers` lists no workers
+- `get_terminal_status` / `GET /terminals/<id>` 返回 not-found
+- `museloop session status SESSION --workers` 列出不到 worker
 
-Neither is evidence the conductor invented the delegation. Confirm a handoff from
-the **conductor's own transcript** — a full-mode output read showing the
-`handoff` tool call, its `agent_profile`, and the returned output — not from the
-terminal registry. Only a non-blocking `assign` leaves a worker alive to query.
+两者都不能证明 conductor 编造了这次委派。要确认交接，请看 **conductor 自己的对话记录**——
+一次全模式输出读取，显示 `handoff` 工具调用、它的 `agent_profile` 和返回的输出——而不是看终端注册表。
+只有非阻塞的 `assign` 才会留下一个还能查询的 worker。
 
-Do not accuse a conductor of fabricating a delegation on the strength of a
-missing terminal alone.
+不要只凭一个消失的终端就指控 conductor 编造委派。
 
-## Verify a provider before depending on it
+## 依赖某个 provider 之前先验证它
 
-Provider reliability varies, is version-sensitive, and changes as upstream CLIs
-release new dialogs and flags. Do not assume; verify once per environment:
+provider 的可靠性各不相同，对版本敏感，上游 CLI 发布新的对话框和参数就会变。
+不要假设，每个环境验证一次：
 
-1. Launch a throwaway session in a scratch directory.
-2. Apply the two-signal rule.
-3. Send a trivial task with a short timeout and confirm output returns.
-4. Shut the session down.
+1. 在一个临时目录里启动一个用完即弃的会话。
+2. 套用双信号规则。
+3. 发一个简单的任务，设个短超时，确认输出能回来。
+4. 把会话关掉。
 
-Known reliability characteristics, as context for interpreting what you see:
+已知的可靠性特征，用来解读你看到的情况：
 
-| Provider | Detection basis | What to watch for |
+| Provider | 判断依据 | 注意什么 |
 |---|---|---|
-| `kiro_cli` | Version-specific prompt, credits, and separator patterns | New startup dialogs that default to a decline option; flag combinations the installed CLI rejects |
-| `hermes` | Idle timer stable across repeated polls | Custom themes break prompt matching; slowest to confirm completion. Patterns are overridable by environment variable |
-| `opencode_cli` | Alt-screen TUI completion marker | Scrollback is roughly one viewport; a long single response can lose its own top and fail extraction |
-| `claude_code`, `codex` | Rendered-screen detection | Generally stable headless; still apply the two-signal rule |
+| `kiro_cli` | 与版本相关的提示、额度、分隔线模式 | 新的启动对话框可能默认选中拒绝项；装好的 CLI 会拒绝某些参数组合 |
+| `hermes` | 多次轮询之间稳定的空闲计时器 | 自定义主题会打断提示匹配；确认完成最慢。匹配模式可以用环境变量覆盖 |
+| `opencode_cli` | 全屏 TUI 的完成标记 | 回滚缓冲区大约只有一个视口；一次长回复可能把自己的开头顶掉，导致抽取失败 |
+| `claude_code`、`codex` | 渲染画面识别 | 无头模式下大体稳定；照样要套用双信号规则 |
 
-If a provider fails to launch headlessly, report the exact signature to the user
-and offer a different provider. Do not retry the same launch repeatedly — a flag
-rejection or a declining dialog will fail identically every time.
+如果某个 provider 无法无头启动，把确切的特征报给用户，并给出另一个 provider。
+不要反复重试同一次启动——参数被拒或对话框默认拒绝，同样的启动会以同样的方式失败。
 
-## Interpreting a send that does not return
+## 解读没有返回的发送
 
-- A **timeout is not a failure.** The agent is still working; the caller stopped
-  waiting. Say so, and check again later.
-- **Never re-send a task after a timeout.** The original may still be running,
-  and a duplicate risks conflicting work in the same directory.
-- A **busy terminal refuses input.** Wait for `idle` or `completed`; do not force.
-- An **async send returns nothing by design.** Poll afterwards, applying the
-  two-signal rule.
+- **超时不等于失败。** 助手还在干活；是调用方不再等了。要这么说，并且过会儿再查。
+- **超时后绝不重发任务。** 原来那次可能还在跑，重发有可能造成同一目录里工作冲突。
+- **忙碌的终端会拒绝输入。** 等 `idle` 或 `completed`；不要强来。
+- **异步发送本来就不返回任何东西。** 之后去轮询，并套用双信号规则。
 
-## Record what each session is for
+## 记录每个会话是干什么的
 
-museloop stores a session's name, not its purpose. An inventory of live sessions
-cannot tell you which is safe to touch.
+museloop 存的是会话的名字，不是它的用途。一份在跑会话的清单没法告诉你哪个能动。
 
-Keep a short registry outside museloop — one line per session you launch: name,
-provider, working directory, purpose, date. Update it on launch and on
-shutdown, and read it before answering any question about what a session is
-doing or before acting on one.
+在 museloop 之外维护一份简短登记——你启动的每个会话写一行：名字、provider、工作目录、用途、日期。
+启动时更新，关闭时更新；回答关于某个会话在做什么的问题之前，或者要对它动手之前，先读这份登记。
 
-## Do not act on sessions you did not launch
+## 不要对你没启动的会话动手
 
-Long-running sessions may hold real, unrecoverable work. Reads are always safe.
-Before sending to or shutting down a session you did not start yourself, ask the
-user first. Never issue a shutdown that targets all sessions at once.
+长时间运行的会话里可能有真实且无法恢复的工作。读取永远安全。
+在给你没启动的会话发消息或关掉它之前，先问用户。绝不要一次性关闭所有会话。
 
-## Related
+## 相关
 
-- `museloop-session-management` skill — launching,
-  messaging, and worker communication mechanics
+- `museloop-session-management` 技能——启动、发消息和 worker 通信机制
