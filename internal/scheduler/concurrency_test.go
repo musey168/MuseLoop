@@ -114,22 +114,71 @@ func TestParseMemFreePercent(t *testing.T) {
 func TestDecideResources(t *testing.T) {
 	cases := []struct {
 		name     string
+		th       ResourceThresholds
 		swapGB   float64
 		haveSwap bool
 		memPct   int
 		haveMem  bool
 		wantOK   bool
 	}{
-		{"swap 超 3.5G", 4.0, true, 80, true, false},
-		{"可用内存低于 30%", 1.0, true, 20, true, false},
-		{"都健康", 1.0, true, 45, true, true},
-		{"探不到就放行", 0, false, 0, false, true},
+		{"默认阈值 swap 超 3.5G", ResourceThresholds{}, 4.0, true, 80, true, false},
+		{"默认阈值 可用内存低于 30%", ResourceThresholds{}, 1.0, true, 20, true, false},
+		{"默认阈值 都健康", ResourceThresholds{}, 1.0, true, 45, true, true},
+		{"默认阈值 探不到就放行", ResourceThresholds{}, 0, false, 0, false, true},
+		// 阈值可配：swap 阈值调到 1G，1.5G 就该刹车。
+		{"自定义 swap 阈值 1G", ResourceThresholds{SwapLimitGB: 1}, 1.5, true, 80, true, false},
+		// 阈值可配：可用内存下限调到 50%，40% 就该刹车。
+		{"自定义内存阈值 50%", ResourceThresholds{MinMemFreePct: 50}, 1.0, true, 40, true, false},
+		// 放宽阈值：swap 阈值调到 8G，原 4G 在放宽后放行。
+		{"放宽 swap 阈值 8G", ResourceThresholds{SwapLimitGB: 8}, 4.0, true, 80, true, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if ok, _ := decideResources(c.swapGB, c.haveSwap, c.memPct, c.haveMem); ok != c.wantOK {
+			if ok, _ := decideResources(c.th, c.swapGB, c.haveSwap, c.memPct, c.haveMem); ok != c.wantOK {
 				t.Fatalf("期望 ok=%v，得到 %v", c.wantOK, ok)
 			}
 		})
 	}
+}
+
+// 阈值分支走可注入探针：喂假读数、走真实 decideResources，验证超阈值给出可读原因。
+func TestResourceProbeThresholds(t *testing.T) {
+	blockedSwap := resourceProbe{th: ResourceThresholds{SwapLimitGB: 3.5},
+		swap: func() (float64, bool) { return 4.2, true },
+		mem:  func() (int, bool) { return 80, true }}
+	if ok, reason := blockedSwap.check(); ok || reason == "" {
+		t.Fatalf("swap 超阈值应拒绝并给原因，得到 ok=%v reason=%q", ok, reason)
+	}
+
+	blockedMem := resourceProbe{th: ResourceThresholds{MinMemFreePct: 30},
+		swap: func() (float64, bool) { return 1.0, true },
+		mem:  func() (int, bool) { return 20, true }}
+	if ok, reason := blockedMem.check(); ok || reason == "" {
+		t.Fatalf("可用内存低于阈值应拒绝并给原因，得到 ok=%v reason=%q", ok, reason)
+	}
+
+	healthy := resourceProbe{th: ResourceThresholds{},
+		swap: func() (float64, bool) { return 1.0, true },
+		mem:  func() (int, bool) { return 45, true }}
+	if ok, _ := healthy.check(); !ok {
+		t.Fatalf("资源健康应放行")
+	}
+
+	// 两个都读不到：按失败策略放行（告警由 check 打日志）。
+	degraded := resourceProbe{th: ResourceThresholds{},
+		swap: func() (float64, bool) { return 0, false },
+		mem:  func() (int, bool) { return 0, false }}
+	if ok, _ := degraded.check(); !ok {
+		t.Fatalf("两个指标都读不到时应按失败策略放行")
+	}
+}
+
+// 真实探针冒烟：默认走 sysctl/memory_pressure，不 panic；若判定刹车则原因非空。
+// 不断言具体 ok 值，避免测试随本机内存状况抖动。
+func TestHostResourceProbeReal(t *testing.T) {
+	ok, reason := NewHostResourceProbe(ResourceThresholds{})()
+	if !ok && reason == "" {
+		t.Fatalf("探针判定刹车时必须给出原因")
+	}
+	t.Logf("真实资源探针：放行=%v 原因=%q", ok, reason)
 }

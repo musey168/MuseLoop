@@ -251,7 +251,10 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 			GlobalMax:   cfg.MaxConcurrentAgents,
 			PerHostMax:  cfg.MaxConcurrentAgentsPerHost,
 			PerStateMax: cfg.MaxConcurrentAgentsByState,
-			ResourceOK:  scheduler.HostResourceProbe,
+			ResourceOK: scheduler.NewHostResourceProbe(scheduler.ResourceThresholds{
+				SwapLimitGB:   cfg.Resources.SwapLimitGB,
+				MinMemFreePct: cfg.Resources.MinMemFreePct,
+			}),
 		},
 		OnTick: engine.MarkTick,
 	})
