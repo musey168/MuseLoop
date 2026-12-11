@@ -1,0 +1,205 @@
+// Package config 负责读取 museloop 的两层配置（用户层 + 仓库层）、按同名键覆盖合并并校验。
+// 校验失败时返回 *ConfigError，指明是哪个键、期望什么，不做静默降级（ADR 0007）。
+package config
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// 默认值。端口与监听地址不在这里：服务固定只绑 127.0.0.1:7878，配置文件改不动对外暴露。
+const (
+	DefaultMaxConcurrentAgents = 10
+	DefaultHarness             = "codex"
+	defaultWorkspaceRoot       = "~/Desktop/mwt"
+	defaultCodexPath           = "codex"
+)
+
+// 支持的用户层/仓库层顶层键，用于报错时列出期望值。
+var topLevelKeys = []string{"workspace", "max_concurrent_agents", "harness", "codex", "projects"}
+
+// WorkspaceConfig 是工作区相关设置。
+type WorkspaceConfig struct {
+	Root string
+}
+
+// CodexConfig 是 codex 相关设置。
+type CodexConfig struct {
+	Path string
+}
+
+// Config 是两层配置合并后的结果。
+type Config struct {
+	Workspace           WorkspaceConfig
+	MaxConcurrentAgents int
+	Harness             string
+	Codex               CodexConfig
+	Projects            map[string]string
+}
+
+// ConfigError 描述单个配置键的错误：哪一层的哪个键、期望什么。
+type ConfigError struct {
+	Key    string // 出错键的完整路径，如 harness 或 workspace.root
+	Expect string // 期望什么
+}
+
+func (e *ConfigError) Error() string {
+	return fmt.Sprintf("配置键 %q 有误：%s", e.Key, e.Expect)
+}
+
+// UserConfigPath 返回用户层配置路径 ~/.museloop/config.yaml。
+func UserConfigPath() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return filepath.Join(".museloop", "config.yaml")
+	}
+	return filepath.Join(home, ".museloop", "config.yaml")
+}
+
+// RepoConfigPath 返回仓库根目录下的 museloop.yaml 路径。
+func RepoConfigPath(dir string) string {
+	return filepath.Join(dir, "museloop.yaml")
+}
+
+// Load 先读用户层、再读仓库层，同名键仓库层覆盖用户层，最后返回合并校验后的配置。
+// 文件不存在视为使用默认值。
+func Load(userPath, repoPath string) (*Config, error) {
+	cfg := &Config{
+		Workspace:           WorkspaceConfig{Root: expandHome(defaultWorkspaceRoot)},
+		MaxConcurrentAgents: DefaultMaxConcurrentAgents,
+		Harness:             DefaultHarness,
+		Codex:               CodexConfig{Path: defaultCodexPath},
+		Projects:            map[string]string{},
+	}
+	if err := applyFile(cfg, userPath); err != nil {
+		return nil, err
+	}
+	if err := applyFile(cfg, repoPath); err != nil {
+		return nil, err
+	}
+	return cfg, nil
+}
+
+func applyFile(cfg *Config, path string) error {
+	body, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("读取配置文件 %s 失败：%w", path, err)
+	}
+	if len(strings.TrimSpace(string(body))) == 0 {
+		return nil
+	}
+	var raw map[string]any
+	if err := yaml.Unmarshal(body, &raw); err != nil {
+		return fmt.Errorf("配置文件 %s 不是合法的 YAML：%w", path, err)
+	}
+	if err := applyMap(cfg, raw); err != nil {
+		return fmt.Errorf("配置文件 %s：%w", path, err)
+	}
+	return nil
+}
+
+// applyMap 把一份已解析的配置映射合并进 cfg，只处理其中出现的键。
+func applyMap(cfg *Config, raw map[string]any) error {
+	for key, val := range raw {
+		switch key {
+		case "workspace":
+			m, err := asMap(key, val)
+			if err != nil {
+				return err
+			}
+			for k, v := range m {
+				switch k {
+				case "root":
+					s, ok := v.(string)
+					if !ok {
+						return &ConfigError{Key: "workspace.root", Expect: "字符串形式的目录路径，例如 ~/Desktop/mwt"}
+					}
+					cfg.Workspace.Root = expandHome(s)
+				default:
+					return &ConfigError{Key: "workspace." + k, Expect: "无法识别的键；workspace 下支持：root"}
+				}
+			}
+		case "max_concurrent_agents":
+			n, ok := val.(int)
+			if !ok {
+				return &ConfigError{Key: key, Expect: "整数，例如 10"}
+			}
+			if n < 1 {
+				return &ConfigError{Key: key, Expect: "不小于 1 的整数"}
+			}
+			cfg.MaxConcurrentAgents = n
+		case "harness":
+			s, ok := val.(string)
+			if !ok {
+				return &ConfigError{Key: key, Expect: "字符串，当前只支持 codex"}
+			}
+			if s != "codex" {
+				return &ConfigError{Key: key, Expect: fmt.Sprintf("codex（当前只支持 codex），得到 %q", s)}
+			}
+			cfg.Harness = s
+		case "codex":
+			m, err := asMap(key, val)
+			if err != nil {
+				return err
+			}
+			for k, v := range m {
+				switch k {
+				case "path":
+					s, ok := v.(string)
+					if !ok {
+						return &ConfigError{Key: "codex.path", Expect: "字符串形式的可执行文件路径，例如 codex"}
+					}
+					cfg.Codex.Path = s
+				default:
+					return &ConfigError{Key: "codex." + k, Expect: "无法识别的键；codex 下支持：path"}
+				}
+			}
+		case "projects":
+			m, err := asMap(key, val)
+			if err != nil {
+				return err
+			}
+			for id, v := range m {
+				s, ok := v.(string)
+				if !ok {
+					return &ConfigError{Key: "projects." + id, Expect: "字符串形式的项目配置文件路径"}
+				}
+				cfg.Projects[id] = s
+			}
+		default:
+			return &ConfigError{Key: key, Expect: "无法识别的键；支持的顶层键：" + strings.Join(topLevelKeys, "、")}
+		}
+	}
+	return nil
+}
+
+func asMap(key string, val any) (map[string]any, error) {
+	if val == nil {
+		return map[string]any{}, nil
+	}
+	m, ok := val.(map[string]any)
+	if !ok {
+		return nil, &ConfigError{Key: key, Expect: "一个映射（缩进的键值对）"}
+	}
+	return m, nil
+}
+
+// expandHome 把开头的 ~ 展开为用户主目录。
+func expandHome(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		home, err := os.UserHomeDir()
+		if err == nil {
+			return filepath.Join(home, strings.TrimPrefix(p, "~"))
+		}
+	}
+	return p
+}
