@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -124,11 +125,46 @@ type dispatchOutcome struct {
 // dispatchClaimed 对一张已认领的票建工作区、起线程、跑回合、跑门禁。
 // 只负责「把活干了、验过门禁」：不把票推进到待确认——推进留给回收阶段（advanceHandoff），
 // 让主循环的回收阶段去读交接落状态；门禁不过则当场把票标失败并返回错误。
-func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (dispatchOutcome, error) {
+//
+// 每次派工建一行运行历史（runs，永久保留，#91），回合事件按 run_id 落库。
+// 所有返回路径都由 defer 收敛到终态（ok / canceled / failed），绝不留 running 悬挂。
+func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out dispatchOutcome, err error) {
 	d, err := cfg.Store.GetIssue(ctx, issueID)
 	if err != nil {
 		return dispatchOutcome{}, fmt.Errorf("读工单 %s 失败：%w", issueID, err)
 	}
+
+	runID, err := cfg.Store.StartRun(ctx, store.Run{
+		IssueID: d.ID, ProjectID: projectIDOf(d.ProjectID), Attempt: d.Attempt, Model: cfg.Provider.Model,
+	})
+	if err != nil {
+		return dispatchOutcome{}, fmt.Errorf("工单 %s：建运行记录失败：%w", issueID, err)
+	}
+	var workspacePath string
+	finishRun := func(status string) {
+		fctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		reason := ""
+		if status != store.RunOK && err != nil {
+			reason = err.Error()
+		}
+		if ferr := cfg.Store.FinishRun(fctx, runID, store.RunFinish{
+			Status: status, ExitReason: reason, Model: cfg.Provider.Model, Workspace: workspacePath,
+		}); ferr != nil {
+			log.Printf("工单 %s 运行 %s 收尾落库失败：%v", issueID, runID, ferr)
+		}
+	}
+	defer func() {
+		switch {
+		case err == nil:
+			finishRun(store.RunOK)
+		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+			finishRun(store.RunCanceled)
+		default:
+			finishRun(store.RunFailed)
+		}
+	}()
+
 	located, err := cfg.Locator.Locate(d.RepoURL)
 	if err != nil {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
@@ -147,6 +183,7 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (dis
 	if err != nil {
 		return dispatchOutcome{}, err
 	}
+	workspacePath = ws.Path
 	codexHome, err := workspace.CreateCodexHome(ws.Path, cfg.Provider)
 	if err != nil {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
@@ -172,8 +209,14 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (dis
 	if err != nil {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
 	}
+	// 线程即会话身份：把线程 ID 补写进运行行，运行详情与 watch 能对上（sessions.thread_id == runs.thread_id，F13）。
+	if uerr := cfg.Store.SetRunThread(ctx, runID, thread.ID, cfg.Provider.Model); uerr != nil {
+		return dispatchOutcome{}, fmt.Errorf("工单 %s：记录运行线程失败：%w", issueID, uerr)
+	}
+	sink := &runEventSink{st: cfg.Store, ctx: ctx, runID: runID, issueID: d.ID}
 	prompt := buildPrompt(d.Identifier, d.Title, d.RepoURL, ws.Branch)
-	turn, err := drv.RunTurn(ctx, thread, harness.RunTurnParams{Prompt: prompt, OnEvent: func(harness.Event) {}})
+	turn, err := drv.RunTurn(ctx, thread, harness.RunTurnParams{Prompt: prompt, OnEvent: sink.onEvent})
+	sink.flush()
 	if err != nil {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
 	}
@@ -199,7 +242,7 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (dis
 		limit = defaultGateRetryLimit
 	}
 	for attempt := 0; len(commands) > 0; attempt++ {
-		outcome, gerr := runGates(ctx, cfg.Store, d.ID, ws.Path, commands)
+		outcome, gerr := runGates(ctx, cfg.Store, runID, d.ID, ws.Path, commands)
 		if gerr != nil {
 			return dispatchOutcome{}, fmt.Errorf("工单 %s：跑门禁失败：%w", issueID, gerr)
 		}
@@ -217,8 +260,9 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (dis
 		}
 		retryTurn, rerr := drv.RunTurn(ctx, retryThread, harness.RunTurnParams{
 			Prompt:  buildGateRetryPrompt(outcome),
-			OnEvent: func(harness.Event) {},
+			OnEvent: sink.onEvent,
 		})
+		sink.flush()
 		if rerr != nil {
 			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
 		}
@@ -419,6 +463,54 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+// projectIDOf 解包工单的 *string 项目标识：未分配项目时为空串。
+func projectIDOf(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+// runEventSink 把回合事件落进 run_events（带 run_id），供运行详情与 watch 实时回看（#91）。
+// 文本增量先按 4KB 攒批再落一行，避免每个 token 一次写事务；工具调用即时落一条。
+// 事件落库失败只记日志：审计尽力而为，不因写事件把正在跑的回合打断。
+type runEventSink struct {
+	st      *store.Store
+	ctx     context.Context
+	runID   string
+	issueID string
+	buf     strings.Builder
+}
+
+func (s *runEventSink) onEvent(e harness.Event) {
+	switch e.Type {
+	case harness.EventTool:
+		s.flush()
+		s.write(store.RunEventTool, e.Text)
+	case harness.EventText:
+		s.buf.WriteString(e.Text)
+		if s.buf.Len() >= 4096 {
+			s.flush()
+		}
+	}
+}
+
+// flush 把攒着的文本增量写成一条 text 事件。
+func (s *runEventSink) flush() {
+	if s.buf.Len() == 0 {
+		return
+	}
+	text := s.buf.String()
+	s.buf.Reset()
+	s.write(store.RunEventText, text)
+}
+
+func (s *runEventSink) write(kind, message string) {
+	if err := s.st.AppendRunEventForRun(s.ctx, s.runID, s.issueID, kind, message, nil); err != nil {
+		log.Printf("运行 %s 写事件（%s）失败：%v", s.runID, kind, err)
+	}
 }
 
 // failIssue 把票标失败并写原因，然后把同一原因作为运行错误返回；写失败态也失败时一并说明。
