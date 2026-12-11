@@ -624,6 +624,7 @@ func runDispatch(args []string) {
 func printDispatchPlan(p client.DispatchPlan) {
 	fmt.Println("演练（--dry-run）：只输出将要做什么，不认领、不建目录、不起进程。")
 	fmt.Printf("工单：%s（%s）%s\n", p.IssueID, orDash(p.Identifier), p.Title)
+	fmt.Printf("交付类型：%s\n", p.WorkType)
 	fmt.Printf("仓库：%s\n本机 checkout：%s\n", p.RepoURL, p.RepoPath)
 	fmt.Printf("工作区：%s\n分支：%s\n", p.WorkspacePath, p.Branch)
 	fmt.Printf("harness：%s　模型：%s\n", p.Harness, p.Model)
@@ -631,6 +632,9 @@ func printDispatchPlan(p client.DispatchPlan) {
 		fmt.Printf("门禁命令：%s\n", strings.Join(p.GateCommands, "；"))
 	} else {
 		fmt.Println("门禁命令：无")
+	}
+	if len(p.Reactions) > 0 {
+		fmt.Printf("默认反应：%s\n", strings.Join(p.Reactions, "、"))
 	}
 	fmt.Println("将跑的步骤：")
 	for i, s := range p.Steps {

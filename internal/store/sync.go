@@ -94,17 +94,16 @@ func (s *Store) SyncIssue(ctx context.Context, in IssueInput) (string, error) {
 		if projectID == "" && cur.ProjectID != nil {
 			projectID = *cur.ProjectID
 		}
-		workType := strings.TrimSpace(in.WorkType)
-		if workType == "" {
-			workType = cur.WorkType
-		}
-		if workType == "" {
-			workType = "code"
-		}
-		if !workTypes[workType] {
-			return fmt.Errorf("未知交付类型 %q（可选 code / research / ops）", workType)
-		}
 		status := mergeStatus(cur.Status, remote.State)
+		// 交付类型：空传保留原值；已派工（状态离开 todo 或已有运行记录）锁定原类型不可改（ADR 0020）。
+		hasRun, err := issueHasRun(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		workType, err := settleWorkType(in.WorkType, cur.WorkType, cur.Status, true, hasRun)
+		if err != nil {
+			return err
+		}
 
 		labels, err := json.Marshal(nonNilStrings(merged.Labels))
 		if err != nil {

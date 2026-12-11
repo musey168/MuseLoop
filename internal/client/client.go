@@ -325,6 +325,7 @@ type DispatchPlan struct {
 	IssueID       string   `json:"issue_id"`
 	Identifier    string   `json:"identifier"`
 	Title         string   `json:"title"`
+	WorkType      string   `json:"work_type"`
 	RepoURL       string   `json:"repo_url"`
 	RepoPath      string   `json:"repo_path"`
 	WorkspacePath string   `json:"workspace_path"`
@@ -332,6 +333,7 @@ type DispatchPlan struct {
 	Harness       string   `json:"harness"`
 	Model         string   `json:"model"`
 	GateCommands  []string `json:"gate_commands"`
+	Reactions     []string `json:"reactions"`
 	Steps         []string `json:"steps"`
 }
 

@@ -31,6 +31,7 @@ var knownKeys = map[string]bool{
 	"title":      true,
 	"body":       true,
 	"state":      true,
+	"work_type":  true,
 	"labels":     true,
 	"priority":   true,
 	"assignee":   true,
@@ -80,6 +81,11 @@ func ParseFile(path string) (model.Ticket, error) {
 		return model.Ticket{}, err
 	} else if present && v != "" {
 		tk.State = v
+	}
+	if v, _, err := optString(fields, "work_type", path); err != nil {
+		return model.Ticket{}, err
+	} else {
+		tk.WorkType = v
 	}
 	if v, present, err := optStringSlice(fields, "labels", path); err != nil {
 		return model.Ticket{}, err

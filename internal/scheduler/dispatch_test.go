@@ -191,3 +191,46 @@ func TestDispatchManualUnknownIssue(t *testing.T) {
 		t.Fatalf("未知工单应返回 ErrIssueNotFound，得到 %v", err)
 	}
 }
+
+// TestDispatchPlanWorkTypeAndReactions：演练计划带交付类型与默认反应；
+// research/ops 默认只剩标签派单，code 全开。这是「按类型开关反应」接缝的可见出口。
+func TestDispatchPlanWorkTypeAndReactions(t *testing.T) {
+	ctx := context.Background()
+	const remote = "https://example.com/museloop/e2e.git"
+	repoDir := newRepoWithRemote(t, remote)
+	loc, err := repo.Load(ctx, []repo.Spec{{Path: repoDir}}, nil)
+	if err != nil {
+		t.Fatalf("加载仓库定位失败：%v", err)
+	}
+	cfg := RunOneConfig{
+		Locator:       loc,
+		WorkspaceRoot: t.TempDir(),
+		Provider:      workspace.CodexProvider{Model: "m"},
+	}
+	mk := func(id, wt string) store.IssueDetail {
+		return store.IssueDetail{Issue: store.Issue{ID: "file:" + id, Identifier: id, Title: "t" + id, WorkType: wt, RepoURL: remote}}
+	}
+
+	for _, wt := range []string{"research", "ops"} {
+		plan, err := planDispatch(cfg, DispatchManual, mk("1", wt))
+		if err != nil {
+			t.Fatalf("%s 出计划失败：%v", wt, err)
+		}
+		if plan.WorkType != wt {
+			t.Errorf("计划 WorkType=%q 期望 %q", plan.WorkType, wt)
+		}
+		if len(plan.Reactions) != 1 || plan.Reactions[0] != string(ReactionLabelCommand) {
+			t.Errorf("%s 默认反应应只剩 [label_commands]，得到 %v", wt, plan.Reactions)
+		}
+		t.Logf("%s 演练：交付类型=%s 默认反应=%v", wt, plan.WorkType, plan.Reactions)
+	}
+
+	plan, err := planDispatch(cfg, DispatchManual, mk("2", "code"))
+	if err != nil {
+		t.Fatalf("code 出计划失败：%v", err)
+	}
+	if len(plan.Reactions) != len(allReactionKinds) {
+		t.Errorf("code 默认反应应全开（%d 类），得到 %v", len(allReactionKinds), plan.Reactions)
+	}
+	t.Logf("code 演练：默认反应=%v", plan.Reactions)
+}
