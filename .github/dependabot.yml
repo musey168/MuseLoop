@@ -1,10 +1,10 @@
-# Dependabot watches every dependency graph CAO ships, not just the Actions pins.
+# Dependabot watches every dependency graph MUSELOOP ships, not just the Actions pins.
 #
 # github-actions: keeps the commit-SHA pins in .github/workflows current. Every
 #   `uses:` is pinned to a full SHA with the tag as a trailing comment (see CI
 #   pinning, #820); Dependabot reads that comment to know which release line to
 #   follow and opens a PR that moves the SHA. Without this the pins never move.
-# uv / npm / cargo / bun: one entry per lockfile format, listing every tracked
+# uv / npm: one entry per lockfile format, listing every tracked
 #   lockfile directory, so a Trivy or Dependency Security finding arrives with a
 #   bump PR instead of a maintainer hand-rolling one (#839, #848). The weekly
 #   Dependency Security gate still decides what is blocking; these PRs are how
@@ -31,9 +31,6 @@ updates:
   - package-ecosystem: "uv"
     directories:
       - "/"
-      - "/examples/fleet/panel"
-      - "/examples/robotics/cross-zone-transport"
-      - "/examples/robotics/hierarchical-factory"
     schedule:
       interval: "weekly"
     cooldown:
@@ -45,14 +42,7 @@ updates:
   - package-ecosystem: "npm"
     directories:
       - "/web"
-      - "/cao_mcp_apps"
       - "/docusaurus"
-      - "/examples/ag-ui/ag-ui-construct-demos/tools"
-      - "/examples/ag-ui/ag-ui-eventsource-viewer/tools"
-      - "/examples/ag-ui/ag-ui-operator-dashboard"
-      - "/examples/ag-ui/ag-ui-stock-client-live"
-      - "/examples/ag-ui/cao-dojo/tools"
-      - "/examples/agent-plugins/agent-plugins-dogfood/tools"
       - "/.github/pr-review/copilot"
     schedule:
       interval: "weekly"
@@ -66,26 +56,4 @@ updates:
       - dependency-name: "@dieub/braces-depth-guard"
     groups:
       npm-minor-patch:
-        update-types: ["minor", "patch"]
-
-  - package-ecosystem: "cargo"
-    directory: "/tui"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-    groups:
-      cargo-minor-patch:
-        update-types: ["minor", "patch"]
-
-  - package-ecosystem: "bun"
-    directories:
-      - "/examples/aidlc-portfolio"
-      - "/examples/aidlc-portfolio/skills/aidlc-portfolio"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-    groups:
-      bun-minor-patch:
         update-types: ["minor", "patch"]

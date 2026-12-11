@@ -30,7 +30,6 @@ runs:
         cache-dependency-path: |
           docusaurus/package-lock.json
           web/package-lock.json
-          cao_mcp_apps/package-lock.json
 
     - name: Verify installed mitigations independently of advisory status
       if: ${{ !cancelled() }}
@@ -40,7 +39,7 @@ runs:
       run: |
         result=0
         printf '\n## Dependency mitigation verification\n\n' >> "$GITHUB_STEP_SUMMARY"
-        for project in docusaurus web cao_mcp_apps; do
+        for project in docusaurus web; do
           if npm ci --prefix "$project" --no-audit --no-fund &&
              npm run test:dependencies --prefix "$project"; then
             printf -- '- `%s`: mitigation checks passed; advisory status is unchanged.\n' "$project" >> "$GITHUB_STEP_SUMMARY"
@@ -70,7 +69,6 @@ runs:
       run: |
         set -euo pipefail
         npm run build --prefix web
-        npm run build:all --prefix cao_mcp_apps
         npm run build --prefix docusaurus
 
     # The new-with-a-fix tier compares this change's lockfiles with the PR base, and ignore
@@ -100,7 +98,7 @@ runs:
       shell: bash
       env:
         # Empty outside pull requests; the script then skips the base comparisons.
-        CAO_DEPSEC_BASE_REV: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        MUSELOOP_DEPSEC_BASE_REV: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
       run: uv run --no-sync python scripts/dependency_security.py --output-dir "$RUNNER_TEMP/dependency-security"
 
     - name: Publish dependency inventory and findings

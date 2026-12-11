@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan every tracked npm, Bun, uv and Cargo lockfile, and gate only what CAO ships (#1398).
+"""Scan every tracked npm, Bun, uv and Cargo lockfile, and gate only what MUSELOOP ships (#1398).
 
 INTERFACE (step 1 of #1398; the stubs below raise NotImplementedError until step 2).
 
@@ -41,10 +41,8 @@ that ships code; ``examples/**`` lockfiles are deliberately absent)::
      "sets": {
        "uv.lock":                    {"producer": "uv export --locked --no-dev --all-extras",
                                       "packages": [{"name": "click", "version": "8.1.7"}]},
-       "web/package-lock.json":      {"producer": "bundled-packages.json", "packages": [...]},
-       "cao_mcp_apps/package-lock.json": {"producer": "bundled-packages.json", "packages": [...]},
-       "docusaurus/package-lock.json":   {"producer": "bundled-packages.json", "packages": [...]},
-       "tui/Cargo.lock":             {"producer": "cargo tree -e normal", "packages": [...]}
+       "museloop/web/package-lock.json":      {"producer": "bundled-packages.json", "packages": [...]},
+       "docusaurus/package-lock.json":   {"producer": "bundled-packages.json", "packages": [...]}
      }}
 
 ``packages`` must be non-empty for every entry, names are compared case-insensitively
@@ -78,7 +76,7 @@ Finding classification output (each element of ``report["findings"]``)::
 (count of toolchain findings of any severity), ``warnings`` (list of strings, e.g. a
 HIGH that exists only in a devDependency) and ``ignore_entries``.
 
-trivyignore.yaml (a ``vulnerabilities`` list shaped like Trivy's, plus the fields CAO requires)::
+trivyignore.yaml (a ``vulnerabilities`` list shaped like Trivy's, plus the fields MUSELOOP requires)::
 
     vulnerabilities:
       - id: CVE-2026-112366            # required, advisory ID
@@ -97,7 +95,7 @@ is on or before today is *expired*: it covers nothing and the finding blocks aga
 New CLI options: ``--policy FILE`` (default ``<repo>/.github/dependency-security/policy.json``;
 when passed explicitly a missing file is exit 2, when only the default is missing the checks
 that need it are skipped with a warning), ``--base-rev REV`` (default env
-``CAO_DEPSEC_BASE_REV``; the base commit whose lockfiles and ignore-file history are compared;
+``MUSELOOP_DEPSEC_BASE_REV``; the base commit whose lockfiles and ignore-file history are compared;
 with ``GITHUB_EVENT_NAME=pull_request`` or ``merge_group`` and no base the run is exit 2), ``--baseline FILE``
 (default ``.github/dependency-security/shipped-baseline.json``; must be inside the repository
 root, because the base revision's copy is read from git at the same relative path),
@@ -108,7 +106,7 @@ policy.json (checked in; schema 1)::
 
     {"schema": 1,
      "expected_outputs": [{"project": "web", "config": "web", "lockfile": "web/package-lock.json",
-                           "output_dir": "src/cli_agent_orchestrator/web_ui"}, ...],
+                           "output_dir": "src/museloop/web_ui"}, ...],
      "sentinels": {"web/package-lock.json": ["react"], "uv.lock": ["fastapi"], ...},
      "html_writers": {"docusaurus/package-lock.json": ["remark-*", "rehype-*", "@mdx-js/*", ...]}}
 
@@ -362,7 +360,7 @@ def render_summary(report: dict) -> str:
         "",
         f"Blocking findings: **{report['blocking']}**. "
         f"Shipped findings: **{len(shipped)}**. Toolchain findings: **{len(toolchain)}**.",
-        "Distinct advisories: " f"**{len({finding['advisory'] for finding in findings})}**.",
+        f"Distinct advisories: **{len({finding['advisory'] for finding in findings})}**.",
     ]
     for warning in report.get("warnings") or []:
         lines += ["", f"> Warning: {cell(warning)}"]
@@ -440,7 +438,7 @@ def scan(
         expected = {
             path.as_posix(): LOCKFILES[path.name] for path in inputs if path.name in LOCKFILES
         }
-        with tempfile.TemporaryDirectory(prefix="cao-dependency-scan-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="museloop-dependency-scan-") as temporary:
             work = Path(temporary)
             source = work / "source"
             for path in inputs:
@@ -497,7 +495,7 @@ def scan(
             verify_sentinels(inventory, policy)
         if require_base and not base_rev:
             raise BaseUnavailableError(
-                "a pull-request or merge-group run needs the base revision (--base-rev or CAO_DEPSEC_BASE_REV)"
+                "a pull-request or merge-group run needs the base revision (--base-rev or MUSELOOP_DEPSEC_BASE_REV)"
             )
         ignore_path = ignore_file or root / ".github" / "dependency-security" / "trivyignore.yaml"
         ignores = load_ignore_file(ignore_path, today)
@@ -610,22 +608,14 @@ def scan(
 
 #: Lockfiles under these prefixes ship nothing and are always ``toolchain``.
 NO_SHIP_PREFIXES = ("examples/",)
-#: Named exceptions to NO_SHIP_PREFIXES: example lockfiles whose code is deployed, so their
-#: runtime (non-dev) packages are shipped. Owner ruling on #1400: the decision-model-host
-#: CDK app is a deployable stack, so what it installs at deploy time runs in an account.
-SHIPPED_EXAMPLES = {
-    "examples/decision-model-host/aws/cdk/package-lock.json": (
-        "deployable CDK app: its runtime dependencies run in the deployed stack"
-    ),
-}
-#: CAO does not ship this Copilot CLI, but the PR Review workflow runs it with a credential
+#: MUSELOOP does not ship this Copilot CLI, but the PR Review workflow runs it with a credential
 #: on untrusted PR text, so its runtime (non-dev) packages are gated like shipped ones.
 PR_REVIEW_TOOL_LOCKFILE = ".github/pr-review/copilot/package-lock.json"
 
 
 def ships_nothing(lockfile: str) -> bool:
-    """A lockfile under NO_SHIP_PREFIXES that is not a named SHIPPED_EXAMPLES exception."""
-    return lockfile.startswith(NO_SHIP_PREFIXES) and lockfile not in SHIPPED_EXAMPLES
+    """A lockfile under NO_SHIP_PREFIXES ships nothing."""
+    return lockfile.startswith(NO_SHIP_PREFIXES)
 
 
 def npm_runtime_packages(root: Path, lockfile: str) -> set[tuple[str, str]]:
@@ -655,7 +645,6 @@ IGNORE_MAX_DAYS = 14
 EXIT_PASSED, EXIT_BLOCKED, EXIT_ERROR = 0, 1, 2
 PRODUCER_TIMEOUT = 300
 _UV_LINE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;]+)")
-_CARGO_LINE = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*) v(\d[^\s]*)")
 
 
 class ShippedSetError(ValueError):
@@ -956,17 +945,6 @@ def load_bundled_packages(project_dir: Path) -> set[tuple[str, str]]:
     return union
 
 
-def _check_view_coverage(project_dir: Path) -> None:
-    """Every per-view Vite config must have recorded its bundle."""
-    views = sorted(project_dir.glob("vite.config.*.ts"))
-    recorded = sorted((project_dir / ".shipped").glob("bundled-packages*.json"))
-    if len(recorded) < len(views):
-        raise ShippedSetError(
-            f"{project_dir.name}: {len(views)} view configs but {len(recorded)} bundled-package "
-            "records; a view was not built or its plugin is missing"
-        )
-
-
 def shipped_docusaurus_set(root: Path) -> set[tuple[str, str]]:
     """``load_bundled_packages(root / "docusaurus")``: the client bundle's packages."""
     return load_bundled_packages(root / "docusaurus")
@@ -993,7 +971,7 @@ def _run_producer(command: list[str], cwd: Path) -> str:
 def shipped_python_set(root: Path) -> set[tuple[str, str]]:
     """Parse ``uv export --locked --no-dev --all-extras ...`` (``name==version``).
 
-    ``--all-extras``: users install ``cli-agent-orchestrator[otel]`` and ``[agui]``, so the
+    ``--all-extras``: users install ``museloop[otel]`` and ``[agui]``, so the
     optional extras ship even though they are not in the base closure."""
     output = _run_producer(
         [
@@ -1016,38 +994,9 @@ def shipped_python_set(root: Path) -> set[tuple[str, str]]:
     return pairs
 
 
-def shipped_cargo_set(root: Path) -> set[tuple[str, str]]:
-    """Parse ``cargo tree -e normal --prefix none --target all`` for ``tui/``."""
-    output = _run_producer(
-        [
-            "cargo",
-            "tree",
-            "--locked",
-            "--manifest-path",
-            "tui/Cargo.toml",
-            "-e",
-            "normal",
-            "--prefix",
-            "none",
-            "--target",
-            "all",
-        ],
-        root,
-    )
-    pairs = set()
-    for line in output.splitlines():
-        if match := _CARGO_LINE.match(line.strip()):
-            pairs.add((match.group(1), match.group(2)))
-    if not pairs:
-        raise ShippedSetError("cargo tree produced no parseable 'name vX.Y.Z' lines")
-    return pairs
-
-
 def _producers(root: Path, policy: dict | None = None) -> dict[str, tuple[str, object]]:
     def bundled(project: str):
         def produce() -> set[tuple[str, str]]:
-            if project == "cao_mcp_apps" and policy is None:
-                _check_view_coverage(root / project)
             return load_bundled_packages(root / project)
 
         return produce
@@ -1057,21 +1006,12 @@ def _producers(root: Path, policy: dict | None = None) -> dict[str, tuple[str, o
 
     return {
         "uv.lock": ("uv export --locked --no-dev --all-extras", lambda: shipped_python_set(root)),
-        "tui/Cargo.lock": ("cargo tree -e normal", lambda: shipped_cargo_set(root)),
         "web/package-lock.json": ("bundled-packages.json", bundled("web")),
-        "cao_mcp_apps/package-lock.json": ("bundled-packages.json", bundled("cao_mcp_apps")),
         "docusaurus/package-lock.json": ("bundled-packages.json", docusaurus),
         PR_REVIEW_TOOL_LOCKFILE: (
             "package-lock.json non-dev packages",
             lambda: npm_runtime_packages(root, PR_REVIEW_TOOL_LOCKFILE),
         ),
-        **{
-            lockfile: (
-                "package-lock.json non-dev packages",
-                lambda lockfile=lockfile: npm_runtime_packages(root, lockfile),
-            )
-            for lockfile in SHIPPED_EXAMPLES
-        },
     }
 
 
@@ -1473,7 +1413,9 @@ def render_sarif(findings: list[dict]) -> dict:
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "runs": [
             {
-                "tool": {"driver": {"name": "CAO dependency gate", "rules": list(rules.values())}},
+                "tool": {
+                    "driver": {"name": "MUSELOOP dependency gate", "rules": list(rules.values())}
+                },
                 "results": results,
             }
         ],
@@ -1527,7 +1469,7 @@ def main(argv: list[str] | None = None) -> int:
     shipped = None
     document_error = None
     policy = None
-    base_rev = args.base_rev or os.environ.get("CAO_DEPSEC_BASE_REV") or None
+    base_rev = args.base_rev or os.environ.get("MUSELOOP_DEPSEC_BASE_REV") or None
     require_base = os.environ.get("GITHUB_EVENT_NAME") in {"pull_request", "merge_group"}
     policy_path = args.policy or root / DEFAULT_POLICY
     if args.policy is not None or policy_path.is_file():

@@ -71,9 +71,10 @@ BUMPS = ("patch", "minor", "major")
 MAIN_REF = "refs/heads/main"
 EVENTS = ("schedule", "workflow_dispatch")
 
-#: The commit ``publish-to-pypi.yml``'s ``regenerate-agent-plugin`` job pushes to ``main``
-#: after a PyPI publish. ``test_release_preflight.py`` pins these to that job's own
-#: ``git config`` and commit message, so the two cannot drift apart.
+#: The commit the (now removed) ``regenerate-agent-plugin`` job of ``publish-to-pypi.yml``
+#: used to push to ``main`` after a PyPI publish. Nothing writes ``agent-plugin/`` any more, so
+#: the filter below can no longer match; the code stays until its tests are retired with it.
+#: ``test_release_preflight.py`` pins these values, so they must not drift silently.
 REPIN_SUBJECT = "chore(agent-plugin): repin packages to {tag}"
 REPIN_AUTHOR = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
 REPIN_PATH = "agent-plugin/"

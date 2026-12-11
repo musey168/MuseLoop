@@ -34,7 +34,7 @@ jobs:
   toolchain-tracking:
     name: Toolchain findings tracking issue
     needs: dependency-security
-    if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository == 'awslabs/cli-agent-orchestrator' }}
+    if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository == 'musey168/museloop' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

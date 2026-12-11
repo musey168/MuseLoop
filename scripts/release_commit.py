@@ -41,7 +41,7 @@ RELEASE_FILES = (
     "pyproject.toml",
     "uv.lock",
     "CHANGELOG.md",
-    ".devcontainer/features/cao/devcontainer-feature.json",
+    ".devcontainer/features/museloop/devcontainer-feature.json",
 )
 FRAGMENT_PATH = re.compile(
     r"changelog\.d/[1-9][0-9]*\.(?:Added|Changed|Deprecated|Removed|Fixed|Security)\.md\Z"

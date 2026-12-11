@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # =============================================================================
-# CLI Agent Orchestrator - tmux Installation Script
+# museloop - tmux Installation Script
 # =============================================================================
 # 
 # This script:
@@ -11,7 +11,7 @@
 # 4. Optionally installs enhanced tmux configuration
 # 
 # Usage:
-#   bash <(curl -s https://raw.githubusercontent.com/awslabs/cli-agent-orchestrator/main/tmux-install.sh)
+#   bash <(curl -s https://raw.githubusercontent.com/musey168/museloop/main/tmux-install.sh)
 #   or
 #   bash tmux-install.sh
 # =============================================================================
@@ -26,7 +26,7 @@ readonly YELLOW='\033[1;33m'
 readonly NC='\033[0m'
 
 # Configuration
-readonly TMUX_CONF_URL="https://raw.githubusercontent.com/awslabs/cli-agent-orchestrator/main/.tmux.conf"
+readonly TMUX_CONF_URL="https://raw.githubusercontent.com/musey168/museloop/main/.tmux.conf"
 
 # Logging functions
 log_info() { echo -e "${BLUE}[INFO]${NC} $1" >&2; }
@@ -304,7 +304,7 @@ check_and_install_tmux() {
         else
             echo ""
             log_warning "Your tmux version ($tmux_version) is older than 3.3"
-            log_warning "CLI Agent Orchestrator requires tmux 3.3+ to function properly"
+            log_warning "museloop requires tmux 3.3+ to function properly"
             echo ""
             
             # Check if tmux server is running
@@ -506,7 +506,7 @@ install_tmux_config() {
 # Main installation flow
 main() {
     echo "========================================"
-    echo "  CLI Agent Orchestrator"
+    echo "  museloop"
     echo "  tmux Installation Script"
     echo "========================================"
     echo ""
@@ -532,7 +532,7 @@ main() {
 # Handle command line arguments
 case "${1:-}" in
     --help|-h)
-        echo "CLI Agent Orchestrator - tmux Installation Script"
+        echo "museloop - tmux Installation Script"
         echo ""
         echo "Usage:"
         echo "  bash tmux-install.sh"

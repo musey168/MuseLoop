@@ -1,4 +1,4 @@
-# gitleaks configuration for cli-agent-orchestrator (issue #457).
+# gitleaks configuration for museloop (issue #457).
 #
 # Extends gitleaks' built-in rule set via `useDefault` so we stay current with
 # upstream credential detections rather than maintaining our own copy, adds two
@@ -19,7 +19,7 @@
 # annotation. Do NOT broadly allowlist `test/providers/fixtures/**` — that would
 # blind the gate to a real key captured into a fixture, which is exactly the
 # incident (#436) this guards against.
-title = "CAO gitleaks config"
+title = "MUSELOOP gitleaks config"
 
 [extend]
 useDefault = true

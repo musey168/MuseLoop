@@ -1,10 +1,10 @@
 """Print the digests of every tree a release shipped under a renamed skill's old name.
 
 The output is what ``SKILL_RENAME_SHIPPED_DIGESTS`` in
-``src/cli_agent_orchestrator/cli/commands/init.py`` must hold. For each old name
+``src/museloop/cli/commands/init.py`` must hold. For each old name
 in ``SKILL_RENAMES``, every ``v*`` tag that packages
-``src/cli_agent_orchestrator/skills/<old name>/`` is extracted to a temporary
-folder and digested with ``_skill_tree_digest``, the function ``cao init`` uses
+``src/museloop/skills/<old name>/`` is extracted to a temporary
+folder and digested with ``_skill_tree_digest``, the function ``museloop init`` uses
 at run time. Tags that shipped the same tree share one digest.
 
 Run from a checkout that has the release tags (``git fetch --tags``)::
@@ -27,9 +27,9 @@ from typing import Dict, List
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from cli_agent_orchestrator.cli.commands import init as init_module  # noqa: E402
+from museloop.cli.commands import init as init_module  # noqa: E402
 
-PACKAGED = "src/cli_agent_orchestrator/skills"
+PACKAGED = "src/museloop/skills"
 
 
 def _git(*args: str) -> str:
