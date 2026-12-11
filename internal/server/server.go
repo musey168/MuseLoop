@@ -3,6 +3,7 @@
 package server
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"log"
@@ -41,11 +42,21 @@ func (e *Engine) SetStore(st *store.Store) {
 	e.st = st
 }
 
-// Tick 记录一次心跳（主循环每跳调用一次）。
+// Tick 记录一次心跳（主循环每跳调用一次），顺带扫描并回收过期租约。
+// 这是过期回收的触发点：引擎每跳都扫一遍，崩溃后逾期的票自动回到可做。
 func (e *Engine) Tick() {
 	e.mu.Lock()
 	e.lastTick = time.Now()
 	e.mu.Unlock()
+
+	if st := e.st; st != nil {
+		ids, err := st.ReclaimExpired(context.Background(), time.Now())
+		if err != nil {
+			log.Printf("扫描过期租约失败：%v", err)
+		} else if len(ids) > 0 {
+			log.Printf("回收过期租约 %d 张：%v", len(ids), ids)
+		}
+	}
 }
 
 // TickEvery 每隔 d 让引擎心跳一次，用于占位的主循环。
