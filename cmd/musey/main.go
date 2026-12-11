@@ -237,7 +237,13 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 			},
 		},
 		Interval: interval,
-		OnTick:   engine.MarkTick,
+		Concurrency: scheduler.LimiterConfig{
+			GlobalMax:   cfg.MaxConcurrentAgents,
+			PerHostMax:  cfg.MaxConcurrentAgentsPerHost,
+			PerStateMax: cfg.MaxConcurrentAgentsByState,
+			ResourceOK:  scheduler.HostResourceProbe,
+		},
+		OnTick: engine.MarkTick,
 	})
 	if err != nil {
 		return false, err
