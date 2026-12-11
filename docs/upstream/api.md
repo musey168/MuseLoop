@@ -18,7 +18,7 @@ curl http://localhost:9889/agents/providers
 ```
 
 HTTP 错误使用标准状态码，通常返回一个 JSON 的 `detail` 字段。
-鉴权与网络行为取决于服务端配置；参见[配置](configuration.md)和[安全](../SECURITY.md)。
+鉴权与网络行为取决于服务端配置；参见[配置](configuration.md)和[安全](../../SECURITY.md)。
 
 被处理的响应带有一个 `X-Server-Time` 头：服务端的墙上时钟，以带时区偏移的
 ISO-8601 时间戳表示（在中间件栈之外抛出的未处理异常 500 则没有）。一个根据服务端
@@ -415,7 +415,7 @@ NEL 和 Unicode 行/段分隔符）为空格、移除剩余的 C0/C1
 - `/terminals/{terminal_id}/inbox/messages` 发送并读取 terminal 的收件箱消息。
 
 agent 通常使用会话内的
-[主管协议](../skills/museloop-supervisor-protocols/SKILL.md)，
+[主管协议](../../skills/museloop-supervisor-protocols/SKILL.md)，
 而不是直接调用这些路由。
 
 ### 工作流

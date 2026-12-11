@@ -445,7 +445,7 @@ provider 或 sink 都应该在各自独立的 issue 里跟踪，而不是从这�
 
 - [`mcp-apps.md`](mcp-apps.md)——MCP Apps 表面、启用 `MUSELOOP_MCP_APPS_ENABLED`、
   鉴权层，以及哪些宿主会渲染 MCP UI。
-- [`web/README.md`](../web/README.md)——Web 界面的架构、规范的开发与生产运行说明，
+- [`web/README.md`](../../web/README.md)——Web 界面的架构、规范的开发与生产运行说明，
   以及 Vite 代理配置。
 - **事实来源：**
   - 契约：`src/museloop/graph/models.py`

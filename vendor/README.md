@@ -34,7 +34,7 @@ integrity, scanner coverage, and all consumers.
 For recovery, restore this tracked archive from the same trusted repository
 revision as its lockfiles. Do not substitute another registry tag or create a
 different tarball under this version. See
-[SECURITY.md](../SECURITY.md#guarded-fork-maintenance) for the upstream-advisory
+[SECURITY.md](../SECURITY.md#受控-fork-的维护) for the upstream-advisory
 limitation, concrete maintenance checkpoints, and eventual replacement policy.
 
 ## Guarded picomatch backport
@@ -71,4 +71,4 @@ cmp "$work/museloop-picomatch-guard-4.0.7-museloop.3.tgz" "$vendor/museloop-pico
 
 The four lockfiles record the archive SHA-512. The separate postinstall patch for
 legacy Windows callers is not part of this archive. See
-[SECURITY.md](../SECURITY.md#guarded-picomatch-parser) for guard behavior and upstream monitoring.
+[SECURITY.md](../SECURITY.md#受控-picomatch-解析器) for guard behavior and upstream monitoring.

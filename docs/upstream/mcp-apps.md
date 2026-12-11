@@ -17,7 +17,7 @@ museloop 可以暴露一层**沙箱化的、由宿主渲染的 UI**（[MCP Apps]
 完整的动态演示：[`media/mcp-apps-demo.webm`](media/mcp-apps-demo.webm)
 （看板 → agent 详情 → 由推送事件实时刷新的事件流）。
 
-这些素材由 [`museloop_mcp_apps/scripts/record-demo.mjs`](../museloop_mcp_apps/scripts/record-demo.mjs) 录制：它会启动 e2e 宿主测试框架（`e2e/server.mjs`）——在 MCP 宿主 iframe 内提供**真实构建产物视图包**，并通过与宿主相同的 postMessage/SSE 契约提供实时宿主数据——驱动一段操作流程并录制下来。用 `cd museloop_mcp_apps && npm run build:all && node scripts/record-demo.mjs` 重新生成（机器上有支持 gif 的 ffmpeg/gifski 时，录制器还会额外输出一个优化过的 `mcp-apps-demo.gif`）。录制器会挑一个空闲端口，所以它绝不会占用 `9889`；设置 `DEMO_PORT` 可以指定端口。只要 `9889` 上还有任何东西在应答，它就拒绝启动，因此正在运行的 `museloop-server` 不会被录进去。真正的宿主内渲染（Claude Desktop / Cursor / Goose）无法无头捕获，所以这个测试框架是一个忠实的替身。
+这些素材由 `museloop_mcp_apps/scripts/record-demo.mjs` 录制：它会启动 e2e 宿主测试框架（`e2e/server.mjs`）——在 MCP 宿主 iframe 内提供**真实构建产物视图包**，并通过与宿主相同的 postMessage/SSE 契约提供实时宿主数据——驱动一段操作流程并录制下来。用 `cd museloop_mcp_apps && npm run build:all && node scripts/record-demo.mjs` 重新生成（机器上有支持 gif 的 ffmpeg/gifski 时，录制器还会额外输出一个优化过的 `mcp-apps-demo.gif`）。录制器会挑一个空闲端口，所以它绝不会占用 `9889`；设置 `DEMO_PORT` 可以指定端口。只要 `9889` 上还有任何东西在应答，它就拒绝启动，因此正在运行的 `museloop-server` 不会被录进去。真正的宿主内渲染（Claude Desktop / Cursor / Goose）无法无头捕获，所以这个测试框架是一个忠实的替身。
 
 ## 启用
 

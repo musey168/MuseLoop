@@ -160,7 +160,7 @@ museloop 按以下顺序扫描多个目录来发现 agent 配置（先匹配到�
 
 `agents.disabled_dirs` 列出用户已**关闭**的配置目录（默认目录或额外目录）：被禁用的目录仍会显示在设置页中，但在扫描和加载 agent 配置时会被跳过，因此其中的配置会退出有效集合，而路径本身不会被删除（GH #280/#281）。只接受与已配置目录匹配的路径；条目会用扫描器所用的同一套路径归一化规则来校验（`~`、尾部斜杠和符号链接都算匹配）。可以通过 Web 界面的设置开关、`museloop config set agents.disabled_dirs '[...]'` 或 `settings.json` 来管理它。
 
-`agents.roles` 定义自定义的 [role](../CODEBASE.md) → `allowedTools` 组合，叠加在内置的 `supervisor` / `reviewer` / `developer` / `workflow_scout` 角色之上。
+`agents.roles` 定义自定义的 [role](../../CODEBASE.md) → `allowedTools` 组合，叠加在内置的 `supervisor` / `reviewer` / `developer` / `workflow_scout` 角色之上。
 
 <a id="ephemeral-agents-ephemeral"></a>
 
@@ -466,7 +466,7 @@ CLI 都是如此）。否则它会把该窗格切入复制模式，在那里按�
 
 ### MCP Apps（`apps`）
 
-默认关闭。该开关管辖的 `ui://museloop/*` MCP App 资源面，见 [../src/museloop/ext_apps/apps.py](../src/museloop/ext_apps/apps.py)。
+默认关闭。该开关管辖的 `ui://museloop/*` MCP App 资源面，见 [../src/museloop/ext_apps/apps.py](../../src/museloop/ext_apps/apps.py)。
 
 | 配置项 | 默认值 | 说明 |
 |---------|---------|--------------|
@@ -523,7 +523,7 @@ CLI 都是如此）。否则它会把该窗格切入复制模式，在那里按�
 > 真正的认证*执行*边界（而非用户体验层面的开关），本次改动刻意让它继续直接用
 > `os.getenv` 读取，以免改变安全关键的解析行为。下面只认这些环境变量。
 
-认证核心默认关闭；见 [security/auth.py](../src/museloop/security/auth.py)。认证通过两种
+认证核心默认关闭；见 [security/auth.py](../../src/museloop/security/auth.py)。认证通过两种
 显式开启的模式之一激活：
 
 - **IdP 模式** —— 设置了 `MUSELOOP_AUTH_JWKS_URI`（或 `AUTH0_DOMAIN`）。bearer token 是 RS256 JWT，会针对 IdP 的 JWKS 校验（签名、签发方、受众、有效期）；作用域来自 token 的声明。

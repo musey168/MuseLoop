@@ -2,7 +2,7 @@
 
 > 本文为上游归档快照，仅供追溯参考；当前实现以 `docs/规格-v1.md` 与 `docs/功能规格-P0.md` 为准。
 
-museloop 从 [`museloop.telemetry`](../src/museloop/telemetry/) 发出 OTel span 和指标。
+museloop 从 [`museloop.telemetry`](../../src/museloop/telemetry/) 发出 OTel span 和指标。
 遥测**默认关闭**。打开它需要两件事：把 `otel` extra 装进 `museloop-server` 的 Python
 （见[安装 `otel` extra](#安装-otel-extra)），以及在服务器环境里设置
 `OTEL_SDK_DISABLED=false`。一旦打开，SDK 会遵循标准的 OTel 环境变量，所以任何支持

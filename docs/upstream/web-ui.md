@@ -258,7 +258,7 @@ transcript 显示所选事件的步骤，并在事件属于整个运行而非某
 
 ## 相关文档
 
-- [web/README.md](../web/README.md)——前端架构与组件细节
+- [web/README.md](../../web/README.md)——前端架构与组件细节
 - [docs/configuration.md](configuration.md)——智能体目录配置
 - [docs/control-planes.md](control-planes.md)——Web 界面与 `museloop session`、`museloop-ops-mcp` 的分工
 - [docs/kiro-crew.md](kiro-crew.md)——museloop Shelf，Kiro Crew 仪表盘里的一个会话页

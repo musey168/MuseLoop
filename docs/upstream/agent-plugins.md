@@ -429,10 +429,10 @@ AG-UI 客户端，而无需 museloop 专有的集成代码：
 
 | 包 | 如果你是……就安装它 | 技能 | 还附带 |
 |---|---|---|---|
-| [`museloop`](../agent-plugin/museloop) | **一名运维者**，从另一个客户端驱动 museloop | `museloop-session-management`、`museloop-agent-routing`、`museloop-supervisor-protocols`、`museloop-worker-protocols` | `museloop-ops` MCP server |
-| [`museloop-contributor`](../agent-plugin/museloop-contributor) | **一名贡献者**，扩展 museloop 本身 | `museloop-provider`、`museloop-event-plugin`、`museloop-contributing` | — |
-| [`museloop-agent-plugin-lifecycle`](../agent-plugin/museloop-agent-plugin-lifecycle) | **一名作者**，编写新的 Agent Plugins 1.0.0 包或审计现有包 | `museloop-agent-plugin-creator`、`museloop-agent-plugin-audit` | — |
-| [`museloop-ag-ui-builder`](../agent-plugin/museloop-ag-ui-builder)（名字暂定） | **一名构建者**，在 museloop 的 AG-UI 界面之上编写 UI 或客户端，针对 museloop 的 `main` | `agui-author` | — |
+| `museloop` | **一名运维者**，从另一个客户端驱动 museloop | `museloop-session-management`、`museloop-agent-routing`、`museloop-supervisor-protocols`、`museloop-worker-protocols` | `museloop-ops` MCP server |
+| `museloop-contributor` | **一名贡献者**，扩展 museloop 本身 | `museloop-provider`、`museloop-event-plugin`、`museloop-contributing` | — |
+| `museloop-agent-plugin-lifecycle` | **一名作者**，编写新的 Agent Plugins 1.0.0 包或审计现有包 | `museloop-agent-plugin-creator`、`museloop-agent-plugin-audit` | — |
+| `museloop-ag-ui-builder`（名字暂定） | **一名构建者**，在 museloop 的 AG-UI 界面之上编写 UI 或客户端，针对 museloop 的 `main` | `agui-author` | — |
 
 技能名就是安装后在 `~/.aws/museloop/skills/` 下会看到的文件夹名，这正是当其中某个
 与你已有的技能冲突时，让冲突报告可读的东西。每个包都由
@@ -671,7 +671,7 @@ MCP server 配置的 Gemini 系或其他客户端，`agent-plugin/museloop/mcp.j
 
 安装那些包的流水线，由一个**带门控**的录制器针对它自身来演练：museloop 通过它自己
 的 `museloop plugin` / `museloop install` 命令安装它自己的
-[`museloop`](../agent-plugin/museloop) agent 插件，并在每一步断言结果。下面的 GIF
+`museloop` agent 插件，并在每一步断言结果。下面的 GIF
 是捕获到的那次运行——但证据不是散文，**门控**才是：录制器只有断言脚本以 `0` 退出
 并打印其 `PASS` 标记时才产出一个 GIF，因此一条回归的流水线无法产出一段全绿的录制。
 CI 作业 `Agent Plugins dog-food (shift-left recording)` 在每次变更时运行它。

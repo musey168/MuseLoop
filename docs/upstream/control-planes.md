@@ -10,15 +10,15 @@ museloop 有四个入站管理表面和一个出站扩展表面。选哪个取�
 | 表面 | 方向 | 调用方 | 传输方式 | 最适合 |
 |---|---|---|---|---|
 | [Web 界面](web-ui.md) | 入站 | 人力运维 | HTTP 与 WebSocket | 浏览器里的交互式管理 |
-| `museloop session` 与 [会话管理 skill](../skills/museloop-session-management/SKILL.md) | 入站 | 人、脚本、CI 作业，或能执行 shell 的智能体 | shell 到 HTTP | 可移植的自动化与一次性命令 |
+| `museloop session` 与 [会话管理 skill](../../skills/museloop-session-management/SKILL.md) | 入站 | 人、脚本、CI 作业，或能执行 shell 的智能体 | shell 到 HTTP | 可移植的自动化与一次性命令 |
 | `museloop-ops-mcp` | 入站 | 外部具备 MCP 能力的智能体 | MCP stdio 到 HTTP | 带类型的机群管理工具 |
 | `museloop fleet` 与 `museloop worker` | 入站 | 人或脚本，从集群外部发起 | shell 到 HTTP，经由 worker broker | 管理跑在别处的智能体 |
 | [Event 插件](plugins.md) | 出站 | `museloop-server` | Python 钩子到外部目的地 | 通知、审计记录与可观测性 |
 
 这些表面是从会话之外管理 museloop 的。独立的 `museloop-mcp-server` 是一个正交的、
 会话内的表面，museloop 智能体通过它与 `handoff`、`assign`、`send_message` 之类的工具
-协作。见[核心 MCP 工具](../skills/museloop-supervisor-protocols/SKILL.md#core-mcp-tools)
-以及[在 assign 与 handoff 之间如何选择](../skills/museloop-supervisor-protocols/SKILL.md#choosing-between-assign-and-handoff)
+协作。见[核心 MCP 工具](../../skills/museloop-supervisor-protocols/SKILL.md#核心-mcp-工具)
+以及[在 assign 与 handoff 之间如何选择](../../skills/museloop-supervisor-protocols/SKILL.md#在-assign-和-handoff-之间选择)
 的指南。
 
 ## 入站与出站流量
@@ -45,7 +45,7 @@ event 插件。
 `museloop launch` 创建会话，`museloop shutdown` 移除会话。
 `museloop --skill` 打印面向智能体的操作指南（预检、启动、会话命令、状态、委派与安全），
 `museloop <group> --help` 给出确切语法。
-[会话管理 skill](../skills/museloop-session-management/SKILL.md)补充了 profile 发现与
+[会话管理 skill](../../skills/museloop-session-management/SKILL.md)补充了 profile 发现与
 worker 通信。
 
 会话内委派方面，`museloop agent assign --description "Review tests"` 与
@@ -156,7 +156,7 @@ uvx --from git+https://github.com/musey168/museloop.git@main museloop-ops-mcp-se
 `museloop-acc-1`）；那些接受会话名的工具既接受存储后的名字，也接受你启动时传的裸名。
 
 对客户端而言，MCP 工具发现是权威的。当 server 表面变化时，
-[`ops_mcp_server/server.py`](../src/museloop/ops_mcp_server/server.py)里的声明就是
+[`ops_mcp_server/server.py`](../../src/museloop/ops_mcp_server/server.py)里的声明就是
 事实来源。
 
 想跑一遍完整生命周期的可运行演示——发现、启动、轮询就绪、跟进、读输出、关停——见
@@ -184,7 +184,7 @@ Event 插件是由 `museloop-server` 加载的 Python 扩展。它们订阅生�
 打包。
 
 安装、支持的事件、排障与编写方法由[event 插件指南](plugins.md)负责。
-[`museloop-event-plugin` skill](../skills/museloop-event-plugin/SKILL.md)提供引导式的
+[`museloop-event-plugin` skill](../../skills/museloop-event-plugin/SKILL.md)提供引导式的
 脚手架。
 
 ## 相关阅读
@@ -193,6 +193,6 @@ Event 插件是由 `museloop-server` 加载的 Python 扩展。它们订阅生�
 - [Kiro Crew 与 museloop Shelf](kiro-crew.md)
 - [HTTP API 与 PTY WebSocket](api.md)
 - [Event 插件指南](plugins.md)
-- [会话管理 skill](../skills/museloop-session-management/SKILL.md)
-- [会话内 MCP 工具](../skills/museloop-supervisor-protocols/SKILL.md#core-mcp-tools)
-- [assign 与 handoff 的选择](../skills/museloop-supervisor-protocols/SKILL.md#choosing-between-assign-and-handoff)
+- [会话管理 skill](../../skills/museloop-session-management/SKILL.md)
+- [会话内 MCP 工具](../../skills/museloop-supervisor-protocols/SKILL.md#核心-mcp-工具)
+- [assign 与 handoff 的选择](../../skills/museloop-supervisor-protocols/SKILL.md#在-assign-和-handoff-之间选择)

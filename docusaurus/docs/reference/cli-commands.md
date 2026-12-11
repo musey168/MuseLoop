@@ -733,7 +733,7 @@ export MUSELOOP_ELASTIC_BROKER_TOKEN=...
 
 两个都没设时，每个子命令都以 `No fleet configured.` 退出 —— 这两个分组都不会回退到
 本机的 `museloop-server`。见
-[环境变量](environment-variables.md#remote-fleets-env-var-only)。
+[环境变量](environment-variables.md#远程-fleet仅环境变量-remote-fleets-env-var-only-)。
 
 :::warning[`museloop shutdown` 和 `museloop fleet shutdown` 是两回事]
 `museloop shutdown` 关闭**本机**的会话。`museloop fleet shutdown` 释放**远端集群**里的

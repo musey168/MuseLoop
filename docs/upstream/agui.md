@@ -434,7 +434,7 @@ data: {"type": "RAW", "source": "museloop", "subagentRunId": "terminal:<id>",
 可直接运行的演示：`run.sh` 启动一个启用了该表面的 `museloop-server`，`showcase.sh`
 通过 `emit_ui` 驱动全部六个允许名单组件加一次不在名单上的拒绝，并以 `CUSTOM`
 `museloop.generative_ui` 帧确实到达实时 SSE 流为准（所以它同时充当部署冒烟测试）。
-用随附的 [`agui-author`](../skills/agui-author/SKILL.md) skill 教会智能体这些组件词汇。
+用随附的 [`agui-author`](../../skills/agui-author/SKILL.md) skill 教会智能体这些组件词汇。
 
 一个渲染这条流的**标准浏览器客户端**——无依赖的
 `examples/ag-ui/ag-ui-eventsource-viewer/`——

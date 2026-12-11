@@ -134,7 +134,7 @@ hello app map
   （`backends/herdr_backend.py:1205-1216`）。要完全隔离开，还得设置 `HOME`
   （或换一个 `terminal.herdr_session`）。tmux 则要设置私有的 `TMUX_TMPDIR`
   **并且**用 `env -u TMUX -u TMUX_PANE museloop-server` 启动 server；在智能体窗格内部，
-  tmux 给 `TMUX` 的优先级高于 `TMUX_TMPDIR`（见 [DEVELOPMENT.md](../../DEVELOPMENT.md#running-tests)）。
+  tmux 给 `TMUX` 的优先级高于 `TMUX_TMPDIR`（见 [DEVELOPMENT.md](../../../DEVELOPMENT.md#跑测试)）。
   跑 `tmux list-sessions` 之前也把这两个变量清掉。
   绝不要对共享的 tmux server 执行 `museloop shutdown --all`。
 - **你 shell 里残留的 `MUSELOOP_TERMINAL_BACKEND` 会压过 `settings.json`。** 一个导出过它

@@ -70,13 +70,18 @@ def discover_markdown_files(repo_root: Path) -> list[Path]:
     """
 
     completed = subprocess.run(
-        ["git", "-C", str(repo_root), "ls-files", "--", "*.md"],
+        # ``-z`` 让 git 用 NUL 分隔文件名，并且不加引号、不做八进制转义。
+        # 否则 core.quotePath 默认会把中文文件名转义成 "docs/\345\206\263..." 这种形式，
+        # 拼出来的路径在磁盘上根本不存在，校验器直接 FileNotFoundError 崩掉。
+        ["git", "-C", str(repo_root), "ls-files", "-z", "--", "*.md"],
         check=True,
         capture_output=True,
         encoding="utf-8",
     )
     files: list[Path] = []
-    for name in completed.stdout.splitlines():
+    for name in completed.stdout.split("\0"):
+        if not name:
+            continue
         relative = Path(name)
         if relative in _EXCLUDED_FILES or any(
             relative.is_relative_to(prefix) for prefix in _EXCLUDED_PREFIXES

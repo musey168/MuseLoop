@@ -15,10 +15,10 @@ museloop 的单页控制台：会话、智能体、流程和设置都在浏览�
 
 这是用一份审过的第三方实现替换掉了有问题的那份；它不是官方发布的修复版，也不是扫描器豁免。
 完整图谱的 CI 覆盖、严格的 HIGH/CRITICAL 门禁，以及单独的缓解状态，见
-[依赖安全](../SECURITY.md#full-dependency-gate)。
+[依赖安全](../SECURITY.md#完整依赖门禁)。
 
 lockfile 里还包含 `source-map-js` 1.2.2；见
-[上游安全公告](../SECURITY.md#additional-upstream-security-releases)。
+[上游安全公告](../SECURITY.md#上游后续安全发布)。
 
 ## 架构
 

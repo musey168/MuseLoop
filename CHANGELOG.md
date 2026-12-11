@@ -508,7 +508,7 @@
   `museloop decisions match show`, `check` and `explain` explain every pick. With today's capability
   table no equivalence set validates, so only the tier half routes until a second `hard` or
   `sandboxed` CLI is available. See
-  [Matching helpers to models](docs/decisions.md#matching-helpers-to-models).
+  [把 helper 匹配到模型](docs/upstream/decisions.md#把-helper-匹配到模型).
 
 - **Kiro v3 engine, opt-in preview** (#1167). `--engine v3` (alias `kas`) on `museloop launch`, the
   API, profiles, flows and workflow steps, and `museloop install … --engine v3`, which writes one

@@ -20,7 +20,7 @@ museloop 支持事件插件，用于响应服务端事件——会话与 termina
 
 本演练带你从全新克隆一路走到看见插件事件端到端触发。它使用仓库自带的 Discord 示例插件，但步骤适用于任何插件。
 
-1. **安装 museloop 及其前置依赖**——按根目录的[前置条件](../README.md#prerequisites)和[用 uv-tool 安装](../README.md#install-museloop)操作，或者使用开发指南里的[源码检出环境搭建](../DEVELOPMENT.md#getting-started)。
+1. **安装 museloop 及其前置依赖**——按根目录的[快速开始](../../README.md#快速开始)操作，或者使用开发指南里的[起步](../../DEVELOPMENT.md#起步)。
 2. **把 Discord 插件装到同一个环境里**：
    ```bash
    uv pip install -e examples/plugins/museloop-discord
@@ -34,7 +34,7 @@ museloop 支持事件插件，用于响应服务端事件——会话与 termina
    museloop-server
    ```
    确认服务日志里出现 `Loaded museloop plugin: discord`。
-5. **安装 agent 并启动会话**——按[首次启动主管](../README.md#first-supervisor-launch)的第 1 步和第 3 步安装 agent profile 并启动主管 terminal。
+5. **安装 agent 并启动会话**——按[快速开始](../../README.md#快速开始)的第 1 步和第 3 步安装 agent profile 并启动主管 terminal。
 6. **在主管 terminal 里触发一次 handoff 或 assign**——观察 Discord 频道里转发过来的 agent 间消息。
 
 更详细的安装选项、配置和排障方法，请继续往下读。
@@ -170,7 +170,7 @@ MUSELOOP_DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/<id>/<token>
 
 ## 编写插件
 
-本文档聚焦于安装和使用插件。想了解完整的插件编写指南——搭建插件包骨架、继承 `MuseloopPlugin`、接上 `@hook` 方法以及测试——请看 [`museloop-event-plugin` 技能](../skills/museloop-event-plugin/SKILL.md)。
+本文档聚焦于安装和使用插件。想了解完整的插件编写指南——搭建插件包骨架、继承 `MuseloopPlugin`、接上 `@hook` 方法以及测试——请看 [`museloop-event-plugin` 技能](../../skills/museloop-event-plugin/SKILL.md)。
 
 ## 后续改进
 

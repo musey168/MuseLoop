@@ -147,7 +147,7 @@ museloop 的终端后端只有 herdr-core 一个。
 
 ### `auth`（仅环境变量）
 
-默认关闭。配好 IdP 时启用 &mdash; 也就是设置了 `AUTH0_DOMAIN` 或 `MUSELOOP_AUTH_JWKS_URI`（OAuth 2.1，RS256 JWT 按 IdP 的 JWKS 校验）&mdash; **或者**单独设置 `MUSELOOP_AUTH_LOCAL_TOKEN` 时启用（所有调用方都必须出示的共享密钥 bearer）。三个都没设时，API 信任任何能连上它端口的调用方；在共用工作站上，这就包括本机的其他用户和智能体。见[环境变量](environment-variables.md#network-and-auth-env-var-only)。
+默认关闭。配好 IdP 时启用 &mdash; 也就是设置了 `AUTH0_DOMAIN` 或 `MUSELOOP_AUTH_JWKS_URI`（OAuth 2.1，RS256 JWT 按 IdP 的 JWKS 校验）&mdash; **或者**单独设置 `MUSELOOP_AUTH_LOCAL_TOKEN` 时启用（所有调用方都必须出示的共享密钥 bearer）。三个都没设时，API 信任任何能连上它端口的调用方；在共用工作站上，这就包括本机的其他用户和智能体。见[环境变量](environment-variables.md#网络与-auth仅环境变量-network-and-auth-env-var-only-)。
 
 | 键 | 环境变量 | 说明 |
 |-----|---------|-------------|

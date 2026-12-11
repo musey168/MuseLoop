@@ -97,6 +97,47 @@
 
 picomatch 也走同样的固定 Fork 思路：文档站点、Web 界面、MCP Apps 与 AG-UI 运维看板使用 `museloop-picomatch-guard@4.0.7-museloop.3`，而不是上游 picomatch 2.x 与 4.x。这是基于**已发布的 4.0.7 版本**做的私有 MIT 协议回移，不是上游 `master`，也不是官方安全发布。固化归档与重建说明见 [`vendor/README.md`](vendor/README.md)，其中写明所依据的发布版本、[CVE-2026-112366](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) 的单分支修复来源与完整补丁。三个使用 v2 消费者的项目还会打 [`patches/museloop-picomatch-guard+4.0.7-museloop.3.patch`](patches/museloop-picomatch-guard+4.0.7-museloop.3.patch)，以保留旧 API 的 Windows 路径与捕获行为；该补丁只改平台选项处理，不动解析器。运维看板只用 v4 消费者，仍然在禁用脚本的情况下安装。补丁与 tarball 在 [`patches/`](patches/)、[`vendor/`](vendor/README.md)。上游后续安全版本说明见 [CHANGELOG.md](CHANGELOG.md)。
 
+#### 受控 Fork 的维护
+
+针对上游 `braces` 的公告**不会**自动匹配到改名后的 Fork 或本地的私有适配层——在 Trivy、Dependabot 与 Dependency Review 里都不匹配。这包括深度防护之外新出现的上游缺陷。Dependabot 也没法通过这些本地依赖提出上游 `braces` 的升级。固化解决的是 Fork 的可获得性风险，不是公告与更新的可见性缺口；检查全绿不代表上游没有新动向。
+
+安全相关的 CODEOWNERS（`/SECURITY.md`、门禁策略、发布脚本与信任边界代码的 owner）负责**每周依赖扫描复核时、以及每次发布前做一次人工的上游复核**：
+
+- 盯住 [GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm) 与 [micromatch/braces#70](https://github.com/micromatch/braces/issues/70)。上游提的修复在 [#77](https://github.com/micromatch/braces/pull/77)、[#78](https://github.com/micromatch/braces/pull/78)、[#79](https://github.com/micromatch/braces/pull/79)；PR 已开或已合并都不等于已发布修复版。
+- 把新发布的 [npm `braces` 公告](https://github.com/advisories?query=ecosystem%3Anpm+affects%3Abraces) 与固化下来的源码对照检查，不只看点名这个 Fork 的公告。发现适用的缺陷及其修复方式，在仓库 issue 里记录。
+- 上游发布不受影响的正式版本后，替换 Fork、适配层与本地补丁要一起做，而且必须在三个项目里跑完现有的深度／环／祖先关系与兼容性测试套件。在 Dependency Review 与全量扫描里重新核对实际的包名、版本与许可证。
+
+这些是明确的人工复核检查点，不是自动通知。
+
+#### 受控 picomatch 解析器
+
+文档站点、Web 界面、MCP Apps 与 AG-UI 运维看板用的是 `museloop-picomatch-guard@4.0.7-museloop.3`，不是上游 picomatch 2.x 与 4.x。这是基于**已发布的 4.0.7** 做的私有 MIT 协议回移，不是上游 `master`，也不是官方安全发布。[固化归档与重建说明](vendor/README.md#guarded-picomatch-backport)写明了所依据的发布版本、[CVE-2026-112366](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) 的单分支修复来源与完整补丁。
+
+解析器会丢掉简单含星号分支周围的重复部分。对紧挨着字符类或单字符转义的星号，它会计入通配范围之外的字符（含路径分隔符与 Bash 行尾）。对重复的备选分支里有歧义的字面量边界（含带引号的字面量与 Unicode 大小写不敏感匹配），沿用既有的字面量回退。防护是保守的：有些以前能匹配文件名的模式现在匹配的是 glob 文本本身，捕获组也可能不同。这不是通用的资源上限——像上游发布版那样，含通配符或方括号表达式且有多个备选分支的重复组仍可能回溯。不要因为有这份补丁就接受不可信的 glob 语法，也不要关掉 `maxExtglobRecursion`。按需开启的原生正则量词不是 glob 通配符，保持上游正则语义。
+
+每份 npm 锁文件都固定同一份本地归档与 SHA-512。项目内的私有适配层把 `picomatch` 的导入转发到它的真实包名。`test:dependencies` 会检查包身份、解析器与常量的字节，以及每个已安装使用方编译后的防护行为。
+
+三个使用 v2 消费者的项目还会打 [`museloop-picomatch-guard+4.0.7-museloop.3.patch`](patches/museloop-picomatch-guard+4.0.7-museloop.3.patch)，以保留旧 API 的 Windows 路径与捕获行为。这只改平台选项处理，不动解析器。运维看板只用 v4 消费者，仍然在禁用脚本的情况下安装。
+
+和 braces 那个 Fork 一样，上游公告不会自动匹配到这个私有包。每周依赖复核时与发布前，要把上游公告与固化代码对照检查。等上游发布覆盖这些使用方的修复版、且兼容性检查通过后，再切回上游。
+
+#### 上游后续安全发布
+
+锁文件里包含这些覆盖全部受影响工具链的已发布修复，版本号取本仓锁文件的实际值：
+
+| 依赖 | 本仓锁定的版本 | 工具链 | 公告 |
+| --- | --- | --- | --- |
+| `source-map-js` | `1.3.0` | 文档站点、Web、MCP Apps | CVE-2026-93749 |
+| `compression` | `1.8.2` | 文档站点 | CVE-2026-87776 |
+| `proxy-addr` | `2.0.8` | 文档站点 | CVE-2026-90711 |
+| `joi` | `17.13.9` | 文档站点 | CVE-2026-90771 |
+| `postcss-selector-parser` | `7.1.6` | 文档站点 | CVE-2026-104844 |
+| `tinypool` | `2.1.2` | 文档站点 | CVE-2026-104848、CVE-2026-104849 |
+
+selector-parser 的 v6 与 Tinypool 的 v1 消费者范围不包含各自的修复版，所以受影响的项目清单显式覆盖了这些范围。Tinypool 固定到所需的补丁版本，不顺带引入不相关的新小版本功能。它的 v2 支持 Node 20 与 Node 22+，与已验证的站点工具链一致。文档站点的依赖套件检查 source-map 边界、选择器行为与 Docusaurus 的 worker 数据／状态契约；文档站点与 Web 的完整构建会跑遍这些使用方。锁文件回归检查会把每一个已安装的副本与修复版本下限对照。
+
+全仓扫描仍可能让某个只更新了一个包或一张依赖图的 Dependabot PR 失败：其它发现依然阻塞。之前那次全绿的扫描，只能证明它当时记录的那次修订、输入与数据库是干净的，不等于豁免后来新发布或新收录的公告。
+
 ### CodeQL 静态分析
 
 [CI 工作流](.github/workflows/ci.yml) 里有四个 CodeQL 任务，用默认查询集分别分析 Python、JavaScript/TypeScript、GitHub Actions 与 Rust。它们和其它 CI 任务一起在推送到 `main`、面向 `main` 的 PR（含 Fork）上运行，没有路径过滤、不排除 Fork、也不依赖其它任务。[独立 CodeQL 工作流](.github/workflows/codeql.yml) 保留每周一 08:00 UTC 与手动触发，不再在 PR 或推送时重复跑。两者用同一个[扫描 action](.github/actions/codeql/action.yml)，所以周扫/手扫与 CI 的分析、上传步骤一致。

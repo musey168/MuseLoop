@@ -6,8 +6,8 @@
 指导原则：**轮换/吊销才是修复手段；重写历史只能减少已泄露密钥的暴露面，永远不能
 替代对它的轮换。** 假设任何密钥在推送出去的那一刻就已经被记录了。
 
-[SECURITY.md](../SECURITY.md) 引用了这份手册。预防措施（把大多数泄露挡在门外的
-密钥扫描器）记录在那份文档和 [`.gitleaks.toml`](../.gitleaks.toml) 里。
+[SECURITY.md](../../SECURITY.md) 引用了这份手册。预防措施（把大多数泄露挡在门外的
+密钥扫描器）记录在那份文档和 [`.gitleaks.toml`](../../.gitleaks.toml) 里。
 
 ## 0. 先分诊——严重程度决定响应方式
 
@@ -26,7 +26,7 @@
 1. 在源头（云控制台、token 设置、密钥权威机构）**轮换/吊销**泄露的凭据。
    优先做这件事。
 2. 如果某个定时部署或工作流可能继续外泄，先暂停它。
-3. 按 [SECURITY.md](../SECURITY.md) 开一个私密安全公告 / 通知维护者。
+3. 按 [SECURITY.md](../../SECURITY.md) 开一个私密安全公告 / 通知维护者。
    **不要**在公开 issue 或 PR 评论里披露密钥值。
 
 ## 2. 评估影响范围
@@ -153,22 +153,22 @@ git push --force --mirror origin   # after maintainer sign-off
 
 - 确认凭据已经彻底轮换，旧的那个已失效。
 - 新增或扩展扫描器规则，让这个特定模式今后能被抓到
-  （见 [`.gitleaks.toml`](../.gitleaks.toml)）。
+  （见 [`.gitleaks.toml`](../../.gitleaks.toml)）。
 - 写一份简短的事故复盘：泄露了什么、怎么泄露的、影响半径、多久完成轮换。
 
 ## 预防（常态）
 
 - **CI 里的密钥扫描。** gitleaks 在每个 PR 上（按提交区间）以及每周对全量历史
   跑一遍——见
-  [`.github/workflows/secret-scan.yml`](../.github/workflows/secret-scan.yml)
-  和 [`.gitleaks.toml`](../.gitleaks.toml)。本地可以用
+  [`.github/workflows/secret-scan.yml`](../../.github/workflows/secret-scan.yml)
+  和 [`.gitleaks.toml`](../../.gitleaks.toml)。本地可以用
   `scripts/security-scan.sh gitleaks` 运行。
-- **可选的 pre-commit 钩子。** [`.pre-commit-config.yaml`](../.pre-commit-config.yaml)
+- **可选的 pre-commit 钩子。** [`.pre-commit-config.yaml`](../../.pre-commit-config.yaml)
   接上了 gitleaks 的暂存区差异扫描（`gitleaks git --staged`），这样密钥在进入提交前
   就能被发现。用 `pre-commit install` 开启。CI 才是兜底，所以这个钩子是便利措施，
   不是必需项。
 - **录制测试素材的卫生规范**——见
-  [CONTRIBUTING.md](../CONTRIBUTING.md#recording-test-fixtures-safely)：
+  [CONTRIBUTING.md](../../CONTRIBUTING.md#安全录制测试夹具)：
   在合成/一次性账号上采集真实 CLI 素材，提交前清洗掉任何登录/banner 行。
 - **运行时脱敏器**（`src/museloop/services/secret_gate.py`）
   在运行时从内存写入和归档导出中剥离凭据形状，也从每条前往智能体的 Obsidian
