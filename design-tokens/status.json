@@ -1,5 +1,5 @@
 {
-  "$comment": "SINGLE SOURCE OF TRUTH for museloop agent/terminal status semantics. Unifies web StatusBadge.STATUS_CONFIG (UPPERCASE keys, Tailwind classes) and cao_mcp_apps AgentStatus (lowercase keys, host-CSS-variable classes). Each status maps to one label, one semanticRole (resolved to a color token in color.role), and a pulse flag. Order is significant: it is the canonical render/sort order. Run `node design-tokens/gen.mjs` to regenerate consumers.",
+  "$comment": "museloop 助手/终端状态的唯一真源。驱动 web 的 StatusBadge.STATUS_CONFIG（大写键、Tailwind 类名）。每个状态映射到一个 label、一个 semanticRole（在 color.role 里解析成颜色令牌）和一个 pulse 标志。顺序有意义：它是渲染与排序的规范顺序。运行 `node design-tokens/gen.mjs` 重新生成消费方。",
   "statuses": {
     "idle": { "label": "空闲", "semanticRole": "success", "pulse": false },
     "processing": { "label": "处理中", "semanticRole": "info", "pulse": true },
