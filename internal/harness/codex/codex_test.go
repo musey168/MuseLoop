@@ -33,8 +33,8 @@ func (c *fakeClient) TurnStart(_ context.Context, threadID, prompt string, onEve
 	return c.turnResult, nil
 }
 func (c *fakeClient) ThreadResume(context.Context, string) (int, error) { return c.resumeTurns, nil }
-func (c *fakeClient) Close(context.Context) error                      { return nil }
-func (c *fakeClient) Health(context.Context) error                     { return nil }
+func (c *fakeClient) Close(context.Context) error                       { return nil }
+func (c *fakeClient) Health(context.Context) error                      { return nil }
 
 func TestOpenThreadDelegatesWorkspace(t *testing.T) {
 	c := &fakeClient{threadID: "th-1"}

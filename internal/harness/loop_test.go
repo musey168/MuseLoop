@@ -68,7 +68,7 @@ func TestFakeDriverClosedLoop(t *testing.T) {
 	}
 
 	w, err := workspace.Create(ctx, st, workspace.Params{
-		Root:     t.TempDir(),
+		Root: t.TempDir(),
 		// 工作区目录名/分支名用不含来源前缀的编号；来源前缀与目录映射归 #71/#76。
 		IssueID:  strings.SplitN(id, ":", 2)[1],
 		Title:    "实现登录",
