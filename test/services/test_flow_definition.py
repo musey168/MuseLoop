@@ -19,7 +19,7 @@ from museloop.services import flow_service
 
 pytestmark = pytest.mark.usefixtures("isolated_memory_db")
 
-# The scan bound docs/flows.md states (41 years), written out so that raising the constant in
+# The scan bound docs/upstream/flows.md states (41 years), written out so that raising the constant in
 # flow_service does not raise the limit the tests hold it to.
 DOCUMENTED_SCAN_BOUND = timedelta(days=366 * 41)
 

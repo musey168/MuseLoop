@@ -1091,7 +1091,7 @@ async def test_the_note_names_the_cli_when_the_match_moved_it(h):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("model", ["off", "shadow", "explicit"])
 async def test_a_cli_move_without_model_route_on_adds_no_note(h, model):
-    # docs/decisions.md says so: the note comes from an on-mode model.route record only.
+    # docs/upstream/decisions.md says so: the note comes from an on-mode model.route record only.
     h.configure(model="on" if model == "explicit" else model)
     features(h, long_context="yes", read_only="yes")
     req = h.request()

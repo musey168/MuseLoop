@@ -176,7 +176,7 @@ _BACKEND_CALL_S = 0.25
 #: The largest ``provider_init_timeout`` (whole seconds) at which the client's wait
 #: still covers a worst-case successful Kiro v3 init at ``_BACKEND_CALL_S`` per
 #: call: while Antigravity's 370s floor sets the budget, 4T + 34.5 <= 398 holds
-#: up to T = 90.875s. Above it the gap is documented (``docs/kiro-cli.md``, Kiro
+#: up to T = 90.875s. Above it the gap is documented (``docs/upstream/kiro-cli.md``, Kiro
 #: v3's known limitations) and left to a follow-up. Any change to the allowance,
 #: the Kiro v3 waits or their call count moves this, and the boundary test fails.
 _KIRO_V3_COVERED_T_MAX_S = 90

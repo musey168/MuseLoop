@@ -647,7 +647,7 @@ async def test_the_deadline_counts_the_time_spent_inside_each_open(
     and 1 s on the prompt after Escape. The deadline counts that time too, from
     the first ``/mcp`` key, and the refusal comes at the first check after it
     has passed: never more than one open's waits late. The 60 s case is the
-    example in docs/kiro-cli.md."""
+    example in docs/upstream/kiro-cli.md."""
     from museloop.providers import kiro_cli
 
     pane = SnapshotPane(str(cwd), states=("loading",), palette_lag=1, open_lag=2, close_lag=2)

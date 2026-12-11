@@ -1373,7 +1373,7 @@ def test_every_helper_refusal_code_is_in_the_kiro_docs():
     assert {"kiro_v3_global_home:secrets", "kiro_ephemeral_engine:v2"} <= codes
     # The version refusals carry the helper's own remedy, so they get helper rows too.
     codes |= {KiroV3UnverifiedVersionError.code, KiroV3UnsupportedVersionError.code}
-    docs = (root / "docs/kiro-cli.md").read_text(encoding="utf-8")
+    docs = (root / "docs/upstream/kiro-cli.md").read_text(encoding="utf-8")
     table = docs[docs.index("#### When a helper is refused") :]
     table = table[: table.index("#### FAQ")]
     rows = "\n".join(line for line in table.splitlines() if line.startswith("| `"))

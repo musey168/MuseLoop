@@ -243,7 +243,7 @@ def test_an_available_baseline_is_part_of_the_identity_and_unavailable_baselines
 def test_non_git_plan_ids_bind_root_and_git_golden_is_unchanged(tmp_path, monkeypatch):
     """The golden covers the checked-in built-in profile set and an empty local store. It moves, by design,
     whenever a bundled ``agent_store/*.md`` changes, because the built-in profiles are part of plan identity
-    (docs/workflows.md). Update it only together with a CHANGELOG line telling users that every ``plan_id``
+    (docs/upstream/workflows.md). Update it only together with a CHANGELOG line telling users that every ``plan_id``
     changes and plans need re-approval. A move from any other change is a regression unless it ships with a
     scheme bump (see ``test_plan_identifier.test_the_digest_of_a_known_field_set_is_pinned``).
     """
@@ -333,7 +333,7 @@ def test_an_unbindable_non_git_root_logs_its_reason_at_warning_and_no_path(
 ):
     """fanhongy's P3-4(b) on PR #1051: the promise that the server SAYS so was not pinned.
 
-    ``CHANGELOG.md`` and ``docs/workflows.md`` both promise that where the filesystem supplies no
+    ``CHANGELOG.md`` and ``docs/upstream/workflows.md`` both promise that where the filesystem supplies no
     usable inode, MUSELOOP records the fallback instead of skipping it and "the server logs that reason
     with no path". fanhongy downgraded this ``logger.warning`` to ``debug`` and all 422 focused tests
     passed, so the promise was documentation only.

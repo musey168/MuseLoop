@@ -486,7 +486,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _FANOUT_EXAMPLES = [
     ("skills/museloop-workflow/SKILL.md", "summary_step_id"),
     ("src/museloop/skills/museloop-workflow/SKILL.md", "summary_step_id"),
-    ("docs/workflows.md", "step_id_for"),
+    ("docs/upstream/workflows.md", "step_id_for"),
 ]
 
 

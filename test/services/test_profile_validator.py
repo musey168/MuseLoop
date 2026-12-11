@@ -224,14 +224,14 @@ class TestValidateProfileText:
 class TestMuseloopNativeFields:
     """Tests for the MUSELOOP-native ``container`` and ``provider_init_timeout`` fields.
 
-    Both are documented in ``docs/agent-profile.md`` and read at runtime by
+    Both are documented in ``docs/upstream/agent-profile.md`` and read at runtime by
     ``providers/base.py``, but were absent from the schema, so
     ``additionalProperties: false`` rejected them as unknown keys. A profile
     following the documented format therefore failed its own validator.
     """
 
     def test_documented_container_and_timeout_example_is_valid(self) -> None:
-        """The worked example from docs/agent-profile.md must validate cleanly.
+        """The worked example from docs/upstream/agent-profile.md must validate cleanly.
 
         This is the regression guard: the schema and the documented profile
         format have to agree, or the validator rejects profiles MUSELOOP itself

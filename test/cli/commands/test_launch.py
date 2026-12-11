@@ -1745,7 +1745,7 @@ def test_launch_gate_blocked_line_for_the_claude_code_developer_default():
     ],
 )
 def test_launch_gate_blocked_line_matches_the_docs_example(tools):
-    """docs/tool-restrictions.md shows these two prompts; they must stay true."""
+    """docs/upstream/tool-restrictions.md shows these two prompts; they must stay true."""
     result = _launch_with_tools("claude_code", tools)
     assert result.exit_code == 0, result.output
     assert _blocked_line(result.output) == _docs_blocked_line("  Allowed:  " + ", ".join(tools))

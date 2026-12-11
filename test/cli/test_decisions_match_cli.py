@@ -247,7 +247,7 @@ def test_explain_prints_the_candidate_table_and_the_pick(home):
 
 
 def test_explain_on_todays_table_rejects_an_advisory_codex_pick(home):
-    # docs/decisions.md says so: on the real capability table Codex is advisory, so the match
+    # docs/upstream/decisions.md says so: on the real capability table Codex is advisory, so the match
     # refuses to pair it with hard Claude Code and the default runs.
     args = ["explain", "--needs", "long_context,read_only", "--size", "medium", "--tier-auto"]
     args += ["--options", "claude_code,codex"]

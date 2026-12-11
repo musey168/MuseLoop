@@ -1880,7 +1880,7 @@ class TestRun:
         """Delivery is offloaded via asyncio.to_thread so the consumer loop keeps
         yielding to the event loop and never blocks StatusMonitor/LogWriter on
         deliver_pending's synchronous DB + tmux I/O (PR #273 review; see the
-        threading discipline note in docs/event-driven-architecture.md).
+        threading discipline note in docs/upstream/event-driven-architecture.md).
         """
         svc = InboxService()
         svc.deliver_pending = MagicMock()

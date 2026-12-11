@@ -1,5 +1,5 @@
 """Structural guard for the `security` job's three-step Trivy contract (#568 OQ-1 / DR-5,
-docs/issues/568-js-yaml-omap-dos/design.md).
+docs/upstream/issues/568-js-yaml-omap-dos/design.md).
 
 Nothing else pins this job's step shape: the deleted `test_trivyignore.py` was the only
 test that did, and `test_wheel_matrix.py::test_trivy_can_fail_the_build` only checks that

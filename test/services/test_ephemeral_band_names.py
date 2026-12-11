@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_band_names_match_included_table():
-    document = (ROOT / "docs/issues/801-ephemeral-agents/band-names.md").read_text()
+    document = (ROOT / "docs/upstream/issues/801-ephemeral-agents/band-names.md").read_text()
     included = document.split("## Included (94 names)\n", 1)[1].split("\n## Excluded", 1)[0]
     rows = [
         line.split("|")

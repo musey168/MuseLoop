@@ -236,7 +236,7 @@ def require_cursor():
 def require_grok(require_museloop_server: MuseloopServer):
     """Skip unless the official Grok Build CLI is installed and authenticated."""
     if not _cli_available("grok"):
-        pytest.skip("Grok Build CLI not installed; see docs/grok-cli.md for installation")
+        pytest.skip("Grok Build CLI not installed; see docs/upstream/grok-cli.md for installation")
 
     default_home = str(Path.home() / ".grok")
     grok_home = Path(os.environ.get("GROK_HOME", default_home)).expanduser()
@@ -274,7 +274,7 @@ def require_grok(require_museloop_server: MuseloopServer):
 def require_minimax_code(require_museloop_server: MuseloopServer):
     """Skip unless MiniMax Code is installed and has reusable local authentication."""
     if not _cli_available("mcode"):
-        pytest.skip("MiniMax Code CLI not installed; see docs/minimax-code.md for installation")
+        pytest.skip("MiniMax Code CLI not installed; see docs/upstream/minimax-code.md for installation")
 
     configured = os.environ.get("MINIMAX_DATA_DIR", "").strip()
     source_home = Path(configured).expanduser() if configured else Path.home() / ".minimax"

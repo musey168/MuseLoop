@@ -1144,7 +1144,7 @@ class TestDisableMcpServer:
     gates the subprocess spawn on a strict ``enabled === false``, so a string
     ``"false"``, a ``0``, or a ``null`` would NOT stop it from trying to launch a
     binary whose ``PLUGIN_ROOT`` removal has just deleted. See design.md §10a and
-    ``docs/issues/573-agent-plugins/opencode-verification.md``.
+    ``docs/upstream/issues/573-agent-plugins/opencode-verification.md``.
     """
 
     def _seed(self, config_file: Path, entry: dict, *, name: str = "demo") -> None:

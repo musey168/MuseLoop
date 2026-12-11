@@ -570,7 +570,7 @@ class TestKiroAgentDefined:
         assert kiro_agent_defined("developer", [tmp_path])
 
     def test_an_aim_style_agent_directory_counts(self, tmp_path):
-        """docs/kiro-cli.md: AIM installs ``<agents>/librarian/agent-spec.json``."""
+        """docs/upstream/kiro-cli.md: AIM installs ``<agents>/librarian/agent-spec.json``."""
         (tmp_path / "librarian").mkdir()
         (tmp_path / "librarian" / "agent-spec.json").write_text("{}")
         assert kiro_agent_defined("librarian", [tmp_path])

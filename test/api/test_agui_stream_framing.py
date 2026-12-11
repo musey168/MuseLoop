@@ -50,7 +50,7 @@ def test_museloop_legacy_framing_is_byte_identical(monkeypatch: pytest.MonkeyPat
     assert body == GOLDEN.read_text(encoding="utf-8")
     assert re.fullmatch(r"@\d+", headers.get("deprecation", "")), headers.get("deprecation")
     link = headers.get("link", "")
-    assert 'rel="deprecation"' in link and "docs/agui.md#legacy-framing" in link
+    assert 'rel="deprecation"' in link and "docs/upstream/agui.md#legacy-framing" in link
 
 
 def test_unknown_framing_is_400(monkeypatch: pytest.MonkeyPatch) -> None:

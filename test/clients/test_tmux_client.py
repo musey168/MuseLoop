@@ -477,7 +477,7 @@ class TestSetServerHistoryLimit:
     def test_an_operators_lower_limit_is_raised_too(self, tmux):
         """This is a floor, not a preservation of whatever is there: an
         operator who set 1000 gets MUSELOOP's value on this server. The override
-        for that operator is ``MUSELOOP_TMUX_HISTORY_LIMIT`` (docs/tmux.md)."""
+        for that operator is ``MUSELOOP_TMUX_HISTORY_LIMIT`` (docs/upstream/tmux.md)."""
         tmux.server.cmd.side_effect = _server_reporting(1000)
 
         tmux._set_server_history_limit()

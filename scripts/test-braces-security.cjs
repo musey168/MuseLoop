@@ -264,7 +264,7 @@ function registerTests(project) {
         message: /exceeds max depth/,
       });
       assert.deepEqual(dependency.expand('docs/{api,cli}.md'), [
-        'docs/api.md',
+        'docs/upstream/api.md',
         'docs/cli.md',
       ]);
     });

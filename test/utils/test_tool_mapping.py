@@ -113,7 +113,7 @@ class TestExplicitAllowedToolsIsTheWholeList:
     The append exists so that declaring a server in ``mcpServers`` is enough to use
     it. Applied to an explicit ``allowedTools`` it also meant the operator could not
     withhold one, and ``--allowed-tools`` never got the append, so the two spellings
-    ``docs/tool-restrictions.md`` calls priority 2 and 3 resolved to different
+    ``docs/upstream/tool-restrictions.md`` calls priority 2 and 3 resolved to different
     policies from the same list.
     """
 
