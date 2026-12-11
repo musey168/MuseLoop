@@ -35,7 +35,7 @@ REQUIRED_METHODS = frozenset(
     }
 )
 # Inherited from an app terminal (or set by the operator), these would point hc
-# at the caller's core instead of the session's: herdr-core docs/upstream/security.md,
+# at the caller's core instead of the session's: herdr-core's own docs/security.md,
 # "HC_SOCKET overrides the client endpoint".
 CALLER_CORE_ENV = ("HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "HC_SCOPE", "HC_SOCKET")
 _EOF = object()
