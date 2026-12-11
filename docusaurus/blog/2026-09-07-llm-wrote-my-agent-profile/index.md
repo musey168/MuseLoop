@@ -125,6 +125,8 @@ If an LLM writes your agent profiles, and it probably does, a better generator i
 
 Try it, and if the validator catches your model inventing a field, I would genuinely love to hear which one it invented. There is a [discussion board](https://github.com/musey168/museloop/discussions) for exactly that.
 
-## About the author
+## 关于作者
 
-Sujoy Datta Choudhury is a Software Development Engineer at Amazon Ads, where he works on real-time ad-serving systems, with over two decades of varied experience across FinTech and workflow orchestration. He contributed the Profiles surface to museloop. His current interest is the reliability of LLM agents: how machine-generated configuration, plans, and code get verified before they run.
+Sujoy Datta Choudhury 是 Amazon Ads 的软件开发工程师，做实时广告投放系统，
+在金融科技和工作流编排领域有二十多年经验。他为 museloop 贡献了配置档案（Profiles）界面。
+他现在关注 LLM 智能体的可靠性：机器生成的配置、计划和代码，跑起来之前怎么被验证。

@@ -347,12 +347,19 @@ For more information:
 - [`assign`](/docs/patterns/assign), [`send_message`](/docs/patterns/send-message), and [agent profiles](/docs/features/profiles) in the museloop documentation
 - [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini) and [the MuJoCo documentation](https://mujoco.readthedocs.io/en/stable/overview.html)
 
-## About the authors
+## 关于作者
 
 ### Haofei Feng
 
-Haofei is a Senior Cloud Architect at AWS with over 20 years of expertise in DevOps, IT Infrastructure, Data Analytics, and AI. He specializes in guiding organizations through cloud transformation and generative AI initiatives, designing scalable and secure GenAI solutions on AWS. Based in Sydney, Australia, when not architecting solutions for clients, he cherishes time with his family and Border Collies.
+Haofei 是 AWS 的高级云架构师，在 DevOps、IT 基础设施、数据分析和 AI 领域有二十多年经验。
+他擅长帮组织做云转型和生成式 AI 落地，在 AWS 上设计可扩展又安全的生成式 AI 方案。
+他在澳大利亚悉尼，不给客户做方案的时候，喜欢陪家人和边境牧羊犬。
 
 ### Yin Song
 
-Yin Song is a Senior Applied Scientist at AWS Prototyping and Scaling with over ten years of industry experience in machine learning and AI since completing his PhD in 2014, and over five years building tailored prototypes and scaling solutions for complex AWS use cases. He is an open-source advocate whose models, including FalconLite, MistralLite and MegaBeam, have passed 900,000 downloads on HuggingFace, and he is a main contributor to strands-robots, bringing agentic AI to robotics, with a growing interest in world models and Gaussian Splatting for 3D reconstruction from real capture. Based in Sydney, Australia, when not prototyping for customers he spends time with his family and his cat.
+Yin Song 是 AWS 原型与规模化团队的高级应用科学家，2014 年博士毕业后在机器学习和 AI 领域
+积累了十多年行业经验，做了五年多的定制原型和规模化方案。他也是开源的推动者，
+他参与的开源模型包括 FalconLite、MistralLite 和 MegaBeam，在 HuggingFace 上的下载量超过 90 万次，
+还是 strands-robots 的主要贡献者，把智能体 AI 带进机器人领域。
+他对世界模型，以及用真实采集做 3D 重建的高斯泼溅越来越有兴趣。
+他在悉尼，不给客户做原型的时候，时间都留给家人和他的猫。

@@ -98,9 +98,8 @@ It's a small result, but the right shape: the tool we were building to size agen
 
 For the phone half: [herdr-remote](https://github.com/dcolinmorgan/herdr-remote), the open-source project that carries museloop's notifications and approvals over Telegram.
 
-## About the author
+## 关于作者
 
-Stan Fan (`fanhongy`) is a Solutions Architect at AWS. He works with teams on agentic
-systems and developer tooling, with a particular interest in how agents accumulate and reuse
-context reliably across sessions, models, and tools, without turning memory into an
-unbounded transcript.
+Stan Fan（`fanhongy`）是 AWS 的解决方案架构师。他和团队一起做智能体系统和开发者工具，
+特别关注智能体怎么在跨会话、跨模型、跨工具的情况下稳定地积累和复用上下文，
+而不是把记忆变成一份没有上限的对话记录。

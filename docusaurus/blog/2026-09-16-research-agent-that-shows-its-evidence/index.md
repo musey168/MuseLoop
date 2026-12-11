@@ -159,6 +159,8 @@ The interesting part of this example is not Serply. It is that a profile can add
 
 If you try it with a different server, or your agent finds a different wall than mine did, the [discussion board](https://github.com/musey168/museloop/discussions) is the place to compare notes.
 
-## About the author
+## 关于作者
 
-This post was written by the team at [Serply](https://serply.io), who contributed the `serply-research` example to museloop. Serply provides Google-backed search APIs, including the MCP server used here, and the runs in this post were made with a Serply account. Read the tool output with that in mind; the museloop mechanics described above apply to any remote MCP server.
+本文由 [Serply](https://serply.io) 团队撰写，他们向 museloop 贡献了 `serply-research` 示例。
+Serply 提供基于 Google 的搜索 API，本文用到的就是它的 MCP server，运行记录也是用 Serply 账号跑出来的。
+读工具输出时请记住这一点；上面讲的 museloop 机制，对任何远程 MCP server 都适用。
