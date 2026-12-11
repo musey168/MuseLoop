@@ -19,6 +19,9 @@ type Ticket struct {
 	// State 是当前状态。保留原始大小写，编排器比较时两边统一小写。
 	State string
 
+	// WorkType 是交付类型：code / research / ops，空按 code 处理（ADR 0020）。
+	WorkType string
+
 	// Labels 是标签，非 nil 空切片表示无标签。
 	Labels []string
 

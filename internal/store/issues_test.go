@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/musey168/museloop/internal/model"
 )
@@ -94,6 +95,49 @@ func TestWorkTypeDefaultsAndPreserved(t *testing.T) {
 
 	if _, err := st.UpsertIssue(ctx, IssueInput{Ticket: ticket("2", "t", ""), Source: "file", WorkType: "bogus"}); err == nil {
 		t.Fatalf("未知交付类型应报错")
+	}
+}
+
+// 派工后 work_type 不可改：待办可改；认领（派工开始）后 upsert/sync 都锁定原类型。
+func TestWorkTypeLockedAfterDispatch(t *testing.T) {
+	st := newIssueStore(t)
+	ctx := context.Background()
+	id, err := st.UpsertIssue(ctx, IssueInput{Ticket: ticket("1", "t", ""), Source: "file", WorkType: "research"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 派工前可改。
+	if _, err := st.UpsertIssue(ctx, IssueInput{Ticket: ticket("1", "t", ""), Source: "file", WorkType: "ops"}); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := st.GetIssue(ctx, id); d.WorkType != "ops" {
+		t.Fatalf("派工前应可改为 ops，得到 %q", d.WorkType)
+	}
+
+	// 认领即派工开始，之后类型锁定。
+	if _, err := st.ClaimIssue(ctx, id, "agent:A", time.Minute); err != nil {
+		t.Fatalf("认领失败：%v", err)
+	}
+	// 派工后文件重同步（真实改类型路径）尝试改回 research，应被锁死为 ops。
+	if _, err := st.SyncIssue(ctx, IssueInput{Ticket: ticket("1", "t3", ""), Source: "file", WorkType: "research"}); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := st.GetIssue(ctx, id); d.WorkType != "ops" {
+		t.Fatalf("派工后 sync 不应改写 work_type，得到 %q", d.WorkType)
+	}
+	// 已派工且已有运行记录后，即便状态被重置为 todo 也不得再改类型。
+	if _, err := st.StartRun(ctx, Run{IssueID: id}); err != nil {
+		t.Fatalf("建运行记录失败：%v", err)
+	}
+	if err := st.MarkWaitingHuman(ctx, id); err != nil {
+		t.Fatalf("推进待确认失败：%v", err)
+	}
+	if _, err := st.SyncIssue(ctx, IssueInput{Ticket: ticket("1", "t4", ""), Source: "file", WorkType: "research"}); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := st.GetIssue(ctx, id); d.WorkType != "ops" {
+		t.Fatalf("有运行记录的票 sync 不应改写 work_type，得到 %q", d.WorkType)
 	}
 }
 

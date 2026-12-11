@@ -41,6 +41,7 @@ type DispatchPlan struct {
 	IssueID       string   `json:"issue_id"`
 	Identifier    string   `json:"identifier"`
 	Title         string   `json:"title"`
+	WorkType      string   `json:"work_type"`
 	RepoURL       string   `json:"repo_url"`
 	RepoPath      string   `json:"repo_path"`
 	WorkspacePath string   `json:"workspace_path"`
@@ -48,6 +49,7 @@ type DispatchPlan struct {
 	Harness       string   `json:"harness"`
 	Model         string   `json:"model"`
 	GateCommands  []string `json:"gate_commands"`
+	Reactions     []string `json:"reactions"`
 	Steps         []string `json:"steps"`
 }
 
@@ -149,7 +151,7 @@ func peekTarget(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (st
 	} else if ok {
 		return store.IssueDetail{Issue: store.Issue{
 			ID: fileSource + ":" + tk.ID, Source: fileSource, Identifier: tk.ID,
-			Title: tk.Title, RepoURL: tk.RepoURL, Status: tk.State, Extra: tk.Extra,
+			Title: tk.Title, WorkType: tk.WorkType, RepoURL: tk.RepoURL, Status: tk.State, Extra: tk.Extra,
 		}}, nil
 	}
 	return store.IssueDetail{}, err
@@ -243,6 +245,7 @@ func planDispatch(cfg RunOneConfig, mode DispatchMode, d store.IssueDetail) (Dis
 		IssueID:       d.ID,
 		Identifier:    d.Identifier,
 		Title:         d.Title,
+		WorkType:      firstNonEmpty(d.WorkType, "code"),
 		RepoURL:       d.RepoURL,
 		RepoPath:      located.Checkout.Path,
 		WorkspacePath: wsPath,
@@ -250,6 +253,7 @@ func planDispatch(cfg RunOneConfig, mode DispatchMode, d store.IssueDetail) (Dis
 		Harness:       "codex",
 		Model:         cfg.Provider.Model,
 		GateCommands:  gates,
+		Reactions:     enabledReactions(d.WorkType),
 		Steps: []string{
 			"认领工单 " + d.ID,
 			"定位本机 checkout：" + located.Checkout.Path,

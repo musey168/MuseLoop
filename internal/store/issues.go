@@ -29,6 +29,48 @@ var issueStatuses = map[string]bool{
 // workTypes 是合法交付类型（ADR 0020）。
 var workTypes = map[string]bool{"code": true, "research": true, "ops": true}
 
+// workTypeFrozen 判定交付类型是否已锁定：状态离开 todo 即视为派工已开始，不可再改（ADR 0020）。
+func workTypeFrozen(status string) bool {
+	switch status {
+	case "todo", "":
+		return false
+	default:
+		return true
+	}
+}
+
+// issueHasRun 判定工单是否已被派工：runs 表有记录即派工已开始（比单项状态更可靠，租约回收后仍为真）。
+func issueHasRun(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
+	var n int
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM runs WHERE issue_id = ?", id).Scan(&n); err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// settleWorkType 算出一次落库后的交付类型：空传保留原值、新建落 code、未知拒绝；
+// 已派工（库里状态离开 todo 或已有运行记录）的票锁定库里原类型，保证「派工后不可改」（ADR 0020）。
+func settleWorkType(incoming, current, status string, existing, dispatched bool) (string, error) {
+	cur := strings.TrimSpace(current)
+	if existing && (dispatched || workTypeFrozen(status)) {
+		if cur == "" {
+			cur = "code"
+		}
+		return cur, nil
+	}
+	wt := strings.TrimSpace(incoming)
+	if wt == "" {
+		wt = cur
+	}
+	if wt == "" {
+		wt = "code"
+	}
+	if !workTypes[wt] {
+		return "", fmt.Errorf("未知交付类型 %q（可选 code / research / ops）", wt)
+	}
+	return wt, nil
+}
+
 // Issue 是 issues 表的一行（不含认领/运行/成本聚合，详情见 IssueDetail）。
 type Issue struct {
 	ID          string         `json:"id"`
@@ -117,9 +159,9 @@ func (s *Store) UpsertIssue(ctx context.Context, in IssueInput) (string, error) 
 
 	err = s.Write(ctx, func(tx *sql.Tx) error {
 		var curProject sql.NullString
-		var curWorkType string
-		row := tx.QueryRowContext(ctx, "SELECT project_id, work_type FROM issues WHERE id = ?", id)
-		scanErr := row.Scan(&curProject, &curWorkType)
+		var curWorkType, curStatus string
+		row := tx.QueryRowContext(ctx, "SELECT project_id, work_type, status FROM issues WHERE id = ?", id)
+		scanErr := row.Scan(&curProject, &curWorkType, &curStatus)
 
 		projectID := strings.TrimSpace(in.ProjectID)
 		if projectID == "" {
@@ -129,27 +171,26 @@ func (s *Store) UpsertIssue(ctx context.Context, in IssueInput) (string, error) 
 			}
 			projectID = resolved
 		}
-		workType := strings.TrimSpace(in.WorkType)
-		if errors.Is(scanErr, sql.ErrNoRows) {
-			if workType == "" {
-				workType = "code"
-			}
-		} else if scanErr != nil {
+		existing := !errors.Is(scanErr, sql.ErrNoRows)
+		if scanErr != nil && existing {
 			return scanErr
-		} else {
-			// 已存在：缺失的项目/类型不覆盖库里的值（不回退待分配、不回退 code）。
-			if projectID == "" {
-				projectID = curProject.String
-			}
-			if workType == "" {
-				workType = curWorkType
-				if workType == "" {
-					workType = "code"
-				}
-			}
 		}
-		if !workTypes[workType] {
-			return fmt.Errorf("未知交付类型 %q（可选 code / research / ops）", workType)
+		// 已存在：缺失的项目不覆盖库里的值（不回退待分配）。
+		if existing && projectID == "" {
+			projectID = curProject.String
+		}
+		// 交付类型：空传保留原值、新建落 code；已派工的票锁定原类型不可改。
+		dispatched := false
+		if existing {
+			hasRun, err := issueHasRun(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			dispatched = hasRun
+		}
+		workType, err := settleWorkType(in.WorkType, curWorkType, curStatus, existing, dispatched)
+		if err != nil {
+			return err
 		}
 
 		project := nullableString(projectID)

@@ -30,12 +30,21 @@ import (
 // fileSource 是文件型票在 issues 表里的来源标识。
 const fileSource = "file"
 
-// Handoff 是代码票的交接字段：PR 号、仓库、分支。
-// 逐字段强校验见 validateHandoff（#78）；research / ops 的按类型校验归 #176。
+// Handoff 是交接文件的内容，具体必填字段随交付类型而定（ADR 0020）：
+//   - code：pr_number / repo / branch（缺 PR 号判失败）；
+//   - research：summary（结论摘要）+ artifacts（证据位置），不需要 PR；
+//   - ops：action（动作类型）+ target（动作目标）+ url（回执链接）。
+//
+// 按类型强校验见 validateHandoff（#78 定 code，#176 补齐 research / ops）。
 type Handoff struct {
-	PRNumber any    `json:"pr_number"`
-	Repo     string `json:"repo"`
-	Branch   string `json:"branch"`
+	PRNumber  any      `json:"pr_number"`
+	Repo      string   `json:"repo"`
+	Branch    string   `json:"branch"`
+	Summary   string   `json:"summary"`
+	Artifacts []string `json:"artifacts"`
+	Action    string   `json:"action"`
+	Target    string   `json:"target"`
+	URL       string   `json:"url"`
 }
 
 // RunOneConfig 是跑通一张文件型票所需的全部输入。
@@ -228,7 +237,7 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：记录运行线程失败：%w", issueID, uerr)
 	}
 	sink := &runEventSink{st: cfg.Store, ctx: ctx, runID: runID, issueID: d.ID}
-	prompt := buildPrompt(d.Identifier, d.Title, d.RepoURL, ws.Branch)
+	prompt := buildPrompt(d.Identifier, d.Title, d.RepoURL, ws.Branch, d.WorkType)
 	turn, err := drv.RunTurn(ctx, thread, harness.RunTurnParams{Prompt: prompt, OnEvent: sink.onEvent})
 	sink.flush()
 	if err != nil {
@@ -337,7 +346,7 @@ func syncFileTasks(ctx context.Context, st *store.Store, dir string) error {
 		return err
 	}
 	for _, tk := range tickets {
-		if _, err := st.SyncIssue(ctx, store.IssueInput{Ticket: tk, Source: fileSource}); err != nil {
+		if _, err := st.SyncIssue(ctx, store.IssueInput{Ticket: tk, Source: fileSource, WorkType: tk.WorkType}); err != nil {
 			return fmt.Errorf("同步文件型票 %s 失败：%w", tk.ID, err)
 		}
 	}
@@ -379,15 +388,61 @@ func readHandoff(wsPath string) (Handoff, error) {
 }
 
 // validateHandoff 按交付类型校验交接字段，缺字段就点名缺哪个，绝不静默放过。
-// 本票只落地 code 票的硬校验（PR 号 / 仓库 / 分支必填）；workType 入参与 switch
-// 就是「按类型校验」的接缝，research / ops 的差异化校验归 #176。
+// 旧格式交接（workType 空）按 code 处理，向后兼容。
 func validateHandoff(workType string, h Handoff) error {
 	switch workType {
 	case "", "code":
 		return validateCodeHandoff(h)
+	case "research":
+		return validateResearchHandoff(h)
+	case "ops":
+		return validateOpsHandoff(h)
 	default:
-		return fmt.Errorf("交付类型 %q 的交接校验尚未实现（见 #176），不能放行", workType)
+		return fmt.Errorf("未知交付类型 %q，无法校验交接", workType)
 	}
+}
+
+// validateResearchHandoff 校验调研票：必须有结论摘要与至少一条证据位置，不要求 PR。
+func validateResearchHandoff(h Handoff) error {
+	var missing []string
+	if strings.TrimSpace(h.Summary) == "" {
+		missing = append(missing, "summary（结论摘要）")
+	}
+	if !hasArtifacts(h.Artifacts) {
+		missing = append(missing, "artifacts（证据位置）")
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("调研票交接不全，缺：%s", strings.Join(missing, "、"))
+	}
+	return nil
+}
+
+// validateOpsHandoff 校验事务票：必须写清动作类型、动作目标与回执链接。
+func validateOpsHandoff(h Handoff) error {
+	var missing []string
+	if strings.TrimSpace(h.Action) == "" {
+		missing = append(missing, "action（动作类型）")
+	}
+	if strings.TrimSpace(h.Target) == "" {
+		missing = append(missing, "target（动作目标）")
+	}
+	if strings.TrimSpace(h.URL) == "" {
+		missing = append(missing, "url（回执链接）")
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("事务票交接不全，缺：%s", strings.Join(missing, "、"))
+	}
+	return nil
+}
+
+// hasArtifacts 判定证据位置里至少有一条非空白项。
+func hasArtifacts(artifacts []string) bool {
+	for _, a := range artifacts {
+		if strings.TrimSpace(a) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // validateCodeHandoff 强校验代码票必需字段：PR 号（正整数）、仓库、分支。
@@ -422,9 +477,32 @@ func hasPRNumber(v any) bool {
 	}
 }
 
-// buildPrompt 生成首回合提示词：给 agent 一个真实可完成的小任务——改点东西、git 提交、
-// 写交接文件。交接字段的严格校验归 #78，这里只引导它把三样写对。
-func buildPrompt(identifier, title, repoURL, branch string) string {
+// buildPrompt 按交付类型生成首回合提示词，引导 agent 写出对应的交接文件。
+// 交接字段的严格校验见 validateHandoff；这里只把「该产出什么」说清楚。
+func buildPrompt(identifier, title, repoURL, branch, workType string) string {
+	switch workType {
+	case "research":
+		return fmt.Sprintf(`你是一名在隔离 git worktree 里工作的调研 agent。当前分支是 %s。
+请完成这张票的调研，产出结论与可核查的证据：
+
+工单：%s
+仓库：%s
+
+把结论写进仓库里的 Markdown 文档（如 docs/research-%s.md），再在 .museloop/handoff.json
+写入结论摘要与证据位置（相对路径或链接，可多条）：
+   {"summary": "一句话结论", "artifacts": ["docs/research-%s.md"]}
+不需要开 PR。完成后回复一句“完成”。`, branch, title, repoURL, identifier, identifier)
+	case "ops":
+		return fmt.Sprintf(`你是一名在隔离 git worktree 里工作的运维 agent。当前分支是 %s。
+请完成这张票要做的外部动作并留下回执：
+
+工单：%s
+仓库：%s
+
+做完后在 .museloop/handoff.json 写入动作类型、动作目标与回执链接：
+   {"action": "create_issue / comment / edit_config / release 等", "target": "动作目标", "url": "回执链接"}
+完成后回复一句“完成”。`, branch, title, repoURL)
+	}
 	prNumber := 0
 	if n, err := strconv.Atoi(strings.TrimSpace(identifier)); err == nil {
 		prNumber = n

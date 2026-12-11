@@ -265,3 +265,25 @@ func TestLoadDirReportsBadFile(t *testing.T) {
 		t.Errorf("错误应指出坏文件和字段，实际：%s", msg)
 	}
 }
+
+// 验收：work_type 归一进交付类型；缺省为空（落库按 code）。
+func TestParseFileWorkType(t *testing.T) {
+	dir := t.TempDir()
+	p := write(t, dir, "1.yaml", "title: 调研\nwork_type: research\n")
+	tk, err := filetask.ParseFile(p)
+	if err != nil {
+		t.Fatalf("好文件不应报错：%v", err)
+	}
+	if tk.WorkType != "research" {
+		t.Errorf("work_type = %q，期望 research", tk.WorkType)
+	}
+
+	p2 := write(t, dir, "2.yaml", "title: 没写类型\n")
+	tk2, err := filetask.ParseFile(p2)
+	if err != nil {
+		t.Fatalf("缺工作类型不应报错：%v", err)
+	}
+	if tk2.WorkType != "" {
+		t.Errorf("缺省 work_type 应为空，得到 %q", tk2.WorkType)
+	}
+}

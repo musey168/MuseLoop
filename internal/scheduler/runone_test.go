@@ -66,8 +66,20 @@ func writeTask(t *testing.T, dir, id, title, repoURL string) {
 	}
 }
 
-// TestValidateHandoff 是交接字段校验的拦事故用例：缺哪个字段就要点名哪个，
-// 空/零值 PR 号也要判失败；非 code 交付类型明确不放行（差异化校验归 #176）。
+// writeTypedTask 写一张带交付类型的文件型票（workType 空则按 code 处理）。
+func writeTypedTask(t *testing.T, dir, id, title, repoURL, workType string) {
+	t.Helper()
+	body := fmt.Sprintf("title: %s\nrepo: %s\nstate: todo\n", title, repoURL)
+	if workType != "" {
+		body += "work_type: " + workType + "\n"
+	}
+	if err := os.WriteFile(filepath.Join(dir, id+".yaml"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestValidateHandoff 是交接字段校验的拦事故用例：按交付类型缺哪个字段就点名哪个。
+// code 缺 PR 号判失败；research 缺结论或证据判失败；ops 缺动作/目标/回执判失败。
 func TestValidateHandoff(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -82,7 +94,15 @@ func TestValidateHandoff(t *testing.T) {
 		{"缺仓库", "code", Handoff{PRNumber: float64(1), Branch: "b"}, "repo"},
 		{"缺分支", "code", Handoff{PRNumber: float64(1), Repo: "r"}, "branch"},
 		{"全缺", "code", Handoff{}, "pr_number"},
-		{"未实现类型不放行", "research", Handoff{PRNumber: float64(1), Repo: "r", Branch: "b"}, "research"},
+		{"调研票齐全", "research", Handoff{Summary: "结论：可行", Artifacts: []string{"docs/r.md"}}, ""},
+		{"调研票缺结论", "research", Handoff{Artifacts: []string{"docs/r.md"}}, "summary"},
+		{"调研票缺证据", "research", Handoff{Summary: "结论"}, "artifacts"},
+		{"调研票证据全空", "research", Handoff{Summary: "结论", Artifacts: []string{"  "}}, "artifacts"},
+		{"事务票齐全", "ops", Handoff{Action: "create_issue", Target: "musey168/museloop", URL: "https://github.com/musey168/museloop/issues/1"}, ""},
+		{"事务票缺动作", "ops", Handoff{Target: "t", URL: "u"}, "action"},
+		{"事务票缺目标", "ops", Handoff{Action: "a", URL: "u"}, "target"},
+		{"事务票缺回执", "ops", Handoff{Action: "a", Target: "t"}, "url"},
+		{"未知类型拒绝", "bogus", Handoff{}, "bogus"},
 	}
 	for _, c := range cases {
 		err := validateHandoff(c.workType, c.h)
@@ -98,16 +118,22 @@ func TestValidateHandoff(t *testing.T) {
 	}
 }
 
-// setUpTicket 建真实 repo + 真实 store + 一张 file 票，返回 store 与「跑一次」的闭包；
-// onTurn 在回合里被调用（可写交接文件，也可故意不写），用于覆盖交接校验各分支。
+// setUpTicket 建一张默认（代码）文件票的跑通环境；见 setUpTicketFor。
 func setUpTicket(t *testing.T, onTurn func(ws, remote string) error) (*store.Store, func() (Result, error)) {
+	t.Helper()
+	return setUpTicketFor(t, "76", "", onTurn)
+}
+
+// setUpTicketFor 建真实 repo + 真实 store + 一张指定交付类型的 file 票，返回 store 与
+// 「跑一次」的闭包；onTurn 在回合里被调用（可写交接文件，也可故意不写）覆盖各分支。
+func setUpTicketFor(t *testing.T, id, workType string, onTurn func(ws, remote string) error) (*store.Store, func() (Result, error)) {
 	t.Helper()
 	ctx := context.Background()
 	st := openStore(t)
 	const remote = "https://example.com/museloop/e2e.git"
 	repoDir := newRepoWithRemote(t, remote)
 	tasksDir := t.TempDir()
-	writeTask(t, tasksDir, "76", "实现登录", remote)
+	writeTypedTask(t, tasksDir, id, "任务"+id, remote, workType)
 
 	loc, err := repo.Load(ctx, []repo.Spec{{Path: repoDir}}, nil)
 	if err != nil {
@@ -304,4 +330,98 @@ func TestRunOneFakeDriverClosedLoop(t *testing.T) {
 		t.Errorf("票状态应为 waiting_human，得到 %q", gi.Status)
 	}
 	t.Logf("成功路径票状态：%s 交接=%+v", gi.Status, res.Handoff)
+}
+
+// writeHandoff 在隔离工作区里写 .museloop/handoff.json。
+func writeHandoff(t *testing.T, ws, content string) error {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(ws, ".museloop"), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(ws, ".museloop", "handoff.json"), []byte(content), 0o644)
+}
+
+// TestRunOneResearchTicket 调研票交结论摘要 + 证据位置即可通过，不需要 PR，
+// 派工到 waiting_human 且交付类型落为 research。
+func TestRunOneResearchTicket(t *testing.T) {
+	ctx := context.Background()
+	st, run := setUpTicketFor(t, "101", "research", func(ws, _ string) error {
+		return writeHandoff(t, ws, `{"summary":"方案 A 更省一次写放大","artifacts":["docs/research-101.md"]}`)
+	})
+
+	res, err := run()
+	if err != nil {
+		t.Fatalf("调研票应通过，得到错误：%v", err)
+	}
+	if res.Handoff.Summary == "" || len(res.Handoff.Artifacts) == 0 {
+		t.Errorf("应读到结论摘要与证据位置，得到 %+v", res.Handoff)
+	}
+	gi, _ := st.GetIssue(ctx, "file:101")
+	if gi.WorkType != "research" {
+		t.Errorf("交付类型应为 research，得到 %q", gi.WorkType)
+	}
+	if gi.Status != "waiting_human" {
+		t.Errorf("调研票应推进到 waiting_human，得到 %q", gi.Status)
+	}
+	t.Logf("调研票通过：类型=%s 状态=%s 交接=%+v", gi.WorkType, gi.Status, res.Handoff)
+}
+
+// TestRunOneResearchTicketEmptyConclusion 调研票结论为空判失败，错误点名 summary，票标 failed。
+func TestRunOneResearchTicketEmptyConclusion(t *testing.T) {
+	ctx := context.Background()
+	st, run := setUpTicketFor(t, "102", "research", func(ws, _ string) error {
+		return writeHandoff(t, ws, `{"summary":"  ","artifacts":["docs/research-102.md"]}`)
+	})
+
+	_, err := run()
+	if err == nil || !strings.Contains(err.Error(), "反馈接不上") || !strings.Contains(err.Error(), "summary") {
+		t.Fatalf("空结论应报「反馈接不上」并点名 summary，得到 err=%v", err)
+	}
+	gi, _ := st.GetIssue(ctx, "file:102")
+	if gi.Status != "failed" {
+		t.Errorf("空结论的调研票应标 failed，得到 %q", gi.Status)
+	}
+	t.Logf("空结论被拒：%v 状态=%s", err, gi.Status)
+}
+
+// TestRunOneOpsTicket 事务票交动作类型 + 目标 + 回执链接即可通过。
+func TestRunOneOpsTicket(t *testing.T) {
+	ctx := context.Background()
+	st, run := setUpTicketFor(t, "103", "ops", func(ws, _ string) error {
+		return writeHandoff(t, ws, `{"action":"create_issue","target":"musey168/museloop","url":"https://github.com/musey168/museloop/issues/999"}`)
+	})
+
+	res, err := run()
+	if err != nil {
+		t.Fatalf("事务票应通过，得到错误：%v", err)
+	}
+	if res.Handoff.Action == "" || res.Handoff.Target == "" || res.Handoff.URL == "" {
+		t.Errorf("应读到动作/目标/回执，得到 %+v", res.Handoff)
+	}
+	gi, _ := st.GetIssue(ctx, "file:103")
+	if gi.WorkType != "ops" {
+		t.Errorf("交付类型应为 ops，得到 %q", gi.WorkType)
+	}
+	if gi.Status != "waiting_human" {
+		t.Errorf("事务票应推进到 waiting_human，得到 %q", gi.Status)
+	}
+	t.Logf("事务票通过：类型=%s 状态=%s 交接=%+v", gi.WorkType, gi.Status, res.Handoff)
+}
+
+// TestRunOneCodeTicketMissingPR 代码票缺 PR 号判失败，错误明确点名 pr_number。
+func TestRunOneCodeTicketMissingPR(t *testing.T) {
+	ctx := context.Background()
+	st, run := setUpTicketFor(t, "104", "code", func(ws, remote string) error {
+		return writeHandoff(t, ws, `{"repo":"`+remote+`","branch":"feat/x"}`)
+	})
+
+	_, err := run()
+	if err == nil || !strings.Contains(err.Error(), "反馈接不上") || !strings.Contains(err.Error(), "pr_number") {
+		t.Fatalf("代码票缺 PR 号应报「反馈接不上」并点名 pr_number，得到 err=%v", err)
+	}
+	gi, _ := st.GetIssue(ctx, "file:104")
+	if gi.Status != "failed" {
+		t.Errorf("缺 PR 号的代码票应标 failed，得到 %q", gi.Status)
+	}
+	t.Logf("代码票缺 PR 被拒：%v 状态=%s", err, gi.Status)
 }
