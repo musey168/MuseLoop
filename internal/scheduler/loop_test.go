@@ -190,7 +190,7 @@ func TestLoopReclaimAdvancesFromHandoff(t *testing.T) {
 	if _, err := st.ClaimIssue(ctx, "file:5", "previous-run", time.Hour); err != nil {
 		t.Fatalf("认领失败：%v", err)
 	}
-	wsPath := filepath.Join(wsRoot, safeName("5"))
+	wsPath := filepath.Join(wsRoot, workspace.WorkspaceKey("5"))
 	if err := os.MkdirAll(filepath.Join(wsPath, ".museloop"), 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -172,7 +172,7 @@ func claimTarget(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (s
 		return "", err
 	}
 	if opts.Mode == DispatchAuto {
-		return claimNextFileTodo(ctx, cfg.Store, cfg.Holder, cfg.LeaseTTL)
+		return claimNextCandidate(ctx, cfg.Store, cfg.Holder, cfg.LeaseTTL, cfg.Filter)
 	}
 	if _, err := cfg.Store.ClaimIssue(ctx, opts.IssueID, cfg.Holder, cfg.LeaseTTL); err != nil {
 		return "", fmt.Errorf("认领工单 %s 失败：%w", opts.IssueID, err)
@@ -186,7 +186,7 @@ func planDispatch(cfg RunOneConfig, mode DispatchMode, d store.IssueDetail) (Dis
 	if err != nil {
 		return DispatchPlan{}, fmt.Errorf("工单 %s：%w", d.ID, err)
 	}
-	name := safeName(firstNonEmpty(d.Identifier, d.ID))
+	name := workspace.WorkspaceKey(firstNonEmpty(d.Identifier, d.ID))
 	wsPath := filepath.Join(cfg.WorkspaceRoot, name)
 	gates, err := resolveGateCommands(d, cfg.GateCommands)
 	if err != nil {

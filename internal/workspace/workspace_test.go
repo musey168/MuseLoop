@@ -75,6 +75,22 @@ func TestBranchName(t *testing.T) {
 	}
 }
 
+// TestWorkspaceKey 校验工作区键的清洗规则：把工单号压成可作为目录名与 git 分支名的一段。
+func TestWorkspaceKey(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"76", "76"},
+		{"file:76", "file-76"},
+		{"github:musey168/museloop#3", "github-musey168-museloop-3"},
+		{"a b~c", "a-b-c"},
+		{"..", "task"},
+	}
+	for _, c := range cases {
+		if got := WorkspaceKey(c.in); got != c.want {
+			t.Errorf("WorkspaceKey(%q)=%q，期望 %q", c.in, got, c.want)
+		}
+	}
+}
+
 func TestCreateMakesWorktreeAndRegisters(t *testing.T) {
 	ctx := context.Background()
 	repo := newRepo(t)

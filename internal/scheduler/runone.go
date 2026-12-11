@@ -17,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/musey168/museloop/internal/harness"
 	"github.com/musey168/museloop/internal/repo"
@@ -135,7 +134,7 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (dis
 	}
 	params := workspace.Params{
 		Root:       cfg.WorkspaceRoot,
-		IssueID:    safeName(firstNonEmpty(d.Identifier, d.ID)),
+		IssueID:    workspace.WorkspaceKey(firstNonEmpty(d.Identifier, d.ID)),
 		Identifier: d.Identifier,
 		Title:      d.Title,
 		RepoPath:   located.Checkout.Path,
@@ -383,33 +382,6 @@ func buildPrompt(identifier, title, repoURL, branch string) string {
    {"pr_number": %d, "repo": "%s", "branch": "%s"}
 
 三件事都完成后回复一句“完成”。`, branch, title, repoURL, prNumber, prNumber, repoURL, branch)
-}
-
-// safeName 把工单号清洗成可用作目录名与 git 分支名的一段：只留字母数字与 ._-，
-// 其余折成单个 '-'，并去掉首尾的 . 与 -；清洗后为空时退回任务（task）。
-// 因为 issue 主键形如 file:76 / github:o/r#3，含 ':' '/' 直接拿来做分支名会被 git 拒绝。
-func safeName(s string) string {
-	var b strings.Builder
-	prevDash := false
-	for _, r := range s {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '.' {
-			b.WriteRune(r)
-			prevDash = false
-		} else if !prevDash && b.Len() > 0 {
-			b.WriteByte('-')
-			prevDash = true
-		}
-	}
-	out := strings.Trim(b.String(), ".-")
-	if out == "" || strings.Trim(out, ".") == "" {
-		return "task"
-	}
-	for _, r := range out {
-		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' && r != '.' && r != '-' {
-			return "task"
-		}
-	}
-	return out
 }
 
 func firstNonEmpty(vals ...string) string {

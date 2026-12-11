@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/musey168/museloop/internal/store"
+	"github.com/musey168/museloop/internal/workspace"
 )
 
 // DefaultTickInterval 是主循环默认每跳间隔（docs/规格-架构.md 三、主循环）。
@@ -192,7 +193,7 @@ func (l *Loop) advanceHandoffs(ctx context.Context) (int, error) {
 			if l.isRunning(iss.ID) {
 				continue
 			}
-			wsPath := filepath.Join(l.cfg.WorkspaceRoot, safeName(firstNonEmpty(iss.Identifier, iss.ID)))
+			wsPath := filepath.Join(l.cfg.WorkspaceRoot, workspace.WorkspaceKey(firstNonEmpty(iss.Identifier, iss.ID)))
 			if _, err := os.Stat(filepath.Join(wsPath, ".museloop", "handoff.json")); err != nil {
 				continue // 还没产出交接，下一跳再看
 			}
