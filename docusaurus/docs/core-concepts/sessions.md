@@ -4,19 +4,19 @@ sidebar_position: 2
 
 # 会话
 
-会话是 museloop 里最基本的运行时单位。每个会话是一个 **tmux 会话**，里面有一个或多个终端窗口，每个窗口跑一个独立的 AI 智能体进程。
+会话是 museloop 里最基本的运行时单位。每个会话里有一个或多个终端，每个终端跑一个独立的 AI 智能体进程。终端由 herdr-core 托管。
 
 ## 结构
 
 ```
-tmux session: museloop-my-project
-├── window 0: supervisor  (code_supervisor profile, kiro_cli provider)
-├── window 1: worker-a    (developer profile, claude_code provider)
-└── window 2: worker-b    (reviewer profile, codex provider)
+会话：museloop-my-project
+├── 终端 0：supervisor  (code_supervisor profile, kiro_cli provider)
+├── 终端 1：worker-a    (developer profile, claude_code provider)
+└── 终端 2：worker-b    (reviewer profile, codex provider)
 ```
 
-- **会话**把相关的智能体终端归在同一个 tmux 会话下（前缀 `museloop-`）。
-- 每个**终端**（tmux 窗口）都有唯一的 8 位十六进制 `MUSELOOP_TERMINAL_ID`，以环境变量形式设置。
+- **会话**把相关的智能体终端归在同一个会话下（前缀 `museloop-`）。
+- 每个**终端**都有唯一的 8 位十六进制 `MUSELOOP_TERMINAL_ID`，以环境变量形式设置。
 - 服务端靠 `MUSELOOP_TERMINAL_ID` 路由消息、跟踪状态、协调编排。
 
 ## 会话生命周期
@@ -34,9 +34,9 @@ museloop launch ──▶ Session Created ──▶ Active (agents running)
                               museloop shutdown ──▶ Terminated
 ```
 
-1. **已创建** —— `museloop launch --agents <profile>` 拉起一个 tmux 会话，并初始化 supervisor 终端。
+1. **已创建** —— `museloop launch --agents <profile>` 拉起一个会话，并初始化 supervisor 终端。
 2. **活跃** —— supervisor 在运行，可用 `handoff`/`assign` 拉起 worker，并处理任务。
-3. **已终止** —— `museloop shutdown --session museloop-<name>` 杀掉 tmux 会话并清理资源。
+3. **已终止** —— `museloop shutdown --session museloop-<name>` 关闭会话并清理资源。
 
 ## 终端状态检测
 
@@ -81,7 +81,7 @@ museloop session send museloop-<session-name> "Deploy to staging" --timeout 120
 # 拉起新会话
 museloop launch --agents code_supervisor
 
-# 无头模式拉起（不 attach tmux，跑完即返回）
+# 无头模式拉起（不占用交互终端，跑完即返回）
 museloop launch --agents code_supervisor --headless --yolo \
   --session-name my-task "Build the authentication module"
 
@@ -109,26 +109,16 @@ museloop shutdown --all
 
 ## 接入会话
 
-因为会话就是标准 tmux，你随时可以 attach：
+终端跑在 herdr-core 上，你有两个观察入口：
 
-```bash
-# 列出全部 museloop 会话
-tmux list-sessions | grep museloop-
-
-# attach 上去实时观察智能体
-tmux attach -t museloop-my-project
-
-# 在 tmux 内切换窗口
-# Ctrl-b w  （窗口选择器）
-# Ctrl-b n  （下一个窗口）
-# Ctrl-b p  （上一个窗口）
-```
+- **Web 界面** —— 打开 `http://localhost:9889`，在会话列表里点进某个会话，能看到每个终端的实时输出、状态和收件箱。浏览器里的终端视图可以直接往终端里打字。
+- **herdr-core** —— 会话在 herdr-core 里是一个专属 session，用 `HC_SESSION=museloop hc ls` 能看到它的终端。
 
 这让 **human-in-the-loop** 工作流成为可能——你可以直接在 worker 的终端里打字引导它、回答权限提示，或补充上下文。
 
 ## 终端恢复
 
-一次 `handoff` 成功完成后，worker 终端会被自动删除。但它的 scrollback 和元数据会保存到 `~/.aws/museloop/logs/terminal/`，供你恢复出来调试：
+一次 `handoff` 成功完成后，worker 终端会被自动删除。但它的 scrollback 和元数据会保存到 `~/.museloop/logs/terminal/`，供你恢复出来调试：
 
 ```bash
 museloop terminal restore <terminal_id>

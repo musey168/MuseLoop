@@ -11,7 +11,8 @@ sidebar_position: 3
 ```
 send_message(
   message: str,                # 必填。消息内容
-  receiver_id?: str = None     # 可选。目标终端 ID（8 位十六进制）。省略时路由到调用方的父级。
+  receiver_id?: str = None,    # 可选。目标终端 ID（8 位十六进制）。省略时路由到调用方的父级。
+  expect_reply?: bool = False  # 可选。终端转空闲而未回复时，转发它最后一段回复
 )
 ```
 
@@ -19,6 +20,7 @@ send_message(
 |-----------|----------|-------------|
 | `message` | 是 | 要投递的消息内容 |
 | `receiver_id` | 否 | 目标终端 ID（8 位十六进制）。省略时路由到调用方的父级。 |
+| `expect_reply` | 否 | 默认 `false`。终端转空闲而未回复时，转发它最后一段回复 |
 
 ## 行为
 

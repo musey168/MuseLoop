@@ -4,7 +4,7 @@ sidebar_position: 2
 
 # 快速开始
 
-读完这份指南，你会有一个跑在 tmux 会话里的 supervisor 智能体，它能把任务派给 worker 智能体。整个工作流大约花 2 分钟。
+读完这份指南，你会有一个跑在 herdr-core 终端里的 supervisor 智能体，它能把任务派给 worker 智能体。整个工作流大约花 2 分钟。
 
 ## 前置条件
 
@@ -33,7 +33,7 @@ museloop launch --agents code_supervisor --session-name my-session --provider cl
 
 这会：
 1. 给你看一个带智能体工具权限的确认提示
-2. 你确认后，打开一个 tmux 窗口并在里面运行智能体
+2. 你确认后，在 herdr-core 里开一个终端跑智能体
 3. 智能体开始在自己的终端里处理
 
 :::info[`museloop-` 前缀]
@@ -60,9 +60,9 @@ museloop 给每个会话加上 `museloop-` 前缀，所以 `--session-name my-se
 |------|-------------|
 | `--agents` | 要启动的智能体 profile**（必填）** |
 | `--session-name` | 会话名字（省略则自动生成） |
-| `--headless` | 分离运行——不 attach 到 tmux 窗口 |
-| `--provider` | AI CLI provider。默认取 profile 的 `provider:` 字段，然后回落 `kiro_cli` |
-| `--engine` | 仅 Kiro CLI：`v2` 或 `v3`（[预览](https://github.com/musey168/museloop/blob/main/docs/kiro-cli.md#kiro-v3-preview)）。默认：取 profile 的 `engine`，否则 `v2` |
+| `--headless` | 分离运行——不占用交互终端 |
+| `--provider` | 要使用的 AI CLI provider。省略时取 profile 的 `provider:` 字段，再回落到 `kiro_cli` |
+| `--engine` | 仅 Kiro CLI：`v2` 或 `v3`（[预览](https://github.com/musey168/museloop/blob/main/docs/upstream/kiro-cli.md#kiro-v3-preview)）。默认：取 profile 的 `engine`，否则 `v2` |
 | `--async` | 发出消息后立即返回 |
 | `--yolo` | **[危险]** 工具访问不受限制，跳过所有提示 |
 | `--allowed-tools` | 覆盖本次会话的允许工具（可重复） |
@@ -138,7 +138,7 @@ museloop shutdown --all
 |---------|----------|
 | `Failed to connect to museloop-server` | 确认 `museloop-server` 在另一个终端里跑着 |
 | `Profile 'X' not found` | 跑 `museloop profile list` 看有哪些可用 profile。用 `museloop install <path-to-profile.md>` 安装 |
-| 智能体没反应 | attach 到 tmux 会话：`tmux attach -t museloop-my-session` |
+| 智能体没反应 | 打开 Web 界面（`http://localhost:9889`）看这个终端的实时输出 |
 | 端口 9889 已被占用 | 另一个 `museloop-server` 实例在跑。杀掉它，或用 `MUSELOOP_API_PORT=9890 museloop-server` |
 
 ## 下一步

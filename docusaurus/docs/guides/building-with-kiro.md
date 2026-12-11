@@ -44,7 +44,7 @@ Kiro CLI **必须**有智能体 profile —— 没有 profile 就无法启动。
 museloop 总是给 Kiro CLI 传 `--trust-all-tools`，这样智能体不会卡在工具权限提示上。museloop 从不传 `--legacy-ui`：它无法与 museloop 选定的引擎组合，而且单用会把 Kiro 降到一个不提供任何 MCP 工具的引擎。在 v2 引擎上，如果 kiro-cli 启动时弹出一次性的 `--trust-all-tools` 同意对话框，museloop 只在该会话里接受它。在 v3 上，museloop 不应答任何对话框，而是拒绝启动。
 
 :::note[Kiro v3（预览）]
-`museloop launch ... --engine v3` 运行 Kiro 的 v3 引擎。它需要显式开启，仍在预览阶段：museloop 在任何任务被敲进去之前检查智能体的上限，并拒绝它没有验证过的 kiro-cli 版本。Kiro 也能运行临时 helper，仅限 v3。参见 [Kiro v3（预览）](https://github.com/musey168/museloop/blob/main/docs/kiro-cli.md#kiro-v3-preview) 和 [v3 上的临时 helper](https://github.com/musey168/museloop/blob/main/docs/kiro-cli.md#ephemeral-helpers-on-v3)。
+`museloop launch ... --engine v3` 运行 Kiro 的 v3 引擎。它需要显式开启，仍在预览阶段：museloop 在任何任务被敲进去之前检查智能体的上限，并拒绝它没有验证过的 kiro-cli 版本。Kiro 也能运行临时 helper，仅限 v3。参见 [Kiro v3（预览）](https://github.com/musey168/museloop/blob/main/docs/upstream/kiro-cli.md#kiro-v3-preview) 和 [v3 上的临时 helper](https://github.com/musey168/museloop/blob/main/docs/upstream/kiro-cli.md#ephemeral-helpers-on-v3)。
 :::
 
 ## 双 UI 模式
@@ -90,7 +90,7 @@ export MUSELOOP_AGENTS_DIR=/path/to/my/agents
 
 ## Skill 投递
 
-museloop 的 skill 通过在智能体 JSON 中注册的原生 `skill://` 资源投递给 Kiro CLI。当你 `museloop install` 一个 profile 时，指向 `~/.aws/museloop/skills/` 的 skill URI 会被嵌进智能体配置。Kiro CLI 自动从这些 URI 加载 skill 元数据；完整的 skill 内容在运行时由智能体按需通过 `load_skill` MCP 工具获取。
+museloop 的 skill 通过在智能体 JSON 中注册的原生 `skill://` 资源投递给 Kiro CLI。当你 `museloop install` 一个 profile 时，指向 `~/.museloop/skills/` 的 skill URI 会被嵌进智能体配置。Kiro CLI 自动从这些 URI 加载 skill 元数据；完整的 skill 内容在运行时由智能体按需通过 `load_skill` MCP 工具获取。
 
 ## Kiro 上的跨 provider supervisor
 
@@ -126,6 +126,6 @@ Kiro CLI provider 会检测这些终端状态：
 |-------|----------|
 | “No agent profile” 错误 | Kiro CLI 需要 profile。确认你用了 `--agents <name>`，且 profile 已装到 `~/.kiro/agents/`。 |
 | AWS 认证失败 | 验证凭证：`aws sts get-caller-identity`。检查你的会话/角色是否有效。 |
-| 状态卡在 PROCESSING | TUI 格式可能变了。把 Kiro CLI 和 museloop 更新到最新版。连到 tmux 查看输出。 |
+| 状态卡在 PROCESSING | TUI 格式可能变了。把 Kiro CLI 和 museloop 更新到最新版。在 Web 界面里查看终端输出。 |
 | 找不到 profile | 运行 `museloop profile list` 查看可用的 profile。用 `museloop config get agents.dirs.kiro_cli` 检查扫描目录。 |
-| 权限提示卡住 | 连到 tmux（`tmux attach -t museloop-<session>`）手动应答提示，或使用 `--yolo` 模式。 |
+| 权限提示卡住 | 在 Web 界面里打开这个终端手动应答提示，或使用 `--yolo` 模式。 |

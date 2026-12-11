@@ -4,13 +4,13 @@ sidebar_position: 1
 
 # museloop
 
-museloop 是一个轻量的编排系统，用于在 tmux 终端里管理多个 AI 智能体会话。它通过 supervisor 与 worker 智能体模式，实现层级化的多智能体协作。
+museloop 是一个轻量的编排系统，用于在 herdr-core 终端里管理多个 AI 智能体会话。它通过 supervisor 与 worker 智能体模式，实现层级化的多智能体协作。
 
 ## 为什么选 museloop？
 
-- **智能体隔离** —— 每个智能体跑在自己的 tmux window 里，上下文完全分离
+- **智能体隔离** —— 每个智能体跑在自己的 herdr-core 终端里，上下文完全分离
 - **多种编排模式** —— Handoff（同步）、Assign（异步）、Send Message（直接通信）
-- **支持多个 provider** —— 兼容 10 个 CLI 智能体 provider
+- **支持多个 provider** —— 兼容 13 个 CLI 智能体 provider
 - **定时流程** —— 类 cron 的任务调度，用于自动化工作流
 - **MCP Server** —— 把编排能力暴露给任何兼容 MCP 的客户端
 - **Web UI** —— 在浏览器面板里监控和管理智能体会话
@@ -24,12 +24,15 @@ museloop 是一个轻量的编排系统，用于在 tmux 终端里管理多个 A
 | Kiro CLI | `kiro_cli` |
 | Codex | `codex` |
 | Kimi CLI | `kimi_cli` |
+| Qwen Code | `qwen_cli` |
 | GitHub Copilot CLI | `copilot_cli` |
 | OpenCode CLI | `opencode_cli` |
 | Oh My Pi | `omp` |
 | Hermes | `hermes` |
 | Cursor CLI | `cursor_cli` |
 | Antigravity CLI | `antigravity_cli` |
+| Grok Build CLI | `grok_cli` |
+| MiniMax Code | `mcode` |
 
 > **注意：** Antigravity CLI 是 Google 支持的 provider（原 Gemini CLI）。
 
@@ -61,8 +64,8 @@ museloop shutdown --all
 
 | 术语 | 含义 |
 |------|---------|
-| **Session** | 一个 tmux 会话，里面装着一个或多个智能体终端。由 `museloop launch` 创建。 |
-| **Terminal** | 跑在某个 tmux window 里的单个智能体。由 8 位十六进制 ID 标识。 |
+| **Session** | 一个会话，里面装着一个或多个智能体终端。由 `museloop launch` 创建。 |
+| **Terminal** | herdr-core 里跑着的单个智能体。由 8 位十六进制 ID 标识。 |
 | **Conductor** | 会话里的第一个终端 —— 通常就是你的 supervisor 智能体。 |
 | **Profile** | 一个 markdown 文件，定义智能体的角色、系统提示词、provider 和工具权限。 |
 | **Provider** | 给智能体供能的 AI CLI 后端（如 `claude_code`、`kiro_cli`）。 |

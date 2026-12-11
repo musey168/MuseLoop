@@ -114,14 +114,14 @@ native_agent: my-native-agent
 
 Claude Code 原生的 [sub-agent](https://docs.claude.com/en/docs/claude-code/sub-agents) 特性在 museloop 里照样可用。一个运行 Claude Code 的 museloop worker 可以在内部为特定任务派生自己的 sub-agent。这给你两层委派：
 
-- **museloop 层** —— supervisor 委派给隔离的 tmux worker（跨 provider、完整的会话隔离）
+- **museloop 层** —— supervisor 委派给隔离终端里的 worker（跨 provider、完整的会话隔离）
 - **Claude Code 层** —— 在单个 worker 内，Claude Code 派生轻量的 sub-agent（同一进程、共享上下文）
 
 ## 故障排查
 
 | 问题 | 解决方案 |
 |-------|----------|
-| 信任对话框挡住 worker 启动 | 确认 `--dangerously-skip-permissions` 已传入（默认行为）。用 `tmux attach` 检查。 |
+| 信任对话框挡住 worker 启动 | 确认 `--dangerously-skip-permissions` 已传入（默认行为）。在 Web 界面里看这个终端的输出。 |
 | 状态卡在 PROCESSING | 更新 Claude Code CLI（`npm update -g @anthropic-ai/claude-code`）。较新的版本可能用不同的 spinner 格式。 |
 | 认证失败 | 单独运行 `claude` 登录，或导出 `ANTHROPIC_API_KEY`。 |
-| 状态卡在 ERROR | 连到 tmux 会话，直接看终端输出。 |
+| 状态卡在 ERROR | 在 Web 界面里打开这个终端，直接看终端输出。 |

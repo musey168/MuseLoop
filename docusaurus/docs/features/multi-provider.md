@@ -10,16 +10,21 @@ museloop 可以在同一个会话里编排来自多个 provider 的 AI 编码 CL
 
 | Provider | 枚举值 | 认证方式 | 文档 |
 |----------|-----------|----------------|---------------|
-| **Kiro CLI**（默认） | `kiro_cli` | AWS 凭据 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/kiro-cli.md) |
-| **Claude Code** | `claude_code` | Anthropic API key 或订阅 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/claude-code.md) |
-| **Codex CLI** | `codex` | OpenAI API key | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/codex-cli.md) |
-| **Hermes Agent** | `hermes` | Hermes 认证 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/hermes.md) |
-| **Kimi CLI** | `kimi_cli` | Moonshot API key | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/kimi-cli.md) |
-| **GitHub Copilot CLI** | `copilot_cli` | GitHub 认证 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/copilot-cli.md) |
-| **OpenCode CLI** | `opencode_cli` | 按模型区分的 API key | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/opencode-cli.md) |
-| **Oh My Pi** | `omp` | 已认证的 OMP 模型账号 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/omp-cli.md) |
-| **Cursor CLI** | `cursor_cli` | Cursor 订阅 / API key | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/cursor-cli.md) |
-| **Antigravity CLI** | `antigravity_cli` | Google 账号 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/antigravity-cli.md) |
+| **Kiro CLI**（默认） | `kiro_cli` | AWS 凭据 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/kiro-cli.md) |
+| **Claude Code** | `claude_code` | Anthropic API key 或订阅 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/claude-code.md) |
+| **Codex CLI** | `codex` | OpenAI API key | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/codex-cli.md) |
+| **Kimi CLI** | `kimi_cli` | Moonshot API key | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/kimi-cli.md) |
+| **Qwen Code** | `qwen_cli` | Qwen 原生登录或 API key | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/qwen-cli.md) |
+| **GitHub Copilot CLI** | `copilot_cli` | GitHub 认证 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/copilot-cli.md) |
+| **OpenCode CLI** | `opencode_cli` | 按模型区分的 API key | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/opencode-cli.md) |
+| **Oh My Pi** | `omp` | 已认证的 OMP 模型账号 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/omp-cli.md) |
+| **Hermes Agent** | `hermes` | Hermes 认证 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/hermes.md) |
+| **Cursor CLI** | `cursor_cli` | Cursor 订阅 / API key | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/cursor-cli.md) |
+| **Antigravity CLI** | `antigravity_cli` | Google 账号 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/antigravity-cli.md) |
+| **Grok Build CLI** | `grok_cli` | Grok 账号登录或 xAI API key | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/grok-cli.md) |
+| **MiniMax Code** | `mcode` | `mcode login` 或配置里的凭据 | [provider 文档](https://github.com/musey168/museloop/blob/main/docs/upstream/minimax-code.md) |
+
+枚举定义在 `src/museloop/models/provider.py`。`mock_cli` 是测试用的替身，没有真实 CLI 可执行文件，不在上面的表里。
 
 ## 指定 provider
 
@@ -29,8 +34,9 @@ museloop 可以在同一个会话里编排来自多个 provider 的 AI 编码 CL
 # 用指定 provider 启动
 museloop launch --agents code_supervisor --provider claude_code
 
-# 合法取值：kiro_cli | claude_code | codex | antigravity_cli |
-#              hermes | kimi_cli | copilot_cli | opencode_cli | omp | cursor_cli
+# 合法取值：kiro_cli | claude_code | codex | kimi_cli | qwen_cli |
+#              copilot_cli | opencode_cli | hermes | cursor_cli |
+#              antigravity_cli | omp | grok_cli | mcode
 ```
 
 ### 在智能体 profile 里（frontmatter）
@@ -49,12 +55,13 @@ You are a developer agent. Write clean, tested code.
 
 ### provider 继承
 
-worker 默认继承 supervisor 的 provider。优先级链：
+启动初始会话时，优先级是：
 
-1. profile 的 `provider` 字段（有效时）
-2. supervisor 的 provider（继承而来）
-3. `museloop launch` 的 `--provider` 参数（仅初始会话）
-4. 默认：`kiro_cli`
+1. `museloop launch` 的 `--provider` 参数
+2. profile 的 `provider` 字段（有效时）
+3. 默认：`kiro_cli`
+
+派生 worker 时，profile 的 `provider` 字段优先；profile 没声明就继承 supervisor 的 provider。
 
 ## 跨 provider 编排示例
 
@@ -113,12 +120,15 @@ museloop launch --agents cross_provider_supervisor
 每个 provider 在 museloop 内都保留自己的原生能力：
 
 - **Claude Code** -- 子智能体、`--permission-mode`、原生智能体路由、MCP 配置注入
-- **Kiro CLI** -- 自定义智能体（`~/.kiro/agents/`）、skill 资源、v2 引擎上的默认 TUI，v3 引擎处于预览（[Kiro v3](https://github.com/musey168/museloop/blob/main/docs/kiro-cli.md#kiro-v3-preview)）
+- **Kiro CLI** -- 自定义智能体（`~/.kiro/agents/`）、skill 资源、v2 引擎上的默认 TUI，v3 引擎处于预览（[Kiro v3](https://github.com/musey168/museloop/blob/main/docs/upstream/kiro-cli.md#kiro-v3-preview)）
 - **Codex** -- 具名 profile（`--profile`）、内联配置覆盖（`-c key=value`）
+- **Qwen Code** -- 复用 Qwen 自己的原生登录，不复制凭据
 - **Hermes** -- profile 别名、结构化审批提示（`answer_user_prompt`）
 - **Copilot CLI** -- 内置的 `.agent.md` skill 下发
 - **OpenCode** -- museloop 托管的配置根目录、临时的 inbox 轮询兜底
 - **Oh My Pi** -- 保留原生 `.omp` 配置与 skills；museloop 的上下文/MCP 是叠加的
+- **Grok Build CLI** -- 复用已有的 Grok 登录，museloop 不驱动账号或设备码登录界面
+- **MiniMax Code** -- 用原生 `mcode` 客户端和它自己的 `config.yaml` 凭据
 
 ## 状态检测
 

@@ -12,8 +12,8 @@ museloop 把 `MUSELOOP_*` 环境变量作为配置优先级链中的一层：命
 
 | 环境变量 | 配置路径 | 类型 | 默认值 |
 |---------|-------------|------|---------|
-| `MUSELOOP_TERMINAL_BACKEND` | `terminal.backend` | str | `"tmux"` |
-| `MUSELOOP_HERDR_SESSION` | `terminal.herdr_session` | str | `"museloop"` |
+| `MUSELOOP_TERMINAL_BACKEND` | `terminal.backend` | str | `"herdr-app"` |
+| `MUSELOOP_HERDR_APP_SESSION` | `terminal.herdr_app_session` | str | `"museloop"` |
 | `MUSELOOP_MCP_APPS_ENABLED` | `apps.enabled` | bool | `false` |
 | `MUSELOOP_MCP_APPS_STATIC_DIR` | `apps.static_dir` | str | `null` |
 | `MUSELOOP_LOG_LEVEL` | `logging.level` | str | `"INFO"` |
@@ -26,7 +26,7 @@ museloop 把 `MUSELOOP_*` 环境变量作为配置优先级链中的一层：命
 | `MUSELOOP_PROVIDER_INIT_TIMEOUT` | `server.provider_init_timeout` | int | `60` |
 | `MUSELOOP_STARTUP_PROMPT_HANDLER_TIMEOUT` | `server.startup_prompt_handler_timeout` | int | `20` |
 
-## 网络与 auth（仅环境变量）{#network-and-auth-env-var-only}
+## 网络与 auth（仅环境变量）{/* #network-and-auth-env-var-only */}
 
 它们在配置结构里有对应键，但运行时只有环境变量真正生效。
 
@@ -41,7 +41,7 @@ museloop 把 `MUSELOOP_*` 环境变量作为配置优先级链中的一层：命
 | `MUSELOOP_AUTH_ISSUER` | RFC 9728 PRM 端点使用的 issuer | 仅 IdP 模式 |
 | `MUSELOOP_AUTH_LOCAL_TOKEN` | 共享密钥 bearer token。**单独**设置（不配 IdP）时激活 auth：所有受 scope 限制的路由、PTY WebSocket 握手和 AG-UI 流都必须以 bearer 出示该值（比较前会去掉首尾空白；空值等于不启用 auth），其余一律拒绝：HTTP 401，WebSocket 上则以关闭码 4401 断开。在任何模式下都保持开放的路由，见配置指南的 “Default posture” 一节。与 IdP **同时**设置时，它反而是 museloop 自己的客户端在内部调用中携带的机器 JWT。 | 敏感安全项。用 `openssl rand -hex 32` 生成。三个 auth 变量都没设时，API 信任任何能连上它端口的调用方（默认只监听回环，也就是本机上的每个进程和用户）。 |
 
-## 远程 fleet（仅环境变量）
+## 远程 fleet（仅环境变量）{/* #remote-fleets-env-var-only */}
 
 这两个变量由 `utils/fleet.py` 直接读取，配置结构里没有对应键，`settings.json` 里也没有，且没有默认值。它们是 [`museloop fleet` 与 `museloop worker`](cli-commands.md#museloop-fleet) 的全部配置：两个都没设时，每个子命令都以 `No fleet configured.` 退出，而不会回退到本机的 `museloop-server`。
 
@@ -72,8 +72,8 @@ museloop 集群里的 supervisor pod 已经设好这两个变量，所以在 pod
 
 | 环境变量 | 用途 |
 |---------|---------|
-| `MUSELOOP_TERMINAL_ID` | 本终端的唯一 8 位十六进制 ID（由 tmux 会话环境设置） |
-| `MUSELOOP_SESSION_NAME` | 所属 museloop 会话的名字（仅 herdr 后端；默认的 tmux 后端只设置 `MUSELOOP_TERMINAL_ID`） |
+| `MUSELOOP_TERMINAL_ID` | 本终端的唯一 8 位十六进制 ID（由后端在起终端时写入） |
+| `MUSELOOP_SESSION_NAME` | 所属 museloop 会话的名字 |
 | `MUSELOOP_WORKFLOW_RUN_ID` | 工作流运行标识（执行工作流时） |
 | `MUSELOOP_WORKFLOW_STEP_ID` | 当前工作流步骤标识 |
 | `MUSELOOP_WORKFLOW_GENERATION` | 运行代数，恢复时递增 |
@@ -88,7 +88,7 @@ museloop 集群里的 supervisor pod 已经设好这两个变量，所以在 pod
 
 ## 托管环境文件
 
-museloop 还支持一个托管的 `.env` 文件，位于 `~/.aws/museloop/.env`。这里的值在智能体 profile 加载或安装时被替换进去 &mdash; 它们**不会**注入到智能体的终端环境里。要把真实环境变量传给会话，用 `museloop launch --env KEY=VALUE`。文件由以下命令管理：
+museloop 还支持一个托管的 `.env` 文件，位于 `~/.museloop/.env`。这里的值在智能体 profile 加载或安装时被替换进去 &mdash; 它们**不会**注入到智能体的终端环境里。要把真实环境变量传给会话，用 `museloop launch --env KEY=VALUE`。文件由以下命令管理：
 
 ```bash
 # 设置一个变量
