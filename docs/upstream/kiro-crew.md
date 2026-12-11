@@ -14,7 +14,7 @@ agent 对话，这些 agent 跑在 `kas` 或 `claude` 这样的 ACP 后端上；
   （conductor）和它的 helper、向主管提问、回答正在等待的 helper、启动会话，以及在
   一个列出全部会话、默认全不勾选的确认对话框之后停止会话。它以示例的形式放在 museloop
   仓库里：
-  [`examples/kiro-crew-museloop-shelf/`](../examples/kiro-crew-museloop-shelf/README.md)。
+  `examples/kiro-crew-museloop-shelf/`。
 - **远程控制。** 从卡片上你可以打开一个绑定到该 museloop 会话的 Kiro Crew 聊天。你的
   消息会送到该会话的主管，它的回复会回到聊天里，于是你可以从手机上引导会话。
 - **`museloop-ops-mcp`。** museloop 的运维 MCP server。中继聊天用到它的四个工具。
@@ -54,7 +54,7 @@ Kiro Crew 仪表盘必须从源根路径提供服务，默认就是如此。
    - `--trust-all` 会设置 `agent.apps_allow_third_party=true`，即信任所有第三方 App，
      而不只是这一个。
 
-   选择之前请先读 [信任这一步](../examples/kiro-crew-museloop-shelf/README.md#the-trust-step-in-plain-words)。
+   选择之前请先读 信任这一步。
 
 3. 运行安装器：
 
@@ -71,7 +71,7 @@ Kiro Crew 仪表盘必须从源根路径提供服务，默认就是如此。
      两者不一致时 museloop Shelf 拒绝启动中继。
    - `--relay-model ID` 设置中继 agent 的模型，例如 `claude-haiku-4.5`，因为中继只是
      转发消息。默认是 `auto`。安装器只检查 ID 的形状，不检查你的使用权限。见
-     [给中继换一个更便宜的模型](../examples/kiro-crew-museloop-shelf/README.md#a-cheaper-model-for-the-relay)。
+     给中继换一个更便宜的模型。
      你也可以不用这个选项，而是在 Kiro Crew 里按 App 单独固定模型：
      Settings、Chat、Model、Apps、museloop Shelf 这一行（`apps.museloop-shelf.model`）。
      这个固定只在 agent 的模型为 `auto` 时生效。
@@ -103,7 +103,7 @@ Kiro Crew 会在启动 App 时分配后端的 loopback 端口，所以你不用�
 
 你没法给 App 传环境变量，所以 Settings 面板是把它指向另一个 museloop 的唯一办法。
 完整表格见
-[配置](../examples/kiro-crew-museloop-shelf/README.md#configuration)。
+配置。
 
 ### 你的 ACP 后端决定中继聊天能触达什么
 
@@ -141,7 +141,7 @@ MCP 服务器。
 ```
 
 这条规则是用户级的，按名字匹配。它还匹配了些什么，见
-[一次性设置](../examples/kiro-crew-museloop-shelf/README.md#one-time-setup-the-claude-allow-rule)。
+一次性设置。
 在 `kas` 上可以跳过这一步。
 
 ## 远程控制一个会话
@@ -164,9 +164,9 @@ MCP 服务器。
 
 想一次完成启动会话并远程控制，就在 Start 对话框里勾选 **and remote control it**，
 然后勾选 **I accept this risk**。完整行为见
-[远程控制](../examples/kiro-crew-museloop-shelf/README.md#remote-control)，
+远程控制，
 中继文案见
-[远程控制契约](../examples/kiro-crew-museloop-shelf/api-contract.md#remote-control)。
+远程控制契约。
 
 ## 安全须知
 
@@ -182,11 +182,11 @@ MCP 服务器。
   shell，也不存储消息文本。
 
 细节在 App README 的这些章节里：
-[信任这一步](../examples/kiro-crew-museloop-shelf/README.md#the-trust-step-in-plain-words)、
-[聊天能触达什么](../examples/kiro-crew-museloop-shelf/README.md#what-the-chat-can-reach-read-this-first)、
-[什么成立什么不成立](../examples/kiro-crew-museloop-shelf/README.md#what-holds-and-what-does-not)、
-[它从不做什么](../examples/kiro-crew-museloop-shelf/README.md#what-it-never-does)
-和 [隐私](../examples/kiro-crew-museloop-shelf/README.md#privacy)。
+信任这一步、
+聊天能触达什么、
+什么成立什么不成立、
+它从不做什么
+和 隐私。
 
 ## 更新与卸载
 
@@ -221,15 +221,15 @@ examples/kiro-crew-museloop-shelf/install.sh --uninstall --purge-data    # delet
 | 中继的卡片提示有工具请求在等待 | 拒绝它，除非你用的是 `claude`、还没加允许规则、且聊天显示的是那五个中继工具之一。 |
 
 完整表格见
-[故障排查](../examples/kiro-crew-museloop-shelf/README.md#troubleshooting)。
+故障排查。
 
 ## 相关文档
 
-- [museloop Shelf README](../examples/kiro-crew-museloop-shelf/README.md)：完整指南、
+- museloop Shelf README：完整指南、
   经过验证的行为与限制
-- [museloop Shelf 提案](../examples/kiro-crew-museloop-shelf/PROPOSAL.md)：这个 App
+- museloop Shelf 提案：这个 App
   为什么存在，以及它是怎么设计的
-- [museloop Shelf 后端契约](../examples/kiro-crew-museloop-shelf/api-contract.md)：
+- museloop Shelf 后端契约：
   路由与远程控制文案
 - [控制平面](control-planes.md)：在 Web UI、CLI 和 `museloop-ops-mcp` 之间选择
 - [Web UI](web-ui.md) 与 [MCP Apps](mcp-apps.md)：museloop 的另外两个可视化界面

@@ -1,0 +1,210 @@
+<!--
+  museloop 架构图（README 与文档用）。
+
+  画法沿用「内核在中间、其它都是插件」的表达，但里面的每一项都是 museloop
+  真的有的东西：任务来源（定时任务 / GitHub Issues / 手动派工 / MCP 触发）、
+  museloop 内核（真实终端编排、单一状态源、配置档案驱动、工作流可复现）、
+  执行智能体（13 个 provider）、通知与复核通道、人工放行、交付流水线。
+
+  颜色全部写字面值，不用 CSS 变量：GitHub 的 README 图片渲染器、以及部分
+  文档站的图片流水线（rsvg 等）不支持 var()，写了会渲染成黑块。
+
+  改完重新渲染 PNG：
+      rsvg-convert -w 2100 docs/images/museloop-architecture.svg -o docs/images/museloop-architecture.png
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 700" role="img"
+     aria-labelledby="archTitle archDesc">
+  <title id="archTitle">museloop 架构图</title>
+  <desc id="archDesc">任务来源进入 museloop 内核，内核派活给真实终端里的执行智能体，
+    结果回到通知与复核通道，人工放行后进入交付流水线。</desc>
+
+  <defs>
+    <style>
+      text{font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+           font-size:14px;fill:#E8EFF7}
+      .h2{font-size:17px;font-weight:600}
+      .s{font-size:12.5px;fill:#8B9BB0}
+      .r{font-size:13.5px}
+      .l{font-size:12.5px;font-weight:600;fill:#34D399}
+      .plug{fill:#111722;stroke:#3A4658;stroke-width:1.3;stroke-dasharray:6 5}
+      .item{fill:#161D29;stroke:#2A3547}
+      .more{fill:none;stroke:#2A3547;stroke-width:1.2;stroke-dasharray:4 4}
+      .dot{fill:#8B9BB0}
+      .core{fill:#0F1620;stroke:#059669;stroke-width:2}
+      .duty{fill:#141D29;stroke:#233041}
+      .tag{fill:rgba(5,150,105,.16);stroke:rgba(52,211,153,.42);stroke-width:1}
+      .tn{font-size:12.5px;font-weight:700;fill:#34D399}
+      .td{font-size:12.3px;fill:#C3D0E0}
+      .ct{font-size:22px;font-weight:700;fill:#E8EFF7}
+      .cs{font-size:12px;fill:#8B9BB0}
+      .cn{font-size:15px;font-weight:600;fill:#E8EFF7}
+      .cd{font-size:12px;fill:#8B9BB0}
+      .you{fill:rgba(5,150,105,.10);stroke:#059669;stroke-width:2.4}
+      .you-t{font-size:20px;font-weight:700;fill:#34D399}
+      .you-s{font-size:13px;font-weight:600;fill:#E8EFF7}
+      .badge{fill:#059669}
+      .n{font-size:12.5px;font-weight:700;fill:#06251A}
+      .conn{fill:none;stroke:#059669;stroke-width:2.1;marker-end:url(#a)}
+      .back{fill:none;stroke:#059669;stroke-width:1.8;stroke-dasharray:6 4;marker-end:url(#a)}
+      .flow{fill:none;stroke:#8B9BB0;stroke-width:1.4;marker-end:url(#b)}
+      .both{fill:none;stroke:#059669;stroke-width:1.8;marker-start:url(#a);marker-end:url(#a)}
+      .pill{fill:rgba(5,150,105,.10);stroke:#059669;stroke-width:1.4}
+      .pill-t{font-size:13px;font-weight:600;fill:#34D399}
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#059669"/>
+    </marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#8B9BB0"/>
+    </marker>
+    <radialGradient id="coreGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#059669" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#059669" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1.4" cy="1.4" r="1" fill="#FFFFFF" fill-opacity="0.035"/>
+    </pattern>
+  </defs>
+
+  <rect x="0" y="0" width="1050" height="700" fill="#0B0E14"/>
+  <rect x="0" y="0" width="1050" height="700" fill="url(#dots)"/>
+  <ellipse cx="525" cy="230" rx="340" ry="240" fill="url(#coreGlow)"/>
+
+  <!-- 顶部闭环：放行之后回到内核，接着干 -->
+  <path class="back" d="M935 68V62H460V66"/>
+  <rect class="pill" x="470" y="14" width="460" height="32" rx="16"/>
+  <text x="700" y="35" class="pill-t" text-anchor="middle">闭环：拉票 → 派工 → 干活 → 汇总证据 → 人工放行</text>
+
+  <!-- 左：任务来源 -->
+  <rect class="plug" x="20" y="68" width="190" height="330" rx="14"/>
+  <text x="36" y="100" class="h2">任务来源</text>
+  <text x="36" y="121" class="s">新工作的四个入口</text>
+  <rect class="item" x="32" y="142" width="166" height="36" rx="8"/>
+  <text x="115" y="165" class="r" text-anchor="middle">定时任务</text>
+  <rect class="item" x="32" y="188" width="166" height="36" rx="8"/>
+  <text x="115" y="211" class="r" text-anchor="middle">GitHub Issues</text>
+  <rect class="item" x="32" y="234" width="166" height="36" rx="8"/>
+  <text x="115" y="257" class="r" text-anchor="middle">手动派工</text>
+  <rect class="item" x="32" y="280" width="166" height="36" rx="8"/>
+  <text x="115" y="303" class="r" text-anchor="middle">MCP 触发</text>
+  <rect class="more" x="32" y="326" width="166" height="32" rx="8"/>
+  <circle class="dot" cx="105" cy="342" r="2.4"/>
+  <circle class="dot" cx="115" cy="342" r="2.4"/>
+  <circle class="dot" cx="125" cy="342" r="2.4"/>
+
+  <!-- 1 新任务 -->
+  <path class="conn" d="M212 226H276"/>
+  <circle class="badge" cx="245" cy="203" r="12"/>
+  <text x="245" y="207.5" class="n" text-anchor="middle">1</text>
+  <text x="245" y="250" class="l" text-anchor="middle">新任务</text>
+
+  <!-- 中：museloop 内核 -->
+  <rect class="core" x="280" y="68" width="490" height="330" rx="22"/>
+  <text x="300" y="103" class="ct">museloop 内核</text>
+  <text x="750" y="101" class="cs" text-anchor="end">SQLite 单一状态源 · 无云依赖</text>
+
+  <rect class="duty" x="298" y="116" width="454" height="54" rx="10"/>
+  <text x="525" y="140" class="cn" text-anchor="middle">按你的规则分派任务</text>
+  <text x="525" y="159" class="cd" text-anchor="middle">选配置档案 · 定工作目录 · 把活交给真实终端里的智能体</text>
+
+  <rect class="item" x="298" y="182" width="454" height="42" rx="9"/>
+  <rect class="tag" x="306" y="189" width="104" height="28" rx="6"/>
+  <text x="358" y="207.5" class="tn" text-anchor="middle">真实终端</text>
+  <text x="422" y="207.5" class="td">每个 worker 是独立终端进程，不是模拟调用</text>
+
+  <rect class="item" x="298" y="232" width="454" height="42" rx="9"/>
+  <rect class="tag" x="306" y="239" width="104" height="28" rx="6"/>
+  <text x="358" y="257.5" class="tn" text-anchor="middle">单一状态源</text>
+  <text x="422" y="257.5" class="td">会话、终端、工作流、证据全落 SQLite，重启不丢</text>
+
+  <rect class="item" x="298" y="282" width="454" height="42" rx="9"/>
+  <rect class="tag" x="306" y="289" width="104" height="28" rx="6"/>
+  <text x="358" y="307.5" class="tn" text-anchor="middle">配置档案驱动</text>
+  <text x="422" y="307.5" class="td">档案定义怎么启动，提示词预设单独管理</text>
+
+  <rect class="item" x="298" y="332" width="454" height="42" rx="9"/>
+  <rect class="tag" x="306" y="339" width="104" height="28" rx="6"/>
+  <text x="358" y="357.5" class="tn" text-anchor="middle">工作流可复现</text>
+  <text x="422" y="357.5" class="td">YAML 定义多步流水线，每一步可回放、可对比</text>
+
+  <!-- 2 派活 / 3 交结果 -->
+  <path class="conn" d="M772 190H836"/>
+  <circle class="badge" cx="805" cy="167" r="12"/>
+  <text x="805" y="171.5" class="n" text-anchor="middle">2</text>
+  <text x="805" y="214" class="l" text-anchor="middle">派活</text>
+
+  <path class="conn" d="M836 268H772"/>
+  <circle class="badge" cx="805" cy="245" r="12"/>
+  <text x="805" y="249.5" class="n" text-anchor="middle">3</text>
+  <text x="805" y="292" class="l" text-anchor="middle">交结果</text>
+
+  <!-- 右：执行智能体 -->
+  <rect class="plug" x="840" y="68" width="190" height="330" rx="14"/>
+  <text x="856" y="100" class="h2">执行智能体</text>
+  <text x="856" y="121" class="s">真正干活的命令行</text>
+  <rect class="item" x="852" y="142" width="166" height="36" rx="8"/>
+  <text x="935" y="165" class="r" text-anchor="middle">Codex CLI</text>
+  <rect class="item" x="852" y="188" width="166" height="36" rx="8"/>
+  <text x="935" y="211" class="r" text-anchor="middle">Claude Code</text>
+  <rect class="item" x="852" y="234" width="166" height="36" rx="8"/>
+  <text x="935" y="257" class="r" text-anchor="middle">Kimi CLI</text>
+  <rect class="item" x="852" y="280" width="166" height="36" rx="8"/>
+  <text x="935" y="303" class="r" text-anchor="middle">Qwen CLI</text>
+  <rect class="more" x="852" y="326" width="166" height="32" rx="8"/>
+  <text x="935" y="347" class="s" text-anchor="middle">共 13 个 provider</text>
+
+  <!-- 4 拿不准才问你 -->
+  <path class="conn" d="M560 398V446"/>
+  <circle class="badge" cx="560" cy="421" r="12"/>
+  <text x="560" y="425.5" class="n" text-anchor="middle">4</text>
+  <text x="580" y="426" class="l">拿不准才发卡片问你</text>
+
+  <!-- 通知与复核通道 -->
+  <rect class="plug" x="400" y="450" width="630" height="96" rx="14"/>
+  <text x="418" y="478" class="h2">通知与复核通道</text>
+  <text x="546" y="478" class="s">把问题送到你手边</text>
+  <rect class="item" x="418" y="492" width="139" height="36" rx="8"/>
+  <text x="487" y="515" class="r" text-anchor="middle">Web 收件箱</text>
+  <rect class="item" x="569" y="492" width="139" height="36" rx="8"/>
+  <text x="638" y="515" class="r" text-anchor="middle">工作区并排</text>
+  <rect class="item" x="720" y="492" width="139" height="36" rx="8"/>
+  <text x="789" y="515" class="r" text-anchor="middle">MCP 应答</text>
+  <rect class="item" x="871" y="492" width="139" height="36" rx="8"/>
+  <text x="940" y="515" class="r" text-anchor="middle">终端问答</text>
+
+  <!-- 你 只管放行 -->
+  <path class="both" d="M340 498H396"/>
+  <rect class="you" x="180" y="452" width="160" height="92" rx="26"/>
+  <text x="260" y="494" class="you-t" text-anchor="middle">你</text>
+  <text x="260" y="518" class="you-s" text-anchor="middle">只管放行</text>
+
+  <!-- 5 放行后接着干 -->
+  <path class="conn" d="M260 450V424H460V400"/>
+  <circle class="badge" cx="324" cy="424" r="12"/>
+  <text x="324" y="428.5" class="n" text-anchor="middle">5</text>
+  <text x="344" y="418" class="l">放行后接着干</text>
+
+  <!-- 底部：交付流水线 -->
+  <rect class="plug" x="20" y="580" width="1010" height="80" rx="14"/>
+  <text x="38" y="612" class="h2">交付流水线</text>
+  <text x="38" y="636" class="s">从一张票到一次放行</text>
+  <rect class="item" x="260" y="602" width="104" height="36" rx="8"/>
+  <text x="312" y="625" class="r" text-anchor="middle">拉票</text>
+  <path class="flow" d="M365 620H379"/>
+  <rect class="item" x="380" y="602" width="104" height="36" rx="8"/>
+  <text x="432" y="625" class="r" text-anchor="middle">派工</text>
+  <path class="flow" d="M485 620H499"/>
+  <rect class="item" x="500" y="602" width="104" height="36" rx="8"/>
+  <text x="552" y="625" class="r" text-anchor="middle">改代码</text>
+  <path class="flow" d="M605 620H619"/>
+  <rect class="item" x="620" y="602" width="104" height="36" rx="8"/>
+  <text x="672" y="625" class="r" text-anchor="middle">跑检查</text>
+  <path class="flow" d="M725 620H739"/>
+  <rect class="item" x="740" y="602" width="104" height="36" rx="8"/>
+  <text x="792" y="625" class="r" text-anchor="middle">汇总证据</text>
+  <path class="flow" d="M845 620H859"/>
+  <rect class="item" x="860" y="602" width="104" height="36" rx="8"/>
+  <text x="912" y="625" class="r" text-anchor="middle">人工放行</text>
+</svg>

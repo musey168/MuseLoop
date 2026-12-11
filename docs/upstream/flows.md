@@ -173,7 +173,7 @@ curl -s -X PUT http://localhost:9889/flows/daily-standup \
 
 ## 工作流调度示例
 
-[`examples/workflows/pr-health/`](../examples/workflows/pr-health/) 将一个
+`examples/workflows/pr-health/` 将一个
 参数化的 Python 工作流与一个定时流程结合。其每周 cron 条目使用
 一个确定性守卫，以在跨月边界时产生精确的 14 天节奏。定时运行默认
 为非变更的 dry-run 模式。它单独注册的 apply 模板只授权评论；该工作流

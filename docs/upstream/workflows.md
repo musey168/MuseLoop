@@ -427,7 +427,7 @@ emit_output(results)
 - **`step_id` 是 1-64 个来自 `[A-Za-z0-9_-]` 的字符。** `validate` 检查 f-string id 的字面文本，因此格式进其中的每个值也必须遵守该规则。像文件名这样的 item 名通常不遵守，因此上面用了 slug 加 digest。不要用列表索引作键：如果输入在暂停与恢复之间改变，相同 id 就指向不同 item 并重放错误的已存结果。
 - **`max_workers=2` 是 `claude_code` 的合理默认**（实测：更高的值会饿死最重的步骤）。当步骤轻时，调优它——把它暴露为一个输入。
 
-端到端模式见 [`docs/examples/fanout_example.py`](examples/fanout_example.py)。
+端到端模式见 `docs/examples/fanout_example.py`。
 
 ## 运维提示
 
@@ -725,10 +725,10 @@ Bolt 3 围绕这个循环交付了对话式编写序列：创建或更新脚本�
 ## 另见
 
 - [docs/workflow-scripts-authoring-guide.md](workflow-scripts-authoring-guide.md) — shim 契约深入讲解：`run_step`/`emit_output`、不重试的确定性义务、扇出与 `step_id`，以及 `reuse_terminal_id` 422 陷阱。
-- [`docs/examples/`](examples/) — 可运行脚本，每个都配一个对应的 e2e 测试：
-  - [`loop_example.py`](examples/loop_example.py) — 顺序循环，默认 `step_id` 计数器。
-  - [`conditional_example.py`](examples/conditional_example.py) — 分支，每个分支显式 `step_id`。
-  - [`fanout_example.py`](examples/fanout_example.py) — 通过 `ThreadPoolExecutor` 的并发扇出。
-  - [`loop_raw_http_example.py`](examples/loop_raw_http_example.py) — 同一个循环，无 shim，针对标识环境变量的裸 `urllib`。
-- [`examples/workflows/pr-health/`](../examples/workflows/pr-health/) — 一个确定性的 open-PR 健康评分器，含仅评论通知、一个按 epoch 限界的通知生命周期（固定宽限期、90 天再入冷却，以及超过即只能报告决策的生命周期上限）、一份日志可见的每 PR 决策记录，以及一个双周调度流示例。其 apply 模式由 plan 审批而非提示散文把关。
+- `docs/examples/` — 可运行脚本，每个都配一个对应的 e2e 测试：
+  - `loop_example.py` — 顺序循环，默认 `step_id` 计数器。
+  - `conditional_example.py` — 分支，每个分支显式 `step_id`。
+  - `fanout_example.py` — 通过 `ThreadPoolExecutor` 的并发扇出。
+  - `loop_raw_http_example.py` — 同一个循环，无 shim，针对标识环境变量的裸 `urllib`。
+- `examples/workflows/pr-health/` — 一个确定性的 open-PR 健康评分器，含仅评论通知、一个按 epoch 限界的通知生命周期（固定宽限期、90 天再入冷却，以及超过即只能报告决策的生命周期上限）、一份日志可见的每 PR 决策记录，以及一个双周调度流示例。其 apply 模式由 plan 审批而非提示散文把关。
 - [`skills/museloop-workflow/SKILL.md`](../skills/museloop-workflow/SKILL.md) — 面向 Agent 的、教授此生命周期的技能。

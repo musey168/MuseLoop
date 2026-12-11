@@ -59,12 +59,12 @@ description，但显式写出的值能让 profile 保持可移植，也让 profi
   server，并用 `type` 指明其传输方式（例如 `http` 或 `sse`），远程 server 还可选
   `headers` 用于鉴权。两样都不定义的条目是无效的。要看一个「用 header 鉴权且把
   密钥留在已提交的 profile 之外」的远程 URL MCP server 实例，见
-  [examples/serply-research](../examples/serply-research/README.md) 或
-  [examples/cooper-email-inbox](../examples/cooper-email-inbox/README.md)
+  examples/serply-research 或
+  examples/cooper-email-inbox
   （后者还给智能体一个比账号本身更窄的 key）；无密钥的例子见
-  [examples/deed-page-publisher](../examples/deed-page-publisher/README.md)；
+  examples/deed-page-publisher；
   「provision 资源并回报给 supervisor」的 worker 见
-  [examples/cohesivity-backend](../examples/cohesivity-backend/README.md)。
+  examples/cohesivity-backend。
 - `tools`（数组）、`toolAliases`（对象）与 `toolsSettings`（对象）：provider 的工具配置。
   `tools` 是 provider 自己的工具目录，原样透传给它；它不是 museloop 的允许名单，也不
   限制智能体可以调用什么。要做这种限制请用 `allowedTools` 或 `role`，对 museloop 自己

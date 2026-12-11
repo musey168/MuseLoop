@@ -8,7 +8,7 @@
 远程 museloop 把 museloop 搬到 AWS 上一台常开的 Linux 机器上。智能体在那边以 systemd
 运行。你的笔记本上只保留一扇望向它们的窗。
 
-本页是用户指南。参考搭建就是 [`examples/remote/ec2/`](../examples/remote/ec2/README.md)
+本页是用户指南。参考搭建就是 `examples/remote/ec2/`
 里的示例（PR #1316）。指南里会链接到那些文件去看细节。
 
 > **今天有什么。** 本指南用的是 **herdr 模式**。示例里也有 tmux 模式。实验性的
@@ -83,7 +83,7 @@ ssh-keygen -t ed25519 -f ~/.ssh/museloop-box_ed25519 -C museloop-box   # if you 
 ### 2. 创建 AWS 资源
 
 示例里没有任何东西会替你创建 AWS 资源。每条命令都要你自己跑。示例的
-[README](../examples/remote/ec2/README.md#quick-start) 里全都有；这里是简版。
+README 里全都有；这里是简版。
 
 **机器类型与镜像**（Ubuntu 24.04 arm64）：
 
@@ -97,8 +97,8 @@ aws ssm get-parameter --profile <profile> --region <region> \
 ```
 
 **实例角色。** 先填好
-[`iam/instance-role-policy.json.example`](../examples/remote/ec2/iam/instance-role-policy.json.example)，
-再读一下 [IAM 说明](../examples/remote/ec2/iam/README.md)。那里的 ARN 形式都标着
+`iam/instance-role-policy.json.example`，
+再读一下 IAM 说明。那里的 ARN 形式都标着
 「使用前请确认」。
 
 ```bash
@@ -158,7 +158,7 @@ aws ec2 describe-security-groups --profile <profile> --region <region> --group-i
 备份里含消息文本，所以要像对待机器本身那样对待那个桶。按顺序做：
 
 1. **创建 KMS key。** 用默认密钥策略时，角色的 `BackupKey` 语句（见
-   [IAM 说明](../examples/remote/ec2/iam/README.md)）就够用。如果你自己写密钥策略，
+   IAM 说明）就够用。如果你自己写密钥策略，
    要保留那条启用 IAM 策略的语句。
 
    ```bash
@@ -167,7 +167,7 @@ aws ec2 describe-security-groups --profile <profile> --region <region> --group-i
    ```
 
 2. **创建桶。** 它是私有的、带版本控制的、用那个 key 加密。先填好
-   [`iam/backup-bucket-policy.json.example`](../examples/remote/ec2/iam/backup-bucket-policy.json.example)。
+   `iam/backup-bucket-policy.json.example`。
    该策略只允许 TLS，且只允许使用这个 key 的上传。
 
    ```bash
@@ -240,7 +240,7 @@ git clone https://github.com/musey168/museloop.git /opt/museloop-box-src/museloo
 ```
 
 写出设置文件 `/opt/museloop-box-src/box-settings.env`，每行一个 `KEY=VALUE`。示例 README
-列出了每一项设置以及去哪儿找对应的校验和（[第 6 步](../examples/remote/ec2/README.md#6-first-login-and-your-ssh-key)）。
+列出了每一项设置以及去哪儿找对应的校验和（第 6 步）。
 下面这些是这里要紧的行：
 
 ```text
@@ -296,7 +296,7 @@ runuser -u museloop-herdr -- env HOME=/home/museloop-herdr sh -c \
 ### 4. 连接：在 SSM 里跑 SSH
 
 把下面这段放在笔记本 `~/.ssh/config` 里任何 `Host *` 块的上方。它就是
-[`ssh/config.snippet`](../examples/remote/ec2/ssh/config.snippet)，把你的 profile、
+`ssh/config.snippet`，把你的 profile、
 区域和密钥填进去：
 
 ```text
@@ -345,7 +345,7 @@ ssh museloop-box 'for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9889/healt
 
 然后**在机器上**以 `museloop-herdr` 身份登录各个智能体 CLI。不要从笔记本拷贝登录文件：
 - Bedrock 上的 Claude Code 使用实例角色。见
-  [`config/claude-settings.box.json.example`](../examples/remote/ec2/config/claude-settings.box.json.example)。
+  `config/claude-settings.box.json.example`。
 - Codex：`codex login --device-auth`。
 - GitHub：`gh auth login`，不要额外的 scope。
 - linux-arm64 上的 kiro-cli 尚未确认。
@@ -354,7 +354,7 @@ Claude Code 第一次在某个目录会问是否信任它，而 museloop 的启�
 在每个你要用的目录里打开一次 `claude`。绝不要信任整个 home。
 
 示例是按悉尼配的：它的 role 与设置里的模型 id 都以 `au.` 开头。在别的区域要改掉。见
-[悉尼的 Bedrock](../examples/remote/ec2/README.md#bedrock-in-sydney)。
+悉尼的 Bedrock。
 
 ### 6. 从笔记本接入
 
@@ -409,7 +409,7 @@ ssh -N museloop-box-dash
 - 给数据卷加上 EBS 快照，用于整机恢复。
 - home 本身是数据卷时，`box.env` 只存在于 `/etc/museloop-box/`。整机恢复前要手工
   复制出来。
-- 更多内容见示例的[备份与恢复](../examples/remote/ec2/README.md#backups-and-restore)。
+- 更多内容见示例的备份与恢复。
 
 **成本。** 账单的大头是实例。空闲时就把它停掉。停掉的机器仍然要为其卷和快照付费，
 所以先设一个预算告警。
@@ -421,7 +421,7 @@ aws ec2 start-instances --profile <profile> --region <region> --instance-ids <in
 
 **拆掉它。** 终止实例前先拿到一次 OK，删除任何数据（数据卷、快照、桶、KMS key）前
 再单独拿一次 OK。数据卷是刻意在终止后仍保留的。命令见示例的
-[拆除章节](../examples/remote/ec2/README.md#teardown-and-cost)。然后把 `museloop-box`
+拆除章节。然后把 `museloop-box`
 与 `museloop-box-dash` 两个条目从 `~/.ssh/config` 里删掉，跑 `ssh-keygen -R <instance-id>`，
 再跑 `herdr machine remove museloop-box`。
 
@@ -443,7 +443,7 @@ aws ec2 start-instances --profile <profile> --region <region> --instance-ids <in
 - **root 永远不信任机器用户的 home。** `bootstrap.sh` 拒绝 home 里的检出目录或设置
   文件，也拒绝那里的符号链接。
 
-完整清单见示例的[设计说明](../examples/remote/ec2/README.md#design-notes)。
+完整清单见示例的设计说明。
 
 ## 常见问题
 
@@ -506,7 +506,7 @@ tmux 模式。本指南用的是 herdr 模式。
 
 ## 相关
 
-- [`examples/remote/ec2/`](../examples/remote/ec2/README.md)：本指南所基于的示例。
-  [`AGENT-SETUP.md`](../examples/remote/ec2/AGENT-SETUP.md) 是写给智能体照着做的版本。
+- `examples/remote/ec2/`：本指南所基于的示例。
+  `AGENT-SETUP.md` 是写给智能体照着做的版本。
 - [museloop 里的 herdr](herdr.md) 与 [tmux](tmux.md)。
 - #1316：示例的 PR。#1310：它的 issue。#1238：Kubernetes 上的远程操控。

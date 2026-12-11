@@ -14,7 +14,7 @@ museloop 支持事件插件，用于响应服务端事件——会话与 termina
 
 **重要：** 目前的插件**只做观察**。它们收到事件时，对应动作*已经*发生，无法阻止、修改或拒绝 museloop 的操作。计划中的补充内容见[后续改进](#后续改进)。
 
-想直接试用，可以参考现成的示例插件：[`examples/plugins/`](../examples/plugins)。
+想直接试用，可以参考现成的示例插件：`examples/plugins/`。
 
 ## 快速上手：你的第一个插件事件
 
@@ -41,7 +41,7 @@ museloop 支持事件插件，用于响应服务端事件——会话与 termina
 
 ## 安装插件
 
-插件是随 `museloop.plugins` 入口点分发的标准 Python 包。安装插件意味着把该包装进 `museloop-server` 所运行的同一个 Python 环境，完成配置，然后重启服务。本节始终以 [`examples/plugins/museloop-discord`](../examples/plugins/museloop-discord) 这个 Discord 示例插件为例。
+插件是随 `museloop.plugins` 入口点分发的标准 Python 包。安装插件意味着把该包装进 `museloop-server` 所运行的同一个 Python 环境，完成配置，然后重启服务。本节始终以 `examples/plugins/museloop-discord` 这个 Discord 示例插件为例。
 
 ### 1. 安装插件包
 

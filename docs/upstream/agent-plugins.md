@@ -461,7 +461,7 @@ operator 包的 `mcp.json` 声明一个 server，`museloop-ops`，以
 列出的生成式 UI 组件，以及它们所搭载的 `CUSTOM` `museloop.generative_ui` 帧），
 一个 agent 通过 museloop 已经给它的 `emit_ui` 工具发送这些内容。它记录的线上追踪
 以及守护它的那些关卡存放在
-[`examples/ag-ui/museloop-dojo`](../examples/ag-ui/museloop-dojo/README.md#recorded-trace-and-drift-checks)，
+`examples/ag-ui/museloop-dojo`，
 因为一个生成的包只可持有它的清单、文档和技能。
 
 构建还会拒绝写下一个这样 pin：其已发布的 `museloop-ops-mcp-server` 没有为其 HTTP
@@ -705,7 +705,7 @@ CI 作业 `Agent Plugins dog-food (shift-left recording)` 在每次变更时运�
    且**没有为它生成子进程**（以 OpenCode 1.18.15 验证）。
 
 可运行的示例、离线对实时的断言矩阵、以及录制器，都在
-[`examples/agent-plugins/agent-plugins-dogfood/`](../examples/agent-plugins/agent-plugins-dogfood/README.md)。
+`examples/agent-plugins/agent-plugins-dogfood/`。
 
 **`museloop-agent-plugin-lifecycle` 不在此录制的演练范围之内**，该录制只安装
 `museloop`。它在 CI 中由 `make check-agent-plugin` 门控，且**由它自身携带的一个技能

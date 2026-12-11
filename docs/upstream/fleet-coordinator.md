@@ -4,15 +4,15 @@
 
 每台机器跑一个 museloop 节点，在一处协调整个机群。
 本指南解释架构、执行流程以及运维方式。
-可运行的代码在 [`examples/fleet/`](../examples/fleet/) 里；本文档讲的是「为什么」和「怎么做」。
+可运行的代码在 `examples/fleet/` 里；本文档讲的是「为什么」和「怎么做」。
 它是 issue
 [#349](https://github.com/musey168/museloop/issues/349) 的参考文档。
 
-> **机群示例的一部分。** 本指南记录了 [`examples/fleet/`](../examples/fleet/)
+> **机群示例的一部分。** 本指南记录了 `examples/fleet/`
 > —— 协调器基础部分（在 **#365** 中合入）及其 Web 面板
 > （`examples/fleet/panel/`，**#366**）。请与该目录自带的
-> [`README.md`](../examples/fleet/README.md) 和
-> [`panel/README.md`](../examples/fleet/panel/README.md) 一起阅读。
+> `README.md` 和
+> `panel/README.md` 一起阅读。
 
 > **这里的「机群」指多个 _museloop 节点_（机器）。** museloop 的
 > [MCP Apps](mcp-apps.md) 也用「机群」指 **一个** `museloop-server` 上的
@@ -262,7 +262,7 @@ sequenceDiagram
   loopback 之外，就要设置 **`MUSELOOP_PANEL_TOKEN`**——之后每个请求都需要这个共享
   密钥（HTTP Basic 密码或 `Bearer`）。它保护的是面板自己的端口；不会给它扇出到的
   节点加上鉴权，那些节点仍然依赖内网。参见
-  [`panel/README.md`](../examples/fleet/panel/README.md#security)。
+  `panel/README.md`。
 - **`MUSELOOP_ALLOWED_HOSTS` 不是鉴权。** 它是由 `TrustedHostMiddleware` 强制执行的
   `Host` 头允许名单（防 DNS rebinding 的缓解措施），既不是网络 / 端口暴露控制，也不是
   对等端鉴权。若要在节点前做真正的鉴权，请用 museloop 的 OAuth 层
@@ -273,7 +273,7 @@ sequenceDiagram
 
 ## 运维
 
-完整安装在 [`examples/fleet/README.md`](../examples/fleet/README.md) 里。简而言之：
+完整安装在 `examples/fleet/README.md` 里。简而言之：
 
 ```bash
 # 1. On each machine — become a fleet node:

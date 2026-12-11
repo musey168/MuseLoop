@@ -809,10 +809,10 @@ profile，给它加上 `delegateTools`；错误信息会点名要加哪些工具
 
 ## 示例 profile
 
-带 `role` 与 `allowedTools` 的完整可用示例见 [examples 目录](../examples/)：
+带 `role` 与 `allowedTools` 的完整可用示例见 examples 目录：
 
-- **[tool-restrictions/](../examples/tool-restrictions/)** —— supervisor/developer/reviewer
+- **tool-restrictions/** —— supervisor/developer/reviewer
   的 role 默认值加上一处显式的 `allowedTools` 覆盖，并逐次启动说明允许了什么、被拒了什么
-- **[assign/](../examples/assign/)** —— 带基于 role 的限制的 supervisor + worker 智能体
-- **[cross-provider/](../examples/cross-provider/)** —— 带逐智能体工具限制的混合 provider 工作流
-- **[codex-basic/](../examples/codex-basic/)** —— 软强制的 Codex 智能体
+- **assign/** —— 带基于 role 的限制的 supervisor + worker 智能体
+- **cross-provider/** —— 带逐智能体工具限制的混合 provider 工作流
+- **codex-basic/** —— 软强制的 Codex 智能体

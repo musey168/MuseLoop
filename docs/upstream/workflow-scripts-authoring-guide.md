@@ -278,15 +278,15 @@ identity fence.
 
 ## 示例
 
-[`docs/examples/`](examples/) 下的每个示例都端到端地演示了其中一种模式，并配有对应
+`docs/examples/` 下的每个示例都端到端地演示了其中一种模式，并配有对应
 的 e2e 测试证明它能跑：
 
-- [`loop_example.py`](examples/loop_example.py) —— 顺序循环，默认的 `step_id` 计数器。
-- [`conditional_example.py`](examples/conditional_example.py) —— 分支控制流，每个分支
+- `loop_example.py` —— 顺序循环，默认的 `step_id` 计数器。
+- `conditional_example.py` —— 分支控制流，每个分支
   显式的 `step_id`。
-- [`fanout_example.py`](examples/fanout_example.py) —— 通过 `ThreadPoolExecutor` 并发
+- `fanout_example.py` —— 通过 `ThreadPoolExecutor` 并发
   扇出，每个分片显式的 `step_id`（上面那条扇出规则的实际应用）。
-- [`loop_raw_http_example.py`](examples/loop_raw_http_example.py) —— **完全没有**
+- `loop_raw_http_example.py` —— **完全没有**
   `museloop_workflow` 导入的**同样**循环形态，直接用裸 `urllib` 对着
   `museloop workflow run` 注入的身份环境变量发请求。它证明壳层是一种便利而不是要求 ——
   脚本完全可以跳过它，自己去和 `/terminals/run-step` 说话。

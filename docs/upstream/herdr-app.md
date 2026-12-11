@@ -38,7 +38,7 @@ herdr-core 会话默认名为 `museloop`。要使用另一个名字，运行 `mu
 
 ## 一个专用的 museloop 窗口
 
-如果你把 museloop 作为机器添加到主窗口中，它的会话会与你自己的工作混在一起。[`examples/herdr-app-museloop-window/`](../examples/herdr-app-museloop-window/) 是一个示例，展示了第二个 Herdr 窗口，它有自己的 app home 和自己的 herdr-core 会话。那个窗口只列出 museloop。它的 [README](../examples/herdr-app-museloop-window/README.md) 以快速开始（前置条件、安装、打开、移除）开篇，并涵盖每个选项、应用切换器名称与图标、升级与卸载。窗口的每个区域各司其职：
+如果你把 museloop 作为机器添加到主窗口中，它的会话会与你自己的工作混在一起。`examples/herdr-app-museloop-window/` 是一个示例，展示了第二个 Herdr 窗口，它有自己的 app home 和自己的 herdr-core 会话。那个窗口只列出 museloop。它的 README 以快速开始（前置条件、安装、打开、移除）开篇，并涵盖每个选项、应用切换器名称与图标、升级与卸载。窗口的每个区域各司其职：
 
 - **Sessions 和 Agents**，左侧边栏的两个区块。Sessions 为每个 museloop 会话列出一行（一个状态字形、它的名字，以及对于需要你处理或存在未读回复的会话，一个 `!` 方块或绿点；不绘制文字，文字在 tooltip 中），列表保持稳定顺序，最旧的会话在前，因此某个状态变化时不会有行跳动（标记、状态栏计数及其过滤器承载了注意提示）。Agents 把选中的会话显示为谁启动了谁的一棵树，每个 agent 一行，命名与其 Herdr tab 相同。某个状态的词（done、idle、working）在该行的 tooltip 中，放不下的名字以省略号结尾；拖动侧边栏边缘可将其加宽。它会列出会话的每个 agent；只有超过 12 个 agent 的会话才会把最深的 worker 折叠为 “N workers”，而某个 worker 上的图钉会把它对应的 tab 放到顶部栏。
 
@@ -50,7 +50,7 @@ herdr-core 会话默认名为 `museloop`。要使用另一个名字，运行 `mu
 
 - **状态栏**统计会话、正在询问的会话、回复和工作中的会话。每个计数都会过滤 Sessions 区块，它的 `?` 按钮解释这些计数的含义。
 
-**用 AI 起草**（标记为“proposed”）从某个作者会话填充调度或工作流表单，窗口随后会删除该会话。你需要自己配置这个作者：`draftProfile` 必须指定一个 museloop agent profile，该 profile 声明恰好一个 MCP server，即 `museloop-mcp-server`，不设 `native_agent`，并运行在一个已安装且列在 `draftProviders` 中的原生（非 install-time）provider 上。窗口通过 museloop 机器上的 `curl` 读取 museloop。请求体（消息、调度 prompt、工作流源码、运行输入以及 Draft 描述）在 curl 运行期间会于 museloop 机器上的 `ps` 中可见，而环境变量值绝不会被发送。它需要一台处于 `herdr-app` 后端且不带 auth token 的 museloop-server。参见该示例的 [README](../examples/herdr-app-museloop-window/README.md) 了解前置条件、拓扑、限制与故障排查，以及它的 [CHECKLIST](../examples/herdr-app-museloop-window/CHECKLIST.md) 了解分步测试。
+**用 AI 起草**（标记为“proposed”）从某个作者会话填充调度或工作流表单，窗口随后会删除该会话。你需要自己配置这个作者：`draftProfile` 必须指定一个 museloop agent profile，该 profile 声明恰好一个 MCP server，即 `museloop-mcp-server`，不设 `native_agent`，并运行在一个已安装且列在 `draftProviders` 中的原生（非 install-time）provider 上。窗口通过 museloop 机器上的 `curl` 读取 museloop。请求体（消息、调度 prompt、工作流源码、运行输入以及 Draft 描述）在 curl 运行期间会于 museloop 机器上的 `ps` 中可见，而环境变量值绝不会被发送。它需要一台处于 `herdr-app` 后端且不带 auth token 的 museloop-server。参见该示例的 README 了解前置条件、拓扑、限制与故障排查，以及它的 CHECKLIST 了解分步测试。
 
 - 在运行应用的机器上，从该文件夹运行 `install.sh`。当 museloop 运行在另一台机器上时使用 `--museloop-ssh-host <host>`，当 museloop 跑在与应用相同的机器上时使用 `--local`。`install.sh --help` 会列出每个选项。
 - 安装程序需要 `jq` 和 `hc` 0.1.21 或更高版本，且不从网络抓取任何内容。它会写一个启动器，默认位于 `~/.local/bin` 的 `herdr-museloop`，并在 macOS 上把 Herdr 应用的一份副本命名为 `museloop.app` 写入 `~/Applications`，这样 Dock 和 Cmd+Tab 都会显示 museloop（`--no-app-copy` 可跳过它）。Herdr 的更新器会在那份副本内运行，并可能用一个原版 Herdr bundle 替换它；启动器随后会在打开窗口前重新构建它。安装程序会读取 Herdr `main` 布局的两种形态：0.1.20 之前的那一种，以及 0.1.20 带来的那一种。

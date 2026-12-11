@@ -328,7 +328,7 @@ profile 目录或主机条目）：具名的 `event:` 行、snake_case 数据、
 
 ## 验证
 
-[`examples/ag-ui/ag-ui-stock-client-live/verify-ambient.mjs`](../examples/ag-ui/ag-ui-stock-client-live/verify-ambient.mjs)
+`examples/ag-ui/ag-ui-stock-client-live/verify-ambient.mjs`
 对一致性测试（`test/api/test_agui_stream_conformance.py`）在设置了
 `MUSELOOP_AGUI_CAPTURE_DIR` 时捕获的每一条流，以及针对 `POST /agui/v1/stream` 的
 一次实时 `HttpAgent` run，运行固定版本的 `@ag-ui/client` 的 `verifyEvents`。
@@ -430,14 +430,14 @@ data: {"type": "RAW", "source": "museloop", "subagentRunId": "terminal:<id>",
 
 ### 实时验证
 
-[`examples/ag-ui/ag-ui-dashboard/`](../examples/ag-ui/ag-ui-dashboard) 是一个无需凭据、
+`examples/ag-ui/ag-ui-dashboard/` 是一个无需凭据、
 可直接运行的演示：`run.sh` 启动一个启用了该表面的 `museloop-server`，`showcase.sh`
 通过 `emit_ui` 驱动全部六个允许名单组件加一次不在名单上的拒绝，并以 `CUSTOM`
 `museloop.generative_ui` 帧确实到达实时 SSE 流为准（所以它同时充当部署冒烟测试）。
 用随附的 [`agui-author`](../skills/agui-author/SKILL.md) skill 教会智能体这些组件词汇。
 
 一个渲染这条流的**标准浏览器客户端**——无依赖的
-[`examples/ag-ui/ag-ui-eventsource-viewer/`](../examples/ag-ui/ag-ui-eventsource-viewer)——
+`examples/ag-ui/ag-ui-eventsource-viewer/`——
 是适配器层的证明。它的演示 GIF **由构建生成**（shift-left）：录制器驱动六个组件
 加一次不在名单上的拒绝，断言每个都渲染成功后才导出 GIF，因此当「流→组件」契约漂移时
 CI 会失败。
@@ -684,16 +684,16 @@ print(dashboard.supervisor_snapshot())
 
 每个构造在 `examples/` 下都有一个可运行示例：
 
-- [`agui-supervisor-dashboard/`](../examples/ag-ui/ag-ui-supervisor-dashboard/) - SupervisorDashboardStream 的组合
-- [`agui-session-timeline/`](../examples/ag-ui/ag-ui-session-timeline/) - MultiAgentSessionTimeline 的委派跟踪
-- [`agui-handoff-approval/`](../examples/ag-ui/ag-ui-handoff-approval/) - 人在环中的审批（CI + 实时流程）
-- [`agui-cross-provider-sync/`](../examples/ag-ui/ag-ui-cross-provider-sync/) - CrossProviderStateSync 的收敛
-- [`agui-stock-client-live/`](../examples/ag-ui/ag-ui-stock-client-live/) - 标准 AG-UI run 平面（POST /agui/v1/run）
+- `agui-supervisor-dashboard/` - SupervisorDashboardStream 的组合
+- `agui-session-timeline/` - MultiAgentSessionTimeline 的委派跟踪
+- `agui-handoff-approval/` - 人在环中的审批（CI + 实时流程）
+- `agui-cross-provider-sync/` - CrossProviderStateSync 的收敛
+- `agui-stock-client-live/` - 标准 AG-UI run 平面（POST /agui/v1/run）
 
 ### 每个特性的 shift-left 视频证据
 
 每个新的 L2 构造都随附一段**带门禁的**演示录制——这是工作证明，不是装饰。
-[`examples/ag-ui/ag-ui-construct-demos/tools/`](../examples/ag-ui/ag-ui-construct-demos/tools/)
+`examples/ag-ui/ag-ui-construct-demos/tools/`
 里的录制器运行该构造自己的断言示例（就是上面的 `run.sh`，处于离线/合成模式——没有
 真实 provider、没有网络、没有密钥），并且**只有**在示例以 `0` 退出并打印出 `PASS`
 标记时才产出 GIF。如果构造回归，示例会以非零码退出，录制器失败，CI 变红

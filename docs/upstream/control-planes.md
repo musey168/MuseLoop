@@ -97,7 +97,7 @@ museloop fleet status
 
 集群那一侧是一个参考实现，而不是 museloop 的一部分：这些命令讲四条 HTTP 路由，
 完全不懂 Kubernetes，所以任何提供这些路由的调度器都可以被它们驱动。见
-[`examples/museloop-clusters/kubernetes/eks/`](../examples/museloop-clusters/kubernetes/eks/)
+`examples/museloop-clusters/kubernetes/eks/`
 了解 broker、清单与契约本身。
 
 ## `museloop-ops-mcp` 服务器
@@ -160,7 +160,7 @@ uvx --from git+https://github.com/musey168/museloop.git@main museloop-ops-mcp-se
 事实来源。
 
 想跑一遍完整生命周期的可运行演示——发现、启动、轮询就绪、跟进、读输出、关停——见
-[`examples/ops-mcp/`](../examples/ops-mcp/)。那里还记录了这条外部平面与会话内编排
+`examples/ops-mcp/`。那里还记录了这条外部平面与会话内编排
 之间的边界，以及 `launch_session` 因为在 provider 就绪之前就返回、所以必须轮询就绪
 这件事。
 
