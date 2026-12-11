@@ -25,7 +25,7 @@ museloop 是本地单用户的 agent 调度引擎，跑在 Musey 的 8GB Mac 上
 | synchronous | NORMAL |
 | busy_timeout | ≥ 5000ms（必设） |
 | 写入路径 | 单一写入口（事件循环串行化） |
-| 迁移 | `schema_migrations` 表 + 序号 `.sql` 文件，启动幂等执行 |
+| 迁移 | `migrations` 表 + 序号 `.sql` 文件，启动幂等执行 |
 
 配两条纪律：写队列必须串行（`busy_timeout` 只是保险不是主力）；保留期必须有上限，
 SQLite 文件不会因为删行自动缩小，需要定期 `VACUUM INTO` 或 `auto_vacuum=INCREMENTAL`。

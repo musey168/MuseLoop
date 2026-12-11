@@ -83,7 +83,7 @@ Sortie 给的唯一解法是手工迁移步骤。
 - tracker 读失败时年龄 pass 照跑（Sortie `internal/orchestrator/reconcile.go:1053-1059`）。
 
 **坑**：活动锚点不要用目录 mtime（Sortie 明确拒绝，hook 与 agent 会改它）；
-用「该工单最后一次 run 的完成时间」，再退一步用 `.sortie/scm.json` 的 `pushed_at`。
+用「该工单最后一次 run 的完成时间」，再退一步用 `.museloop/handoff.json` 的 `pushed_at`。
 删除不可逆，目录里可能有未推送的 commit——`before_remove` 钩子必须照走。
 
 ### 缺点 4：除 `ci_failure` 外，反应配置在热重载时不生效

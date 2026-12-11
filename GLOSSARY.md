@@ -73,9 +73,9 @@ Codex CLI 的常驻子进程接口，走 JSON-RPC。museloop 只开一个，
 
 ## 存储层
 
-**`.sortie/scm.json`**
-agent 或钩子写的 PR 身份文件：分支、sha、推送时间、PR 号、owner、repo。
-编排器靠它接管后续反馈。
+**`.museloop/handoff.json`**
+agent 或钩子写的 PR 身份文件：`pr_number`、`repo`、`branch`、`sha`、`pushed_at`、`url`。
+编排器靠它接管后续反馈；文件缺失时编排器报错"反馈接不上"，不静默忽略。
 
 **单一写入口**
 所有状态写入收敛到一处串行执行。SQLite WAL 同时只允许一个写者，

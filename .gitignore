@@ -1,1 +1,18 @@
 .DS_Store
+
+# 构建产物
+/muse
+/dist/
+
+# 本机状态
+.museloop/
+*.db
+*.db-wal
+*.db-shm
+
+# 工作区里的引擎私有目录（工作区本身在仓库外，这里兜底）
+**/.museloop/
+
+# 环境与密钥
+.env
+.secrets/

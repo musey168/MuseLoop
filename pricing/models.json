@@ -1,0 +1,6 @@
+{
+  "version": "unset",
+  "updated_at": "",
+  "note": "价格表由人工对照官方定价页整理，初始为空。填入前 museloop 不会计算成本。见 docs/adr/0015-定价表随仓库走.md",
+  "models": {}
+}
