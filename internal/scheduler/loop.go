@@ -115,7 +115,7 @@ func (l *Loop) Tick(ctx context.Context) {
 
 	// ② 认领 + 派工：有空槽才认领一张，交给受限 goroutine 跑回合。
 	if l.freeSlots() > 0 {
-		id, err := claimNextFileTodo(ctx, l.cfg.Store, l.cfg.Holder, l.cfg.LeaseTTL)
+		id, err := claimNextCandidate(ctx, l.cfg.Store, l.cfg.Holder, l.cfg.LeaseTTL, l.cfg.Filter)
 		switch {
 		case err == nil:
 			l.launch(ctx, id)
