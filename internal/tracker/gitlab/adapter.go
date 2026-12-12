@@ -34,7 +34,7 @@ type Config struct {
 	UserAgent  string          // 可选
 	HTTP       *http.Client    // 可选
 	MaxPages   int             // 可选；分页上限
-	MaxRetries int             // 可选；重试上限
+	MaxRetries *int            // 可选；nil 用默认 3 次，指向 0 表示不重试，n 表示重试 n 次
 	Backoff    []time.Duration // 可选；重试退避
 }
 
@@ -72,8 +72,6 @@ func (a *Adapter) Name() string { return "gitlab" }
 // projectPath 返回 URL 编码后的项目路径（整段编码一次，子组斜杠不被拆开）。
 func (a *Adapter) projectPath() string { return url.PathEscape(a.project) }
 
-func (a *Adapter) host() string { return a.client.host() }
-
 // Fetch 拉取项目里的 issue（含已关闭，task/incident 除外）成统一工单。
 // 只对有评论的 issue 才额外拉 notes，避免无谓请求。
 func (a *Adapter) Fetch(ctx context.Context) ([]model.Ticket, error) {
@@ -104,13 +102,26 @@ func (a *Adapter) fetch(ctx context.Context, since time.Time) ([]model.Ticket, e
 			continue // 列表接口偶尔混入非 issue 工单，跳过
 		}
 		var notes []rawNote
+		notesUnavailable := false
 		if issue.UserNotesCount > 0 {
 			notes, err = a.fetchNotes(ctx, strconv.Itoa(issue.IID))
 			if err != nil {
-				return nil, err
+				// 匿名读公开项目时 notes 接口要求登录（401）。此时保留 issue 本体，
+				// 把评论标为不可得并记可见告警，不拖垮整批；有 token 时走正常路径。
+				if isAuthError(err) {
+					a.warnNotesUnavailable(strconv.Itoa(issue.IID), err)
+					notes = nil
+					notesUnavailable = true
+				} else {
+					return nil, err
+				}
 			}
 		}
-		tickets = append(tickets, Normalize(a.host(), a.project, issueMap, issue, notes))
+		tk := Normalize(a.client.rawBase(), a.project, issueMap, issue, notes)
+		if notesUnavailable {
+			markCommentsUnavailable(&tk)
+		}
+		tickets = append(tickets, tk)
 	}
 	return tickets, nil
 }
@@ -130,13 +141,19 @@ func (a *Adapter) FetchOne(ctx context.Context, id string) (model.Ticket, error)
 		return model.Ticket{}, err
 	}
 	if issue.IssueType != "" && issue.IssueType != "issue" {
-		return model.Ticket{}, &APIError{Kind: "not_found", Message: "编号 " + iid + " 是 " + issue.IssueType + "，不是 issue"}
+		return model.Ticket{}, &APIError{Kind: KindNotFound, Message: "编号 " + iid + " 是 " + issue.IssueType + "，不是 issue"}
 	}
 	notes, err := a.fetchNotes(ctx, iid)
 	if err != nil {
+		if isAuthError(err) {
+			a.warnNotesUnavailable(iid, err)
+			tk := Normalize(a.client.rawBase(), a.project, issueMap, issue, nil)
+			markCommentsUnavailable(&tk)
+			return tk, nil
+		}
 		return model.Ticket{}, err
 	}
-	return Normalize(a.host(), a.project, issueMap, issue, notes), nil
+	return Normalize(a.client.rawBase(), a.project, issueMap, issue, notes), nil
 }
 
 // Sink 接收归一后的工单落库。*store.Store 的 SyncIssue 方法满足它。
@@ -193,7 +210,10 @@ func (a *Adapter) fetchNotes(ctx context.Context, iid string) ([]rawNote, error)
 	for _, raw := range raws {
 		var n rawNote
 		if err := json.Unmarshal(raw, &n); err != nil {
-			return nil, &APIError{Kind: "payload", Message: "解析评论失败：" + err.Error()}
+			return nil, &APIError{Kind: KindPayload, Message: "解析评论失败：" + err.Error()}
+		}
+		if n.System {
+			continue // GitLab 的 notes 列表混入系统记录，客户端剔除，只留人写的评论
 		}
 		notes = append(notes, n)
 	}
@@ -216,15 +236,35 @@ func (a *Adapter) warnPagination(err error) {
 	}
 }
 
+// isAuthError 判断是否是认证类错误（匿名读 notes 的 401 属于这类）。
+func isAuthError(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.Kind == KindAuth
+}
+
+// warnNotesUnavailable 记一条可见告警：该工单评论本次不可得，但 issue 本体已保留。
+func (a *Adapter) warnNotesUnavailable(iid string, err error) {
+	log.Printf("GitLab %s 工单 #%s：评论不可得（保留 issue 本体，评论留空）：%v", a.project, iid, err)
+}
+
+// markCommentsUnavailable 把工单标记为「评论未取到」：Comments 保持 nil，并在 extra 留痕。
+func markCommentsUnavailable(tk *model.Ticket) {
+	tk.Comments = nil
+	if tk.Extra == nil {
+		tk.Extra = map[string]any{}
+	}
+	tk.Extra["_comments_unavailable"] = true
+}
+
 // decodeIssue 把原始 JSON 同时解成原始对象（进 extra）与结构化字段（进最小集）。
 func decodeIssue(raw json.RawMessage) (map[string]any, rawIssue, error) {
 	var issueMap map[string]any
 	if err := json.Unmarshal(raw, &issueMap); err != nil {
-		return nil, rawIssue{}, &APIError{Kind: "payload", Message: "解析 issue 原始 JSON 失败：" + err.Error()}
+		return nil, rawIssue{}, &APIError{Kind: KindPayload, Message: "解析 issue 原始 JSON 失败：" + err.Error()}
 	}
 	var issue rawIssue
 	if err := json.Unmarshal(raw, &issue); err != nil {
-		return nil, rawIssue{}, &APIError{Kind: "payload", Message: "解析 issue 字段失败：" + err.Error()}
+		return nil, rawIssue{}, &APIError{Kind: KindPayload, Message: "解析 issue 字段失败：" + err.Error()}
 	}
 	return issueMap, issue, nil
 }

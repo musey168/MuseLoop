@@ -6,7 +6,7 @@
   "description": "正文内容：复现步骤见下。",
   "state": "opened",
   "issue_type": "issue",
-  "web_url": "https://gitlab.com/musey168/museloop/-/issues/123",
+  "web_url": "https://gitlab.com/musey168/museloop/-/work_items/123",
   "labels": ["bug", "priority:1"],
   "assignees": [
     {"id": 10, "username": "alice"}
