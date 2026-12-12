@@ -11,6 +11,10 @@ import (
 // RunEventFailed 是「运行失败」事件类型：交接校验不过等失败态写入 run_events 供运行历史回查。
 const RunEventFailed = "failed"
 
+// RunEventWriteback 是「写回平台」事件类型（#81）：状态/评论成功或失败写回 GitHub 时留痕，
+// 写回失败只记此事件，不影响本地状态。
+const RunEventWriteback = "writeback"
+
 // 门禁命令的运行事件类型：每条命令跑完都落一条，成功失败都进产物快照（#77）。
 const (
 	RunEventGatePass = "gate_pass"

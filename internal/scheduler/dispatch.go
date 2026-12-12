@@ -112,7 +112,7 @@ func Dispatch(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (Disp
 	if err != nil {
 		return report, err
 	}
-	handoff, err := advanceHandoff(ctx, cfg.Store, issueID, out.Workspace.Path)
+	handoff, err := advanceHandoff(ctx, cfg.Store, cfg.Writers, issueID, out.Workspace.Path)
 	if err != nil {
 		return report, err
 	}

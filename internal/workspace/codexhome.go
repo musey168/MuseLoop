@@ -71,8 +71,10 @@ func CreateCodexHome(wsPath string, p CodexProvider) (string, error) {
 
 // configTOML 拼出私有 home 的 config.toml 内容；projectPath 是工作区真实路径，
 // 作为 [projects."<path>"] 的键，确保 codex 按真实 cwd 命中这条 untrusted 记录。
+// 始终输出 [sandbox_workspace_write] 段并开 network_access：阶段一「提 PR」要求 agent
+// 能在沙箱内 git push、gh pr create 出网，而 workspace-write 默认断网。
 // writableRoots 是沙箱 workspace-write 之外仍要放行写入的目录（如链接 worktree 的 git
-// 公共目录），非空时写入 [sandbox_workspace_write] 段，否则不出现该段。
+// 公共目录），非空时才写进该段的 writable_roots。
 func (p CodexProvider) configTOML(projectPath string, writableRoots []string) string {
 	var b strings.Builder
 	b.WriteString("# 由 museloop 生成：本工单工作区的私有 CODEX_HOME，删工作区即一并删除。\n")
@@ -81,8 +83,10 @@ func (p CodexProvider) configTOML(projectPath string, writableRoots []string) st
 	fmt.Fprintf(&b, "model = %q\n", p.Model)
 	// workspace-write 让 agent 能改代码，也促使 codex 触发项目信任记账——正好验证它只记到私有 home。
 	b.WriteString("sandbox_mode = \"workspace-write\"\n\n")
+	// 阶段一「提 PR」的必要条件：agent 要在沙箱内 push 分支、开 PR，必须放行网络。
+	// 该段无论有无 writable_roots 都写出，writable_roots 仅按需出现。
+	b.WriteString("[sandbox_workspace_write]\n")
 	if len(writableRoots) > 0 {
-		b.WriteString("[sandbox_workspace_write]\n")
 		b.WriteString("writable_roots = [")
 		for i, root := range writableRoots {
 			if i > 0 {
@@ -90,8 +94,9 @@ func (p CodexProvider) configTOML(projectPath string, writableRoots []string) st
 			}
 			b.WriteString(tomlString(root))
 		}
-		b.WriteString("]\n\n")
+		b.WriteString("]\n")
 	}
+	b.WriteString("network_access = true\n\n")
 	fmt.Fprintf(&b, "[model_providers.%s]\n", p.Name)
 	fmt.Fprintf(&b, "name = %q\n", p.Name)
 	fmt.Fprintf(&b, "base_url = %q\n", p.BaseURL)
