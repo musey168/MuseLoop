@@ -231,3 +231,35 @@ func TestReconcileWritebackOutboxFillsGaps(t *testing.T) {
 		t.Fatalf("补偿条目应成功写回 2 条：done=%d failed=%d err=%v", done, failedCnt, err)
 	}
 }
+
+// TestReconcileWritebackOutboxIncludesGitLab：崩溃补偿扫描不只 GitHub，也要补 GitLab 票。
+func TestReconcileWritebackOutboxIncludesGitLab(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t)
+	const repoURL = "https://gitlab.example.com/o/r"
+	id, err := st.SyncIssue(ctx, store.IssueInput{
+		Ticket: model.Ticket{ID: "gitlab.example.com/o/r#9", Title: "GitLab 票", State: "open",
+			RepoURL: repoURL, Extra: map[string]any{}},
+		Source: gitlabSource, Status: "waiting_human",
+	})
+	if err != nil {
+		t.Fatalf("落 GitLab 票失败：%v", err)
+	}
+
+	w := &recordingWriter{}
+	now := time.Now()
+	n, err := reconcileWritebackOutbox(ctx, st, map[string]tracker.Writer{gitlabSource: w}, nil, now)
+	if err != nil {
+		t.Fatalf("补偿扫描失败：%v", err)
+	}
+	if n != 1 {
+		t.Fatalf("应补入队 1 张 GitLab 票，得到 %d", n)
+	}
+	done, failed, err := processDueWritebacks(ctx, st, map[string]tracker.Writer{gitlabSource: w}, nil, now, defaultOutboxConfig())
+	if err != nil || done != 1 || failed != 0 {
+		t.Fatalf("GitLab 补偿条目应成功写回：done=%d failed=%d err=%v", done, failed, err)
+	}
+	if _, ok, _ := st.GetWriteback(ctx, id); !ok {
+		t.Fatal("GitLab 票应留下写回记录")
+	}
+}

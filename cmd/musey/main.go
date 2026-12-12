@@ -31,6 +31,7 @@ import (
 	"github.com/musey168/museloop/internal/store"
 	"github.com/musey168/museloop/internal/tracker"
 	"github.com/musey168/museloop/internal/tracker/github"
+	"github.com/musey168/museloop/internal/tracker/gitlab"
 	"github.com/musey168/museloop/internal/workspace"
 )
 
@@ -402,7 +403,11 @@ func startDispatchLoop(ctx context.Context, cfg *config.Config, st *store.Store,
 	cwd, _ := os.Getwd()
 	interval := tickInterval()
 	githubRepos := githubReposForLoop(context.Background(), st, loc)
+	gitlabRepos := gitlabReposForLoop(context.Background(), st, loc, cfg.GitLab)
 	repoWriters, writers := buildWritebackTargets(githubRepos)
+	glRepoWriters, glWriters := buildGitLabWritebackTargets(gitlabRepos)
+	mergeWriterMaps(repoWriters, glRepoWriters)
+	mergeWriterMaps(writers, glWriters)
 	loop, err := scheduler.NewLoop(scheduler.LoopConfig{
 		RunOne: scheduler.RunOneConfig{
 			Store:         st,
@@ -427,6 +432,7 @@ func startDispatchLoop(ctx context.Context, cfg *config.Config, st *store.Store,
 			},
 		},
 		GitHubRepos: githubRepos,
+		GitLabRepos: gitlabRepos,
 		Interval:    interval,
 		OnTick:      engine.MarkTick,
 		// 停机时等待在飞派工收尾的上限，与 serve 的 HTTP 关闭上限一致。
@@ -533,6 +539,221 @@ func parseGitHubRepo(repoURL string) (owner, name string, ok bool) {
 	return parts[0], parts[1], true
 }
 
+// gitlabReposForLoop 推导主循环要同步的 GitLab 源（#82）：项目 default_repo / project_repos
+// 与本机 checkout 的 remote 都算，只有非 github.com 且明确是 GitLab 的远端才收：
+// host 含 gitlab，或主机与 gitlab.url 一致；gitlab.project 再补充一个显式项目。
+// 同一 host/project 只同步一次，优先保留带项目归属的那条。
+func gitlabReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator, cfg config.GitLabConfig) []scheduler.GitLabRepo {
+	var out []scheduler.GitLabRepo
+	seen := map[string]int{}
+	token := gitlabTokenFromEnv(cfg.TokenEnv)
+
+	addRepo := func(r scheduler.GitLabRepo, projectID string) {
+		r.Project = strings.Trim(strings.TrimSpace(r.Project), "/")
+		r.BaseURL = strings.TrimRight(strings.TrimSpace(r.BaseURL), "/")
+		if r.BaseURL == "" {
+			r.BaseURL = "https://gitlab.com"
+		}
+		if r.Project == "" {
+			return
+		}
+		r.Token = token
+		key := repo.NormalizeRemote(scheduler.GitLabRepoURL(r))
+		if i, ok := seen[key]; ok {
+			if out[i].ProjectID == "" && projectID != "" {
+				out[i].ProjectID = projectID
+			}
+			return
+		}
+		r.ProjectID = projectID
+		seen[key] = len(out)
+		out = append(out, r)
+	}
+	addRemote := func(raw, projectID string) {
+		r, ok := gitlabSourceFromRemote(raw, cfg)
+		if !ok {
+			return
+		}
+		addRepo(r, projectID)
+	}
+
+	// 先按项目登记（能带上项目归属），再按本机 checkout 的 remote 兜底。
+	projects, err := st.ListActiveProjects(ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "提示：读取项目失败，GitLab 同步未启用：%v\n", err)
+	}
+	for _, p := range projects {
+		urls := []string{}
+		if strings.TrimSpace(p.DefaultRepoURL) != "" {
+			urls = append(urls, p.DefaultRepoURL)
+		}
+		if _, repos, gerr := st.GetProject(ctx, p.ID); gerr == nil {
+			for _, r := range repos {
+				urls = append(urls, r.RepoURL)
+			}
+		}
+		for _, u := range urls {
+			addRemote(u, p.ID)
+		}
+	}
+	if loc != nil {
+		for _, co := range loc.Checkouts() {
+			pid, _ := loc.ProjectFor(co.Path)
+			for _, remote := range co.Remotes {
+				addRemote(remote, pid)
+			}
+		}
+	}
+	// 配置里显式指定的项目：补充没有项目登记 / 本机 checkout 的 GitLab 源。
+	if project := strings.TrimSpace(cfg.Project); project != "" {
+		base := strings.TrimSpace(cfg.URL)
+		if base == "" {
+			base = "https://gitlab.com"
+		}
+		addRepo(scheduler.GitLabRepo{Project: project, BaseURL: base}, "")
+	}
+	return out
+}
+
+// gitlabSourceFromRemote 判断一个仓库远端是否是 GitLab 源并拆成适配器配置。
+// 只收非 github.com、且 host 含 gitlab 或与 gitlab.url 主机一致的远端，
+// 避免把 example.com/o/r 这类普通远端误当 GitLab。
+func gitlabSourceFromRemote(raw string, cfg config.GitLabConfig) (scheduler.GitLabRepo, bool) {
+	host, projectPath, scheme, ok := parseGitLabRemote(raw)
+	if !ok || strings.EqualFold(host, "github.com") || !validProjectPath(projectPath) {
+		return scheduler.GitLabRepo{}, false
+	}
+	siteHost, siteBase := gitlabSite(cfg.URL)
+	explicitHost := strings.EqualFold(host, siteHost)
+	if !explicitHost && !strings.Contains(strings.ToLower(host), "gitlab") {
+		return scheduler.GitLabRepo{}, false
+	}
+	base := siteBase
+	if !explicitHost {
+		base = scheme + "://" + host
+	}
+	return scheduler.GitLabRepo{Project: projectPath, BaseURL: base}, true
+}
+
+// parseGitLabRemote 把仓库远端拆成 host / 项目路径 / 协议：
+// 支持 https、ssh、scp（git@host:path）以及归一化后的 host/path。
+func parseGitLabRemote(raw string) (host, projectPath, scheme string, ok bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", "", "", false
+	}
+	switch {
+	case strings.Contains(s, "://"):
+		u, err := url.Parse(s)
+		if err != nil || u.Host == "" {
+			return "", "", "", false
+		}
+		host = u.Hostname()
+		// 只有 HTTP(S) 远端的端口是站点端口；ssh:// 的端口是 SSH 端口，不能拿来拼 API 地址。
+		if p := u.Port(); p != "" && (strings.EqualFold(u.Scheme, "http") || strings.EqualFold(u.Scheme, "https")) {
+			host += ":" + p
+		}
+		scheme = strings.ToLower(u.Scheme)
+		if scheme != "http" {
+			scheme = "https"
+		}
+		projectPath = strings.Trim(u.Path, "/")
+	case strings.Contains(s, "@") && strings.Contains(s, ":"):
+		at := strings.Index(s, "@")
+		rest := s[at+1:]
+		colon := strings.Index(rest, ":")
+		if colon <= 0 {
+			return "", "", "", false
+		}
+		host = rest[:colon]
+		projectPath = rest[colon+1:]
+		scheme = "https"
+	default:
+		slash := strings.Index(s, "/")
+		if slash <= 0 {
+			return "", "", "", false
+		}
+		host = s[:slash]
+		projectPath = s[slash+1:]
+		scheme = "https"
+	}
+	projectPath = strings.Trim(strings.TrimSuffix(strings.Trim(projectPath, "/"), ".git"), "/")
+	if host == "" || projectPath == "" {
+		return "", "", "", false
+	}
+	return host, projectPath, scheme, true
+}
+
+// validProjectPath 要求至少 namespace/project 两段；单个仓库名不是 GitLab 项目路径。
+func validProjectPath(p string) bool {
+	parts := strings.Split(strings.Trim(p, "/"), "/")
+	if len(parts) < 2 {
+		return false
+	}
+	for _, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// gitlabSite 返回配置的 GitLab 站点主机（含端口）与归一化根地址；缺省为 gitlab.com。
+func gitlabSite(raw string) (host, base string) {
+	base = strings.TrimRight(strings.TrimSpace(raw), "/")
+	if base == "" {
+		base = "https://gitlab.com"
+	}
+	if !strings.Contains(base, "://") {
+		base = "https://" + base
+	}
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" {
+		return "gitlab.com", "https://gitlab.com"
+	}
+	return u.Host, base
+}
+
+// gitlabTokenFromEnv 按配置的环境变量名取令牌；未配置时返回空，交给适配器按
+// GITLAB_TOKEN / GL_TOKEN / glab 的默认顺序解析。
+func gitlabTokenFromEnv(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ""
+	}
+	return strings.TrimSpace(os.Getenv(name))
+}
+
+// buildGitLabWritebackTargets 为每个 GitLab 源建一个适配器（同时实现 Source+Writer），
+// 以归一化仓库键（host/path）索引进 RepoWriters；只有一个 GitLab 源时再填 Writers["gitlab"]
+// 作单源兜底。多源时不用首个源冒充兜底，否则会把别的项目写错。
+func buildGitLabWritebackTargets(repos []scheduler.GitLabRepo) (repoWriters, writers map[string]tracker.Writer) {
+	repoWriters = make(map[string]tracker.Writer, len(repos))
+	writers = map[string]tracker.Writer{}
+	for _, r := range repos {
+		a, err := gitlab.NewAdapter(gitlab.Config{
+			Project: r.Project, BaseURL: r.BaseURL, HTTP: r.HTTP, Token: r.Token,
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "提示：为 GitLab 源 %s 建写回适配器失败（该源不写回）：%v\n",
+				scheduler.GitLabRepoURL(r), err)
+			continue
+		}
+		repoWriters[repo.NormalizeRemote(scheduler.GitLabRepoURL(r))] = a
+		if len(repos) == 1 {
+			writers["gitlab"] = a
+		}
+	}
+	return repoWriters, writers
+}
+
+// mergeWriterMaps 把 GitLab 的写回器合并进 GitHub 的同名映射；两平台按来源键区分，不会互相覆盖。
+func mergeWriterMaps(dst, src map[string]tracker.Writer) {
+	for k, v := range src {
+		dst[k] = v
+	}
+}
+
 // codexProviderFromEnv 从环境变量组装私有 CODEX_HOME 的模型提供方；缺密钥时 ok=false。
 // 凭据只走环境变量，不落库、不写日志（ADR 0012）。
 func codexProviderFromEnv() (workspace.CodexProvider, []string, bool) {
@@ -610,7 +831,11 @@ func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.En
 	}
 	cwd, _ := os.Getwd()
 	githubRepos := githubReposForLoop(context.Background(), st, loc)
+	gitlabRepos := gitlabReposForLoop(context.Background(), st, loc, cfg.GitLab)
 	repoWriters, writers := buildWritebackTargets(githubRepos)
+	glRepoWriters, glWriters := buildGitLabWritebackTargets(gitlabRepos)
+	mergeWriterMaps(repoWriters, glRepoWriters)
+	mergeWriterMaps(writers, glWriters)
 	rc := scheduler.RunOneConfig{
 		Store:         st,
 		Locator:       loc,

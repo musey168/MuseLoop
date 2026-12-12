@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -33,7 +34,7 @@ const (
 var topLevelKeys = []string{"workspace", "max_concurrent_agents", "max_concurrent_agents_per_host",
 	"max_concurrent_agents_by_state", "harness", "codex", "repos", "projects", "hooks",
 	"dispatch", "resources", "name", "description", "default_repo", "workflow", "budget",
-	"global_budget", "max_concurrent", "workspace_root"}
+	"global_budget", "max_concurrent", "workspace_root", "gitlab"}
 
 // DispatchConfig 是调度筛选规则（docs/功能规格.md F07）：生效状态 / 终态状态 / 查询表达式 /
 // 声明式派工规则。生效与终态的差集即可派工的状态；query_filter 在此之上继续收窄候选；
@@ -87,6 +88,15 @@ type CodexConfig struct {
 	Path string
 }
 
+// GitLabConfig 是 GitLab 任务源的站点级配置。
+// 仓库来源优先从项目 default_repo / project_repos / 本机 checkout 远端自动推导；
+// 显式配置 project 只用于补充推导不出来的项目，或把不带 gitlab 字样的自建站点标成 GitLab。
+type GitLabConfig struct {
+	URL      string // 站点根地址，默认 https://gitlab.com
+	TokenEnv string // 令牌所在环境变量名，默认 GITLAB_TOKEN
+	Project  string // 可选显式项目路径，如 group/sub/project
+}
+
 // HooksConfig 是四个工作区生命周期钩子的脚本；空串表示该钩子不跑。
 type HooksConfig struct {
 	AfterCreate  string // 建目录后，仅在目录首次新建时跑
@@ -118,6 +128,7 @@ type Config struct {
 	Resources                  ResourceConfig
 	Harness                    string
 	Codex                      CodexConfig
+	GitLab                     GitLabConfig
 	Hooks                      HooksConfig
 	Dispatch                   DispatchConfig
 	Repos                      []repo.Spec
@@ -182,6 +193,7 @@ func Load(userPath, repoPath string) (*Config, error) {
 		Resources:                  ResourceConfig{SwapLimitGB: DefaultSwapLimitGB, MinMemFreePct: DefaultMinMemFreePct},
 		Harness:                    DefaultHarness,
 		Codex:                      CodexConfig{Path: defaultCodexPath},
+		GitLab:                     GitLabConfig{URL: "https://gitlab.com", TokenEnv: "GITLAB_TOKEN"},
 		Hooks:                      HooksConfig{TimeoutMS: DefaultHookTimeoutMS},
 		Dispatch: DispatchConfig{
 			ActiveStates:   []string{"todo"},
@@ -294,6 +306,47 @@ func applyMap(cfg *Config, raw map[string]any) error {
 					cfg.Codex.Path = s
 				default:
 					return &ConfigError{Key: "codex." + k, Expect: "无法识别的键；codex 下支持：path"}
+				}
+			}
+		case "gitlab":
+			m, err := asMap(key, val)
+			if err != nil {
+				return err
+			}
+			for k, v := range m {
+				switch k {
+				case "url":
+					s, ok := v.(string)
+					if !ok {
+						return &ConfigError{Key: "gitlab.url", Expect: "字符串形式的站点根地址，例如 https://gitlab.example.com"}
+					}
+					u, err := normalizeGitLabSiteURL(s)
+					if err != nil {
+						return &ConfigError{Key: "gitlab.url", Expect: err.Error()}
+					}
+					cfg.GitLab.URL = u
+				case "token_env":
+					s, ok := v.(string)
+					if !ok {
+						return &ConfigError{Key: "gitlab.token_env", Expect: "字符串形式的环境变量名，例如 GITLAB_TOKEN"}
+					}
+					s = strings.TrimSpace(s)
+					if !validEnvName(s) {
+						return &ConfigError{Key: "gitlab.token_env", Expect: "合法的环境变量名（字母或下划线开头，只含字母、数字、下划线）"}
+					}
+					cfg.GitLab.TokenEnv = s
+				case "project":
+					s, ok := v.(string)
+					if !ok {
+						return &ConfigError{Key: "gitlab.project", Expect: "字符串形式的项目路径，例如 group/sub/project"}
+					}
+					s = strings.Trim(strings.TrimSpace(s), "/")
+					if !validGitLabProjectPath(s) {
+						return &ConfigError{Key: "gitlab.project", Expect: "GitLab 项目路径（group/sub/project，至少含命名空间与项目名）"}
+					}
+					cfg.GitLab.Project = s
+				default:
+					return &ConfigError{Key: "gitlab." + k, Expect: "无法识别的键；gitlab 下支持：url、token_env、project"}
 				}
 			}
 		case "hooks":
@@ -527,6 +580,56 @@ func asMap(key string, val any) (map[string]any, error) {
 		return nil, &ConfigError{Key: key, Expect: "一个映射（缩进的键值对）"}
 	}
 	return m, nil
+}
+
+// normalizeGitLabSiteURL 校验并归一 GitLab 站点地址：缺协议时补 https，去掉末尾斜杠。
+func normalizeGitLabSiteURL(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", fmt.Errorf("不能为空，例如 https://gitlab.example.com")
+	}
+	if !strings.Contains(s, "://") {
+		s = "https://" + s
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return "", fmt.Errorf("合法的 http/https 站点地址，例如 https://gitlab.example.com")
+	}
+	return strings.TrimRight(s, "/"), nil
+}
+
+// validGitLabProjectPath 校验 GitLab 项目路径（命名空间 + 项目名，可含子组）。
+func validGitLabProjectPath(s string) bool {
+	if s == "" || strings.ContainsAny(s, " \t\r\n") {
+		return false
+	}
+	parts := strings.Split(s, "/")
+	if len(parts) < 2 {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" || p == "." || p == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// validEnvName 校验环境变量名：字母或下划线开头，只含字母、数字、下划线。
+func validEnvName(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, r := range s {
+		if r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+			continue
+		}
+		if i > 0 && r >= '0' && r <= '9' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 // asStringList 把 YAML 序列解析成去空白、去空串的字符串列表；类型错误点名到具体下标。
