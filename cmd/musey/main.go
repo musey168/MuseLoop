@@ -1,23 +1,1246 @@
 // 命令 musey 是 museloop 的命令行入口。
-// 具体子命令见 docs/规格-接口.md，代码尚未开始实现，这里只保留可编译的骨架。
+// 业务能力一律经 HTTP 调引擎（status 已如此），init/doctor/serve 是启动前的本地命令。
+// 规格见 docs/规格-接口.md。
 package main
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
+	"net/http"
+	"net/url"
 	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/musey168/museloop/internal/client"
+	"github.com/musey168/museloop/internal/config"
+	"github.com/musey168/museloop/internal/doctor"
+	"github.com/musey168/museloop/internal/harness"
+	"github.com/musey168/museloop/internal/harness/codex"
+	"github.com/musey168/museloop/internal/pricing"
+	"github.com/musey168/museloop/internal/repo"
+	"github.com/musey168/museloop/internal/scheduler"
+	"github.com/musey168/museloop/internal/server"
+	"github.com/musey168/museloop/internal/store"
+	"github.com/musey168/museloop/internal/workspace"
 )
 
 // version 由发布流程注入。
 var version = "dev"
 
 func main() {
-	if len(os.Args) > 1 {
-		switch os.Args[1] {
-		case "version", "--version", "-v":
-			fmt.Println("musey", version)
-			return
+	if len(os.Args) < 2 {
+		usage()
+		os.Exit(1)
+	}
+	switch os.Args[1] {
+	case "version", "--version", "-v":
+		fmt.Println("musey", version)
+	case "init":
+		runInit()
+	case "doctor":
+		runDoctor()
+	case "serve":
+		runServe()
+	case "status":
+		runStatus(os.Args[2:])
+	case "issue":
+		runIssue(os.Args[2:])
+	case "dispatch":
+		runDispatch(os.Args[2:])
+	case "project":
+		runProject(os.Args[2:])
+	case "run":
+		runRun(os.Args[2:])
+	case "workspace":
+		runWorkspace(os.Args[2:])
+	case "help", "-h", "--help":
+		usage()
+	default:
+		fmt.Fprintf(os.Stderr, "未知命令：%s\n", os.Args[1])
+		usage()
+		os.Exit(1)
+	}
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, `musey <命令>
+
+可用命令：
+  init     生成用户层与仓库层两份配置骨架
+  doctor   体检：codex、git、配置、磁盘与内存
+  serve    启动引擎（HTTP 只绑 127.0.0.1:7878）
+  status   查看引擎状态（经 HTTP 调 GET /api/v1/health）
+  issue    工单列表、详情、建票与认领（issue list / show / add / claim / release）
+  dispatch 手动派一张票（musey dispatch <工单号> [--dry-run]），与自动派工同流程
+  project  项目列表、详情与归档（project list / show / archive）
+  run      运行历史：列表、详情与实时跟随（run list / show / watch）
+  workspace 工作区列表与清理（workspace list / clean，清前先跑 before_remove 钩子）
+  version  打印版本`)
+}
+
+func runInit() {
+	cwd, _ := os.Getwd()
+	results, err := config.WriteSkeletons(config.UserConfigPath(), config.RepoConfigPath(cwd))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "musey init 失败："+err.Error())
+		os.Exit(1)
+	}
+	for _, r := range results {
+		if r.Created {
+			fmt.Printf("已生成：%s\n", r.Path)
+		} else {
+			fmt.Printf("已存在，跳过：%s\n", r.Path)
 		}
 	}
-	fmt.Fprintln(os.Stderr, "musey：引擎尚未实现，规格见 docs/规格-总览.md")
+	fmt.Println("下一步：按注释填好待填项，再运行 musey doctor 体检。")
+}
+
+func runDoctor() {
+	cwd, _ := os.Getwd()
+	checks := doctor.Run(config.UserConfigPath(), config.RepoConfigPath(cwd))
+	hasFail := false
+	for _, c := range checks {
+		fmt.Printf("[%s] %s：%s\n", c.Level, c.Name, c.Detail)
+		if c.Next != "" {
+			fmt.Printf("        下一步：%s\n", c.Next)
+		}
+		if c.Level == doctor.Fail {
+			hasFail = true
+		}
+	}
+	if hasFail {
+		os.Exit(1)
+	}
+}
+
+func runServe() {
+	cwd, _ := os.Getwd()
+	cfg, err := config.Load(config.UserConfigPath(), config.RepoConfigPath(cwd))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "启动失败："+err.Error())
+		fmt.Fprintln(os.Stderr, "下一步：运行 musey doctor 查看配置问题，或按对应配置文件注释修正该键。")
+		os.Exit(1)
+	}
+	// 组合根：按配置 harness 选实现。P0 只有 codex；未知名字拒绝启动并列出可用值。
+	drv, err := selectHarness(cfg)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "启动失败："+err.Error())
+		os.Exit(1)
+	}
+	// 这里只校验 harness 配置；真正派工的 driver 由主循环按票用 CodexFactory 现造（每票私有 CODEX_HOME）。
+	defer func() { _ = drv.Close(context.Background()) }()
+
+	// 首次启动即建表并迁移；数据库路径默认在用户配置目录，可用 MUSELOOP_DB 覆盖。
+	dbPath := os.Getenv("MUSELOOP_DB")
+	if dbPath == "" {
+		dbPath = store.DefaultPath()
+	}
+	st, err := store.Open(context.Background(), dbPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "打开状态库失败："+err.Error())
+		fmt.Fprintln(os.Stderr, "下一步：确认数据库路径可写，或用 MUSELOOP_DB 指定其它路径。")
+		os.Exit(1)
+	}
+	defer st.Close()
+	if err := st.Migrate(context.Background()); err != nil {
+		fmt.Fprintln(os.Stderr, "数据库迁移失败："+err.Error())
+		os.Exit(1)
+	}
+	ver, _ := st.CurrentVersion(context.Background())
+	fmt.Printf("状态库：%s（迁移版本 %d，WAL 已启用）\n", st.Path(), ver)
+
+	registerProjects(context.Background(), st)
+
+	engine := server.NewEngine(version)
+	engine.SetStore(st)
+	// 成本刹车：真实账本 + 配置阈值（全局 + 各项目预算 + 单票 Extra），供派工准入与状态接口共用。
+	brake := buildBrake(cfg, st)
+	price := loadPricingTable()
+	engine.SetCostBrake(brake)
+	// 工作区清理：独立于派工，按配置的工作区根与钩子注入，HTTP 清理接口照常可用。
+	engine.SetWorkspaceCleaner(func(ctx context.Context) (workspace.CleanReport, error) {
+		return workspace.Clean(ctx, st, cfg.Workspace.Root, hooksFromConfig(cfg.Hooks))
+	})
+
+	// 自动派工主循环（#84）：配置齐全就起真循环，否则降级为仅心跳 + 过期回收（HTTP 照常可用）。
+	if started, err := startDispatchLoop(cfg, st, engine, brake, price); err != nil {
+		fmt.Fprintln(os.Stderr, "启动自动派工主循环失败："+err.Error())
+		os.Exit(1)
+	} else if !started {
+		go server.TickEvery(engine, tickInterval())
+	}
+	// 手动派工（#79）：独立于自动循环，只要配置了 repos 就能派/演练；缺凭据只影响真跑。
+	if err := wireManualDispatcher(cfg, st, engine, brake, price); err != nil {
+		fmt.Fprintln(os.Stderr, "提示：手动派工未启用（"+err.Error()+"）；musey dispatch 将返回不可用。")
+	}
+
+	ln, err := net.Listen("tcp", server.ListenAddr)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "监听 %s 失败：%v\n下一步：确认 7878 端口未被占用。\n", server.ListenAddr, err)
+		os.Exit(1)
+	}
+	fmt.Printf("musey 引擎已启动：监听 %s（只绑本机回环），健康探针 GET /api/v1/health\n", server.ListenAddr)
+	if err := http.Serve(ln, engine.Handler()); err != nil {
+		fmt.Fprintln(os.Stderr, "服务异常退出："+err.Error())
+		os.Exit(1)
+	}
+}
+
+// availableHarnesses 是组合根当前注册的 harness 实现；P0 只有 codex（ADR 0021）。
+var availableHarnesses = []string{"codex"}
+
+// selectHarness 按配置选择 harness 实现。未知名字拒绝启动，并列出可用值。
+func selectHarness(cfg *config.Config) (harness.Driver, error) {
+	switch cfg.Harness {
+	case "codex":
+		return codex.New(codex.Options{Path: cfg.Codex.Path}), nil
+	default:
+		return nil, fmt.Errorf("未知 harness %q；可用：%s", cfg.Harness, strings.Join(availableHarnesses, "、"))
+	}
+}
+
+// tickInterval 读主循环每跳间隔：默认 30 秒，可用 MUSELOOP_TICK_INTERVAL 覆盖（如 10s、1m）。
+func tickInterval() time.Duration {
+	if v := strings.TrimSpace(os.Getenv("MUSELOOP_TICK_INTERVAL")); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			return d
+		}
+		fmt.Fprintf(os.Stderr, "MUSELOOP_TICK_INTERVAL=%q 不是合法时长（如 10s），改用默认 %s\n", v, scheduler.DefaultTickInterval)
+	}
+	return scheduler.DefaultTickInterval
+}
+
+// startDispatchLoop 起自动派工主循环（#84）：同步 → 认领 → 派工 → 回收。
+// 缺模型凭据或本机 checkout 时返回 started=false，由调用方降级为仅心跳（不派工也不退出）。
+func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table) (bool, error) {
+	provider, env, ok := codexProviderFromEnv()
+	if !ok {
+		fmt.Fprintln(os.Stderr, "提示：未设置 MINIMAX_API_KEY，自动派工未启用（仅心跳与过期回收）。设好凭据后重启即自动开工。")
+		return false, nil
+	}
+	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
+	if err != nil {
+		return false, fmt.Errorf("加载本机 checkout 失败：%w", err)
+	}
+	if len(loc.Checkouts()) == 0 {
+		fmt.Fprintln(os.Stderr, "提示：配置里没有本机 checkout（repos），自动派工未启用。在 museloop.yaml 里声明 repos 后再重启。")
+		return false, nil
+	}
+	cwd, _ := os.Getwd()
+	interval := tickInterval()
+	loop, err := scheduler.NewLoop(scheduler.LoopConfig{
+		RunOne: scheduler.RunOneConfig{
+			Store:         st,
+			Locator:       loc,
+			TasksDir:      filepath.Join(cwd, "tasks"),
+			WorkspaceRoot: cfg.Workspace.Root,
+			Hooks:         hooksFromConfig(cfg.Hooks),
+			Provider:      provider,
+			Holder:        "engine:" + strconv.Itoa(os.Getpid()),
+			LeaseTTL:      store.DefaultLeaseTTL,
+			NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+			Pricing:       price,
+			Brake:         brake,
+			Filter: scheduler.FilterConfig{
+				ActiveStates:   cfg.Dispatch.ActiveStates,
+				TerminalStates: cfg.Dispatch.TerminalStates,
+				QueryFilter:    cfg.Dispatch.QueryFilter,
+				Rules:          cfg.Dispatch.Rules,
+			},
+		},
+		GitHubRepos: githubReposForLoop(context.Background(), st, loc),
+		Interval:    interval,
+		Concurrency: scheduler.LimiterConfig{
+			GlobalMax:   cfg.MaxConcurrentAgents,
+			PerHostMax:  cfg.MaxConcurrentAgentsPerHost,
+			PerStateMax: cfg.MaxConcurrentAgentsByState,
+			ResourceOK: scheduler.NewHostResourceProbe(scheduler.ResourceThresholds{
+				SwapLimitGB:   cfg.Resources.SwapLimitGB,
+				MinMemFreePct: cfg.Resources.MinMemFreePct,
+			}),
+		},
+		OnTick: engine.MarkTick,
+	})
+	if err != nil {
+		return false, err
+	}
+	go loop.Run(context.Background())
+	fmt.Printf("自动派工主循环已启动：每 %s 一跳\n", interval)
+	return true, nil
+}
+
+// githubReposForLoop 推导主循环要同步的 GitHub 源（#84）：owner/repo 既从已注册项目的
+// default_repo / project_repos 推导，也从本机 checkout 的 git remote 推导（覆盖单仓库、
+// 未登记项目的情形），只取 github.com 的仓库。同一 owner/repo 只同步一次，优先带项目归属的那条。
+func githubReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator) []scheduler.GitHubRepo {
+	var out []scheduler.GitHubRepo
+	seen := map[string]bool{}
+	add := func(owner, name, projectID string) {
+		key := owner + "/" + name
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, scheduler.GitHubRepo{Owner: owner, Repo: name, ProjectID: projectID})
+	}
+
+	// 先按项目登记（能带上项目归属），再按本机 checkout 的 remote 兜底。
+	projects, err := st.ListActiveProjects(ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "提示：读取项目失败，GitHub 同步未启用：%v\n", err)
+	}
+	for _, p := range projects {
+		urls := []string{}
+		if strings.TrimSpace(p.DefaultRepoURL) != "" {
+			urls = append(urls, p.DefaultRepoURL)
+		}
+		if _, repos, gerr := st.GetProject(ctx, p.ID); gerr == nil {
+			for _, r := range repos {
+				urls = append(urls, r.RepoURL)
+			}
+		}
+		for _, u := range urls {
+			owner, name, ok := parseGitHubRepo(u)
+			if !ok {
+				continue
+			}
+			add(owner, name, p.ID)
+		}
+	}
+	if loc != nil {
+		for _, co := range loc.Checkouts() {
+			pid, _ := loc.ProjectFor(co.Path)
+			for _, remote := range co.Remotes {
+				owner, name, ok := parseGitHubRepo(remote)
+				if !ok {
+					continue
+				}
+				add(owner, name, pid)
+			}
+		}
+	}
+	return out
+}
+
+// parseGitHubRepo 从归一化仓库地址（github.com/owner/repo）解析 owner/repo；非 github.com 返回 ok=false。
+func parseGitHubRepo(repoURL string) (owner, name string, ok bool) {
+	norm := repo.NormalizeRemote(repoURL)
+	const host = "github.com/"
+	if !strings.HasPrefix(norm, host) {
+		return "", "", false
+	}
+	parts := strings.SplitN(strings.TrimPrefix(norm, host), "/", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return "", "", false
+	}
+	return parts[0], parts[1], true
+}
+
+// codexProviderFromEnv 从环境变量组装私有 CODEX_HOME 的模型提供方；缺密钥时 ok=false。
+// 凭据只走环境变量，不落库、不写日志（ADR 0012）。
+func codexProviderFromEnv() (workspace.CodexProvider, []string, bool) {
+	key := strings.TrimSpace(os.Getenv("MINIMAX_API_KEY"))
+	if key == "" {
+		return workspace.CodexProvider{}, nil, false
+	}
+	value := func(k, def string) string {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return v
+		}
+		return def
+	}
+	provider := workspace.CodexProvider{
+		Name:    "minimax",
+		BaseURL: value("MINIMAX_BASE_URL", "https://api.minimaxi.com/v1"),
+		Model:   value("MINIMAX_MODEL", "MiniMax-M2.7-highspeed"),
+		WireAPI: value("MINIMAX_WIRE_API", "responses"),
+		EnvKey:  "MINIMAX_API_KEY",
+	}
+	return provider, []string{"MINIMAX_API_KEY=" + key}, true
+}
+
+// hooksFromConfig 把配置里的四钩子脚本转成工作区钩子参数（含超时）。
+func hooksFromConfig(h config.HooksConfig) workspace.Hooks {
+	return workspace.Hooks{
+		AfterCreate:  h.AfterCreate,
+		BeforeRun:    h.BeforeRun,
+		AfterRun:     h.AfterRun,
+		BeforeRemove: h.BeforeRemove,
+		Timeout:      time.Duration(h.TimeoutMS) * time.Millisecond,
+	}
+}
+
+// buildBrake 用全局预算配置造成本刹车判定器（项目预算在判定时从项目记录读取）。
+func buildBrake(cfg *config.Config, st *store.Store) *scheduler.CostBrake {
+	g := cfg.GlobalBudget
+	return scheduler.NewCostBrake(st, scheduler.BudgetLimits{
+		DailyUSD: g.DailyUSD, WeeklyUSD: g.WeeklyUSD, MonthlyUSD: g.MonthlyUSD,
+		DailyTokens: g.DailyTokens, WeeklyTokens: g.WeeklyTokens, MonthlyTokens: g.MonthlyTokens,
+		WarnPercent: g.WarnPercent,
+	})
+}
+
+// loadPricingTable 读仓库内 pricing/models.json；缺失或空表只让「回合成本不落账」，不阻断启动。
+func loadPricingTable() *pricing.Table {
+	cwd, _ := os.Getwd()
+	path := filepath.Join(cwd, "pricing", "models.json")
+	t, err := pricing.Load(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "提示：价格表加载失败，回合成本不落账（成本刹车看不到花费）：%v\n", err)
+		return nil
+	}
+	return t
+}
+
+// wireManualDispatcher 把 scheduler.Dispatch 接到 HTTP 派工接口（manual 模式）。
+// 只依赖 repos 配置即可支撑 dry-run（不碰模型）；真派工还需 MINIMAX_API_KEY 才能起 codex。
+// 无 repos 或无 checkout 时返回错误，由调用方降级为「派工不可用」，不影响引擎其余接口。
+func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table) error {
+	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
+	if err != nil {
+		return fmt.Errorf("加载本机 checkout 失败：%w", err)
+	}
+	if len(loc.Checkouts()) == 0 {
+		return fmt.Errorf("配置里没有本机 checkout（repos），无法定位仓库")
+	}
+	provider, env, _ := codexProviderFromEnv()
+	if provider.Model == "" {
+		// 缺凭据时真跑起不来，但 dry-run 仍需展示默认模型：用与自动循环一致的默认值。
+		provider = workspace.CodexProvider{
+			Name: "minimax", BaseURL: "https://api.minimaxi.com/v1",
+			Model: "MiniMax-M2.7-highspeed", WireAPI: "responses", EnvKey: "MINIMAX_API_KEY",
+		}
+	}
+	cwd, _ := os.Getwd()
+	rc := scheduler.RunOneConfig{
+		Store:         st,
+		Locator:       loc,
+		TasksDir:      filepath.Join(cwd, "tasks"),
+		WorkspaceRoot: cfg.Workspace.Root,
+		Hooks:         hooksFromConfig(cfg.Hooks),
+		Provider:      provider,
+		Holder:        "cli-dispatch:" + strconv.Itoa(os.Getpid()),
+		LeaseTTL:      store.DefaultLeaseTTL,
+		NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
+		Pricing:       price,
+		Brake:         brake,
+		Filter: scheduler.FilterConfig{
+			ActiveStates:   cfg.Dispatch.ActiveStates,
+			TerminalStates: cfg.Dispatch.TerminalStates,
+			QueryFilter:    cfg.Dispatch.QueryFilter,
+			Rules:          cfg.Dispatch.Rules,
+		},
+	}
+	engine.SetDispatcher(func(ctx context.Context, issueID string, dryRun bool) (scheduler.DispatchReport, error) {
+		return scheduler.Dispatch(ctx, rc, scheduler.DispatchOptions{
+			Mode: scheduler.DispatchManual, IssueID: issueID, DryRun: dryRun,
+		})
+	})
+	return nil
+}
+
+// runStatus 经 HTTP 读取引擎健康状态，是命令行走接口的最小示例。
+// 支持 --addr host:port 覆盖地址，默认与引擎监听地址一致。
+func runStatus(args []string) {
+	addr := server.ListenAddr
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--addr" && i+1 < len(args) {
+			addr = args[i+1]
+			i++
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	h, err := client.New(addr).Health(ctx)
+	if err != nil {
+		var ae *client.APIError
+		if errors.As(err, &ae) {
+			fmt.Fprintf(os.Stderr, "引擎不可用：%s\n下一步：%s\n", ae.Message, ae.Next)
+		} else {
+			fmt.Fprintln(os.Stderr, err.Error())
+			fmt.Fprintf(os.Stderr, "下一步：先运行 musey serve 启动引擎（监听 %s）\n", addr)
+		}
+		os.Exit(1)
+	}
+	fmt.Printf("引擎状态：%s\n版本：%s\n最后心跳：%s\n", h.Status, h.Version, h.LastTick.Format(time.RFC3339))
+}
+
+// runIssue 分派 issue 子命令：list / show / claim / release。
+func runIssue(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "用法：musey issue list [--status --source --repo --label --q --project] [--json] | "+
+			"musey issue add \"<标题>\" [--json] | musey issue show|claim|release <工单号> [--json]")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "list":
+		runIssueList(args[1:])
+	case "add":
+		runIssueAdd(args[1:])
+	case "show":
+		runIssueShow(args[1:])
+	case "claim":
+		runIssueClaim(args[1:])
+	case "release":
+		runIssueRelease(args[1:])
+	default:
+		fmt.Fprintf(os.Stderr, "未知子命令：musey issue %s（可用 list / add / show / claim / release）\n", args[0])
+		os.Exit(1)
+	}
+}
+
+// runIssueList 经 HTTP 读取工单列表，支持过滤与 --json。
+func runIssueList(args []string) {
+	addr := server.ListenAddr
+	asJSON := false
+	q := url.Values{}
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		case "--status", "--source", "--repo", "--label", "--q", "--project":
+			key := strings.TrimPrefix(args[i], "--")
+			if i+1 < len(args) {
+				q.Set(key, args[i+1])
+				i++
+			}
+		case "--keyword":
+			if i+1 < len(args) {
+				q.Set("q", args[i+1])
+				i++
+			}
+		default:
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
+			os.Exit(1)
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	issues, err := client.New(addr).ListIssues(ctx, q)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(issues, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if len(issues) == 0 {
+		fmt.Println("没有符合条件的工单")
+		return
+	}
+	for _, it := range issues {
+		fmt.Printf("%s\t%s\t%s\t%s\n", it.ID, it.Status, it.Source, it.Title)
+	}
+}
+
+// runIssueAdd 在内建需求板建一张票：musey issue add "<标题>"。
+func runIssueAdd(args []string) {
+	addr := server.ListenAddr
+	asJSON := false
+	var parts []string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		default:
+			parts = append(parts, args[i])
+		}
+	}
+	title := strings.TrimSpace(strings.Join(parts, " "))
+	if title == "" {
+		fmt.Fprintln(os.Stderr, "用法：musey issue add \"<标题>\" [--json]")
+		os.Exit(1)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := client.New(addr).CreateIssue(ctx, title, "")
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		outputIssueDetail(d, true)
+		return
+	}
+	fmt.Printf("已建票：%s（来源 %s，状态 %s，标题 %s）\n", d.ID, d.Source, d.Status, d.Title)
+}
+
+// parseIssueTarget 解析「[--addr host:port] [--json] <工单号>」这类参数，show/claim/release 共用。
+func parseIssueTarget(args []string, usageText string) (addr string, asJSON bool, id string) {
+	addr = server.ListenAddr
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		default:
+			if id == "" {
+				id = args[i]
+			} else {
+				fmt.Fprintf(os.Stderr, "多余参数：%s\n", args[i])
+				os.Exit(1)
+			}
+		}
+	}
+	if id == "" {
+		fmt.Fprintln(os.Stderr, "用法："+usageText)
+		os.Exit(1)
+	}
+	return addr, asJSON, id
+}
+
+// runIssueShow 经 HTTP 读取单张工单详情。
+func runIssueShow(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey issue show <工单号> [--json]")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := client.New(addr).GetIssue(ctx, id)
+	if err != nil {
+		failClient(err, addr)
+	}
+	outputIssueDetail(d, asJSON)
+}
+
+// runIssueClaim 经 HTTP 手动认领一张票，holder 记为 cli:<pid>，防止自动派工抢走。
+func runIssueClaim(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey issue claim <工单号> [--json]")
+	holder := "cli:" + strconv.Itoa(os.Getpid())
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := client.New(addr).ClaimIssue(ctx, id, holder)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if !asJSON {
+		fmt.Printf("已认领：%s（持有人 %s，第 %d 次尝试）\n", d.ID, d.ClaimedBy, d.Attempt)
+	}
+	outputIssueDetail(d, asJSON)
+}
+
+// runIssueRelease 经 HTTP 释放一张票的认领，票回到 todo。
+func runIssueRelease(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey issue release <工单号> [--json]")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := client.New(addr).ReleaseIssue(ctx, id)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if !asJSON {
+		fmt.Printf("已释放：%s（状态回到 %s）\n", d.ID, d.Status)
+	}
+	outputIssueDetail(d, asJSON)
+}
+
+// outputIssueDetail 打印工单详情；asJSON 时输出原始 JSON，否则输出中文可读版。
+func outputIssueDetail(d client.IssueDetail, asJSON bool) {
+	if asJSON {
+		out, _ := json.MarshalIndent(d, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	project := "待分配"
+	if d.ProjectID != nil {
+		project = *d.ProjectID
+	}
+	fmt.Printf("工单：%s\n来源：%s\n状态：%s\n交付类型：%s\n项目：%s\n仓库：%s\n标题：%s\n"+
+		"认领人：%s\n尝试次数：%d\n运行次数：%d\n花费：$%.4f / ¥%.4f\n平台链接：%s\n",
+		d.ID, d.Source, d.Status, d.WorkType, project, d.RepoURL, d.Title,
+		orDash(d.ClaimedBy), d.Attempt, d.Runs, d.CostUSD, d.CostCNY, orDash(d.URL))
+}
+
+// runDispatch 手动派一张票：musey dispatch <工单号> [--dry-run] [--json] [--addr host:port]。
+// 走 HTTP 调引擎，与自动派工同一套编排；--dry-run 只输出计划，不产生副作用。
+func runDispatch(args []string) {
+	addr := server.ListenAddr
+	asJSON := false
+	dryRun := false
+	id := ""
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		case "--dry-run":
+			dryRun = true
+		default:
+			if id == "" {
+				id = args[i]
+			} else {
+				fmt.Fprintf(os.Stderr, "多余参数：%s\n", args[i])
+				os.Exit(1)
+			}
+		}
+	}
+	if id == "" {
+		fmt.Fprintln(os.Stderr, "用法：musey dispatch <工单号> [--dry-run] [--json] [--addr host:port]")
+		os.Exit(1)
+	}
+	// 真派工要等一张票跑完（可能几分钟），给足超时；dry-run 会很快返回。
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Hour)
+	defer cancel()
+	rep, err := client.New(addr).DispatchIssue(ctx, id, dryRun)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(rep, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if rep.DryRun {
+		printDispatchPlan(rep.Plan)
+		return
+	}
+	printDispatchOutcome(rep)
+}
+
+// printDispatchPlan 打印演练计划：将要认领哪张票、用哪个 checkout、建哪个 worktree/分支、什么 harness/模型、跑哪些步骤。
+func printDispatchPlan(p client.DispatchPlan) {
+	fmt.Println("演练（--dry-run）：只输出将要做什么，不认领、不建目录、不起进程。")
+	fmt.Printf("工单：%s（%s）%s\n", p.IssueID, orDash(p.Identifier), p.Title)
+	fmt.Printf("交付类型：%s\n", p.WorkType)
+	fmt.Printf("仓库：%s\n本机 checkout：%s\n", p.RepoURL, p.RepoPath)
+	fmt.Printf("工作区：%s\n分支：%s\n", p.WorkspacePath, p.Branch)
+	fmt.Printf("harness：%s　模型：%s\n", p.Harness, p.Model)
+	if len(p.GateCommands) > 0 {
+		fmt.Printf("门禁命令：%s\n", strings.Join(p.GateCommands, "；"))
+	} else {
+		fmt.Println("门禁命令：无")
+	}
+	if len(p.Reactions) > 0 {
+		fmt.Printf("默认反应：%s\n", strings.Join(p.Reactions, "、"))
+	}
+	fmt.Println("将跑的步骤：")
+	for i, s := range p.Steps {
+		fmt.Printf("  %d. %s\n", i+1, s)
+	}
+}
+
+// printDispatchOutcome 打印真派工结果。
+func printDispatchOutcome(rep client.DispatchReport) {
+	id := rep.Plan.IssueID
+	if rep.Result != nil {
+		id = rep.Result.IssueID
+		fmt.Printf("已派工：%s\n", id)
+		fmt.Printf("工作区：%s\n分支：%s\n线程：%s\n交接 PR：#%v\n",
+			rep.Result.WorkspacePath, rep.Result.Branch, rep.Result.ThreadID, rep.Result.PRNumber)
+	} else {
+		fmt.Printf("已派工：%s\n", id)
+	}
+	fmt.Printf("已推进到待确认（waiting_human），可用 musey issue show %s 查看。\n", id)
+}
+
+// failClient 把客户端错误按统一格式打到 stderr 并退出。
+func failClient(err error, addr string) {
+	var ae *client.APIError
+	if errors.As(err, &ae) {
+		fmt.Fprintf(os.Stderr, "请求失败：%s\n下一步：%s\n", ae.Message, ae.Next)
+	} else {
+		fmt.Fprintln(os.Stderr, err.Error())
+		fmt.Fprintf(os.Stderr, "下一步：先运行 musey serve 启动引擎（监听 %s）\n", addr)
+	}
 	os.Exit(1)
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "—"
+	}
+	return s
+}
+
+// registerProjects 在启动时按配置注册表把项目登记进状态库（配置是项目注册的真相，不自动扫盘）。
+// id 已存在不覆盖（标识不可改）；已归档项目不再绑定新仓库。
+func registerProjects(ctx context.Context, st *store.Store) {
+	pcs, err := config.LoadProjects(config.UserConfigPath())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "加载项目配置失败："+err.Error())
+		os.Exit(1)
+	}
+	for _, pc := range pcs {
+		loc, err := repo.Load(ctx, pc.Repos, nil)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "项目 %s 的仓库配置有误：%v\n", pc.ID, err)
+			os.Exit(1)
+		}
+		pathURL := map[string]string{}
+		defaultRepoURL := ""
+		for _, co := range loc.Checkouts() {
+			u := repo.NormalizeRemote(firstRemote(co))
+			pathURL[co.Path] = u
+			if defaultRepoURL == "" {
+				defaultRepoURL = u
+			}
+		}
+		if pc.DefaultRepo != "" {
+			if abs, err := filepath.Abs(pc.DefaultRepo); err == nil {
+				if u, ok := pathURL[abs]; ok && u != "" {
+					defaultRepoURL = u
+				}
+			}
+		}
+		proj := store.Project{
+			ID:             pc.ID,
+			Name:           pc.Name,
+			Description:    pc.Description,
+			DefaultRepoURL: defaultRepoURL,
+			Workflow:       pc.Workflow,
+			MaxConcurrent:  pc.MaxConcurrent,
+			WorkspaceRoot:  pc.WorkspaceRoot,
+			Budget: store.ProjectBudget{
+				DailyUSD:      pc.Budget.DailyUSD,
+				WeeklyUSD:     pc.Budget.WeeklyUSD,
+				MonthlyUSD:    pc.Budget.MonthlyUSD,
+				DailyTokens:   pc.Budget.DailyTokens,
+				WeeklyTokens:  pc.Budget.WeeklyTokens,
+				MonthlyTokens: pc.Budget.MonthlyTokens,
+				WarnPercent:   pc.Budget.WarnPercent,
+			},
+		}
+		if err := st.CreateProject(ctx, proj); err != nil && !errors.Is(err, store.ErrProjectExists) {
+			fmt.Fprintf(os.Stderr, "注册项目 %s 失败：%v\n", pc.ID, err)
+			os.Exit(1)
+		}
+		if p, _, err := st.GetProject(ctx, pc.ID); err == nil && p.State == store.ProjectArchived {
+			continue
+		}
+		for _, co := range loc.Checkouts() {
+			u := pathURL[co.Path]
+			if u == "" {
+				continue
+			}
+			if err := st.BindRepo(ctx, pc.ID, u, co.Path, "default"); err != nil {
+				fmt.Fprintf(os.Stderr, "绑定项目 %s 的仓库 %s 失败：%v\n", pc.ID, co.Path, err)
+				os.Exit(1)
+			}
+		}
+	}
+}
+
+func firstRemote(c repo.Checkout) string {
+	if len(c.Remotes) > 0 {
+		return c.Remotes[0]
+	}
+	return ""
+}
+
+// runProject 分派 project 子命令：list / show / archive。
+func runProject(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "用法：musey project list [--all] [--json] | "+
+			"musey project show <标识> [--json] | musey project archive <标识>")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "list":
+		runProjectList(args[1:])
+	case "show":
+		runProjectShow(args[1:])
+	case "archive":
+		runProjectArchive(args[1:])
+	default:
+		fmt.Fprintf(os.Stderr, "未知子命令：musey project %s（可用 list / show / archive）\n", args[0])
+		os.Exit(1)
+	}
+}
+
+// runProjectList 经 HTTP 读取项目列表，默认只列 active，--all 连归档一起列。
+func runProjectList(args []string) {
+	addr := server.ListenAddr
+	asJSON, all := false, false
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		case "--all":
+			all = true
+		default:
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
+			os.Exit(1)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	projects, err := client.New(addr).ListProjects(ctx, all)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(projects, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if len(projects) == 0 {
+		fmt.Println("没有项目")
+		return
+	}
+	for _, p := range projects {
+		brake := ""
+		if p.Braked {
+			brake = "\t已刹车：" + p.BrakeReason
+		}
+		fmt.Printf("%s\t%s\t%s\t在跑 %d\t今日 $%.4f\t预算余量 $%.2f%s\n",
+			p.ID, p.Name, p.State, p.RunningCount, p.CostTodayUSD, p.BudgetRemainingUSD, brake)
+	}
+}
+
+// runProjectShow 经 HTTP 读取单个项目详情。
+func runProjectShow(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey project show <标识> [--json]")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	p, err := client.New(addr).GetProject(ctx, id)
+	if err != nil {
+		failClient(err, addr)
+	}
+	outputProject(p, asJSON)
+}
+
+// runProjectArchive 经 HTTP 归档一个项目（只归档不删，历史保留）。
+func runProjectArchive(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey project archive <标识>")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	p, err := client.New(addr).ArchiveProject(ctx, id)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if !asJSON {
+		fmt.Printf("已归档：%s（状态 %s）\n", p.ID, p.State)
+		return
+	}
+	out, _ := json.MarshalIndent(p, "", "  ")
+	fmt.Println(string(out))
+}
+
+// outputProject 打印项目详情；asJSON 时输出原始 JSON，否则输出中文可读版。
+func outputProject(p client.ProjectSummary, asJSON bool) {
+	if asJSON {
+		out, _ := json.MarshalIndent(p, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	fmt.Printf("项目：%s\n显示名：%s\n状态：%s\n流程：%s\n并发上限：%d\n工作区根：%s\n默认仓库：%s\n"+
+		"日预算：$%.2f（警告 %d%%）\n",
+		p.ID, p.Name, p.State, orDash(p.Workflow), p.MaxConcurrent, p.WorkspaceRoot, orDash(p.DefaultRepoURL),
+		p.Budget.DailyUSD, p.Budget.WarnPercent)
+	if p.Braked {
+		fmt.Printf("成本刹车：已刹车——%s\n", p.BrakeReason)
+	}
+	if len(p.Repos) > 0 {
+		fmt.Println("绑定仓库：")
+		for _, r := range p.Repos {
+			fmt.Printf("  - %s（%s）%s\n", r.RepoURL, r.Role, r.Path)
+		}
+	}
+}
+
+// runRun 分派 run 子命令：list / show / watch。
+func runRun(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "用法：musey run list [--issue --status --limit] [--json] | "+
+			"musey run show <运行ID> [--json] | musey run watch <运行ID>")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "list":
+		runRunList(args[1:])
+	case "show":
+		runRunShow(args[1:])
+	case "watch":
+		runRunWatch(args[1:])
+	default:
+		fmt.Fprintf(os.Stderr, "未知子命令：musey run %s（可用 list / show / watch）\n", args[0])
+		os.Exit(1)
+	}
+}
+
+// runRunList 经 HTTP 读取运行历史列表。
+func runRunList(args []string) {
+	addr := server.ListenAddr
+	asJSON := false
+	var issueID, status string
+	limit := 0
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		case "--issue", "--status", "--limit":
+			key := strings.TrimPrefix(args[i], "--")
+			if i+1 < len(args) {
+				val := args[i+1]
+				i++
+				switch key {
+				case "issue":
+					issueID = val
+				case "status":
+					status = val
+				case "limit":
+					if n, err := strconv.Atoi(val); err == nil && n > 0 {
+						limit = n
+					}
+				}
+			}
+		default:
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
+			os.Exit(1)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	runs, err := client.New(addr).ListRuns(ctx, issueID, status, limit)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(runs, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if len(runs) == 0 {
+		fmt.Println("没有运行记录")
+		return
+	}
+	for _, r := range runs {
+		fmt.Printf("%s\t%s\t%s\t耗时 %s\t$%.4f\t%s\n",
+			r.ID, r.Status, r.IssueID, runDuration(r), r.CostUSD, orDash(r.ExitReason))
+	}
+}
+
+// runRunShow 经 HTTP 读取一次运行的详情：回合、事件、日志、成本。
+func runRunShow(args []string) {
+	addr, asJSON, id := parseIssueTarget(args, "musey run show <运行ID> [--json]")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	d, err := client.New(addr).GetRun(ctx, id)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(d, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	printRunHeader(d.Run)
+	fmt.Println("日志：")
+	if len(d.Logs) == 0 {
+		fmt.Println("  （无）")
+	} else {
+		for _, line := range d.Logs {
+			fmt.Println(line)
+		}
+	}
+	fmt.Println("事件：")
+	if len(d.Events) == 0 {
+		fmt.Println("  （无）")
+	} else {
+		for _, e := range d.Events {
+			printRunEvent(e)
+		}
+	}
+}
+
+// runRunWatch 轮询跟随某次运行的实时输出，直到运行进入终态。
+func runRunWatch(args []string) {
+	addr, _, id := parseIssueTarget(args, "musey run watch <运行ID>")
+	c := client.New(addr)
+	fmt.Printf("跟随运行 %s（Ctrl-C 退出）\n", id)
+	lastID := int64(0)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		d, err := c.GetRun(ctx, id)
+		cancel()
+		if err != nil {
+			failClient(err, addr)
+		}
+		for _, e := range d.Events {
+			if e.ID > lastID {
+				printRunEvent(e)
+				lastID = e.ID
+			}
+		}
+		if d.Status != "running" {
+			fmt.Printf("— 运行结束：%s（%s），耗时 %s，成本 $%.4f\n",
+				d.Status, orDash(d.ExitReason), runDuration(d.Run), d.CostUSD)
+			return
+		}
+		time.Sleep(700 * time.Millisecond)
+	}
+}
+
+// printRunHeader 打印一次运行的元信息。
+func printRunHeader(r client.Run) {
+	fmt.Printf("运行：%s\n工单：%s\n状态：%s\n尝试：第 %d 次\n模型：%s\n线程：%s\n"+
+		"开始：%s\n结束：%s\n耗时：%s\n成本：$%.4f / ¥%.4f\n失败原因：%s\n工作区：%s\n",
+		r.ID, r.IssueID, r.Status, r.Attempt, orDash(r.Model), orDash(r.ThreadID),
+		orDash(r.StartedAt), orDash(r.FinishedAt), runDuration(r),
+		r.CostUSD, r.CostCNY, orDash(r.ExitReason), orDash(r.Workspace))
+}
+
+// printRunEvent 打印一条运行事件的单行表示。
+func printRunEvent(e client.RunEvent) {
+	stamp := e.CreatedAt
+	if t, err := time.Parse(time.RFC3339Nano, e.CreatedAt); err == nil {
+		stamp = t.Local().Format("15:04:05")
+	}
+	msg := strings.TrimRight(e.Message, "\n")
+	switch e.Kind {
+	case "tool":
+		fmt.Printf("[%s] 工具调用：%s\n", stamp, msg)
+	case "text":
+		fmt.Printf("[%s] %s\n", stamp, msg)
+	default:
+		fmt.Printf("[%s] %s：%s\n", stamp, e.Kind, msg)
+	}
+}
+
+// runDuration 依据起止时间算耗时；未完成为「进行中」。
+func runDuration(r client.Run) string {
+	start, err := time.Parse(time.RFC3339Nano, r.StartedAt)
+	if err != nil {
+		return "—"
+	}
+	if r.FinishedAt == "" {
+		return "进行中"
+	}
+	end, err := time.Parse(time.RFC3339Nano, r.FinishedAt)
+	if err != nil {
+		return "—"
+	}
+	return end.Sub(start).Round(time.Millisecond).String()
+}
+
+// runWorkspace 分派 workspace 子命令：list / clean。
+func runWorkspace(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "用法：musey workspace list [--json] | musey workspace clean [--json]")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "list":
+		runWorkspaceList(args[1:])
+	case "clean":
+		runWorkspaceClean(args[1:])
+	default:
+		fmt.Fprintf(os.Stderr, "未知子命令：musey workspace %s（可用 list / clean）\n", args[0])
+		os.Exit(1)
+	}
+}
+
+// parseAddrJSON 解析「[--addr host:port] [--json]」公共参数，返回地址与是否 JSON 输出。
+func parseAddrJSON(args []string) (addr string, asJSON bool) {
+	addr = server.ListenAddr
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		default:
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
+			os.Exit(1)
+		}
+	}
+	return addr, asJSON
+}
+
+// runWorkspaceList 经 HTTP 读取工作区列表，展示路径、工单、分支与状态。
+func runWorkspaceList(args []string) {
+	addr, asJSON := parseAddrJSON(args)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ws, err := client.New(addr).ListWorkspaces(ctx)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(ws, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if len(ws) == 0 {
+		fmt.Println("没有工作区")
+		return
+	}
+	for _, w := range ws {
+		issue := orDash(w.Identifier)
+		if w.Title != "" {
+			issue += " " + w.Title
+		}
+		exists := "在"
+		if !w.Exists {
+			exists = "缺失"
+		}
+		fmt.Printf("%s\t%s\t工单：%s\t状态：%s／%s\t目录：%s\n",
+			w.Path, orDash(w.Branch), issue, w.State, orDash(w.IssueStatus), exists)
+	}
+}
+
+// runWorkspaceClean 经 HTTP 清理终态工单的工作区（引擎删前先跑 before_remove 钩子）。
+func runWorkspaceClean(args []string) {
+	addr, asJSON := parseAddrJSON(args)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	rep, err := client.New(addr).CleanWorkspaces(ctx)
+	if err != nil {
+		failClient(err, addr)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(rep, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	fmt.Printf("清理工作区（根：%s）\n", rep.Root)
+	fmt.Printf("已删除 %d 个：\n", len(rep.Removed))
+	for _, it := range rep.Removed {
+		fmt.Printf("  - %s（工单 %s）\n", it.Path, orDash(it.IssueID))
+	}
+	fmt.Printf("跳过 %d 个：\n", len(rep.Skipped))
+	for _, it := range rep.Skipped {
+		fmt.Printf("  - %s：%s\n", it.Path, it.Reason)
+	}
+	fmt.Printf("无锚点目录 %d 个（只提示，未清理）：\n", len(rep.Unanchored))
+	for _, p := range rep.Unanchored {
+		fmt.Printf("  - %s\n", p)
+	}
 }

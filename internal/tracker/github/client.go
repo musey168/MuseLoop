@@ -1,0 +1,305 @@
+package github
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	defaultMaxPages   = 10 // 分页上限：每页 100，最多 1000 张，防翻页死循环
+	defaultMaxRetries = 3  // 重试上限：失败后再打 3 次即放弃，防无限打接口
+	perPage           = 100
+	maxErrorBody      = 512
+	maxRetryAfter     = 60 * time.Second // 单次等待上限，防被 Retry-After 拖住
+)
+
+// APIError 是 GitHub 接口返回的、已分类的错误。绝不含 token。
+type APIError struct {
+	Status  int    // HTTP 状态码；传输错误时为 0
+	Kind    string // auth / not_found / rate_limited / payload / transport / server
+	Message string // 中文说明，不含凭据
+}
+
+func (e *APIError) Error() string { return e.Message }
+
+// Client 是 GitHub REST 客户端。读请求带重试与上限；写请求只发一次，避免重复评论。
+type Client struct {
+	BaseURL    string
+	Token      string
+	UserAgent  string
+	HTTP       *http.Client
+	MaxPages   int
+	MaxRetries int
+	Backoff    []time.Duration
+}
+
+func (c *Client) baseURL() string {
+	if c.BaseURL != "" {
+		return strings.TrimRight(c.BaseURL, "/")
+	}
+	return "https://api.github.com"
+}
+
+func (c *Client) httpClient() *http.Client {
+	if c.HTTP != nil {
+		return c.HTTP
+	}
+	return &http.Client{Timeout: 30 * time.Second}
+}
+
+func (c *Client) maxPages() int {
+	if c.MaxPages > 0 {
+		return c.MaxPages
+	}
+	return defaultMaxPages
+}
+
+func (c *Client) maxRetries() int {
+	if c.MaxRetries > 0 {
+		return c.MaxRetries
+	}
+	return defaultMaxRetries
+}
+
+func (c *Client) backoff() []time.Duration {
+	if len(c.Backoff) > 0 {
+		return c.Backoff
+	}
+	return []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
+}
+
+// get 发起一次带重试的 GET；重试只针对可恢复错误（断连、5xx、限流），有严格上限。
+func (c *Client) get(ctx context.Context, path string, params url.Values) ([]byte, error) {
+	retries := c.maxRetries()
+	schedule := c.backoff()
+	var lastErr error
+	for attempt := 0; attempt <= retries; attempt++ {
+		body, retryAfter, err := c.do(ctx, http.MethodGet, path, params, nil)
+		if err == nil {
+			return body, nil
+		}
+		lastErr = err
+		if !retryable(err) || attempt == retries {
+			break
+		}
+		wait := schedule[min(attempt, len(schedule)-1)]
+		if retryAfter > 0 {
+			wait = min(retryAfter, maxRetryAfter)
+		}
+		if err := sleepContext(ctx, wait); err != nil {
+			return nil, err
+		}
+	}
+	return nil, lastErr
+}
+
+// send 发起一次写请求（POST / PATCH），不重试：评论创建不是幂等的，重试可能发两条。
+// shortcut: 写失败由调用方下一跳重试或报错，不做自动重试；有幂等键的平台再加。
+func (c *Client) send(ctx context.Context, method, path string, payload []byte) ([]byte, error) {
+	body, _, err := c.do(ctx, method, path, nil, payload)
+	return body, err
+}
+
+func (c *Client) do(ctx context.Context, method, path string, params url.Values, payload []byte) ([]byte, time.Duration, error) {
+	u := c.baseURL() + path
+	if len(params) > 0 {
+		u += "?" + params.Encode()
+	}
+	var body io.Reader
+	if payload != nil {
+		body = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, body)
+	if err != nil {
+		return nil, 0, &APIError{Kind: "transport", Message: "构造请求失败：" + err.Error()}
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	if c.UserAgent != "" {
+		req.Header.Set("User-Agent", c.UserAgent)
+	}
+	if c.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return nil, 0, &APIError{Kind: "transport", Message: "请求 GitHub 失败：" + sanitizeTransport(err)}
+	}
+	defer resp.Body.Close() //nolint:errcheck // 响应已读完，关闭错误无关紧要
+
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, 0, &APIError{Kind: "transport", Status: resp.StatusCode, Message: "读取响应失败：" + err.Error()}
+		}
+		return body, 0, nil
+	}
+
+	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
+	_, _ = io.Copy(io.Discard, resp.Body)
+	detail := strings.TrimSpace(string(snippet))
+	return nil, retryAfter(resp), classifyError(resp, detail)
+}
+
+// retryAfter 解析 Retry-After（秒）；无法解析返回 0。
+func retryAfter(resp *http.Response) time.Duration {
+	if v := resp.Header.Get("Retry-After"); v != "" {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 {
+			return time.Duration(n) * time.Second
+		}
+	}
+	return 0
+}
+
+func classifyError(resp *http.Response, detail string) error {
+	status := resp.StatusCode
+	switch {
+	case status == http.StatusUnauthorized:
+		return &APIError{Status: status, Kind: "auth", Message: "GitHub 认证失败（401）：token 无效或过期"}
+	case status == http.StatusForbidden:
+		if resp.Header.Get("X-Ratelimit-Remaining") == "0" ||
+			strings.Contains(strings.ToLower(detail), "rate limit") ||
+			strings.Contains(strings.ToLower(detail), "abuse") {
+			return &APIError{Status: status, Kind: "rate_limited", Message: "GitHub 触发限流（403）"}
+		}
+		return &APIError{Status: status, Kind: "auth", Message: "GitHub 权限不足（403）：token 缺少该仓库读/写权限"}
+	case status == http.StatusNotFound:
+		return &APIError{Status: status, Kind: "not_found", Message: "GitHub 资源不存在（404）：检查仓库名或编号"}
+	case status == http.StatusTooManyRequests:
+		return &APIError{Status: status, Kind: "rate_limited", Message: "GitHub 触发限流（429）"}
+	case status >= 500:
+		return &APIError{Status: status, Kind: "server", Message: fmt.Sprintf("GitHub 服务端错误（%d）", status)}
+	default:
+		return &APIError{Status: status, Kind: "payload", Message: fmt.Sprintf("GitHub 返回异常状态（%d）：%s", status, detail)}
+	}
+}
+
+// retryable 判断错误是否值得重试：断连、服务端错误、限流可重试；认证/不存在等不重试。
+func retryable(err error) bool {
+	var apiErr *APIError
+	if !asAPIError(err, &apiErr) {
+		return false
+	}
+	switch apiErr.Kind {
+	case "transport", "server", "rate_limited":
+		return true
+	default:
+		return false
+	}
+}
+
+func asAPIError(err error, target **APIError) bool {
+	for err != nil {
+		if e, ok := err.(*APIError); ok {
+			*target = e
+			return true
+		}
+		u, ok := err.(interface{ Unwrap() error })
+		if !ok {
+			return false
+		}
+		err = u.Unwrap()
+	}
+	return false
+}
+
+// sanitizeTransport 只保留可读原因，避免把请求头等敏感信息带进日志。
+func sanitizeTransport(err error) string {
+	msg := err.Error()
+	if strings.Contains(strings.ToLower(msg), "eof") {
+		return "连接被中断（EOF），可能是网络抖动或代理问题"
+	}
+	if strings.Contains(strings.ToLower(msg), "tls") || strings.Contains(strings.ToLower(msg), "ssl") {
+		return "TLS/SSL 握手失败，可能是代理或网络问题"
+	}
+	return msg
+}
+
+func sleepContext(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+// listIssues 分页拉取仓库的 issue 原始 JSON（含 PR，由调用方过滤）。
+func (c *Client) listIssues(ctx context.Context, owner, repo, state string) ([]json.RawMessage, error) {
+	path := "/repos/" + owner + "/" + repo + "/issues"
+	var all []json.RawMessage
+	for page := 1; page <= c.maxPages(); page++ {
+		params := url.Values{
+			"state":     {state},
+			"per_page":  {strconv.Itoa(perPage)},
+			"page":      {strconv.Itoa(page)},
+			"sort":      {"created"},
+			"direction": {"asc"},
+		}
+		body, err := c.get(ctx, path, params)
+		if err != nil {
+			return nil, err
+		}
+		var items []json.RawMessage
+		if err := json.Unmarshal(body, &items); err != nil {
+			return nil, &APIError{Kind: "payload", Message: "解析 issue 列表失败：" + err.Error()}
+		}
+		all = append(all, items...)
+		if len(items) < perPage {
+			break
+		}
+	}
+	return all, nil
+}
+
+// getIssue 拉取单张 issue 原始 JSON。
+func (c *Client) getIssue(ctx context.Context, owner, repo, number string) (json.RawMessage, error) {
+	path := "/repos/" + owner + "/" + repo + "/issues/" + url.PathEscape(number)
+	body, err := c.get(ctx, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(body), nil
+}
+
+// listComments 分页拉取单张 issue 的评论原始 JSON。
+func (c *Client) listComments(ctx context.Context, owner, repo, number string) ([]json.RawMessage, error) {
+	path := "/repos/" + owner + "/" + repo + "/issues/" + url.PathEscape(number) + "/comments"
+	var all []json.RawMessage
+	for page := 1; page <= c.maxPages(); page++ {
+		params := url.Values{
+			"per_page": {strconv.Itoa(perPage)},
+			"page":     {strconv.Itoa(page)},
+		}
+		body, err := c.get(ctx, path, params)
+		if err != nil {
+			return nil, err
+		}
+		var items []json.RawMessage
+		if err := json.Unmarshal(body, &items); err != nil {
+			return nil, &APIError{Kind: "payload", Message: "解析评论列表失败：" + err.Error()}
+		}
+		all = append(all, items...)
+		if len(items) < perPage {
+			break
+		}
+	}
+	return all, nil
+}

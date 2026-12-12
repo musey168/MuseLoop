@@ -1,0 +1,29 @@
+{
+  "id": 2468135790,
+  "node_id": "I_kwDOAbcdef",
+  "number": 123,
+  "title": "带里程碑与负责人的票",
+  "body": "正文内容：复现步骤见下。",
+  "state": "open",
+  "state_reason": null,
+  "html_url": "https://github.com/musey168/museloop/issues/123",
+  "url": "https://api.github.com/repos/musey168/museloop/issues/123",
+  "labels": [
+    {"id": 1, "name": "bug", "color": "d73a4a"},
+    {"id": 2, "name": "priority:1", "color": "e11d21"}
+  ],
+  "assignees": [
+    {"login": "alice", "id": 10, "type": "User"}
+  ],
+  "assignee": {"login": "alice", "id": 10, "type": "User"},
+  "milestone": {
+    "number": 1,
+    "title": "v1.0",
+    "state": "open",
+    "description": "首个正式版"
+  },
+  "comments": 2,
+  "created_at": "2026-03-01T10:00:00Z",
+  "updated_at": "2026-03-02T11:30:00Z",
+  "user": {"login": "reporter", "id": 20, "type": "User"}
+}
