@@ -167,14 +167,52 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	if err != nil {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：建运行记录失败：%w", issueID, err)
 	}
-	// recordUsage 把一回合的真实用量按价格表落账；记账失败只告警不中断回合（成本可见性受影响，不丢工作）。
-	recordUsage := func(u harness.Usage) {
-		if cfg.Pricing == nil {
-			return
+	// usdBudget 决定缺价时的安全策略：受任何 USD 预算约束→显式失败/阻断，否则→记事件后继续。
+	// 只认美元口径；纯 token 预算不依赖价格表（缺价时 token 仍落账，token 刹车照常有效）。
+	usdBudget := false
+	if cfg.Brake != nil {
+		has, berr := cfg.Brake.HasUSDBudget(ctx, d)
+		if berr != nil {
+			// 判定不出预算时按「已配置」处理：宁可阻断，也不让缺价把花费漏成 0。
+			log.Printf("工单 %s 判定 USD 预算失败（按已配置处理，缺价即阻断）：%v", d.ID, berr)
+			has = true
 		}
-		if _, err := RecordTurnCost(ctx, cfg.Store, cfg.Pricing, d.ID, runID, cfg.Provider.Model, u); err != nil {
-			log.Printf("工单 %s 回合成本落账失败（成本刹车将看不到本次花费）：%v", d.ID, err)
+		usdBudget = has
+	}
+	// recordTurn 是所有回合出口（completed/failed/cancelled）唯一的记账入口：先无条件把本回合
+	// token 用量落账（取消/失败也记），缺价时不吞成 0：
+	//   - 有 USD 预算→返回错误让回合显式失败，原因可见（价格表缺 <model>，无法核算成本）；
+	//   - 无 USD 预算→记 price_missing 事件后放行（token 已落账，token 刹车仍有效）。
+	// 拿不到 usage 时按 0 记一笔并留 usage_missing 事件，保证不漏账。
+	recordTurn := func(turn harness.TurnResult, gotUsage bool) error {
+		if cfg.Pricing == nil && cfg.Brake == nil {
+			return nil // 既没价格表也没刹车：不做成本记账（保持既有部署行为）
 		}
+		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		u := turn.Usage
+		if !gotUsage {
+			u = harness.Usage{}
+		}
+		_, recErr := RecordTurnCost(actx, cfg.Store, cfg.Pricing, d.ID, runID, cfg.Provider.Model, u)
+		if !gotUsage {
+			appendCostEvent(actx, cfg.Store, runID, d.ID, store.RunEventUsageMissing,
+				fmt.Sprintf("回合未返回 token 用量，按 0 记账（模型 %s）", cfg.Provider.Model))
+		}
+		if recErr == nil {
+			return nil
+		}
+		var pme *PriceMissingError
+		if errors.As(recErr, &pme) {
+			appendCostEvent(actx, cfg.Store, runID, d.ID, store.RunEventPriceMissing, pme.Error())
+			if usdBudget {
+				return pme
+			}
+			log.Printf("工单 %s 回合缺价（无 USD 预算，token 已落账，继续）：%v", d.ID, pme)
+			return nil
+		}
+		log.Printf("工单 %s 回合成本落账失败（成本刹车将看不到本次花费）：%v", d.ID, recErr)
+		return nil
 	}
 	var workspacePath string
 	finishRun := func(status string) {
@@ -253,13 +291,22 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	prompt := buildPrompt(d, ws.Branch)
 	turn, err := drv.RunTurn(ctx, thread, harness.RunTurnParams{Prompt: prompt, OnEvent: sink.onEvent})
 	sink.flush()
+	// 回合结束先记账（成功/失败/取消都走这一条路径），再按回合结果决定流程。
+	gotUsage := turn.Usage.InputTokens > 0 || turn.Usage.OutputTokens > 0
+	accErr := recordTurn(turn, gotUsage)
 	if err != nil {
+		if accErr != nil {
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID,
+				fmt.Sprintf("%v（另：%v）", err, accErr))
+		}
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
+	}
+	if accErr != nil {
+		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, accErr.Error())
 	}
 	if turn.ExitReason != harness.ExitCompleted {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：回合未正常完成（%s），不推进到待确认", issueID, turn.ExitReason)
 	}
-	recordUsage(turn.Usage)
 	if err := workspace.AfterRun(ctx, params); err != nil {
 		return dispatchOutcome{}, err
 	}
@@ -300,14 +347,22 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 			OnEvent: sink.onEvent,
 		})
 		sink.flush()
+		rGotUsage := retryTurn.Usage.InputTokens > 0 || retryTurn.Usage.OutputTokens > 0
+		rAccErr := recordTurn(retryTurn, rGotUsage)
 		if rerr != nil {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
+			reason := "门禁失败后续跑回合出错：" + rerr.Error()
+			if rAccErr != nil {
+				reason += "；另：" + rAccErr.Error()
+			}
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, reason)
+		}
+		if rAccErr != nil {
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, rAccErr.Error())
 		}
 		if retryTurn.ExitReason != harness.ExitCompleted {
 			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID,
 				fmt.Sprintf("门禁失败后续跑回合未正常完成（%s）", retryTurn.ExitReason))
 		}
-		recordUsage(retryTurn.Usage)
 		// shortcut: 续跑回合后不重读交接，依赖 agent 只在同分支上改代码、不动交接与分支；要支持换分支再补校验。
 		if err := workspace.AfterRun(ctx, params); err != nil {
 			return dispatchOutcome{}, err
@@ -645,6 +700,14 @@ func (s *runEventSink) flush() {
 func (s *runEventSink) write(kind, message string) {
 	if err := s.st.AppendRunEventForRun(s.ctx, s.runID, s.issueID, kind, message, nil); err != nil {
 		log.Printf("运行 %s 写事件（%s）失败：%v", s.runID, kind, err)
+	}
+}
+
+// appendCostEvent 记一条成本相关运行事件（price_missing / usage_missing 等）；写事件失败只打日志，
+// 绝不因审计落库失败而打断回合收尾。
+func appendCostEvent(ctx context.Context, st *store.Store, runID, issueID, kind, message string) {
+	if err := st.AppendRunEventForRun(ctx, runID, issueID, kind, message, nil); err != nil {
+		log.Printf("运行 %s 记成本事件（%s）失败：%v", runID, kind, err)
 	}
 }
 

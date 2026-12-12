@@ -27,6 +27,13 @@ const (
 	RunEventTool = "tool"
 )
 
+// 成本记账事件类型（生产审计 P1）：缺价时记 price_missing 说明「价格表缺 <model>，无法核算成本」；
+// 回合没拿到 token 用量时记 usage_missing，保证「按 0 落账」也有可见来由，不漏账。
+const (
+	RunEventPriceMissing = "price_missing"
+	RunEventUsageMissing = "usage_missing"
+)
+
 // RunEvent 是一条运行事件。#91（运行历史）会把这里扩展成完整的工具轨迹与日志关联，
 // 本票只写"租约回收"一种，字段保持最小、只增不改。
 type RunEvent struct {
