@@ -6,7 +6,6 @@ import (
 	"context"
 	"log"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -101,25 +100,13 @@ func gitlabCursor(ctx context.Context, st *store.Store, r GitLabRepo) (time.Time
 	return t.Add(-sinceOverlap), true, nil
 }
 
-// GitLabRepoURL 与 gitlab.Normalize 生成的工单仓库地址保持一致（https://<host>/<project>），
-// 用来按 repo 查增量游标与建写回器的仓库键。
+// GitLabRepoURL 直接复用 core 的 RepoURL 口径（scheme + host[:port] + 子路径 + project），
+// 用来按 repo 查增量游标与建写回器的仓库键，避免接线层与适配器各拼一套。
 func GitLabRepoURL(r GitLabRepo) string {
-	base := strings.TrimSpace(r.BaseURL)
-	if base == "" {
-		base = "https://gitlab.com"
-	}
-	if !strings.Contains(base, "://") {
-		base = "https://" + base
-	}
-	u, err := url.Parse(base)
-	host := "gitlab.com"
-	if err == nil && u.Host != "" {
-		host = u.Host
-	}
-	return "https://" + host + "/" + strings.Trim(strings.TrimSpace(r.Project), "/")
+	return gitlab.RepoURL(r.BaseURL, r.Project)
 }
 
-// gitlabRepoLabel 返回日志用的 host/project，自建多实例时也能区分。
+// gitlabRepoLabel 返回日志用的完整仓库地址，自建多实例/子路径时也能区分。
 func gitlabRepoLabel(r GitLabRepo) string {
-	return strings.TrimPrefix(GitLabRepoURL(r), "https://")
+	return GitLabRepoURL(r)
 }

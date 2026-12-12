@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/musey168/museloop/internal/store"
+	"github.com/musey168/museloop/internal/tracker/gitlab"
 )
 
 // TestLoopSyncsGitLabAndDispatches：httptest 假 GitLab 返回一张 issue，跑两跳后票应入库、
@@ -105,5 +106,27 @@ func TestSyncGitLabIsolatesRepoFailure(t *testing.T) {
 	}
 	if len(issues) != 1 || !strings.HasSuffix(issues[0].ID, "/o/good#1") {
 		t.Fatalf("坏仓不应挡住好仓同步，实际 %+v", issues)
+	}
+}
+
+// TestGitLabRepoURLUsesCoreSiteParsing：接线层的 RepoURL 必须与 core 同口径，
+// 自建的 http、端口与子路径都要保留（不能硬拼 https://host）。
+func TestGitLabRepoURLUsesCoreSiteParsing(t *testing.T) {
+	cases := []struct {
+		base, project, want string
+	}{
+		{"http://gitlab.example.com:8080/gitlab", "group/sub/proj", "http://gitlab.example.com:8080/gitlab/group/sub/proj"},
+		{"https://gitlab.com", "group/proj", "https://gitlab.com/group/proj"},
+		{"", "group/proj", "https://gitlab.com/group/proj"},
+	}
+	for _, c := range cases {
+		r := GitLabRepo{BaseURL: c.base, Project: c.project}
+		got := GitLabRepoURL(r)
+		if want := gitlab.RepoURL(c.base, c.project); got != want {
+			t.Errorf("GitLabRepoURL(%q, %q) = %q，core 口径为 %q", c.base, c.project, got, want)
+		}
+		if got != c.want {
+			t.Errorf("GitLabRepoURL(%q, %q) = %q，期望 %q", c.base, c.project, got, c.want)
+		}
 	}
 }
