@@ -16,17 +16,27 @@ import (
 const (
 	defaultBaseURL    = "https://gitlab.com"
 	apiPrefix         = "/api/v4"
-	defaultMaxPages   = 10 // 分页上限：每页 100，最多 1000 张，防翻页死循环
-	defaultMaxRetries = 3  // 重试上限：失败后再打 3 次即放弃，防无限打接口
+	defaultMaxPages   = 100 // 分页上限：每页 100，最多 10000 张；大项目可用 MaxPages 调高，达上限有可见告警
+	defaultMaxRetries = 3   // 重试上限：失败后再打 3 次即放弃，防无限打接口
 	perPage           = 100
 	maxErrorBody      = 512
 	maxRetryAfter     = 60 * time.Second // 单次等待上限，防被 Retry-After 拖住
 )
 
+// APIError.Kind 的取值。统一常量，避免裸字符串散落各处拼错。
+const (
+	KindAuth        = "auth"
+	KindNotFound    = "not_found"
+	KindRateLimited = "rate_limited"
+	KindPayload     = "payload"
+	KindTransport   = "transport"
+	KindServer      = "server"
+)
+
 // APIError 是 GitLab 接口返回的、已分类的错误。绝不含 token。
 type APIError struct {
 	Status  int    // HTTP 状态码；传输错误时为 0
-	Kind    string // auth / not_found / rate_limited / payload / transport / server
+	Kind    string // KindAuth / KindNotFound / KindRateLimited / KindPayload / KindTransport / KindServer
 	Message string // 中文说明，不含凭据
 }
 
@@ -36,12 +46,21 @@ func (e *APIError) Error() string { return e.Message }
 // 它不是致命错误——已拉到的数据仍可用，调用方应记录可见告警并按部分数据继续，避免静默丢数据。
 type PaginationWarning struct {
 	Resource string // 分页的资源名，如「issue 列表」/「issue 评论」
+	Project  string // 项目路径（可空）
+	IID      string // 工单编号（notes 分页时填，可空）
 	Pages    int    // 已翻页数（等于上限）
 	PerPage  int    // 每页条数
 }
 
 func (w *PaginationWarning) Error() string {
-	return fmt.Sprintf("分页达上限（%s 已翻 %d 页 × 每页 %d 条），结果可能不完整、有遗漏", w.Resource, w.Pages, w.PerPage)
+	loc := ""
+	if w.Project != "" {
+		loc += "，项目 " + w.Project
+	}
+	if w.IID != "" {
+		loc += "，工单 #" + w.IID
+	}
+	return fmt.Sprintf("分页达上限（%s 已翻 %d 页 × 每页 %d 条%s），结果可能不完整、有遗漏", w.Resource, w.Pages, w.PerPage, loc)
 }
 
 // Client 是 GitLab REST v4 客户端。读请求带重试与上限；写请求只发一次，避免重复评论。
@@ -51,16 +70,62 @@ type Client struct {
 	UserAgent  string
 	HTTP       *http.Client
 	MaxPages   int
-	MaxRetries int
+	MaxRetries *int // nil 用默认 3 次；指向 0 表示不重试；n 表示重试 n 次
 	Backoff    []time.Duration
+}
+
+// site 是从站点根地址解析出的 scheme/host[:port]/子路径。
+type site struct {
+	scheme  string
+	host    string // host[:port]
+	subpath string // "" 或 "/gitlab"
+}
+
+// authority 是工单号里的实例部分：host[:port] + 子路径（自建多实例/子路径时用于区分）。
+func (s site) authority() string { return s.host + s.subpath }
+
+// repoBase 是仓库地址的实例前缀：scheme://host[:port] + 子路径。
+func (s site) repoBase() string { return s.scheme + "://" + s.host + s.subpath }
+
+// parseSite 从站点根地址推导 scheme/host[:port]/子路径。空串用默认 https://gitlab.com。
+// 支持 http://gitlab.example.com:8080/gitlab 这类自建地址；末尾的 /api/v4 会被剥掉。
+func parseSite(raw string) site {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		s = defaultBaseURL
+	}
+	if !strings.Contains(s, "://") {
+		s = "https://" + s
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" {
+		return site{scheme: "https", host: "gitlab.com"}
+	}
+	scheme := u.Scheme
+	if scheme == "" {
+		scheme = "https"
+	}
+	subpath := strings.TrimRight(u.Path, "/")
+	subpath = strings.TrimSuffix(subpath, apiPrefix)
+	subpath = strings.TrimRight(subpath, "/")
+	if subpath != "" && !strings.HasPrefix(subpath, "/") {
+		subpath = "/" + subpath
+	}
+	return site{scheme: scheme, host: u.Host, subpath: subpath}
+}
+
+// rawBase 返回配置的站点根地址（去尾部斜杠），空则默认。
+func (c *Client) rawBase() string {
+	base := strings.TrimSpace(c.BaseURL)
+	if base == "" {
+		base = defaultBaseURL
+	}
+	return strings.TrimRight(base, "/")
 }
 
 // apiBase 返回拼好的 REST 根地址：站点根 + /api/v4，已是 /api/v4 结尾则原样保留。
 func (c *Client) apiBase() string {
-	base := strings.TrimRight(c.BaseURL, "/")
-	if base == "" {
-		base = defaultBaseURL
-	}
+	base := c.rawBase()
 	if strings.HasSuffix(base, apiPrefix) {
 		return base
 	}
@@ -69,17 +134,12 @@ func (c *Client) apiBase() string {
 
 // host 返回站点主机名（含端口），用于生成工单号与仓库地址。
 func (c *Client) host() string {
-	base := strings.TrimRight(c.BaseURL, "/")
-	if base == "" {
-		base = defaultBaseURL
-	}
-	if base == "" {
-		return "gitlab.com"
-	}
-	if u, err := url.Parse(base); err == nil && u.Host != "" {
-		return u.Host
-	}
-	return strings.TrimPrefix(strings.TrimPrefix(base, "https://"), "http://")
+	return c.site().host
+}
+
+// site 返回解析后的站点信息。
+func (c *Client) site() site {
+	return parseSite(c.rawBase())
 }
 
 func (c *Client) httpClient() *http.Client {
@@ -97,10 +157,13 @@ func (c *Client) maxPages() int {
 }
 
 func (c *Client) maxRetries() int {
-	if c.MaxRetries > 0 {
-		return c.MaxRetries
+	if c.MaxRetries == nil {
+		return defaultMaxRetries
 	}
-	return defaultMaxRetries
+	if *c.MaxRetries < 0 {
+		return 0
+	}
+	return *c.MaxRetries
 }
 
 func (c *Client) backoff() []time.Duration {
@@ -152,7 +215,7 @@ func (c *Client) do(ctx context.Context, method, path string, params url.Values,
 	}
 	req, err := http.NewRequestWithContext(ctx, method, u, body)
 	if err != nil {
-		return nil, 0, &APIError{Kind: "transport", Message: "构造请求失败：" + err.Error()}
+		return nil, 0, &APIError{Kind: KindTransport, Message: "构造请求失败：" + err.Error()}
 	}
 	req.Header.Set("Accept", "application/json")
 	if c.UserAgent != "" {
@@ -168,14 +231,14 @@ func (c *Client) do(ctx context.Context, method, path string, params url.Values,
 
 	resp, err := c.httpClient().Do(req)
 	if err != nil {
-		return nil, 0, &APIError{Kind: "transport", Message: "请求 GitLab 失败：" + sanitizeTransport(err)}
+		return nil, 0, &APIError{Kind: KindTransport, Message: "请求 GitLab 失败：" + sanitizeTransport(err)}
 	}
 	defer resp.Body.Close() //nolint:errcheck // 响应已读完，关闭错误无关紧要
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		body, err := io.ReadAll(resp.Body)
 		if err != nil {
-			return nil, 0, &APIError{Kind: "transport", Status: resp.StatusCode, Message: "读取响应失败：" + err.Error()}
+			return nil, 0, &APIError{Kind: KindTransport, Status: resp.StatusCode, Message: "读取响应失败：" + err.Error()}
 		}
 		return body, 0, nil
 	}
@@ -201,20 +264,20 @@ func classifyError(resp *http.Response, detail string) error {
 	lower := strings.ToLower(detail)
 	switch {
 	case status == http.StatusUnauthorized:
-		return &APIError{Status: status, Kind: "auth", Message: "GitLab 认证失败（401）：token 无效或过期。读公开项目可匿名，写操作必须带有效 PRIVATE-TOKEN"}
+		return &APIError{Status: status, Kind: KindAuth, Message: "GitLab 认证失败（401）：token 无效或过期。读公开项目可匿名，写操作必须带有效 PRIVATE-TOKEN"}
 	case status == http.StatusForbidden:
 		if resp.Header.Get("RateLimit-Remaining") == "0" || strings.Contains(lower, "rate limit") {
-			return &APIError{Status: status, Kind: "rate_limited", Message: "GitLab 触发限流（403）：请求过于频繁，稍后重试"}
+			return &APIError{Status: status, Kind: KindRateLimited, Message: "GitLab 触发限流（403）：请求过于频繁，稍后重试"}
 		}
-		return &APIError{Status: status, Kind: "auth", Message: "GitLab 权限不足（403）：token 缺少该项目的读/写权限"}
+		return &APIError{Status: status, Kind: KindAuth, Message: "GitLab 权限不足（403）：token 缺少该项目的读/写权限"}
 	case status == http.StatusNotFound:
-		return &APIError{Status: status, Kind: "not_found", Message: "GitLab 资源不存在（404）：检查项目路径或编号，或 token 无权访问"}
+		return &APIError{Status: status, Kind: KindNotFound, Message: "GitLab 资源不存在（404）：检查项目路径或编号，或 token 无权访问"}
 	case status == http.StatusTooManyRequests:
-		return &APIError{Status: status, Kind: "rate_limited", Message: "GitLab 触发限流（429）：请求过于频繁，稍后重试"}
+		return &APIError{Status: status, Kind: KindRateLimited, Message: "GitLab 触发限流（429）：请求过于频繁，稍后重试"}
 	case status >= 500:
-		return &APIError{Status: status, Kind: "server", Message: fmt.Sprintf("GitLab 服务端错误（%d）", status)}
+		return &APIError{Status: status, Kind: KindServer, Message: fmt.Sprintf("GitLab 服务端错误（%d）", status)}
 	default:
-		return &APIError{Status: status, Kind: "payload", Message: fmt.Sprintf("GitLab 返回异常状态（%d）：%s", status, detail)}
+		return &APIError{Status: status, Kind: KindPayload, Message: fmt.Sprintf("GitLab 返回异常状态（%d）：%s", status, detail)}
 	}
 }
 
@@ -225,7 +288,7 @@ func retryable(err error) bool {
 		return false
 	}
 	switch apiErr.Kind {
-	case "transport", "server", "rate_limited":
+	case KindTransport, KindServer, KindRateLimited:
 		return true
 	default:
 		return false
@@ -301,7 +364,7 @@ func (c *Client) listIssues(ctx context.Context, project, state string, since ti
 		}
 		var items []json.RawMessage
 		if err := json.Unmarshal(body, &items); err != nil {
-			return nil, &APIError{Kind: "payload", Message: "解析 issue 列表失败：" + err.Error()}
+			return nil, &APIError{Kind: KindPayload, Message: "解析 issue 列表失败：" + err.Error()}
 		}
 		all = append(all, items...)
 		pages = page
@@ -311,7 +374,7 @@ func (c *Client) listIssues(ctx context.Context, project, state string, since ti
 		}
 	}
 	if lastFull && pages == maxPages {
-		return all, &PaginationWarning{Resource: "issue 列表", Pages: pages, PerPage: perPage}
+		return all, &PaginationWarning{Resource: "issue 列表", Project: displayProject(project), Pages: pages, PerPage: perPage}
 	}
 	return all, nil
 }
@@ -336,11 +399,10 @@ func (c *Client) listNotes(ctx context.Context, project, iid string) ([]json.Raw
 	pages := 0
 	for page := 1; page <= maxPages; page++ {
 		params := url.Values{
-			"sort":            {"asc"},
-			"order_by":        {"created_at"},
-			"activity_filter": {"only_comments"}, // 服务端先滤掉 system note
-			"per_page":        {strconv.Itoa(perPage)},
-			"page":            {strconv.Itoa(page)},
+			"sort":     {"asc"},
+			"order_by": {"created_at"},
+			"per_page": {strconv.Itoa(perPage)},
+			"page":     {strconv.Itoa(page)},
 		}
 		body, err := c.get(ctx, path, params)
 		if err != nil {
@@ -348,7 +410,7 @@ func (c *Client) listNotes(ctx context.Context, project, iid string) ([]json.Raw
 		}
 		var items []json.RawMessage
 		if err := json.Unmarshal(body, &items); err != nil {
-			return nil, &APIError{Kind: "payload", Message: "解析评论列表失败：" + err.Error()}
+			return nil, &APIError{Kind: KindPayload, Message: "解析评论列表失败：" + err.Error()}
 		}
 		all = append(all, items...)
 		pages = page
@@ -358,7 +420,15 @@ func (c *Client) listNotes(ctx context.Context, project, iid string) ([]json.Raw
 		}
 	}
 	if lastFull && pages == maxPages {
-		return all, &PaginationWarning{Resource: "issue 评论", Pages: pages, PerPage: perPage}
+		return all, &PaginationWarning{Resource: "issue 评论", Project: displayProject(project), IID: iid, Pages: pages, PerPage: perPage}
 	}
 	return all, nil
+}
+
+// displayProject 把 URL 编码的项目路径还原成可读形式，用于告警文案。
+func displayProject(project string) string {
+	if u, err := url.PathUnescape(project); err == nil && u != "" {
+		return u
+	}
+	return project
 }

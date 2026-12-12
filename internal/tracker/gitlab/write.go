@@ -53,7 +53,7 @@ func (a *Adapter) WriteState(ctx context.Context, id, state string) error {
 	}
 	spec, ok := managedStates[strings.ToLower(strings.TrimSpace(state))]
 	if !ok {
-		return &APIError{Kind: "payload", Message: fmt.Sprintf(
+		return &APIError{Kind: KindPayload, Message: fmt.Sprintf(
 			"未知工单状态 %q；可选 todo / claimed / running / waiting_human / done / failed / closed", state)}
 	}
 
@@ -86,12 +86,12 @@ func (a *Adapter) WriteComment(ctx context.Context, id, body string) (string, er
 		return "", err
 	}
 	if strings.TrimSpace(body) == "" {
-		return "", &APIError{Kind: "payload", Message: "评论内容不能为空"}
+		return "", &APIError{Kind: KindPayload, Message: "评论内容不能为空"}
 	}
 
 	payload, err := json.Marshal(map[string]string{"body": body})
 	if err != nil {
-		return "", &APIError{Kind: "payload", Message: "编码评论失败：" + err.Error()}
+		return "", &APIError{Kind: KindPayload, Message: "编码评论失败：" + err.Error()}
 	}
 	path := "/projects/" + a.projectPath() + "/issues/" + url.PathEscape(iid) + "/notes"
 	resp, err := a.client.send(ctx, http.MethodPost, path, payload)
@@ -103,10 +103,10 @@ func (a *Adapter) WriteComment(ctx context.Context, id, body string) (string, er
 		ID *int64 `json:"id"` // 指针：body 全被快捷指令吃掉时 GitLab 不返回 id
 	}
 	if err := json.Unmarshal(resp, &created); err != nil {
-		return "", &APIError{Kind: "payload", Message: "解析评论创建响应失败：" + err.Error()}
+		return "", &APIError{Kind: KindPayload, Message: "解析评论创建响应失败：" + err.Error()}
 	}
 	if created.ID == nil || *created.ID == 0 {
-		return "", &APIError{Kind: "payload", Message: "GitLab 返回的评论缺少 ID（评论正文可能被当成快捷指令消费）"}
+		return "", &APIError{Kind: KindPayload, Message: "GitLab 返回的评论缺少 ID（评论正文可能被当成快捷指令消费）"}
 	}
 	return strconv.FormatInt(*created.ID, 10), nil
 }
@@ -122,7 +122,7 @@ func (a *Adapter) getCurrentIssue(ctx context.Context, iid string) (rawIssue, er
 		return rawIssue{}, err
 	}
 	if issue.IssueType != "" && issue.IssueType != "issue" {
-		return rawIssue{}, &APIError{Kind: "not_found", Message: "编号 " + iid + " 是 " + issue.IssueType + "，不是 issue"}
+		return rawIssue{}, &APIError{Kind: KindNotFound, Message: "编号 " + iid + " 是 " + issue.IssueType + "，不是 issue"}
 	}
 	return issue, nil
 }
@@ -132,7 +132,7 @@ func (a *Adapter) getCurrentIssue(ctx context.Context, iid string) (rawIssue, er
 func (a *Adapter) setStateEvent(ctx context.Context, iid, event string) error {
 	payload, err := json.Marshal(issueUpdate{StateEvent: event})
 	if err != nil {
-		return &APIError{Kind: "payload", Message: "编码状态变更失败：" + err.Error()}
+		return &APIError{Kind: KindPayload, Message: "编码状态变更失败：" + err.Error()}
 	}
 	path := "/projects/" + a.projectPath() + "/issues/" + url.PathEscape(iid)
 	_, err = a.client.send(ctx, http.MethodPut, path, payload)
@@ -172,7 +172,7 @@ func (a *Adapter) applyManagedLabels(ctx context.Context, iid string, current []
 
 	payload, err := json.Marshal(update)
 	if err != nil {
-		return &APIError{Kind: "payload", Message: "编码标签请求失败：" + err.Error()}
+		return &APIError{Kind: KindPayload, Message: "编码标签请求失败：" + err.Error()}
 	}
 	path := "/projects/" + a.projectPath() + "/issues/" + url.PathEscape(iid)
 	resp, err := a.client.send(ctx, http.MethodPut, path, payload)
@@ -183,14 +183,14 @@ func (a *Adapter) applyManagedLabels(ctx context.Context, iid string, current []
 	// GitLab 对无权限的标签编辑可能仍返回 200：用返回的标签列表确认写入真的生效。
 	var after rawIssue
 	if err := json.Unmarshal(resp, &after); err != nil {
-		return &APIError{Kind: "payload", Message: "解析标签写回响应失败：" + err.Error()}
+		return &APIError{Kind: KindPayload, Message: "解析标签写回响应失败：" + err.Error()}
 	}
 	if target != "" && !containsFold(after.Labels, target) {
-		return &APIError{Kind: "payload", Message: fmt.Sprintf("GitLab 接受了标签 %q，但 issue 未带上它（可能 token 无写权限）", target)}
+		return &APIError{Kind: KindPayload, Message: fmt.Sprintf("GitLab 接受了标签 %q，但 issue 未带上它（可能 token 无写权限）", target)}
 	}
 	for _, label := range removes {
 		if containsFold(after.Labels, label) {
-			return &APIError{Kind: "payload", Message: fmt.Sprintf("GitLab 接受了移除标签 %q，但 issue 仍带着它", label)}
+			return &APIError{Kind: KindPayload, Message: fmt.Sprintf("GitLab 接受了移除标签 %q，但 issue 仍带着它", label)}
 		}
 	}
 	return nil
@@ -200,7 +200,7 @@ func (a *Adapter) applyManagedLabels(ctx context.Context, iid string, current []
 func (a *Adapter) ensureLabel(ctx context.Context, label string) error {
 	payload, err := json.Marshal(map[string]string{"name": label, "color": defaultLabelColor})
 	if err != nil {
-		return &APIError{Kind: "payload", Message: "编码标签失败：" + err.Error()}
+		return &APIError{Kind: KindPayload, Message: "编码标签失败：" + err.Error()}
 	}
 	path := "/projects/" + a.projectPath() + "/labels"
 	_, err = a.client.send(ctx, http.MethodPost, path, payload)
@@ -223,18 +223,18 @@ func issueIID(id string) string {
 func parseIID(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
-		return "", &APIError{Kind: "payload", Message: "工单编号不能为空"}
+		return "", &APIError{Kind: KindPayload, Message: "工单编号不能为空"}
 	}
 	if s[0] == '0' && len(s) > 1 {
-		return "", &APIError{Kind: "payload", Message: "工单编号必须为正整数：" + raw}
+		return "", &APIError{Kind: KindPayload, Message: "工单编号必须为正整数：" + raw}
 	}
 	for _, r := range s {
 		if r < '0' || r > '9' {
-			return "", &APIError{Kind: "payload", Message: "工单编号必须为正整数：" + raw}
+			return "", &APIError{Kind: KindPayload, Message: "工单编号必须为正整数：" + raw}
 		}
 	}
 	if s == "0" {
-		return "", &APIError{Kind: "payload", Message: "工单编号必须为正整数：" + raw}
+		return "", &APIError{Kind: KindPayload, Message: "工单编号必须为正整数：" + raw}
 	}
 	return s, nil
 }
