@@ -21,6 +21,9 @@ type Artifact struct {
 	CreatedAt string `json:"created_at"`
 }
 
+// ArtifactRetention 是产物快照的保留期（docs/规格-数据表.md · artifacts：90 天；run 历史永久，别混）。
+const ArtifactRetention = 90 * 24 * time.Hour
+
 // RecordArtifact 落一条产物快照并返回自增 ID。写入走唯一写入口；失败明确报错，绝不静默丢审计。
 func (s *Store) RecordArtifact(ctx context.Context, a Artifact) (int64, error) {
 	if a.IssueID == "" {
@@ -47,6 +50,29 @@ func (s *Store) RecordArtifact(ctx context.Context, a Artifact) (int64, error) {
 		return 0, err
 	}
 	return id, nil
+}
+
+// DeleteArtifactsBefore 删除 created_at 早于 cutoff 的产物快照，返回删除条数（供 serve 启动时按保留期清理）。
+// run 历史（runs）永久保留，这里只清 artifacts。created_at 以 RFC3339Nano(UTC) 存，前 19 位是固定宽度的
+// 秒级时间戳；拿同格式的 cutoff 秒级串做前缀比较，避开变长纳秒小数导致字典序误判（90 天按秒足够）。
+func (s *Store) DeleteArtifactsBefore(ctx context.Context, cutoff time.Time) (int64, error) {
+	cutoffSec := cutoff.UTC().Format("2006-01-02T15:04:05")
+	var n int64
+	err := s.Write(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `DELETE FROM artifacts WHERE substr(created_at, 1, 19) < ?`, cutoffSec)
+		if err != nil {
+			return fmt.Errorf("清理过期产物快照失败：%w", err)
+		}
+		n, err = res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("读取清理条数失败：%w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return n, nil
 }
 
 // ListArtifacts 按工单列出产物快照，按写入顺序稳定排序（最新在最后）。

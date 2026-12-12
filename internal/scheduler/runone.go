@@ -30,6 +30,10 @@ import (
 // fileSource 是文件型票在 issues 表里的来源标识。
 const fileSource = "file"
 
+// githubSource 是 GitHub 票在 issues 表里的来源标识（github.Adapter.Name()）。
+// 写回时只对 github 来源按仓库命中，避免文件型票的仓库地址碰巧命中、拿本地票号误改远端 issue。
+const githubSource = "github"
+
 // Handoff 是交接文件的内容，具体必填字段随交付类型而定（ADR 0020）：
 //   - code：pr_number / repo / branch（缺 PR 号判失败）；
 //   - research：summary（结论摘要）+ artifacts（证据位置），不需要 PR；
@@ -74,9 +78,12 @@ type RunOneConfig struct {
 	Pricing *pricing.Table
 	// Brake 是成本刹车判定器，接进派工准入（自动主循环与手动派工共用）。可空表示不刹车。
 	Brake *CostBrake
-	// Writers 按来源提供写回器（#81）：回合进入 waiting_human 或 failed 后把状态与一条评论写回平台。
+	// Writers 按来源提供写回器（#81 单源兜底）：回合进入 waiting_human 或 failed 后把状态与一条评论写回平台。
 	// 只有配置了 writer 的来源（如 github）才写回；写回失败只记事件/日志，绝不回滚本地状态。
 	Writers map[string]tracker.Writer
+	// RepoWriters 按仓库提供写回器（#81 多仓库）：键为 repo.NormalizeRemote("https://github.com/<owner>/<repo>")，
+	// 即 github.com/owner/name。写回时先按票的仓库地址命中，未命中再退回按来源的 Writers（单源兜底）。
+	RepoWriters map[string]tracker.Writer
 }
 
 // Result 是一张票跑通的产出。
@@ -105,7 +112,7 @@ func RunOne(ctx context.Context, cfg RunOneConfig) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	handoff, err := advanceHandoff(ctx, cfg.Store, cfg.Writers, issueID, out.Workspace.Path)
+	handoff, err := advanceHandoff(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, issueID, out.Workspace.Path)
 	if err != nil {
 		return Result{}, err
 	}
@@ -258,14 +265,14 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	}
 
 	// 先读并强校验交接（#78）：交接接不上当场标失败，不让它流到回收阶段。
-	if _, err := readAndValidateHandoff(ctx, cfg.Store, cfg.Writers, d.ID, d.WorkType, ws.Path); err != nil {
+	if _, err := readAndValidateHandoff(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, d.WorkType, ws.Path); err != nil {
 		return dispatchOutcome{}, err
 	}
 
 	// 命令门禁（#77）：真实退出码判定是否放行；失败喂回续跑重试，超限标失败。
 	commands, err := resolveGateCommands(d, cfg.GateCommands)
 	if err != nil {
-		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, d.ID, "门禁配置有误："+err.Error())
+		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "门禁配置有误："+err.Error())
 	}
 	limit := cfg.GateRetryLimit
 	if limit <= 0 {
@@ -282,11 +289,11 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		if attempt >= limit {
 			reason := fmt.Sprintf("门禁失败，已重试 %d 次仍未通过（%s，退出码 %d）：%s",
 				attempt, outcome.FailCommand, outcome.FailExit, clip(outcome.FailOutput, 2000))
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, d.ID, reason)
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, reason)
 		}
 		retryThread, rerr := drv.Resume(ctx, thread.ID)
 		if rerr != nil {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, d.ID, "门禁失败后无法续跑（上下文丢失）："+rerr.Error())
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "门禁失败后无法续跑（上下文丢失）："+rerr.Error())
 		}
 		retryTurn, rerr := drv.RunTurn(ctx, retryThread, harness.RunTurnParams{
 			Prompt:  buildGateRetryPrompt(outcome),
@@ -294,10 +301,10 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		})
 		sink.flush()
 		if rerr != nil {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
 		}
 		if retryTurn.ExitReason != harness.ExitCompleted {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, d.ID,
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID,
 				fmt.Sprintf("门禁失败后续跑回合未正常完成（%s）", retryTurn.ExitReason))
 		}
 		recordUsage(retryTurn.Usage)
@@ -311,31 +318,31 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 
 // advanceHandoff 读工作区里的交接文件、强校验并把票推进到待确认（复用 #76 的读取与推进）。
 // 交接不合格（缺失/坏 JSON/字段不全）则把票标失败并返回错误，不静默放过。
-// 进入待确认后对配置了 writer 的来源写回平台（#81），写回失败不影响本地状态。
-func advanceHandoff(ctx context.Context, st *store.Store, writers map[string]tracker.Writer, issueID, wsPath string) (Handoff, error) {
+// 进入待确认后对配置了写回器的仓库/来源写回平台（#81），写回失败不影响本地状态。
+func advanceHandoff(ctx context.Context, st *store.Store, writers, repoWriters map[string]tracker.Writer, issueID, wsPath string) (Handoff, error) {
 	d, err := st.GetIssue(ctx, issueID)
 	if err != nil {
 		return Handoff{}, fmt.Errorf("读工单 %s 失败：%w", issueID, err)
 	}
-	h, err := readAndValidateHandoff(ctx, st, writers, d.ID, d.WorkType, wsPath)
+	h, err := readAndValidateHandoff(ctx, st, writers, repoWriters, d.ID, d.WorkType, wsPath)
 	if err != nil {
 		return Handoff{}, err
 	}
 	if err := st.MarkWaitingHuman(ctx, d.ID); err != nil {
 		return Handoff{}, fmt.Errorf("工单 %s：推进到待确认失败：%w", issueID, err)
 	}
-	writeBack(ctx, st, writers, d.ID, "waiting_human", handoffSummary(h))
+	writeBack(ctx, st, writers, repoWriters, d.ID, "waiting_human", handoffSummary(h))
 	return h, nil
 }
 
 // readAndValidateHandoff 读交接并按交付类型强校验；不合格即标失败并返回错误（错误文案前缀「反馈接不上」）。
-func readAndValidateHandoff(ctx context.Context, st *store.Store, writers map[string]tracker.Writer, issueID, workType, wsPath string) (Handoff, error) {
+func readAndValidateHandoff(ctx context.Context, st *store.Store, writers, repoWriters map[string]tracker.Writer, issueID, workType, wsPath string) (Handoff, error) {
 	h, err := readHandoff(wsPath)
 	if err == nil {
 		err = validateHandoff(workType, h)
 	}
 	if err != nil {
-		return Handoff{}, failIssue(ctx, st, writers, issueID, "反馈接不上："+err.Error())
+		return Handoff{}, failIssue(ctx, st, writers, repoWriters, issueID, "反馈接不上："+err.Error())
 	}
 	return h, nil
 }
@@ -642,19 +649,21 @@ func (s *runEventSink) write(kind, message string) {
 }
 
 // failIssue 把票标失败并写原因，然后把同一原因作为运行错误返回；写失败态也失败时一并说明。
-// 进入失败态后对配置了 writer 的来源写回平台（#81），写回失败不影响本地失败状态。
-func failIssue(ctx context.Context, st *store.Store, writers map[string]tracker.Writer, issueID, reason string) error {
+// 进入失败态后对配置了写回器的仓库/来源写回平台（#81），写回失败不影响本地失败状态。
+func failIssue(ctx context.Context, st *store.Store, writers, repoWriters map[string]tracker.Writer, issueID, reason string) error {
 	if ferr := st.MarkFailed(ctx, issueID, reason); ferr != nil {
 		return fmt.Errorf("工单 %s：%s（追记失败态也失败：%v）", issueID, reason, ferr)
 	}
-	writeBack(ctx, st, writers, issueID, "failed", reason)
+	writeBack(ctx, st, writers, repoWriters, issueID, "failed", reason)
 	return fmt.Errorf("工单 %s：%s", issueID, reason)
 }
 
 // writeBack 在票进入 waiting_human / failed 后，把状态与一条评论写回对应平台（#81）。
-// 只对配置了 writer 的来源生效（如 github）；写回失败只在本地记一条可见事件与日志，绝不回滚本地状态。
-func writeBack(ctx context.Context, st *store.Store, writers map[string]tracker.Writer, issueID, state, detail string) {
-	if len(writers) == 0 {
+// 先按票的仓库地址（repo.NormalizeRemote）命中 RepoWriters，未命中再退回按来源的 Writers（单源兜底）；
+// 有写回目标但都没命中时记一条可见事件（不静默）。写回失败只记可见事件与日志，绝不回滚本地状态。
+func writeBack(ctx context.Context, st *store.Store, writers, repoWriters map[string]tracker.Writer, issueID, state, detail string) {
+	// 未配置任何写回目标（纯文件型部署）时正常跳过，不刷无意义事件。
+	if len(writers) == 0 && len(repoWriters) == 0 {
 		return
 	}
 	d, err := st.GetIssue(ctx, issueID)
@@ -662,19 +671,42 @@ func writeBack(ctx context.Context, st *store.Store, writers map[string]tracker.
 		log.Printf("写回：读工单 %s 失败（本地状态不变）：%v", issueID, err)
 		return
 	}
-	w, ok := writers[d.Source]
+	w, target, ok := pickWriter(d, writers, repoWriters)
 	if !ok {
+		// 只对「本应写回」的平台来源（当前 github）记「无匹配写回器」；文件型等没有写回概念的
+		// 来源静默跳过，不刷无意义事件。这样多仓库里配漏的 github 票会被看见，纯本地票不会吵。
+		if d.Source == githubSource {
+			recordWritebackEvent(ctx, st, issueID, fmt.Sprintf(
+				"无匹配写回器：来源 %q、仓库 %q 都没有对应写回器（本地状态已推进，未写回平台）", d.Source, d.RepoURL))
+		}
 		return
 	}
 	if err := w.WriteState(ctx, d.Identifier, state); err != nil {
-		recordWritebackEvent(ctx, st, issueID, "写回状态到 "+d.Source+" 失败（本地状态不变）："+err.Error())
+		recordWritebackEvent(ctx, st, issueID, "写回状态到 "+target+" 失败（本地状态不变）："+err.Error())
 		return
 	}
 	if _, err := w.WriteComment(ctx, d.Identifier, writebackComment(d, state, detail)); err != nil {
-		recordWritebackEvent(ctx, st, issueID, "写回评论到 "+d.Source+" 失败（本地状态不变）："+err.Error())
+		recordWritebackEvent(ctx, st, issueID, "写回评论到 "+target+" 失败（本地状态不变）："+err.Error())
 		return
 	}
-	recordWritebackEvent(ctx, st, issueID, "已把状态 "+state+" 写回 "+d.Source)
+	recordWritebackEvent(ctx, st, issueID, "已把状态 "+state+" 写回 "+target)
+}
+
+// pickWriter 选写回器：先按仓库地址命中 RepoWriters，未命中退回按来源的 Writers（单源兜底）。
+// 仓库级命中只对 github 来源生效（RepoWriters 目前只装 github 适配器）；文件型等来源即便仓库
+// 地址碰巧命中，也绝不写回 GitHub——否则会拿本地票号去改远端 issue。返回写回器与目标描述。
+func pickWriter(d store.IssueDetail, writers, repoWriters map[string]tracker.Writer) (tracker.Writer, string, bool) {
+	if d.Source == githubSource {
+		if key := repo.NormalizeRemote(d.RepoURL); key != "" {
+			if w, ok := repoWriters[key]; ok {
+				return w, "仓库 " + key, true
+			}
+		}
+	}
+	if w, ok := writers[d.Source]; ok {
+		return w, d.Source, true
+	}
+	return nil, "", false
 }
 
 // recordWritebackEvent 记一条写回相关事件供运行历史/日志回查；写事件失败只打日志，不再上抛。
