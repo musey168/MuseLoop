@@ -790,7 +790,11 @@ func failIssue(ctx context.Context, st *store.Store, writers, repoWriters map[st
 
 // writeBack 在票进入 waiting_human / failed 后，把状态与一条评论写回对应平台（#81）。
 // 先按票的仓库地址（repo.NormalizeRemote）命中 RepoWriters，未命中再退回按来源的 Writers（单源兜底）；
-// 有写回目标但都没命中时记一条可见事件（不静默）。写回失败只记可见事件与日志，绝不回滚本地状态。
+// 有写回目标但都没命中时记一条可见事件（不静默）。
+//
+// 崩溃补偿（#81 P2）：命中写回器后先把「待写回」意图持久化进 writeback_outbox，再立即尝试一次；
+// 之后若失败由主循环按退避重试（processDueWritebacks），进程在「改状态」与「写回」之间崩溃也不会丢。
+// 写回失败只记可见事件与日志，绝不回滚本地状态。
 func writeBack(ctx context.Context, st *store.Store, writers, repoWriters map[string]tracker.Writer, issueID, state, detail string) {
 	// 未配置任何写回目标（纯文件型部署）时正常跳过，不刷无意义事件。
 	if len(writers) == 0 && len(repoWriters) == 0 {
@@ -801,7 +805,7 @@ func writeBack(ctx context.Context, st *store.Store, writers, repoWriters map[st
 		log.Printf("写回：读工单 %s 失败（本地状态不变）：%v", issueID, err)
 		return
 	}
-	w, target, ok := pickWriter(d, writers, repoWriters)
+	_, _, ok := pickWriter(d, writers, repoWriters)
 	if !ok {
 		// 只对「本应写回」的平台来源（当前 github）记「无匹配写回器」；文件型等没有写回概念的
 		// 来源静默跳过，不刷无意义事件。这样多仓库里配漏的 github 票会被看见，纯本地票不会吵。
@@ -811,32 +815,28 @@ func writeBack(ctx context.Context, st *store.Store, writers, repoWriters map[st
 		}
 		return
 	}
-	if err := w.WriteState(ctx, d.Identifier, state); err != nil {
-		recordWritebackEvent(ctx, st, issueID, "写回状态到 "+target+" 失败（本地状态不变）："+err.Error())
+	// 先持久化写回意图（崩溃补偿的锚点），再立即尝试一次；失败留给主循环按退避重试。
+	now := time.Now()
+	if err := st.EnqueueWriteback(ctx, store.WritebackOutbox{
+		IssueID:         d.ID,
+		Source:          d.Source,
+		Repo:            d.RepoURL,
+		IssueIdentifier: d.Identifier,
+		State:           state,
+		Detail:          detail,
+		NextAttemptAt:   now,
+	}); err != nil {
+		log.Printf("写回：写回意图入队失败（工单 %s，本地状态不变）：%v", issueID, err)
 		return
 	}
-	if _, err := w.WriteComment(ctx, d.Identifier, writebackComment(d, state, detail)); err != nil {
-		recordWritebackEvent(ctx, st, issueID, "写回评论到 "+target+" 失败（本地状态不变）："+err.Error())
-		return
-	}
-	recordWritebackEvent(ctx, st, issueID, "已把状态 "+state+" 写回 "+target)
+	attemptWritebackNow(ctx, st, writers, repoWriters, d.ID, now, defaultOutboxConfig())
 }
 
 // pickWriter 选写回器：先按仓库地址命中 RepoWriters，未命中退回按来源的 Writers（单源兜底）。
 // 仓库级命中只对 github 来源生效（RepoWriters 目前只装 github 适配器）；文件型等来源即便仓库
 // 地址碰巧命中，也绝不写回 GitHub——否则会拿本地票号去改远端 issue。返回写回器与目标描述。
 func pickWriter(d store.IssueDetail, writers, repoWriters map[string]tracker.Writer) (tracker.Writer, string, bool) {
-	if d.Source == githubSource {
-		if key := repo.NormalizeRemote(d.RepoURL); key != "" {
-			if w, ok := repoWriters[key]; ok {
-				return w, "仓库 " + key, true
-			}
-		}
-	}
-	if w, ok := writers[d.Source]; ok {
-		return w, d.Source, true
-	}
-	return nil, "", false
+	return resolveWriter(d.Source, d.RepoURL, writers, repoWriters)
 }
 
 // recordWritebackEvent 记一条写回相关事件供运行历史/日志回查；写事件失败只打日志，不再上抛。
