@@ -5,7 +5,8 @@
 #   scripts/acceptance.sh --fast          # 跳过 ~10 分钟的真实 e2e（迭代用）
 #   REQUIRE_GITLAB=1 scripts/acceptance.sh  # 缺 GitLab 凭据时失败（最终签收用）
 # 真实写回：设 GITLAB_URL、GITLAB_TOKEN、GITLAB_PROJECT、MUSELOOP_LIVE_GITLAB_ISSUE
-# （或 MUSELOOP_LIVE_GITLAB=1 触发）。GitLab 读契约与默认 live 读始终执行。
+# （或 MUSELOOP_LIVE_GITLAB=1 触发）。GitLab 读契约始终执行；live 真实读另用
+# MUSELOOP_LIVE_GITLAB_READ_TOKEN（可选 BASE/PROJECT）强断言真实 issue+评论，缺令牌则 PENDING。
 # 说明与逐票对照见 docs/验收对照表.md。
 set -uo pipefail
 
@@ -97,11 +98,38 @@ gl_tok="${GITLAB_TOKEN:-}"
 gl_project="${GITLAB_PROJECT:-}"
 gl_issue="${MUSELOOP_LIVE_GITLAB_ISSUE:-}"
 require_gl="${REQUIRE_GITLAB:-0}"
+# #82 读用独立令牌/站点：避免把公司写回 token 误发给公网 gitlab.com；不设则匿名读。
+read_tok="${MUSELOOP_LIVE_GITLAB_READ_TOKEN:-}"
+read_base="${MUSELOOP_LIVE_GITLAB_READ_BASE:-}"
+read_project="${MUSELOOP_LIVE_GITLAB_READ_PROJECT:-}"
 has_creds=0
 if [ -n "$gl_url" ] && [ -n "$gl_tok" ]; then has_creds=1; fi
 
-# #82 读：契约测试与默认 live 读始终跑；网络不可用时由用例自己 skip，不把网络问题当产品失败。
-run_quiet "GitLab 契约与默认 live 读 #82" go test ./internal/tracker/gitlab/... -v
+# #82 读一：契约用例（确定性，真 HTTP 契约 + 真路径），不含 live，单独一档计 PASS/FAIL。
+run_quiet "GitLab 契约用例 #82（不含 live）" \
+  go test ./internal/tracker/gitlab/ -skip '^(TestFetchLiveRead|TestWriteBackLive)$' -v
+
+# #82 读二：live 真实读。只有真跑到并强断言「真实 issue + 真实评论」才算 PASS；
+# 匿名降级（无令牌）或网络不可用一律 PENDING，不冒充「已验证评论」，也不整包计 PASS。
+live_read_out=$(env \
+  MUSELOOP_LIVE_GITLAB_READ_TOKEN="$read_tok" \
+  MUSELOOP_LIVE_GITLAB_READ_BASE="$read_base" \
+  MUSELOOP_LIVE_GITLAB_READ_PROJECT="$read_project" \
+  go test ./internal/tracker/gitlab/ -run '^TestFetchLiveRead$' -v 2>&1)
+live_read_rc=$?
+if [ "$live_read_rc" -ne 0 ]; then
+  bad "#82 live 真实读失败（真实 issue/评论断言未过）"
+  printf '%s\n' "$live_read_out" | tail -40
+elif printf '%s' "$live_read_out" | grep -q 'LIVE_READ_COMMENTS=verified'; then
+  ok "#82 live 真实读：真实 issue + 真实评论已验"
+elif printf '%s' "$live_read_out" | grep -q 'LIVE_READ_COMMENTS=unavailable'; then
+  pend "#82 live 真实读：真实 issue 已验、真实评论未验证（缺 MUSELOOP_LIVE_GITLAB_READ_TOKEN，不冒充已验证）"
+elif printf '%s' "$live_read_out" | grep -q -- '--- SKIP'; then
+  pend "#82 live 真实读：未跑（网络不可用/超时，非产品失败）"
+else
+  bad "#82 live 真实读：结果不可判定"
+  printf '%s\n' "$live_read_out" | tail -40
+fi
 
 # #83 写：只有真实写回是 opt-in。缺凭据/缺测试 issue 时只把这一项标 PENDING，不再拖累 #82。
 want_live=0

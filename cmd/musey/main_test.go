@@ -303,6 +303,99 @@ func TestGitLabReposForLoopHonorsExplicitConfig(t *testing.T) {
 	}
 }
 
+// TestGitLabReposForLoopSkipsTokenForCrossHost（安全 #1）：token 只挂到 host 与 gitlab.url 精确一致的源；
+// 其它 host（公共白名单 gitlab.com 或偶然含 "gitlab" 子串的 host）要么匿名、要么根本不收。
+func TestGitLabReposForLoopSkipsTokenForCrossHost(t *testing.T) {
+	dir := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v 失败：%v\n%s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	run("remote", "add", "company", "https://gitlab.company.example/team/app")
+	run("remote", "add", "public", "https://gitlab.com/other/proj")
+	run("remote", "add", "evil", "https://mygitlab.example.net/x/y") // 仅子串含 gitlab，不应被误收
+
+	loc, err := repo.Load(context.Background(), []repo.Spec{{Path: dir}}, nil)
+	if err != nil {
+		t.Fatalf("加载仓库定位失败：%v", err)
+	}
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "musey.db"))
+	if err != nil {
+		t.Fatalf("打开存储失败：%v", err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatalf("迁移失败：%v", err)
+	}
+
+	t.Setenv("COMPANY_GL_TOKEN", "company-secret")
+	cfg := config.GitLabConfig{URL: "https://gitlab.company.example", TokenEnv: "COMPANY_GL_TOKEN"}
+	got := gitlabReposForLoop(ctx, st, loc, cfg)
+
+	byProject := map[string]scheduler.GitLabRepo{}
+	for _, r := range got {
+		byProject[r.Project] = r
+	}
+	if _, ok := byProject["x/y"]; ok {
+		t.Fatalf("仅子串含 gitlab 的 host 不应被收为 GitLab 源，实际 %+v", got)
+	}
+	company, ok := byProject["team/app"]
+	if !ok {
+		t.Fatalf("配置站点 host 的源应被收，实际 %+v", got)
+	}
+	if company.Token != "company-secret" {
+		t.Errorf("配置站点源应带 token，实际 %q", company.Token)
+	}
+	if company.TokenHost != "gitlab.company.example" {
+		t.Errorf("TokenHost 应为配置站点 host，实际 %q", company.TokenHost)
+	}
+	public, ok := byProject["other/proj"]
+	if !ok {
+		t.Fatalf("公共白名单 gitlab.com 源应被收（匿名），实际 %+v", got)
+	}
+	if public.Token != "" {
+		t.Errorf("跨 host 的公共源绝不能带公司 token，实际 %q", public.Token)
+	}
+}
+
+// TestGitLabSourceFromRemoteStripsSiteSubpath（正确性 #2）：子路径部署时先剥掉站点子路径再当 project，
+// 避免 /gitlab 重复。SSH 远端（不带站点子路径）原样使用；子路径后不足两段则拒收。
+func TestGitLabSourceFromRemoteStripsSiteSubpath(t *testing.T) {
+	cfg := config.GitLabConfig{URL: "https://h/gitlab"}
+	cases := []struct {
+		raw         string
+		wantOK      bool
+		wantProject string
+	}{
+		{"https://h/gitlab/group/proj", true, "group/proj"},
+		{"https://h/gitlab/group/sub/proj.git", true, "group/sub/proj"},
+		{"git@h:group/proj.git", true, "group/proj"}, // SSH 远端不带子路径
+		{"https://h/gitlab/onlyone", false, ""},      // 剥掉子路径后只剩一段，不是有效项目
+	}
+	for _, c := range cases {
+		r, ok := gitlabSourceFromRemote(c.raw, cfg)
+		if ok != c.wantOK {
+			t.Errorf("gitlabSourceFromRemote(%q) ok=%v，期望 %v", c.raw, ok, c.wantOK)
+			continue
+		}
+		if !ok {
+			continue
+		}
+		if r.Project != c.wantProject {
+			t.Errorf("gitlabSourceFromRemote(%q) project=%q，期望 %q", c.raw, r.Project, c.wantProject)
+		}
+		if r.BaseURL != "https://h/gitlab" {
+			t.Errorf("gitlabSourceFromRemote(%q) baseURL=%q，期望 https://h/gitlab", c.raw, r.BaseURL)
+		}
+	}
+}
+
 // TestBuildGitLabWritebackTargets：每个 GitLab 源按归一化 host/path 注册 RepoWriters；
 // 单源才填 Writers["gitlab"] 兜底，多源绝不拿首个源冒充兜底。
 func TestBuildGitLabWritebackTargets(t *testing.T) {

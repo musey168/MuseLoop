@@ -67,7 +67,13 @@ func writebackBackoff(attempt int, base, max time.Duration) time.Duration {
 // 文件型等来源即便仓库地址碰巧命中，也绝不写回远端平台（否则会拿本地票号误改远端 issue）。
 func resolveWriter(source, repoURL string, writers, repoWriters map[string]tracker.Writer) (tracker.Writer, string, bool) {
 	if source == githubSource || source == gitlabSource {
-		if key := repo.NormalizeRemote(repoURL); key != "" {
+		key := repo.NormalizeRemote(repoURL)
+		if source == gitlabSource {
+			// GitLab 源键保留 host:port，与 buildGitLabWritebackTargets 的注册口径一致，
+			// 避免同 host 不同端口的自建实例撞键、写回到错实例。
+			key = repo.NormalizeRemoteKeepPort(repoURL)
+		}
+		if key != "" {
 			if w, ok := repoWriters[key]; ok {
 				return w, "仓库 " + key, true
 			}

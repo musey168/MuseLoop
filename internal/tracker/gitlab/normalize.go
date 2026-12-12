@@ -120,6 +120,25 @@ func RepoURL(baseURL, project string) string {
 	return s.repoBase() + "/" + strings.Trim(project, "/")
 }
 
+// ProjectFromRemotePath 从远端仓库路径里剥掉配置站点的子路径，得到真正的项目路径。
+// 例如 base=https://h/gitlab、remotePath=/gitlab/group/proj → group/proj；子路径部署时
+// 避免把 /gitlab 重复并入 project（否则请求会变成 /gitlab/api/v4/projects/gitlab%2F...，读错项目）。
+// 远端路径不以该子路径打头时原样返回，SSH 远端（不带站点子路径）不受影响。
+func ProjectFromRemotePath(baseURL, remotePath string) string {
+	s := parseSite(baseURL)
+	p := strings.Trim(remotePath, "/")
+	if s.subpath != "" {
+		sub := strings.TrimPrefix(s.subpath, "/")
+		switch {
+		case p == sub:
+			return ""
+		case strings.HasPrefix(p, sub+"/"):
+			p = strings.TrimPrefix(p, sub+"/")
+		}
+	}
+	return p
+}
+
 // normalizeState 把 GitLab 的原生状态映射成与 GitHub 同口径的状态（open / closed）。
 func normalizeState(state string) string {
 	switch strings.ToLower(strings.TrimSpace(state)) {
