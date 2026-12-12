@@ -82,10 +82,10 @@ if [ "$FAST" -eq 1 ]; then
   pend "真实 e2e：app-server(#73) / 私有 home(#74) / 建票→agent 干活→提交→待确认(#76)"
 else
   phase "4/5 真实闭环 e2e（真 codex + 真 MiniMax，约 8–12 分钟）"
-  printf '  #73 app-server 常驻与重启、#74 私有 CODEX_HOME、#76 一张票→agent 干活→提交→waiting_human\n'
+  printf '  #73 app-server 常驻与重启、#74 私有 CODEX_HOME、#76 建票→agent 干活→提交→waiting_human（off-TMPDIR 生产路径）\n'
   run_quiet "#73 app-server 常驻/重启" go test -tags e2e ./internal/harness/codex/ -run TestAppServerE2E -v -timeout 10m
   run_quiet "#74 私有 CODEX_HOME" go test -tags e2e ./internal/workspace/ -run TestCodexHomeE2E -v -timeout 10m
-  run_quiet "#76 建票→agent 干活→提交→待确认" go test -tags e2e ./internal/scheduler/ -run TestRunOneE2E -v -timeout 15m
+  run_quiet "#76 建票→agent 干活→提交→待确认（off-TMPDIR）" go test -tags e2e ./internal/scheduler/ -run '^TestSandboxGitCommitOutsideTmpdir$' -v -timeout 20m
 fi
 
 # ---------- 5 GitLab（#82/#83）策略 ----------
