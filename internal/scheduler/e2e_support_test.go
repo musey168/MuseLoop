@@ -65,6 +65,11 @@ func offTmpBase(t *testing.T) string {
 
 // writeFakeGh 造一个只伪造 GitHub 平台的假 gh：无论参数如何都打印固定 PR 链接，不伪造模型响应。
 // 返回可加入 PATH 的目录。真实引擎/模型照跑，只是“GitHub 平台”由这个脚本顶替。
+//
+// codex 在 mac 上用 `/bin/zsh -lc` 跑命令，login shell 会经 path_helper 重置 PATH，把调用方
+// 前置的目录挤到末尾，导致假 gh 被 /opt/homebrew/bin/gh（真 gh）盖过。这里再落一个临时
+// ZDOTDIR/.zprofile 前置该目录——zsh login 会读 $ZDOTDIR/.zprofile，从而让假 gh 真正生效，
+// 且不改用户 ~/.zprofile、不污染宿主 PATH。
 func writeFakeGh(t *testing.T, prNumber int) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -72,6 +77,12 @@ func writeFakeGh(t *testing.T, prNumber int) string {
 	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(script), 0o755); err != nil {
 		t.Fatalf("写假 gh 脚本失败：%v", err)
 	}
+	zdotdir := t.TempDir()
+	zprofile := "export PATH=\"" + dir + ":$PATH\"\n"
+	if err := os.WriteFile(filepath.Join(zdotdir, ".zprofile"), []byte(zprofile), 0o644); err != nil {
+		t.Fatalf("写临时 .zprofile 失败：%v", err)
+	}
+	t.Setenv("ZDOTDIR", zdotdir)
 	return dir
 }
 
