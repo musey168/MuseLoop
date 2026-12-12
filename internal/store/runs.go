@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -21,6 +22,15 @@ const (
 	RunFailed   = "failed"
 	RunCanceled = "canceled"
 	RunStalled  = "stalled"
+)
+
+// 运行中断事件类型与原因：优雅停机收尾、启动对账把上次进程遗留的 running 收敛时共用。
+const (
+	RunEventStalled = "stalled"
+	// RunInterruptEngineShutdown 是优雅停机收尾时写入的中断原因。
+	RunInterruptEngineShutdown = "引擎停机"
+	// RunInterruptEngineRestart 是启动对账收敛上次进程遗留 running 时写入的中断原因。
+	RunInterruptEngineRestart = "引擎重启，未完成的运行已中断"
 )
 
 // runColumns 是 runs 表的列清单，查询与扫描共用，避免两处漂移。
@@ -138,6 +148,121 @@ func (s *Store) FinishRun(ctx context.Context, id string, f RunFinish) error {
 		}
 		return nil
 	})
+}
+
+// OrphanRunOptions 是启动对账的判定参数。
+type OrphanRunOptions struct {
+	// Now 是判定租约是否过期用的当前时间；零值取真实时间。
+	Now time.Time
+	// LiveLease 判断一张工单的租约是否仍由活着的进程持有；返回 true 表示运行仍在进行、保留不动。
+	// 为 nil 时退化为「持有人非空且租约未过期」。判断「是否还有活进程」需要进程探活，
+	// store 不掺平台细节，由调用方（serve 组合根）注入。
+	LiveLease func(holder string, expiresAt time.Time) bool
+}
+
+// ReconcileInterruptedRuns 处理引擎重启后遗留的 running 运行：把不再有活进程/活租约的遗留运行
+// 标记为 stalled，写明「引擎重启，未完成的运行已中断」并写一条可见事件。返回被收敛的运行 ID。
+// 仍处于有效活租约下的运行（例如当前进程刚建的新运行）保持不动，绝不误杀。
+func (s *Store) ReconcileInterruptedRuns(ctx context.Context, opts OrphanRunOptions) ([]string, error) {
+	now := opts.Now
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	live := opts.LiveLease
+	if live == nil {
+		live = func(holder string, expiresAt time.Time) bool {
+			return strings.TrimSpace(holder) != "" && expiresAt.After(now)
+		}
+	}
+	keep := func(tx *sql.Tx, issueID string) (bool, error) {
+		var holder, expires string
+		err := tx.QueryRowContext(ctx,
+			"SELECT holder, expires_at FROM leases WHERE issue_id = ?", issueID).Scan(&holder, &expires)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil // 无租约：无人持有，按遗留处理
+		}
+		if err != nil {
+			return false, fmt.Errorf("查询工单 %s 的租约失败：%w", issueID, err)
+		}
+		exp, perr := time.Parse(time.RFC3339Nano, expires)
+		if perr != nil {
+			return false, fmt.Errorf("解析工单 %s 的租约到期时间失败：%w", issueID, perr)
+		}
+		return live(holder, exp), nil
+	}
+	return s.stallRunningRuns(ctx, now, RunInterruptEngineRestart, keep)
+}
+
+// StallRunningRuns 把所有仍为 running 的运行标记为 stalled 并留可见事件（优雅停机收尾兜底）。
+// 不管租约状态一律收敛：停机时本进程即将退出，仍挂着的 running 已不可能再收尾。返回被收敛的运行 ID。
+func (s *Store) StallRunningRuns(ctx context.Context, reason string) ([]string, error) {
+	if strings.TrimSpace(reason) == "" {
+		reason = RunInterruptEngineShutdown
+	}
+	return s.stallRunningRuns(ctx, time.Now().UTC(), reason, nil)
+}
+
+// stallRunningRuns 是两条收敛入口的共用实现：遍历 running 运行，按 keep 决定是否跳过
+// （keep 为 nil 表示全收敛），把其余标 stalled 并补一条 run_events。整段在一个写事务内完成。
+func (s *Store) stallRunningRuns(ctx context.Context, now time.Time, reason string, keep func(*sql.Tx, string) (bool, error)) ([]string, error) {
+	nowStr := now.UTC().Format(time.RFC3339Nano)
+	var stalled []string
+	err := s.Write(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, "SELECT id, issue_id FROM runs WHERE status = ?", RunRunning)
+		if err != nil {
+			return fmt.Errorf("查询在跑运行失败：%w", err)
+		}
+		type runRow struct{ id, issueID string }
+		var list []runRow
+		for rows.Next() {
+			var r runRow
+			if err := rows.Scan(&r.id, &r.issueID); err != nil {
+				rows.Close() //nolint:errcheck // 扫描出错优先返回该错
+				return fmt.Errorf("读取在跑运行失败：%w", err)
+			}
+			list = append(list, r)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close() //nolint:errcheck // 遍历出错优先返回该错
+			return fmt.Errorf("遍历在跑运行失败：%w", err)
+		}
+		rows.Close() //nolint:errcheck // 关闭后再在同一事务上执行更新
+
+		for _, r := range list {
+			if keep != nil {
+				skip, kerr := keep(tx, r.issueID)
+				if kerr != nil {
+					return kerr
+				}
+				if skip {
+					continue
+				}
+			}
+			res, err := tx.ExecContext(ctx,
+				"UPDATE runs SET status = ?, finished_at = ?, exit_reason = ? WHERE id = ? AND status = ?",
+				RunStalled, nowStr, reason, r.id, RunRunning,
+			)
+			if err != nil {
+				return fmt.Errorf("标记运行 %s 为 stalled 失败：%w", r.id, err)
+			}
+			if n, _ := res.RowsAffected(); n == 0 {
+				continue // 已被其它路径收尾，跳过，避免重复写事件
+			}
+			data, _ := json.Marshal(map[string]any{"reason": reason})
+			if _, err := tx.ExecContext(ctx,
+				"INSERT INTO run_events (issue_id, run_id, kind, message, data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+				r.issueID, r.id, RunEventStalled, reason, string(data), nowStr,
+			); err != nil {
+				return fmt.Errorf("写入运行 %s 的中断事件失败：%w", r.id, err)
+			}
+			stalled = append(stalled, r.id)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return stalled, nil
 }
 
 // ListRuns 按过滤条件列出运行，最近开始的在前；Limit>0 时截断。

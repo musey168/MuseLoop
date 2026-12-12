@@ -12,9 +12,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/musey168/museloop/internal/client"
@@ -34,6 +36,9 @@ import (
 
 // version 由发布流程注入。
 var version = "dev"
+
+// shutdownTimeout 是停机时等待 HTTP 与在飞派工收尾的上限；超时即收敛仍挂着的运行。
+const shutdownTimeout = 30 * time.Second
 
 func main() {
 	if len(os.Args) < 2 {
@@ -167,6 +172,9 @@ func runDoctor() {
 }
 
 func runServe() {
+	// 捕获 SIGINT/SIGTERM：收到即优雅停机，不再收新活，收尾在飞派工并把仍挂着的运行收敛为 stalled。
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	cwd, _ := os.Getwd()
 	cfg, err := config.Load(config.UserConfigPath(), config.RepoConfigPath(cwd))
 	if err != nil {
@@ -204,6 +212,14 @@ func runServe() {
 
 	registerProjects(context.Background(), st)
 
+	// 启动对账（生产审计 P2）：把上次进程遗留的 running 运行收敛为 stalled，避免崩溃/重启后永久 running。
+	// 判活看租约持有人进程号：死进程/无租约的遗留一律收敛，当前进程刚建的在跑记录（活租约）不动。
+	if stalled, rerr := st.ReconcileInterruptedRuns(ctx, store.OrphanRunOptions{LiveLease: liveLeaseOnHost()}); rerr != nil {
+		fmt.Fprintf(os.Stderr, "提示：启动对账失败（不影响启动）：%v\n", rerr)
+	} else if len(stalled) > 0 {
+		fmt.Printf("启动对账：%d 条上次遗留的运行标记为 stalled（原因：%s）\n", len(stalled), store.RunInterruptEngineRestart)
+	}
+
 	// 产物快照保留 90 天（run 历史永久，别混）：启动即清一次旧快照，失败只记日志、不阻断启动。
 	if n, err := st.DeleteArtifactsBefore(context.Background(), time.Now().Add(-store.ArtifactRetention)); err != nil {
 		fmt.Fprintf(os.Stderr, "提示：清理过期产物快照失败（不影响启动）：%v\n", err)
@@ -225,10 +241,12 @@ func runServe() {
 	// 手动派工与自动主循环共用同一个准入器，自动+手动合计不突破全局/主机/状态/资源阈值。
 	limiter := newDispatchLimiter(cfg)
 	// 自动派工主循环（#84）：配置齐全就起真循环，否则降级为仅心跳 + 过期回收（HTTP 照常可用）。
-	if started, err := startDispatchLoop(cfg, st, engine, brake, price, limiter); err != nil {
+	started, loopDone, err := startDispatchLoop(ctx, cfg, st, engine, brake, price, limiter)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "启动自动派工主循环失败："+err.Error())
 		os.Exit(1)
-	} else if !started {
+	}
+	if !started {
 		go server.TickEvery(engine, tickInterval())
 	}
 	// 手动派工（#79）：独立于自动循环，只要配置了 repos 就能派/演练；缺凭据只影响真跑。
@@ -241,9 +259,43 @@ func runServe() {
 		fmt.Fprintf(os.Stderr, "监听 %s 失败：%v\n下一步：确认 7878 端口未被占用。\n", server.ListenAddr, err)
 		os.Exit(1)
 	}
+	srv := &http.Server{Handler: engine.Handler()}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.Serve(ln) }()
 	fmt.Printf("musey 引擎已启动：监听 %s（只绑本机回环），健康探针 GET /api/v1/health\n", server.ListenAddr)
-	if err := http.Serve(ln, engine.Handler()); err != nil {
-		fmt.Fprintln(os.Stderr, "服务异常退出："+err.Error())
+
+	fatal := false
+	select {
+	case <-ctx.Done():
+		fmt.Println("收到停机信号，开始优雅停机…")
+	case err := <-serveErr:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			fmt.Fprintln(os.Stderr, "服务异常退出："+err.Error())
+			fatal = true
+		}
+	}
+
+	// 先停 HTTP（不再接手动派工等新请求），再等主循环把在飞派工收尾（有上限）。
+	shCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shCtx); err != nil {
+		fmt.Fprintf(os.Stderr, "提示：HTTP 优雅关闭超时：%v\n", err)
+	}
+	if loopDone != nil {
+		select {
+		case <-loopDone:
+		case <-time.After(shutdownTimeout):
+			fmt.Fprintln(os.Stderr, "提示：主循环停机超时，仍有派工在飞")
+		}
+	}
+	// 兜底：把仍在 running 的运行收敛为 stalled（引擎停机），避免崩溃/重启后永久 running。
+	if stalled, serr := st.StallRunningRuns(context.Background(), store.RunInterruptEngineShutdown); serr != nil {
+		fmt.Fprintf(os.Stderr, "停机收尾标记运行失败：%v\n", serr)
+	} else if len(stalled) > 0 {
+		fmt.Printf("停机收尾：%d 条在跑运行标记为 stalled（原因：%s）\n", len(stalled), store.RunInterruptEngineShutdown)
+	}
+	fmt.Println("musey 引擎已停止。")
+	if fatal {
 		os.Exit(1)
 	}
 }
@@ -272,6 +324,51 @@ func tickInterval() time.Duration {
 	return scheduler.DefaultTickInterval
 }
 
+// holderPID 从认领持有人里解析进程号：`engine:<pid>`、`cli:<pid>` 这类带 pid 的返回可解析，
+// 其它（如 test/manual）返回 ok=false，交给调用方退化为按租约是否过期判活。
+func holderPID(holder string) (int, bool) {
+	i := strings.LastIndexByte(holder, ':')
+	if i < 0 || i == len(holder)-1 {
+		return 0, false
+	}
+	pid, err := strconv.Atoi(holder[i+1:])
+	if err != nil || pid <= 0 {
+		return 0, false
+	}
+	return pid, true
+}
+
+// processAlive 判断某进程号是否仍存活：发 0 号信号探活，EPERM 表示进程存在但无权限（仍算活）。
+func processAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	err = p.Signal(syscall.Signal(0))
+	if err == nil {
+		return true
+	}
+	return errors.Is(err, syscall.EPERM)
+}
+
+// liveLeaseOnHost 是启动对账的租约判活：带 pid 的持有人按进程探活（与租约是否过期无关，
+// 崩溃后租约可能还没到期但进程已死）；无 pid 的持有人按租约是否过期判活。
+func liveLeaseOnHost() func(holder string, expiresAt time.Time) bool {
+	return func(holder string, expiresAt time.Time) bool {
+		holder = strings.TrimSpace(holder)
+		if holder == "" {
+			return false
+		}
+		if pid, ok := holderPID(holder); ok {
+			return processAlive(pid)
+		}
+		return expiresAt.After(time.Now())
+	}
+}
+
 // newDispatchLimiter 按配置造唯一的派工准入器，手动与自动共用。
 func newDispatchLimiter(cfg *config.Config) *scheduler.Limiter {
 	return scheduler.NewLimiter(scheduler.LimiterConfig{
@@ -287,19 +384,20 @@ func newDispatchLimiter(cfg *config.Config) *scheduler.Limiter {
 
 // startDispatchLoop 起自动派工主循环（#84）：同步 → 认领 → 派工 → 回收。
 // 缺模型凭据或本机 checkout 时返回 started=false，由调用方降级为仅心跳（不派工也不退出）。
-func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table, limiter *scheduler.Limiter) (bool, error) {
+// 起成功后返回的 done 在主循环收尾退出时关闭，供 serve 在停机时等待在飞派工收完（有上限）。
+func startDispatchLoop(ctx context.Context, cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table, limiter *scheduler.Limiter) (bool, <-chan struct{}, error) {
 	provider, env, ok := codexProviderFromEnv()
 	if !ok {
 		fmt.Fprintln(os.Stderr, "提示：未设置 MINIMAX_API_KEY，自动派工未启用（仅心跳与过期回收）。设好凭据后重启即自动开工。")
-		return false, nil
+		return false, nil, nil
 	}
 	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
 	if err != nil {
-		return false, fmt.Errorf("加载本机 checkout 失败：%w", err)
+		return false, nil, fmt.Errorf("加载本机 checkout 失败：%w", err)
 	}
 	if len(loc.Checkouts()) == 0 {
 		fmt.Fprintln(os.Stderr, "提示：配置里没有本机 checkout（repos），自动派工未启用。在 museloop.yaml 里声明 repos 后再重启。")
-		return false, nil
+		return false, nil, nil
 	}
 	cwd, _ := os.Getwd()
 	interval := tickInterval()
@@ -331,13 +429,19 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 		GitHubRepos: githubRepos,
 		Interval:    interval,
 		OnTick:      engine.MarkTick,
+		// 停机时等待在飞派工收尾的上限，与 serve 的 HTTP 关闭上限一致。
+		ShutdownTimeout: shutdownTimeout,
 	})
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
-	go loop.Run(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		loop.Run(ctx)
+	}()
 	fmt.Printf("自动派工主循环已启动：每 %s 一跳\n", interval)
-	return true, nil
+	return true, done, nil
 }
 
 // githubReposForLoop 推导主循环要同步的 GitHub 源（#84）：owner/repo 既从已注册项目的
