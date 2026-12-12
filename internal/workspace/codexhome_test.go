@@ -3,6 +3,7 @@ package workspace
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -135,5 +136,145 @@ func TestCreateCodexHomeRejectsIncompleteProvider(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	if _, err := CreateCodexHome(t.TempDir(), CodexProvider{Name: "minimax"}); err == nil {
 		t.Fatal("provider 字段不全应报错")
+	}
+}
+
+// gitDo 在 dir 里跑一条 git 命令并返回去首尾空白的输出；非零退出直接失败。
+func gitDo(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v 失败：%v（%s）", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// 链接 worktree 的 git 元数据在主仓 .git（工作区、$TMPDIR 之外），config.toml 必须把公共目录
+// 与 worktree git 目录都加进 [sandbox_workspace_write].writable_roots，否则 codex 的
+// workspace-write 沙箱会拒 agent 的 git add/commit（#76 真 bug）。仓库必须建在 $TMPDIR 之外，
+// 因为 $TMPDIR 默认可写，放里面测不出该分支逻辑。断言：保留 workspace-write、生成该段、两者齐全。
+func TestCreateCodexHomeAddsGitCommonDirWritableRoot(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("本机没有 git，跳过")
+	}
+
+	// 用非 $TMPDIR 的临时根目录（/tmp），否则 git 目录会落进默认可写区而不触发放行逻辑。
+	base, err := os.MkdirTemp("/tmp", "museloop-codexhome-")
+	if err != nil {
+		t.Fatalf("建非临时根目录失败：%v", err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(base) })
+	if rt, err := filepath.EvalSymlinks(os.TempDir()); err == nil {
+		if rb, err := filepath.EvalSymlinks(base); err == nil && isWithin(rt, rb) {
+			t.Skipf("实验根目录 %q 落在 $TMPDIR 内，无法验证放行逻辑", base)
+		}
+	}
+
+	main := filepath.Join(base, "main")
+	if err := os.MkdirAll(main, 0o755); err != nil {
+		t.Fatalf("建主仓目录失败：%v", err)
+	}
+	gitDo(t, main, "init", "-q")
+	gitDo(t, main, "config", "user.email", "test@museloop.local")
+	gitDo(t, main, "config", "user.name", "museloop test")
+	if err := os.WriteFile(filepath.Join(main, "README.md"), []byte("hi\n"), 0o644); err != nil {
+		t.Fatalf("写 README 失败：%v", err)
+	}
+	gitDo(t, main, "add", "-A")
+	gitDo(t, main, "commit", "-qm", "init")
+
+	ws := filepath.Join(base, "ws")
+	gitDo(t, main, "worktree", "add", "-q", "-b", "feat-76-test", ws)
+
+	realWs, err := filepath.EvalSymlinks(ws)
+	if err != nil {
+		t.Fatalf("解析工作区真实路径失败：%v", err)
+	}
+	commonDir := gitDo(t, realWs, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	gitDir := gitDo(t, realWs, "rev-parse", "--path-format=absolute", "--git-dir")
+	if isWithin(realWs, commonDir) {
+		t.Fatalf("测试前提不成立：git 公共目录 %q 应落在工作区 %q 之外", commonDir, realWs)
+	}
+	if isWithin(realWs, gitDir) {
+		t.Fatalf("测试前提不成立：worktree 的 git 目录 %q 应落在工作区 %q 之外", gitDir, realWs)
+	}
+
+	home, err := CreateCodexHome(ws, testProvider())
+	if err != nil {
+		t.Fatalf("CreateCodexHome 失败：%v", err)
+	}
+	cfg, err := os.ReadFile(filepath.Join(home, "config.toml"))
+	if err != nil {
+		t.Fatalf("读 config.toml 失败：%v", err)
+	}
+	text := string(cfg)
+	if !strings.Contains(text, `sandbox_mode = "workspace-write"`) {
+		t.Fatalf("应保留 workspace-write 沙箱：\n%s", text)
+	}
+	if !strings.Contains(text, "[sandbox_workspace_write]") {
+		t.Fatalf("链接 worktree 应生成 [sandbox_workspace_write] 段：\n%s", text)
+	}
+	// 链接 worktree 必须同时放行公共目录与 worktree 的 git 目录，只列其一 git commit 仍会被拒。
+	wantRoot := "writable_roots = [" + tomlString(commonDir) + ", " + tomlString(gitDir) + "]"
+	if !strings.Contains(text, wantRoot) {
+		t.Fatalf("writable_roots 应同时指向 git 公共目录与 worktree git 目录，期望包含 %q：\n%s", wantRoot, text)
+	}
+}
+
+// 非 git 工作区拿不到 git 公共目录：按「不阻断」处理，照常生成 config.toml，不写 writable_roots。
+func TestCreateCodexHomeNonGitWorkspaceStillWritesConfig(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	ws := t.TempDir()
+	home, err := CreateCodexHome(ws, testProvider())
+	if err != nil {
+		t.Fatalf("非 git 工作区不应阻断建 home：%v", err)
+	}
+	cfg, err := os.ReadFile(filepath.Join(home, "config.toml"))
+	if err != nil {
+		t.Fatalf("读 config.toml 失败：%v", err)
+	}
+	if strings.Contains(string(cfg), "[sandbox_workspace_write]") {
+		t.Fatalf("非 git 工作区不应写 writable_roots：\n%s", cfg)
+	}
+	if !strings.Contains(string(cfg), `sandbox_mode = "workspace-write"`) {
+		t.Fatalf("仍应保留 workspace-write：\n%s", cfg)
+	}
+}
+
+// 仓库与工作区都在 $TMPDIR 内时（$TMPDIR 默认可写），不应生成 writable_roots：显式设置会覆盖
+// codex 默认的可写集、反而让 git 提交失败（#76 实测：TMPDIR 内的 e2e 因此超时）。断言保留
+// workspace-write 但不出现 [sandbox_workspace_write] 段。
+func TestCreateCodexHomeSkipsWritableRootsUnderTmpdir(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("本机没有 git，跳过")
+	}
+	main := t.TempDir() // 落在 $TMPDIR
+	gitDo(t, main, "init", "-q")
+	gitDo(t, main, "config", "user.email", "test@museloop.local")
+	gitDo(t, main, "config", "user.name", "museloop test")
+	if err := os.WriteFile(filepath.Join(main, "README.md"), []byte("hi\n"), 0o644); err != nil {
+		t.Fatalf("写 README 失败：%v", err)
+	}
+	gitDo(t, main, "add", "-A")
+	gitDo(t, main, "commit", "-qm", "init")
+	ws := filepath.Join(t.TempDir(), "ws")
+	gitDo(t, main, "worktree", "add", "-q", "-b", "feat-tmp", ws)
+
+	home, err := CreateCodexHome(ws, testProvider())
+	if err != nil {
+		t.Fatalf("CreateCodexHome 失败：%v", err)
+	}
+	cfg, err := os.ReadFile(filepath.Join(home, "config.toml"))
+	if err != nil {
+		t.Fatalf("读 config.toml 失败：%v", err)
+	}
+	if strings.Contains(string(cfg), "[sandbox_workspace_write]") {
+		t.Fatalf("$TMPDIR 内的 git 目录不应写 writable_roots：\n%s", cfg)
+	}
+	if !strings.Contains(string(cfg), `sandbox_mode = "workspace-write"`) {
+		t.Fatalf("仍应保留 workspace-write：\n%s", cfg)
 	}
 }
