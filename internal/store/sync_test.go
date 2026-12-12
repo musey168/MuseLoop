@@ -154,3 +154,44 @@ func TestSyncIssueReflectsRemoteClose(t *testing.T) {
 		t.Errorf("在跑的票不应被远端关闭重置，实际 %q", d2.Status)
 	}
 }
+
+// 增量游标读的是远端 updated_at（存于 sync_baseline），不是 issues.updated_at：
+// 后者在本地状态流转（如 MarkWaitingHuman）时会被改成本地当前时间，直接拿它当游标会跳到未来。
+func TestMaxIssueUpdatedAtUsesRemoteBaselineNotLocalTime(t *testing.T) {
+	st := newIssueStore(t)
+	ctx := context.Background()
+	mk := func(id, updated string) model.Ticket {
+		return model.Ticket{
+			ID: id, Title: id, State: "open", RepoURL: "https://github.com/owner/repo",
+			CreatedAt: "2026-03-01T10:00:00Z", UpdatedAt: updated,
+			Labels: []string{}, Comments: []model.Comment{}, Extra: map[string]any{},
+		}
+	}
+	if _, err := st.SyncIssue(ctx, IssueInput{Ticket: mk("owner/repo#1", "2026-03-01T10:00:00Z"), Source: "github"}); err != nil {
+		t.Fatalf("同步 #1 失败：%v", err)
+	}
+	idB, err := st.SyncIssue(ctx, IssueInput{Ticket: mk("owner/repo#2", "2026-03-05T10:00:00Z"), Source: "github"})
+	if err != nil {
+		t.Fatalf("同步 #2 失败：%v", err)
+	}
+
+	// 本地状态流转把 #2 的 issues.updated_at 改成"现在"，污染原始列。
+	if err := st.MarkWaitingHuman(ctx, idB); err != nil {
+		t.Fatalf("推进待确认失败：%v", err)
+	}
+	var localUpdated string
+	if err := st.db.QueryRowContext(ctx, "SELECT updated_at FROM issues WHERE id=?", idB).Scan(&localUpdated); err != nil {
+		t.Fatalf("查本地 updated_at 失败：%v", err)
+	}
+	if localUpdated == "2026-03-05T10:00:00Z" {
+		t.Fatal("前提不成立：MarkWaitingHuman 应已把 issues.updated_at 改成当前时间")
+	}
+
+	got, err := st.MaxIssueUpdatedAt(ctx, "github", "https://github.com/owner/repo")
+	if err != nil {
+		t.Fatalf("查游标失败：%v", err)
+	}
+	if got != "2026-03-05T10:00:00Z" {
+		t.Fatalf("游标应取远端基线最大值 2026-03-05T10:00:00Z，实际 %q（本地 updated_at=%q）", got, localUpdated)
+	}
+}

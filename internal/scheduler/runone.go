@@ -34,6 +34,15 @@ const fileSource = "file"
 // 写回时只对 github 来源按仓库命中，避免文件型票的仓库地址碰巧命中、拿本地票号误改远端 issue。
 const githubSource = "github"
 
+const (
+	// defaultDispatchRetryLimit 是起回合失败的总尝试上限（含首次），到顶即落 failed。
+	defaultDispatchRetryLimit = 3
+	// defaultDispatchRetryBackoff 是首次退避；后续按 2 倍增长并封顶 30 分钟。
+	defaultDispatchRetryBackoff = 5 * time.Minute
+	maxDispatchRetryBackoff     = 30 * time.Minute
+	runEventDispatchRetry       = "dispatch_retry"
+)
+
 // Handoff 是交接文件的内容，具体必填字段随交付类型而定（ADR 0020）：
 //   - code：pr_number / repo / branch（缺 PR 号判失败）；
 //   - research：summary（结论摘要）+ artifacts（证据位置），不需要 PR；
@@ -64,6 +73,12 @@ type RunOneConfig struct {
 	Provider      workspace.CodexProvider // 私有 CODEX_HOME 的模型提供方
 	Holder        string                  // 认领人标识
 	LeaseTTL      time.Duration
+	// Limiter 是手动与自动派工共用的四层准入器；生产组合根注入同一实例，nil 表示不限制（仅单跑/测试）。
+	Limiter *Limiter
+	// DispatchRetryLimit 是起回合失败的总尝试上限（含首次）；<=0 用默认 3。
+	DispatchRetryLimit int
+	// DispatchRetryBackoff 是首次失败后的退避时长；<=0 用默认 5 分钟，后续指数增长并封顶 30 分钟。
+	DispatchRetryBackoff time.Duration
 	// NewDriver 按私有 CODEX_HOME 与尝试次数造一个 harness driver；
 	// 生产用真 codex（见 CodexFactory），测试注入假 driver。
 	NewDriver func(codexHome string, attempt int) harness.Driver
@@ -241,7 +256,7 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 
 	located, err := cfg.Locator.Locate(d.RepoURL)
 	if err != nil {
-		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("工单 %s：%w", issueID, err))
 	}
 	params := workspace.Params{
 		Root:       cfg.WorkspaceRoot,
@@ -255,15 +270,15 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	}
 	ws, err := workspace.Create(ctx, cfg.Store, params)
 	if err != nil {
-		return dispatchOutcome{}, err
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("建工作区失败：%w", err))
 	}
 	workspacePath = ws.Path
 	codexHome, err := workspace.CreateCodexHome(ws.Path, cfg.Provider)
 	if err != nil {
-		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("工单 %s：%w", issueID, err))
 	}
 	if err := workspace.BeforeRun(ctx, params); err != nil {
-		return dispatchOutcome{}, err
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("起回合前钩子失败：%w", err))
 	}
 
 	// 清掉上次尝试可能残留的交接文件：工作区在重试时复用，旧交接会让回收阶段误判为已完成。
@@ -275,13 +290,15 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 
 	drv := cfg.NewDriver(codexHome, d.Attempt)
 	if err := drv.Start(ctx); err != nil {
-		return dispatchOutcome{}, fmt.Errorf("工单 %s：启动 harness 失败：%w", issueID, err)
+		stopRenew()
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("工单 %s：启动 harness 失败：%w", issueID, err))
 	}
 	defer drv.Close(context.Background()) //nolint:errcheck // 收尾关闭，错误不影响主流程
 
 	thread, err := drv.OpenThread(ctx, harness.OpenThreadParams{IssueID: d.ID, WorkspacePath: ws.Path})
 	if err != nil {
-		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		stopRenew()
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("工单 %s：开线程失败：%w", issueID, err))
 	}
 	// 线程即会话身份：把线程 ID 补写进运行行，运行详情与 watch 能对上（sessions.thread_id == runs.thread_id，F13）。
 	if uerr := cfg.Store.SetRunThread(ctx, runID, thread.ID, cfg.Provider.Model); uerr != nil {
@@ -369,6 +386,56 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		}
 	}
 	return dispatchOutcome{Workspace: ws, ThreadID: thread.ID}, nil
+}
+
+// dispatchRetryLimit 返回生效的起回合失败总尝试上限。
+func (cfg RunOneConfig) dispatchRetryLimit() int {
+	if cfg.DispatchRetryLimit > 0 {
+		return cfg.DispatchRetryLimit
+	}
+	return defaultDispatchRetryLimit
+}
+
+// dispatchRetryBackoff 计算本次失败后的退避：首次取配置值，之后指数增长，最长 30 分钟。
+func (cfg RunOneConfig) dispatchRetryBackoff(attempt int) time.Duration {
+	base := cfg.DispatchRetryBackoff
+	if base <= 0 {
+		base = defaultDispatchRetryBackoff
+	}
+	shift := attempt - 1
+	if shift < 0 {
+		shift = 0
+	}
+	if shift > 6 {
+		shift = 6
+	}
+	delay := base * time.Duration(1<<shift)
+	if delay > maxDispatchRetryBackoff {
+		return maxDispatchRetryBackoff
+	}
+	return delay
+}
+
+// preTurnFailure 处理起回合前失败：未达上限就用现有租约写入短退避并留可见事件；
+// 达到上限或无法安排退避则直接落 failed，绝不让坏票靠 30 分钟租约无限循环。
+func (cfg RunOneConfig) preTurnFailure(ctx context.Context, runID string, d store.IssueDetail, cause error) error {
+	reason := cause.Error()
+	limit := cfg.dispatchRetryLimit()
+	if d.Attempt >= limit {
+		return failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID,
+			fmt.Sprintf("起回合失败，已达重试上限 %d 次：%s", limit, reason))
+	}
+
+	delay := cfg.dispatchRetryBackoff(d.Attempt)
+	if _, err := cfg.Store.RenewLease(ctx, d.ID, cfg.Holder, delay); err != nil {
+		return failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID,
+			fmt.Sprintf("起回合失败，且无法安排退避重试（租约：%v）：%s", err, reason))
+	}
+	msg := fmt.Sprintf("起回合失败（第 %d/%d 次），%s 后重试：%s", d.Attempt, limit, delay, reason)
+	if err := cfg.Store.AppendRunEventForRun(ctx, runID, d.ID, runEventDispatchRetry, msg, nil); err != nil {
+		log.Printf("工单 %s 记录退避重试事件失败：%v", d.ID, err)
+	}
+	return fmt.Errorf("工单 %s：%s", d.ID, msg)
 }
 
 // advanceHandoff 读工作区里的交接文件、强校验并把票推进到待确认（复用 #76 的读取与推进）。

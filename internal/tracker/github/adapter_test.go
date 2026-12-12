@@ -7,8 +7,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/musey168/museloop/internal/store"
 )
@@ -29,6 +31,73 @@ func newFixtureServer(t *testing.T, issueBody, commentsBody []byte, commentCalls
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
+}
+
+// 增量：FetchSince 请求必须带 since（updated_at 过滤）；只对本次返回的变更 issue 拉评论，
+// 未变更的 issue 不再重复拉。
+func TestFetchSinceOnlyFetchesChangedComments(t *testing.T) {
+	fullList := []byte(`[
+		{"number": 1, "title": "旧票", "state": "open", "comments": 1, "updated_at": "2024-05-01T09:00:00Z", "html_url": "u1"},
+		{"number": 2, "title": "变更票", "state": "open", "comments": 1, "updated_at": "2024-05-01T10:00:00Z", "html_url": "u2"}
+	]`)
+	changedList := []byte(`[
+		{"number": 2, "title": "变更票", "state": "open", "comments": 1, "updated_at": "2024-05-01T10:00:00Z", "html_url": "u2"}
+	]`)
+
+	var mu sync.Mutex
+	commentHits := map[string]int{}
+	var sawSince string
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/comments") {
+			mu.Lock()
+			commentHits[r.URL.Path]++
+			mu.Unlock()
+			_, _ = w.Write([]byte(`[{"id":1,"body":"hi","user":{"login":"bob"}}]`))
+			return
+		}
+		if since := r.URL.Query().Get("since"); since != "" {
+			mu.Lock()
+			sawSince = since
+			mu.Unlock()
+			_, _ = w.Write(changedList)
+			return
+		}
+		_, _ = w.Write(fullList)
+	}))
+	defer srv.Close()
+
+	a, _ := NewAdapter(Config{Owner: "o", Repo: "r", BaseURL: srv.URL})
+
+	// 首次全量：两张有评论的票各拉一次评论。
+	if _, err := a.Fetch(context.Background()); err != nil {
+		t.Fatalf("全量拉取失败：%v", err)
+	}
+	mu.Lock()
+	if commentHits["/repos/o/r/issues/1/comments"] != 1 || commentHits["/repos/o/r/issues/2/comments"] != 1 {
+		t.Fatalf("全量应各拉一次评论，实际 %+v", commentHits)
+	}
+	mu.Unlock()
+
+	// 增量：只返回 #2，请求带 since；只给 #2 再拉一次评论，#1 不再拉。
+	tickets, err := a.FetchSince(context.Background(), time.Date(2024, 5, 1, 9, 59, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("增量拉取失败：%v", err)
+	}
+	if len(tickets) != 1 || tickets[0].ID != "o/r#2" {
+		t.Fatalf("增量应只返回 #2，实际 %+v", tickets)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if sawSince != "2024-05-01T09:59:00Z" {
+		t.Fatalf("增量应带 since=2024-05-01T09:59:00Z，实际 %q", sawSince)
+	}
+	if got := commentHits["/repos/o/r/issues/1/comments"]; got != 1 {
+		t.Fatalf("#1 未变更，不应重复拉评论，实际 %d", got)
+	}
+	if got := commentHits["/repos/o/r/issues/2/comments"]; got != 2 {
+		t.Fatalf("#2 变更后应被再次拉评论，实际 %d", got)
+	}
 }
 
 // 验收①②：经真实 HTTP 往返，把一张 issue 拉成统一工单，字段与 extra 都对。

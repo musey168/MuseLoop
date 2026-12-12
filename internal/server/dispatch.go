@@ -72,7 +72,12 @@ func writeDispatchError(w http.ResponseWriter, id string, err error) {
 	var conflict *store.ClaimConflict
 	var notLocated *repo.NotLocatedError
 	var braked *scheduler.BrakeBlockedError
+	var capacity *scheduler.AdmissionBlockedError
 	switch {
+	case errors.As(err, &capacity):
+		WriteError(w, NewAPIError(CatTooManyRequests, "dispatch_capacity",
+			"工单 "+id+" 暂不能派工："+capacity.Error(),
+			"等自动派工释放槽位或资源恢复后重试；也可用 musey status 查看当前状态"))
 	case errors.As(err, &braked):
 		WriteError(w, NewAPIError(CatTooManyRequests, "cost_braked",
 			"工单 "+id+" 派工被成本刹车拦下："+braked.Reason,
