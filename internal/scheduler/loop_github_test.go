@@ -10,10 +10,53 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/musey168/museloop/internal/store"
 )
+
+// 增量游标从 DB 初始化：首次全量同步后，第二次同步（等价于重启后重算）应带
+// since = 库内该 repo 远端 updated_at - 1 分钟，不再全量。
+func TestSyncGitHubInitializesCursorFromDBAndSendsSince(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t)
+	const issueJSON = `[{"number":1,"title":"票","state":"open","html_url":"u1","comments":0,"updated_at":"2024-05-01T10:00:00Z"}]`
+
+	var mu sync.Mutex
+	var sinceParams []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/comments") {
+			_, _ = io.WriteString(w, "[]")
+			return
+		}
+		mu.Lock()
+		sinceParams = append(sinceParams, r.URL.Query().Get("since"))
+		mu.Unlock()
+		_, _ = io.WriteString(w, issueJSON)
+	}))
+	defer srv.Close()
+
+	repo := GitHubRepo{Owner: "o", Repo: "r", BaseURL: srv.URL}
+	if err := syncGitHub(ctx, st, []GitHubRepo{repo}); err != nil {
+		t.Fatalf("首次同步失败：%v", err)
+	}
+	if err := syncGitHub(ctx, st, []GitHubRepo{repo}); err != nil {
+		t.Fatalf("二次同步失败：%v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(sinceParams) != 2 {
+		t.Fatalf("应发两次 issue 列表请求，实际 %d（%v）", len(sinceParams), sinceParams)
+	}
+	if sinceParams[0] != "" {
+		t.Fatalf("首次无游标应全量（不带 since），实际 %q", sinceParams[0])
+	}
+	if sinceParams[1] != "2024-05-01T09:59:00Z" {
+		t.Fatalf("二次应从 DB 游标增量，since 应为 2024-05-01T09:59:00Z，实际 %q", sinceParams[1])
+	}
+}
 
 // TestLoopSyncsGitHubAndDispatches：httptest 假 GitHub 返回一张 issue，跑两跳后票应入库、被认领派工并推进到待确认。
 func TestLoopSyncsGitHubAndDispatches(t *testing.T) {

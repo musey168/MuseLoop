@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -78,7 +79,8 @@ func TestGetRetriesRateLimitThenSucceeds(t *testing.T) {
 	}
 }
 
-// 验收④：分页有上限，翻到 MaxPages 就停，不无限翻页。
+// 验收④：分页有上限，翻到 MaxPages 就停，不无限翻页；但达上限时不能静默截断，
+// 必须返回可见的 PaginationWarning，同时把已拉到的数据带回。
 func TestListIssuesPaginationCapped(t *testing.T) {
 	items := make([]map[string]any, perPage)
 	for i := range items {
@@ -97,15 +99,38 @@ func TestListIssuesPaginationCapped(t *testing.T) {
 	defer srv.Close()
 
 	c := &Client{BaseURL: srv.URL, MaxPages: 3}
-	got, err := c.listIssues(context.Background(), "o", "r", "all")
-	if err != nil {
-		t.Fatalf("拉取失败：%v", err)
-	}
+	got, err := c.listIssues(context.Background(), "o", "r", "all", time.Time{})
 	if int(atomic.LoadInt32(&calls)) != 3 {
 		t.Fatalf("应翻 3 页即停，实际 %d", atomic.LoadInt32(&calls))
 	}
 	if len(got) != 3*perPage {
 		t.Fatalf("应累计 %d 条，实际 %d", 3*perPage, len(got))
+	}
+	var warn *PaginationWarning
+	if !errors.As(err, &warn) {
+		t.Fatalf("达分页上限应返回可见的 PaginationWarning，实际 err=%v", err)
+	}
+	if warn.Pages != 3 || warn.PerPage != perPage {
+		t.Fatalf("告警应写明翻到第 %d 页 × 每页 %d 条，实际 %+v", 3, perPage, warn)
+	}
+}
+
+// since 非零时，请求必须带上 GitHub 的 since（updated_at 过滤）参数。
+func TestListIssuesSendsSince(t *testing.T) {
+	var gotSince string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotSince = r.URL.Query().Get("since")
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer srv.Close()
+
+	c := &Client{BaseURL: srv.URL}
+	since := time.Date(2024, 5, 1, 9, 59, 0, 0, time.UTC)
+	if _, err := c.listIssues(context.Background(), "o", "r", "all", since); err != nil {
+		t.Fatalf("拉取失败：%v", err)
+	}
+	if gotSince != "2024-05-01T09:59:00Z" {
+		t.Fatalf("请求应带 since=2024-05-01T09:59:00Z，实际 %q", gotSince)
 	}
 }
 
@@ -124,7 +149,7 @@ func TestListIssuesStopsOnShortPage(t *testing.T) {
 	defer srv.Close()
 
 	c := &Client{BaseURL: srv.URL, MaxPages: 5}
-	if _, err := c.listIssues(context.Background(), "o", "r", "all"); err != nil {
+	if _, err := c.listIssues(context.Background(), "o", "r", "all", time.Time{}); err != nil {
 		t.Fatalf("拉取失败：%v", err)
 	}
 	if int(atomic.LoadInt32(&calls)) != 1 {
