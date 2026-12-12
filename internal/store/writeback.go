@@ -63,17 +63,27 @@ func (s *Store) EnqueueWriteback(ctx context.Context, e WritebackOutbox) error {
 	})
 }
 
-// EnsureWriteback 是补偿扫描用的入队：只在完全没有任何行时才插入，已有行（pending/done/dead）
-// 一律不动。返回是否真的插入了新行，便于报告补偿数量。
+// EnsureWriteback 是补偿扫描用的入队：无行则插入；已有行且 state 相同则幂等跳过（不动 attempts/status）；
+// 已有行但 state 不同（票又迁移到新状态）则重置为新的 pending。返回是否真的新增/重置了行。
 func (s *Store) EnsureWriteback(ctx context.Context, e WritebackOutbox) (bool, error) {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	inserted := false
+	enqueued := false
 	err := s.Write(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `
 			INSERT INTO writeback_outbox
 				(issue_id, source, repo, issue_identifier, state, detail, attempts, status, next_attempt_at, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
-			ON CONFLICT(issue_id) DO NOTHING`,
+			ON CONFLICT(issue_id) DO UPDATE SET
+				source = excluded.source,
+				repo = excluded.repo,
+				issue_identifier = excluded.issue_identifier,
+				state = excluded.state,
+				detail = excluded.detail,
+				status = 'pending',
+				attempts = 0,
+				next_attempt_at = excluded.next_attempt_at,
+				updated_at = excluded.updated_at
+			WHERE writeback_outbox.state != excluded.state`,
 			e.IssueID, e.Source, e.Repo, e.IssueIdentifier, e.State, e.Detail,
 			WritebackPending, e.NextAttemptAt.UnixNano(), now, now,
 		)
@@ -81,11 +91,11 @@ func (s *Store) EnsureWriteback(ctx context.Context, e WritebackOutbox) (bool, e
 			return err
 		}
 		if n, _ := res.RowsAffected(); n > 0 {
-			inserted = true
+			enqueued = true
 		}
 		return nil
 	})
-	return inserted, err
+	return enqueued, err
 }
 
 // ListDueWritebacks 列出到期待重试的写回条目（status=pending 且 next_attempt_at<=now），

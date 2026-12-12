@@ -92,7 +92,7 @@ func TestWritebackOutboxDueAndDone(t *testing.T) {
 	}
 }
 
-// TestEnsureWritebackNoDuplicate：补偿入队只在无行时插入，已有行（含不同状态）一律不动。
+// TestEnsureWritebackNoDuplicate：补偿入队同状态幂等跳过；票迁移到新状态时重置为新的 pending。
 func TestEnsureWritebackNoDuplicate(t *testing.T) {
 	ctx := context.Background()
 	st := openMigrated(t, t.TempDir()+"/musey.db")
@@ -101,14 +101,26 @@ func TestEnsureWritebackNoDuplicate(t *testing.T) {
 	if err != nil || !inserted {
 		t.Fatalf("首次补偿应插入：inserted=%v err=%v", inserted, err)
 	}
-	other := newWritebackItem("github:o/r#9")
-	other.State = "failed"
-	inserted, err = st.EnsureWriteback(ctx, other)
+	// 同状态再次补偿：幂等跳过，不新增、不重置。
+	same := newWritebackItem("github:o/r#9")
+	inserted, err = st.EnsureWriteback(ctx, same)
 	if err != nil || inserted {
-		t.Fatalf("已有行时补偿不应再插入：inserted=%v err=%v", inserted, err)
+		t.Fatalf("同状态补偿应幂等跳过：inserted=%v err=%v", inserted, err)
 	}
 	got, _, _ := st.GetWriteback(ctx, "github:o/r#9")
 	if got.State != "waiting_human" {
 		t.Fatalf("已有行状态不应被补偿覆盖，得到 %q", got.State)
+	}
+
+	// 票迁移到新状态（failed）：补偿应重置为新的 pending/failed/attempts=0。
+	other := newWritebackItem("github:o/r#9")
+	other.State = "failed"
+	inserted, err = st.EnsureWriteback(ctx, other)
+	if err != nil || !inserted {
+		t.Fatalf("状态变化时补偿应重置：inserted=%v err=%v", inserted, err)
+	}
+	got, _, _ = st.GetWriteback(ctx, "github:o/r#9")
+	if got.State != "failed" || got.Status != WritebackPending || got.Attempts != 0 {
+		t.Fatalf("状态变化应重置为 pending/failed/0，得到 %+v", got)
 	}
 }
