@@ -30,6 +30,18 @@ type APIError struct {
 
 func (e *APIError) Error() string { return e.Message }
 
+// PaginationWarning 表示分页翻到上限、最后一页仍是整页：结果可能被截断、有遗漏。
+// 它不是致命错误——已拉到的数据仍可用，调用方应记录可见告警并按部分数据继续，避免静默丢数据。
+type PaginationWarning struct {
+	Resource string // 分页的资源名，如「issue 列表」/「issue 评论」
+	Pages    int    // 已翻页数（等于上限）
+	PerPage  int    // 每页条数
+}
+
+func (w *PaginationWarning) Error() string {
+	return fmt.Sprintf("分页达上限（%s 已翻 %d 页 × 每页 %d 条），结果可能不完整、有遗漏", w.Resource, w.Pages, w.PerPage)
+}
+
 // Client 是 GitHub REST 客户端。读请求带重试与上限；写请求只发一次，避免重复评论。
 type Client struct {
 	BaseURL    string
@@ -242,16 +254,24 @@ func sleepContext(ctx context.Context, d time.Duration) error {
 }
 
 // listIssues 分页拉取仓库的 issue 原始 JSON（含 PR，由调用方过滤）。
-func (c *Client) listIssues(ctx context.Context, owner, repo, state string) ([]json.RawMessage, error) {
+// since 非零时只拉该时间之后有更新的 issue（GitHub 按 updated_at 过滤，用于增量同步）。
+// 翻到 MaxPages 上限而最后一页仍是整页时，不静默截断：返回已拉到的数据 + *PaginationWarning。
+func (c *Client) listIssues(ctx context.Context, owner, repo, state string, since time.Time) ([]json.RawMessage, error) {
 	path := "/repos/" + owner + "/" + repo + "/issues"
+	maxPages := c.maxPages()
 	var all []json.RawMessage
-	for page := 1; page <= c.maxPages(); page++ {
+	lastFull := false
+	pages := 0
+	for page := 1; page <= maxPages; page++ {
 		params := url.Values{
 			"state":     {state},
 			"per_page":  {strconv.Itoa(perPage)},
 			"page":      {strconv.Itoa(page)},
 			"sort":      {"created"},
 			"direction": {"asc"},
+		}
+		if !since.IsZero() {
+			params.Set("since", since.UTC().Format(time.RFC3339))
 		}
 		body, err := c.get(ctx, path, params)
 		if err != nil {
@@ -262,9 +282,14 @@ func (c *Client) listIssues(ctx context.Context, owner, repo, state string) ([]j
 			return nil, &APIError{Kind: "payload", Message: "解析 issue 列表失败：" + err.Error()}
 		}
 		all = append(all, items...)
-		if len(items) < perPage {
+		pages = page
+		lastFull = len(items) >= perPage
+		if !lastFull {
 			break
 		}
+	}
+	if lastFull && pages == maxPages {
+		return all, &PaginationWarning{Resource: "issue 列表", Pages: pages, PerPage: perPage}
 	}
 	return all, nil
 }
@@ -280,10 +305,14 @@ func (c *Client) getIssue(ctx context.Context, owner, repo, number string) (json
 }
 
 // listComments 分页拉取单张 issue 的评论原始 JSON。
+// 与 listIssues 一致：翻到上限而最后一页仍是整页时返回部分数据 + *PaginationWarning。
 func (c *Client) listComments(ctx context.Context, owner, repo, number string) ([]json.RawMessage, error) {
 	path := "/repos/" + owner + "/" + repo + "/issues/" + url.PathEscape(number) + "/comments"
+	maxPages := c.maxPages()
 	var all []json.RawMessage
-	for page := 1; page <= c.maxPages(); page++ {
+	lastFull := false
+	pages := 0
+	for page := 1; page <= maxPages; page++ {
 		params := url.Values{
 			"per_page": {strconv.Itoa(perPage)},
 			"page":     {strconv.Itoa(page)},
@@ -297,9 +326,14 @@ func (c *Client) listComments(ctx context.Context, owner, repo, number string) (
 			return nil, &APIError{Kind: "payload", Message: "解析评论列表失败：" + err.Error()}
 		}
 		all = append(all, items...)
-		if len(items) < perPage {
+		pages = page
+		lastFull = len(items) >= perPage
+		if !lastFull {
 			break
 		}
+	}
+	if lastFull && pages == maxPages {
+		return all, &PaginationWarning{Resource: "issue 评论", Pages: pages, PerPage: perPage}
 	}
 	return all, nil
 }

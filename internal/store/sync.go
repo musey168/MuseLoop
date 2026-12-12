@@ -260,3 +260,20 @@ func refreshIssueFTS(ctx context.Context, tx *sql.Tx, id, title, body string) er
 	}
 	return nil
 }
+
+// MaxIssueUpdatedAt 返回某来源、某仓库已同步工单里「远端 updated_at」的最大值，供增量同步取游标。
+//
+// 读的是 sync_baseline 里记下的远端 updated_at，而不是 issues.updated_at：后者在本地状态流转
+// （MarkWaitingHuman / MarkFailed 等）时会被改成本地时间，直接拿它当游标会跳到未来、漏掉其间变更。
+// 没有记录或都为空时返回 ""，调用方据此退回全量同步。
+func (s *Store) MaxIssueUpdatedAt(ctx context.Context, source, repoURL string) (string, error) {
+	var max string
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(json_extract(sync_baseline, '$.updated_at')), '') FROM issues
+		 WHERE source = ? AND repo_url = ?`,
+		source, repoURL,
+	).Scan(&max); err != nil {
+		return "", fmt.Errorf("查询同步游标失败：%w", err)
+	}
+	return max, nil
+}
