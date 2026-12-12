@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -11,6 +14,7 @@ import (
 	"github.com/musey168/museloop/internal/harness/codex"
 	"github.com/musey168/museloop/internal/repo"
 	"github.com/musey168/museloop/internal/store"
+	"github.com/musey168/museloop/internal/tracker"
 )
 
 func TestSelectHarnessSelectsCodex(t *testing.T) {
@@ -91,5 +95,123 @@ func TestSelectHarnessRejectsUnknown(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "未知 harness") || !strings.Contains(err.Error(), "codex") {
 		t.Errorf("错误应指出未知并列出可用值 codex，得到：%v", err)
+	}
+}
+
+// TestBuildWritebackTargetsMultiRepo：githubReposForLoop 推导出两个 GitHub 源时，
+// RepoWriters 两个仓库键都齐全，且绝不用首个源冒充单源兜底 Writers（否则会把别的仓库的票写错平台）。
+func TestBuildWritebackTargetsMultiRepo(t *testing.T) {
+	dirA := t.TempDir()
+	dirB := t.TempDir()
+	initRemote := func(dir, remote string) {
+		t.Helper()
+		run := func(args ...string) {
+			cmd := exec.Command("git", args...)
+			cmd.Dir = dir
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("git %v 失败：%v\n%s", args, err, out)
+			}
+		}
+		run("init", "-q")
+		run("remote", "add", "origin", remote)
+	}
+	initRemote(dirA, "https://github.com/o/a")
+	initRemote(dirB, "https://github.com/o/b")
+
+	loc, err := repo.Load(context.Background(), []repo.Spec{{Path: dirA}, {Path: dirB}}, nil)
+	if err != nil {
+		t.Fatalf("加载仓库定位失败：%v", err)
+	}
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "musey.db"))
+	if err != nil {
+		t.Fatalf("打开存储失败：%v", err)
+	}
+	defer st.Close()
+	if err := st.Migrate(context.Background()); err != nil {
+		t.Fatalf("迁移失败：%v", err)
+	}
+
+	repos := githubReposForLoop(context.Background(), st, loc)
+	if len(repos) != 2 {
+		t.Fatalf("应从两个 remote 推导出 2 个 GitHub 源，得到 %+v", repos)
+	}
+
+	repoWriters, writers := buildWritebackTargets(repos)
+	for _, key := range []string{"github.com/o/a", "github.com/o/b"} {
+		if _, ok := repoWriters[key]; !ok {
+			t.Errorf("RepoWriters 缺仓库键 %q，实际键集 %v", key, sortedKeys(repoWriters))
+		}
+	}
+	if len(writers) != 0 {
+		t.Errorf("多源时不应设单源兜底 Writers，实际 %v", sortedKeys(writers))
+	}
+}
+
+// sortedKeys 返回写回器映射的键（排序后），仅用于测试报错时打印实际键集。
+func sortedKeys(m map[string]tracker.Writer) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// buildMuseyBinary 把 musey 编到临时目录，供子进程测试真实 main 行为（--help 的退出码与副作用）。
+func buildMuseyBinary(t *testing.T) string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "musey")
+	cmd := exec.Command("go", "build", "-o", bin, ".")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("编译 musey 失败：%v\n%s", err, out)
+	}
+	return bin
+}
+
+// TestSubcommandHelpDoesNotExecute：`init --help` 打印用法、退出 0、不生成任何配置文件；
+// `dispatch --help` 也退出 0（若把 --help 当工单号会去连引擎而失败），说明它没发起请求。
+func TestSubcommandHelpDoesNotExecute(t *testing.T) {
+	bin := buildMuseyBinary(t)
+	home := t.TempDir()
+	cwd := t.TempDir()
+	env := append(os.Environ(), "HOME="+home)
+
+	run := func(args ...string) (string, int) {
+		cmd := exec.Command(bin, args...)
+		cmd.Dir = cwd
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		code := 0
+		if err != nil {
+			var ee *exec.ExitError
+			if errors.As(err, &ee) {
+				code = ee.ExitCode()
+			} else {
+				t.Fatalf("运行 %v 失败：%v\n%s", args, err, out)
+			}
+		}
+		return string(out), code
+	}
+
+	out, code := run("init", "--help")
+	if code != 0 {
+		t.Fatalf("init --help 应退出 0，得到 %d，输出：%s", code, out)
+	}
+	if !strings.Contains(out, "musey init") {
+		t.Errorf("init --help 应打印 init 用法，得到：%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".museloop", "config.yaml")); !os.IsNotExist(err) {
+		t.Errorf("init --help 不应生成用户层配置，stat err=%v", err)
+	}
+	if _, err := os.Stat(filepath.Join(cwd, "museloop.yaml")); !os.IsNotExist(err) {
+		t.Errorf("init --help 不应生成仓库层配置 museloop.yaml，stat err=%v", err)
+	}
+
+	out, code = run("dispatch", "--help")
+	if code != 0 {
+		t.Fatalf("dispatch --help 应退出 0（未连引擎），得到 %d，输出：%s", code, out)
+	}
+	if !strings.Contains(out, "musey dispatch") {
+		t.Errorf("dispatch --help 应打印 dispatch 用法，得到：%s", out)
 	}
 }

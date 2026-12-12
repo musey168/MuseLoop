@@ -253,7 +253,7 @@ func (l *Loop) markBrakeFailed(ctx context.Context, issueID, reason string) {
 		log.Printf("工单 %s 因成本刹车标失败时出错：%v（原因：%s）", issueID, err, reason)
 		return
 	}
-	writeBack(ctx, l.cfg.Store, l.cfg.Writers, issueID, "failed", reason)
+	writeBack(ctx, l.cfg.Store, l.cfg.Writers, l.cfg.RepoWriters, issueID, "failed", reason)
 	log.Printf("工单 %s 已刹车并标失败：%s", issueID, reason)
 }
 
@@ -308,7 +308,7 @@ func (l *Loop) advanceHandoffs(ctx context.Context) (int, error) {
 			if _, err := os.Stat(filepath.Join(wsPath, ".museloop", "handoff.json")); err != nil {
 				continue // 还没产出交接，下一跳再看
 			}
-			h, err := advanceHandoff(ctx, l.cfg.Store, l.cfg.Writers, iss.ID, wsPath)
+			h, err := advanceHandoff(ctx, l.cfg.Store, l.cfg.Writers, l.cfg.RepoWriters, iss.ID, wsPath)
 			if err != nil {
 				log.Printf("读交接推进 %s 失败：%v", iss.ID, err)
 				continue

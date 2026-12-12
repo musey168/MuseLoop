@@ -27,6 +27,8 @@ import (
 	"github.com/musey168/museloop/internal/scheduler"
 	"github.com/musey168/museloop/internal/server"
 	"github.com/musey168/museloop/internal/store"
+	"github.com/musey168/museloop/internal/tracker"
+	"github.com/musey168/museloop/internal/tracker/github"
 	"github.com/musey168/museloop/internal/workspace"
 )
 
@@ -37,6 +39,11 @@ func main() {
 	if len(os.Args) < 2 {
 		usage()
 		os.Exit(1)
+	}
+	// `musey <命令> --help/-h`：只打印该命令用法后正常退出，绝不执行命令本身
+	// （init 不再生成配置、dispatch 不再把 --help 当工单号去发请求）。
+	if handledCommandHelp(os.Args[1:]) {
+		return
 	}
 	switch os.Args[1] {
 	case "version", "--version", "-v":
@@ -82,6 +89,46 @@ func usage() {
   run      运行历史：列表、详情与实时跟随（run list / show / watch）
   workspace 工作区列表与清理（workspace list / clean，清前先跑 before_remove 钩子）
   version  打印版本`)
+}
+
+// handledCommandHelp 识别 `musey <命令> --help/-h`：命中已知命令时打印其用法并返回 true，
+// 由 main 正常返回（退出码 0），不执行命令本身。未知命令返回 false，交回原分支报错。
+func handledCommandHelp(args []string) bool {
+	if len(args) < 2 || (args[1] != "--help" && args[1] != "-h") {
+		return false
+	}
+	text, ok := commandUsage(args[0])
+	if !ok {
+		return false
+	}
+	fmt.Print(text)
+	return true
+}
+
+// commandUsage 返回各子命令的用法文本（--help 用）；未知命令返回 ok=false。
+func commandUsage(cmd string) (string, bool) {
+	switch cmd {
+	case "init":
+		return "用法：musey init\n生成用户层 ~/.museloop/config.yaml 与仓库层 museloop.yaml 两份配置骨架（已存在则跳过）。\n", true
+	case "doctor":
+		return "用法：musey doctor\n体检 codex、git、配置、磁盘与内存，失败项给出下一步。\n", true
+	case "serve":
+		return "用法：musey serve\n启动引擎（HTTP 只绑 127.0.0.1:7878）。\n", true
+	case "status":
+		return "用法：musey status [--addr host:port]\n经 HTTP 查看引擎健康状态。\n", true
+	case "issue":
+		return "用法：musey issue list [--status --source --repo --label --q --project] [--json] | " +
+			"musey issue add \"<标题>\" [--json] | musey issue show|claim|release <工单号> [--json]\n", true
+	case "dispatch":
+		return "用法：musey dispatch <工单号> [--dry-run] [--json] [--addr host:port]\n与自动派工同流程；--dry-run 只输出计划，不产生副作用。\n", true
+	case "project":
+		return "用法：musey project list [--all] [--json] | musey project show <标识> [--json] | musey project archive <标识>\n", true
+	case "run":
+		return "用法：musey run list [--issue --status --limit] [--json] | musey run show <运行ID> [--json] | musey run watch <运行ID>\n", true
+	case "workspace":
+		return "用法：musey workspace list [--json] | musey workspace clean [--json]\n", true
+	}
+	return "", false
 }
 
 func runInit() {
@@ -156,6 +203,13 @@ func runServe() {
 	fmt.Printf("状态库：%s（迁移版本 %d，WAL 已启用）\n", st.Path(), ver)
 
 	registerProjects(context.Background(), st)
+
+	// 产物快照保留 90 天（run 历史永久，别混）：启动即清一次旧快照，失败只记日志、不阻断启动。
+	if n, err := st.DeleteArtifactsBefore(context.Background(), time.Now().Add(-store.ArtifactRetention)); err != nil {
+		fmt.Fprintf(os.Stderr, "提示：清理过期产物快照失败（不影响启动）：%v\n", err)
+	} else if n > 0 {
+		fmt.Printf("已清理过期产物快照 %d 条（保留 %d 天）\n", n, int(store.ArtifactRetention.Hours()/24))
+	}
 
 	engine := server.NewEngine(version)
 	engine.SetStore(st)
@@ -234,6 +288,8 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 	}
 	cwd, _ := os.Getwd()
 	interval := tickInterval()
+	githubRepos := githubReposForLoop(context.Background(), st, loc)
+	repoWriters, writers := buildWritebackTargets(githubRepos)
 	loop, err := scheduler.NewLoop(scheduler.LoopConfig{
 		RunOne: scheduler.RunOneConfig{
 			Store:         st,
@@ -247,6 +303,8 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 			NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
 			Pricing:       price,
 			Brake:         brake,
+			Writers:       writers,
+			RepoWriters:   repoWriters,
 			Filter: scheduler.FilterConfig{
 				ActiveStates:   cfg.Dispatch.ActiveStates,
 				TerminalStates: cfg.Dispatch.TerminalStates,
@@ -254,7 +312,7 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 				Rules:          cfg.Dispatch.Rules,
 			},
 		},
-		GitHubRepos: githubReposForLoop(context.Background(), st, loc),
+		GitHubRepos: githubRepos,
 		Interval:    interval,
 		Concurrency: scheduler.LimiterConfig{
 			GlobalMax:   cfg.MaxConcurrentAgents,
@@ -326,6 +384,28 @@ func githubReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator)
 		}
 	}
 	return out
+}
+
+// buildWritebackTargets 按 GitHub 源建写回目标（#81）：每个源一个 github 适配器（同时实现 Source+Writer），
+// 以归一化仓库键（github.com/owner/repo）索引进 RepoWriters；只有一个 GitHub 源时再填 Writers["github"]
+// 作单源兜底。多源时不用首个源冒充兜底，否则会把别的仓库的票写错平台。
+func buildWritebackTargets(repos []scheduler.GitHubRepo) (repoWriters, writers map[string]tracker.Writer) {
+	repoWriters = make(map[string]tracker.Writer, len(repos))
+	writers = map[string]tracker.Writer{}
+	for _, r := range repos {
+		a, err := github.NewAdapter(github.Config{
+			Owner: r.Owner, Repo: r.Repo, BaseURL: r.BaseURL, HTTP: r.HTTP, Token: r.Token,
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "提示：为 GitHub 源 %s/%s 建写回适配器失败（该源不写回）：%v\n", r.Owner, r.Repo, err)
+			continue
+		}
+		repoWriters[repo.NormalizeRemote("https://github.com/"+r.Owner+"/"+r.Repo)] = a
+		if len(repos) == 1 {
+			writers["github"] = a
+		}
+	}
+	return repoWriters, writers
 }
 
 // parseGitHubRepo 从归一化仓库地址（github.com/owner/repo）解析 owner/repo；非 github.com 返回 ok=false。
@@ -418,6 +498,8 @@ func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.En
 		}
 	}
 	cwd, _ := os.Getwd()
+	githubRepos := githubReposForLoop(context.Background(), st, loc)
+	repoWriters, writers := buildWritebackTargets(githubRepos)
 	rc := scheduler.RunOneConfig{
 		Store:         st,
 		Locator:       loc,
@@ -430,6 +512,8 @@ func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.En
 		NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
 		Pricing:       price,
 		Brake:         brake,
+		Writers:       writers,
+		RepoWriters:   repoWriters,
 		Filter: scheduler.FilterConfig{
 			ActiveStates:   cfg.Dispatch.ActiveStates,
 			TerminalStates: cfg.Dispatch.TerminalStates,
