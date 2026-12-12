@@ -16,6 +16,9 @@ import (
 // DefaultTickInterval 是主循环默认每跳间隔（docs/规格-架构.md 三、主循环）。
 const DefaultTickInterval = 30 * time.Second
 
+// DefaultShutdownTimeout 是停机时等待在飞派工收尾的默认上限。
+const DefaultShutdownTimeout = 30 * time.Second
+
 // LoopConfig 是自动派工主循环的输入。
 type LoopConfig struct {
 	// RunOne 是跑通一张票所需的输入，主循环按阶段复用它。
@@ -29,6 +32,9 @@ type LoopConfig struct {
 	Concurrency LimiterConfig
 	// OnTick 在每跳结束时回调（用于刷新健康探针心跳），可空。
 	OnTick func()
+	// ShutdownTimeout 是收到停机后等待在飞派工收尾的上限；<=0 用 DefaultShutdownTimeout。
+	// 超时即放弃等待，遗留的 running 交由启停对账（store 的 stall 收敛）兜底。
+	ShutdownTimeout time.Duration
 }
 
 // Loop 是自动派工主循环：默认每 30 秒一跳，每跳串行做
@@ -38,13 +44,14 @@ type LoopConfig struct {
 // 状态写入（认领、回收、推进待确认）都在这条 goroutine 上发生；派工任务各自是 goroutine、
 // 受 Limiter 的四层槽位限制，只跑 agent 回合与工作区写入，不改工单状态，写入统一经 store 单写入口。
 type Loop struct {
-	cfg         RunOneConfig
-	githubRepos []GitHubRepo
-	interval    time.Duration
-	limiter     *Limiter
-	onTick      func()
-	metrics     *Metrics
-	wg          sync.WaitGroup
+	cfg             RunOneConfig
+	githubRepos     []GitHubRepo
+	interval        time.Duration
+	limiter         *Limiter
+	onTick          func()
+	metrics         *Metrics
+	wg              sync.WaitGroup
+	shutdownTimeout time.Duration
 }
 
 // NewLoop 构造一个主循环；RunOne 配置不全时直接报错（启动即暴露，不带着坏配置跑）。
@@ -64,13 +71,18 @@ func NewLoop(c LoopConfig) (*Loop, error) {
 	if limiter == nil {
 		limiter = NewLimiter(c.Concurrency)
 	}
+	shutdownTimeout := c.ShutdownTimeout
+	if shutdownTimeout <= 0 {
+		shutdownTimeout = DefaultShutdownTimeout
+	}
 	return &Loop{
-		cfg:         cfg,
-		githubRepos: c.GitHubRepos,
-		interval:    interval,
-		limiter:     limiter,
-		onTick:      c.OnTick,
-		metrics:     newMetrics(200),
+		cfg:             cfg,
+		githubRepos:     c.GitHubRepos,
+		interval:        interval,
+		limiter:         limiter,
+		onTick:          c.OnTick,
+		metrics:         newMetrics(200),
+		shutdownTimeout: shutdownTimeout,
 	}, nil
 }
 
@@ -78,6 +90,7 @@ func NewLoop(c LoopConfig) (*Loop, error) {
 func (l *Loop) Metrics() *Metrics { return l.metrics }
 
 // Run 起主循环：先立即跳一次，再按间隔持续跳，直到 ctx 取消；取消后等待在跑的派工收尾再返回。
+// 收尾等待有上限（ShutdownTimeout），超时即返回，由启停对账把仍挂着的 running 收敛掉。
 func (l *Loop) Run(ctx context.Context) {
 	l.Tick(ctx)
 	t := time.NewTicker(l.interval)
@@ -85,11 +98,25 @@ func (l *Loop) Run(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
-			l.wg.Wait()
+			l.drain()
 			return
 		case <-t.C:
 			l.Tick(ctx)
 		}
+	}
+}
+
+// drain 等待在飞派工收尾，最多 shutdownTimeout；超时即返回，绝不永久阻塞停机。
+func (l *Loop) drain() {
+	done := make(chan struct{})
+	go func() {
+		l.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(l.shutdownTimeout):
+		log.Printf("停机等待在飞派工超时（%s），仍有未收尾的运行，交由启动对账处理", l.shutdownTimeout)
 	}
 }
 
