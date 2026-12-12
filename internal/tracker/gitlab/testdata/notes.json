@@ -1,0 +1,23 @@
+[
+  {
+    "id": 9001,
+    "body": "我复现了这个问题。",
+    "system": false,
+    "created_at": "2026-03-01T12:00:00.000Z",
+    "author": {"id": 20, "username": "bob"}
+  },
+  {
+    "id": 9002,
+    "body": "已经提了 MR。",
+    "system": false,
+    "created_at": "2026-03-02T09:00:00.000Z",
+    "author": {"id": 21, "username": "ci-bot"}
+  },
+  {
+    "id": 9003,
+    "body": "changed milestone to v1.0",
+    "system": true,
+    "created_at": "2026-03-02T09:30:00.000Z",
+    "author": {"id": 22, "username": "someone"}
+  }
+]

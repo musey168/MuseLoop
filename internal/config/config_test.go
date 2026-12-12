@@ -33,6 +33,56 @@ func TestLoadDefaultsWhenNoFiles(t *testing.T) {
 	if !strings.HasSuffix(cfg.Workspace.Root, filepath.Join("Desktop", "mwt")) {
 		t.Errorf("默认工作区根应以 Desktop/mwt 结尾，得到 %q", cfg.Workspace.Root)
 	}
+	if cfg.GitLab.URL != "https://gitlab.com" || cfg.GitLab.TokenEnv != "GITLAB_TOKEN" {
+		t.Errorf("GitLab 默认应为 gitlab.com / GITLAB_TOKEN，得到 %+v", cfg.GitLab)
+	}
+}
+
+// GitLab 站点配置：url 可省略协议，project 必须是项目路径；坏值点名到键，不静默。
+func TestLoadGitLabConfig(t *testing.T) {
+	dir := t.TempDir()
+	user := filepath.Join(dir, "user.yaml")
+	writeFile(t, user, `gitlab:
+  url: gitlab.example.com/
+  token_env: COMPANY_GITLAB_TOKEN
+  project: group/sub/project
+`)
+
+	cfg, err := Load(user, filepath.Join(dir, "repo.yaml"))
+	if err != nil {
+		t.Fatalf("期望无错误，得到：%v", err)
+	}
+	if cfg.GitLab.URL != "https://gitlab.example.com" {
+		t.Errorf("url 应补 https 并去末尾斜杠，得到 %q", cfg.GitLab.URL)
+	}
+	if cfg.GitLab.TokenEnv != "COMPANY_GITLAB_TOKEN" {
+		t.Errorf("token_env 应为 COMPANY_GITLAB_TOKEN，得到 %q", cfg.GitLab.TokenEnv)
+	}
+	if cfg.GitLab.Project != "group/sub/project" {
+		t.Errorf("project 应为 group/sub/project，得到 %q", cfg.GitLab.Project)
+	}
+
+	cases := []struct {
+		name string
+		body string
+		key  string
+	}{
+		{"bad-url", "gitlab:\n  url: ftp://gitlab.example.com\n", "gitlab.url"},
+		{"bad-token-env", "gitlab:\n  token_env: 1BAD\n", "gitlab.token_env"},
+		{"bad-project", "gitlab:\n  project: onlyone\n", "gitlab.project"},
+		{"unknown-key", "gitlab:\n  bogus: 1\n", "gitlab.bogus"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(dir, c.name+".yaml")
+			writeFile(t, path, c.body)
+			_, err := Load(path, filepath.Join(dir, "repo.yaml"))
+			var ce *ConfigError
+			if !errors.As(err, &ce) || ce.Key != c.key {
+				t.Fatalf("期望 ConfigError 指向 %s，得到：%v", c.key, err)
+			}
+		})
+	}
 }
 
 func TestLoadRepoOverridesUser(t *testing.T) {

@@ -263,6 +263,36 @@ func TestWritebackMultiRepoPicksByRepo(t *testing.T) {
 	}
 }
 
+// TestWritebackGitLabPicksByRepo：GitLab 来源也按仓库地址命中 RepoWriters（不是只认 github）。
+func TestWritebackGitLabPicksByRepo(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t)
+	const repoURL = "https://gitlab.example.com/o/r"
+	issueID, err := st.SyncIssue(ctx, store.IssueInput{
+		Ticket: model.Ticket{ID: "gitlab.example.com/o/r#7", Title: "GitLab 票", State: "open", RepoURL: repoURL, Extra: map[string]any{}},
+		Source: gitlabSource,
+	})
+	if err != nil {
+		t.Fatalf("落 GitLab 票失败：%v", err)
+	}
+	if _, err := st.ClaimIssue(ctx, issueID, "loop", time.Minute); err != nil {
+		t.Fatalf("认领失败：%v", err)
+	}
+	wsPath := t.TempDir()
+	if err := writeHandoff(t, wsPath, `{"pr_number":7,"repo":"`+repoURL+`","branch":"feat-x"}`); err != nil {
+		t.Fatalf("写交接失败：%v", err)
+	}
+
+	w := &recordingWriter{}
+	repoWriters := map[string]tracker.Writer{repo.NormalizeRemote(repoURL): w}
+	if _, err := advanceHandoff(ctx, st, nil, repoWriters, issueID, wsPath); err != nil {
+		t.Fatalf("推进待确认失败：%v", err)
+	}
+	if states, comments := w.called(); states != 1 || comments != 1 {
+		t.Fatalf("GitLab 票应各写回一次，得到 state=%d comment=%d", states, comments)
+	}
+}
+
 // TestWritebackNoMatchRecordsEvent：有写回目标但都不命中时记一条可见事件，且不调用任何写回器。
 func TestWritebackNoMatchRecordsEvent(t *testing.T) {
 	ctx := context.Background()

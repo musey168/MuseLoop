@@ -31,6 +31,7 @@ import (
 	"github.com/musey168/museloop/internal/store"
 	"github.com/musey168/museloop/internal/tracker"
 	"github.com/musey168/museloop/internal/tracker/github"
+	"github.com/musey168/museloop/internal/tracker/gitlab"
 	"github.com/musey168/museloop/internal/workspace"
 )
 
@@ -402,7 +403,11 @@ func startDispatchLoop(ctx context.Context, cfg *config.Config, st *store.Store,
 	cwd, _ := os.Getwd()
 	interval := tickInterval()
 	githubRepos := githubReposForLoop(context.Background(), st, loc)
+	gitlabRepos := gitlabReposForLoop(context.Background(), st, loc, cfg.GitLab)
 	repoWriters, writers := buildWritebackTargets(githubRepos)
+	glRepoWriters, glWriters := buildGitLabWritebackTargets(gitlabRepos)
+	mergeWriterMaps(repoWriters, glRepoWriters)
+	mergeWriterMaps(writers, glWriters)
 	loop, err := scheduler.NewLoop(scheduler.LoopConfig{
 		RunOne: scheduler.RunOneConfig{
 			Store:         st,
@@ -427,6 +432,7 @@ func startDispatchLoop(ctx context.Context, cfg *config.Config, st *store.Store,
 			},
 		},
 		GitHubRepos: githubRepos,
+		GitLabRepos: gitlabRepos,
 		Interval:    interval,
 		OnTick:      engine.MarkTick,
 		// 停机时等待在飞派工收尾的上限，与 serve 的 HTTP 关闭上限一致。
@@ -533,6 +539,242 @@ func parseGitHubRepo(repoURL string) (owner, name string, ok bool) {
 	return parts[0], parts[1], true
 }
 
+// gitlabReposForLoop 推导主循环要同步的 GitLab 源（#82）：项目 default_repo / project_repos
+// 与本机 checkout 的 remote 都算，只有非 github.com 且明确是 GitLab 的远端才收：
+// 主机与 gitlab.url 精确一致（或公共主机白名单，如 gitlab.com）；gitlab.project 再补充一个显式项目。
+// 同一 host:port/project 只同步一次，优先保留带项目归属的那条。
+//
+// 安全（#82 A5/A6）：token 只挂到 host 与配置 gitlab.url host 精确一致的源；其余派生源保持匿名，
+// 避免把一份站点令牌发给别的 host。TokenHost 也随仓库下传，供适配器对隐式令牌做同样的 host 门禁。
+func gitlabReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator, cfg config.GitLabConfig) []scheduler.GitLabRepo {
+	var out []scheduler.GitLabRepo
+	seen := map[string]int{}
+	token := gitlabTokenFromEnv(cfg.TokenEnv)
+	siteHost, _ := gitlabSite(cfg.URL)
+
+	addRepo := func(r scheduler.GitLabRepo, projectID string) {
+		r.Project = strings.Trim(strings.TrimSpace(r.Project), "/")
+		r.BaseURL = strings.TrimRight(strings.TrimSpace(r.BaseURL), "/")
+		if r.BaseURL == "" {
+			r.BaseURL = "https://gitlab.com"
+		}
+		if r.Project == "" {
+			return
+		}
+		r.TokenHost = siteHost
+		// 仅当该源的实际站点 host 与配置 host 精确一致时才发 token，跨 host 一律匿名。
+		if repoHost, _ := gitlabSite(r.BaseURL); strings.EqualFold(repoHost, siteHost) {
+			r.Token = token
+		}
+		key := repo.NormalizeRemoteKeepPort(scheduler.GitLabRepoURL(r))
+		if i, ok := seen[key]; ok {
+			if out[i].ProjectID == "" && projectID != "" {
+				out[i].ProjectID = projectID
+			}
+			return
+		}
+		r.ProjectID = projectID
+		seen[key] = len(out)
+		out = append(out, r)
+	}
+	addRemote := func(raw, projectID string) {
+		r, ok := gitlabSourceFromRemote(raw, cfg)
+		if !ok {
+			return
+		}
+		addRepo(r, projectID)
+	}
+
+	// 先按项目登记（能带上项目归属），再按本机 checkout 的 remote 兜底。
+	projects, err := st.ListActiveProjects(ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "提示：读取项目失败，GitLab 同步未启用：%v\n", err)
+	}
+	for _, p := range projects {
+		urls := []string{}
+		if strings.TrimSpace(p.DefaultRepoURL) != "" {
+			urls = append(urls, p.DefaultRepoURL)
+		}
+		if _, repos, gerr := st.GetProject(ctx, p.ID); gerr == nil {
+			for _, r := range repos {
+				urls = append(urls, r.RepoURL)
+			}
+		}
+		for _, u := range urls {
+			addRemote(u, p.ID)
+		}
+	}
+	if loc != nil {
+		for _, co := range loc.Checkouts() {
+			pid, _ := loc.ProjectFor(co.Path)
+			for _, remote := range co.Remotes {
+				addRemote(remote, pid)
+			}
+		}
+	}
+	// 配置里显式指定的项目：补充没有项目登记 / 本机 checkout 的 GitLab 源。
+	if project := strings.TrimSpace(cfg.Project); project != "" {
+		base := strings.TrimSpace(cfg.URL)
+		if base == "" {
+			base = "https://gitlab.com"
+		}
+		addRepo(scheduler.GitLabRepo{Project: project, BaseURL: base}, "")
+	}
+	return out
+}
+
+// gitlabPublicHosts 是默认可匿名识别的公共 GitLab 主机白名单（配置站点之外也收，但绝不发站点 token）。
+var gitlabPublicHosts = map[string]bool{"gitlab.com": true}
+
+// gitlabSourceFromRemote 判断一个仓库远端是否是 GitLab 源并拆成适配器配置。
+// 只收非 github.com、且 host 与 gitlab.url 主机精确一致（或公共主机白名单）的远端，
+// 避免把 example.com/o/r 这类普通远端误当 GitLab，也避免用 host 含 "gitlab" 子串这种易误判的口径。
+// 子路径部署（gitlab.url=https://h/gitlab）时先剥掉站点子路径，得到真正的项目路径。
+func gitlabSourceFromRemote(raw string, cfg config.GitLabConfig) (scheduler.GitLabRepo, bool) {
+	host, projectPath, scheme, ok := parseGitLabRemote(raw)
+	if !ok || strings.EqualFold(host, "github.com") {
+		return scheduler.GitLabRepo{}, false
+	}
+	siteHost, siteBase := gitlabSite(cfg.URL)
+	isSite := strings.EqualFold(host, siteHost)
+	if !isSite && !gitlabPublicHosts[strings.ToLower(host)] {
+		return scheduler.GitLabRepo{}, false
+	}
+	base := siteBase
+	project := projectPath
+	if isSite {
+		// 剥掉站点子路径后再当 project，避免 /gitlab 重复导致读错项目。
+		project = gitlab.ProjectFromRemotePath(cfg.URL, projectPath)
+	} else {
+		base = scheme + "://" + host
+	}
+	if !validProjectPath(project) {
+		return scheduler.GitLabRepo{}, false
+	}
+	return scheduler.GitLabRepo{Project: project, BaseURL: base}, true
+}
+
+// parseGitLabRemote 把仓库远端拆成 host / 项目路径 / 协议：
+// 支持 https、ssh、scp（git@host:path）以及归一化后的 host/path。
+func parseGitLabRemote(raw string) (host, projectPath, scheme string, ok bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", "", "", false
+	}
+	switch {
+	case strings.Contains(s, "://"):
+		u, err := url.Parse(s)
+		if err != nil || u.Host == "" {
+			return "", "", "", false
+		}
+		host = u.Hostname()
+		// 只有 HTTP(S) 远端的端口是站点端口；ssh:// 的端口是 SSH 端口，不能拿来拼 API 地址。
+		if p := u.Port(); p != "" && (strings.EqualFold(u.Scheme, "http") || strings.EqualFold(u.Scheme, "https")) {
+			host += ":" + p
+		}
+		scheme = strings.ToLower(u.Scheme)
+		if scheme != "http" {
+			scheme = "https"
+		}
+		projectPath = strings.Trim(u.Path, "/")
+	case strings.Contains(s, "@") && strings.Contains(s, ":"):
+		at := strings.Index(s, "@")
+		rest := s[at+1:]
+		colon := strings.Index(rest, ":")
+		if colon <= 0 {
+			return "", "", "", false
+		}
+		host = rest[:colon]
+		projectPath = rest[colon+1:]
+		scheme = "https"
+	default:
+		slash := strings.Index(s, "/")
+		if slash <= 0 {
+			return "", "", "", false
+		}
+		host = s[:slash]
+		projectPath = s[slash+1:]
+		scheme = "https"
+	}
+	projectPath = strings.Trim(strings.TrimSuffix(strings.Trim(projectPath, "/"), ".git"), "/")
+	if host == "" || projectPath == "" {
+		return "", "", "", false
+	}
+	return host, projectPath, scheme, true
+}
+
+// validProjectPath 要求至少 namespace/project 两段；单个仓库名不是 GitLab 项目路径。
+func validProjectPath(p string) bool {
+	parts := strings.Split(strings.Trim(p, "/"), "/")
+	if len(parts) < 2 {
+		return false
+	}
+	for _, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// gitlabSite 返回配置的 GitLab 站点主机（含端口）与归一化根地址；缺省为 gitlab.com。
+func gitlabSite(raw string) (host, base string) {
+	base = strings.TrimRight(strings.TrimSpace(raw), "/")
+	if base == "" {
+		base = "https://gitlab.com"
+	}
+	if !strings.Contains(base, "://") {
+		base = "https://" + base
+	}
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" {
+		return "gitlab.com", "https://gitlab.com"
+	}
+	return u.Host, base
+}
+
+// gitlabTokenFromEnv 按配置的环境变量名取令牌；未配置时返回空，交给适配器按
+// GITLAB_TOKEN / GL_TOKEN / glab 的默认顺序解析。
+func gitlabTokenFromEnv(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ""
+	}
+	return strings.TrimSpace(os.Getenv(name))
+}
+
+// buildGitLabWritebackTargets 为每个 GitLab 源建一个适配器（同时实现 Source+Writer），
+// 以保留 host:port 的归一仓库键（host:port/path）索引进 RepoWriters；只有一个 GitLab 源时再填
+// Writers["gitlab"] 作单源兜底。多源时不用首个源冒充兜底，否则会把别的项目写错。
+// 保留端口（NormalizeRemoteKeepPort）避免同 host 不同端口的自建实例在 RepoWriters 撞键、写回错实例。
+func buildGitLabWritebackTargets(repos []scheduler.GitLabRepo) (repoWriters, writers map[string]tracker.Writer) {
+	repoWriters = make(map[string]tracker.Writer, len(repos))
+	writers = map[string]tracker.Writer{}
+	for _, r := range repos {
+		a, err := gitlab.NewAdapter(gitlab.Config{
+			Project: r.Project, BaseURL: r.BaseURL, HTTP: r.HTTP, Token: r.Token,
+			TokenHost: r.TokenHost, MaxPages: r.MaxPages,
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "提示：为 GitLab 源 %s 建写回适配器失败（该源不写回）：%v\n",
+				scheduler.GitLabRepoURL(r), err)
+			continue
+		}
+		repoWriters[repo.NormalizeRemoteKeepPort(scheduler.GitLabRepoURL(r))] = a
+		if len(repos) == 1 {
+			writers["gitlab"] = a
+		}
+	}
+	return repoWriters, writers
+}
+
+// mergeWriterMaps 把 GitLab 的写回器合并进 GitHub 的同名映射；两平台按来源键区分，不会互相覆盖。
+func mergeWriterMaps(dst, src map[string]tracker.Writer) {
+	for k, v := range src {
+		dst[k] = v
+	}
+}
+
 // codexProviderFromEnv 从环境变量组装私有 CODEX_HOME 的模型提供方；缺密钥时 ok=false。
 // 凭据只走环境变量，不落库、不写日志（ADR 0012）。
 func codexProviderFromEnv() (workspace.CodexProvider, []string, bool) {
@@ -610,7 +852,11 @@ func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.En
 	}
 	cwd, _ := os.Getwd()
 	githubRepos := githubReposForLoop(context.Background(), st, loc)
+	gitlabRepos := gitlabReposForLoop(context.Background(), st, loc, cfg.GitLab)
 	repoWriters, writers := buildWritebackTargets(githubRepos)
+	glRepoWriters, glWriters := buildGitLabWritebackTargets(gitlabRepos)
+	mergeWriterMaps(repoWriters, glRepoWriters)
+	mergeWriterMaps(writers, glWriters)
 	rc := scheduler.RunOneConfig{
 		Store:         st,
 		Locator:       loc,
