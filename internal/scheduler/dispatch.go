@@ -95,16 +95,37 @@ func Dispatch(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (Disp
 		return report, nil
 	}
 
+	// 真派工先同步文件型票，再按同一个目标票做成本、并发与认领判定。
+	if err := syncFileTasks(ctx, cfg.Store, cfg.TasksDir); err != nil {
+		return report, err
+	}
+	d, err := peekTarget(ctx, cfg, opts)
+	if err != nil {
+		return report, err
+	}
+
 	// 成本刹车：真派工前先过全局/项目/单票闸，超预算直接拦下（不认领、不起回合）。
 	if cfg.Brake != nil {
-		if reason, blocked, err := dispatchBrakedReason(ctx, cfg, opts); err != nil {
+		if reason, blocked, err := dispatchBrakedReason(ctx, cfg, d); err != nil {
 			return report, err
 		} else if blocked {
 			return report, &BrakeBlockedError{Reason: reason}
 		}
 	}
 
-	issueID, err := claimTarget(ctx, cfg, opts)
+	// 四层并发/资源准入：与自动主循环共用同一个 Limiter；无槽位时不认领、不起回合。
+	if cfg.Limiter != nil {
+		projectMax, err := projectMaxForIssue(ctx, cfg.Store, d)
+		if err != nil {
+			return report, err
+		}
+		if ok, reason := cfg.Limiter.Acquire(d.ID, slotOf(d.Issue), projectMax); !ok {
+			return report, &AdmissionBlockedError{Reason: reason}
+		}
+		defer cfg.Limiter.Release(d.ID)
+	}
+
+	issueID, err := claimTarget(ctx, cfg, d.ID)
 	if err != nil {
 		return report, err
 	}
@@ -177,12 +198,8 @@ func findFileTicket(dir, target string) (model.Ticket, bool, error) {
 	return model.Ticket{}, false, nil
 }
 
-// dispatchBrakedReason 判定这次真派工是否被成本刹车拦下：全局 > 项目 > 单票，返回首个命中原因。
-func dispatchBrakedReason(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (string, bool, error) {
-	d, err := peekTarget(ctx, cfg, opts)
-	if err != nil {
-		return "", false, err
-	}
+// dispatchBrakedReason 判定目标票是否被成本刹车拦下：全局 > 项目 > 单票，返回首个命中原因。
+func dispatchBrakedReason(ctx context.Context, cfg RunOneConfig, d store.IssueDetail) (string, bool, error) {
 	if g, err := cfg.Brake.GlobalState(ctx); err != nil {
 		return "", false, fmt.Errorf("全局成本刹车评估失败：%w", err)
 	} else if g.Braked {
@@ -214,18 +231,30 @@ func dispatchBrakedReason(ctx context.Context, cfg RunOneConfig, opts DispatchOp
 	return "", false, nil
 }
 
-// claimTarget 同步文件型票并认领目标票：manual 认领指定工单，auto 认领下一张待办。
-func claimTarget(ctx context.Context, cfg RunOneConfig, opts DispatchOptions) (string, error) {
-	if err := syncFileTasks(ctx, cfg.Store, cfg.TasksDir); err != nil {
-		return "", err
+// claimTarget 认领已解析出的目标票（manual/auto 共用）；文件票已由调用方先同步进库。
+func claimTarget(ctx context.Context, cfg RunOneConfig, issueID string) (string, error) {
+	if _, err := cfg.Store.ClaimIssue(ctx, issueID, cfg.Holder, cfg.LeaseTTL); err != nil {
+		return "", fmt.Errorf("认领工单 %s 失败：%w", issueID, err)
 	}
-	if opts.Mode == DispatchAuto {
-		return claimNextCandidate(ctx, cfg.Store, cfg.Holder, cfg.LeaseTTL, cfg.Filter)
+	return issueID, nil
+}
+
+// projectMaxForIssue 返回目标票所属 active 项目的并发上限；未归项目或项目不在册时为 0（不限）。
+func projectMaxForIssue(ctx context.Context, st *store.Store, d store.IssueDetail) (int, error) {
+	pid := projectIDOf(d.ProjectID)
+	if pid == "" {
+		return 0, nil
 	}
-	if _, err := cfg.Store.ClaimIssue(ctx, opts.IssueID, cfg.Holder, cfg.LeaseTTL); err != nil {
-		return "", fmt.Errorf("认领工单 %s 失败：%w", opts.IssueID, err)
+	projects, err := st.ListActiveProjects(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("读取项目并发上限失败：%w", err)
 	}
-	return opts.IssueID, nil
+	for _, p := range projects {
+		if p.ID == pid {
+			return p.MaxConcurrent, nil
+		}
+	}
+	return 0, nil
 }
 
 // planDispatch 基于真实配置与仓库定位算出「将要做什么」：checkout、worktree、分支、harness/模型、门禁、步骤。

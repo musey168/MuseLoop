@@ -60,11 +60,15 @@ func NewLoop(c LoopConfig) (*Loop, error) {
 	if strings.TrimSpace(cfg.Holder) == "" {
 		cfg.Holder = "loop"
 	}
+	limiter := cfg.Limiter
+	if limiter == nil {
+		limiter = NewLimiter(c.Concurrency)
+	}
 	return &Loop{
 		cfg:         cfg,
 		githubRepos: c.GitHubRepos,
 		interval:    interval,
-		limiter:     NewLimiter(c.Concurrency),
+		limiter:     limiter,
 		onTick:      c.OnTick,
 		metrics:     newMetrics(200),
 	}, nil
@@ -180,15 +184,16 @@ func (l *Loop) dispatch(ctx context.Context) int {
 			continue
 		}
 		cand := slotOf(iss)
-		if ok, reason := l.limiter.Admit(cand, projectMax[pid]); !ok {
+		if ok, reason := l.limiter.Acquire(iss.ID, cand, projectMax[pid]); !ok {
 			log.Printf("工单 %s 本跳不派：%s（下一跳再试）", iss.ID, reason)
 			continue
 		}
 		if _, err := l.cfg.Store.ClaimIssue(ctx, iss.ID, l.cfg.Holder, l.cfg.LeaseTTL); err != nil {
+			l.limiter.Release(iss.ID)
 			log.Printf("主循环认领工单 %s 失败：%v", iss.ID, err)
 			continue
 		}
-		l.launch(ctx, iss.ID, cand)
+		l.launch(ctx, iss.ID)
 		n++
 	}
 	return n
@@ -274,16 +279,15 @@ func projectKey(iss store.Issue) string {
 	return ""
 }
 
-// launch 在受限 goroutine 里派一张已认领的票：先占槽位再起回合，结束释放槽位。
-// 回合失败只记日志：票保持占用，租约到期后由回收阶段自动回 todo（失败退避策略归后续票）。
-func (l *Loop) launch(ctx context.Context, issueID string, cand slot) {
-	l.limiter.Reserve(issueID, cand)
+// launch 在受限 goroutine 里派一张已认领并已占槽的票，结束释放槽位。
+// 起回合失败由 dispatchClaimed 按有限退避/上限落事件或 failed；这里只记日志。
+func (l *Loop) launch(ctx context.Context, issueID string) {
 	l.wg.Add(1)
 	go func() {
 		defer l.wg.Done()
 		defer l.limiter.Release(issueID)
 		if _, err := dispatchClaimed(ctx, l.cfg, issueID); err != nil {
-			log.Printf("主循环派工 %s 失败（租约到期后回收重试）：%v", issueID, err)
+			log.Printf("主循环派工 %s 失败（按有限退避处理或已标 failed）：%v", issueID, err)
 		}
 	}()
 }
