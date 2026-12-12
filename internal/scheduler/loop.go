@@ -20,6 +20,9 @@ const DefaultTickInterval = 30 * time.Second
 type LoopConfig struct {
 	// RunOne 是跑通一张票所需的输入，主循环按阶段复用它。
 	RunOne RunOneConfig
+	// GitHubRepos 是要同步的 GitHub 任务源（#84）。空表示只同步文件型票。
+	// owner/repo 由仓库远端或项目 default_repo 推导，token 从环境/gh 取。
+	GitHubRepos []GitHubRepo
 	// Interval 是每跳间隔；<=0 用 DefaultTickInterval（默认 30 秒）。
 	Interval time.Duration
 	// Concurrency 是四层并发准入配置（全局/项目/主机/资源 + 状态分桶）；零值即默认全局 10。
@@ -35,12 +38,13 @@ type LoopConfig struct {
 // 状态写入（认领、回收、推进待确认）都在这条 goroutine 上发生；派工任务各自是 goroutine、
 // 受 Limiter 的四层槽位限制，只跑 agent 回合与工作区写入，不改工单状态，写入统一经 store 单写入口。
 type Loop struct {
-	cfg      RunOneConfig
-	interval time.Duration
-	limiter  *Limiter
-	onTick   func()
-	metrics  *Metrics
-	wg       sync.WaitGroup
+	cfg         RunOneConfig
+	githubRepos []GitHubRepo
+	interval    time.Duration
+	limiter     *Limiter
+	onTick      func()
+	metrics     *Metrics
+	wg          sync.WaitGroup
 }
 
 // NewLoop 构造一个主循环；RunOne 配置不全时直接报错（启动即暴露，不带着坏配置跑）。
@@ -57,11 +61,12 @@ func NewLoop(c LoopConfig) (*Loop, error) {
 		cfg.Holder = "loop"
 	}
 	return &Loop{
-		cfg:      cfg,
-		interval: interval,
-		limiter:  NewLimiter(c.Concurrency),
-		onTick:   c.OnTick,
-		metrics:  newMetrics(200),
+		cfg:         cfg,
+		githubRepos: c.GitHubRepos,
+		interval:    interval,
+		limiter:     NewLimiter(c.Concurrency),
+		onTick:      c.OnTick,
+		metrics:     newMetrics(200),
 	}, nil
 }
 
@@ -99,9 +104,14 @@ func (l *Loop) Tick(ctx context.Context) {
 		}
 	}()
 
-	// ① 同步任务源（文件型）。
+	// ① 同步任务源：文件型票逐个目录同步，GitHub 按配置的仓库同步（#84）。
 	if err := syncFileTasks(ctx, l.cfg.Store, l.cfg.TasksDir); err != nil {
 		log.Printf("主循环同步任务源失败：%v", err)
+	}
+	if len(l.githubRepos) > 0 {
+		if err := syncGitHub(ctx, l.cfg.Store, l.githubRepos); err != nil {
+			log.Printf("主循环同步 GitHub 任务源时部分失败：%v", err)
+		}
 	}
 
 	// ② 认领 + 派工：把可用槽位填满，逐张按四层准入；超限的票本跳不派，下一跳再看。
@@ -153,7 +163,8 @@ func (l *Loop) dispatch(ctx context.Context) int {
 		}
 	}
 
-	issues, err := Candidates(ctx, l.cfg.Store, l.cfg.Filter, store.IssueFilter{Source: fileSource})
+	// 候选不再只限文件型票：文件型、GitHub、内建板等来源统一进候选（#84）。
+	issues, err := Candidates(ctx, l.cfg.Store, l.cfg.Filter, store.IssueFilter{})
 	if err != nil {
 		log.Printf("主循环列出候选票失败：%v", err)
 		return 0
@@ -242,6 +253,7 @@ func (l *Loop) markBrakeFailed(ctx context.Context, issueID, reason string) {
 		log.Printf("工单 %s 因成本刹车标失败时出错：%v（原因：%s）", issueID, err, reason)
 		return
 	}
+	writeBack(ctx, l.cfg.Store, l.cfg.Writers, issueID, "failed", reason)
 	log.Printf("工单 %s 已刹车并标失败：%s", issueID, reason)
 }
 
@@ -284,7 +296,7 @@ func (l *Loop) launch(ctx context.Context, issueID string, cand slot) {
 func (l *Loop) advanceHandoffs(ctx context.Context) (int, error) {
 	count := 0
 	for _, status := range []string{"claimed", "running"} {
-		issues, err := l.cfg.Store.ListIssues(ctx, store.IssueFilter{Source: fileSource, Status: status})
+		issues, err := l.cfg.Store.ListIssues(ctx, store.IssueFilter{Status: status})
 		if err != nil {
 			return count, err
 		}
@@ -296,7 +308,7 @@ func (l *Loop) advanceHandoffs(ctx context.Context) (int, error) {
 			if _, err := os.Stat(filepath.Join(wsPath, ".museloop", "handoff.json")); err != nil {
 				continue // 还没产出交接，下一跳再看
 			}
-			h, err := advanceHandoff(ctx, l.cfg.Store, iss.ID, wsPath)
+			h, err := advanceHandoff(ctx, l.cfg.Store, l.cfg.Writers, iss.ID, wsPath)
 			if err != nil {
 				log.Printf("读交接推进 %s 失败：%v", iss.ID, err)
 				continue

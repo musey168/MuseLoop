@@ -425,3 +425,33 @@ func TestRunOneCodeTicketMissingPR(t *testing.T) {
 	}
 	t.Logf("代码票缺 PR 被拒：%v 状态=%s", err, gi.Status)
 }
+
+// TestRunOneHandoffErrorMarksFailed：agent 明确报告失败（写 {"error":"..."}，如 push/gh 失败）时，
+// 引擎必须把票标 failed 并透出 agent 给的失败原因，绝不能再把这种交接当成成功或拿票号冒充 PR 号。
+func TestRunOneHandoffErrorMarksFailed(t *testing.T) {
+	ctx := context.Background()
+	const reason = "推送分支失败：origin 不可达"
+	st, run := setUpTicketFor(t, "105", "code", func(ws, _ string) error {
+		return writeHandoff(t, ws, `{"error":"`+reason+`"}`)
+	})
+
+	_, err := run()
+	if err == nil || !strings.Contains(err.Error(), reason) {
+		t.Fatalf("交接含 error 应把 agent 给的失败原因透出来，得到 err=%v", err)
+	}
+	if strings.Contains(err.Error(), "pr_number") {
+		t.Errorf("明确失败不应再报「缺 pr_number」，应报 agent 给的失败原因，得到 err=%v", err)
+	}
+	gi, gerr := st.GetIssue(ctx, "file:105")
+	if gerr != nil {
+		t.Fatalf("查工单失败：%v", gerr)
+	}
+	if gi.Status != "failed" {
+		t.Errorf("agent 报告失败的票应标 failed，得到 %q", gi.Status)
+	}
+	events, _ := st.ListRunEvents(ctx, "file:105")
+	if !anyEventContains(events, reason) {
+		t.Errorf("运行事件里应能看到 agent 给的失败原因，得到 %+v", events)
+	}
+	t.Logf("agent 明确失败：%v 状态=%s", err, gi.Status)
+}

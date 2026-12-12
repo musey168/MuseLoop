@@ -15,7 +15,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -23,6 +22,7 @@ import (
 	"github.com/musey168/museloop/internal/pricing"
 	"github.com/musey168/museloop/internal/repo"
 	"github.com/musey168/museloop/internal/store"
+	"github.com/musey168/museloop/internal/tracker"
 	"github.com/musey168/museloop/internal/tracker/filetask"
 	"github.com/musey168/museloop/internal/workspace"
 )
@@ -45,6 +45,9 @@ type Handoff struct {
 	Action    string   `json:"action"`
 	Target    string   `json:"target"`
 	URL       string   `json:"url"`
+	// Error 是 agent 明确报告的失败原因（如 push / gh pr create 失败）。
+	// 一旦非空，引擎按失败处理并透出该原因，绝不再把这次交接当成成功。
+	Error string `json:"error"`
 }
 
 // RunOneConfig 是跑通一张文件型票所需的全部输入。
@@ -71,6 +74,9 @@ type RunOneConfig struct {
 	Pricing *pricing.Table
 	// Brake 是成本刹车判定器，接进派工准入（自动主循环与手动派工共用）。可空表示不刹车。
 	Brake *CostBrake
+	// Writers 按来源提供写回器（#81）：回合进入 waiting_human 或 failed 后把状态与一条评论写回平台。
+	// 只有配置了 writer 的来源（如 github）才写回；写回失败只记事件/日志，绝不回滚本地状态。
+	Writers map[string]tracker.Writer
 }
 
 // Result 是一张票跑通的产出。
@@ -99,7 +105,7 @@ func RunOne(ctx context.Context, cfg RunOneConfig) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	handoff, err := advanceHandoff(ctx, cfg.Store, issueID, out.Workspace.Path)
+	handoff, err := advanceHandoff(ctx, cfg.Store, cfg.Writers, issueID, out.Workspace.Path)
 	if err != nil {
 		return Result{}, err
 	}
@@ -237,7 +243,7 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：记录运行线程失败：%w", issueID, uerr)
 	}
 	sink := &runEventSink{st: cfg.Store, ctx: ctx, runID: runID, issueID: d.ID}
-	prompt := buildPrompt(d.Identifier, d.Title, d.RepoURL, ws.Branch, d.WorkType)
+	prompt := buildPrompt(d, ws.Branch)
 	turn, err := drv.RunTurn(ctx, thread, harness.RunTurnParams{Prompt: prompt, OnEvent: sink.onEvent})
 	sink.flush()
 	if err != nil {
@@ -252,14 +258,14 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	}
 
 	// 先读并强校验交接（#78）：交接接不上当场标失败，不让它流到回收阶段。
-	if _, err := readAndValidateHandoff(ctx, cfg.Store, d.ID, d.WorkType, ws.Path); err != nil {
+	if _, err := readAndValidateHandoff(ctx, cfg.Store, cfg.Writers, d.ID, d.WorkType, ws.Path); err != nil {
 		return dispatchOutcome{}, err
 	}
 
 	// 命令门禁（#77）：真实退出码判定是否放行；失败喂回续跑重试，超限标失败。
 	commands, err := resolveGateCommands(d, cfg.GateCommands)
 	if err != nil {
-		return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, "门禁配置有误："+err.Error())
+		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, d.ID, "门禁配置有误："+err.Error())
 	}
 	limit := cfg.GateRetryLimit
 	if limit <= 0 {
@@ -276,11 +282,11 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		if attempt >= limit {
 			reason := fmt.Sprintf("门禁失败，已重试 %d 次仍未通过（%s，退出码 %d）：%s",
 				attempt, outcome.FailCommand, outcome.FailExit, clip(outcome.FailOutput, 2000))
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, reason)
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, d.ID, reason)
 		}
 		retryThread, rerr := drv.Resume(ctx, thread.ID)
 		if rerr != nil {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后无法续跑（上下文丢失）："+rerr.Error())
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, d.ID, "门禁失败后无法续跑（上下文丢失）："+rerr.Error())
 		}
 		retryTurn, rerr := drv.RunTurn(ctx, retryThread, harness.RunTurnParams{
 			Prompt:  buildGateRetryPrompt(outcome),
@@ -288,10 +294,10 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		})
 		sink.flush()
 		if rerr != nil {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
 		}
 		if retryTurn.ExitReason != harness.ExitCompleted {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, d.ID,
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, d.ID,
 				fmt.Sprintf("门禁失败后续跑回合未正常完成（%s）", retryTurn.ExitReason))
 		}
 		recordUsage(retryTurn.Usage)
@@ -305,29 +311,31 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 
 // advanceHandoff 读工作区里的交接文件、强校验并把票推进到待确认（复用 #76 的读取与推进）。
 // 交接不合格（缺失/坏 JSON/字段不全）则把票标失败并返回错误，不静默放过。
-func advanceHandoff(ctx context.Context, st *store.Store, issueID, wsPath string) (Handoff, error) {
+// 进入待确认后对配置了 writer 的来源写回平台（#81），写回失败不影响本地状态。
+func advanceHandoff(ctx context.Context, st *store.Store, writers map[string]tracker.Writer, issueID, wsPath string) (Handoff, error) {
 	d, err := st.GetIssue(ctx, issueID)
 	if err != nil {
 		return Handoff{}, fmt.Errorf("读工单 %s 失败：%w", issueID, err)
 	}
-	h, err := readAndValidateHandoff(ctx, st, d.ID, d.WorkType, wsPath)
+	h, err := readAndValidateHandoff(ctx, st, writers, d.ID, d.WorkType, wsPath)
 	if err != nil {
 		return Handoff{}, err
 	}
 	if err := st.MarkWaitingHuman(ctx, d.ID); err != nil {
 		return Handoff{}, fmt.Errorf("工单 %s：推进到待确认失败：%w", issueID, err)
 	}
+	writeBack(ctx, st, writers, d.ID, "waiting_human", handoffSummary(h))
 	return h, nil
 }
 
 // readAndValidateHandoff 读交接并按交付类型强校验；不合格即标失败并返回错误（错误文案前缀「反馈接不上」）。
-func readAndValidateHandoff(ctx context.Context, st *store.Store, issueID, workType, wsPath string) (Handoff, error) {
+func readAndValidateHandoff(ctx context.Context, st *store.Store, writers map[string]tracker.Writer, issueID, workType, wsPath string) (Handoff, error) {
 	h, err := readHandoff(wsPath)
 	if err == nil {
 		err = validateHandoff(workType, h)
 	}
 	if err != nil {
-		return Handoff{}, failIssue(ctx, st, issueID, "反馈接不上："+err.Error())
+		return Handoff{}, failIssue(ctx, st, writers, issueID, "反馈接不上："+err.Error())
 	}
 	return h, nil
 }
@@ -390,6 +398,10 @@ func readHandoff(wsPath string) (Handoff, error) {
 // validateHandoff 按交付类型校验交接字段，缺字段就点名缺哪个，绝不静默放过。
 // 旧格式交接（workType 空）按 code 处理，向后兼容。
 func validateHandoff(workType string, h Handoff) error {
+	// agent 明确报告失败时，先如实透出失败原因，按失败处理（不要求填 PR 号，也不当成成功）。
+	if e := strings.TrimSpace(h.Error); e != "" {
+		return fmt.Errorf("agent 报告失败：%s", e)
+	}
 	switch workType {
 	case "", "code":
 		return validateCodeHandoff(h)
@@ -477,50 +489,99 @@ func hasPRNumber(v any) bool {
 	}
 }
 
-// buildPrompt 按交付类型生成首回合提示词，引导 agent 写出对应的交接文件。
-// 交接字段的严格校验见 validateHandoff；这里只把「该产出什么」说清楚。
-func buildPrompt(identifier, title, repoURL, branch, workType string) string {
-	switch workType {
+// buildPrompt 按交付类型生成首回合提示词，把工单标题、正文（与评论）交给 agent，
+// 要求真干活并写出对应的交接文件。代码票必须真改、真提交、push、用 gh 开真 PR，
+// 拿不到真实 PR 号就写 error——绝不再用票号冒充 PR 号。交接字段的严格校验见 validateHandoff。
+func buildPrompt(d store.IssueDetail, branch string) string {
+	title := strings.TrimSpace(d.Title)
+	body := strings.TrimSpace(d.Body)
+	if body == "" {
+		body = "（工单正文为空，请按标题理解并完成这件工作）"
+	}
+	identifier := firstNonEmpty(d.Identifier, d.ID)
+	repo := d.RepoURL
+	comments := formatTicketComments(d.Extra)
+	switch d.WorkType {
 	case "research":
 		return fmt.Sprintf(`你是一名在隔离 git worktree 里工作的调研 agent。当前分支是 %s。
-请完成这张票的调研，产出结论与可核查的证据：
 
-工单：%s
-仓库：%s
-
-把结论写进仓库里的 Markdown 文档（如 docs/research-%s.md），再在 .museloop/handoff.json
-写入结论摘要与证据位置（相对路径或链接，可多条）：
+工单标题：%s
+工单正文：
+%s
+%s
+请完成这张票的调研，产出结论与可核查的证据：把结论写进仓库里的 Markdown 文档（如 docs/research-%s.md），
+再在仓库根目录的 .museloop/handoff.json 写入结论摘要与证据位置（相对路径或链接，可多条）：
    {"summary": "一句话结论", "artifacts": ["docs/research-%s.md"]}
-不需要开 PR。完成后回复一句“完成”。`, branch, title, repoURL, identifier, identifier)
+调研票不需要 commit，也不需要开 PR。完成后回复一句“完成”。`, branch, title, body, comments, identifier, identifier)
 	case "ops":
 		return fmt.Sprintf(`你是一名在隔离 git worktree 里工作的运维 agent。当前分支是 %s。
-请完成这张票要做的外部动作并留下回执：
 
-工单：%s
-仓库：%s
-
-做完后在 .museloop/handoff.json 写入动作类型、动作目标与回执链接：
+工单标题：%s
+工单正文：
+%s
+%s
+请完成这张票要做的外部动作并留下回执，然后在仓库根目录的 .museloop/handoff.json 写入动作类型、动作目标与回执链接：
    {"action": "create_issue / comment / edit_config / release 等", "target": "动作目标", "url": "回执链接"}
-完成后回复一句“完成”。`, branch, title, repoURL)
+完成后回复一句“完成”。`, branch, title, body, comments)
 	}
-	prNumber := 0
-	if n, err := strconv.Atoi(strings.TrimSpace(identifier)); err == nil {
-		prNumber = n
-	}
+	// 代码票：真干活 → 真提交 → push 分支 → gh pr create 开真 PR → 写真实 PR 号（失败写 error）。
 	return fmt.Sprintf(`你是一名在隔离 git worktree 里工作的代码 agent。当前分支是 %s。
-请完成这张票的最小任务，产出可核验的提交与交接文件：
 
-工单：%s
-仓库：%s
+工单标题：%s
+工单正文：
+%s
+%s
+请按下面顺序把这张票真正干完，做真实、可核验的改动，不要建占位文件、不要只写说明：
 
-按顺序做三件事，不要做其它改动：
-1. 在仓库根目录新建文件 MUSELOOP_AGENT.md，写一行内容即可。
-2. 用 git 提交它：先 git add MUSELOOP_AGENT.md，再执行
-   git -c user.name=museloop-agent -c user.email=agent@museloop.local commit -m "museloop: agent 提交"
-3. 在仓库根目录的 .museloop/handoff.json 写入以下 JSON（pr_number 用 %d，repo 用上面的仓库地址，branch 用当前分支）：
-   {"pr_number": %d, "repo": "%s", "branch": "%s"}
+1. 读懂上面的工单正文，在当前仓库里完成它要求的实际改动（代码、文档、配置都按票面来）。
+2. 提交改动（工作区内）：
+   git add -A
+   git -c user.name=museloop-agent -c user.email=agent@museloop.local commit -m "museloop: 完成 %s"
+3. 推送当前分支到远端（远端由本机 checkout 的 origin 提供）：
+   git push -u origin %s
+4. 用 gh 开 PR，拿到 GitHub 真实返回的 PR 号：
+   gh pr create --head %s --title "%s" --body "由 museloop 自动提交，针对工单 %s"
+   gh 会打印形如 https://github.com/<owner>/<repo>/pull/<号> 的链接，末尾那个 <号> 就是真实 PR 号。
+5. 把真实结果写进仓库根目录的 .museloop/handoff.json：
+   成功：{"pr_number": <上面的真实 PR 号（纯数字）>, "repo": "%s", "branch": "%s"}
+   失败（提交后 push 或 gh pr create 失败）：写 {"error": "<一句话失败原因>"}，不要编造 PR 号。
+注意：pr_number 必须是 gh 返回的真实编号，绝不是工单号；拿不到真实编号就写 error。
+全部完成后回复一句“完成”。`, branch, title, body, comments, identifier, branch, branch, title, identifier, repo, branch)
+}
 
-三件事都完成后回复一句“完成”。`, branch, title, repoURL, prNumber, prNumber, repoURL, branch)
+// formatTicketComments 把票面评论（extra["_comments"]）拼成一段给 agent 看的上下文；无评论返回空串。
+func formatTicketComments(extra map[string]any) string {
+	raw, ok := extra["_comments"]
+	if !ok {
+		return ""
+	}
+	items, ok := raw.([]any)
+	if !ok || len(items) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n票面评论：\n")
+	for _, it := range items {
+		m, ok := it.(map[string]any)
+		if !ok {
+			continue
+		}
+		text, _ := m["body"].(string)
+		text = strings.TrimSpace(text)
+		if text == "" {
+			continue
+		}
+		author := ""
+		if u, ok := m["user"].(map[string]any); ok {
+			author, _ = u["login"].(string)
+		}
+		if author != "" {
+			fmt.Fprintf(&b, "- %s：%s\n", author, text)
+		} else {
+			fmt.Fprintf(&b, "- %s\n", text)
+		}
+	}
+	return b.String()
 }
 
 func firstNonEmpty(vals ...string) string {
@@ -581,9 +642,71 @@ func (s *runEventSink) write(kind, message string) {
 }
 
 // failIssue 把票标失败并写原因，然后把同一原因作为运行错误返回；写失败态也失败时一并说明。
-func failIssue(ctx context.Context, st *store.Store, issueID, reason string) error {
+// 进入失败态后对配置了 writer 的来源写回平台（#81），写回失败不影响本地失败状态。
+func failIssue(ctx context.Context, st *store.Store, writers map[string]tracker.Writer, issueID, reason string) error {
 	if ferr := st.MarkFailed(ctx, issueID, reason); ferr != nil {
 		return fmt.Errorf("工单 %s：%s（追记失败态也失败：%v）", issueID, reason, ferr)
 	}
+	writeBack(ctx, st, writers, issueID, "failed", reason)
 	return fmt.Errorf("工单 %s：%s", issueID, reason)
+}
+
+// writeBack 在票进入 waiting_human / failed 后，把状态与一条评论写回对应平台（#81）。
+// 只对配置了 writer 的来源生效（如 github）；写回失败只在本地记一条可见事件与日志，绝不回滚本地状态。
+func writeBack(ctx context.Context, st *store.Store, writers map[string]tracker.Writer, issueID, state, detail string) {
+	if len(writers) == 0 {
+		return
+	}
+	d, err := st.GetIssue(ctx, issueID)
+	if err != nil {
+		log.Printf("写回：读工单 %s 失败（本地状态不变）：%v", issueID, err)
+		return
+	}
+	w, ok := writers[d.Source]
+	if !ok {
+		return
+	}
+	if err := w.WriteState(ctx, d.Identifier, state); err != nil {
+		recordWritebackEvent(ctx, st, issueID, "写回状态到 "+d.Source+" 失败（本地状态不变）："+err.Error())
+		return
+	}
+	if _, err := w.WriteComment(ctx, d.Identifier, writebackComment(d, state, detail)); err != nil {
+		recordWritebackEvent(ctx, st, issueID, "写回评论到 "+d.Source+" 失败（本地状态不变）："+err.Error())
+		return
+	}
+	recordWritebackEvent(ctx, st, issueID, "已把状态 "+state+" 写回 "+d.Source)
+}
+
+// recordWritebackEvent 记一条写回相关事件供运行历史/日志回查；写事件失败只打日志，不再上抛。
+func recordWritebackEvent(ctx context.Context, st *store.Store, issueID, message string) {
+	if err := st.AppendRunEvent(ctx, issueID, store.RunEventWriteback, message, nil); err != nil {
+		log.Printf("记录写回事件失败（%s）：%v", issueID, err)
+	}
+}
+
+// writebackComment 生成写回平台的评论正文：失败给原因，待确认给交接摘要。
+func writebackComment(d store.IssueDetail, state, detail string) string {
+	title := strings.TrimSpace(d.Title)
+	detail = strings.TrimSpace(detail)
+	if state == "failed" {
+		return fmt.Sprintf("museloop：自动处理失败。\n\n原因：%s\n\n工单：%s", detail, title)
+	}
+	return fmt.Sprintf("museloop：已完成自动处理（提交改动并开好 PR），等待人工验收。\n\n%s\n\n工单：%s", detail, title)
+}
+
+// handoffSummary 把交接压成一行摘要写进写回评论（PR 号 / 仓库 / 分支）。
+func handoffSummary(h Handoff) string {
+	var parts []string
+	if h.PRNumber != nil {
+		if s := fmt.Sprint(h.PRNumber); s != "" && s != "<nil>" {
+			parts = append(parts, "PR #"+s)
+		}
+	}
+	if h.Repo != "" {
+		parts = append(parts, "仓库 "+h.Repo)
+	}
+	if h.Branch != "" {
+		parts = append(parts, "分支 "+h.Branch)
+	}
+	return strings.Join(parts, "，")
 }

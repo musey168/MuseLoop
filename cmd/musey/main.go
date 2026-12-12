@@ -254,7 +254,8 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 				Rules:          cfg.Dispatch.Rules,
 			},
 		},
-		Interval: interval,
+		GitHubRepos: githubReposForLoop(context.Background(), st, loc),
+		Interval:    interval,
 		Concurrency: scheduler.LimiterConfig{
 			GlobalMax:   cfg.MaxConcurrentAgents,
 			PerHostMax:  cfg.MaxConcurrentAgentsPerHost,
@@ -272,6 +273,73 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 	go loop.Run(context.Background())
 	fmt.Printf("自动派工主循环已启动：每 %s 一跳\n", interval)
 	return true, nil
+}
+
+// githubReposForLoop 推导主循环要同步的 GitHub 源（#84）：owner/repo 既从已注册项目的
+// default_repo / project_repos 推导，也从本机 checkout 的 git remote 推导（覆盖单仓库、
+// 未登记项目的情形），只取 github.com 的仓库。同一 owner/repo 只同步一次，优先带项目归属的那条。
+func githubReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator) []scheduler.GitHubRepo {
+	var out []scheduler.GitHubRepo
+	seen := map[string]bool{}
+	add := func(owner, name, projectID string) {
+		key := owner + "/" + name
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, scheduler.GitHubRepo{Owner: owner, Repo: name, ProjectID: projectID})
+	}
+
+	// 先按项目登记（能带上项目归属），再按本机 checkout 的 remote 兜底。
+	projects, err := st.ListActiveProjects(ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "提示：读取项目失败，GitHub 同步未启用：%v\n", err)
+	}
+	for _, p := range projects {
+		urls := []string{}
+		if strings.TrimSpace(p.DefaultRepoURL) != "" {
+			urls = append(urls, p.DefaultRepoURL)
+		}
+		if _, repos, gerr := st.GetProject(ctx, p.ID); gerr == nil {
+			for _, r := range repos {
+				urls = append(urls, r.RepoURL)
+			}
+		}
+		for _, u := range urls {
+			owner, name, ok := parseGitHubRepo(u)
+			if !ok {
+				continue
+			}
+			add(owner, name, p.ID)
+		}
+	}
+	if loc != nil {
+		for _, co := range loc.Checkouts() {
+			pid, _ := loc.ProjectFor(co.Path)
+			for _, remote := range co.Remotes {
+				owner, name, ok := parseGitHubRepo(remote)
+				if !ok {
+					continue
+				}
+				add(owner, name, pid)
+			}
+		}
+	}
+	return out
+}
+
+// parseGitHubRepo 从归一化仓库地址（github.com/owner/repo）解析 owner/repo；非 github.com 返回 ok=false。
+func parseGitHubRepo(repoURL string) (owner, name string, ok bool) {
+	norm := repo.NormalizeRemote(repoURL)
+	const host = "github.com/"
+	if !strings.HasPrefix(norm, host) {
+		return "", "", false
+	}
+	parts := strings.SplitN(strings.TrimPrefix(norm, host), "/", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return "", "", false
+	}
+	return parts[0], parts[1], true
 }
 
 // codexProviderFromEnv 从环境变量组装私有 CODEX_HOME 的模型提供方；缺密钥时 ok=false。
