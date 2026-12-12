@@ -11,6 +11,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -97,6 +98,32 @@ func ProjectLimits(pb store.ProjectBudget) BudgetLimits {
 		DailyTokens: pb.DailyTokens, WeeklyTokens: pb.WeeklyTokens, MonthlyTokens: pb.MonthlyTokens,
 		WarnPercent: pb.WarnPercent,
 	}
+}
+
+// HasUSDBudget 判断某工单是否受任何 USD 预算约束：全局、所属项目、单票 max_cost_usd 任一 > 0 即为真。
+// 缺价时用它决定安全策略——有 USD 预算必须显式失败/阻断（否则超支账盲），无 USD 预算才记事件后继续。
+// 只看美元口径：纯 token 预算不依赖价格表，缺价时 token 已落账，token 刹车仍然有效。
+func (b *CostBrake) HasUSDBudget(ctx context.Context, d store.IssueDetail) (bool, error) {
+	if b == nil {
+		return false, nil
+	}
+	if b.global.DailyUSD > 0 || b.global.WeeklyUSD > 0 || b.global.MonthlyUSD > 0 {
+		return true, nil
+	}
+	if pid := projectIDOf(d.ProjectID); pid != "" {
+		p, _, err := b.st.GetProject(ctx, pid)
+		if err != nil && !errors.Is(err, store.ErrProjectNotFound) {
+			return false, fmt.Errorf("读取项目 %s 预算失败：%w", pid, err)
+		}
+		if p.Budget.DailyUSD > 0 || p.Budget.WeeklyUSD > 0 || p.Budget.MonthlyUSD > 0 {
+			return true, nil
+		}
+	}
+	limits, err := IssueLimitsFromExtra(d.Extra)
+	if err != nil {
+		return false, err
+	}
+	return limits.MaxCostUSD > 0, nil
 }
 
 type brakeWindow struct {
