@@ -53,6 +53,15 @@ const repoSkeleton = `# museloop 仓库层配置：这个项目怎么跑
 #   kind: github
 #   repo: owner/name
 
+# GitLab 任务源（公司自建 GitLab 用；GitHub 不需要这段）。
+# 仓库默认从项目 default_repo / project_repos / 本机 checkout 远端推导：
+# 只有 host 含 gitlab，或与本段 url 的主机一致时，才当作 GitLab，普通远端不会误判。
+# project 用于补充推导不到的项目路径；token 只写环境变量名，不写明文。
+# gitlab:
+#   url: https://gitlab.example.com
+#   token_env: GITLAB_TOKEN
+#   project: group/sub/project
+
 # 仓库定位：声明本机已有的 checkout，引擎按 git remote 匹配票上的仓库地址
 # 匹配不上会把票打回并说明缺哪个远端，不猜
 # repos:

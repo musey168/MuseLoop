@@ -26,6 +26,8 @@ type LoopConfig struct {
 	// GitHubRepos 是要同步的 GitHub 任务源（#84）。空表示只同步文件型票。
 	// owner/repo 由仓库远端或项目 default_repo 推导，token 从环境/gh 取。
 	GitHubRepos []GitHubRepo
+	// GitLabRepos 是要同步的 GitLab 任务源（#82）。来源推导与写回接线见 loop_gitlab.go。
+	GitLabRepos []GitLabRepo
 	// Interval 是每跳间隔；<=0 用 DefaultTickInterval（默认 30 秒）。
 	Interval time.Duration
 	// Concurrency 是四层并发准入配置（全局/项目/主机/资源 + 状态分桶）；零值即默认全局 10。
@@ -46,6 +48,7 @@ type LoopConfig struct {
 type Loop struct {
 	cfg             RunOneConfig
 	githubRepos     []GitHubRepo
+	gitlabRepos     []GitLabRepo
 	interval        time.Duration
 	limiter         *Limiter
 	onTick          func()
@@ -78,6 +81,7 @@ func NewLoop(c LoopConfig) (*Loop, error) {
 	return &Loop{
 		cfg:             cfg,
 		githubRepos:     c.GitHubRepos,
+		gitlabRepos:     c.GitLabRepos,
 		interval:        interval,
 		limiter:         limiter,
 		onTick:          c.OnTick,
@@ -142,6 +146,11 @@ func (l *Loop) Tick(ctx context.Context) {
 	if len(l.githubRepos) > 0 {
 		if err := syncGitHub(ctx, l.cfg.Store, l.githubRepos); err != nil {
 			log.Printf("主循环同步 GitHub 任务源时部分失败：%v", err)
+		}
+	}
+	if len(l.gitlabRepos) > 0 {
+		if err := syncGitLab(ctx, l.cfg.Store, l.gitlabRepos); err != nil {
+			log.Printf("主循环同步 GitLab 任务源时部分失败：%v", err)
 		}
 	}
 

@@ -15,6 +15,7 @@ import (
 	"github.com/musey168/museloop/internal/config"
 	"github.com/musey168/museloop/internal/harness/codex"
 	"github.com/musey168/museloop/internal/repo"
+	"github.com/musey168/museloop/internal/scheduler"
 	"github.com/musey168/museloop/internal/store"
 	"github.com/musey168/museloop/internal/tracker"
 )
@@ -192,6 +193,136 @@ func TestBuildWritebackTargetsMultiRepo(t *testing.T) {
 	for _, key := range []string{"github.com/o/a", "github.com/o/b"} {
 		if _, ok := repoWriters[key]; !ok {
 			t.Errorf("RepoWriters 缺仓库键 %q，实际键集 %v", key, sortedKeys(repoWriters))
+		}
+	}
+	if len(writers) != 0 {
+		t.Errorf("多源时不应设单源兜底 Writers，实际 %v", sortedKeys(writers))
+	}
+}
+
+// TestGitLabReposForLoopDerivesOnlyGitLab：GitLab 源从项目 default_repo / project_repos
+// 与本机 checkout 远端推导；普通远端与 github.com 一律不误判，同一项目只留一条并带项目归属。
+func TestGitLabReposForLoopDerivesOnlyGitLab(t *testing.T) {
+	dir := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v 失败：%v\n%s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	run("remote", "add", "origin", "https://gitlab.example.com/group/alpha")
+	run("remote", "add", "beta", "git@gitlab.example.com:group/beta.git")
+	run("remote", "add", "plain", "https://example.com/group/plain")
+	run("remote", "add", "github", "https://github.com/group/github")
+
+	loc, err := repo.Load(context.Background(), []repo.Spec{{Path: dir}}, nil)
+	if err != nil {
+		t.Fatalf("加载仓库定位失败：%v", err)
+	}
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "musey.db"))
+	if err != nil {
+		t.Fatalf("打开存储失败：%v", err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatalf("迁移失败：%v", err)
+	}
+	if err := st.CreateProject(ctx, store.Project{
+		ID: "p1", DefaultRepoURL: "gitlab.example.com/group/alpha",
+	}); err != nil {
+		t.Fatalf("建项目失败：%v", err)
+	}
+	if err := st.BindRepo(ctx, "p1", "https://gitlab.example.com/group/beta", dir, "default"); err != nil {
+		t.Fatalf("绑定项目仓库失败：%v", err)
+	}
+
+	got := gitlabReposForLoop(ctx, st, loc, config.GitLabConfig{URL: "https://gitlab.example.com"})
+	if len(got) != 2 {
+		t.Fatalf("应推导出 2 个 GitLab 源（alpha、beta），得到 %+v", got)
+	}
+	for _, r := range got {
+		if r.ProjectID != "p1" {
+			t.Errorf("GitLab 源 %s 应归属项目 p1，得到 %q", r.Project, r.ProjectID)
+		}
+		if r.BaseURL != "https://gitlab.example.com" {
+			t.Errorf("GitLab 源 %s 站点应为 https://gitlab.example.com，得到 %q", r.Project, r.BaseURL)
+		}
+	}
+	if got[0].Project != "group/alpha" || got[1].Project != "group/beta" {
+		t.Errorf("GitLab 项目应为 group/alpha、group/beta，得到 %+v", got)
+	}
+}
+
+// TestGitLabReposForLoopHonorsExplicitConfig：自建站点 host 不含 gitlab 时，
+// 只有 gitlab.url 主机匹配或 gitlab.project 显式指定才收；显式项目在无 checkout 时也能同步。
+func TestGitLabReposForLoopHonorsExplicitConfig(t *testing.T) {
+	dir := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v 失败：%v\n%s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	run("remote", "add", "origin", "https://code.example.com/team/proj")
+
+	loc, err := repo.Load(context.Background(), []repo.Spec{{Path: dir}}, nil)
+	if err != nil {
+		t.Fatalf("加载仓库定位失败：%v", err)
+	}
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "musey.db"))
+	if err != nil {
+		t.Fatalf("打开存储失败：%v", err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatalf("迁移失败：%v", err)
+	}
+
+	if got := gitlabReposForLoop(ctx, st, loc, config.GitLabConfig{}); len(got) != 0 {
+		t.Fatalf("host 不含 gitlab 且未显式配置时不应收，得到 %+v", got)
+	}
+
+	cfg := config.GitLabConfig{URL: "https://code.example.com", Project: "team/proj"}
+	got := gitlabReposForLoop(ctx, st, loc, cfg)
+	if len(got) != 1 || got[0].Project != "team/proj" || got[0].BaseURL != "https://code.example.com" {
+		t.Fatalf("显式站点应推导出 team/proj，得到 %+v", got)
+	}
+
+	// 没有项目登记、没有 checkout 时，gitlab.project 仍能单独构成源。
+	got = gitlabReposForLoop(ctx, st, nil, cfg)
+	if len(got) != 1 || got[0].Project != "team/proj" {
+		t.Fatalf("显式项目应在无 checkout 时也可同步，得到 %+v", got)
+	}
+}
+
+// TestBuildGitLabWritebackTargets：每个 GitLab 源按归一化 host/path 注册 RepoWriters；
+// 单源才填 Writers["gitlab"] 兜底，多源绝不拿首个源冒充兜底。
+func TestBuildGitLabWritebackTargets(t *testing.T) {
+	single := []scheduler.GitLabRepo{{Project: "group/proj", BaseURL: "https://gitlab.example.com"}}
+	repoWriters, writers := buildGitLabWritebackTargets(single)
+	if _, ok := repoWriters["gitlab.example.com/group/proj"]; !ok {
+		t.Errorf("单源应注册 RepoWriters[gitlab.example.com/group/proj]，实际 %v", sortedKeys(repoWriters))
+	}
+	if _, ok := writers["gitlab"]; !ok {
+		t.Errorf("单源应填 Writers[gitlab] 兜底，实际 %v", sortedKeys(writers))
+	}
+
+	multi := []scheduler.GitLabRepo{
+		{Project: "group/a", BaseURL: "https://gitlab.example.com"},
+		{Project: "group/b", BaseURL: "https://gitlab.example.com"},
+	}
+	repoWriters, writers = buildGitLabWritebackTargets(multi)
+	for _, key := range []string{"gitlab.example.com/group/a", "gitlab.example.com/group/b"} {
+		if _, ok := repoWriters[key]; !ok {
+			t.Errorf("多源 RepoWriters 缺键 %q，实际 %v", key, sortedKeys(repoWriters))
 		}
 	}
 	if len(writers) != 0 {

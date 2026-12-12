@@ -807,9 +807,9 @@ func writeBack(ctx context.Context, st *store.Store, writers, repoWriters map[st
 	}
 	_, _, ok := pickWriter(d, writers, repoWriters)
 	if !ok {
-		// 只对「本应写回」的平台来源（当前 github）记「无匹配写回器」；文件型等没有写回概念的
-		// 来源静默跳过，不刷无意义事件。这样多仓库里配漏的 github 票会被看见，纯本地票不会吵。
-		if d.Source == githubSource {
+		// 只对「本应写回」的平台来源（github / gitlab）记「无匹配写回器」；文件型等没有写回概念的
+		// 来源静默跳过，不刷无意义事件。这样多仓库里配漏的远端票会被看见，纯本地票不会吵。
+		if d.Source == githubSource || d.Source == gitlabSource {
 			recordWritebackEvent(ctx, st, issueID, fmt.Sprintf(
 				"无匹配写回器：来源 %q、仓库 %q 都没有对应写回器（本地状态已推进，未写回平台）", d.Source, d.RepoURL))
 		}
@@ -833,8 +833,8 @@ func writeBack(ctx context.Context, st *store.Store, writers, repoWriters map[st
 }
 
 // pickWriter 选写回器：先按仓库地址命中 RepoWriters，未命中退回按来源的 Writers（单源兜底）。
-// 仓库级命中只对 github 来源生效（RepoWriters 目前只装 github 适配器）；文件型等来源即便仓库
-// 地址碰巧命中，也绝不写回 GitHub——否则会拿本地票号去改远端 issue。返回写回器与目标描述。
+// 仓库级命中只对 github / gitlab 来源生效；文件型等来源即便仓库地址碰巧命中，
+// 也绝不写回远端平台——否则会拿本地票号去改远端 issue。返回写回器与目标描述。
 func pickWriter(d store.IssueDetail, writers, repoWriters map[string]tracker.Writer) (tracker.Writer, string, bool) {
 	return resolveWriter(d.Source, d.RepoURL, writers, repoWriters)
 }

@@ -4,6 +4,8 @@
 #   scripts/acceptance.sh                 # 全跑：静态检查 + 单元/契约 + 反例 + 真实 e2e + GitLab 策略
 #   scripts/acceptance.sh --fast          # 跳过 ~10 分钟的真实 e2e（迭代用）
 #   REQUIRE_GITLAB=1 scripts/acceptance.sh  # 缺 GitLab 凭据时失败（最终签收用）
+# 真实写回：设 GITLAB_URL、GITLAB_TOKEN、GITLAB_PROJECT、MUSELOOP_LIVE_GITLAB_ISSUE
+# （或 MUSELOOP_LIVE_GITLAB=1 触发）。GitLab 读契约与默认 live 读始终执行。
 # 说明与逐票对照见 docs/验收对照表.md。
 set -uo pipefail
 
@@ -92,24 +94,43 @@ fi
 phase "5/5 GitLab 适配器 #82/#83"
 gl_url="${GITLAB_URL:-}"
 gl_tok="${GITLAB_TOKEN:-}"
+gl_project="${GITLAB_PROJECT:-}"
+gl_issue="${MUSELOOP_LIVE_GITLAB_ISSUE:-}"
 require_gl="${REQUIRE_GITLAB:-0}"
-if [ -n "$gl_url" ] && [ -n "$gl_tok" ]; then
-  if [ -d internal/tracker/gitlab ]; then
-    run_quiet "GitLab 读/写真实用例 #82/#83" go test ./internal/tracker/gitlab/... -v
+has_creds=0
+if [ -n "$gl_url" ] && [ -n "$gl_tok" ]; then has_creds=1; fi
+
+# #82 读：契约测试与默认 live 读始终跑；网络不可用时由用例自己 skip，不把网络问题当产品失败。
+run_quiet "GitLab 契约与默认 live 读 #82" go test ./internal/tracker/gitlab/... -v
+
+# #83 写：只有真实写回是 opt-in。缺凭据/缺测试 issue 时只把这一项标 PENDING，不再拖累 #82。
+want_live=0
+if [ "$has_creds" = "1" ] || [ "${MUSELOOP_LIVE_GITLAB:-0}" = "1" ]; then want_live=1; fi
+if [ "$want_live" = "1" ]; then
+  missing=""
+  [ -z "$gl_url" ] && missing="${missing}GITLAB_URL "
+  [ -z "$gl_tok" ] && missing="${missing}GITLAB_TOKEN "
+  [ -z "$gl_project" ] && missing="${missing}GITLAB_PROJECT "
+  [ -z "$gl_issue" ] && missing="${missing}MUSELOOP_LIVE_GITLAB_ISSUE "
+  if [ -n "$missing" ]; then
+    if [ "$require_gl" = "1" ]; then
+      bad "#83 真实写回缺少 ${missing% }（REQUIRE_GITLAB=1 要求必须执行）"
+    else
+      pend "#83 真实写回：PENDING（缺少 ${missing% }）"
+    fi
   else
-    pend "#82/#83 有凭据但 GitLab 适配器尚未实现（待 #83 落地）"
-    [ "$require_gl" = "1" ] && bad "#82/#83 REQUIRE_GITLAB=1 但适配器未实现"
+    run_quiet "GitLab 真实写回 #83（issue #$gl_issue）" \
+      env MUSELOOP_LIVE_GITLAB=1 \
+      GITLAB_URL="$gl_url" GITLAB_TOKEN="$gl_tok" GITLAB_PROJECT="$gl_project" \
+      MUSELOOP_LIVE_GITLAB_ISSUE="$gl_issue" \
+      go test ./internal/tracker/gitlab/ -run '^TestWriteBackLive$' -v
   fi
-elif [ "$require_gl" = "1" ]; then
-  bad "#82/#83 PENDING (GitLab 凭据未提供)，但 REQUIRE_GITLAB=1 要求必须执行"
 else
-  printf '%s\n' "$Y======================================================================"
-  printf '  PENDING (GitLab 凭据未提供)：#82 GitLab 读、#83 GitLab 写 未执行'
-  printf '\n  设 GITLAB_URL 与 GITLAB_TOKEN 后重跑；或用 REQUIRE_GITLAB=1 在缺凭据时直接失败。'
-  printf '\n  阶段一最终签收要等 #83，故本入口在 PENDING 存在时不算完全通过。'
-  printf '\n======================================================================%s\n' "$N"
-  pend "#82 GitLab 读：PENDING (GitLab 凭据未提供)"
-  pend "#83 GitLab 写：PENDING (GitLab 凭据未提供)"
+  if [ "$require_gl" = "1" ]; then
+    bad "#83 真实写回 PENDING (GitLab 凭据未提供)，但 REQUIRE_GITLAB=1 要求必须执行"
+  else
+    pend "#83 真实写回：PENDING（缺 GITLAB_URL / GITLAB_TOKEN）"
+  fi
 fi
 
 # ---------- 汇总 ----------

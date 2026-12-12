@@ -63,10 +63,10 @@ func writebackBackoff(attempt int, base, max time.Duration) time.Duration {
 	return d
 }
 
-// resolveWriter 选写回器：github 来源先按仓库地址命中 RepoWriters，未命中再按来源退回 Writers。
-// 文件型等来源即便仓库地址碰巧命中，也绝不写回 GitHub（否则会拿本地票号误改远端 issue）。
+// resolveWriter 选写回器：GitHub / GitLab 来源先按仓库地址命中 RepoWriters，未命中再按来源退回 Writers。
+// 文件型等来源即便仓库地址碰巧命中，也绝不写回远端平台（否则会拿本地票号误改远端 issue）。
 func resolveWriter(source, repoURL string, writers, repoWriters map[string]tracker.Writer) (tracker.Writer, string, bool) {
-	if source == githubSource {
+	if source == githubSource || source == gitlabSource {
 		if key := repo.NormalizeRemote(repoURL); key != "" {
 			if w, ok := repoWriters[key]; ok {
 				return w, "仓库 " + key, true
@@ -109,41 +109,43 @@ func processDueWritebacks(ctx context.Context, st *store.Store, writers, repoWri
 }
 
 // reconcileWritebackOutbox 是补偿扫描（启动与每跳）：对「状态已推进到 waiting_human/failed
-// 但没有写回记录」的 GitHub 票补入队，覆盖「改状态」与「入队」之间崩溃的窗口。
+// 但没有写回记录」的 GitHub / GitLab 票补入队，覆盖「改状态」与「入队」之间崩溃的窗口。
 // 只对有可用写回器的票入队；已有任意 outbox 行（pending/done/dead）的票跳过，避免重复与死循环。
 func reconcileWritebackOutbox(ctx context.Context, st *store.Store, writers, repoWriters map[string]tracker.Writer, now time.Time) (int, error) {
 	if len(writers) == 0 && len(repoWriters) == 0 {
 		return 0, nil
 	}
 	n := 0
-	for _, status := range []string{"waiting_human", "failed"} {
-		issues, err := st.ListIssues(ctx, store.IssueFilter{Status: status, Source: githubSource})
-		if err != nil {
-			return n, err
-		}
-		for _, iss := range issues {
-			if _, _, ok := resolveWriter(iss.Source, iss.RepoURL, writers, repoWriters); !ok {
-				continue
-			}
-			detail := ""
-			if status == "failed" {
-				detail = lastFailedReason(ctx, st, iss.ID)
-			}
-			inserted, err := st.EnsureWriteback(ctx, store.WritebackOutbox{
-				IssueID:         iss.ID,
-				Source:          iss.Source,
-				Repo:            iss.RepoURL,
-				IssueIdentifier: iss.Identifier,
-				State:           status,
-				Detail:          detail,
-				NextAttemptAt:   now,
-			})
+	for _, source := range []string{githubSource, gitlabSource} {
+		for _, status := range []string{"waiting_human", "failed"} {
+			issues, err := st.ListIssues(ctx, store.IssueFilter{Status: status, Source: source})
 			if err != nil {
-				log.Printf("写回补偿入队失败（工单 %s）：%v", iss.ID, err)
-				continue
+				return n, err
 			}
-			if inserted {
-				n++
+			for _, iss := range issues {
+				if _, _, ok := resolveWriter(iss.Source, iss.RepoURL, writers, repoWriters); !ok {
+					continue
+				}
+				detail := ""
+				if status == "failed" {
+					detail = lastFailedReason(ctx, st, iss.ID)
+				}
+				inserted, err := st.EnsureWriteback(ctx, store.WritebackOutbox{
+					IssueID:         iss.ID,
+					Source:          iss.Source,
+					Repo:            iss.RepoURL,
+					IssueIdentifier: iss.Identifier,
+					State:           status,
+					Detail:          detail,
+					NextAttemptAt:   now,
+				})
+				if err != nil {
+					log.Printf("写回补偿入队失败（工单 %s）：%v", iss.ID, err)
+					continue
+				}
+				if inserted {
+					n++
+				}
 			}
 		}
 	}
