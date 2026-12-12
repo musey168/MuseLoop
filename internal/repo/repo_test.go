@@ -193,3 +193,33 @@ func TestLoadRejectsNonGitCheckout(t *testing.T) {
 	}
 	t.Logf("配置错误：%v", err)
 }
+
+// NormalizeRemoteKeepPort 保留端口、其余口径与 NormalizeRemote 一致；普通归一化会丢端口。
+func TestNormalizeRemoteKeepPort(t *testing.T) {
+	cases := []struct {
+		raw      string
+		keepPort string
+		noPort   string
+	}{
+		{"http://gitlab.example.com:8080/group/proj.git", "gitlab.example.com:8080/group/proj", "gitlab.example.com/group/proj"},
+		{"https://GitLab.com/Group/Proj/", "gitlab.com/group/proj", "gitlab.com/group/proj"},
+		{"git@host:group/proj.git", "host/group/proj", "host/group/proj"}, // scp 无端口，两者一致
+	}
+	for _, c := range cases {
+		if got := NormalizeRemoteKeepPort(c.raw); got != c.keepPort {
+			t.Errorf("NormalizeRemoteKeepPort(%q) = %q，期望 %q", c.raw, got, c.keepPort)
+		}
+		if got := NormalizeRemote(c.raw); got != c.noPort {
+			t.Errorf("NormalizeRemote(%q) = %q，期望 %q", c.raw, got, c.noPort)
+		}
+	}
+	// 同 host 不同端口：普通归一化撞键，保留端口归一化不撞。
+	a := "http://gitlab.local:8080/g/p"
+	b := "http://gitlab.local:9090/g/p"
+	if NormalizeRemote(a) != NormalizeRemote(b) {
+		t.Fatal("前提：NormalizeRemote 应丢端口而撞键")
+	}
+	if NormalizeRemoteKeepPort(a) == NormalizeRemoteKeepPort(b) {
+		t.Fatal("NormalizeRemoteKeepPort 应保留端口而区分两实例")
+	}
+}

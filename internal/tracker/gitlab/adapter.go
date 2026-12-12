@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/musey168/museloop/internal/model"
@@ -29,19 +30,27 @@ import (
 // Config 是创建一个 GitLab 适配器的配置。Token 为空时自动从环境/glab 取；读公开项目可匿名。
 type Config struct {
 	Project    string          // 项目路径（如 group/sub/project）或数字 ID，必填
-	Token      string          // 可选；空则从 GITLAB_TOKEN / GL_TOKEN / glab 取
+	Token      string          // 可选；显式令牌，优先使用
+	TokenHost  string          // 可选；隐式令牌（环境/glab）只允许发给该 host（含端口）。空表示不限制
 	BaseURL    string          // 可选；默认 https://gitlab.com（测试可指向 httptest）
 	UserAgent  string          // 可选
 	HTTP       *http.Client    // 可选
 	MaxPages   int             // 可选；分页上限
 	MaxRetries *int            // 可选；nil 用默认 3 次，指向 0 表示不重试，n 表示重试 n 次
 	Backoff    []time.Duration // 可选；重试退避
+
+	// DisableImplicitToken 为 true 时绝不回退到环境变量/glab，只认显式 Token（测试匿名读用）。
+	DisableImplicitToken bool
 }
 
 // Adapter 是一个 GitLab 任务源适配器。
 type Adapter struct {
 	project string
 	client  *Client
+
+	// issueListTruncated 记录最近一次 fetch 的 issue 列表是否因达 MaxPages 被截断，
+	// 供调度层判断是否需要下一跳强制全量补齐（#82 分页截断不漏尾部票）。
+	issueListTruncated atomic.Bool
 }
 
 var _ tracker.Source = (*Adapter)(nil)
@@ -52,11 +61,15 @@ func NewAdapter(cfg Config) (*Adapter, error) {
 	if project == "" {
 		return nil, fmt.Errorf("GitLab 适配器缺少项目：project=%q", project)
 	}
+	token := strings.TrimSpace(cfg.Token)
+	if token == "" && !cfg.DisableImplicitToken && implicitTokenAllowed(cfg.BaseURL, cfg.TokenHost) {
+		token = resolveImplicitToken()
+	}
 	return &Adapter{
 		project: project,
 		client: &Client{
 			BaseURL:    cfg.BaseURL,
-			Token:      resolveToken(cfg.Token),
+			Token:      token,
 			UserAgent:  userAgent(cfg.UserAgent),
 			HTTP:       cfg.HTTP,
 			MaxPages:   cfg.MaxPages,
@@ -85,12 +98,15 @@ func (a *Adapter) FetchSince(ctx context.Context, since time.Time) ([]model.Tick
 }
 
 func (a *Adapter) fetch(ctx context.Context, since time.Time) ([]model.Ticket, error) {
+	a.issueListTruncated.Store(false)
 	raws, err := a.client.listIssues(ctx, a.projectPath(), "all", since)
 	if err != nil {
 		if _, ok := asPaginationWarning(err); !ok {
 			return nil, err
 		}
 		a.warnPagination(err) // 分页达上限：告警可见，按已拉到的部分继续
+		// issue 列表被截断：尾部 issue 可能没拉到，标记出来供调度层下一跳强制全量补齐。
+		a.issueListTruncated.Store(true)
 	}
 	tickets := make([]model.Ticket, 0, len(raws))
 	for _, raw := range raws {
@@ -125,6 +141,10 @@ func (a *Adapter) fetch(ctx context.Context, since time.Time) ([]model.Ticket, e
 	}
 	return tickets, nil
 }
+
+// IssueListTruncated 报告最近一次 fetch 的 issue 列表是否因达分页上限被截断。
+// 截断时尾部 issue 可能缺失，调用方应避免据此切增量游标（否则会永久漏票）。
+func (a *Adapter) IssueListTruncated() bool { return a.issueListTruncated.Load() }
 
 // FetchOne 拉取单张 issue（带齐评论）成统一工单。id 可传 "123" 或 "group/proj#123"。
 func (a *Adapter) FetchOne(ctx context.Context, id string) (model.Ticket, error) {
@@ -269,11 +289,18 @@ func decodeIssue(raw json.RawMessage) (map[string]any, rawIssue, error) {
 	return issueMap, issue, nil
 }
 
-// resolveToken 按「显式 → 环境变量 → glab」取凭据。token 绝不写日志。
-func resolveToken(explicit string) string {
-	if s := strings.TrimSpace(explicit); s != "" {
-		return s
+// implicitTokenAllowed 判断是否允许回退到环境/glab 令牌：仅在目标 host 与可信 host 一致
+// （tokenHost 为空表示不作限制）时才允许，避免把一份站点令牌发给另一台 host（跨主机凭据泄漏）。
+func implicitTokenAllowed(baseURL, tokenHost string) bool {
+	if strings.TrimSpace(tokenHost) == "" {
+		return true
 	}
+	return strings.EqualFold(parseSite(baseURL).host, tokenHost)
+}
+
+// resolveImplicitToken 按「环境变量 → glab」取凭据。token 绝不写日志。
+// 仅在 implicitTokenAllowed 放行后调用；显式 Token 由 NewAdapter 直接使用，不走这里。
+func resolveImplicitToken() string {
 	for _, key := range []string{"GITLAB_TOKEN", "GL_TOKEN"} {
 		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 			return v

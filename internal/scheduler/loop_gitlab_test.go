@@ -4,16 +4,66 @@ package scheduler
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/musey168/museloop/internal/store"
 	"github.com/musey168/museloop/internal/tracker/gitlab"
 )
+
+// TestSyncGitLabTruncationForcesFullNextTick（#82 分页截断）：issue 列表触达 MaxPages 截断时，
+// 记录持久化「未完成」标记，下一跳 gitlabCursor 必须强制全量而不是切增量；完整同步后清除标记。
+func TestSyncGitLabTruncationForcesFullNextTick(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t)
+
+	items := make([]map[string]any, 100) // 满一页：perPage=100
+	for i := range items {
+		items[i] = map[string]any{
+			"iid": i + 1, "title": "票", "state": "opened", "issue_type": "issue",
+			"user_notes_count": 0, "web_url": "u", "updated_at": "2024-05-01T10:00:00Z",
+		}
+	}
+	body, _ := json.Marshal(items)
+	var fullPage atomic.Bool
+	fullPage.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !fullPage.Load() {
+			_, _ = w.Write([]byte(`[]`))
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+
+	r := GitLabRepo{Project: "o/r", BaseURL: srv.URL, MaxPages: 1}
+	if err := syncGitLab(ctx, st, []GitLabRepo{r}); err != nil {
+		t.Fatalf("截断不应让同步返回错误：%v", err)
+	}
+	if v, ok, _ := st.GetSetting(ctx, gitlabIncompleteKey(r)); !ok || v != "1" {
+		t.Fatalf("分页截断后应登记未完成标记，实际 value=%q ok=%v", v, ok)
+	}
+	if _, inc, err := gitlabCursor(ctx, st, r); err != nil {
+		t.Fatalf("读游标失败：%v", err)
+	} else if inc {
+		t.Fatal("上次分页截断后，下一跳必须强制全量，不能切增量（否则尾部更旧的票永久漏）")
+	}
+
+	// 平台恢复、返回完整结果后再同步一轮，应清除未完成标记。
+	fullPage.Store(false)
+	if err := syncGitLab(ctx, st, []GitLabRepo{r}); err != nil {
+		t.Fatalf("完整同步失败：%v", err)
+	}
+	if v, ok, _ := st.GetSetting(ctx, gitlabIncompleteKey(r)); ok && v == "1" {
+		t.Fatalf("完整同步后应清除未完成标记，实际仍为 %q", v)
+	}
+}
 
 // TestLoopSyncsGitLabAndDispatches：httptest 假 GitLab 返回一张 issue，跑两跳后票应入库、
 // 被认领派工并推进到待确认；同步请求必须带 PRIVATE-TOKEN。

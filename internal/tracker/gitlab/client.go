@@ -132,16 +132,6 @@ func (c *Client) apiBase() string {
 	return base + apiPrefix
 }
 
-// host 返回站点主机名（含端口），用于生成工单号与仓库地址。
-func (c *Client) host() string {
-	return c.site().host
-}
-
-// site 返回解析后的站点信息。
-func (c *Client) site() site {
-	return parseSite(c.rawBase())
-}
-
 func (c *Client) httpClient() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
@@ -391,7 +381,23 @@ func (c *Client) getIssue(ctx context.Context, project, iid string) (json.RawMes
 
 // listNotes 分页拉取单张 issue 的 note（评论）原始 JSON，按创建时间正序。
 // 与 listIssues 一致：翻到上限而最后一页仍是整页时返回部分数据 + *PaginationWarning。
+//
+// 默认发 activity_filter=only_comments（GitLab 真实的服务端过滤参数，能少翻系统 note 页）；
+// 老版本自建实例不认识该参数会返回 400，此时降级为不带该参数重试，而不是整体删除。
 func (c *Client) listNotes(ctx context.Context, project, iid string) ([]json.RawMessage, error) {
+	raws, err := c.listNotesPages(ctx, project, iid, true)
+	if err != nil {
+		var apiErr *APIError
+		if asAPIError(err, &apiErr) && apiErr.Status == http.StatusBadRequest {
+			return c.listNotesPages(ctx, project, iid, false)
+		}
+		return nil, err
+	}
+	return raws, nil
+}
+
+// listNotesPages 是 listNotes 的实际分页实现；withActivityFilter 控制是否带服务端过滤参数。
+func (c *Client) listNotesPages(ctx context.Context, project, iid string, withActivityFilter bool) ([]json.RawMessage, error) {
 	path := "/projects/" + project + "/issues/" + url.PathEscape(iid) + "/notes"
 	maxPages := c.maxPages()
 	var all []json.RawMessage
@@ -403,6 +409,9 @@ func (c *Client) listNotes(ctx context.Context, project, iid string) ([]json.Raw
 			"order_by": {"created_at"},
 			"per_page": {strconv.Itoa(perPage)},
 			"page":     {strconv.Itoa(page)},
+		}
+		if withActivityFilter {
+			params.Set("activity_filter", "only_comments")
 		}
 		body, err := c.get(ctx, path, params)
 		if err != nil {

@@ -15,6 +15,10 @@ import (
 
 // managedState 是本机状态到 GitLab 表示（受管标签 + open/closed）的映射。
 // 只操作 museloop: 前缀的标签，其他标签一律不碰。
+//
+// 写回思路（受管标签解析、标签大小写不敏感去重、state_event 与标签分开执行以避免 GitLab
+// 先执行 state_event）参考 Sortie internal/scm/gitlab（label.go、gitlab.go），按 Apache-2.0 §4
+// 注明来源；具体实现按 museloop 最小字段集裁剪，非逐行照搬。
 type managedState struct {
 	label  string // 空表示不设受管标签
 	closed bool

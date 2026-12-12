@@ -349,3 +349,93 @@ func TestGitLabWritebackMultiRepoRoutesByRepoURL(t *testing.T) {
 		}
 	}
 }
+
+// TestGitLabWritebackKeepsPortDistinct（#6）：同一 host、同一路径、仅端口不同的两个自建实例，
+// 若用会丢端口的 NormalizeRemote 会撞键、写回错实例；GitLab 源键保留 host:port 后必须各走各的 server。
+func TestGitLabWritebackKeepsPortDistinct(t *testing.T) {
+	ctx := context.Background()
+	fakeA := &fakeGitLab{state: "opened", labels: []string{}}
+	fakeB := &fakeGitLab{state: "opened", labels: []string{}}
+	srvA := httptest.NewServer(fakeA)
+	defer srvA.Close()
+	srvB := httptest.NewServer(fakeB)
+	defer srvB.Close()
+
+	hostA := strings.TrimPrefix(srvA.URL, "http://")
+	hostB := strings.TrimPrefix(srvB.URL, "http://")
+	if hostA == hostB {
+		t.Fatal("前提：两个 httptest 实例应为同 host 不同端口")
+	}
+	urlA := "http://" + hostA + "/owner/repo"
+	urlB := "http://" + hostB + "/owner/repo"
+	if repo.NormalizeRemote(urlA) != repo.NormalizeRemote(urlB) {
+		t.Fatalf("前提：普通归一化应把两者撞到同一键，实际 %q vs %q", repo.NormalizeRemote(urlA), repo.NormalizeRemote(urlB))
+	}
+	if repo.NormalizeRemoteKeepPort(urlA) == repo.NormalizeRemoteKeepPort(urlB) {
+		t.Fatalf("保留端口的归一本应区分两个实例，实际撞键")
+	}
+
+	st := openStore(t)
+	repoWriters := map[string]tracker.Writer{
+		repo.NormalizeRemoteKeepPort(urlA): gitlabTestAdapter(t, srvA.URL, "owner/repo"),
+		repo.NormalizeRemoteKeepPort(urlB): gitlabTestAdapter(t, srvB.URL, "owner/repo"),
+	}
+
+	idA, wsA := seedGitLabTicket(t, st, hostA+"/owner/repo#1", urlA)
+	idB, wsB := seedGitLabTicket(t, st, hostB+"/owner/repo#2", urlB)
+	if err := writeHandoff(t, wsA, `{"pr_number":111,"repo":"`+urlA+`","branch":"feat-a"}`); err != nil {
+		t.Fatalf("写 A 交接失败：%v", err)
+	}
+	if err := writeHandoff(t, wsB, `{"pr_number":222,"repo":"`+urlB+`","branch":"feat-b"}`); err != nil {
+		t.Fatalf("写 B 交接失败：%v", err)
+	}
+	if _, err := advanceHandoff(ctx, st, nil, repoWriters, idA, wsA); err != nil {
+		t.Fatalf("A 推进失败：%v", err)
+	}
+	if _, err := advanceHandoff(ctx, st, nil, repoWriters, idB, wsB); err != nil {
+		t.Fatalf("B 推进失败：%v", err)
+	}
+
+	fakeA.mu.Lock()
+	defer fakeA.mu.Unlock()
+	fakeB.mu.Lock()
+	defer fakeB.mu.Unlock()
+	if len(fakeA.notes) != 1 || !strings.Contains(fakeA.notes[0], "111") || strings.Contains(fakeA.notes[0], "222") {
+		t.Errorf("端口 A 应只收到 A 票写回（PR #111），得到 %v", fakeA.notes)
+	}
+	if len(fakeB.notes) != 1 || !strings.Contains(fakeB.notes[0], "222") || strings.Contains(fakeB.notes[0], "111") {
+		t.Errorf("端口 B 应只收到 B 票写回（PR #222），得到 %v", fakeB.notes)
+	}
+}
+
+// TestGitLabWritebackTerminalLabelsBeforeClose（评审 #12）：终态写回必须先切受管标签、再发 close，
+// 锁住 WriteState 的既有顺序，避免将来把两者合并或颠倒（GitLab 会先执行 state_event）。
+func TestGitLabWritebackTerminalLabelsBeforeClose(t *testing.T) {
+	fake := &fakeGitLab{state: "opened", labels: []string{}}
+	srv := httptest.NewServer(fake)
+	defer srv.Close()
+	a := gitlabTestAdapter(t, srv.URL, "owner/repo")
+	if err := a.WriteState(context.Background(), "1", "done"); err != nil {
+		t.Fatalf("写终态失败：%v", err)
+	}
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	labelIdx, closeIdx := -1, -1
+	for i, p := range fake.puts {
+		if s, _ := p["add_labels"].(string); s != "" && labelIdx == -1 {
+			labelIdx = i
+		}
+		if ev, _ := p["state_event"].(string); ev == "close" && closeIdx == -1 {
+			closeIdx = i
+		}
+	}
+	if labelIdx == -1 || closeIdx == -1 {
+		t.Fatalf("应各有一条标签更新与关闭请求，puts=%+v", fake.puts)
+	}
+	if labelIdx > closeIdx {
+		t.Fatalf("终态应先切受管标签再关闭，实际标签@%d 关闭@%d，puts=%+v", labelIdx, closeIdx, fake.puts)
+	}
+	if fake.state != "closed" {
+		t.Errorf("最终 issue 应为 closed，实际 %q", fake.state)
+	}
+}

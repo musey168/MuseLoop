@@ -175,6 +175,35 @@ func NormalizeRemote(raw string) string {
 	return strings.ToLower(strings.TrimRight(s, "/"))
 }
 
+// NormalizeRemoteKeepPort 与 NormalizeRemote 同口径，但保留 URL 形式里的 host:port（不丢端口）。
+// 仅供 GitLab 源自去重与 RepoWriters 键使用：同 host 不同端口的两个自建实例必须归一到不同键，
+// 否则多实例会撞键——少同步一个项目、或把写回发到错实例。GitHub 等仍用 NormalizeRemote（ADR 0014）。
+func NormalizeRemoteKeepPort(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if filepath.IsAbs(s) {
+		return filepath.Clean(s)
+	}
+	if strings.Contains(s, "://") {
+		if u, err := url.Parse(s); err == nil && u.Host != "" {
+			p := strings.TrimSuffix(strings.TrimRight(u.Path, "/"), ".git")
+			return strings.ToLower(u.Host + p) // u.Host 含端口，与 NormalizeRemote 的 u.Hostname() 不同
+		}
+	}
+	// scp 形式：[user@]host:path —— 这里的冒号是路径分隔符，不是端口，按 host/path 归一。
+	if at := strings.Index(s, "@"); at >= 0 {
+		s = s[at+1:]
+	}
+	if colon := strings.Index(s, ":"); colon >= 0 {
+		s = s[:colon] + "/" + s[colon+1:]
+	}
+	s = strings.TrimRight(s, "/")
+	s = strings.TrimSuffix(s, ".git")
+	return strings.ToLower(strings.TrimRight(s, "/"))
+}
+
 // cleanPath 把 checkout 路径归一化为绝对路径，供反查表做键。
 func cleanPath(p string) string {
 	if a, err := filepath.Abs(p); err == nil {

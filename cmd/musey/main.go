@@ -541,12 +541,16 @@ func parseGitHubRepo(repoURL string) (owner, name string, ok bool) {
 
 // gitlabReposForLoop 推导主循环要同步的 GitLab 源（#82）：项目 default_repo / project_repos
 // 与本机 checkout 的 remote 都算，只有非 github.com 且明确是 GitLab 的远端才收：
-// host 含 gitlab，或主机与 gitlab.url 一致；gitlab.project 再补充一个显式项目。
-// 同一 host/project 只同步一次，优先保留带项目归属的那条。
+// 主机与 gitlab.url 精确一致（或公共主机白名单，如 gitlab.com）；gitlab.project 再补充一个显式项目。
+// 同一 host:port/project 只同步一次，优先保留带项目归属的那条。
+//
+// 安全（#82 A5/A6）：token 只挂到 host 与配置 gitlab.url host 精确一致的源；其余派生源保持匿名，
+// 避免把一份站点令牌发给别的 host。TokenHost 也随仓库下传，供适配器对隐式令牌做同样的 host 门禁。
 func gitlabReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator, cfg config.GitLabConfig) []scheduler.GitLabRepo {
 	var out []scheduler.GitLabRepo
 	seen := map[string]int{}
 	token := gitlabTokenFromEnv(cfg.TokenEnv)
+	siteHost, _ := gitlabSite(cfg.URL)
 
 	addRepo := func(r scheduler.GitLabRepo, projectID string) {
 		r.Project = strings.Trim(strings.TrimSpace(r.Project), "/")
@@ -557,8 +561,12 @@ func gitlabReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator,
 		if r.Project == "" {
 			return
 		}
-		r.Token = token
-		key := repo.NormalizeRemote(scheduler.GitLabRepoURL(r))
+		r.TokenHost = siteHost
+		// 仅当该源的实际站点 host 与配置 host 精确一致时才发 token，跨 host 一律匿名。
+		if repoHost, _ := gitlabSite(r.BaseURL); strings.EqualFold(repoHost, siteHost) {
+			r.Token = token
+		}
+		key := repo.NormalizeRemoteKeepPort(scheduler.GitLabRepoURL(r))
 		if i, ok := seen[key]; ok {
 			if out[i].ProjectID == "" && projectID != "" {
 				out[i].ProjectID = projectID
@@ -615,24 +623,35 @@ func gitlabReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator,
 	return out
 }
 
+// gitlabPublicHosts 是默认可匿名识别的公共 GitLab 主机白名单（配置站点之外也收，但绝不发站点 token）。
+var gitlabPublicHosts = map[string]bool{"gitlab.com": true}
+
 // gitlabSourceFromRemote 判断一个仓库远端是否是 GitLab 源并拆成适配器配置。
-// 只收非 github.com、且 host 含 gitlab 或与 gitlab.url 主机一致的远端，
-// 避免把 example.com/o/r 这类普通远端误当 GitLab。
+// 只收非 github.com、且 host 与 gitlab.url 主机精确一致（或公共主机白名单）的远端，
+// 避免把 example.com/o/r 这类普通远端误当 GitLab，也避免用 host 含 "gitlab" 子串这种易误判的口径。
+// 子路径部署（gitlab.url=https://h/gitlab）时先剥掉站点子路径，得到真正的项目路径。
 func gitlabSourceFromRemote(raw string, cfg config.GitLabConfig) (scheduler.GitLabRepo, bool) {
 	host, projectPath, scheme, ok := parseGitLabRemote(raw)
-	if !ok || strings.EqualFold(host, "github.com") || !validProjectPath(projectPath) {
+	if !ok || strings.EqualFold(host, "github.com") {
 		return scheduler.GitLabRepo{}, false
 	}
 	siteHost, siteBase := gitlabSite(cfg.URL)
-	explicitHost := strings.EqualFold(host, siteHost)
-	if !explicitHost && !strings.Contains(strings.ToLower(host), "gitlab") {
+	isSite := strings.EqualFold(host, siteHost)
+	if !isSite && !gitlabPublicHosts[strings.ToLower(host)] {
 		return scheduler.GitLabRepo{}, false
 	}
 	base := siteBase
-	if !explicitHost {
+	project := projectPath
+	if isSite {
+		// 剥掉站点子路径后再当 project，避免 /gitlab 重复导致读错项目。
+		project = gitlab.ProjectFromRemotePath(cfg.URL, projectPath)
+	} else {
 		base = scheme + "://" + host
 	}
-	return scheduler.GitLabRepo{Project: projectPath, BaseURL: base}, true
+	if !validProjectPath(project) {
+		return scheduler.GitLabRepo{}, false
+	}
+	return scheduler.GitLabRepo{Project: project, BaseURL: base}, true
 }
 
 // parseGitLabRemote 把仓库远端拆成 host / 项目路径 / 协议：
@@ -725,21 +744,23 @@ func gitlabTokenFromEnv(name string) string {
 }
 
 // buildGitLabWritebackTargets 为每个 GitLab 源建一个适配器（同时实现 Source+Writer），
-// 以归一化仓库键（host/path）索引进 RepoWriters；只有一个 GitLab 源时再填 Writers["gitlab"]
-// 作单源兜底。多源时不用首个源冒充兜底，否则会把别的项目写错。
+// 以保留 host:port 的归一仓库键（host:port/path）索引进 RepoWriters；只有一个 GitLab 源时再填
+// Writers["gitlab"] 作单源兜底。多源时不用首个源冒充兜底，否则会把别的项目写错。
+// 保留端口（NormalizeRemoteKeepPort）避免同 host 不同端口的自建实例在 RepoWriters 撞键、写回错实例。
 func buildGitLabWritebackTargets(repos []scheduler.GitLabRepo) (repoWriters, writers map[string]tracker.Writer) {
 	repoWriters = make(map[string]tracker.Writer, len(repos))
 	writers = map[string]tracker.Writer{}
 	for _, r := range repos {
 		a, err := gitlab.NewAdapter(gitlab.Config{
 			Project: r.Project, BaseURL: r.BaseURL, HTTP: r.HTTP, Token: r.Token,
+			TokenHost: r.TokenHost, MaxPages: r.MaxPages,
 		})
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "提示：为 GitLab 源 %s 建写回适配器失败（该源不写回）：%v\n",
 				scheduler.GitLabRepoURL(r), err)
 			continue
 		}
-		repoWriters[repo.NormalizeRemote(scheduler.GitLabRepoURL(r))] = a
+		repoWriters[repo.NormalizeRemoteKeepPort(scheduler.GitLabRepoURL(r))] = a
 		if len(repos) == 1 {
 			writers["gitlab"] = a
 		}
