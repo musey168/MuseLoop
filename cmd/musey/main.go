@@ -222,15 +222,17 @@ func runServe() {
 		return workspace.Clean(ctx, st, cfg.Workspace.Root, hooksFromConfig(cfg.Hooks))
 	})
 
+	// 手动派工与自动主循环共用同一个准入器，自动+手动合计不突破全局/主机/状态/资源阈值。
+	limiter := newDispatchLimiter(cfg)
 	// 自动派工主循环（#84）：配置齐全就起真循环，否则降级为仅心跳 + 过期回收（HTTP 照常可用）。
-	if started, err := startDispatchLoop(cfg, st, engine, brake, price); err != nil {
+	if started, err := startDispatchLoop(cfg, st, engine, brake, price, limiter); err != nil {
 		fmt.Fprintln(os.Stderr, "启动自动派工主循环失败："+err.Error())
 		os.Exit(1)
 	} else if !started {
 		go server.TickEvery(engine, tickInterval())
 	}
 	// 手动派工（#79）：独立于自动循环，只要配置了 repos 就能派/演练；缺凭据只影响真跑。
-	if err := wireManualDispatcher(cfg, st, engine, brake, price); err != nil {
+	if err := wireManualDispatcher(cfg, st, engine, brake, price, limiter); err != nil {
 		fmt.Fprintln(os.Stderr, "提示：手动派工未启用（"+err.Error()+"）；musey dispatch 将返回不可用。")
 	}
 
@@ -270,9 +272,22 @@ func tickInterval() time.Duration {
 	return scheduler.DefaultTickInterval
 }
 
+// newDispatchLimiter 按配置造唯一的派工准入器，手动与自动共用。
+func newDispatchLimiter(cfg *config.Config) *scheduler.Limiter {
+	return scheduler.NewLimiter(scheduler.LimiterConfig{
+		GlobalMax:   cfg.MaxConcurrentAgents,
+		PerHostMax:  cfg.MaxConcurrentAgentsPerHost,
+		PerStateMax: cfg.MaxConcurrentAgentsByState,
+		ResourceOK: scheduler.NewHostResourceProbe(scheduler.ResourceThresholds{
+			SwapLimitGB:   cfg.Resources.SwapLimitGB,
+			MinMemFreePct: cfg.Resources.MinMemFreePct,
+		}),
+	})
+}
+
 // startDispatchLoop 起自动派工主循环（#84）：同步 → 认领 → 派工 → 回收。
 // 缺模型凭据或本机 checkout 时返回 started=false，由调用方降级为仅心跳（不派工也不退出）。
-func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table) (bool, error) {
+func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table, limiter *scheduler.Limiter) (bool, error) {
 	provider, env, ok := codexProviderFromEnv()
 	if !ok {
 		fmt.Fprintln(os.Stderr, "提示：未设置 MINIMAX_API_KEY，自动派工未启用（仅心跳与过期回收）。设好凭据后重启即自动开工。")
@@ -300,6 +315,7 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 			Provider:      provider,
 			Holder:        "engine:" + strconv.Itoa(os.Getpid()),
 			LeaseTTL:      store.DefaultLeaseTTL,
+			Limiter:       limiter,
 			NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
 			Pricing:       price,
 			Brake:         brake,
@@ -314,16 +330,7 @@ func startDispatchLoop(cfg *config.Config, st *store.Store, engine *server.Engin
 		},
 		GitHubRepos: githubRepos,
 		Interval:    interval,
-		Concurrency: scheduler.LimiterConfig{
-			GlobalMax:   cfg.MaxConcurrentAgents,
-			PerHostMax:  cfg.MaxConcurrentAgentsPerHost,
-			PerStateMax: cfg.MaxConcurrentAgentsByState,
-			ResourceOK: scheduler.NewHostResourceProbe(scheduler.ResourceThresholds{
-				SwapLimitGB:   cfg.Resources.SwapLimitGB,
-				MinMemFreePct: cfg.Resources.MinMemFreePct,
-			}),
-		},
-		OnTick: engine.MarkTick,
+		OnTick:      engine.MarkTick,
 	})
 	if err != nil {
 		return false, err
@@ -481,7 +488,7 @@ func loadPricingTable() *pricing.Table {
 // wireManualDispatcher 把 scheduler.Dispatch 接到 HTTP 派工接口（manual 模式）。
 // 只依赖 repos 配置即可支撑 dry-run（不碰模型）；真派工还需 MINIMAX_API_KEY 才能起 codex。
 // 无 repos 或无 checkout 时返回错误，由调用方降级为「派工不可用」，不影响引擎其余接口。
-func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table) error {
+func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table, limiter *scheduler.Limiter) error {
 	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
 	if err != nil {
 		return fmt.Errorf("加载本机 checkout 失败：%w", err)
@@ -509,6 +516,7 @@ func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.En
 		Provider:      provider,
 		Holder:        "cli-dispatch:" + strconv.Itoa(os.Getpid()),
 		LeaseTTL:      store.DefaultLeaseTTL,
+		Limiter:       limiter,
 		NewDriver:     scheduler.CodexFactory(cfg.Codex.Path, env, nil, st),
 		Pricing:       price,
 		Brake:         brake,
