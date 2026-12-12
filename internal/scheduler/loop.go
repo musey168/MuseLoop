@@ -132,6 +132,20 @@ func (l *Loop) Tick(ctx context.Context) {
 	} else {
 		advanced = n
 	}
+
+	// ④ 写回 outbox（#81 P2）：先补偿「状态已推进但没写回」的 GitHub 票，再处理到期重试。
+	// 与派工/回收同在这条 goroutine 上串行，写回失败只退避重试，绝不动本地工单状态。
+	now := time.Now()
+	if n, err := reconcileWritebackOutbox(ctx, l.cfg.Store, l.cfg.Writers, l.cfg.RepoWriters, now); err != nil {
+		log.Printf("主循环写回补偿扫描失败：%v", err)
+	} else if n > 0 {
+		log.Printf("写回补偿：补入队 %d 张", n)
+	}
+	if done, failed, err := processDueWritebacks(ctx, l.cfg.Store, l.cfg.Writers, l.cfg.RepoWriters, now, defaultOutboxConfig()); err != nil {
+		log.Printf("主循环处理写回 outbox 失败：%v", err)
+	} else if done > 0 || failed > 0 {
+		log.Printf("写回 outbox 本跳：成功 %d、失败 %d", done, failed)
+	}
 }
 
 // dispatch 是派工阶段：先查全局成本刹车，再按工单号顺序遍历候选票（#85 筛选），

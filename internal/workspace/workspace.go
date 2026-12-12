@@ -78,6 +78,8 @@ func Create(ctx context.Context, st *store.Store, p Params) (store.Workspace, er
 	if err := st.SaveWorkspace(ctx, w); err != nil {
 		return store.Workspace{}, fmt.Errorf("登记工单 %s 的工作区失败：%w", p.IssueID, err)
 	}
+	// 记住用过的 root（历史），供改过 workspace.root 后跨根清理旧目录（#92 / ADR 0004 缺点 3）。
+	rememberWorkspaceRoot(ctx, st, p.Root)
 	return w, nil
 }
 
