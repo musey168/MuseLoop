@@ -34,6 +34,15 @@ const fileSource = "file"
 // 写回时只对 github 来源按仓库命中，避免文件型票的仓库地址碰巧命中、拿本地票号误改远端 issue。
 const githubSource = "github"
 
+const (
+	// defaultDispatchRetryLimit 是起回合失败的总尝试上限（含首次），到顶即落 failed。
+	defaultDispatchRetryLimit = 3
+	// defaultDispatchRetryBackoff 是首次退避；后续按 2 倍增长并封顶 30 分钟。
+	defaultDispatchRetryBackoff = 5 * time.Minute
+	maxDispatchRetryBackoff     = 30 * time.Minute
+	runEventDispatchRetry       = "dispatch_retry"
+)
+
 // Handoff 是交接文件的内容，具体必填字段随交付类型而定（ADR 0020）：
 //   - code：pr_number / repo / branch（缺 PR 号判失败）；
 //   - research：summary（结论摘要）+ artifacts（证据位置），不需要 PR；
@@ -64,6 +73,12 @@ type RunOneConfig struct {
 	Provider      workspace.CodexProvider // 私有 CODEX_HOME 的模型提供方
 	Holder        string                  // 认领人标识
 	LeaseTTL      time.Duration
+	// Limiter 是手动与自动派工共用的四层准入器；生产组合根注入同一实例，nil 表示不限制（仅单跑/测试）。
+	Limiter *Limiter
+	// DispatchRetryLimit 是起回合失败的总尝试上限（含首次）；<=0 用默认 3。
+	DispatchRetryLimit int
+	// DispatchRetryBackoff 是首次失败后的退避时长；<=0 用默认 5 分钟，后续指数增长并封顶 30 分钟。
+	DispatchRetryBackoff time.Duration
 	// NewDriver 按私有 CODEX_HOME 与尝试次数造一个 harness driver；
 	// 生产用真 codex（见 CodexFactory），测试注入假 driver。
 	NewDriver func(codexHome string, attempt int) harness.Driver
@@ -167,14 +182,52 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	if err != nil {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：建运行记录失败：%w", issueID, err)
 	}
-	// recordUsage 把一回合的真实用量按价格表落账；记账失败只告警不中断回合（成本可见性受影响，不丢工作）。
-	recordUsage := func(u harness.Usage) {
-		if cfg.Pricing == nil {
-			return
+	// usdBudget 决定缺价时的安全策略：受任何 USD 预算约束→显式失败/阻断，否则→记事件后继续。
+	// 只认美元口径；纯 token 预算不依赖价格表（缺价时 token 仍落账，token 刹车照常有效）。
+	usdBudget := false
+	if cfg.Brake != nil {
+		has, berr := cfg.Brake.HasUSDBudget(ctx, d)
+		if berr != nil {
+			// 判定不出预算时按「已配置」处理：宁可阻断，也不让缺价把花费漏成 0。
+			log.Printf("工单 %s 判定 USD 预算失败（按已配置处理，缺价即阻断）：%v", d.ID, berr)
+			has = true
 		}
-		if _, err := RecordTurnCost(ctx, cfg.Store, cfg.Pricing, d.ID, runID, cfg.Provider.Model, u); err != nil {
-			log.Printf("工单 %s 回合成本落账失败（成本刹车将看不到本次花费）：%v", d.ID, err)
+		usdBudget = has
+	}
+	// recordTurn 是所有回合出口（completed/failed/cancelled）唯一的记账入口：先无条件把本回合
+	// token 用量落账（取消/失败也记），缺价时不吞成 0：
+	//   - 有 USD 预算→返回错误让回合显式失败，原因可见（价格表缺 <model>，无法核算成本）；
+	//   - 无 USD 预算→记 price_missing 事件后放行（token 已落账，token 刹车仍有效）。
+	// 拿不到 usage 时按 0 记一笔并留 usage_missing 事件，保证不漏账。
+	recordTurn := func(turn harness.TurnResult, gotUsage bool) error {
+		if cfg.Pricing == nil && cfg.Brake == nil {
+			return nil // 既没价格表也没刹车：不做成本记账（保持既有部署行为）
 		}
+		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		u := turn.Usage
+		if !gotUsage {
+			u = harness.Usage{}
+		}
+		_, recErr := RecordTurnCost(actx, cfg.Store, cfg.Pricing, d.ID, runID, cfg.Provider.Model, u)
+		if !gotUsage {
+			appendCostEvent(actx, cfg.Store, runID, d.ID, store.RunEventUsageMissing,
+				fmt.Sprintf("回合未返回 token 用量，按 0 记账（模型 %s）", cfg.Provider.Model))
+		}
+		if recErr == nil {
+			return nil
+		}
+		var pme *PriceMissingError
+		if errors.As(recErr, &pme) {
+			appendCostEvent(actx, cfg.Store, runID, d.ID, store.RunEventPriceMissing, pme.Error())
+			if usdBudget {
+				return pme
+			}
+			log.Printf("工单 %s 回合缺价（无 USD 预算，token 已落账，继续）：%v", d.ID, pme)
+			return nil
+		}
+		log.Printf("工单 %s 回合成本落账失败（成本刹车将看不到本次花费）：%v", d.ID, recErr)
+		return nil
 	}
 	var workspacePath string
 	finishRun := func(status string) {
@@ -203,7 +256,7 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 
 	located, err := cfg.Locator.Locate(d.RepoURL)
 	if err != nil {
-		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("工单 %s：%w", issueID, err))
 	}
 	params := workspace.Params{
 		Root:       cfg.WorkspaceRoot,
@@ -217,15 +270,15 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	}
 	ws, err := workspace.Create(ctx, cfg.Store, params)
 	if err != nil {
-		return dispatchOutcome{}, err
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("建工作区失败：%w", err))
 	}
 	workspacePath = ws.Path
 	codexHome, err := workspace.CreateCodexHome(ws.Path, cfg.Provider)
 	if err != nil {
-		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("工单 %s：%w", issueID, err))
 	}
 	if err := workspace.BeforeRun(ctx, params); err != nil {
-		return dispatchOutcome{}, err
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("起回合前钩子失败：%w", err))
 	}
 
 	// 清掉上次尝试可能残留的交接文件：工作区在重试时复用，旧交接会让回收阶段误判为已完成。
@@ -237,13 +290,15 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 
 	drv := cfg.NewDriver(codexHome, d.Attempt)
 	if err := drv.Start(ctx); err != nil {
-		return dispatchOutcome{}, fmt.Errorf("工单 %s：启动 harness 失败：%w", issueID, err)
+		stopRenew()
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("工单 %s：启动 harness 失败：%w", issueID, err))
 	}
 	defer drv.Close(context.Background()) //nolint:errcheck // 收尾关闭，错误不影响主流程
 
 	thread, err := drv.OpenThread(ctx, harness.OpenThreadParams{IssueID: d.ID, WorkspacePath: ws.Path})
 	if err != nil {
-		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
+		stopRenew()
+		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("工单 %s：开线程失败：%w", issueID, err))
 	}
 	// 线程即会话身份：把线程 ID 补写进运行行，运行详情与 watch 能对上（sessions.thread_id == runs.thread_id，F13）。
 	if uerr := cfg.Store.SetRunThread(ctx, runID, thread.ID, cfg.Provider.Model); uerr != nil {
@@ -253,13 +308,22 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	prompt := buildPrompt(d, ws.Branch)
 	turn, err := drv.RunTurn(ctx, thread, harness.RunTurnParams{Prompt: prompt, OnEvent: sink.onEvent})
 	sink.flush()
+	// 回合结束先记账（成功/失败/取消都走这一条路径），再按回合结果决定流程。
+	gotUsage := turn.Usage.InputTokens > 0 || turn.Usage.OutputTokens > 0
+	accErr := recordTurn(turn, gotUsage)
 	if err != nil {
+		if accErr != nil {
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID,
+				fmt.Sprintf("%v（另：%v）", err, accErr))
+		}
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：%w", issueID, err)
+	}
+	if accErr != nil {
+		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, accErr.Error())
 	}
 	if turn.ExitReason != harness.ExitCompleted {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：回合未正常完成（%s），不推进到待确认", issueID, turn.ExitReason)
 	}
-	recordUsage(turn.Usage)
 	if err := workspace.AfterRun(ctx, params); err != nil {
 		return dispatchOutcome{}, err
 	}
@@ -300,20 +364,78 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 			OnEvent: sink.onEvent,
 		})
 		sink.flush()
+		rGotUsage := retryTurn.Usage.InputTokens > 0 || retryTurn.Usage.OutputTokens > 0
+		rAccErr := recordTurn(retryTurn, rGotUsage)
 		if rerr != nil {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
+			reason := "门禁失败后续跑回合出错：" + rerr.Error()
+			if rAccErr != nil {
+				reason += "；另：" + rAccErr.Error()
+			}
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, reason)
+		}
+		if rAccErr != nil {
+			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, rAccErr.Error())
 		}
 		if retryTurn.ExitReason != harness.ExitCompleted {
 			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID,
 				fmt.Sprintf("门禁失败后续跑回合未正常完成（%s）", retryTurn.ExitReason))
 		}
-		recordUsage(retryTurn.Usage)
 		// shortcut: 续跑回合后不重读交接，依赖 agent 只在同分支上改代码、不动交接与分支；要支持换分支再补校验。
 		if err := workspace.AfterRun(ctx, params); err != nil {
 			return dispatchOutcome{}, err
 		}
 	}
 	return dispatchOutcome{Workspace: ws, ThreadID: thread.ID}, nil
+}
+
+// dispatchRetryLimit 返回生效的起回合失败总尝试上限。
+func (cfg RunOneConfig) dispatchRetryLimit() int {
+	if cfg.DispatchRetryLimit > 0 {
+		return cfg.DispatchRetryLimit
+	}
+	return defaultDispatchRetryLimit
+}
+
+// dispatchRetryBackoff 计算本次失败后的退避：首次取配置值，之后指数增长，最长 30 分钟。
+func (cfg RunOneConfig) dispatchRetryBackoff(attempt int) time.Duration {
+	base := cfg.DispatchRetryBackoff
+	if base <= 0 {
+		base = defaultDispatchRetryBackoff
+	}
+	shift := attempt - 1
+	if shift < 0 {
+		shift = 0
+	}
+	if shift > 6 {
+		shift = 6
+	}
+	delay := base * time.Duration(1<<shift)
+	if delay > maxDispatchRetryBackoff {
+		return maxDispatchRetryBackoff
+	}
+	return delay
+}
+
+// preTurnFailure 处理起回合前失败：未达上限就用现有租约写入短退避并留可见事件；
+// 达到上限或无法安排退避则直接落 failed，绝不让坏票靠 30 分钟租约无限循环。
+func (cfg RunOneConfig) preTurnFailure(ctx context.Context, runID string, d store.IssueDetail, cause error) error {
+	reason := cause.Error()
+	limit := cfg.dispatchRetryLimit()
+	if d.Attempt >= limit {
+		return failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID,
+			fmt.Sprintf("起回合失败，已达重试上限 %d 次：%s", limit, reason))
+	}
+
+	delay := cfg.dispatchRetryBackoff(d.Attempt)
+	if _, err := cfg.Store.RenewLease(ctx, d.ID, cfg.Holder, delay); err != nil {
+		return failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID,
+			fmt.Sprintf("起回合失败，且无法安排退避重试（租约：%v）：%s", err, reason))
+	}
+	msg := fmt.Sprintf("起回合失败（第 %d/%d 次），%s 后重试：%s", d.Attempt, limit, delay, reason)
+	if err := cfg.Store.AppendRunEventForRun(ctx, runID, d.ID, runEventDispatchRetry, msg, nil); err != nil {
+		log.Printf("工单 %s 记录退避重试事件失败：%v", d.ID, err)
+	}
+	return fmt.Errorf("工单 %s：%s", d.ID, msg)
 }
 
 // advanceHandoff 读工作区里的交接文件、强校验并把票推进到待确认（复用 #76 的读取与推进）。
@@ -648,6 +770,14 @@ func (s *runEventSink) write(kind, message string) {
 	}
 }
 
+// appendCostEvent 记一条成本相关运行事件（price_missing / usage_missing 等）；写事件失败只打日志，
+// 绝不因审计落库失败而打断回合收尾。
+func appendCostEvent(ctx context.Context, st *store.Store, runID, issueID, kind, message string) {
+	if err := st.AppendRunEventForRun(ctx, runID, issueID, kind, message, nil); err != nil {
+		log.Printf("运行 %s 记成本事件（%s）失败：%v", runID, kind, err)
+	}
+}
+
 // failIssue 把票标失败并写原因，然后把同一原因作为运行错误返回；写失败态也失败时一并说明。
 // 进入失败态后对配置了写回器的仓库/来源写回平台（#81），写回失败不影响本地失败状态。
 func failIssue(ctx context.Context, st *store.Store, writers, repoWriters map[string]tracker.Writer, issueID, reason string) error {
@@ -660,7 +790,11 @@ func failIssue(ctx context.Context, st *store.Store, writers, repoWriters map[st
 
 // writeBack 在票进入 waiting_human / failed 后，把状态与一条评论写回对应平台（#81）。
 // 先按票的仓库地址（repo.NormalizeRemote）命中 RepoWriters，未命中再退回按来源的 Writers（单源兜底）；
-// 有写回目标但都没命中时记一条可见事件（不静默）。写回失败只记可见事件与日志，绝不回滚本地状态。
+// 有写回目标但都没命中时记一条可见事件（不静默）。
+//
+// 崩溃补偿（#81 P2）：命中写回器后先把「待写回」意图持久化进 writeback_outbox，再立即尝试一次；
+// 之后若失败由主循环按退避重试（processDueWritebacks），进程在「改状态」与「写回」之间崩溃也不会丢。
+// 写回失败只记可见事件与日志，绝不回滚本地状态。
 func writeBack(ctx context.Context, st *store.Store, writers, repoWriters map[string]tracker.Writer, issueID, state, detail string) {
 	// 未配置任何写回目标（纯文件型部署）时正常跳过，不刷无意义事件。
 	if len(writers) == 0 && len(repoWriters) == 0 {
@@ -671,7 +805,7 @@ func writeBack(ctx context.Context, st *store.Store, writers, repoWriters map[st
 		log.Printf("写回：读工单 %s 失败（本地状态不变）：%v", issueID, err)
 		return
 	}
-	w, target, ok := pickWriter(d, writers, repoWriters)
+	_, _, ok := pickWriter(d, writers, repoWriters)
 	if !ok {
 		// 只对「本应写回」的平台来源（当前 github）记「无匹配写回器」；文件型等没有写回概念的
 		// 来源静默跳过，不刷无意义事件。这样多仓库里配漏的 github 票会被看见，纯本地票不会吵。
@@ -681,32 +815,28 @@ func writeBack(ctx context.Context, st *store.Store, writers, repoWriters map[st
 		}
 		return
 	}
-	if err := w.WriteState(ctx, d.Identifier, state); err != nil {
-		recordWritebackEvent(ctx, st, issueID, "写回状态到 "+target+" 失败（本地状态不变）："+err.Error())
+	// 先持久化写回意图（崩溃补偿的锚点），再立即尝试一次；失败留给主循环按退避重试。
+	now := time.Now()
+	if err := st.EnqueueWriteback(ctx, store.WritebackOutbox{
+		IssueID:         d.ID,
+		Source:          d.Source,
+		Repo:            d.RepoURL,
+		IssueIdentifier: d.Identifier,
+		State:           state,
+		Detail:          detail,
+		NextAttemptAt:   now,
+	}); err != nil {
+		log.Printf("写回：写回意图入队失败（工单 %s，本地状态不变）：%v", issueID, err)
 		return
 	}
-	if _, err := w.WriteComment(ctx, d.Identifier, writebackComment(d, state, detail)); err != nil {
-		recordWritebackEvent(ctx, st, issueID, "写回评论到 "+target+" 失败（本地状态不变）："+err.Error())
-		return
-	}
-	recordWritebackEvent(ctx, st, issueID, "已把状态 "+state+" 写回 "+target)
+	attemptWritebackNow(ctx, st, writers, repoWriters, d.ID, now, defaultOutboxConfig())
 }
 
 // pickWriter 选写回器：先按仓库地址命中 RepoWriters，未命中退回按来源的 Writers（单源兜底）。
 // 仓库级命中只对 github 来源生效（RepoWriters 目前只装 github 适配器）；文件型等来源即便仓库
 // 地址碰巧命中，也绝不写回 GitHub——否则会拿本地票号去改远端 issue。返回写回器与目标描述。
 func pickWriter(d store.IssueDetail, writers, repoWriters map[string]tracker.Writer) (tracker.Writer, string, bool) {
-	if d.Source == githubSource {
-		if key := repo.NormalizeRemote(d.RepoURL); key != "" {
-			if w, ok := repoWriters[key]; ok {
-				return w, "仓库 " + key, true
-			}
-		}
-	}
-	if w, ok := writers[d.Source]; ok {
-		return w, d.Source, true
-	}
-	return nil, "", false
+	return resolveWriter(d.Source, d.RepoURL, writers, repoWriters)
 }
 
 // recordWritebackEvent 记一条写回相关事件供运行历史/日志回查；写事件失败只打日志，不再上抛。

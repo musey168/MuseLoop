@@ -43,6 +43,9 @@ var migration010SQL string
 //go:embed sql/011_artifacts.sql
 var migration011SQL string
 
+//go:embed sql/012_writeback_outbox.sql
+var migration012SQL string
+
 // migrations 必须按 version 严格升序。
 var migrations = []migration{
 	{version: 1, description: "初始建表：settings 键值表", sql: migration001SQL},
@@ -56,4 +59,5 @@ var migrations = []migration{
 	{version: 9, description: "运行历史表 runs + run_events.run_id（#91）", sql: migration009SQL},
 	{version: 10, description: "成本账本表 costs（#89）", sql: migration010SQL},
 	{version: 11, description: "产物快照索引 artifacts（#77）", sql: migration011SQL},
+	{version: 12, description: "写回 outbox（#81 P2 崩溃补偿）", sql: migration012SQL},
 }

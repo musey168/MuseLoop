@@ -16,6 +16,9 @@ import (
 // DefaultTickInterval 是主循环默认每跳间隔（docs/规格-架构.md 三、主循环）。
 const DefaultTickInterval = 30 * time.Second
 
+// DefaultShutdownTimeout 是停机时等待在飞派工收尾的默认上限。
+const DefaultShutdownTimeout = 30 * time.Second
+
 // LoopConfig 是自动派工主循环的输入。
 type LoopConfig struct {
 	// RunOne 是跑通一张票所需的输入，主循环按阶段复用它。
@@ -29,6 +32,9 @@ type LoopConfig struct {
 	Concurrency LimiterConfig
 	// OnTick 在每跳结束时回调（用于刷新健康探针心跳），可空。
 	OnTick func()
+	// ShutdownTimeout 是收到停机后等待在飞派工收尾的上限；<=0 用 DefaultShutdownTimeout。
+	// 超时即放弃等待，遗留的 running 交由启停对账（store 的 stall 收敛）兜底。
+	ShutdownTimeout time.Duration
 }
 
 // Loop 是自动派工主循环：默认每 30 秒一跳，每跳串行做
@@ -38,13 +44,14 @@ type LoopConfig struct {
 // 状态写入（认领、回收、推进待确认）都在这条 goroutine 上发生；派工任务各自是 goroutine、
 // 受 Limiter 的四层槽位限制，只跑 agent 回合与工作区写入，不改工单状态，写入统一经 store 单写入口。
 type Loop struct {
-	cfg         RunOneConfig
-	githubRepos []GitHubRepo
-	interval    time.Duration
-	limiter     *Limiter
-	onTick      func()
-	metrics     *Metrics
-	wg          sync.WaitGroup
+	cfg             RunOneConfig
+	githubRepos     []GitHubRepo
+	interval        time.Duration
+	limiter         *Limiter
+	onTick          func()
+	metrics         *Metrics
+	wg              sync.WaitGroup
+	shutdownTimeout time.Duration
 }
 
 // NewLoop 构造一个主循环；RunOne 配置不全时直接报错（启动即暴露，不带着坏配置跑）。
@@ -60,13 +67,22 @@ func NewLoop(c LoopConfig) (*Loop, error) {
 	if strings.TrimSpace(cfg.Holder) == "" {
 		cfg.Holder = "loop"
 	}
+	limiter := cfg.Limiter
+	if limiter == nil {
+		limiter = NewLimiter(c.Concurrency)
+	}
+	shutdownTimeout := c.ShutdownTimeout
+	if shutdownTimeout <= 0 {
+		shutdownTimeout = DefaultShutdownTimeout
+	}
 	return &Loop{
-		cfg:         cfg,
-		githubRepos: c.GitHubRepos,
-		interval:    interval,
-		limiter:     NewLimiter(c.Concurrency),
-		onTick:      c.OnTick,
-		metrics:     newMetrics(200),
+		cfg:             cfg,
+		githubRepos:     c.GitHubRepos,
+		interval:        interval,
+		limiter:         limiter,
+		onTick:          c.OnTick,
+		metrics:         newMetrics(200),
+		shutdownTimeout: shutdownTimeout,
 	}, nil
 }
 
@@ -74,6 +90,7 @@ func NewLoop(c LoopConfig) (*Loop, error) {
 func (l *Loop) Metrics() *Metrics { return l.metrics }
 
 // Run 起主循环：先立即跳一次，再按间隔持续跳，直到 ctx 取消；取消后等待在跑的派工收尾再返回。
+// 收尾等待有上限（ShutdownTimeout），超时即返回，由启停对账把仍挂着的 running 收敛掉。
 func (l *Loop) Run(ctx context.Context) {
 	l.Tick(ctx)
 	t := time.NewTicker(l.interval)
@@ -81,11 +98,25 @@ func (l *Loop) Run(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
-			l.wg.Wait()
+			l.drain()
 			return
 		case <-t.C:
 			l.Tick(ctx)
 		}
+	}
+}
+
+// drain 等待在飞派工收尾，最多 shutdownTimeout；超时即返回，绝不永久阻塞停机。
+func (l *Loop) drain() {
+	done := make(chan struct{})
+	go func() {
+		l.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(l.shutdownTimeout):
+		log.Printf("停机等待在飞派工超时（%s），仍有未收尾的运行，交由启动对账处理", l.shutdownTimeout)
 	}
 }
 
@@ -127,6 +158,20 @@ func (l *Loop) Tick(ctx context.Context) {
 		log.Printf("主循环读交接推进失败：%v", err)
 	} else {
 		advanced = n
+	}
+
+	// ④ 写回 outbox（#81 P2）：先补偿「状态已推进但没写回」的 GitHub 票，再处理到期重试。
+	// 与派工/回收同在这条 goroutine 上串行，写回失败只退避重试，绝不动本地工单状态。
+	now := time.Now()
+	if n, err := reconcileWritebackOutbox(ctx, l.cfg.Store, l.cfg.Writers, l.cfg.RepoWriters, now); err != nil {
+		log.Printf("主循环写回补偿扫描失败：%v", err)
+	} else if n > 0 {
+		log.Printf("写回补偿：补入队 %d 张", n)
+	}
+	if done, failed, err := processDueWritebacks(ctx, l.cfg.Store, l.cfg.Writers, l.cfg.RepoWriters, now, defaultOutboxConfig()); err != nil {
+		log.Printf("主循环处理写回 outbox 失败：%v", err)
+	} else if done > 0 || failed > 0 {
+		log.Printf("写回 outbox 本跳：成功 %d、失败 %d", done, failed)
 	}
 }
 
@@ -180,15 +225,16 @@ func (l *Loop) dispatch(ctx context.Context) int {
 			continue
 		}
 		cand := slotOf(iss)
-		if ok, reason := l.limiter.Admit(cand, projectMax[pid]); !ok {
+		if ok, reason := l.limiter.Acquire(iss.ID, cand, projectMax[pid]); !ok {
 			log.Printf("工单 %s 本跳不派：%s（下一跳再试）", iss.ID, reason)
 			continue
 		}
 		if _, err := l.cfg.Store.ClaimIssue(ctx, iss.ID, l.cfg.Holder, l.cfg.LeaseTTL); err != nil {
+			l.limiter.Release(iss.ID)
 			log.Printf("主循环认领工单 %s 失败：%v", iss.ID, err)
 			continue
 		}
-		l.launch(ctx, iss.ID, cand)
+		l.launch(ctx, iss.ID)
 		n++
 	}
 	return n
@@ -274,16 +320,15 @@ func projectKey(iss store.Issue) string {
 	return ""
 }
 
-// launch 在受限 goroutine 里派一张已认领的票：先占槽位再起回合，结束释放槽位。
-// 回合失败只记日志：票保持占用，租约到期后由回收阶段自动回 todo（失败退避策略归后续票）。
-func (l *Loop) launch(ctx context.Context, issueID string, cand slot) {
-	l.limiter.Reserve(issueID, cand)
+// launch 在受限 goroutine 里派一张已认领并已占槽的票，结束释放槽位。
+// 起回合失败由 dispatchClaimed 按有限退避/上限落事件或 failed；这里只记日志。
+func (l *Loop) launch(ctx context.Context, issueID string) {
 	l.wg.Add(1)
 	go func() {
 		defer l.wg.Done()
 		defer l.limiter.Release(issueID)
 		if _, err := dispatchClaimed(ctx, l.cfg, issueID); err != nil {
-			log.Printf("主循环派工 %s 失败（租约到期后回收重试）：%v", issueID, err)
+			log.Printf("主循环派工 %s 失败（按有限退避处理或已标 failed）：%v", issueID, err)
 		}
 	}()
 }

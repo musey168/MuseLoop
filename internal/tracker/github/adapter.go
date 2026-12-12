@@ -8,7 +8,9 @@ package github
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -70,9 +72,22 @@ func (a *Adapter) Name() string { return "github" }
 // Fetch 拉取仓库里的 issue（含已关闭，PR 除外）成统一工单。
 // 只对有评论的 issue 才额外拉评论，避免无谓请求。
 func (a *Adapter) Fetch(ctx context.Context) ([]model.Ticket, error) {
-	raws, err := a.client.listIssues(ctx, a.owner, a.repo, "all")
+	return a.fetch(ctx, time.Time{})
+}
+
+// FetchSince 是 Fetch 的增量版本：只拉 since 之后有更新的 issue（GitHub 按 updated_at 过滤），
+// 未变更的 issue 不再返回，也就不会重复拉它的评论。since 为零值时等同全量 Fetch。
+func (a *Adapter) FetchSince(ctx context.Context, since time.Time) ([]model.Ticket, error) {
+	return a.fetch(ctx, since)
+}
+
+func (a *Adapter) fetch(ctx context.Context, since time.Time) ([]model.Ticket, error) {
+	raws, err := a.client.listIssues(ctx, a.owner, a.repo, "all", since)
 	if err != nil {
-		return nil, err
+		if _, ok := asPaginationWarning(err); !ok {
+			return nil, err
+		}
+		a.warnPagination(err) // 分页达上限：告警可见，按已拉到的部分继续
 	}
 	tickets := make([]model.Ticket, 0, len(raws))
 	for _, raw := range raws {
@@ -128,11 +143,25 @@ func (a *Adapter) Sync(ctx context.Context, sink Sink, projectID, workType strin
 	if err != nil {
 		return nil, err
 	}
+	return syncTickets(ctx, sink, a.Name(), tickets, projectID, workType)
+}
+
+// SyncSince 是 Sync 的增量版本：只拉 since 之后有更新的 issue 并逐张落库。
+// 未实现的来源走 Sync 全量；增量下的重复 issue 由 store.SyncIssue 幂等去重。
+func (a *Adapter) SyncSince(ctx context.Context, sink Sink, projectID, workType string, since time.Time) ([]string, error) {
+	tickets, err := a.FetchSince(ctx, since)
+	if err != nil {
+		return nil, err
+	}
+	return syncTickets(ctx, sink, a.Name(), tickets, projectID, workType)
+}
+
+func syncTickets(ctx context.Context, sink Sink, source string, tickets []model.Ticket, projectID, workType string) ([]string, error) {
 	ids := make([]string, 0, len(tickets))
 	for _, tk := range tickets {
 		id, err := sink.SyncIssue(ctx, store.IssueInput{
 			Ticket:    tk,
-			Source:    a.Name(),
+			Source:    source,
 			ProjectID: projectID,
 			WorkType:  workType,
 		})
@@ -147,7 +176,10 @@ func (a *Adapter) Sync(ctx context.Context, sink Sink, projectID, workType strin
 func (a *Adapter) fetchComments(ctx context.Context, number string) ([]rawComment, error) {
 	raws, err := a.client.listComments(ctx, a.owner, a.repo, number)
 	if err != nil {
-		return nil, err
+		if _, ok := asPaginationWarning(err); !ok {
+			return nil, err
+		}
+		a.warnPagination(err) // 评论分页达上限：告警可见，按已拉到的部分继续
 	}
 	comments := make([]rawComment, 0, len(raws))
 	for _, raw := range raws {
@@ -158,6 +190,22 @@ func (a *Adapter) fetchComments(ctx context.Context, number string) ([]rawCommen
 		comments = append(comments, c)
 	}
 	return comments, nil
+}
+
+// asPaginationWarning 识别「分页达上限」这类非致命告警：数据仍可用，调用方据此决定是否继续。
+func asPaginationWarning(err error) (*PaginationWarning, bool) {
+	var w *PaginationWarning
+	if errors.As(err, &w) {
+		return w, true
+	}
+	return nil, false
+}
+
+// warnPagination 把分页告警写进日志（主循环同进程可见），避免达到上限时静默丢数据。
+func (a *Adapter) warnPagination(err error) {
+	if w, ok := asPaginationWarning(err); ok {
+		log.Printf("GitHub %s/%s：%v（按已拉到的部分继续同步）", a.owner, a.repo, w)
+	}
 }
 
 // decodeIssue 把原始 JSON 同时解成原始对象（进 extra）与结构化字段（进最小集）。

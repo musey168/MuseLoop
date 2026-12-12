@@ -310,6 +310,7 @@ type CleanItem struct {
 // CleanReport 是一次清理的结果。
 type CleanReport struct {
 	Root       string      `json:"root"`
+	Roots      []string    `json:"roots,omitempty"`
 	Removed    []CleanItem `json:"removed"`
 	Skipped    []CleanItem `json:"skipped"`
 	Unanchored []string    `json:"unanchored"`

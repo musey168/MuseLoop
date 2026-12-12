@@ -6,6 +6,7 @@ package workspace
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -40,6 +41,7 @@ type CleanItem struct {
 // CleanReport 是一次清理的结果：删了哪些、跳过哪些及原因、哪些目录无锚点只提示。
 type CleanReport struct {
 	Root       string      `json:"root"`
+	Roots      []string    `json:"roots,omitempty"` // 本次实际扫描的工作区根（当前 + 项目级 + 历史）
 	Removed    []CleanItem `json:"removed"`
 	Skipped    []CleanItem `json:"skipped"`
 	Unanchored []string    `json:"unanchored"`
@@ -104,18 +106,25 @@ func List(ctx context.Context, st *store.Store) ([]View, error) {
 //
 // 另：工作区根下没有 workspaces 登记行的目录（无锚点）一律只在 Unanchored 里提示，不删。
 //
-// shortcut: 本票只扫当前 workspace.root 的直接子目录；历史 root 的清理属崩溃恢复（ADR 0004 启动 sweep），
-// 需要时再扩展为遍历 settings.workspace_roots 逐个跑同一套 sweep。
+// #92 扩展到「当前 root + 项目级 root + 历史 root（settings.workspace_roots）」逐个跑同一套 sweep，
+// 覆盖改过 workspace.root 后留下的旧目录（ADR 0004 缺点 3）；worktree 删成功后再安全清掉对应的
+// 本地 feat-<工单号> 分支（只删本工具创建的这类分支，绝不碰用户分支）。
 func Clean(ctx context.Context, st *store.Store, root string, hooks Hooks) (CleanReport, error) {
-	rep := CleanReport{Root: root, Removed: []CleanItem{}, Skipped: []CleanItem{}, Unanchored: []string{}}
 	if strings.TrimSpace(root) == "" {
-		return rep, fmt.Errorf("工作区根目录为空，无法清理；请先在配置里设好 workspace.root")
+		return CleanReport{}, fmt.Errorf("工作区根目录为空，无法清理；请先在配置里设好 workspace.root")
 	}
-	rootClean := filepath.Clean(root)
-	if _, err := os.Stat(rootClean); os.IsNotExist(err) {
-		return rep, nil // 根目录不存在，没有可清理的工作区
-	} else if err != nil {
-		return rep, fmt.Errorf("检查工作区根目录 %q 失败：%w", rootClean, err)
+	roots, err := knownWorkspaceRoots(ctx, st, root)
+	if err != nil {
+		return CleanReport{}, err
+	}
+	rep := CleanReport{Root: filepath.Clean(root), Roots: roots, Removed: []CleanItem{}, Skipped: []CleanItem{}, Unanchored: []string{}}
+
+	// 只保留当前存在的根目录：某个历史 root 已被整目录删掉时跳过它，不影响其它根。
+	var existRoots []string
+	for _, r := range roots {
+		if fi, statErr := os.Stat(r); statErr == nil && fi.IsDir() {
+			existRoots = append(existRoots, r)
+		}
 	}
 
 	rows, err := st.ListWorkspaces(ctx)
@@ -132,8 +141,9 @@ func Clean(ctx context.Context, st *store.Store, root string, hooks Hooks) (Clea
 		p := filepath.Clean(ws.Path)
 		anchored[p] = true
 
-		// 闸 2：登记路径必须是工作区根的直接子目录（先按字面，再按解析符号链接后的真实路径）。
-		if !withinRoot(rootClean, p) {
+		// 闸 2：登记路径必须是某个已知工作区根的直接子目录（字面），再按真实路径复核。
+		rootMatch := findContainingRoot(existRoots, p)
+		if rootMatch == "" {
 			rep.Skipped = append(rep.Skipped, CleanItem{IssueID: ws.IssueID, Path: p, Reason: "路径不在工作区根内，防误删跳过"})
 			continue
 		}
@@ -155,6 +165,8 @@ func Clean(ctx context.Context, st *store.Store, root string, hooks Hooks) (Clea
 		}
 		fi, statErr := os.Stat(p)
 		if os.IsNotExist(statErr) {
+			// 目录已不在：顺手清掉可能残留的本地分支，再跳过。
+			cleanupLocalBranch(ctx, ws)
 			rep.Skipped = append(rep.Skipped, CleanItem{IssueID: ws.IssueID, Path: p, Reason: "目录已不存在，跳过"})
 			continue
 		}
@@ -165,14 +177,14 @@ func Clean(ctx context.Context, st *store.Store, root string, hooks Hooks) (Clea
 			rep.Skipped = append(rep.Skipped, CleanItem{IssueID: ws.IssueID, Path: p, Reason: "路径不是目录，跳过"})
 			continue
 		}
-		if !withinRootReal(rootClean, p) {
+		if !withinRootReal(rootMatch, p) {
 			rep.Skipped = append(rep.Skipped, CleanItem{IssueID: ws.IssueID, Path: p, Reason: "路径解析后不在工作区根内，防误删跳过"})
 			continue
 		}
 
 		// Remove 内部会先跑 before_remove 钩子，钩子失败则不删并返回错误。
 		rmErr := Remove(ctx, Params{
-			Root:       filepath.Dir(p),
+			Root:       rootMatch,
 			IssueID:    filepath.Base(p),
 			Identifier: iss.Identifier,
 			Title:      iss.Title,
@@ -187,26 +199,130 @@ func Clean(ctx context.Context, st *store.Store, root string, hooks Hooks) (Clea
 		if err := st.SetWorkspaceState(ctx, ws.IssueID, "terminal"); err != nil {
 			return rep, fmt.Errorf("删除后更新工作区状态失败（工单 %s）：%w", ws.IssueID, err)
 		}
+		cleanupLocalBranch(ctx, ws)
 		rep.Removed = append(rep.Removed, CleanItem{IssueID: ws.IssueID, Path: p})
 	}
 
-	// 无锚点目录：工作区根下有、但没有任何 workspaces 登记行的子目录，只提示不动。
-	entries, err := os.ReadDir(rootClean)
-	if err != nil {
-		return rep, fmt.Errorf("读取工作区根目录 %q 失败：%w", rootClean, err)
-	}
-	for _, e := range entries {
-		if !e.IsDir() {
+	// 无锚点目录：每个已知工作区根下有、但没有任何 workspaces 登记行的子目录，只提示不动。
+	for _, r := range existRoots {
+		entries, readErr := os.ReadDir(r)
+		if readErr != nil {
 			continue
 		}
-		p := filepath.Join(rootClean, e.Name())
-		if anchored[filepath.Clean(p)] {
-			continue
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			p := filepath.Join(r, e.Name())
+			if anchored[filepath.Clean(p)] {
+				continue
+			}
+			rep.Unanchored = append(rep.Unanchored, p)
 		}
-		rep.Unanchored = append(rep.Unanchored, p)
 	}
 	sort.Strings(rep.Unanchored)
 	return rep, nil
+}
+
+// workspaceRootsSetting 是 settings 里保存历史工作区根的键（JSON 字符串数组，见 docs/规格-数据表.md）。
+const workspaceRootsSetting = "workspace_roots"
+
+// knownWorkspaceRoots 汇总本次要扫描的工作区根：当前配置根 + 项目级覆盖根 + 历史根，去重保序。
+func knownWorkspaceRoots(ctx context.Context, st *store.Store, currentRoot string) ([]string, error) {
+	seen := make(map[string]bool)
+	var roots []string
+	add := func(r string) {
+		r = strings.TrimSpace(r)
+		if r == "" {
+			return
+		}
+		c := filepath.Clean(r)
+		if seen[c] {
+			return
+		}
+		seen[c] = true
+		roots = append(roots, c)
+	}
+	add(currentRoot)
+
+	projects, err := st.ListProjects(ctx, true) // 含归档项目：历史目录也要能清
+	if err != nil {
+		return nil, fmt.Errorf("读取项目列表失败：%w", err)
+	}
+	for _, p := range projects {
+		add(p.WorkspaceRoot)
+	}
+
+	raw, ok, err := st.GetSetting(ctx, workspaceRootsSetting)
+	if err != nil {
+		return nil, fmt.Errorf("读取历史工作区根失败：%w", err)
+	}
+	if ok {
+		var hist []string
+		if json.Unmarshal([]byte(raw), &hist) == nil {
+			for _, r := range hist {
+				add(r)
+			}
+		}
+	}
+	return roots, nil
+}
+
+// rememberWorkspaceRoot 把一个用过的 root 记进 settings 历史（去重），供将来跨 root 清理。
+// 最佳努力：读写失败不阻断建工作区；单写入口下多次同 root 不会产生重复条目。
+func rememberWorkspaceRoot(ctx context.Context, st *store.Store, root string) {
+	root = strings.TrimSpace(root)
+	if root == "" {
+		return
+	}
+	c := filepath.Clean(root)
+	var hist []string
+	if raw, ok, err := st.GetSetting(ctx, workspaceRootsSetting); err == nil && ok {
+		_ = json.Unmarshal([]byte(raw), &hist)
+	}
+	for _, r := range hist {
+		if filepath.Clean(r) == c {
+			return
+		}
+	}
+	hist = append(hist, c)
+	if b, err := json.Marshal(hist); err == nil {
+		_ = st.SetSetting(ctx, workspaceRootsSetting, string(b))
+	}
+}
+
+// findContainingRoot 返回第一个（按 roots 顺序）以 p 为直接子目录的根，找不到返回空串。
+func findContainingRoot(roots []string, p string) string {
+	for _, r := range roots {
+		if withinRoot(r, p) {
+			return r
+		}
+	}
+	return ""
+}
+
+// cleanupLocalBranch 在 worktree 删除后安全清理对应的本地分支：只删本工具创建的
+// feat-<工单号>[-slug] 分支，绝不碰用户分支；仓库不在或分支不存在时静默跳过。
+func cleanupLocalBranch(ctx context.Context, ws store.Workspace) {
+	if strings.TrimSpace(ws.RepoPath) == "" || strings.TrimSpace(ws.Branch) == "" {
+		return
+	}
+	if !isToolBranch(ws.Branch, ws.IssueID) {
+		return
+	}
+	if _, err := os.Stat(ws.RepoPath); err != nil {
+		return
+	}
+	_ = deleteBranch(ctx, ws.RepoPath, ws.Branch)
+}
+
+// isToolBranch 判定分支是否本工具为某张票建的：feat-<工单号> 或以 feat-<工单号>- 开头。
+func isToolBranch(branch, issueKey string) bool {
+	if issueKey == "" || !strings.HasPrefix(branch, "feat-") {
+		return false
+	}
+	prefix := "feat-" + issueKey
+	return branch == prefix || strings.HasPrefix(branch, prefix+"-")
 }
 
 // withinRoot 判定 p 是否是 root 的直接子目录（字面路径，不解析符号链接）。

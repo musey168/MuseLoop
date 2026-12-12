@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -23,7 +24,21 @@ const (
 	// swap 占用超 3.5G 或可用内存低于 30% 不派新工。阈值可被配置覆盖。
 	defaultSwapLimitGB   = 3.5
 	defaultMinMemFreePct = 30
+	// 资源探针缓存窗口：一次派工准入只读一次系统资源，避免每票 fork sysctl + memory_pressure。
+	defaultResourceProbeTTL = 2 * time.Second
 )
+
+// AdmissionBlockedError 表示派工被并发/资源准入拦下，原因可直接给手动派工调用方。
+type AdmissionBlockedError struct {
+	Reason string
+}
+
+func (e *AdmissionBlockedError) Error() string {
+	if e.Reason == "" {
+		return "并发或资源不足"
+	}
+	return "并发或资源不足：" + e.Reason
+}
 
 // LimiterConfig 是四层并发准入的配置。GlobalMax<=0 用默认 10；PerHostMax<=0 表示不限；
 // PerStateMax 为空表示不按状态分桶；ResourceOK 为 nil 表示不做资源层判断（生产在组合根注入真探针）。
@@ -84,7 +99,31 @@ func (l *Limiter) Admit(cand slot, projectMax int) (bool, string) {
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.admitLocked(cand, projectMax, resOK, resReason)
+}
 
+// Acquire 是准入 + 占槽的原子操作：判定通过才写入 running，供自动派工与手动派工并发共用。
+// 同一工单已占槽时直接拒绝，避免手动派工覆盖自动派工的槽位后误释放。
+func (l *Limiter) Acquire(id string, cand slot, projectMax int) (bool, string) {
+	resOK, resReason := true, ""
+	if l.resourceOK != nil {
+		resOK, resReason = l.resourceOK()
+	}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if _, ok := l.running[id]; ok {
+		return false, "工单已在派工中"
+	}
+	if ok, reason := l.admitLocked(cand, projectMax, resOK, resReason); !ok {
+		return false, reason
+	}
+	l.running[id] = cand
+	return true, ""
+}
+
+// admitLocked 是 Admit/Acquire 共用的四层判定；调用方必须已持锁。
+func (l *Limiter) admitLocked(cand slot, projectMax int, resOK bool, resReason string) (bool, string) {
 	avail := l.globalMax - len(l.running)
 	if avail <= 0 {
 		return false, "全局槽位已满"
@@ -235,7 +274,46 @@ func (p resourceProbe) check() (bool, string) {
 // NewHostResourceProbe 造一个生产用资源层探针：读本机 swap 与可用内存百分比，按阈值判定。
 // shortcut: 只认 macOS 的 `sysctl -n vm.swapusage` 与 `memory_pressure`；跨平台换读取函数即可。
 func NewHostResourceProbe(th ResourceThresholds) func() (bool, string) {
-	return resourceProbe{th: th.normalized(), swap: readSwapUsedGB, mem: readMemFreePercent}.check
+	probe := resourceProbe{th: th.normalized(), swap: readSwapUsedGB, mem: readMemFreePercent}
+	return newCachedResourceProbe(probe.check, defaultResourceProbeTTL, time.Now).check
+}
+
+// cachedResourceProbe 给资源探针加短 TTL：同一窗口内只真实读一次，避免每次准入都 fork 两个进程。
+// now 可注入，测试用固定时钟验证窗口边界；生产用 time.Now。
+type cachedResourceProbe struct {
+	mu     sync.Mutex
+	probe  func() (bool, string)
+	ttl    time.Duration
+	now    func() time.Time
+	valid  bool
+	at     time.Time
+	ok     bool
+	reason string
+}
+
+// newCachedResourceProbe 造一个带 TTL 的探针；ttl<=0 回落默认 2 秒。
+func newCachedResourceProbe(probe func() (bool, string), ttl time.Duration, now func() time.Time) *cachedResourceProbe {
+	if ttl <= 0 {
+		ttl = defaultResourceProbeTTL
+	}
+	if now == nil {
+		now = time.Now
+	}
+	return &cachedResourceProbe{probe: probe, ttl: ttl, now: now}
+}
+
+// check 返回窗口内的缓存结果；窗口过期时只由一个调用者重新探测，其余等待同一结果。
+func (p *cachedResourceProbe) check() (bool, string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.now()
+	if p.valid && now.Sub(p.at) < p.ttl {
+		return p.ok, p.reason
+	}
+	p.ok, p.reason = p.probe()
+	p.at = now
+	p.valid = true
+	return p.ok, p.reason
 }
 
 // readSwapUsedGB 用真实 sysctl 读已用 swap；命令缺失或解析失败返回 ok=false。

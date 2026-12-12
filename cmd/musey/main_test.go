@@ -7,8 +7,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/musey168/museloop/internal/config"
 	"github.com/musey168/museloop/internal/harness/codex"
@@ -16,6 +18,56 @@ import (
 	"github.com/musey168/museloop/internal/store"
 	"github.com/musey168/museloop/internal/tracker"
 )
+
+// holderPID 从认领持有人里解析进程号：engine:<pid> / cli:<pid> 可解析，非数字前缀不认。
+func TestHolderPID(t *testing.T) {
+	cases := []struct {
+		in  string
+		pid int
+		ok  bool
+	}{
+		{"engine:1234", 1234, true},
+		{"cli:42", 42, true},
+		{"loop-test", 0, false},
+		{"engine:", 0, false},
+		{"engine:abc", 0, false},
+	}
+	for _, c := range cases {
+		pid, ok := holderPID(c.in)
+		if pid != c.pid || ok != c.ok {
+			t.Errorf("holderPID(%q) = (%d,%v)，期望 (%d,%v)", c.in, pid, ok, c.pid, c.ok)
+		}
+	}
+}
+
+// processAlive：当前进程必活；一个不可能存在的 pid 判死。
+func TestProcessAlive(t *testing.T) {
+	if !processAlive(os.Getpid()) {
+		t.Fatal("当前进程应判为存活")
+	}
+	if processAlive(4000000) {
+		t.Fatal("不存在的 pid 应判为不存活")
+	}
+}
+
+// liveLeaseOnHost：带 pid 的持有人按进程判活；无 pid 的按租约是否过期判活。
+func TestLiveLeaseOnHost(t *testing.T) {
+	live := liveLeaseOnHost()
+	past := time.Now().Add(-time.Hour)
+	future := time.Now().Add(time.Hour)
+	if !live("engine:"+strconv.Itoa(os.Getpid()), past) {
+		t.Error("活进程持有人应判活（与租约是否过期无关）")
+	}
+	if live("engine:4000000", future) {
+		t.Error("死进程持有人应判死（即便租约未过期）")
+	}
+	if !live("manual", future) {
+		t.Error("无 pid 持有人、租约未过期应判活")
+	}
+	if live("manual", past) {
+		t.Error("无 pid 持有人、租约已过期应判死")
+	}
+}
 
 func TestSelectHarnessSelectsCodex(t *testing.T) {
 	cfg := &config.Config{Harness: "codex", Codex: config.CodexConfig{Path: "codex"}}

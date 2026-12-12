@@ -7,6 +7,7 @@ package pricing
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -14,6 +15,10 @@ import (
 )
 
 const tokensPerMillion = 1_000_000.0
+
+// ErrModelNotPriced 表示价格表里没有该模型的价格（缺价）。
+// 上层据 errors.Is 区分「缺价、仍应记 token」与「入参非法、不应落账」两种失败。
+var ErrModelNotPriced = errors.New("价格表缺价")
 
 // modelPrice 是单个模型的美元单价，单位为「美元/百万 token」。
 type modelPrice struct {
@@ -127,7 +132,7 @@ func (t *Table) Price(model string, tokensIn, tokensOut int) (usd, cny float64, 
 	}
 	p, ok := t.models[name]
 	if !ok {
-		return 0, 0, fmt.Errorf("价格表缺少模型 %q 的价格（version=%s），拒绝按 0 计；请按官方定价页在 pricing/models.json 补齐", name, t.versionOrUnset())
+		return 0, 0, fmt.Errorf("价格表缺少模型 %q 的价格（version=%s），拒绝按 0 计；请按官方定价页在 pricing/models.json 补齐：%w", name, t.versionOrUnset(), ErrModelNotPriced)
 	}
 	usd = (float64(tokensIn)*p.InputPerMtok + float64(tokensOut)*p.OutputPerMtok) / tokensPerMillion
 	cny = usd * t.usdCNYRate
