@@ -47,14 +47,21 @@ type rawNote struct {
 
 // Normalize 把一张 GitLab issue（原始 JSON 对象）归一成统一工单。
 //
-// host 是 GitLab 站点主机（如 gitlab.com），project 是完整项目路径（可含子组斜杠），
-// 两者一起生成跨实例唯一的工单号（<host>/<project>#<iid>，对应 issues.id 形如
-// gitlab:<host>/<project>#<iid>）与仓库地址。rawJSON 是同一 issue 的原始解码对象，
-// notes 是原始评论对象，两者都原样放进 Ticket.Extra（ADR 0008）。
+// baseURL 是配置的站点根地址（含 scheme/host[:port]/子路径，如 https://gitlab.com、
+// http://gitlab.example.com:8080/gitlab）。project 是完整项目路径（可含子组斜杠）。
+// 二者一起生成工单号与仓库地址：
+//   - ID = <host[:port]>[<子路径>]/<project>#<iid>，对应 issues.id 形如 gitlab:<同上>；
+//     自建带子路径时把子路径也纳入，避免同主机多实例重号。
+//   - RepoURL = <scheme>://<host[:port]>[<子路径>]/<project>，保留自建的协议/端口/子路径。
+//
+// rawJSON 是同一 issue 的原始解码对象，notes 是原始评论对象，两者都原样放进 Ticket.Extra（ADR 0008）。
 //
 // 归一规则与 GitHub 一致：标题/正文（description）/状态（opened→open）/标签/负责人/
 // 优先级（从标签解析）/链接/时间进最小字段集；里程碑等平台字段全在 extra。
-func Normalize(host, project string, rawJSON map[string]any, issue rawIssue, notes []rawNote) model.Ticket {
+func Normalize(baseURL, project string, rawJSON map[string]any, issue rawIssue, notes []rawNote) model.Ticket {
+	s := parseSite(baseURL)
+	proj := strings.Trim(project, "/")
+
 	labels := make([]string, 0, len(issue.Labels))
 	labels = append(labels, issue.Labels...)
 
@@ -90,20 +97,27 @@ func Normalize(host, project string, rawJSON map[string]any, issue rawIssue, not
 	extra["_comments"] = rawNotes
 
 	return model.Ticket{
-		ID:        host + "/" + project + "#" + strconv.Itoa(issue.IID),
+		ID:        s.authority() + "/" + proj + "#" + strconv.Itoa(issue.IID),
 		Title:     issue.Title,
 		Body:      issue.Description,
 		State:     normalizeState(issue.State),
 		Labels:    labels,
 		Priority:  parsePriority(labels),
 		Assignee:  assignee,
-		RepoURL:   "https://" + host + "/" + project,
+		RepoURL:   RepoURL(baseURL, project),
 		URL:       issue.WebURL,
 		CreatedAt: issue.CreatedAt,
 		UpdatedAt: issue.UpdatedAt,
 		Comments:  normComments,
 		Extra:     extra,
 	}
+}
+
+// RepoURL 返回工单的仓库地址（scheme://host[:port][/子路径]/<project>），
+// 从配置的站点根地址推导，保留自建的协议/端口/子路径。写回与增量游标按它对齐，保持单一来源。
+func RepoURL(baseURL, project string) string {
+	s := parseSite(baseURL)
+	return s.repoBase() + "/" + strings.Trim(project, "/")
 }
 
 // normalizeState 把 GitLab 的原生状态映射成与 GitHub 同口径的状态（open / closed）。

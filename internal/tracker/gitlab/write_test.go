@@ -129,7 +129,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func newWriteAdapter(srv *httptest.Server) *Adapter {
 	return &Adapter{project: "o/r", client: &Client{
-		BaseURL: srv.URL, Token: "test-token", MaxRetries: 2,
+		BaseURL: srv.URL, Token: "test-token", MaxRetries: intp(2),
 		Backoff: []time.Duration{time.Millisecond}, UserAgent: "museloop-test",
 	}}
 }

@@ -16,8 +16,31 @@ import (
 func fastClient(baseURL string) *Client {
 	return &Client{
 		BaseURL:    baseURL,
-		MaxRetries: 2,
+		MaxRetries: intp(2),
 		Backoff:    []time.Duration{time.Millisecond},
+	}
+}
+
+// MaxRetries 指向 0 应关闭重试：只打 1 次就放弃（不能被当成默认 3 次）。
+func TestMaxRetriesZeroDisablesRetries(t *testing.T) {
+	var calls int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		atomic.AddInt32(&calls, 1)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	c := &Client{BaseURL: srv.URL, MaxRetries: intp(0), Backoff: []time.Duration{time.Millisecond}}
+	if _, err := c.get(context.Background(), "/x", nil); err == nil {
+		t.Fatal("持续 500 应最终报错")
+	}
+	if got := atomic.LoadInt32(&calls); got != 1 {
+		t.Fatalf("MaxRetries=0 应只请求 1 次，实际 %d", got)
+	}
+
+	// nil 才用默认（defaultMaxRetries）。
+	if got := (&Client{}).maxRetries(); got != defaultMaxRetries {
+		t.Fatalf("nil MaxRetries 应回默认 %d，实际 %d", defaultMaxRetries, got)
 	}
 }
 
@@ -157,6 +180,45 @@ func TestListIssuesPaginationCapped(t *testing.T) {
 	}
 	if warn.Pages != 3 || warn.PerPage != perPage {
 		t.Fatalf("告警应写明翻到第 %d 页 × 每页 %d 条，实际 %+v", 3, perPage, warn)
+	}
+	if warn.Project != "o/r" {
+		t.Fatalf("告警应带项目，实际 Project=%q", warn.Project)
+	}
+	if !strings.Contains(warn.Error(), "o/r") || !strings.Contains(warn.Error(), "3 页") {
+		t.Fatalf("告警文案应含项目与页码，实际 %q", warn.Error())
+	}
+}
+
+// 默认分页预算要足够大（≥ 10000 张），别用 10×100 那种必截断的默认。
+func TestDefaultPaginationBudget(t *testing.T) {
+	if defaultMaxPages*perPage < 10000 {
+		t.Fatalf("默认分页预算 %d×%d=%d 太小，对大项目会截断", defaultMaxPages, perPage, defaultMaxPages*perPage)
+	}
+}
+
+// notes 分页达上限的告警要带工单号，便于定位是哪张票漏了评论。
+func TestListNotesPaginationWarningIncludesIID(t *testing.T) {
+	items := make([]map[string]any, perPage)
+	for i := range items {
+		items[i] = map[string]any{"id": i, "body": "x", "system": false}
+	}
+	body, _ := json.Marshal(items)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+
+	c := &Client{BaseURL: srv.URL, MaxPages: 2}
+	_, err := c.listNotes(context.Background(), "o%2Fr", "42")
+	var warn *PaginationWarning
+	if !errors.As(err, &warn) {
+		t.Fatalf("达上限应返回 PaginationWarning，实际 %v", err)
+	}
+	if warn.IID != "42" || warn.Project != "o/r" {
+		t.Fatalf("告警应带工单号与项目，实际 %+v", warn)
+	}
+	if !strings.Contains(warn.Error(), "工单 #42") {
+		t.Fatalf("告警文案应含工单号，实际 %q", warn.Error())
 	}
 }
 

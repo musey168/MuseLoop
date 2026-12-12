@@ -38,7 +38,7 @@ func loadNormalizeFixture(t *testing.T) (map[string]any, rawIssue, []rawNote) {
 // 标签、负责人、优先级、评论、里程碑都归一，口径与 GitHub 一致。
 func TestNormalizeFields(t *testing.T) {
 	issueMap, issue, notes := loadNormalizeFixture(t)
-	tk := Normalize("gitlab.com", "musey168/museloop", issueMap, issue, notes)
+	tk := Normalize("https://gitlab.com", "musey168/museloop", issueMap, issue, notes)
 
 	if tk.ID != "gitlab.com/musey168/museloop#123" {
 		t.Errorf("工单号 = %q，期望 gitlab.com/musey168/museloop#123", tk.ID)
@@ -64,7 +64,7 @@ func TestNormalizeFields(t *testing.T) {
 	if tk.RepoURL != "https://gitlab.com/musey168/museloop" {
 		t.Errorf("仓库地址 = %q", tk.RepoURL)
 	}
-	if tk.URL != "https://gitlab.com/musey168/museloop/-/issues/123" {
+	if tk.URL != "https://gitlab.com/musey168/museloop/-/work_items/123" {
 		t.Errorf("链接 = %q", tk.URL)
 	}
 	if tk.CreatedAt != "2026-03-01T10:00:00.000Z" || tk.UpdatedAt != "2026-03-02T11:30:00.000Z" {
@@ -85,7 +85,7 @@ func TestNormalizeFields(t *testing.T) {
 // 平台原始 JSON 原样进 extra，里程碑等平台字段不丢。
 func TestNormalizeExtraRaw(t *testing.T) {
 	issueMap, issue, notes := loadNormalizeFixture(t)
-	tk := Normalize("gitlab.com", "musey168/museloop", issueMap, issue, notes)
+	tk := Normalize("https://gitlab.com", "musey168/museloop", issueMap, issue, notes)
 
 	milestone, ok := tk.Extra["milestone"].(map[string]any)
 	if !ok {
@@ -143,7 +143,7 @@ func TestParsePriority(t *testing.T) {
 // 所以 Ticket.ID 只带 <host>/<project>#<iid>，否则会双前缀。
 func TestNormalizedIDPersistsWithSourcePrefix(t *testing.T) {
 	issueMap, issue, notes := loadNormalizeFixture(t)
-	tk := Normalize("gitlab.com", "musey168/museloop", issueMap, issue, notes)
+	tk := Normalize("https://gitlab.com", "musey168/museloop", issueMap, issue, notes)
 
 	st, err := store.Open(context.Background(), t.TempDir()+"/musey.db")
 	if err != nil {
@@ -159,6 +159,51 @@ func TestNormalizedIDPersistsWithSourcePrefix(t *testing.T) {
 	}
 	if id != "gitlab:gitlab.com/musey168/museloop#123" {
 		t.Fatalf("落库主键 = %q，期望 gitlab:gitlab.com/musey168/museloop#123", id)
+	}
+}
+
+// RepoURL 与 ID 必须从配置的 BaseURL 推导，保留自建的 scheme/端口/子路径。
+func TestRepoURLAndIDFromBaseURL(t *testing.T) {
+	issueMap, issue, notes := loadNormalizeFixture(t)
+	cases := []struct {
+		name     string
+		baseURL  string
+		project  string
+		wantRepo string
+		wantID   string
+	}{
+		{
+			name:     "https 默认站",
+			baseURL:  "https://gitlab.com",
+			project:  "group/proj",
+			wantRepo: "https://gitlab.com/group/proj",
+			wantID:   "gitlab.com/group/proj#123",
+		},
+		{
+			name:     "http 自建带端口",
+			baseURL:  "http://gitlab.example.com:8080",
+			project:  "group/proj",
+			wantRepo: "http://gitlab.example.com:8080/group/proj",
+			wantID:   "gitlab.example.com:8080/group/proj#123",
+		},
+		{
+			name:     "http 自建带子路径",
+			baseURL:  "http://gitlab.example.com:8080/gitlab",
+			project:  "group/sub/proj",
+			wantRepo: "http://gitlab.example.com:8080/gitlab/group/sub/proj",
+			wantID:   "gitlab.example.com:8080/gitlab/group/sub/proj#123",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tk := Normalize(c.baseURL, c.project, issueMap, issue, notes)
+			if tk.RepoURL != c.wantRepo {
+				t.Errorf("RepoURL = %q，期望 %q", tk.RepoURL, c.wantRepo)
+			}
+			if tk.ID != c.wantID {
+				t.Errorf("ID = %q，期望 %q", tk.ID, c.wantID)
+			}
+		})
 	}
 }
 
