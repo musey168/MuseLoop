@@ -1,6 +1,7 @@
 package github
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -29,7 +30,7 @@ type APIError struct {
 
 func (e *APIError) Error() string { return e.Message }
 
-// Client 是只管读的 GitHub REST 客户端。所有请求都带重试与上限，绝不无限打接口。
+// Client 是 GitHub REST 客户端。读请求带重试与上限；写请求只发一次，避免重复评论。
 type Client struct {
 	BaseURL    string
 	Token      string
@@ -81,7 +82,7 @@ func (c *Client) get(ctx context.Context, path string, params url.Values) ([]byt
 	schedule := c.backoff()
 	var lastErr error
 	for attempt := 0; attempt <= retries; attempt++ {
-		body, retryAfter, err := c.doOnce(ctx, path, params)
+		body, retryAfter, err := c.do(ctx, http.MethodGet, path, params, nil)
 		if err == nil {
 			return body, nil
 		}
@@ -100,12 +101,23 @@ func (c *Client) get(ctx context.Context, path string, params url.Values) ([]byt
 	return nil, lastErr
 }
 
-func (c *Client) doOnce(ctx context.Context, path string, params url.Values) ([]byte, time.Duration, error) {
+// send 发起一次写请求（POST / PATCH），不重试：评论创建不是幂等的，重试可能发两条。
+// shortcut: 写失败由调用方下一跳重试或报错，不做自动重试；有幂等键的平台再加。
+func (c *Client) send(ctx context.Context, method, path string, payload []byte) ([]byte, error) {
+	body, _, err := c.do(ctx, method, path, nil, payload)
+	return body, err
+}
+
+func (c *Client) do(ctx context.Context, method, path string, params url.Values, payload []byte) ([]byte, time.Duration, error) {
 	u := c.baseURL() + path
 	if len(params) > 0 {
 		u += "?" + params.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	var body io.Reader
+	if payload != nil {
+		body = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, body)
 	if err != nil {
 		return nil, 0, &APIError{Kind: "transport", Message: "构造请求失败：" + err.Error()}
 	}
@@ -117,12 +129,15 @@ func (c *Client) doOnce(ctx context.Context, path string, params url.Values) ([]
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 
 	resp, err := c.httpClient().Do(req)
 	if err != nil {
 		return nil, 0, &APIError{Kind: "transport", Message: "请求 GitHub 失败：" + sanitizeTransport(err)}
 	}
-	defer resp.Body.Close() //nolint:errcheck // 只读，关闭错误无关紧要
+	defer resp.Body.Close() //nolint:errcheck // 响应已读完，关闭错误无关紧要
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		body, err := io.ReadAll(resp.Body)
@@ -159,7 +174,7 @@ func classifyError(resp *http.Response, detail string) error {
 			strings.Contains(strings.ToLower(detail), "abuse") {
 			return &APIError{Status: status, Kind: "rate_limited", Message: "GitHub 触发限流（403）"}
 		}
-		return &APIError{Status: status, Kind: "auth", Message: "GitHub 权限不足（403）：token 缺少该仓库读权限"}
+		return &APIError{Status: status, Kind: "auth", Message: "GitHub 权限不足（403）：token 缺少该仓库读/写权限"}
 	case status == http.StatusNotFound:
 		return &APIError{Status: status, Kind: "not_found", Message: "GitHub 资源不存在（404）：检查仓库名或编号"}
 	case status == http.StatusTooManyRequests:

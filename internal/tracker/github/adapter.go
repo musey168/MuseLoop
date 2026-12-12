@@ -1,6 +1,7 @@
-// Package github 把 GitHub issue 拉成统一工单（model.Ticket），供编排器同步。
+// Package github 把 GitHub issue 拉成统一工单（model.Ticket），供编排器同步，
+// 并负责把引擎的工单状态与评论写回 GitHub。
 //
-// 只读：不对 GitHub 做任何写操作。归一规则见 normalize.go；网络与限流处理见 client.go。
+// 读的归一规则见 normalize.go，写回见 write.go；网络与限流处理见 client.go。
 // 归一思路参考 Sortie internal/scm/github（Apache-2.0 §4），按 museloop 最小字段集裁剪。
 package github
 
@@ -96,10 +97,7 @@ func (a *Adapter) Fetch(ctx context.Context) ([]model.Ticket, error) {
 
 // FetchOne 拉取单张 issue（带齐评论）成统一工单。id 可传 "80" 或 "owner/repo#80"。
 func (a *Adapter) FetchOne(ctx context.Context, id string) (model.Ticket, error) {
-	number := id
-	if i := strings.LastIndex(number, "#"); i >= 0 {
-		number = number[i+1:]
-	}
+	number := issueNumber(id)
 	raw, err := a.client.getIssue(ctx, a.owner, a.repo, number)
 	if err != nil {
 		return model.Ticket{}, err

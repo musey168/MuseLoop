@@ -20,3 +20,16 @@ type Source interface {
 	Fetch(ctx context.Context) ([]model.Ticket, error)
 	FetchOne(ctx context.Context, id string) (model.Ticket, error)
 }
+
+// Writer 是任务源适配器的写回能力：把引擎对工单的状态变更与说明写回平台。
+//
+// 实现只做平台写操作，绝不改本地存储。写回失败一律返回错误，由编排器记录日志后
+// 继续跑本地状态机（远端是镜像，不是真相）；下一次写回可重试。
+type Writer interface {
+	// WriteState 把工单状态写回平台；state 用内部状态值
+	// todo / claimed / running / waiting_human / done / failed / closed，由适配器映射到平台表示。
+	WriteState(ctx context.Context, id, state string) error
+
+	// WriteComment 在工单下发一条评论，返回平台评论 ID。
+	WriteComment(ctx context.Context, id, body string) (string, error)
+}
