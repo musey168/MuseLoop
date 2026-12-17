@@ -25,6 +25,11 @@ struct TerminalSurface: NSViewRepresentable {
         view.autoresizingMask = [.width, .height]
         // 委托负责把按键与尺寸变化交给上层（票 #13）。
         view.terminalDelegate = context.coordinator
+        // 画面一出现就把键盘焦点给它：终端视图接受第一响应者，
+        // 用户直接打字就能进 agent，不用先点一下。
+        DispatchQueue.main.async {
+            view.window?.makeFirstResponder(view)
+        }
         return view
     }
 
