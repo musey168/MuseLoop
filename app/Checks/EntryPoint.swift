@@ -174,6 +174,11 @@ struct MuseLoopChecksMain {
             StepTerminalChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--event-timeline") {
+            // 只跑事件流与时间线（顺序、缺口、与真实运行一致）的检查（票 #30）。
+            WorkflowEventTimelineChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--flows") {
             // 只跑 flow 列表、启用、停用与立即运行的检查（票 #35）。
             FlowListChecks.run(runner)
@@ -236,6 +241,8 @@ struct MuseLoopChecksMain {
         WorkflowCompareDiagnosticsChecks.run(runner)
         // 票 #29 的步骤终端检查也要保留。
         StepTerminalChecks.run(runner)
+        // 票 #30 的事件流与时间线检查也要保留。
+        WorkflowEventTimelineChecks.run(runner)
         // 票 #35 的 flow 列表、启用、停用与立即运行检查也是真实行为检查，一并保留。
         FlowListChecks.run(runner)
         // 票 #34 的 workflow 编辑器检查（真实 cao-server，真读 spec、真校验、真保存、真跑）。
