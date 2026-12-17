@@ -123,6 +123,8 @@ struct WelcomeView: View {
         .onChange(of: sessionListModel.snapshot) { _ in
             // 列表读回来之后，把上次的 terminal 自动打开，画面就看回来了。
             restoreRecentTerminal()
+            // 最近会话可能被菜单栏改过：跟着 App 状态刷新一次。
+            recentSessionName = stateStore.load().recentSessionName
         }
         .sheet(item: $openedTerminal) { terminal in
             // 终端实时画面（只读）。

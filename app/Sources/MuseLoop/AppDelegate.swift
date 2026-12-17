@@ -208,8 +208,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status = MenuBarStatus.resolve(terminals: snapshot.terminals)
         sessions = snapshot.sessions
         statusItem?.button?.title = status.title
+        // 菜单只在会话列表真的变了时才重建：菜单正开着的时候重建会把用户的操作打断。
+        let signature = (stateStore.load().recentSessionName ?? "")
+            + "|" + snapshot.sessions.map { $0.name + ":" + $0.status }.joined(separator: "|")
+        guard signature != menuSignature else { return }
+        menuSignature = signature
         statusItem?.menu = buildMenu()
     }
+
+    /// 上一次建菜单时的会话列表签名（用来判断要不要重建菜单）。
+    private var menuSignature = ""
 
     /// App 状态里的最近会话名（菜单里给它打个勾）。
     private var recentSessionName: String? {
