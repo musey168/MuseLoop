@@ -71,6 +71,18 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--machine-list-check") {
+            // 无界面读一遍 machine 列表：走界面上的那个数据源，打印真实状态后退出。
+            let summary = MachineSelfCheck.runListOnly()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--machine-list-ui-check") {
+            // 真跑一遍 machine 管理：添加、列出、连接、重命名、移除，外加一次失败。
+            let summary = MachineSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--terminal-check") {
             // 无界面跑一遍终端实时画面：真连 cao-server 的终端 WebSocket，收真字节，渲染成画面后打印。
             let wanted = SelfCheckReport.terminalIDArgument()
