@@ -210,7 +210,7 @@ enum TerminalInputSelfCheck {
     private static func checkSurfaceWiring() -> (inputOK: Bool, sizeOK: Bool) {
         let view = TerminalView(
             frame: NSRect(x: 0, y: 0, width: 800, height: 400),
-            font: TerminalSurface.font
+            font: TerminalTheme.font
         )
         let coordinator = TerminalSurface.Coordinator()
         var received: [UInt8] = []

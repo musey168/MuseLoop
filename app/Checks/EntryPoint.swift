@@ -29,6 +29,11 @@ struct MuseLoopChecksMain {
             TerminalReconnectChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--split-workspace") {
+            // 只跑分屏工作区的检查（票 #15）。
+            SplitWorkspaceChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--hc-client") {
             // 只跑 herdr-core 客户端检查（票 #43）。
             HCClientChecks.run(runner)
@@ -244,6 +249,8 @@ struct MuseLoopChecksMain {
         TerminalPerfChecks.run(runner)
         // 票 #38：提示词预设的检查（真 App 状态文件、真预设存取）。
         PromptPresetChecks.run(runner)
+        // 票 #15：分屏工作区的检查（真 session、真终端、真画面）。
+        SplitWorkspaceChecks.run(runner)
         exit(runner.report())
     }
 
