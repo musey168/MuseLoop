@@ -19,11 +19,19 @@ struct MuseLoopChecksMain {
             TerminalViewChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-render") {
+            // 只跑终端渲染的实测检查：验收时不用等整套护栏。
+            TerminalRenderChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--dependencies") {
+            // 只跑依赖清单检查。
+            DependencyInventoryChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--session-list") {
             // 只跑 session 与 terminal 列表的检查。
             SessionListChecks.run(runner)
-        // 票 #12 的终端实时画面检查也要保留：渲染与真实链路都是真跑。
-        TerminalViewChecks.run(runner)
             exit(runner.report())
         }
         BrandPaletteChecks.run(runner)
@@ -35,6 +43,11 @@ struct MuseLoopChecksMain {
         CAOClientChecks.run(runner)
         SessionListChecks.run(runner)
         CodexLoginChecks.run(runner)
+        // 票 #7：终端渲染实测检查与依赖清单检查。
+        TerminalRenderChecks.run(runner)
+        DependencyInventoryChecks.run(runner)
+        // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
+        TerminalViewChecks.run(runner)
         exit(runner.report())
     }
 
