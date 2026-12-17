@@ -4,7 +4,7 @@ import MuseLoopKit
 /// 票 #3：daemon 拉起与探活的检查。
 ///
 /// 全部跑真实行为：真的 cao-server、真的 hc、真的 launchd，不做 mock。
-/// 涉及本机生产 daemon 的只读检查之外，会起独立的测试实例并在结束时清理。
+/// 日志走票 #5 的 Logging 模块（JSON Lines + 请求 ID），不另起一套日志格式。
 enum DaemonChecks {
     static func run(_ runner: CheckRunner) {
         requestIDIsUniqueAndGreppable(runner)
@@ -17,27 +17,41 @@ enum DaemonChecks {
 
     // MARK: - 请求 ID 与日志
 
-    /// 每次请求一个唯一 ID，日志行里带这个 ID，能直接 grep。
+    /// 每次请求一个唯一 ID，日志行里带这个 ID，能直接 grep（走票 #5 的 Logger）。
     private static func requestIDIsUniqueAndGreppable(_ runner: CheckRunner) {
         runner.check("请求 ID 唯一且带在日志行里") {
-            let first = RequestID.generate()
-            let second = RequestID.generate()
-            try require(first != second, "两次生成的请求 ID 相同：\(first.value)")
+            let logURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("museloop-daemon-log-" + UUID().uuidString + ".log")
+            defer { try? FileManager.default.removeItem(at: logURL) }
+            let logger = Logger(sink: FileLogSink(url: logURL))
+
+            let first = logger.beginRequest("daemon.probe", "探活 daemon", fields: ["subject": "museloop-daemons"])
+            let second = logger.beginRequest("daemon.probe", "探活 daemon", fields: ["subject": "museloop-daemons"])
+            try require(first.id != second.id, "两次生成的请求 ID 相同：" + first.id.rawValue)
             try require(
-                first.value.range(of: "^req-[0-9]{10}-[0-9a-f]{8}$", options: .regularExpression) != nil,
-                "请求 ID 格式不对：\(first.value)"
+                first.id.rawValue.range(of: "^req_[0-9a-f]{16}$", options: .regularExpression) != nil,
+                "请求 ID 格式不对：" + first.id.rawValue
             )
 
-            let logURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("museloop-daemon-log-\(ProcessInfo.processInfo.processIdentifier).log")
-            defer { try? FileManager.default.removeItem(at: logURL) }
-            let logger = DaemonLogger(fileURL: logURL, echoesToStandardOutput: false)
-            let requestID = RequestID.generate()
-            let line = logger.log(.info, "探活：healthy", daemon: .caoServer, requestID: requestID)
+            first.log(.info, "daemon.probe", "探活 cao-server：healthy", fields: ["subject": "cao-daemon"])
 
-            let contents = (try? String(contentsOf: logURL, encoding: .utf8)) ?? ""
-            try require(contents.contains(requestID.value), "日志文件里找不到请求 ID：\(requestID.value)")
-            try require(line.contains("req-"), "日志行里没有可 grep 的请求 ID：\(line)")
+            // 真用 grep 按请求 ID 捞。
+            let grep = try Shell.run("/usr/bin/grep", arguments: ["-c", first.id.rawValue, logURL.path], workingDirectory: URL(fileURLWithPath: "/tmp"))
+            try requireEqual(grep.exitCode, 0, "grep 退出码")
+            try requireEqual(
+                grep.stdout.trimmingCharacters(in: .whitespacesAndNewlines),
+                "2",
+                "按请求 ID grep 出来的行数"
+            )
+
+            let lines = try String(contentsOf: logURL, encoding: .utf8)
+                .split(separator: "\n")
+                .map(String.init)
+                .filter { !$0.isEmpty }
+            let entry = try Shell.jsonObject(lines.last ?? "")
+            try requireEqual(entry["request_id"] as? String ?? "", first.id.rawValue, "日志里的请求 ID")
+            try requireEqual(entry["event"] as? String ?? "", "daemon.probe", "日志事件名")
+            try requireEqual(entry["subject"] as? String ?? "", "cao-daemon", "日志 subject")
         }
     }
 
@@ -73,9 +87,9 @@ enum DaemonChecks {
             guard let spec = specs.first(where: { $0.id == .herdrCore }) else {
                 throw CheckFailure("没有 herdr-core 的描述")
             }
-            let supervisor = DaemonSupervisor(specs: [], logger: DaemonLogger(echoesToStandardOutput: false))
+            let supervisor = DaemonSupervisor(specs: [], logger: Logger(sink: CapturingLogSink()))
             let probe = supervisor.probe(spec)
-            try require(probe.healthy, "hc 探活不健康：\(probe.detail)")
+            try require(probe.healthy, "hc 探活不健康：" + probe.detail)
         }
     }
 
@@ -83,10 +97,11 @@ enum DaemonChecks {
 
     /// 起一个真实的 cao-server 测试实例（独立 CAO_HOME_DIR 与端口，不碰生产数据）：
     /// 杀掉 → 探活不健康且有明确提示 → 由 App 通过 LaunchAgent 重新拉起 → 恢复健康。
+    /// 整条链路的日志必须能按请求 ID 在真实日志文件里 grep 出来。
     private static func realCaoServerCanBeStoppedAndRelaunched(_ runner: CheckRunner) {
         runner.check("真实 cao-server 停掉后能重新拉起") {
             let workDir = FileManager.default.temporaryDirectory
-                .appendingPathComponent("museloop-daemon-checks-\(ProcessInfo.processInfo.processIdentifier)")
+                .appendingPathComponent("museloop-daemon-checks-" + UUID().uuidString)
             let caoHome = workDir.appendingPathComponent("cao-home")
             let agentsDir = caoHome.appendingPathComponent("agent-store")
             try FileManager.default.createDirectory(at: agentsDir, withIntermediateDirectories: true)
@@ -102,7 +117,7 @@ enum DaemonChecks {
                 executablePath: caoPath,
                 arguments: ["--port", "\(port)", "--agents-dir", agentsDir.path],
                 environment: ["CAO_HOME_DIR": caoHome.path],
-                probe: .httpHealth(url: URL(string: "http://127.0.0.1:\(port)/health")!),
+                probe: .httpHealth(baseURL: URL(string: "http://127.0.0.1:\(port)")!),
                 launchAgentLabel: label,
                 startTimeout: 90
             )
@@ -111,7 +126,8 @@ enum DaemonChecks {
                 agentsDirectory: workDir.appendingPathComponent("LaunchAgents"),
                 logsDirectory: workDir.appendingPathComponent("Logs")
             )
-            let supervisor = DaemonSupervisor(specs: [spec], launchAgents: manager, logger: DaemonLogger(echoesToStandardOutput: false))
+            // 用真实日志（票 #5 的 Logger.shared），这样能验证线上日志文件里确实有这条链路。
+            let supervisor = DaemonSupervisor(specs: [spec], launchAgents: manager, logger: .shared)
             defer { manager.unload(label: label) }
 
             // 1. 手动起一个不受 launchd 托管的真实实例
@@ -143,16 +159,28 @@ enum DaemonChecks {
             try require(message != nil, "停掉后没有给出提示文案")
             try require(
                 message?.contains(DaemonID.caoServer.displayName) == true,
-                "提示文案里没有 daemon 名字：\(message ?? "")"
+                "提示文案里没有 daemon 名字：" + (message ?? "")
             )
 
             // 4. 重新拉起：走 LaunchAgent（launchd 常驻），拉到健康为止
-            let relaunched = supervisor.ensureRunning(spec, requestID: .generate())
-            try require(relaunched.health == .healthy, "重新拉起没成功：\(relaunched.detail)")
-            try require(
-                manager.isLoaded(label: label),
-                "重新拉起后 LaunchAgent 没有加载：\(label)"
+            let relaunched = supervisor.ensureRunning()
+            let state = relaunched.first { $0.id == .caoServer }
+            try require(state?.status == .healthy, "重新拉起没成功：" + (state?.detail ?? "没有状态"))
+            try require(manager.isLoaded(label: label), "重新拉起后 LaunchAgent 没有加载：" + label)
+
+            // 5. 这一轮操作的日志必须能在真实日志文件里按请求 ID grep 出来
+            guard let requestID = state?.requestID.rawValue else {
+                throw CheckFailure("状态里没有请求 ID")
+            }
+            let grep = try Shell.run(
+                "/usr/bin/grep",
+                arguments: ["-c", requestID, LogStore.logFileURL.path],
+                workingDirectory: URL(fileURLWithPath: "/tmp")
             )
+            try requireEqual(grep.exitCode, 0, "grep 退出码")
+            let count = Int(grep.stdout.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+            try require(count >= 1, "真实日志文件里按请求 ID grep 不到这次操作的日志：" + requestID)
+            print("      · grep -c " + requestID + " " + LogStore.logFileURL.path + " => " + String(count))
         }
     }
 
@@ -162,16 +190,16 @@ enum DaemonChecks {
     private static func launchAgentKeepsDaemonAliveAfterCrash(_ runner: CheckRunner) {
         runner.check("进程被杀后 LaunchAgent 自动拉起") {
             let workDir = FileManager.default.temporaryDirectory
-                .appendingPathComponent("museloop-keepalive-checks-\(ProcessInfo.processInfo.processIdentifier)")
+                .appendingPathComponent("museloop-keepalive-checks-" + UUID().uuidString)
             try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: workDir) }
 
-            let marker = "museloop-keepalive-marker-\(ProcessInfo.processInfo.processIdentifier)"
+            let marker = "museloop-keepalive-marker-" + UUID().uuidString.prefix(8)
             let label = "com.musey.museloop.checks.keepalive"
             let spec = DaemonSpec(
                 id: .herdrCore,
                 executablePath: "/bin/sh",
-                arguments: ["-c", "while true; do sleep 5; done #\(marker)"],
+                arguments: ["-c", "while true; do sleep 5; done #" + marker],
                 probe: .command(path: "/usr/bin/pgrep", arguments: ["-f", marker]),
                 launchAgentLabel: label,
                 startTimeout: 30
@@ -181,11 +209,11 @@ enum DaemonChecks {
                 agentsDirectory: workDir.appendingPathComponent("LaunchAgents"),
                 logsDirectory: workDir.appendingPathComponent("Logs")
             )
-            let supervisor = DaemonSupervisor(specs: [spec], launchAgents: manager, logger: DaemonLogger(echoesToStandardOutput: false))
+            let supervisor = DaemonSupervisor(specs: [spec], launchAgents: manager, logger: Logger(sink: CapturingLogSink()))
             defer { manager.unload(label: label) }
 
-            let started = supervisor.ensureRunning(spec, requestID: .generate())
-            try require(started.health == .healthy, "常驻进程没起来：\(started.detail)")
+            let started = supervisor.ensureRunning()
+            try require(started.first?.status == .healthy, "常驻进程没起来：" + (started.first?.detail ?? "没有状态"))
             guard let firstPID = manager.runningPID(label: label) else {
                 throw CheckFailure("拿不到 LaunchAgent 进程 PID")
             }
@@ -217,7 +245,7 @@ enum DaemonChecks {
                 throw CheckFailure("没有设置 MUSELOOP_APP_BINARY，跳过")
             }
             let result = try Shell.run(path, arguments: ["--daemon-check"], workingDirectory: URL(fileURLWithPath: "/tmp"))
-            try require(result.exitCode == 0, "--daemon-check 退出码 \(result.exitCode)：\(result.stderr)")
+            try require(result.exitCode == 0, "--daemon-check 退出码 \(result.exitCode)：" + result.stderr)
             let payload = try Shell.jsonObject(result.stdout)
             guard let daemons = payload["daemons"] as? [[String: Any]] else {
                 throw CheckFailure("--daemon-check 的输出里没有 daemons")
@@ -225,6 +253,11 @@ enum DaemonChecks {
             try requireEqual(daemons.count, 2, "daemon 数量")
             for daemon in daemons {
                 try requireEqual(daemon["health"] as? String ?? "", "healthy", "\(daemon["id"] ?? "?") 的健康状态")
+                let requestID = daemon["requestId"] as? String ?? ""
+                try require(
+                    requestID.range(of: "^req_[0-9a-f]{16}$", options: .regularExpression) != nil,
+                    "\(daemon["id"] ?? "?") 的请求 ID 不合规：" + requestID
+                )
             }
         }
     }

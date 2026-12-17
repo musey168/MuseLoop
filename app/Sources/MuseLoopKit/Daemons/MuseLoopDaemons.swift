@@ -64,7 +64,7 @@ public enum MuseLoopDaemons {
                 executablePath: caoPath,
                 arguments: ["--port", "\(caoServerPort)"],
                 environment: inheritedEnvironment(),
-                probe: .httpHealth(url: URL(string: "http://127.0.0.1:\(caoServerPort)/health")!),
+                probe: .httpHealth(baseURL: URL(string: "http://127.0.0.1:\(caoServerPort)")!),
                 launchAgentLabel: "\(launchAgentLabelPrefix).cao-server",
                 startTimeout: 45
             )
@@ -87,7 +87,7 @@ public enum MuseLoopDaemons {
 public enum DaemonAlert {
     /// 有 daemon 不健康时给一句提示；全健康返回 nil。
     public static func message(for states: [DaemonState]) -> String? {
-        let broken = states.filter { $0.health != .healthy }
+        let broken = states.filter { $0.status != .healthy }
         guard !broken.isEmpty else { return nil }
         let names = broken.map(\.displayName).joined(separator: "、")
         return "\(names) 已停止，正在尝试重新拉起"

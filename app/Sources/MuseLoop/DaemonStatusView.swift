@@ -43,16 +43,16 @@ struct DaemonStatusView: View {
             ForEach(model.states, id: \.id) { state in
                 HStack(spacing: 8) {
                     Circle()
-                        .fill(color(for: state.health))
+                        .fill(color(for: state.status))
                         .frame(width: 8, height: 8)
                     Text(state.displayName)
                         .font(.system(size: 13, design: .monospaced))
                         .foregroundColor(palette.color(for: .ink))
-                    Text(state.health == .healthy ? "运行中" : "已停止")
-                        .font(.system(size: 12, weight: state.health == .healthy ? .regular : .semibold))
-                        .foregroundColor(palette.color(for: state.health == .healthy ? .muted : .ink))
+                    Text(state.status == .healthy ? "运行中" : "已停止")
+                        .font(.system(size: 12, weight: state.status == .healthy ? .regular : .semibold))
+                        .foregroundColor(palette.color(for: state.status == .healthy ? .muted : .ink))
                     Spacer()
-                    if state.health != .healthy {
+                    if state.status != .healthy {
                         Button("重新拉起") {
                             model.restart(state.id)
                         }
@@ -66,8 +66,8 @@ struct DaemonStatusView: View {
         .background(palette.color(for: .canvas))
     }
 
-    private func color(for health: DaemonHealth) -> Color {
-        switch health {
+    private func color(for status: DaemonStatus) -> Color {
+        switch status {
         case .healthy: return palette.color(for: .brandBlue)
         case .unhealthy: return palette.color(for: .ink)
         case .unknown: return palette.color(for: .muted)

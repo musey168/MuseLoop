@@ -4,7 +4,7 @@ import Foundation
 public enum DaemonID: String, CaseIterable, Sendable {
     /// CAO 编排服务。
     case caoServer = "cao-server"
-    /// herdr-core 终端保活服务（命令行入口是 `hc`）。
+    /// herdr-core 终端保活服务（命令行入口是 hc）。
     case herdrCore = "herdr-core"
 
     /// 界面上显示的名字。
@@ -14,10 +14,22 @@ public enum DaemonID: String, CaseIterable, Sendable {
         case .herdrCore: return "herdr-core"
         }
     }
+
+    /// 日志里的 subject：这个 daemon 影响谁。
+    public var subject: String {
+        switch self {
+        case .caoServer: return "cao-daemon"
+        case .herdrCore: return "herdr-core"
+        }
+    }
 }
 
-/// 探活结果。
-public enum DaemonHealth: String, Sendable {
+/// 探活状态。
+///
+/// 注意：票 #5 的 Backend/DaemonHealth.swift 里有一个同名概念的结构体
+/// DaemonHealth（一次 HTTP 探活的原始结果），那里的类型负责「探一次拿到什么」，
+/// 这里负责「这个 daemon 现在算不算健康」，两者不重复。
+public enum DaemonStatus: String, Sendable {
     /// 活着并且响应正常。
     case healthy
     /// 没活着，或者活着但不响应。
@@ -30,11 +42,11 @@ public enum DaemonHealth: String, Sendable {
 public struct DaemonState: Equatable, Sendable {
     public let id: DaemonID
     public let displayName: String
-    public let health: DaemonHealth
+    public let status: DaemonStatus
     /// 人话描述：为什么不健康、健康时看了什么。
     public let detail: String
-    /// 这次观测对应的请求 ID，日志里用同一个 ID 串起来。
-    public let requestID: String
+    /// 这次观测对应的请求 ID，日志里用同一个 ID 串起来（票 #5 的规范）。
+    public let requestID: RequestID
     /// 是否由 LaunchAgent 托管（由本 App 拉起过）。
     public let managedByLaunchAgent: Bool
     public let checkedAt: Date
@@ -42,15 +54,15 @@ public struct DaemonState: Equatable, Sendable {
     public init(
         id: DaemonID,
         displayName: String,
-        health: DaemonHealth,
+        status: DaemonStatus,
         detail: String,
-        requestID: String,
+        requestID: RequestID,
         managedByLaunchAgent: Bool,
         checkedAt: Date
     ) {
         self.id = id
         self.displayName = displayName
-        self.health = health
+        self.status = status
         self.detail = detail
         self.requestID = requestID
         self.managedByLaunchAgent = managedByLaunchAgent
@@ -60,9 +72,9 @@ public struct DaemonState: Equatable, Sendable {
 
 /// 探活方式。
 public enum DaemonProbe: Sendable {
-    /// HTTP GET 一个地址，2xx 且响应里含 `"status":"ok"` 才算健康。
-    case httpHealth(url: URL)
-    /// 跑一条命令，退出码 0 才算健康。
+    /// HTTP 探活：走票 #5 的 DaemonHealthProbe（GET /health，200 且 status 为 ok 才算健康）。
+    case httpHealth(baseURL: URL)
+    /// 跑一条命令，退出码 0 才算健康。用于 herdr-core（hc server status --json）。
     case command(path: String, arguments: [String])
 }
 

@@ -11,6 +11,7 @@ struct CheckFailure: Error, CustomStringConvertible {
 /// 约定：一条检查 = 一个公开接口上能观察到的行为，跑的是真实产物，不做 mock。
 final class CheckRunner {
     private var passed = 0
+    private var skipped: [String] = []
     private var failures: [String] = []
 
     /// 跑一条检查，失败时记录原因但不中断，方便一次看到全部结果。
@@ -26,14 +27,20 @@ final class CheckRunner {
         }
     }
 
+    /// 跳过一条检查：跑不了真实依赖的用例显式 skip，不当失败。
+    func skip(_ name: String, _ reason: String) {
+        skipped.append(name)
+        print("SKIP  \(name)：\(reason)")
+    }
+
     /// 汇总结果并返回进程退出码。
     func report() -> Int32 {
         print("")
         if failures.isEmpty {
-            print("全部通过：\(passed) 条")
+            print("全部通过：\(passed) 条" + (skipped.isEmpty ? "" : "，跳过 \(skipped.count) 条"))
             return 0
         }
-        print("失败 \(failures.count) 条，通过 \(passed) 条")
+        print("失败 \(failures.count) 条，通过 \(passed) 条" + (skipped.isEmpty ? "" : "，跳过 \(skipped.count) 条"))
         for failure in failures {
             print("  - \(failure)")
         }

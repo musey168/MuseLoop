@@ -11,13 +11,21 @@ struct MuseLoopApp: App {
     @StateObject private var daemonModel = DaemonStatusModel()
 
     init() {
+        // 启动就记一条：发生了什么、影响谁、从哪查，都在这一条里。
+        let launch = Logger.shared.beginRequest(
+            "app.launch",
+            "MuseLoop 启动",
+            fields: ["subject": "museloop-app", "pid": String(ProcessInfo.processInfo.processIdentifier)]
+        )
         if CommandLine.arguments.contains("--self-check") {
+            launch.log(.info, "app.self_check", "跑自检后退出", fields: ["subject": "museloop-app"])
             print(SelfCheckReport.json())
             exit(0)
         }
         if CommandLine.arguments.contains("--window-check") {
             // 跑起来等窗口真的出现，再报窗口信息，供检查读取真实结果
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                launch.log(.info, "app.window_check", "窗口自检完成", fields: ["subject": "museloop-app"])
                 print(SelfCheckReport.windowJSON())
                 exit(0)
             }
@@ -26,13 +34,13 @@ struct MuseLoopApp: App {
             // 只探活，不拉起：用来确认 App 看到的健康状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).refresh()
             print(SelfCheckReport.daemonJSON(states))
-            exit(states.allSatisfy { $0.health == .healthy } ? 0 : 1)
+            exit(states.allSatisfy { $0.status == .healthy } ? 0 : 1)
         }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()
             print(SelfCheckReport.daemonJSON(states))
-            exit(states.allSatisfy { $0.health == .healthy } ? 0 : 1)
+            exit(states.allSatisfy { $0.status == .healthy } ? 0 : 1)
         }
     }
 
@@ -69,9 +77,9 @@ extension SelfCheckReport {
             "daemons": states.map { state in
                 [
                     "id": state.id.rawValue,
-                    "health": state.health.rawValue,
+                    "health": state.status.rawValue,
                     "detail": state.detail,
-                    "requestId": state.requestID,
+                    "requestId": state.requestID.rawValue,
                     "managedByLaunchAgent": state.managedByLaunchAgent
                 ] as [String: Any]
             }

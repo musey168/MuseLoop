@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import MuseLoopKit
 
 /// 界面上 daemon 状态的数据源：定时探活，出问题时可以手动重新拉起。
@@ -43,7 +44,7 @@ final class DaemonStatusModel: ObservableObject {
         defer { isWorking = false }
         let result = supervisor.restart(spec)
         states = supervisor.refresh()
-        lastActionMessage = result.health == .healthy
+        lastActionMessage = result.status == .healthy
             ? "\(result.displayName) 已重新拉起"
             : "\(result.displayName) 重新拉起失败：\(result.detail)"
     }
