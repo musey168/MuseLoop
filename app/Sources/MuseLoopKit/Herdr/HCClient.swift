@@ -265,10 +265,17 @@ public final class HCClient {
 
     // MARK: - 模板与 keep
 
+    /// 模板启动的等待上限（秒）。
+    ///
+    /// hc 起模板时要等 agent 就绪才把第一条消息送进去；程序一直不就绪时
+    /// 这个调用不会自己回来，所以客户端这边自己加一道上限。
+    public static let templateStartTimeout: TimeInterval = 90
+
     /// 列 hc 模板（`~/.config/herdr-core/templates/<name>.md`）。
     ///
-    /// 模板是「起一个什么角色的 agent」的现成配置：frontmatter 写
-    /// `name` / `description` / `command`，正文是给它的第一条消息。
+    /// 模板是「起一个什么角色的 agent」的现成配置：frontmatter 是逐行的
+    /// `键: 值`（`command` 必填，还有 `description` / `ready` / `submit` / `stop`），
+    /// 正文是给它的第一条消息。模板名取文件名。
     public func templatesList() throws -> [HCTemplate] {
         let object = try call("templates.list")
         let raw = object["templates"] as? [[String: Any]] ?? []
@@ -283,22 +290,22 @@ public final class HCClient {
     ///   - name: terminal 名字（1-32 个 a-z 0-9 - _）。
     ///   - labels: 标签。
     ///   - keep: 失落后是否原地恢复。
-    ///   - timeout: 起进程时最多等多久（秒）。
+    ///   - waitTimeout: 起进程时最多等多久（秒）。缺省用客户端的超时。
     public func terminalRun(
         argv: [String],
         cwd: String? = nil,
         name: String? = nil,
         labels: [String: String] = [:],
         keep: Bool = false,
-        timeout: TimeInterval? = nil
+        waitTimeout: TimeInterval? = nil
     ) throws -> HCTerminal {
         var params: [String: Any] = ["argv": argv]
         if let cwd { params["cwd"] = cwd }
         if let name { params["name"] = name }
         if !labels.isEmpty { params["labels"] = labels }
         if keep { params["keep"] = true }
-        if let timeout { params["timeout"] = Int(timeout) }
-        let object = try call("terminal.run", params, timeout: timeout.map { $0 + 10 })
+        if let waitTimeout { params["timeout"] = Int(waitTimeout) }
+        let object = try call("terminal.run", params, timeout: (waitTimeout ?? timeout) + 10)
         guard let terminal = HCTerminal(json: object) else {
             throw OperationError(
                 location: "在 herdr-core 里起 terminal",
@@ -321,18 +328,38 @@ public final class HCClient {
     ///   - cwd: 工作目录。
     ///   - terminalName: 给这个 terminal 起的名字。
     ///   - keep: 失落后是否原地恢复。
+    ///   - startTimeout: 等 agent 就绪的上限（秒）。
+    /// - Returns: 起好的 terminal（含地址、模板名，以及第一条消息有没有送出去）。
+    /// - Throws: 超过上限时抛 OperationError：terminal 可能已经起来了，只是 agent 一直没就绪。
     public func runTemplate(
         name: String,
         task: String? = nil,
         cwd: String? = nil,
         terminalName: String? = nil,
-        keep: Bool = false
+        keep: Bool = false,
+        startTimeout: TimeInterval = HCClient.templateStartTimeout
     ) throws -> HCTerminal {
         var argv = [name]
         if let task, !task.isEmpty {
             argv.append(task)
         }
-        return try terminalRun(argv: argv, cwd: cwd, name: terminalName, keep: keep)
+        do {
+            return try terminalRun(
+                argv: argv,
+                cwd: cwd,
+                name: terminalName,
+                keep: keep,
+                waitTimeout: startTimeout
+            )
+        } catch let error as OperationError {
+            // 起模板有可能已经起来了，只是 agent 一直没就绪：把话说清楚，别让人以为没起。
+            throw OperationError(
+                location: "按模板 " + name + " 起 terminal",
+                usage: "模板要先等 agent 就绪，hc 才会把第一条消息送进去",
+                nextStep: "看 hc 的 terminal 列表：terminal 可能已经起来了，只是没等到就绪",
+                cause: error.cause
+            )
+        }
     }
 
     /// 设置某个 terminal 的 keep：失落后在原地恢复。

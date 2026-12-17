@@ -128,6 +128,10 @@ public struct HCTerminal {
     public let reason: String?
     /// 程序是被哪个信号结束的。
     public let signal: Int?
+    /// 模板启动时第一条消息有没有送出去。普通命令起的 terminal 没有这个字段。
+    public let firstMessageSent: Bool?
+    /// 第一条消息没送出去的原因（例如程序在就绪前就退出了）。
+    public let firstMessageReason: String?
     /// 终端宽度（列）。服务端没报就是 nil。
     public let cols: Int?
     /// 终端高度（行）。服务端没报就是 nil。
@@ -146,6 +150,8 @@ public struct HCTerminal {
         template: String? = nil,
         reason: String? = nil,
         signal: Int? = nil,
+        firstMessageSent: Bool? = nil,
+        firstMessageReason: String? = nil,
         cols: Int? = nil,
         rows: Int? = nil
     ) {
@@ -161,6 +167,8 @@ public struct HCTerminal {
         self.template = template
         self.reason = reason
         self.signal = signal
+        self.firstMessageSent = firstMessageSent
+        self.firstMessageReason = firstMessageReason
         self.cols = cols
         self.rows = rows
     }
@@ -196,6 +204,8 @@ public struct HCTerminal {
             template: json["template"] as? String,
             reason: json["reason"] as? String,
             signal: (json["signal"] as? NSNumber)?.intValue,
+            firstMessageSent: (json["first_message"] as? [String: Any])?["sent"] as? Bool,
+            firstMessageReason: (json["first_message"] as? [String: Any])?["reason"] as? String,
             cols: (json["cols"] as? NSNumber)?.intValue,
             rows: (json["rows"] as? NSNumber)?.intValue
         )

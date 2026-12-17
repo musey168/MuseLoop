@@ -3,8 +3,9 @@ import MuseLoopKit
 
 /// 「模板」那一页：列 herdr-core 的模板，按模板起一个 terminal，并能给它开保活。
 ///
-/// 模板住在 ~/.config/herdr-core/templates/<name>.md：一个角色该用什么命令、
-/// 第一句话说什么，都写在里面。界面只做两件事——挑一个模板、给它一件事。
+/// 模板住在 ~/.config/herdr-core/templates/<name>.md：frontmatter 逐行写
+/// `command`（必填）与 `description` 等，正文写给它的第一条消息。
+/// 界面只做两件事——挑一个模板、给它一件事。
 struct TemplatesView: View {
     /// 数据源。
     @ObservedObject var model: TemplatesModel
@@ -58,7 +59,7 @@ struct TemplatesView: View {
                 Text("还没有模板")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("在 ~/.config/herdr-core/templates 里放一个 <名字>.md，frontmatter 写 name、description、command，正文写给它的第一条消息。")
+                Text("在 ~/.config/herdr-core/templates 里放一个 <名字>.md，frontmatter 写 command 与 description，正文写给它的第一条消息。")
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
@@ -79,6 +80,12 @@ struct TemplatesView: View {
             }
         case .loaded:
             VStack(alignment: .leading, spacing: 10) {
+                if let warning = model.errorMessage {
+                    Text("上次刷新没成功（" + warning + "），下面还是上一次读到的。")
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 templateList
                 launcher
                 startedList
@@ -86,7 +93,7 @@ struct TemplatesView: View {
         }
     }
 
-    /// 模板清单：名字、说明、命令。
+    /// 模板清单：名字、说明、命令。点一行是选中它。
     private var templateList: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(model.templates) { template in
@@ -94,6 +101,9 @@ struct TemplatesView: View {
                     model.selectedTemplateName = template.name
                 } label: {
                     HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: model.selectedTemplateName == template.name ? "largecircle.fill.circle" : "circle")
+                            .font(.system(size: 11))
+                            .foregroundColor(palette.color(for: .muted))
                         Text(template.name)
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .foregroundColor(palette.color(for: .ink))
@@ -132,6 +142,9 @@ struct TemplatesView: View {
                 TextField("例如：只读地审一遍 app/Sources", text: $model.task)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12))
+                Toggle("保活", isOn: $model.keepOnLaunch)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 11))
                 Button("启动") {
                     model.start()
                 }
@@ -145,11 +158,18 @@ struct TemplatesView: View {
                 TextField("空 = 当前目录", text: $model.workingDirectory)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12))
-                if let message = model.statusMessage {
-                    Text(message)
-                        .font(.system(size: 11))
-                        .foregroundColor(palette.color(for: .muted))
-                }
+            }
+            if let message = model.statusMessage {
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let message = model.startErrorMessage {
+                Text("起不起来：" + message)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -159,9 +179,15 @@ struct TemplatesView: View {
     private var startedList: some View {
         if !model.startedTerminals.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text("这次起过的 terminal")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(palette.color(for: .ink))
+                HStack(spacing: 6) {
+                    Text("这次起过的 terminal")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(palette.color(for: .ink))
+                    Button("刷新状态") {
+                        model.refreshStarted()
+                    }
+                    .font(.system(size: 11))
+                }
                 ForEach(model.startedTerminals, id: \.address) { terminal in
                     HStack(spacing: 8) {
                         Text(terminal.address)
@@ -175,41 +201,15 @@ struct TemplatesView: View {
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundColor(palette.color(for: .muted))
                         }
+                        if let reason = terminal.reason, !reason.isEmpty {
+                            Text(reason)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundColor(palette.color(for: .muted))
+                        }
                         Spacer()
                         KeepSwitch(target: .hcAddress(terminal.address), initialKeep: terminal.keep, palette: palette)
                     }
                 }
-            }
-        }
-    }
-}
-
-/// 保活开关：一个 terminal 的 keep。
-struct KeepSwitch: View {
-    /// 数据源。
-    @StateObject private var model: KeepModel
-    private let palette: BrandPalette
-
-    init(target: KeepModel.Target, initialKeep: Bool = false, palette: BrandPalette? = nil) {
-        _model = StateObject(wrappedValue: KeepModel(target: target, initialKeep: initialKeep))
-        self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
-    }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Toggle("保活", isOn: Binding(
-                get: { model.isOn },
-                set: { model.setKeep($0) }
-            ))
-            .toggleStyle(.checkbox)
-            .font(.system(size: 11))
-            .disabled(model.isWorking)
-            .onAppear { model.refresh() }
-            if let message = model.errorMessage {
-                Text(message)
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

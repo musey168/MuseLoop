@@ -5,7 +5,9 @@ import MuseLoopKit
 /// 界面上「模板」那一页的数据源。
 ///
 /// 模板是 herdr-core 的模板（`~/.config/herdr-core/templates/<name>.md`）：
-/// 选一个角色、给一件事，herdr-core 起一个 terminal 并把这件事发给它。
+/// 选一个角色、给一件事，herdr-core 起一个 terminal，把模板正文与这件事
+/// 作为第一条消息送进去。
+///
 /// 模板起的 terminal 不归 CAO 管，所以这一页自己记着起过的那些。
 @MainActor
 final class TemplatesModel: ObservableObject {
@@ -23,13 +25,22 @@ final class TemplatesModel: ObservableObject {
     @Published var task: String = ""
     /// 起 terminal 时用的工作目录。空串表示用当前目录。
     @Published var workingDirectory: String = ""
+    /// 起 terminal 时是否顺便开保活（keep）：丢了以后原地恢复。
+    @Published var keepOnLaunch: Bool = false
     /// 刚起好的 terminal 的说明（人话）。
     @Published private(set) var statusMessage: String?
+    /// 起 terminal 失败时的说明（人话）。
+    @Published private(set) var startErrorMessage: String?
 
     private let service: TemplateService
+    private let hcClient: HCClient
 
-    init(service: TemplateService = TemplateService()) {
+    init(
+        service: TemplateService = TemplateService(),
+        hcClient: HCClient = HCClient.fromEnvironment()
+    ) {
         self.service = service
+        self.hcClient = hcClient
     }
 
     /// 选中的模板对象。
@@ -47,11 +58,13 @@ final class TemplatesModel: ObservableObject {
         case loaded
     }
 
-    /// 当前状态。
+    /// 当前状态。有模板时以内容为准（读失败只当警告，不遮住已经读到的内容）。
     var state: State {
-        if isLoading { return .loading }
-        if let errorMessage { return .failed(errorMessage) }
-        if templates.isEmpty { return .empty }
+        if isLoading && templates.isEmpty { return .loading }
+        if templates.isEmpty {
+            if let errorMessage { return .failed(errorMessage) }
+            return .empty
+        }
         return .loaded
     }
 
@@ -76,24 +89,45 @@ final class TemplatesModel: ObservableObject {
     /// 按选中的模板起一个 terminal。
     func start() {
         guard let template = selectedTemplate else {
-            statusMessage = "先选一个模板"
+            startErrorMessage = "先选一个模板"
             return
         }
         let task = self.task
         let cwd = workingDirectory.isEmpty ? nil : workingDirectory
+        let keep = self.keepOnLaunch
         let service = self.service
         statusMessage = nil
+        startErrorMessage = nil
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             do {
-                let terminal = try service.start(template: template, task: task, cwd: cwd)
+                let terminal = try service.start(template: template, task: task, cwd: cwd, keep: keep)
                 DispatchQueue.main.async {
                     self?.startedTerminals.insert(terminal, at: 0)
-                    self?.statusMessage = "起了 terminal " + terminal.address
+                    self?.statusMessage = Self.describeStart(terminal)
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self?.statusMessage = Self.describe(error)
+                    self?.startErrorMessage = Self.describe(error)
                 }
+            }
+        }
+    }
+
+    /// 重新读一遍起过的 terminal：看它们现在活着还是丢了、keep 开着没有。
+    func refreshStarted() {
+        let addresses = startedTerminals.map { $0.address }
+        guard !addresses.isEmpty else { return }
+        let hcClient = self.hcClient
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var updated: [HCTerminal] = []
+            for address in addresses {
+                if let terminal = try? hcClient.terminalGet(address) {
+                    updated.append(terminal)
+                }
+            }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.startedTerminals = updated
             }
         }
     }
@@ -125,6 +159,27 @@ final class TemplatesModel: ObservableObject {
             "读 hc 模板清单失败：" + message,
             fields: ["subject": "herdr-core"]
         )
+    }
+
+    /// 起好之后的说明：第一条消息送出去没有，是这页最该让人看到的事。
+    static func describeStart(_ terminal: HCTerminal) -> String {
+        var text = "起了 terminal " + terminal.address
+        if let template = terminal.template {
+            text += "（模板 " + template + "）"
+        }
+        if let sent = terminal.firstMessageSent {
+            if sent {
+                text += "：第一条消息已送出"
+            } else if let reason = terminal.firstMessageReason, !reason.isEmpty {
+                text += "：第一条消息没送出去（" + reason + "）"
+            } else {
+                text += "：第一条消息没送出去"
+            }
+        }
+        if terminal.keep {
+            text += "；已开保活"
+        }
+        return text
     }
 
     /// 把错误翻成人话。

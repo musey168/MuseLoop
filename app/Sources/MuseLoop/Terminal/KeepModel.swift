@@ -92,9 +92,16 @@ final class KeepModel: ObservableObject {
             } catch {
                 DispatchQueue.main.async {
                     self?.isWorking = false
-                    self?.errorMessage = SessionListModel.describe(error)
+                    self?.errorMessage = KeepModel.describe(error)
                 }
             }
         }
+    }
+
+    /// 把错误翻成人话。
+    static func describe(_ error: Error) -> String {
+        if let operationError = error as? OperationError { return operationError.description }
+        if let rpcError = error as? HCRPCError { return rpcError.description }
+        return String(describing: error)
     }
 }
