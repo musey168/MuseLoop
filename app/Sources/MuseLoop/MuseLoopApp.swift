@@ -229,6 +229,14 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--inbox-check") {
+            // 无界面真跑一遍收件箱与回执（票 #20）：真读 inbox、真判未读已读、真发一条。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = InboxSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--workflow-list-check") {
             // 无界面读一遍 workflow 与运行：打印真实状态后退出。
             do {
@@ -266,6 +274,13 @@ struct MuseLoopApp: App {
         if CommandLine.arguments.contains("--plan-approval-ui-check") {
             // 真跑界面上的那条路：拦下、批准并运行、拒绝并留痕（票 #33）。
             let summary = PlanApprovalSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--notification-check") {
+            // 通知自检（票 #22）：真的连 cao-server、真的派发通知、真的跳回会话，
+            // 打印真实结果后退出。
+            let summary = NotificationSelfCheck.run()
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }

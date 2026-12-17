@@ -197,6 +197,8 @@ struct WelcomeView: View {
         .onChange(of: sessionListModel.snapshot) { _ in
             // 列表读回来之后，把上次的 terminal 自动打开，画面就看回来了。
             restoreRecentTerminal()
+            // 从通知跳回来的 terminal：把它的画面也打开（票 #22）。
+            openPendingTerminal()
             // 最近会话可能被菜单栏改过：跟着 App 状态刷新一次。
             recentSessionName = stateStore.load().recentSessionName
         }
@@ -263,6 +265,28 @@ struct WelcomeView: View {
     private func recordRecentSession(_ name: String) {
         recentSessionName = name
         stateStore.recordRecentSession(name)
+    }
+
+    /// 从通知跳回来的 terminal：打开它的画面（票 #22）。
+    ///
+    /// 通知带回来的 terminal 标识写在 App 状态里；列表里认出来就打开，
+    /// 认不出来（terminal 已经结束）就留着不动，不乱跳。
+    private func openPendingTerminal() {
+        guard let terminalID = stateStore.load().pendingTerminalID, !terminalID.isEmpty else { return }
+        guard let terminal = sessionListModel.displayTerminals
+            .first(where: { $0.caoTerminalID == terminalID })?
+            .caoTerminal else { return }
+        stateStore.update { state in
+            state.pendingTerminalID = nil
+        }
+        openedSheet = .terminal(terminal)
+        recordRecentSession(terminal.sessionName)
+        Logger.shared.log(
+            .info,
+            "app.notification.terminal_opened",
+            "从通知打开了 terminal " + String(terminal.id.prefix(8)),
+            fields: ["subject": "museloop-app", "terminal": String(terminal.id.prefix(8))]
+        )
     }
 
     /// 上次打开过的 terminal：这次自动打开，画面直接看回来。
