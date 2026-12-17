@@ -79,6 +79,11 @@ struct MuseLoopChecksMain {
             PlanApprovalChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--fleet") {
+            // 只跑 fleet 概况与 worker 列表的检查（票 #11）。
+            FleetChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--workflows") {
             // 只跑 workflow 列表、启动运行与删除的检查。
             WorkflowListChecks.run(runner)
@@ -153,6 +158,8 @@ struct MuseLoopChecksMain {
         TaskDeliveryChecks.run(runner)
         // 票 #14：断线重连与静默失败防护的检查（真终端、真 agent）。
         TerminalReconnectChecks.run(runner)
+        // 票 #11：fleet 概况与 worker 列表的检查（真 cao-server）。
+        FleetChecks.run(runner)
         exit(runner.report())
     }
 

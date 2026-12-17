@@ -7,7 +7,8 @@ import MuseLoopKit
 /// 现在有这几块内容：CAO session 与 terminal 列表、workflow 与运行、
 /// memory 面板（看、搜、导出长期记忆）、系统页
 /// （承载 CAO 命令行独有能力的那一页，靠起 cao 子进程跑），
-/// 以及 machine 管理页（管理 herdr-core 记住的另一台机器）。
+/// machine 管理页（管理 herdr-core 记住的另一台机器），
+/// 以及 fleet 页（CAO 多节点 worker 的概况与列表，票 #11）。
 struct WelcomeView: View {
     /// 工作区里的两块内容。
     enum WorkspaceTab: String, CaseIterable, Identifiable {
@@ -23,6 +24,8 @@ struct WelcomeView: View {
         case profiles
         /// memory 页：看、搜、导出长期记忆。
         case memory
+        /// fleet 页：多节点 worker 的概况与列表（票 #11）。
+        case fleet
 
         var id: String { self.rawValue }
 
@@ -35,6 +38,7 @@ struct WelcomeView: View {
             case .machines: return "machine"
             case .profiles: return "Profile"
             case .memory: return "记忆"
+            case .fleet: return "fleet"
             }
         }
     }
@@ -47,6 +51,7 @@ struct WelcomeView: View {
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
     @StateObject private var memoryPanelModel = MemoryPanelModel()
+    @StateObject private var fleetModel = FleetModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 当前打开的详情面板。终端画面与运行详情共用一个 sheet。
     @State private var openedSheet: DetailSheet?
@@ -109,6 +114,9 @@ struct WelcomeView: View {
                     onOpenRun: { openedSheet = .run($0) },
                     palette: palette
                 )
+            } else if tab == .fleet {
+                // fleet：多节点 worker 的概况与列表（票 #11）。
+                FleetView(model: fleetModel, palette: palette)
             } else if tab == .machines {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)
