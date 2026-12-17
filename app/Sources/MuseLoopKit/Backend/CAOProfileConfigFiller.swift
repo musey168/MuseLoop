@@ -9,7 +9,11 @@ import Foundation
 /// 3. 都没有时，从候选值池里挑第一个能匹配 pattern 的；
 /// 4. 挑不出来就返回 nil（调用方据此说明这模板跑不了）。
 public enum CAOProfileConfigFiller {
-    /// 候选值池：覆盖常见的名字、区域、地址、数字与布尔。
+    /// 候选值池：覆盖常见的名字、区域、地址、ARN、数字与布尔。
+    ///
+    /// 票 #48：池子里要能凑出模板 schema 里那些带 pattern 的字段
+    /// （例如 Step Functions 的状态机 ARN）。凑不出来时以前是「这个模板配不出来」
+    /// 然后被悄悄跳过——用户以为模板都能装，实际有一个装不了。
     public static let candidates: [String] = [
         "demo",
         "sample",
@@ -18,6 +22,12 @@ public enum CAOProfileConfigFiller {
         "cn-north-1",
         "https://sqs.us-east-1.amazonaws.com/123456789012/demo",
         "https://example.com/123456789012/demo",
+        "arn:aws:states:us-east-1:123456789012:stateMachine:demo",
+        "arn:aws:sqs:us-east-1:123456789012:demo",
+        "arn:aws:s3:::demo-bucket",
+        "demo-table",
+        "demo-bucket",
+        "demo-queue",
         "10",
         "300",
         "true",
@@ -62,10 +72,15 @@ public enum CAOProfileConfigFiller {
             break
         }
         // 有 pattern 就要按 pattern 挑值：随手填的候选值多半不合服务端的要求。
+        //
+        // 票 #48：必须整个字符串都符合 pattern。只匹配上一段是不够的：
+        // pattern 是 "arn" 时 "not-an-arn" 也「匹配得上」，
+        // 挑出来的值到了服务端会被拒（静默算错）。
         if let pattern = field.pattern {
             guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
             let range = NSRange(candidate.startIndex..<candidate.endIndex, in: candidate)
-            return regex.firstMatch(in: candidate, options: [], range: range) != nil
+            guard let match = regex.firstMatch(in: candidate, options: [], range: range) else { return false }
+            return match.range == range
         }
         return true
     }

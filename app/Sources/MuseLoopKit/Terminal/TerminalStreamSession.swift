@@ -232,6 +232,28 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
         }
     }
 
+    /// 把排队中、还没送出去的帧交回上层。
+    ///
+    /// 票 #48：以前这些帧在连接关闭时被直接丢掉，用户以为字打进去了，
+    /// 实际上什么都没送到。交回 onSendFailure 之后，上层可以重排
+    /// （见 TerminalStreamCoordinator 的 handleSendFailure）。
+    private func reportPendingFrames() {
+        lock.lock()
+        let frames = pendingFrames
+        pendingFrames.removeAll()
+        lock.unlock()
+        guard !frames.isEmpty else { return }
+        logger.log(
+            .warn,
+            "terminal.input.pending_failed",
+            "连接断了，排队里没送出去的输入已经交回上层",
+            fields: ["frames": String(frames.count)]
+        )
+        for frame in frames {
+            onSendFailure?(frame)
+        }
+    }
+
     /// 心跳：发一个 ping，等 pong。
     ///
     /// - Parameter completion: true 表示 pong 回来了；false 表示超时或连接已经关了。
@@ -277,7 +299,6 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
         }
         closed = true
         opened = false
-        pendingFrames.removeAll()
         let task = self.task
         let session = self.session
         self.task = nil
@@ -285,6 +306,8 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
         lock.unlock()
         task?.cancel(with: .goingAway, reason: nil)
         session?.invalidateAndCancel()
+        // 票 #48：排队里的帧还没送出去，必须交回上层，不能凭空消失。
+        reportPendingFrames()
     }
 
     /// 关掉连接。重复调用没有副作用。
@@ -296,7 +319,6 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
         }
         closed = true
         opened = false
-        pendingFrames.removeAll()
         let task = self.task
         let session = self.session
         self.task = nil
@@ -304,6 +326,8 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
         lock.unlock()
         task?.cancel(with: .goingAway, reason: nil)
         session?.invalidateAndCancel()
+        // 票 #48：排队里的帧还没送出去，必须交回上层，不能凭空消失。
+        reportPendingFrames()
     }
 
     // MARK: - URLSessionWebSocketDelegate
@@ -323,6 +347,35 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
             deliver(frame)
         }
         onOpen?(self)
+    }
+
+    /// 连接建立失败（连不上、被拒、握手超时）。
+    ///
+    /// 票 #48：连不上时排队里的帧也不会有人再送了，必须交回上层。
+    public func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didCompleteWithError error: Error?
+    ) {
+        lock.lock()
+        let wasOpen = opened
+        closed = true
+        opened = false
+        lock.unlock()
+        guard let error else {
+            // 正常关闭：didCloseWithProtocol 已经通知过上层了。
+            return
+        }
+        if !wasOpen {
+            logger.log(
+                .warn,
+                "terminal.connect.failed",
+                "终端实时通道连不上：" + String(describing: error),
+                fields: [:]
+            )
+        }
+        reportPendingFrames()
+        onClose?(self)
     }
 
     /// 服务端关掉连接。
