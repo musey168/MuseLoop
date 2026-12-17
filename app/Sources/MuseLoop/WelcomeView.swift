@@ -26,6 +26,8 @@ struct WelcomeView: View {
         case memory
         /// fleet 页：多节点 worker 的概况与列表（票 #11）。
         case fleet
+        /// flow 页：列出所有 flow（定时流程），能启用、停用、立即运行。
+        case flows
 
         var id: String { self.rawValue }
 
@@ -39,6 +41,7 @@ struct WelcomeView: View {
             case .profiles: return "Profile"
             case .memory: return "记忆"
             case .fleet: return "fleet"
+            case .flows: return "flow"
             }
         }
     }
@@ -52,6 +55,7 @@ struct WelcomeView: View {
     @StateObject private var profileListModel = ProfileListModel()
     @StateObject private var memoryPanelModel = MemoryPanelModel()
     @StateObject private var fleetModel = FleetModel()
+    @StateObject private var flowListModel = FlowListModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 当前打开的详情面板。终端画面与运行详情共用一个 sheet。
     @State private var openedSheet: DetailSheet?
@@ -120,6 +124,9 @@ struct WelcomeView: View {
             } else if tab == .machines {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)
+            } else if tab == .flows {
+                // flow 列表：能看有哪些 flow、能启用、能停用、能立即运行一次。
+                FlowListView(model: flowListModel, palette: palette)
             } else {
                 SystemPageView(model: systemPageModel, settingsModel: systemSettingsModel, palette: palette)
             }
@@ -142,6 +149,8 @@ struct WelcomeView: View {
             restoreAppState()
             // 同时读一遍 machine 列表（herdr-core 记住的那些机器）。
             machineListModel.refresh()
+            // 同时读一遍 flow 列表（定时流程）。
+            flowListModel.refresh()
         }
         .onDisappear {
             sessionListModel.stop()

@@ -156,6 +156,20 @@ enum LiveBaseline {
                 : "共 " + String(clientNames.count) + " 台：" + clientNames.joined(separator: ",")
         })
 
+        // 9. flow 列表可读（只读，不建也不跑）
+        outcomes.append(check("cao-server 的 flow 列表可读", requiresLive: true) {
+            let flows = try getArray("/flows")
+            for flow in flows {
+                let name = flow["name"] as? String ?? ""
+                try require(!name.isEmpty, "有一条 flow 缺名字")
+                try require(!((flow["schedule"] as? String ?? "").isEmpty), "flow " + name + " 缺时间表")
+                try require(flow["enabled"] != nil, "flow " + name + " 没有启用状态")
+            }
+            return flows.isEmpty
+                ? "（当前没有 flow）"
+                : "共 " + String(flows.count) + " 个 flow"
+        })
+
         return outcomes
     }
 
