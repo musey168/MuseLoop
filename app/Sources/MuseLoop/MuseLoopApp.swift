@@ -15,6 +15,8 @@ struct MuseLoopApp: App {
     private let layout = WindowLayoutController()
 
     init() {
+        // 启动探针（票 #8）：开着就开跑，报启动耗时与常驻内存。
+        StartupProbe.startIfEnabled()
         // 启动就记一条：发生了什么、影响谁、从哪查，都在这一条里。
         let launch = Logger.shared.beginRequest(
             "app.launch",
