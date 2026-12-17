@@ -69,6 +69,11 @@ struct MuseLoopChecksMain {
             WorkflowListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--plugins") {
+            // 只跑插件列表、校验与删除的检查（票 #36）。
+            PluginChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--new-session") {
             // 只跑新建 CAO session 的检查。
             NewSessionChecks.run(runner)
@@ -86,6 +91,8 @@ struct MuseLoopChecksMain {
         // 票 #27 的 workflow 列表、启动运行与删除检查也要保留。
         NewSessionChecks.run(runner)
         WorkflowListChecks.run(runner)
+        // 票 #36 的插件管理检查也是真实行为检查，一并保留。
+        PluginChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
         // 票 #45 的 machine 管理检查（真实 hc，不 mock）。

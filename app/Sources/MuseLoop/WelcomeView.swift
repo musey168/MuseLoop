@@ -20,6 +20,8 @@ struct WelcomeView: View {
         case machines
         /// profile 页：列出所有 profile，从模板安装或新建。
         case profiles
+        /// 插件页：列出已装插件，校验插件来源，删除插件。
+        case plugins
 
         var id: String { self.rawValue }
 
@@ -31,6 +33,7 @@ struct WelcomeView: View {
             case .system: return "系统页"
             case .machines: return "machine"
             case .profiles: return "Profile"
+            case .plugins: return "插件"
             }
         }
     }
@@ -41,6 +44,7 @@ struct WelcomeView: View {
     @StateObject private var systemPageModel = SystemPageModel()
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
+    @StateObject private var pluginListModel = PluginListModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
     @State private var openedTerminal: CAOTerminalSummary?
@@ -91,6 +95,9 @@ struct WelcomeView: View {
             } else if tab == .machines {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)
+            } else if tab == .plugins {
+                // 插件管理：已装插件、校验插件来源、删除插件。
+                PluginListView(model: pluginListModel, palette: palette)
             } else {
                 SystemPageView(model: systemPageModel, palette: palette)
             }
@@ -109,6 +116,8 @@ struct WelcomeView: View {
             workflowListModel.start()
             // 同时读一遍 machine 列表（herdr-core 记住的那些机器）。
             machineListModel.refresh()
+            // 同时读一遍已装插件列表。
+            pluginListModel.refresh()
         }
         .onDisappear {
             sessionListModel.stop()
