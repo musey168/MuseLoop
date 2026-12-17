@@ -92,6 +92,8 @@ public struct CAOTerminalSummary: Equatable, Sendable, Identifiable {
     public let id: String
     /// 所属 CAO session 名。
     public let sessionName: String
+    /// CAO 的窗口名（hc 后端下 tmux_window 存的就是它）。
+    public let windowName: String?
     /// provider（命令行适配层）名。
     public let provider: String
     /// profile 名。
@@ -112,6 +114,7 @@ public struct CAOTerminalSummary: Equatable, Sendable, Identifiable {
     public init(
         id: String,
         sessionName: String,
+        windowName: String? = nil,
         provider: String,
         agentProfile: String,
         description: String? = nil,
@@ -123,6 +126,7 @@ public struct CAOTerminalSummary: Equatable, Sendable, Identifiable {
     ) {
         self.id = id
         self.sessionName = sessionName
+        self.windowName = windowName
         self.provider = provider
         self.agentProfile = agentProfile
         self.description = description
@@ -140,6 +144,7 @@ public struct CAOTerminalSummary: Equatable, Sendable, Identifiable {
         self.init(
             id: id,
             sessionName: sessionName,
+            windowName: json["tmux_window"] as? String,
             provider: json["provider"] as? String ?? "",
             agentProfile: json["agent_profile"] as? String ?? "default",
             description: json["description"] as? String,
