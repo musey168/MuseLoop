@@ -133,26 +133,26 @@ struct ProfileEditorView: View {
             HStack(spacing: 6) {
                 TextField("参数名", text: $model.rows[index].name)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 150)
+                    .frame(width: 130)
                 Picker("", selection: $model.rows[index].type) {
                     ForEach(CAOProfileParams.ParamType.allCases, id: \.rawValue) { type in
                         Text(type.rawValue).tag(type.rawValue)
                     }
                 }
                 .labelsHidden()
-                .frame(width: 90)
+                .frame(width: 80)
                 Toggle("必填", isOn: $model.rows[index].required)
                     .labelsHidden()
                     .toggleStyle(.checkbox)
                 TextField("默认值", text: $model.rows[index].defaultValue)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 110)
+                    .frame(width: 95)
                 TextField("允许取值（逗号分隔）", text: $model.rows[index].allowedText)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 170)
+                    .frame(width: 150)
                 TextField("说明", text: $model.rows[index].description)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 150)
+                    .frame(width: 130)
                 Button("删") {
                     model.rows.remove(at: index)
                 }
