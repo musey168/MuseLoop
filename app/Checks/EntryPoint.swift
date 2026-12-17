@@ -129,6 +129,11 @@ struct MuseLoopChecksMain {
             WorkflowRunDetailChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--step-terminal") {
+            // 只跑步骤终端（实时画面、与主终端一致、结束后状态）的检查。
+            StepTerminalChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--flows") {
             // 只跑 flow 列表、启用、停用与立即运行的检查（票 #35）。
             FlowListChecks.run(runner)
@@ -177,6 +182,8 @@ struct MuseLoopChecksMain {
         PlanApprovalChecks.run(runner)
         // 票 #28 的运行详情检查也要保留。
         WorkflowRunDetailChecks.run(runner)
+        // 票 #29 的步骤终端检查也要保留。
+        StepTerminalChecks.run(runner)
         // 票 #35 的 flow 列表、启用、停用与立即运行检查也是真实行为检查，一并保留。
         FlowListChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。

@@ -22,6 +22,8 @@ final class WorkflowRunDetailModel: ObservableObject {
 
     private let detailClient: CAOWorkflowRunDetailClient
     private var timer: Timer?
+    /// 每一步的终端（票 #29）：按步骤标识存，界面按这个取。
+    private var stepTerminals: [String: StepTerminalModel] = [:]
     /// 自动刷新间隔。运行状态会自己变，定时重读才看得出变化。
     private let refreshInterval: TimeInterval
 
@@ -60,10 +62,19 @@ final class WorkflowRunDetailModel: ObservableObject {
         startTimer()
     }
 
-    /// 停止定时刷新。
+    /// 停止定时刷新（连带把各步骤的终端收掉）。
     func stop() {
         timer?.invalidate()
         timer = nil
+        for terminal in stepTerminals.values {
+            terminal.stop()
+        }
+        stepTerminals.removeAll()
+    }
+
+    /// 某个步骤的终端画面数据源。没有这一项时返回 nil（这一步没有终端）。
+    func stepTerminal(for step: CAOWorkflowStepDetail) -> StepTerminalModel? {
+        stepTerminals[step.id]
     }
 
     /// 手动刷新：重新读一遍 CAO。
@@ -88,6 +99,7 @@ final class WorkflowRunDetailModel: ObservableObject {
     /// 读到新详情。
     private func apply(detail: CAOWorkflowRunDetail) {
         self.detail = detail
+        updateStepTerminals(detail: detail)
         self.errorMessage = nil
         self.isLoading = false
         self.lastUpdated = Date()
@@ -102,6 +114,22 @@ final class WorkflowRunDetailModel: ObservableObject {
                 "steps": String(detail.steps.count)
             ]
         )
+    }
+
+    /// 把每一步的最新状态喂给它的终端（票 #29）。
+    ///
+    /// 终端标识、步骤状态都是 CAO 告诉运行详情的，这里只负责转交。
+    private func updateStepTerminals(detail: CAOWorkflowRunDetail) {
+        for step in detail.steps {
+            let terminal: StepTerminalModel
+            if let existing = stepTerminals[step.id] {
+                terminal = existing
+            } else {
+                terminal = StepTerminalModel(runID: detail.runID, stepID: step.id)
+                stepTerminals[step.id] = terminal
+            }
+            terminal.update(step: step)
+        }
     }
 
     /// 读失败：保留上一次的内容，错误单独呈现。

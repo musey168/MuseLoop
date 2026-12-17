@@ -302,6 +302,13 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--step-terminal-check") {
+            // 真跑界面上的步骤终端数据源：连实时流、收画面、记录状态变化（票 #29）。
+            let runID = CommandLine.arguments.last(where: { $0.hasPrefix("run-") })
+            let summary = StepTerminalSelfCheck.run(runID: runID)
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--flow-list-check") {
             // 无界面读一遍 flow 列表：打印真实状态后退出。
             do {

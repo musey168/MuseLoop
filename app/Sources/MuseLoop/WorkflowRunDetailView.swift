@@ -172,6 +172,10 @@ struct WorkflowRunDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            // 步骤终端：这一项跑在哪个 terminal 上都能看实时画面（票 #29）。
+            if let terminal = model.stepTerminal(for: step) {
+                StepTerminalView(model: terminal, palette: palette)
+            }
             // 步骤输出：完整显示，不截断。
             if !step.outputText.isEmpty {
                 outputBlock(title: "输出", text: step.outputText)
