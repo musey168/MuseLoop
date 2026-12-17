@@ -44,6 +44,11 @@ struct MuseLoopChecksMain {
             TerminalMapChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--startup-perf") {
+            // 只跑启动耗时与常驻内存基线（票 #8）。
+            StartupPerfChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-render") {
             // 只跑终端渲染的实测检查：验收时不用等整套护栏。
             TerminalRenderChecks.run(runner)
@@ -160,6 +165,8 @@ struct MuseLoopChecksMain {
         InboxChecks.run(runner)
         // 票 #14：断线重连与静默失败防护的检查（真终端、真 agent）。
         TerminalReconnectChecks.run(runner)
+        // 票 #8：启动耗时与常驻内存基线（真拉起打包好的 App 量数字）。
+        StartupPerfChecks.run(runner)
         exit(runner.report())
     }
 
