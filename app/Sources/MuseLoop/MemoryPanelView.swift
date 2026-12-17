@@ -10,10 +10,26 @@ struct MemoryPanelView: View {
     @ObservedObject var model: MemoryPanelModel
     /// 导出时选的作用域与归属（同一个 (scope, scope_id) 组合）。
     @State private var exportTargetIndex: Int = 0
+    /// 视图模式：列表还是关系图（对应 CAO Web UI 的 List / Graph 切换）。
+    @State private var viewMode: MemoryViewMode
+    /// 关系图的数据源。
+    @StateObject private var graphModel: MemoryGraphModel
     private let palette: BrandPalette
 
-    init(model: MemoryPanelModel, palette: BrandPalette? = nil) {
+    /// - Parameters:
+    ///   - model: 记忆面板的数据源（票 #25 的模型）。
+    ///   - palette: 品牌配色。
+    ///   - initialViewMode: 初始显示哪一页（渲染自检要直接看关系图那一页）。
+    ///   - graphModel: 关系图的数据源（渲染自检要注入已经读好的那个）。
+    init(
+        model: MemoryPanelModel,
+        palette: BrandPalette? = nil,
+        initialViewMode: MemoryViewMode = .list,
+        graphModel: MemoryGraphModel? = nil
+    ) {
         self.model = model
+        _viewMode = State(initialValue: initialViewMode)
+        _graphModel = StateObject(wrappedValue: graphModel ?? MemoryGraphModel())
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
@@ -66,6 +82,14 @@ struct MemoryPanelView: View {
     /// 作用域与类型过滤。
     private var filters: some View {
         HStack(spacing: 8) {
+            Picker("", selection: $viewMode) {
+                ForEach(MemoryViewMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 160)
             Picker("", selection: $model.scopeFilter) {
                 Text("全部作用域").tag("")
                 ForEach(model.availableScopes, id: \.self) { scope in
@@ -126,6 +150,25 @@ struct MemoryPanelView: View {
 
     @ViewBuilder
     private var content: some View {
+        if viewMode == .graph {
+            graphContent
+        } else {
+            listContent
+        }
+    }
+
+    /// 关系图那一页。
+    @ViewBuilder
+    private var graphContent: some View {
+        MemoryGraphView(model: graphModel, palette: palette)
+            .task(id: model.displayedEntries.map { $0.id }.joined(separator: "|")) {
+                graphModel.reload(entries: model.displayedEntries)
+            }
+    }
+
+    /// 列表那一页。
+    @ViewBuilder
+    private var listContent: some View {
         switch model.state {
         case .idle:
             Text("还没读记忆")
@@ -269,5 +312,23 @@ struct MemoryPanelView: View {
     static func shortTime(_ iso: String) -> String {
         guard iso.count >= 16 else { return iso }
         return String(iso.prefix(16)).replacingOccurrences(of: "T", with: " ")
+    }
+}
+
+/// memory 页的两个视图模式。
+enum MemoryViewMode: String, CaseIterable, Identifiable {
+    /// 列表。
+    case list
+    /// 关系图。
+    case graph
+
+    var id: String { rawValue }
+
+    /// 标签上的中文名。
+    var title: String {
+        switch self {
+        case .list: return "列表"
+        case .graph: return "关系图"
+        }
     }
 }
