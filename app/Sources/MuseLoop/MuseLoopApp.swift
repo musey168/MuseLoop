@@ -177,6 +177,23 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--flow-list-check") {
+            // 无界面读一遍 flow 列表：打印真实状态后退出。
+            do {
+                let flows = try CAOFlowListClient().fetchFlows()
+                print(SelfCheckReport.flowListJSON(flows))
+                exit(0)
+            } catch {
+                print(SelfCheckReport.flowListErrorJSON(error))
+                exit(1)
+            }
+        }
+        if CommandLine.arguments.contains("--flow-list-ui-check") {
+            // 真跑界面上的那个数据源：读列表、停用、启用、立即运行一次、删掉。
+            let summary = FlowSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()

@@ -69,6 +69,11 @@ struct MuseLoopChecksMain {
             WorkflowListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--flows") {
+            // 只跑 flow 列表、启用、停用与立即运行的检查（票 #35）。
+            FlowListChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--new-session") {
             // 只跑新建 CAO session 的检查。
             NewSessionChecks.run(runner)
@@ -86,6 +91,8 @@ struct MuseLoopChecksMain {
         // 票 #27 的 workflow 列表、启动运行与删除检查也要保留。
         NewSessionChecks.run(runner)
         WorkflowListChecks.run(runner)
+        // 票 #35 的 flow 列表、启用、停用与立即运行检查也是真实行为检查，一并保留。
+        FlowListChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
         // 票 #45 的 machine 管理检查（真实 hc，不 mock）。
