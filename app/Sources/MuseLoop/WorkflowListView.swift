@@ -9,10 +9,21 @@ struct WorkflowListView: View {
     @ObservedObject var model: WorkflowListModel
     /// 正在等第二次确认的删除对象（workflow 名或运行 id）。
     @State private var pendingDelete: String?
+    /// 点「编辑」时把 workflow 名报给外面（外面切到编辑器）。
+    var onEditWorkflow: ((String) -> Void)?
+    /// 点「新建」时外面切到新建态的编辑器。
+    var onCreateWorkflow: (() -> Void)?
     private let palette: BrandPalette
 
-    init(model: WorkflowListModel, palette: BrandPalette? = nil) {
+    init(
+        model: WorkflowListModel,
+        onEditWorkflow: ((String) -> Void)? = nil,
+        onCreateWorkflow: (() -> Void)? = nil,
+        palette: BrandPalette? = nil
+    ) {
         self.model = model
+        self.onEditWorkflow = onEditWorkflow
+        self.onCreateWorkflow = onCreateWorkflow
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
@@ -39,6 +50,12 @@ struct WorkflowListView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
+            if let onCreateWorkflow {
+                Button("新建") {
+                    onCreateWorkflow()
+                }
+                .font(.system(size: 12))
+            }
             Button("刷新") {
                 model.refresh()
             }
@@ -203,6 +220,12 @@ struct WorkflowListView: View {
                     .lineLimit(1)
             }
             Spacer()
+            if let onEditWorkflow {
+                Button("编辑") {
+                    onEditWorkflow(workflow.name)
+                }
+                .font(.system(size: 11))
+            }
             Button(model.runningWorkflowName == workflow.name ? "启动中…" : "运行") {
                 model.run(workflowName: workflow.name)
             }

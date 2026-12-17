@@ -42,6 +42,7 @@ struct WelcomeView: View {
     @ObservedObject var daemonModel: DaemonStatusModel
     @StateObject private var sessionListModel = SessionListModel()
     @StateObject private var workflowListModel = WorkflowListModel()
+    @StateObject private var workflowEditorModel = WorkflowEditorModel()
     @StateObject private var systemPageModel = SystemPageModel()
     @StateObject private var systemSettingsModel = SystemSettingsModel()
     @StateObject private var machineListModel = MachineListModel()
@@ -54,6 +55,8 @@ struct WelcomeView: View {
     @State private var recentSessionName: String?
     /// 最近打开过的 terminal 已经自动打开过了没：只自动开一次。
     @State private var didRestoreRecentTerminal = false
+    /// 正在编辑的 workflow 名（空就是不在编辑器里）。
+    @State private var editingWorkflow: String?
     /// App 状态存储：窗口布局、页签、最近会话都走它。
     private let stateStore = AppStateStore()
     private let palette: BrandPalette
@@ -104,7 +107,27 @@ struct WelcomeView: View {
                 MemoryPanelView(model: memoryPanelModel, palette: palette)
             } else if tab == .workflows {
                 // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
-                WorkflowListView(model: workflowListModel, palette: palette)
+                if let editingWorkflow {
+                    // 编辑器：改步骤、看 spec、校验、保存（票 #34）。
+                    WorkflowEditorView(
+                        model: workflowEditorModel,
+                        onClose: { self.editingWorkflow = nil }
+                    )
+                    .id(editingWorkflow)
+                } else {
+                    WorkflowListView(
+                        model: workflowListModel,
+                        onEditWorkflow: { name in
+                            self.editingWorkflow = name
+                            workflowEditorModel.load(name: name)
+                        },
+                        onCreateWorkflow: {
+                            self.editingWorkflow = "__new__"
+                            workflowEditorModel.loadNew()
+                        },
+                        palette: palette
+                    )
+                }
             } else if tab == .machines {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)
