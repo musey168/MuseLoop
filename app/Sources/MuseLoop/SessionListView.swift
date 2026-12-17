@@ -12,6 +12,9 @@ struct SessionListView: View {
     // 票 #18 的新建 session：模型用 @StateObject 持有，父视图重画不丢已选内容。
     @StateObject private var newSessionModel = NewSessionModel()
     @State private var isCreatingSession = false
+    // 票 #19 的「给 conductor 发任务」。
+    @StateObject private var taskDeliveryModel = TaskDeliveryModel()
+    @State private var isSendingTask = false
     private let palette: BrandPalette
 
     init(
@@ -38,6 +41,16 @@ struct SessionListView: View {
                 model.refresh()
             }
         }
+        .sheet(isPresented: $isSendingTask) {
+            TaskDeliveryView(model: taskDeliveryModel) {
+                // 关掉这个界面。
+                isSendingTask = false
+            }
+            .onDisappear {
+                // 送完或关掉都刷新列表：conductor 派出来的 worker 要能在列表里看到。
+                model.refresh()
+            }
+        }
     }
 
     private var header: some View {
@@ -51,6 +64,12 @@ struct SessionListView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
+            Button("给 conductor 发任务") {
+                // 打开前清掉上一次的结果，别把上次的提示当成这次的。
+                taskDeliveryModel.reset()
+                isSendingTask = true
+            }
+            .font(.system(size: 12))
             Button("新建 session") {
                 isCreatingSession = true
             }
