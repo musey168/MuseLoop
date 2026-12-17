@@ -120,6 +120,10 @@ public struct HCTerminal {
     public let argv: [String]
     /// 进程号。
     public let pid: Int?
+    /// 终端宽度（列）。服务端没报就是 nil。
+    public let cols: Int?
+    /// 终端高度（行）。服务端没报就是 nil。
+    public let rows: Int?
 
     public init(
         address: String,
@@ -129,7 +133,9 @@ public struct HCTerminal {
         cwd: String,
         labels: [String: String],
         argv: [String],
-        pid: Int?
+        pid: Int?,
+        cols: Int? = nil,
+        rows: Int? = nil
     ) {
         self.address = address
         self.name = name
@@ -139,6 +145,8 @@ public struct HCTerminal {
         self.labels = labels
         self.argv = argv
         self.pid = pid
+        self.cols = cols
+        self.rows = rows
     }
 
     /// 从 terminal 对象的 JSON 里解析。
@@ -167,7 +175,9 @@ public struct HCTerminal {
             cwd: json["cwd"] as? String ?? "",
             labels: labels,
             argv: json["argv"] as? [String] ?? [],
-            pid: (json["pid"] as? NSNumber)?.intValue
+            pid: (json["pid"] as? NSNumber)?.intValue,
+            cols: (json["cols"] as? NSNumber)?.intValue,
+            rows: (json["rows"] as? NSNumber)?.intValue
         )
     }
 }

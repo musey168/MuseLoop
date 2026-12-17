@@ -5,8 +5,9 @@ import MuseLoopKit
 /// 界面结构后续按 CAO Web UI 2.5.5 的复刻清单逐块替换，这一版先把视觉基线立住。
 ///
 /// 现在有这几块内容：CAO session 与 terminal 列表、workflow 与运行、
-/// memory 面板（看、搜、导出长期记忆），以及系统页
-/// （承载 CAO 命令行独有能力的那一页，靠起 cao 子进程跑）。
+/// memory 面板（看、搜、导出长期记忆）、系统页
+/// （承载 CAO 命令行独有能力的那一页，靠起 cao 子进程跑），
+/// 以及 machine 管理页（管理 herdr-core 记住的另一台机器）。
 struct WelcomeView: View {
     /// 工作区里的两块内容。
     enum WorkspaceTab: String, CaseIterable, Identifiable {
@@ -16,6 +17,8 @@ struct WelcomeView: View {
         case workflows
         /// 系统页：CAO 命令行独有能力。
         case system
+        /// machine 管理：添加、列出、连接、重命名、移除另一台机器。
+        case machines
         /// profile 页：列出所有 profile，从模板安装或新建。
         case profiles
         /// memory 页：看、搜、导出长期记忆。
@@ -29,6 +32,7 @@ struct WelcomeView: View {
             case .sessions: return "会话"
             case .workflows: return "workflow"
             case .system: return "系统页"
+            case .machines: return "machine"
             case .profiles: return "Profile"
             case .memory: return "记忆"
             }
@@ -39,6 +43,7 @@ struct WelcomeView: View {
     @StateObject private var sessionListModel = SessionListModel()
     @StateObject private var workflowListModel = WorkflowListModel()
     @StateObject private var systemPageModel = SystemPageModel()
+    @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
     @StateObject private var memoryPanelModel = MemoryPanelModel()
     @State private var tab: WorkspaceTab = .sessions
@@ -91,6 +96,9 @@ struct WelcomeView: View {
             } else if tab == .workflows {
                 // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
                 WorkflowListView(model: workflowListModel, palette: palette)
+            } else if tab == .machines {
+                // machine 管理：另一台 core（herdr-core 记住的机器）。
+                MachineListView(model: machineListModel, palette: palette)
             } else {
                 SystemPageView(model: systemPageModel, palette: palette)
             }
@@ -109,6 +117,8 @@ struct WelcomeView: View {
             workflowListModel.start()
             // memory 页的数据源：进页面时读一次。
             memoryPanelModel.refresh()
+            // 同时读一遍 machine 列表（herdr-core 记住的那些机器）。
+            machineListModel.refresh()
         }
         .onDisappear {
             sessionListModel.stop()

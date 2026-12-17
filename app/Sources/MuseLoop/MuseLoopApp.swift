@@ -87,6 +87,18 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--machine-list-check") {
+            // 无界面读一遍 machine 列表：走界面上的那个数据源，打印真实状态后退出。
+            let summary = MachineSelfCheck.runListOnly()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--machine-list-ui-check") {
+            // 真跑一遍 machine 管理：添加、列出、连接、重命名、移除，外加一次失败。
+            let summary = MachineSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--profile-check") {
             // 无界面跑一遍 profile 页：真读列表、真从模板装一个 profile、真新建一个。
             let summary = ProfileSelfCheck.run()
@@ -126,6 +138,14 @@ struct MuseLoopApp: App {
             )
             print(result.json)
             exit(result.ok ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--terminal-input-check") {
+            // 无界面跑一遍终端输入与尺寸（票 #13）：真连终端、真发输入与尺寸、真看回显。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = TerminalInputSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
         }
         if CommandLine.arguments.contains("--new-session-check") {
             // 无界面真建一个 session：走 App 自己那条路（CAOClient → POST /sessions），

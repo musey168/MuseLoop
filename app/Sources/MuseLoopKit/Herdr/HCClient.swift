@@ -263,6 +263,68 @@ public final class HCClient {
         return result
     }
 
+    // MARK: - machine 管理
+
+    /// 列 machine：本 core 记住的那些机器。
+    public func machineList() throws -> [HCMachine] {
+        let object = try call("machine.list")
+        let raw = object["machines"] as? [[String: Any]] ?? []
+        return raw.compactMap { HCMachine(json: $0) }
+    }
+
+    /// 添加 machine：按 ssh 目标或 via 命令连过去，验证那头有 hc 应答，再存下名字。
+    ///
+    /// - Parameter request: 目标、名字、对端 session、via 命令、是否短命。
+    public func machineAdd(_ request: HCMachineAddRequest) throws -> HCMachine {
+        let object = try call("machine.add", request.parameters)
+        guard let machine = HCMachine(json: object) else {
+            throw OperationError(
+                location: "添加 machine",
+                usage: "machine.add 返回一个 machine 对象，里面有 name、target、id、host、version",
+                nextStep: "用 hc schema 核对当前 hc 版本这个方法的返回结构",
+                cause: "machine.add 的结果里没有 name 字段"
+            )
+        }
+        return machine
+    }
+
+    /// 立刻连一次 machine（不等它下次重试），报出当前状况。
+    public func machineConnect(_ name: String) throws -> HCMachine {
+        let object = try call("machine.connect", ["machine": name])
+        guard let machine = HCMachine(json: object) else {
+            throw OperationError(
+                location: "连接 machine " + name,
+                usage: "machine.connect 返回一个 machine 对象",
+                nextStep: "用 hc schema 核对当前 hc 版本这个方法的返回结构",
+                cause: "machine.connect 的结果里没有 name 字段"
+            )
+        }
+        return machine
+    }
+
+    /// 给 machine 换个名字（只改本 core 里的名字）。
+    public func machineRename(_ name: String, newName: String) throws -> HCMachine {
+        let object = try call("machine.rename", ["machine": name, "new_name": newName])
+        guard let machine = HCMachine(json: object) else {
+            throw OperationError(
+                location: "重命名 machine " + name,
+                usage: "machine.rename 返回一个 machine 对象",
+                nextStep: "用 hc schema 核对当前 hc 版本这个方法的返回结构",
+                cause: "machine.rename 的结果里没有 name 字段"
+            )
+        }
+        return machine
+    }
+
+    /// 移除 machine（对端的 terminal 继续跑着）。
+    ///
+    /// - Returns: 被移除的机器名。
+    public func machineRemove(_ name: String) throws -> String {
+        let object = try call("machine.rm", ["machine": name])
+        let removed = object["removed"] as? String ?? name
+        return removed
+    }
+
     // MARK: - 连接管理
 
     /// 客户端被释放时结束 hc connect 子进程，不留孤儿进程。
