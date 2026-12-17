@@ -20,6 +20,12 @@ enum MachineSelfCheck {
     /// 自检用的机器名：带本次运行的随机后缀，两个自检同时跑不会撞。
     static let machineName = "museloop-app-check-" + UUID().uuidString.prefix(8).lowercased()
 
+    /// 重命名后的名字。
+    ///
+    /// hc 的 machine 名上限是 32 个字符：原名 25 字符再接 "-renamed" 是 33 字符，
+    /// hc 会直接拒（票 #50 冒烟时真跑出来的）。所以另取一个短名。
+    static let renamedMachineName = "ms-r-" + UUID().uuidString.prefix(6).lowercased()
+
     /// 只读一遍：读 machine 列表并报真实结果（界面加载态与每一行）。
     @MainActor
     static func runListOnly() -> Summary {
@@ -65,7 +71,7 @@ enum MachineSelfCheck {
             // 直接用客户端删（同步）：界面上的那个方法异步，这里要保证删干净。
             let client = HCClient.fromEnvironment()
             _ = try? client.machineRemove(machineName)
-            _ = try? client.machineRemove(machineName + "-renamed")
+            _ = try? client.machineRemove(renamedMachineName)
             sandbox.stop()
             sandbox.destroy()
         }
@@ -110,7 +116,7 @@ enum MachineSelfCheck {
         payload["connectMessage"] = model.actionMessage ?? ""
 
         // 5. 重命名。
-        let renamed = machineName + "-renamed"
+        let renamed = renamedMachineName
         model.rename(name: machineName, newName: renamed)
         wait(until: { model.busyAction == nil }, timeout: 60)
         guard model.actionErrorMessage == nil else {

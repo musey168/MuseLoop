@@ -172,11 +172,50 @@ log "cao-server 健康：$health"
 
 # ---- 跑一条自检开关，把真实输出存下来 ----
 FAILED=0
+SKIPPED=0
+
+# 判断这次失败是不是「前置缺失」，不是产品缺陷。
+# 前置缺失的项显式 SKIP 并写清原因（和票 #3、#8 的做法一致）。
+precondition_reason() {
+  local name="$1"
+  local out="$2"
+  case "$name" in
+    fleet-check)
+      if grep -q 'No fleet configured' "$out" 2>/dev/null; then
+        echo "本机没部署 fleet：CAO_ELASTIC_BROKER_URL/CAO_ELASTIC_BROKER_TOKEN 未配，接口返回 503"
+        return 0
+      fi
+      ;;
+    codex-status|app-self-check)
+      if grep -q '"loginState" : "notLoggedIn"' "$out" 2>/dev/null; then
+        echo "全新用户没有 codex 登录状态：要先在终端里 codex login"
+        return 0
+      fi
+      ;;
+    machine-list-ui-check|machine-list-check)
+      if grep -q 'No machines configured' "$out" 2>/dev/null; then
+        echo "本机没有可用的 machine（全新用户环境）"
+        return 0
+      fi
+      ;;
+  esac
+  return 1
+}
+
 run_check() {
   local name="$1"; shift
   local out="$RESULTS/$name.log"
   "$BIN" "$@" > "$out" 2>&1
   local code=$?
+  if [[ $code -ne 0 ]]; then
+    local reason=""
+    reason="$(precondition_reason "$name" "$out")"
+    if [[ -n "$reason" ]]; then
+      echo "SKIP  ${name}：${reason}"
+      SKIPPED=$((SKIPPED + 1))
+      return 0
+    fi
+  fi
   if [[ $code -eq 0 ]]; then
     echo "PASS  ${name}（退出码 0）"
   else
@@ -250,8 +289,11 @@ print((d.get("detail") or {}).get("plan_id", ""))
       -d '{"name_or_path":"ms50-smoke-wf","inputs":{}}' >/dev/null
   fi
   # 带 step 的那份也跑起来：事件时间线要有事件。
-  STEPS_PLAN_ID="$(api POST "/workflows/runs:submit" -H 'Content-Type: application/json' \
-    -d '{"name_or_path":"ms50-smoke-wf-steps","inputs":{}}' | python3 -c '
+  # 提交后要确认「最近一次运行」就是这份带 step 的，否则事件时间线读到的是脚本式运行，
+  # 没有 step 就没有事件。提交被审批门拦下时批了再交，交不上就重试。
+  for _ in 1 2 3; do
+    STEPS_PLAN_ID="$(api POST "/workflows/runs:submit" -H 'Content-Type: application/json' \
+      -d '{"name_or_path":"ms50-smoke-wf-steps","inputs":{}}' | python3 -c '
 import json,sys
 try:
     d = json.load(sys.stdin)
@@ -259,12 +301,23 @@ except Exception:
     d = {}
 print((d.get("detail") or {}).get("plan_id", ""))
 ')"
-  if [[ -n "$STEPS_PLAN_ID" ]]; then
-    api POST "/workflows/plans/approve" -H 'Content-Type: application/json' \
-      -d "{\"plan_id\":\"$STEPS_PLAN_ID\"}" >/dev/null
-    api POST "/workflows/runs:submit" -H 'Content-Type: application/json' \
-      -d '{"name_or_path":"ms50-smoke-wf-steps","inputs":{}}' >/dev/null
-  fi
+    if [[ -n "$STEPS_PLAN_ID" ]]; then
+      api POST "/workflows/plans/approve" -H 'Content-Type: application/json' \
+        -d "{\"plan_id\":\"$STEPS_PLAN_ID\"}" >/dev/null
+      api POST "/workflows/runs:submit" -H 'Content-Type: application/json' \
+        -d '{"name_or_path":"ms50-smoke-wf-steps","inputs":{}}' >/dev/null
+    fi
+    sleep 3
+    NEWEST="$(api GET "/workflows/runs" | python3 -c '
+import json,sys
+try:
+    runs = json.load(sys.stdin).get("runs") or []
+except Exception:
+    runs = []
+print((runs[0] or {}).get("workflow_name", "") if runs else "")
+')"
+    if [[ "$NEWEST" == "ms50-smoke-wf-steps" ]]; then break; fi
+  done
 
   log "第 3 步：逐条功能"
   while IFS= read -r switch; do
@@ -310,7 +363,9 @@ print((d.get("detail") or {}).get("plan_id", ""))
 --memory-ui-check
 --run-detail-check
 --compare-diagnostics-check
+--step-terminal-check
 --event-timeline-check
+--replay-check
 --flow-list-check
 --flow-list-ui-check
 --memory-graph-check
@@ -320,5 +375,6 @@ SWITCHES
 fi
 
 log "逐条功能：失败 $FAILED 条"
+log "前置缺失显式跳过：$SKIPPED 条"
 log "真实输出目录：$RESULTS"
 exit $FAILED

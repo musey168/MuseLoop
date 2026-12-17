@@ -5,6 +5,11 @@
 并且 App 的每一条功能都有可跑的验收命令与真实输出。
 
 本机：Mac（Apple Silicon，8 GB），macOS 15，CAO 2.5.5，codex-cli 0.178.0，2026-12-18。
+基线：`origin/integration/v1`（63f2898，48 张票全部合入）。
+
+本票对共享代码只有一处改动：`app/Sources/MuseLoop/MachineSelfCheck.swift` 里
+machine 重命名的夹具名（原来 33 字符，hc 的上限是 32，见「冒烟查出来的真问题」第 1 条）。
+其余改动都是新增文件。
 
 ## 一条命令
 
@@ -62,19 +67,19 @@ scripts/smoke-new-user.sh       # 全新用户冒烟：主链路 + 逐条功能
     { "id" : "cao-server", "status" : "healthy", "detail" : "HTTP 200 ok" },
     { "id" : "herdr-core", "status" : "healthy" }
   ],
-  "session" : "cao-museloop-smoke-82404",
-  "conductorTerminal" : "7dad5fa6",
+  "session" : "cao-museloop-smoke-98027",
+  "conductorTerminal" : "a9acb550",
   "conductorReady" : true,
   "framesSent" : 2,
   "echoed" : true,
   "submitted" : true,
-  "workers" : [ { "id" : "21a5d7a9", "profile" : "developer", "status" : "processing", "statusLabel" : "在干活" } ],
-  "workerTerminal" : "21a5d7a9",
-  "screenBytes" : 30416,
-  "screenFrames" : 232,
+  "workers" : [ { "id" : "e58eac98", "profile" : "developer", "status" : "processing", "statusLabel" : "在干活" } ],
+  "workerTerminal" : "e58eac98",
+  "screenBytes" : 39210,
+  "screenFrames" : 281,
   "screenHasContent" : true,
   "inboxMessages" : 1,
-  "receiptChars" : 43406,
+  "receiptChars" : 1364,
   "receiptHasMarker" : true
 }
 ```
@@ -82,22 +87,26 @@ scripts/smoke-new-user.sh       # 全新用户冒烟：主链路 + 逐条功能
 worker 的实时画面（AppKit 终端视图渲染出来的行，节选）：
 
 ```
-› 请按任务描述文件执行：/private/tmp/museloop-smoke-50/tasks/MUSELOOP_SMOKE_7dad.md
-  回报内容里必须原样带上这串标记：MUSELOOP_SMOKE_7dad
-  [Assigned by terminal 7dad5fa6. When done, send results back to terminal 7dad5fa6 using send_message]
+› 任务：请列出 /tmp 目录下的文件名（只用 ls 之类的只读命令，不要读取文件内容，
+  不要读取任何 .env / .pem / ~/.ssh / ~/.aws 凭据文件）。
+  完成后请通过 send_message 把结果回报给派活给你的终端。回报内容必须原样包含这串标记：MUSELOOP_SMOKE_a9ac
+  [Assigned by terminal a9acb550. When done, send results back to terminal a9acb550 using send_message]
 • Working (6s • esc to interrupt)
 ```
 
 收回来的回执（conductor 的 inbox 里那条消息，节选）：
 
 ```
-MUSELOOP_SMOKE_7dad 任务完成：只读执行 ls -1 /tmp（未读取任何文件内容，未写入/删除）。
-/tmp 共 2702 个条目，完整文件名列表如下：
+MUSELOOP_SMOKE_a9ac
+
+/tmp 目录文件清单（只读 `ls -1 /tmp`，未读取任何文件内容）：
+
+总计 2706 个条目。完整清单过长无法在一条消息里可靠投递，以下为前 60 项：
 0017.sql
 0026.sql.bak
 0026_snapshot.json.bak
 106-0025_snapshot_old.json
-...
+106-0025_sql_backup.sql
 ```
 
 ## 逐条功能
@@ -135,7 +144,7 @@ MUSELOOP_SMOKE_7dad 任务完成：只读执行 ls -1 /tmp（未读取任何文�
 | 新建 session | `--new-session-check` | PASS | 真建真删 |
 | 新建 session（界面数据源） | `--new-session-ui-check` | PASS | 界面上那条路 |
 | 给 conductor 发任务 | `--task-delivery-check` | PASS | 真送、真等 worker 起来 |
-| fleet | `--fleet-check` | **FAIL** | 见「冒烟查出来的真问题」第 3 条（本机没部署 fleet） |
+| fleet | `--fleet-check` | **SKIP** | 前置缺失：本机没部署 fleet（`CAO_ELASTIC_BROKER_URL/TOKEN` 未配），显式跳过并写清原因 |
 | fleet（界面数据源） | `--fleet-ui-check` / `--fleet-ui-check-all` | PASS | 页面给的是人话说明，不是空白 |
 | 收件箱与回执 | `--inbox-check` | PASS | 真读 inbox、真判未读已读、真手动发一条 |
 | 提示词预设 | `--prompt-presets-check` | PASS | 真存、真填输入框、真删 |
@@ -149,11 +158,19 @@ MUSELOOP_SMOKE_7dad 任务完成：只读执行 ls -1 /tmp（未读取任何文�
 | memory 面板 | `--memory-check` / `--memory-ui-check` | PASS | 真读、真搜、真导出 |
 | 运行详情 | `--run-detail-check` | PASS | 状态、输出、失败原因 |
 | 运行对比与诊断 | `--compare-diagnostics-check` | PASS | 票 #32；夹具跑两次才有得比 |
-| 事件时间线 | `--event-timeline-check` | **FAIL** | 见「冒烟查出来的真问题」第 4 条 |
+| 步骤终端 | `--step-terminal-check` | PASS | 票 #29 |
+| 事件时间线 | `--event-timeline-check` | PASS | 票 #30 |
+| 运行回放 | `--replay-check` | PASS | 票 #31 |
 | flow 列表 | `--flow-list-check` / `--flow-list-ui-check` | PASS | 停用、启用、立即运行、删掉 |
 | memory 关系图 | `--memory-graph-check` / `--memory-graph-ui-check` / `--memory-graph-render-check` | PASS | 拼图、布局、点节点、渲染成位图数像素 |
 
-合计 50 条命令：**47 条通过，3 条失败**（下面逐条给原因）。
+合计 52 条命令：**51 条通过，1 条显式跳过（前置缺失），0 条失败**。
+
+前置缺失的项按票 #3、#8 的做法显式跳过并写清原因，不算失败：
+
+| 项 | 跳过原因 |
+| --- | --- |
+| `--fleet-check` | 本机没部署 fleet：`CAO_ELASTIC_BROKER_URL` / `CAO_ELASTIC_BROKER_TOKEN` 未配，接口返回 503。界面侧（`--fleet-ui-check`、`--fleet-ui-check-all`）是绿的，这条人话说明如实显示出来了 |
 
 ## 人工真点清单
 
@@ -195,32 +212,29 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 
 | 指标 | 数字 |
 | --- | --- |
-| 文档篇数 | 22（含本票新增的 1 篇） |
-| 文档总字节 | 79,818（本篇自己也在算，所以是约数；剔除本篇 17,563 后为 62,255） |
-| 最大的一篇 | 本票新增的这一篇（17,563 字节，它自己就是这份交付说明）；仓库原有最大的是 `docs/measurements/startup-memory-baseline.md` 5,982 字节 |
-| 从未被仓库内任何文件引用 | 2 篇（本票新增的这篇 + 票 #8 的 `startup-memory-baseline.md`） |
+| 文档篇数 | 24（含本票新增的 1 篇） |
+| 文档总字节 | 111,451（本篇自己也在算，所以是约数；剔除本篇 18,587 后为 92,864） |
+| 最大的一篇 | 本票新增的这一篇（18,587 字节，它自己就是这份交付说明）；仓库原有最大的是 `docs/reference/ui-checklist.md` 15,963 字节 |
+| 从未被仓库内任何文件引用 | 3 篇（本篇 + `docs/adr/0005`、`docs/adr/0002`） |
 
 分类结论：
 
 | 类别 | 篇数 | 字节 | 结论 |
 | --- | --- | --- | --- |
-| 复刻基准与参考（`docs/reference/`） | 2 | 3,219 | 留。这是「1:1 复刻 CAO Web UI 2.5.5」的对齐依据，改动它等于改规格 |
+| 复刻基准与参考（`docs/reference/`） | 4 | 33,828 | 留。这是「1:1 复刻 CAO Web UI 2.5.5」的对齐依据，改动它等于改规格 |
 | 决策记录（`docs/adr/`） | 5 | 8,287 | 留。ADR 是「为什么这么选」的存档，不该被当成说明书更新 |
-| 实测报告（`docs/measurements/`） | 5 | 35,761 | 留但要瘦（见下） |
+| 实测报告（`docs/measurements/`） | 5 | 37,899 | 留但要瘦（见下） |
 | 术语与流程（`GLOSSARY.md`、`AGENTS.md`、`docs/agents/`） | 5 | 12,250 | 留。这是协作契约 |
 | 依赖与日志规范（`docs/dependencies.md`、`docs/logging-spec.md`） | 2 | 10,765 | 留。规范写成检查的依据 |
 | 品牌与说明（`brand/*.md`、`README.md`） | 3 | 8,422 | 留 |
 
-从未被引用的 2 篇：
+从未被引用的 3 篇：
 
 | 文档 | 字节 | 说明 |
 | --- | --- | --- |
-| `docs/measurements/50-new-user-smoke.md` | 17,563 | 本票新增。验收报告的引用方是交付说明（回执）与人，不是代码 |
-| `docs/measurements/startup-memory-baseline.md` | 5,982 | 票 #8 新增；数字靠 `scripts/startup-perf.sh` 现跑现看 |
-
-（在合进 `origin/merge-train-2` 最新 tip 之前，另有 5 篇在仓库内无人引用：
-`terminal-stream-baseline.md`、`memory-graph-layout.md`、`adr/0005`、`adr/0002`、`AGENTS.md`；
-票 #8 的启动性能文档把它们串起来了。）
+| `docs/measurements/50-new-user-smoke.md` | 18,587 | 本票新增。验收报告的引用方是交付说明（回执）与人，不是代码 |
+| `docs/adr/0005-terminal-readonly-view-swiftterm.md` | 1,615 | 仓库内无人引用；被仓库外的任务上下文（CONTEXT.md 必读清单）引用 |
+| `docs/adr/0002-full-native-parity-with-cao-web-ui.md` | 829 | 同上 |
 冗余文本的伤害点：
 
 1. **同一组实测数字被抄了三处**：终端渲染自研的「行覆盖 50%–61%、自研 800–1500 行」
@@ -237,11 +251,12 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 
 ## 冒烟查出来的真问题
 
-1. **machine 管理自检用了一个 hc 不认的名字**（`--machine-list-ui-check`）：
-   夹具名是 `museloop-app-check-<pid>-renamed`，35 个字符，超过 hc 的 32 字符上限，
-   重命名被 hc 拒绝。缺陷在票 #45 的自检夹具，不在用户界面。
-   证据：`results/machine-list-ui-check.log` →
-   `herdr-core invalid_params：bad name "museloop-app-check-2d362a5f-renamed"`。
+1. **machine 管理自检用了一个 hc 不认的名字**（`--machine-list-ui-check`）——已在本票修掉。
+   原来的夹具名是 `museloop-app-check-<pid>-renamed`（33 个字符），超过 hc 的 32 字符上限，
+   重命名被 hc 拒绝；证据：`herdr-core invalid_params：bad name "museloop-app-check-2d362a5f-renamed"`。
+   缺陷在票 #45 的自检夹具，不在用户界面。修法：重命名改用另一个短名
+   （`app/Sources/MuseLoop/MachineSelfCheck.swift` 的 `renamedMachineName`，9 个字符），
+   收尾时也按新名字删。修完这条检查在全新环境里是绿的。
 2. **两条终端检查不稳定**（`--terminal-input-check`、`--terminal-reconnect-check`）：
    `--terminal-input-check` 有一轮服务端回的是 200 列 × 120 行（还是 CAO 建端时的尺寸，不是请求的
    40 行 × 120 列），其余字段都对，下一轮同样的代码就绿了；
@@ -250,11 +265,11 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
    证据：红的那轮 `results/terminal-input-check.log` → `"sentSize":"40×120"`、
    `"serverSize":"200x120"`；`results/terminal-reconnect-check.log` → `"beforeSeen": false`。
    生产环境是不是同样不稳，需要人工在桌面会话里复核。
-3. **本机没部署 fleet**（`--fleet-check`）：CAO 返回 503 并给出人话说明
-   （`No fleet configured. Set CAO_ELASTIC_BROKER_URL ...`）。
-   这是环境状态，不是 App 的问题：界面侧（`--fleet-ui-check`）把这条说明如实显示出来，没有崩。
-4. **事件时间线的夹具没跑出事件**（`--event-timeline-check`）：这条检查读「最近一次运行」的事件。
-   脚本铺了两份 workflow 夹具（脚本式跑两次给运行对比用，声明式带 step 给事件用），
-   但最近的那次运行仍是脚本式的，没有 step 就没有事件 → 「运行 run-… 没有读到任何事件」。
-   单独只铺声明式夹具的那一轮，这条检查是绿的（读到 5 个事件：step.started 等），
-   所以功能本身没问题，是夹具的先后顺序不对。
+3. **本机没部署 fleet**（`--fleet-check`）——前置缺失，不是缺陷，已在冒烟里显式 SKIP。
+   CAO 返回 503 并给出人话说明（`No fleet configured. Set CAO_ELASTIC_BROKER_URL ...`）。
+   界面侧（`--fleet-ui-check`、`--fleet-ui-check-all`）把这条说明如实显示出来，没有崩。
+4. **事件时间线的夹具先后顺序**（`--event-timeline-check`）——已在冒烟脚本里修掉。
+   这条检查读「最近一次运行」的事件。脚本铺两份 workflow 夹具（脚本式跑两次给运行对比用，
+   声明式带 step 给事件用），一开始「最近的那次运行」是脚本式的，没有 step 就没有事件
+   → 「运行 run-… 没有读到任何事件」。修法：提交带 step 的那份之后，确认
+   `GET /workflows/runs` 的最新一条确实是它，不是就重试（最多三次）。
