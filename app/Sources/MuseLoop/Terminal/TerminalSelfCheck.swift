@@ -91,6 +91,33 @@ enum TerminalSelfCheck {
         return (ok, "宽字符宽度 " + String(wide) + "，下一个字符宽度 " + String(narrow))
     }
 
+    /// 用界面上真正的数据源跑一遍：TerminalDetailModel 连流、切状态、收字节。
+    ///
+    /// 必须在主线程上跑（模型是 @MainActor），期间要转主线程的 run loop，
+    /// 否则模型的状态更新没人处理。
+    @MainActor
+    static func runModelCheck(terminalID: String, seconds: Double) -> (state: String, bytes: Int, error: String) {
+        let model = TerminalDetailModel(terminalID: terminalID)
+        model.start()
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        model.stop()
+        var state = "unknown"
+        var message = ""
+        switch model.state {
+        case .connecting:
+            state = "connecting"
+        case .streaming:
+            state = "streaming"
+        case .failed(let text):
+            state = "failed"
+            message = text
+        }
+        return (state, model.output.totalBytes, message)
+    }
+
     /// 把收集结果与渲染结果拼成一份 JSON 输出。
     static func report(
         collected: Collected,
@@ -98,7 +125,8 @@ enum TerminalSelfCheck {
         viewRows: [String],
         viewWidths: [Int],
         viewError: String,
-        wideChar: (ok: Bool, detail: String)
+        wideChar: (ok: Bool, detail: String),
+        model: (state: String, bytes: Int, error: String)
     ) -> (json: String, ok: Bool) {
         let hasContent = screen.visibleRows.contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         let payload: [String: Any] = [
@@ -109,6 +137,9 @@ enum TerminalSelfCheck {
             "stage": collected.stage,
             "streamError": collected.streamError,
             "viewError": viewError,
+            "modelState": model.state,
+            "modelBytes": model.bytes,
+            "modelError": model.error,
             "wideCharOk": wideChar.ok,
             "wideCharDetail": wideChar.detail,
             "screenRows": screen.visibleRows,

@@ -85,13 +85,16 @@ struct MuseLoopApp: App {
             screen.feed(collected.bytes)
             let rendered = TerminalSelfCheck.renderWithAppKitView(bytes: collected.bytes)
             let wideChar = TerminalSelfCheck.verifyWideCharInAppKitView()
+            // 用界面上真正的数据源（TerminalDetailModel）再跑一遍，看它是否连上并在收流。
+            let model = TerminalSelfCheck.runModelCheck(terminalID: collected.terminalID, seconds: 4)
             let result = TerminalSelfCheck.report(
                 collected: collected,
                 screen: screen,
                 viewRows: rendered.rows,
                 viewWidths: rendered.widths,
                 viewError: rendered.error,
-                wideChar: wideChar
+                wideChar: wideChar,
+                model: model
             )
             print(result.json)
             exit(result.ok ? 0 : 1)
