@@ -71,9 +71,9 @@ enum StartupProbe {
     /// 每 100 ms 采一次：窗口有没有出来、内存是多少。
     private static func sample() {
         if windowVisibleTime == nil {
-            // 优先认标题是 MuseLoop 的主窗口；标题还没设上时，任何可见窗口都算
+            // 优先认主窗口（标识是 main）；主窗口还没出来时，任何可见窗口都算
             // 「用户看得见 App 了」，标题照实记下来。
-            let named = NSApp.windows.first { $0.isVisible && $0.title == "MuseLoop" }
+            let named = MainWindow.find().flatMap { $0.isVisible ? $0 : nil }
             let any = NSApp.windows.first { $0.isVisible }
             if let window = named ?? any {
                 windowVisibleTime = CFAbsoluteTimeGetCurrent()

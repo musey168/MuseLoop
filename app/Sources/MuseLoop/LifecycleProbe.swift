@@ -50,12 +50,12 @@ enum LifecycleProbe {
         }
         payload["visibleWindowsBefore"] = visibleBefore
 
-        // 2. 关掉窗口。挑主窗口（标题是 MuseLoop），别把终端画面的弹窗当成主窗口。
+        // 2. 关掉窗口。挑主窗口（标识是 main），别把终端画面的弹窗当成主窗口。
         //    弹窗（sheet）挡着的时候主窗口关不掉，先把弹窗收掉。
-        for other in NSApp.windows where other.isVisible && other.title != "MuseLoop" {
+        for other in NSApp.windows where other.isVisible && other.identifier != MainWindow.identifier {
             other.close()
         }
-        let mainWindow = NSApp.windows.first(where: { $0.isVisible && $0.title == "MuseLoop" })
+        let mainWindow = MainWindow.find()
             ?? NSApp.windows.first(where: { $0.isVisible })
         mainWindow?.performClose(nil)
 
@@ -67,7 +67,7 @@ enum LifecycleProbe {
         payload["appAliveAfterWindowClose"] = NSApp.isRunning
         payload["windowCountAfterClose"] = NSApp.windows.count
         payload["visibleWindowsAfterClose"] = NSApp.windows.filter { $0.isVisible }.count
-        let mainStillVisible = NSApp.windows.first(where: { $0.title == "MuseLoop" })?.isVisible ?? false
+        let mainStillVisible = MainWindow.find()?.isVisible ?? false
         payload["mainWindowVisibleAfterClose"] = mainStillVisible
         payload["windowClosed"] = !mainStillVisible
 

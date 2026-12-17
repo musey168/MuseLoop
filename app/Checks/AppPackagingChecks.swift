@@ -113,16 +113,19 @@ enum AppPackagingChecks {
         // 窗口自检前把这份打包产物换成一次性 bundle id 并重签，避开这层冲突。
         try? useUniqueBundleIdentifier(appBundle)
 
-        runner.check("打包后的 App 启动后真的开出窗口") {
+        runner.check("打包后的 App 启动后真的开出窗口，且主窗口标题是 MuseLoop") {
             let binary = appBundle.appendingPathComponent("Contents/MacOS/MuseLoop")
             let windowCheck = try Shell.run(binary.path, arguments: ["--window-check"], workingDirectory: root)
-            try require(windowCheck.exitCode == 0, "窗口自检退出码 " + String(windowCheck.exitCode) + "：" + windowCheck.stderr)
+            try require(
+                windowCheck.exitCode == 0,
+                "窗口自检退出码 " + String(windowCheck.exitCode) + "：" + windowCheck.stdout + windowCheck.stderr
+            )
             let report = try Shell.jsonObject(windowCheck.stdout)
-            // 票 #21 之后，主窗口可能会带上「上次看过的 terminal」的弹窗：
-            // 窗口至少要有一个，但不一定只有一个。
-            try require((report["windowCount"] as? Int ?? 0) >= 1, "窗口数量")
-            let titles = report["windowTitles"] as? [String] ?? []
-            try require(titles.contains("MuseLoop"), "窗口标题不对：" + titles.joined(separator: ","))
+            // 断言的是主窗口（SwiftUI 场景 id 是 main），不是「某个叫 MuseLoop 的窗口」：
+            // 菜单栏状态项的窗口也在列表里，只看标题会把状态栏窗口当成主窗口。
+            try requireEqual(report["mainWindowTitle"] as? String ?? "", "MuseLoop", "主窗口标题")
+            try require((report["titleOk"] as? Bool ?? false), "主窗口标题断言没通过：" + windowCheck.stdout)
+            try requireEqual(report["windowIdentifier"] as? String ?? "", "main", "主窗口标识")
         }
 
         try? FileManager.default.removeItem(at: workDir)
