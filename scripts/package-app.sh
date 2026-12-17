@@ -30,7 +30,8 @@ if [[ "$SKIP_BUILD" != "1" ]]; then
   swift build --package-path "$PACKAGE_DIR" --configuration "$CONFIGURATION" --scratch-path "$SCRATCH_PATH" --product MuseLoop
 fi
 
-BIN_DIR="$SCRATCH_PATH/arm64-apple-macosx/$CONFIGURATION"
+# 用 SwiftPM 自己报产物目录，不写死架构名（Intel / Apple Silicon 都对）
+BIN_DIR="$(swift build --package-path "$PACKAGE_DIR" --configuration "$CONFIGURATION" --scratch-path "$SCRATCH_PATH" --show-bin-path)"
 BINARY="$BIN_DIR/MuseLoop"
 if [[ ! -x "$BINARY" ]]; then
   echo "找不到可执行文件：$BINARY" >&2
