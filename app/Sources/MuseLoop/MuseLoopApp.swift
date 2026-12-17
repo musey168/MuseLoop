@@ -87,6 +87,12 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--system-settings-check") {
+            // 无界面跑一遍系统页的读写：真起 cao 子进程，真写盘，真还原（票 #40）。
+            let outcome = SystemSettingsSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--machine-list-check") {
             // 无界面读一遍 machine 列表：走界面上的那个数据源，打印真实状态后退出。
             let summary = MachineSelfCheck.runListOnly()

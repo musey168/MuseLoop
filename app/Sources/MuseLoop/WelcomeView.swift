@@ -39,6 +39,7 @@ struct WelcomeView: View {
     @StateObject private var sessionListModel = SessionListModel()
     @StateObject private var workflowListModel = WorkflowListModel()
     @StateObject private var systemPageModel = SystemPageModel()
+    @StateObject private var systemSettingsModel = SystemSettingsModel()
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
     @State private var tab: WorkspaceTab = .sessions
@@ -92,7 +93,7 @@ struct WelcomeView: View {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)
             } else {
-                SystemPageView(model: systemPageModel, palette: palette)
+                SystemPageView(model: systemPageModel, settingsModel: systemSettingsModel, palette: palette)
             }
         }
         .frame(minWidth: 620, minHeight: 520)
