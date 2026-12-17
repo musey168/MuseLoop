@@ -116,9 +116,10 @@ public enum DaemonHealthProbe {
 
     /// daemon 连不上时的错误说明。
     private static func unreachableError(url: URL, cause: String) -> OperationError {
-        OperationError(
+        let authority = url.deletingLastPathComponent().absoluteString
+        return OperationError(
             location: "CAO daemon 探活 GET " + url.absoluteString,
-            usage: "cao-server 必须常驻在 127.0.0.1:9889，App 只读探活结果，不自己拉起 daemon",
+            usage: "cao-server 必须常驻在 " + authority + "，App 只读探活结果，不自己拉起 daemon",
             nextStep: "先在终端跑 curl -s " + url.absoluteString + " 看有没有响应；没响应就启动 cao-server，之后重试本操作",
             cause: cause
         )

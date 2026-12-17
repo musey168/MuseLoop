@@ -13,6 +13,9 @@ enum LoggingChecks {
         runner.check("错误日志写清错在哪、正确用法、下一步") {
             try checkErrorLog()
         }
+        runner.check("日志文件落在约定位置，且目录可用环境变量覆盖") {
+            try checkLogLocation()
+        }
         if let reason = daemonDrillUnavailableReason() {
             runner.skip("故障演练：人为停掉 daemon，日志能定位到原因", reason)
         } else {
@@ -43,6 +46,7 @@ enum LoggingChecks {
         let grep = try Shell.run("/usr/bin/grep", arguments: ["-c", context.id.rawValue, logFile.path], workingDirectory: directory)
         try requireEqual(grep.exitCode, 0, "grep 退出码")
         try requireEqual(grep.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "4", "grep 捞到的行数")
+        print("      · grep -c " + context.id.rawValue + " " + logFile.path + " => " + grep.stdout.trimmingCharacters(in: .whitespacesAndNewlines))
 
         let lines = try logLines(at: logFile)
         let chain = lines.filter { $0.contains(context.id.rawValue) }
@@ -50,11 +54,16 @@ enum LoggingChecks {
         for event in ["session.create", "session.create.accepted", "cao.request", "session.create.done"] {
             try require(chain.contains(where: { $0.contains(event) }), "链路里缺少事件 " + event)
         }
+        // 日志里的斜杠不转义，正文可以直接 grep。
+        try require(chain.contains(where: { $0.contains("POST /sessions") }), "日志正文里的斜杠不该被转义")
         // 每条链路日志都要能看出影响谁。
         for line in chain {
             let object = try Shell.jsonObject(line)
             try require((object["subject"] as? String) != nil, "链路日志缺 subject 字段：" + line)
             try require((object["source"] as? String) != nil, "链路日志缺 source 字段（从哪查）：" + line)
+        }
+        for line in chain {
+            print("      · " + line)
         }
     }
 
@@ -99,6 +108,8 @@ enum LoggingChecks {
 
         let port = try findFreePort()
         let server = try startCaoServer(port: port, home: home, workingDirectory: directory)
+        // 演练结束必须把这个 daemon 收干净，不给本机留常驻进程。
+        defer { stopCaoServer(port: port) }
         let baseURL = URL(string: "http://127.0.0.1:" + String(port))!
 
         // 1. daemon 在跑时探活正常。
@@ -110,6 +121,7 @@ enum LoggingChecks {
         // 2. 人为把它停掉。
         server.terminate()
         server.waitUntilExit()
+        stopCaoServer(port: port)
         try require(!isPortListening(port), "cao-server 停了之后端口还在监听")
         context.log(.info, "daemon.drill.stopped", "已人为停掉 cao-server", fields: ["port": String(port)])
 
@@ -133,6 +145,27 @@ enum LoggingChecks {
         try require(cause.contains("连接被拒绝") || cause.contains("端口"), "失败日志要写清底层原因：" + cause)
         try require(usage.contains("cao-server"), "失败日志要写清正确用法：" + usage)
         try require(nextStep.contains("cao-server"), "失败日志要写清下一步：" + nextStep)
+        for line in chain {
+            print("      · " + line)
+        }
+    }
+
+    /// 日志文件位置是约定好的，不是随手写的。
+    private static func checkLogLocation() throws {
+        let expected = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/MuseLoop/museloop.log")
+        try requireEqual(LogStore.logFileURL.path, expected.path, "默认日志文件路径")
+
+        let directory = try makeTemporaryDirectory(prefix: "museloop-log-dir")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        setenv(LogStore.logDirectoryEnvironmentKey, directory.path, 1)
+        defer { unsetenv(LogStore.logDirectoryEnvironmentKey) }
+        try requireEqual(LogStore.directory.path, directory.path, "环境变量覆盖后的日志目录")
+
+        let logger = Logger(sink: LogStore.defaultSink())
+        logger.log(.info, "log.location", "验证日志落盘位置", fields: ["subject": "museloop-app"])
+        let written = directory.appendingPathComponent(LogStore.fileName)
+        try require(FileManager.default.fileExists(atPath: written.path), "日志文件没落在 " + written.path)
     }
 
     /// 故障演练的前置条件：需要真的能起一个 cao-server。
@@ -232,6 +265,22 @@ enum LoggingChecks {
         }
         try process.run()
         return process
+    }
+
+    /// 把演练起的 cao-server 彻底停掉。
+    ///
+    /// cao-server 是个 shim 脚本，真正的 python 进程是它的子进程，
+    /// 只 terminate 父进程会留下孤儿，所以按端口再扫一遍。
+    private static func stopCaoServer(port: Int) {
+        _ = try? Shell.run(
+            "/usr/bin/pkill",
+            arguments: ["-f", "cao-server --port " + String(port)],
+            workingDirectory: URL(fileURLWithPath: "/")
+        )
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline && isPortListening(port) {
+            Thread.sleep(forTimeInterval: 0.2)
+        }
     }
 
     /// 等 daemon 起来。

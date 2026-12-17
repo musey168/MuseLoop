@@ -53,7 +53,7 @@ public final class Logger {
     ) -> RequestContext {
         let id = RequestID.next()
         log(.info, event, message, requestID: id, fields: fields, file: file, line: line)
-        return RequestContext(id: id, logger: self)
+        return RequestContext(id: id, logger: self, contextFields: fields)
     }
 
     /// 记录一次失败。错误日志必须带 location / usage / next_step 三个字段。
@@ -93,10 +93,13 @@ public final class RequestContext {
     /// 本次请求的 ID。
     public let id: RequestID
     private let logger: Logger
+    /// 开请求时带的字段（例如 subject），链路上每条日志都自动带上。
+    private let contextFields: [String: String]
 
-    init(id: RequestID, logger: Logger) {
+    init(id: RequestID, logger: Logger, contextFields: [String: String]) {
         self.id = id
         self.logger = logger
+        self.contextFields = contextFields
     }
 
     /// 写一条属于本请求的日志。
@@ -109,7 +112,11 @@ public final class RequestContext {
         file: String = #fileID,
         line: Int = #line
     ) -> LogEntry {
-        logger.log(level, event, message, requestID: id, fields: fields, file: file, line: line)
+        var merged = contextFields
+        for (key, value) in fields {
+            merged[key] = value
+        }
+        return logger.log(level, event, message, requestID: id, fields: merged, file: file, line: line)
     }
 
     /// 记录本请求里的一次失败。
@@ -121,6 +128,10 @@ public final class RequestContext {
         file: String = #fileID,
         line: Int = #line
     ) -> LogEntry {
-        logger.failure(error, requestID: id, event: event, fields: fields, file: file, line: line)
+        var merged = contextFields
+        for (key, value) in fields {
+            merged[key] = value
+        }
+        return logger.failure(error, requestID: id, event: event, fields: merged, file: file, line: line)
     }
 }

@@ -31,7 +31,7 @@ public struct LogEntry: Sendable {
 
     /// 渲染成一行 JSON。字段顺序固定，方便人和脚本对照。
     public var jsonLine: String {
-        var object: [String: Any] = [
+        var object: [String: String] = [
             "ts": ISO8601DateFormatter.museloop.string(from: timestamp),
             "level": level.rawValue,
             "event": event,
@@ -43,12 +43,33 @@ public struct LogEntry: Sendable {
         for (key, value) in fields {
             object[key] = Self.redact(key: key, value: value)
         }
-        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]),
-              let text = String(data: data, encoding: .utf8) else {
-            // JSON 序列化失败也要留痕，不能悄悄丢日志。
-            return "{\"ts\":\"\",\"level\":\"error\",\"event\":\"log.serialize_failed\",\"msg\":\"日志序列化失败\"}"
+        // 自己拼 JSON，不走 JSONSerialization：它会把 / 转成 \/，
+        // 那样 grep "POST /sessions" 就搜不到了。
+        let body = object.keys.sorted()
+            .map { key in "\"" + key + "\":" + Self.escape(object[key] ?? "") }
+            .joined(separator: ",")
+        return "{" + body + "}"
+    }
+
+    /// JSON 字符串转义。只转义必须的字符，斜杠原样保留。
+    static func escape(_ text: String) -> String {
+        var out = "\""
+        for character in text {
+            switch character {
+            case "\"": out += "\\\""
+            case "\\": out += "\\\\"
+            case "\n": out += "\\n"
+            case "\r": out += "\\r"
+            case "\t": out += "\\t"
+            default:
+                if let ascii = character.asciiValue, ascii < 0x20 {
+                    out += String(format: "\\u%04x", ascii)
+                } else {
+                    out.append(character)
+                }
+            }
         }
-        return text
+        return out + "\""
     }
 
     /// 敏感字段脱敏：键名命中敏感词就把值换成 `***`。
