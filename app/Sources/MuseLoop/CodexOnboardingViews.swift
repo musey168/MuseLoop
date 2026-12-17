@@ -59,7 +59,7 @@ struct RootView: View {
         guard let appDelegate else { return }
         appDelegate.openMainWindow = { [openWindow] in
             // 窗口还在就把它叫到前面；已经关了就重新开一个。
-            if let existing = NSApp.windows.first(where: { $0.isVisible && $0.title == "MuseLoop" }) {
+            if let existing = MainWindow.find(), existing.isVisible {
                 existing.makeKeyAndOrderFront(nil)
             } else {
                 openWindow(id: "main")
