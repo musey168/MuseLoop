@@ -1,13 +1,5 @@
 import Foundation
 
-// codex CLI 的安装与登录状态检测。
-//
-// 约定（见 /Users/csb/Desktop/museloop-tasks/notes/04-codex-登录检测.md）：
-//   1. 只跑命令、只看退出码和输出特征，不读取任何密钥文件内容。
-//      绝不打开 ~/.codex/auth.json、~/.codex/config.toml，也绝不读环境变量里的 token 值。
-//   2. 不写任何文件：登录由用户在终端里自己完成。
-//   3. 不走 shell（/bin/sh -c），直接 Process + 可执行文件绝对路径 + 参数，避免注入与 PATH 差异。
-
 /// codex CLI 的安装状态。
 public enum CodexInstallState: Equatable {
     /// 装了，并且 codex --version 跑通了。
@@ -37,6 +29,8 @@ public enum CodexLoginState: Equatable {
     case notLoggedIn
     /// 其它退出码：CLI 异常，不能混成「未登录」。
     case failed(detail: String)
+    /// codex 根本没装，登录状态无从谈起。
+    case notInstalled
 }
 
 /// 一次检测得到的 codex 状态。
@@ -64,6 +58,8 @@ public struct CodexStatus: Equatable {
                 return "codex \(version) 未登录"
             case .failed(let detail):
                 return "codex \(version) 登录状态未知：\(detail)"
+            case .notInstalled:
+                return "codex \(version) 登录状态未知：codex 不可用"
             }
         }
     }
@@ -91,14 +87,23 @@ public struct CodexStatus: Equatable {
         case .failed(let d):
             loginState = "failed"
             detail = d
+        case .notInstalled:
+            loginState = "notInstalled"
         }
         return CodexStatusReport(
             executablePath: executablePath,
             version: version,
             loginState: loginState,
             loginMethod: loginMethod,
-            detail: detail
+            detail: detail,
+            destination: destination.rawValue,
+            summary: summary
         )
+    }
+
+    /// 首次启动该显示哪一块。
+    public var destination: CodexOnboardingDestination {
+        onboardingDestination(for: self)
     }
 }
 
@@ -109,18 +114,30 @@ public struct CodexStatusReport: Equatable {
     public let loginState: String
     public let loginMethod: String?
     public let detail: String?
+    /// 首次启动落点：mainInterface / installGuide / loginGuide / troubleshooting。
+    public let destination: String
+    /// 一句话状态描述。
+    public let summary: String
 
-    public init(executablePath: String, version: String, loginState: String, loginMethod: String?, detail: String?) {
+    public init(executablePath: String,
+                version: String,
+                loginState: String,
+                loginMethod: String?,
+                detail: String?,
+                destination: String,
+                summary: String) {
         self.executablePath = executablePath
         self.version = version
         self.loginState = loginState
         self.loginMethod = loginMethod
         self.detail = detail
+        self.destination = destination
+        self.summary = summary
     }
 }
 
 /// 首次启动的落点：拿到状态后界面该显示哪一块。
-public enum CodexOnboardingDestination: Equatable {
+public enum CodexOnboardingDestination: String, Equatable {
     /// 已登录，直接进主界面。
     case mainInterface
     /// 没装 codex，给安装引导。
@@ -146,6 +163,8 @@ public func onboardingDestination(for status: CodexStatus) -> CodexOnboardingDes
             return .loginGuide
         case .failed:
             return .troubleshooting
+        case .notInstalled:
+            return .installGuide
         }
     }
 }
@@ -183,7 +202,7 @@ public struct CodexDetector {
     /// 检测 codex 的安装与登录状态。
     public func detect() -> CodexStatus {
         guard let executable = locateExecutable() else {
-            return CodexStatus(install: .notInstalled, login: .failed(detail: "未找到 codex 可执行文件"))
+            return CodexStatus(install: .notInstalled, login: .notInstalled)
         }
 
         // 第一步：能不能跑起来。codex --version 成功才算「装了」。

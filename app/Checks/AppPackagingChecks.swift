@@ -95,6 +95,11 @@ enum AppPackagingChecks {
             try requireEqual(colors["museloop-blue"] ?? "", "#3659DD", "自检里的品牌色")
         }
 
+        // 同机并行跑多个 worktree 的检查时，各家打的 .app 用同一个 bundle id，
+        // macOS 会把后启动的那个当成重复实例，窗口就不会开出来（实测 windowCount=0）。
+        // 窗口自检前把这份打包产物换成一次性 bundle id 并重签，避开这层冲突。
+        try? useUniqueBundleIdentifier(appBundle)
+
         runner.check("打包后的 App 启动后真的开出窗口") {
             let binary = appBundle.appendingPathComponent("Contents/MacOS/MuseLoop")
             let windowCheck = try Shell.run(binary.path, arguments: ["--window-check"], workingDirectory: root)
@@ -106,5 +111,24 @@ enum AppPackagingChecks {
         }
 
         try? FileManager.default.removeItem(at: workDir)
+    }
+
+    /// 把打包产物的 bundle id 换成一次性 id，并重新 ad-hoc 签名。
+    /// 正式 App 的 id 由 app/packaging/Info.plist 决定，这里只动检查用的这份拷贝。
+    private static func useUniqueBundleIdentifier(_ appBundle: URL) throws {
+        let plist = appBundle.appendingPathComponent("Contents/Info.plist")
+        let unique = "com.musey.museloop.checks.\(ProcessInfo.processInfo.processIdentifier)"
+        let set = try Shell.run(
+            "/usr/libexec/PlistBuddy",
+            arguments: ["-c", "Set :CFBundleIdentifier \(unique)", plist.path],
+            workingDirectory: RepositoryLayout.root
+        )
+        try require(set.exitCode == 0, "改 bundle id 失败：\(set.stderr)")
+        let sign = try Shell.run(
+            "/usr/bin/codesign",
+            arguments: ["--force", "--sign", "-", "--timestamp=none", "--deep", appBundle.path],
+            workingDirectory: RepositoryLayout.root
+        )
+        try require(sign.exitCode == 0, "重签失败：\(sign.stderr)")
     }
 }
