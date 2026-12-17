@@ -6,9 +6,9 @@ import MuseLoopKit
 /// 一律跑真实 cao-server：真的读列表、真的从模板装一个 profile、真的新建一个，
 /// 完了真实删掉，不给别人留垃圾；不做 mock。跑不了真实依赖的用例显式 skip。
 enum ProfileChecks {
-    /// 检查用的临时 profile 名（带进程号，避免撞名）。
+    /// 检查用的临时 profile 名（带本次运行的随机后缀，避免撞名）。
     static func temporaryName(_ suffix: String) -> String {
-        "museloop-t23-" + suffix + "-" + String(ProcessInfo.processInfo.processIdentifier)
+        "museloop-t23-" + suffix + "-" + String(UUID().uuidString.prefix(8).lowercased())
     }
 
     static func run(_ runner: CheckRunner) {

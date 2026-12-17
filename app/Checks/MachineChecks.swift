@@ -8,8 +8,11 @@ import MuseLoopKit
 /// 所以沙箱给 hc 一套自己的 XDG 目录，那里有一个独立 core，core id 与本 session 的不同。
 /// 用完删机器、停沙箱 core、删沙箱目录。
 enum MachineChecks {
-    /// 自检用的机器名。
-    static let machineName = "museloop-check"
+    /// 自检用的机器名：带本次运行的随机后缀。
+    ///
+    /// 多个 worker 并行跑时不会互相删对方的机器；上次跑崩留下的同名机器
+    /// 也撞不上这次。
+    static let machineName = "museloop-check-" + UUID().uuidString.prefix(8).lowercased()
 
     static func run(_ runner: CheckRunner) {
         guard HCTransport.locateBinary() != nil else {

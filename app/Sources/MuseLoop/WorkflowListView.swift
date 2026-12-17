@@ -7,12 +7,19 @@ import MuseLoopKit
 /// 空态、错误态、动作失败都是明确的一态，失败原因原样显示。
 struct WorkflowListView: View {
     @ObservedObject var model: WorkflowListModel
+    /// 点某个运行的「详情」时回调（票 #28：运行详情）。
+    var onOpenRun: ((CAOWorkflowRun) -> Void)?
     /// 正在等第二次确认的删除对象（workflow 名或运行 id）。
     @State private var pendingDelete: String?
     private let palette: BrandPalette
 
-    init(model: WorkflowListModel, palette: BrandPalette? = nil) {
+    init(
+        model: WorkflowListModel,
+        onOpenRun: ((CAOWorkflowRun) -> Void)? = nil,
+        palette: BrandPalette? = nil
+    ) {
         self.model = model
+        self.onOpenRun = onOpenRun
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
@@ -252,6 +259,10 @@ struct WorkflowListView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
+            Button("详情") {
+                onOpenRun?(run)
+            }
+            .font(.system(size: 11))
             deleteButton(
                 identifier: run.runID,
                 label: "删除运行",

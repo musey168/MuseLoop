@@ -14,7 +14,9 @@ enum WorkflowSelfCheck {
     }
 
     /// 声明式夹具名：能真跑一次（YAML 型运行不需要人工批准）。
-    static let fixtureName = "museloop-ticket27-app-fixture"
+    ///
+    /// 带本次运行的随机后缀：多个 worker 并行跑时不会互相删掉对方的夹具。
+    static let fixtureName = "museloop-ticket27-app-fixture-" + UUID().uuidString.prefix(8).lowercased()
 
     /// 走界面上的那个数据源跑一遍。
     @MainActor
@@ -129,12 +131,28 @@ enum WorkflowSelfCheck {
             prompt: "Reply with exactly: PASS"
         """
         .replacingOccurrences(of: "__FIXTURE_NAME__", with: fixtureName)
+        // 先删同名残留再建：夹具不依赖上一次运行留下的状态。
+        deleteFixture(client: client)
+        do {
+            _ = try client.request(
+                method: "POST",
+                url: client.url(for: "/workflows"),
+                json: ["name": fixtureName, "source": source, "tier": "yaml"]
+            )
+        } catch let error as CAOError where error.statusCode == 409 {
+            // 并发时撞了同名：删掉重建一次。
+            deleteFixture(client: client)
+            _ = try client.request(
+                method: "POST",
+                url: client.url(for: "/workflows"),
+                json: ["name": fixtureName, "source": source, "tier": "yaml"]
+            )
+        }
+    }
+
+    /// 删掉夹具（本来就不存在也算成功）。
+    private static func deleteFixture(client: CAOClient) {
         _ = try? client.request(method: "DELETE", url: client.url(for: "/workflows/" + fixtureName))
-        _ = try client.request(
-            method: "POST",
-            url: client.url(for: "/workflows"),
-            json: ["name": fixtureName, "source": source, "tier": "yaml"]
-        )
     }
 
     /// 反复刷新直到某次运行结束（在跑的运行删不掉，服务端会回 409）。

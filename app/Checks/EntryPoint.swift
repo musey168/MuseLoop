@@ -89,6 +89,11 @@ struct MuseLoopChecksMain {
             MemoryChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--run-detail") {
+            // 只跑运行详情（步骤状态、输出、失败原因）的检查。
+            WorkflowRunDetailChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--new-session") {
             // 只跑新建 CAO session 的检查。
             NewSessionChecks.run(runner)
@@ -118,6 +123,8 @@ struct MuseLoopChecksMain {
         WorkflowListChecks.run(runner)
         // 票 #33 的计划审批检查（真实 cao-server，真批准与真拒绝）。
         PlanApprovalChecks.run(runner)
+        // 票 #28 的运行详情检查也要保留。
+        WorkflowRunDetailChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
         // 票 #45 的 machine 管理检查（真实 hc，不 mock）。

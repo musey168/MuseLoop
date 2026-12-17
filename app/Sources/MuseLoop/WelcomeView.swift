@@ -48,8 +48,8 @@ struct WelcomeView: View {
     @StateObject private var profileListModel = ProfileListModel()
     @StateObject private var memoryPanelModel = MemoryPanelModel()
     @State private var tab: WorkspaceTab = .sessions
-    /// 正在看的 terminal（点开它就看它的实时画面）。
-    @State private var openedTerminal: CAOTerminalSummary?
+    /// 当前打开的详情面板。终端画面与运行详情共用一个 sheet。
+    @State private var openedSheet: DetailSheet?
     /// 最近打开过的 CAO session（App 状态里的，下次打开还在）。
     @State private var recentSessionName: String?
     /// 最近打开过的 terminal 已经自动打开过了没：只自动开一次。
@@ -104,7 +104,11 @@ struct WelcomeView: View {
                 MemoryPanelView(model: memoryPanelModel, palette: palette)
             } else if tab == .workflows {
                 // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
-                WorkflowListView(model: workflowListModel, palette: palette)
+                WorkflowListView(
+                    model: workflowListModel,
+                    onOpenRun: { openedSheet = .run($0) },
+                    palette: palette
+                )
             } else if tab == .machines {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)
@@ -147,14 +151,37 @@ struct WelcomeView: View {
             // 最近会话可能被菜单栏改过：跟着 App 状态刷新一次。
             recentSessionName = stateStore.load().recentSessionName
         }
-        .sheet(item: $openedTerminal) { terminal in
-            // 终端实时画面（只读）。
-            TerminalDetailView(
-                model: TerminalDetailModel(terminalID: terminal.id),
-                terminal: terminal,
-                palette: palette
-            )
-            .frame(minWidth: 640, minHeight: 460)
+        .sheet(item: $openedSheet) { sheet in
+            switch sheet {
+            case .terminal(let terminal):
+                // 终端实时画面（只读）。
+                TerminalDetailView(
+                    model: TerminalDetailModel(terminalID: terminal.id),
+                    terminal: terminal,
+                    palette: palette
+                )
+                .frame(minWidth: 640, minHeight: 460)
+            case .run(let run):
+                // 运行详情：每一步的状态、输出与失败原因（票 #28）。
+                WorkflowRunDetailView(
+                    model: WorkflowRunDetailModel(runID: run.runID),
+                    palette: palette
+                )
+                .frame(minWidth: 680, minHeight: 480)
+            }
+        }
+    }
+
+    /// 详情面板打开的东西。
+    private enum DetailSheet: Identifiable {
+        case terminal(CAOTerminalSummary)
+        case run(CAOWorkflowRun)
+
+        var id: String {
+            switch self {
+            case .terminal(let terminal): return "terminal-" + terminal.id
+            case .run(let run): return "run-" + run.runID
+            }
         }
     }
 
@@ -171,7 +198,7 @@ struct WelcomeView: View {
 
     /// 打开一个 terminal 的画面，并把它记成最近的。
     private func openTerminal(_ terminal: CAOTerminalSummary) {
-        openedTerminal = terminal
+        openedSheet = .terminal(terminal)
         recordRecentSession(terminal.sessionName)
         stateStore.recordRecentTerminal(
             RecentTerminalRef(
@@ -197,7 +224,7 @@ struct WelcomeView: View {
             .first(where: { $0.caoTerminalID == ref.id })?
             .caoTerminal else { return }
         didRestoreRecentTerminal = true
-        openedTerminal = terminal
+        openedSheet = .terminal(terminal)
         Logger.shared.log(
             .info,
             "app.recent_terminal.restored",

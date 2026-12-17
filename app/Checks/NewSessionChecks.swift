@@ -138,7 +138,8 @@ enum NewSessionChecks {
             throw CheckFailure("没有可用 profile")
         }
         let detail = try catalog.fetchProfileDetail(name: profile.name)
-        let sessionName = "museloop-ticket18-check-" + String(ProcessInfo.processInfo.processIdentifier)
+        // 名字带本次运行的随机后缀：多个 worker 并行跑时不会撞名。
+        let sessionName = "museloop-ticket18-check-" + String(UUID().uuidString.prefix(8).lowercased())
         let request = CAOSessionCreateRequest(
             agentProfile: profile.name,
             provider: provider,
