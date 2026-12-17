@@ -4,10 +4,12 @@ import MuseLoopKit
 
 /// 首次启动的根界面：按检测结果落到安装引导、登录引导、排查提示或主界面。
 struct RootView: View {
+    @ObservedObject var daemonModel: DaemonStatusModel
     @StateObject private var model = CodexOnboardingModel()
     private let palette: BrandPalette
 
-    init(palette: BrandPalette? = nil) {
+    init(daemonModel: DaemonStatusModel, palette: BrandPalette? = nil) {
+        self.daemonModel = daemonModel
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
@@ -19,7 +21,7 @@ struct RootView: View {
             case .ready(let status):
                 switch status.destination {
                 case .mainInterface:
-                    WelcomeView(palette: palette)
+                    WelcomeView(daemonModel: daemonModel, palette: palette)
                 case .installGuide:
                     CodexInstallGuideView(palette: palette) {
                         model.detect()

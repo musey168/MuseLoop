@@ -9,10 +9,18 @@ struct MuseLoopChecksMain {
             exit(runBaseline())
         }
         let runner = CheckRunner()
+        if arguments.contains("--cao-client") {
+            // 只跑 CAO 客户端检查：验收时不用等整套护栏。
+            CAOClientChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
+        // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
+        DaemonChecks.run(runner)
         LoggingChecks.run(runner)
         GuardrailChecks.run(runner)
+        CAOClientChecks.run(runner)
         CodexLoginChecks.run(runner)
         exit(runner.report())
     }
