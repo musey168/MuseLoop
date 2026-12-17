@@ -36,8 +36,17 @@ enum PlanApprovalSelfCheck {
 
         defer {
             // 收尾：运行与夹具都真实删掉。
+            // 夹具名下的运行也一并删（万一哪一步意外跑起来了，不给 CAO 留垃圾）。
             for runID in runIDs {
                 _ = try? client.request(method: "DELETE", url: client.url(for: "/workflows/runs/" + runID))
+            }
+            if let runs = try? CAOWorkflowListClient(client: client).fetchRuns() {
+                for run in runs where createdNames.contains(run.workflowName) {
+                    _ = try? client.request(
+                        method: "DELETE",
+                        url: client.url(for: "/workflows/runs/" + run.runID)
+                    )
+                }
             }
             for name in createdNames {
                 _ = try? client.request(method: "DELETE", url: client.url(for: "/workflows/" + name))

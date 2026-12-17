@@ -74,7 +74,7 @@ enum PlanApprovalChecks {
             } catch {
                 throw CheckFailure("建脚本夹具失败：" + describe(error))
             }
-            let outcome = service.startRun(workflowName: approveFixtureName)
+            let outcome = startRun(service: service, workflowName: approveFixtureName, runIDs: &runIDs)
             guard case .approvalRequired(let refusal) = outcome else {
                 throw CheckFailure("脚本型 workflow 首次运行没有被拦下，结果是 " + describeOutcome(outcome))
             }
@@ -94,7 +94,11 @@ enum PlanApprovalChecks {
 
         // 验收标准 2：批准后才开始执行。
         runner.check("批准后才开始执行") {
-            let refusal = try startAgainForPlanID(service: service, workflowName: approveFixtureName)
+            let refusal = try startAgainForPlanID(
+                service: service,
+                workflowName: approveFixtureName,
+                runIDs: &runIDs
+            )
             let planID = refusal.planID ?? ""
             try require(!planID.isEmpty, "拿不到被拦下时的 plan_id")
             let outcome = service.approveAndStart(planID: planID, workflowName: approveFixtureName)
@@ -126,7 +130,7 @@ enum PlanApprovalChecks {
             } catch {
                 throw CheckFailure("建脚本夹具失败：" + describe(error))
             }
-            let outcome = service.startRun(workflowName: rejectFixtureName)
+            let outcome = startRun(service: service, workflowName: rejectFixtureName, runIDs: &runIDs)
             guard case .approvalRequired(let refusal) = outcome else {
                 throw CheckFailure("脚本型 workflow 首次运行没有被拦下，结果是 " + describeOutcome(outcome))
             }
@@ -144,7 +148,7 @@ enum PlanApprovalChecks {
 
         // 验收标准 3 的另一半：拒绝不放行运行。
         runner.check("被拒绝的计划不会放行运行") {
-            let outcome = service.startRun(workflowName: rejectFixtureName)
+            let outcome = startRun(service: service, workflowName: rejectFixtureName, runIDs: &runIDs)
             guard case .approvalRequired(let refusal) = outcome else {
                 throw CheckFailure("被拒绝的计划居然跑起来了，结果是 " + describeOutcome(outcome))
             }
@@ -204,13 +208,27 @@ enum PlanApprovalChecks {
     /// 服务端对同一个未批准的计划每次都给同一个 plan_id，所以这里拿到的仍是同一个计划。
     private static func startAgainForPlanID(
         service: CAOWorkflowApprovalService,
-        workflowName: String
+        workflowName: String,
+        runIDs: inout [String]
     ) throws -> CAOPlanApprovalRefusal {
-        let outcome = service.startRun(workflowName: workflowName)
+        let outcome = startRun(service: service, workflowName: workflowName, runIDs: &runIDs)
         guard case .approvalRequired(let refusal) = outcome else {
             throw CheckFailure("再启动一次没有被拦下，结果是 " + describeOutcome(outcome))
         }
         return refusal
+    }
+
+    /// 启动一次运行，并把真的跑起来的运行标识记下来（收尾时删掉）。
+    private static func startRun(
+        service: CAOWorkflowApprovalService,
+        workflowName: String,
+        runIDs: inout [String]
+    ) -> CAOWorkflowStartOutcome {
+        let outcome = service.startRun(workflowName: workflowName)
+        if case .started(let runID) = outcome {
+            runIDs.append(runID)
+        }
+        return outcome
     }
 
     /// 轮询运行列表，等某个运行出现。
