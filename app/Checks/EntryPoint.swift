@@ -124,6 +124,11 @@ struct MuseLoopChecksMain {
             MemoryChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--compare-diagnostics") {
+            // 只跑运行对比、诊断包导出与产物查看的检查（票 #32）。
+            WorkflowCompareDiagnosticsChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--run-detail") {
             // 只跑运行详情（步骤状态、输出、失败原因）的检查。
             WorkflowRunDetailChecks.run(runner)
@@ -177,6 +182,8 @@ struct MuseLoopChecksMain {
         PlanApprovalChecks.run(runner)
         // 票 #28 的运行详情检查也要保留。
         WorkflowRunDetailChecks.run(runner)
+        // 票 #32 的运行对比、诊断包导出与产物检查也要保留。
+        WorkflowCompareDiagnosticsChecks.run(runner)
         // 票 #35 的 flow 列表、启用、停用与立即运行检查也是真实行为检查，一并保留。
         FlowListChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。

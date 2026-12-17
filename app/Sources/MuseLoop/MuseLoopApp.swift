@@ -47,6 +47,13 @@ struct MuseLoopApp: App {
             print(SelfCheckReport.daemonJSON(states))
             exit(states.allSatisfy { $0.status == .healthy } ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--compare-diagnostics-check") {
+            // 无界面真跑一遍运行对比、诊断包导出与产物查看（票 #32）：
+            // 走界面上的那几个数据源，对比两次真实运行，导出诊断包到临时目录再删掉。
+            let summary = WorkflowCompareDiagnosticsSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--session-list-check") {
             // 无界面跑一遍列表：真读 cao-server 的 session 与 terminal，打印真实状态后退出。
             do {
