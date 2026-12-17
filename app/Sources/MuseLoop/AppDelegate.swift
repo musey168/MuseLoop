@@ -14,8 +14,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 打开主窗口。由 SwiftUI 视图注入（SwiftUI 的 openWindow 只能在视图里用）。
     var openMainWindow: (() -> Void)?
-    /// 打开某个 CAO session（从菜单栏的「最近会话」进）。
-    var openSession: ((String) -> Void)?
+    /// 打开某个 CAO session（从菜单栏的「最近会话」进，或从通知跳回来）。
+    ///
+    /// 用计算属性包一层：赋值时如果正好有通知等着跳回来，立刻补跳一次
+    /// （App 冷启动时，通知先到、界面后接上，顺序不固定）。
+    var openSession: ((String) -> Void)? {
+        get { openSessionHandler }
+        set {
+            openSessionHandler = newValue
+            flushPendingRoute()
+        }
+    }
+
+    /// 真正存的处理器。
+    private var openSessionHandler: ((String) -> Void)?
+    /// 通知点了但界面还没准备好时，先把跳转目标存这儿。
+    private var pendingRoute: (sessionName: String, terminalID: String?)?
 
     /// 菜单栏上的状态项。
     private(set) var statusItem: NSStatusItem?
@@ -34,6 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let stateStore = AppStateStore()
     /// 读列表的数据源。
     private let listClient: CAOSessionListClient
+    /// 盯着 terminal 的原生状态，把变化变成通知事件（票 #22）。
+    private var statusWatcher = TerminalStatusWatcher()
+    /// 把事件派发成系统通知（票 #22）。
+    private let notificationDispatcher = NotificationDispatcher()
 
     init(listClient: CAOSessionListClient = CAOSessionListClient()) {
         self.listClient = listClient
@@ -52,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusItem()
+        installNotifications()
         startStatusRefresh()
         Logger.shared.log(
             .info,
@@ -161,6 +180,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openSession?(name)
     }
 
+    // MARK: - 通知（票 #22）
+
+    /// 装上系统通知的接线：申请权限 + 接住「用户点了通知」。
+    func installNotifications() {
+        let bridge = NotificationCenterBridge.shared
+        bridge.onOpenSession = { [weak self] sessionName, terminalID in
+            self?.handleNotificationOpen(sessionName: sessionName, terminalID: terminalID)
+        }
+        bridge.install()
+    }
+
+    /// 通知点回来了：把窗口叫到前面，定位到那个 CAO session。
+    ///
+    /// 界面还没接上（冷启动）时先记着，等界面准备好了再补跳（见 `flushPendingRoute`）。
+    func handleNotificationOpen(sessionName: String, terminalID: String?) {
+        Logger.shared.log(
+            .info,
+            "app.notification.open_session",
+            "从通知回到 CAO session " + sessionName,
+            fields: [
+                "subject": "museloop-app",
+                "session": sessionName,
+                "terminal": terminalID ?? ""
+            ]
+        )
+        // 记成最近会话：界面上会标出来。
+        stateStore.recordRecentSession(sessionName)
+        // 有 terminal 的话，顺手把它的画面打开。
+        if let terminalID, !terminalID.isEmpty {
+            stateStore.update { state in
+                state.pendingTerminalID = terminalID
+            }
+        }
+        guard openSessionHandler != nil else {
+            pendingRoute = (sessionName, terminalID)
+            return
+        }
+        openMainWindow?()
+        openSessionHandler?(sessionName)
+    }
+
+    /// 界面刚接上时，把等着的跳转补上。
+    private func flushPendingRoute() {
+        guard let route = pendingRoute else { return }
+        pendingRoute = nil
+        handleNotificationOpen(sessionName: route.sessionName, terminalID: route.terminalID)
+    }
+
     // MARK: - 状态刷新
 
     /// 每隔几秒读一次 CAO 的 terminal 列表，更新菜单栏上的状态。
@@ -205,6 +272,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 把新读到的状态贴到菜单栏上。
     private func apply(snapshot: CAOSessionListSnapshot) {
+        // 状态变化触发通知（票 #22）：同一事件不会通知两次。
+        let events = statusWatcher.process(terminals: snapshot.terminals)
+        if !events.isEmpty {
+            notificationDispatcher.dispatch(events)
+        }
         status = MenuBarStatus.resolve(terminals: snapshot.terminals)
         sessions = snapshot.sessions
         statusItem?.button?.title = status.title

@@ -209,6 +209,13 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--notification-check") {
+            // 通知自检（票 #22）：真的连 cao-server、真的派发通知、真的跳回会话，
+            // 打印真实结果后退出。
+            let summary = NotificationSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--memory-check") {
             // 无界面跑一遍 memory 面板：真读列表、真搜、真导出一份归档并解开看。
             let summary = MemorySelfCheck.run()

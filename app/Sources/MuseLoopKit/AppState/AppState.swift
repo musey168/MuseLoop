@@ -55,17 +55,21 @@ public struct AppState: Codable, Equatable, Sendable {
     public var recentSessionName: String?
     /// 最近打开过的 terminal。
     public var recentTerminal: RecentTerminalRef?
+    /// 待打开的 terminal（从通知跳回来时写进来，界面打开后就清掉）。
+    public var pendingTerminalID: String?
 
     public init(
         windowFrame: WindowFrame? = nil,
         selectedTab: String? = nil,
         recentSessionName: String? = nil,
-        recentTerminal: RecentTerminalRef? = nil
+        recentTerminal: RecentTerminalRef? = nil,
+        pendingTerminalID: String? = nil
     ) {
         self.windowFrame = windowFrame
         self.selectedTab = selectedTab
         self.recentSessionName = recentSessionName
         self.recentTerminal = recentTerminal
+        self.pendingTerminalID = pendingTerminalID
     }
 
     /// 空状态：第一次启动时用这个。

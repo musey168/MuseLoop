@@ -94,6 +94,11 @@ struct MuseLoopChecksMain {
             NewSessionChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--notification") {
+            // 只跑通知的检查（票 #22）。
+            NotificationChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--app-lifecycle") {
             // 只跑菜单栏常驻与窗口生命周期的检查（票 #21）。
             AppLifecycleChecks.run(runner)
@@ -140,6 +145,8 @@ struct MuseLoopChecksMain {
         TerminalViewChecks.run(runner)
         // 票 #21：菜单栏常驻与窗口生命周期的检查。
         AppLifecycleChecks.run(runner)
+        // 票 #22：通知的检查（状态变化触发、去重、跳回会话）。
+        NotificationChecks.run(runner)
         // 票 #13：终端输入与尺寸的检查（真 agent、真服务端）。
         TerminalInputChecks.run(runner)
         // 票 #19：给 conductor 发任务的检查（真 conductor、真 worker）。
