@@ -4,9 +4,10 @@ import MuseLoopKit
 /// 第一版的空壳界面：品牌配色 + 吉祥物 + 一句说明 + daemon 状态面板。
 /// 界面结构后续按 CAO Web UI 2.5.5 的复刻清单逐块替换，这一版先把视觉基线立住。
 ///
-/// 现在有三块内容：CAO session 与 terminal 列表、workflow 与运行列表、系统页
+/// 现在有几块内容：CAO session 与 terminal 列表、workflow 与运行列表、系统页
 /// （承载 CAO 命令行独有能力的那一页，靠起 cao 子进程跑），
-/// 以及 machine 管理页（管理 herdr-core 记住的另一台机器）。
+/// machine 管理页（管理 herdr-core 记住的另一台机器），
+/// 以及 fleet 页（CAO 多节点 worker 的概况与列表，票 #11）。
 struct WelcomeView: View {
     /// 工作区里的两块内容。
     enum WorkspaceTab: String, CaseIterable, Identifiable {
@@ -20,6 +21,8 @@ struct WelcomeView: View {
         case machines
         /// profile 页：列出所有 profile，从模板安装或新建。
         case profiles
+        /// fleet 页：多节点 worker 的概况与列表（票 #11）。
+        case fleet
 
         var id: String { self.rawValue }
 
@@ -31,6 +34,7 @@ struct WelcomeView: View {
             case .system: return "系统页"
             case .machines: return "machine"
             case .profiles: return "Profile"
+            case .fleet: return "fleet"
             }
         }
     }
@@ -41,6 +45,7 @@ struct WelcomeView: View {
     @StateObject private var systemPageModel = SystemPageModel()
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
+    @StateObject private var fleetModel = FleetModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
     @State private var openedTerminal: CAOTerminalSummary?
@@ -88,6 +93,9 @@ struct WelcomeView: View {
             } else if tab == .workflows {
                 // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
                 WorkflowListView(model: workflowListModel, palette: palette)
+            } else if tab == .fleet {
+                // fleet：多节点 worker 的概况与列表（票 #11）。
+                FleetView(model: fleetModel, palette: palette)
             } else if tab == .machines {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)

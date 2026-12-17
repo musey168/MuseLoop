@@ -64,6 +64,11 @@ struct MuseLoopChecksMain {
             ProfileChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--fleet") {
+            // 只跑 fleet 概况与 worker 列表的检查（票 #11）。
+            FleetChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--workflows") {
             // 只跑 workflow 列表、启动运行与删除的检查。
             WorkflowListChecks.run(runner)
@@ -104,6 +109,8 @@ struct MuseLoopChecksMain {
         TerminalViewChecks.run(runner)
         // 票 #13：终端输入与尺寸的检查（真 agent、真服务端）。
         TerminalInputChecks.run(runner)
+        // 票 #11：fleet 概况与 worker 列表的检查（真 cao-server）。
+        FleetChecks.run(runner)
         exit(runner.report())
     }
 

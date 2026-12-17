@@ -160,6 +160,24 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--fleet-check") {
+            // 无界面读一遍 fleet：真读 cao-server 的 /fleet/status 与 /fleet/workers，打印真实结果后退出。
+            let summary = FleetSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--fleet-ui-check-all") {
+            // 同上，但勾上「包含已结算的租约」（GET /fleet/workers?all=true）。
+            let summary = FleetSelfCheck.runThroughModel(includeSettled: true)
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--fleet-ui-check") {
+            // 真跑界面上的那个数据源：读 fleet 概况与 worker 列表，打印界面状态与每一行。
+            let summary = FleetSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--workflow-list-check") {
             // 无界面读一遍 workflow 与运行：打印真实状态后退出。
             do {
