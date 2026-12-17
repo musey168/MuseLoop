@@ -22,6 +22,13 @@ struct MuseLoopApp: App {
             print(SelfCheckReport.json())
             exit(0)
         }
+        if CommandLine.arguments.contains("--codex-status") {
+            // 命令行跑一次真实检测并打印 JSON，供打包后的 App 自检与验收使用。
+            let status = CodexDetector().detect()
+            launch.log(.info, "codex.detect.cli", "命令行检测 codex 安装与登录状态", fields: ["subject": "codex"])
+            print(SelfCheckReport.codexJSON(status))
+            exit(0)
+        }
         if CommandLine.arguments.contains("--window-check") {
             // 跑起来等窗口真的出现，再报窗口信息，供检查读取真实结果
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
@@ -46,7 +53,7 @@ struct MuseLoopApp: App {
 
     var body: some Scene {
         WindowGroup("MuseLoop") {
-            WelcomeView(daemonModel: daemonModel)
+            RootView(daemonModel: daemonModel)
         }
         .windowResizability(.contentMinSize)
         .commands {
@@ -83,6 +90,27 @@ extension SelfCheckReport {
                     "managedByLaunchAgent": state.managedByLaunchAgent
                 ] as [String: Any]
             }
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]),
+              let text = String(data: data, encoding: .utf8) else {
+            return "{}"
+        }
+        return text
+    }
+}
+
+/// codex 状态自检信息：只报真实检测到的值。
+extension SelfCheckReport {
+    static func codexJSON(_ status: CodexStatus) -> String {
+        let report = status.report
+        let payload: [String: Any] = [
+            "executablePath": report.executablePath,
+            "version": report.version,
+            "loginState": report.loginState,
+            "loginMethod": report.loginMethod ?? NSNull(),
+            "detail": report.detail ?? NSNull(),
+            "destination": report.destination,
+            "summary": report.summary
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]),
               let text = String(data: data, encoding: .utf8) else {
