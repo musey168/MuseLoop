@@ -20,6 +20,13 @@ final class WorkflowRunDetailModel: ObservableObject {
     /// 最近一次成功读完的时间。
     @Published private(set) var lastUpdated: Date?
 
+    /// 运行对比的数据源（票 #32）：挑一次别的运行，按步骤对齐看差异。
+    let compareModel: WorkflowRunCompareModel
+    /// 产物的数据源（票 #32）：列出这次运行产出的报告文件并查看正文。
+    let artifactsModel: WorkflowRunArtifactsModel
+    /// 诊断包导出的数据源（票 #32）：把这次运行的诊断信息导出成 JSON 文件。
+    let diagnosticsModel: WorkflowRunDiagnosticsModel
+
     private let detailClient: CAOWorkflowRunDetailClient
     private var timer: Timer?
     /// 自动刷新间隔。运行状态会自己变，定时重读才看得出变化。
@@ -28,11 +35,17 @@ final class WorkflowRunDetailModel: ObservableObject {
     init(
         runID: String,
         detailClient: CAOWorkflowRunDetailClient = CAOWorkflowRunDetailClient(),
-        refreshInterval: TimeInterval = 3
+        refreshInterval: TimeInterval = 3,
+        compareModel: WorkflowRunCompareModel? = nil,
+        artifactsModel: WorkflowRunArtifactsModel? = nil,
+        diagnosticsModel: WorkflowRunDiagnosticsModel? = nil
     ) {
         self.runID = runID
         self.detailClient = detailClient
         self.refreshInterval = refreshInterval
+        self.compareModel = compareModel ?? WorkflowRunCompareModel(runID: runID)
+        self.artifactsModel = artifactsModel ?? WorkflowRunArtifactsModel(runID: runID)
+        self.diagnosticsModel = diagnosticsModel ?? WorkflowRunDiagnosticsModel(runID: runID)
     }
 
     /// 界面状态：加载中 / 错误态 / 内容态。

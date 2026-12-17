@@ -23,6 +23,9 @@ struct WorkflowRunDetailView: View {
         .background(palette.color(for: .canvas))
         .task {
             model.start()
+            // 票 #32：可对比的其它运行、这次的产物清单，都进界面时读一次。
+            model.compareModel.loadCandidates()
+            model.artifactsModel.load()
         }
         .onDisappear {
             model.stop()
@@ -96,6 +99,10 @@ struct WorkflowRunDetailView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     runFailureSection(detail: detail)
                     stepSection(detail: detail)
+                    // 票 #32：运行对比、产物与诊断包导出。
+                    RunCompareSection(model: model.compareModel, palette: palette)
+                    RunArtifactsSection(model: model.artifactsModel, palette: palette)
+                    RunDiagnosticsSection(model: model.diagnosticsModel, palette: palette)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
