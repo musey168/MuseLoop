@@ -6,13 +6,54 @@ import MuseLoopKit
 /// 一律跑真实 cao-server：真建 workflow、真跑运行、真读详情。
 /// 用完把夹具与运行都删掉，不给别人的 CAO 留垃圾。
 /// 跑不了真实依赖的用例显式 skip，不做 mock。
+///
+/// 自给自足：夹具名带进程号（两个进程同时跑不会互相踩），
+/// 用之前先确保夹具在，夹具建不起来就显式 SKIP。
 enum WorkflowRunDetailChecks {
-    /// 声明式夹具：真跑一次，step 让 reviewer 回一句话。
-    static let yamlFixtureName = "museloop-ticket28-yaml-fixture"
-    /// 声明式失败夹具：prompt 引用一个不存在的步骤，CAO 会立刻让这一步失败。
-    static let failFixtureName = "museloop-ticket28-fail-fixture"
-    /// 脚本型夹具：直接抛异常，用来拿到真实的失败原因原文。
-    static let scriptFixtureName = "museloop-ticket28-script-fixture"
+    /// 声明式夹具前缀：真跑一次，step 让 reviewer 回一句话。
+    static let yamlFixtureBase = "museloop-ticket28-yaml-fixture"
+    /// 声明式失败夹具前缀：prompt 引用一个不存在的步骤，CAO 会立刻让这一步失败。
+    static let failFixtureBase = "museloop-ticket28-fail-fixture"
+    /// 脚本型夹具前缀：直接抛异常，用来拿到真实的失败原因原文。
+    static let scriptFixtureBase = "museloop-ticket28-script-fixture"
+
+    /// 声明式夹具源码模板。
+    static let yamlSourceTemplate = """
+    name: __FIXTURE_NAME__
+    description: MuseLoop 票 28 的真实运行夹具
+    mode: sequential
+    steps:
+      - id: reply
+        provider: codex
+        agent: reviewer
+        prompt: "Reply with exactly: PASS"
+    """
+
+    /// 失败夹具源码模板：prompt 引用一个不存在的步骤，CAO 立刻让这一步失败。
+    static let failSourceTemplate = """
+    name: __FIXTURE_NAME__
+    description: MuseLoop 票 28 的失败夹具
+    mode: sequential
+    steps:
+      - id: boom
+        provider: codex
+        agent: reviewer
+        retries: 0
+        prompt: "reply {{steps.no-such-step.output.text}}"
+    """
+
+    /// 脚本型夹具源码模板：直接抛异常，CAO 会把调用栈当成失败原因。
+    static let scriptSourceTemplate = """
+    from __future__ import annotations
+
+
+    def main() -> None:
+        raise RuntimeError("museloop ticket 28 deliberate failure")
+
+
+    if __name__ == "__main__":
+        main()
+    """
 
     static func run(_ runner: CheckRunner) {
         let client = CAOClient.fromEnvironment()
@@ -51,6 +92,9 @@ enum WorkflowRunDetailChecks {
         var okRunID: String?
         var failRunID: String?
         var scriptRunID: String?
+        var yamlFixtureName = ""
+        var failFixtureName = ""
+        var scriptFixtureName = ""
 
         defer {
             // 收尾：夹具与运行都真实删掉。
@@ -58,23 +102,59 @@ enum WorkflowRunDetailChecks {
                 _ = try? CAOWorkflowListClient(client: client).deleteRun(runID: runID)
             }
             if createdScript {
-                _ = try? workflowDelete(client: client, name: scriptFixtureName)
+                WorkflowFixtures.delete(client: client, name: scriptFixtureName)
             }
             if createdFail {
-                _ = try? workflowDelete(client: client, name: failFixtureName)
+                WorkflowFixtures.delete(client: client, name: failFixtureName)
             }
             if createdYAML {
-                _ = try? workflowDelete(client: client, name: yamlFixtureName)
+                WorkflowFixtures.delete(client: client, name: yamlFixtureName)
             }
         }
 
+        // 夹具先备好：建不起来（权限、上游限制）就显式跳过依赖它的检查，不算失败。
+        var yamlFixtureReason: String? = nil
+        do {
+            yamlFixtureName = try WorkflowFixtures.ensure(
+                client: client,
+                base: yamlFixtureBase,
+                sourceTemplate: yamlSourceTemplate,
+                tier: "yaml"
+            )
+            createdYAML = true
+        } catch {
+            yamlFixtureReason = "声明式夹具建不起来：" + describe(error)
+        }
+        var failFixtureReason: String? = nil
+        do {
+            failFixtureName = try WorkflowFixtures.ensure(
+                client: client,
+                base: failFixtureBase,
+                sourceTemplate: failSourceTemplate,
+                tier: "yaml"
+            )
+            createdFail = true
+        } catch {
+            failFixtureReason = "失败夹具建不起来：" + describe(error)
+        }
+        var scriptFixtureReason: String? = nil
+        do {
+            scriptFixtureName = try WorkflowFixtures.ensure(
+                client: client,
+                base: scriptFixtureBase,
+                sourceTemplate: scriptSourceTemplate,
+                tier: "python"
+            )
+            createdScript = true
+        } catch {
+            scriptFixtureReason = "脚本夹具建不起来：" + describe(error)
+        }
+
         // 验收标准 1：步骤状态与真实运行一致。
-        runner.check("步骤状态与真实运行一致") {
-            do {
-                createdYAML = try createYAMLFixture(client: client)
-            } catch {
-                throw CheckFailure("建声明式夹具失败：" + describe(error))
-            }
+        if let yamlFixtureReason {
+            runner.skip("步骤状态与真实运行一致", yamlFixtureReason)
+        } else {
+            runner.check("步骤状态与真实运行一致") {
             let ack = try CAOWorkflowListClient(client: client).submitRun(workflowName: yamlFixtureName)
             okRunID = ack.runID
             let finished = try waitForRunFinished(runID: ack.runID, detailClient: detailClient, timeout: 240)
@@ -104,10 +184,14 @@ enum WorkflowRunDetailChecks {
             try requireEqual(state, .loaded(detail), "详情界面状态")
             print("      · 运行 " + detail.runID + " 状态 " + detail.stateDisplayName
                 + "，步骤 " + step.id + " 状态 " + step.stateDisplayName)
+            }
         }
 
         // 验收标准 2：步骤输出完整显示。
-        runner.check("步骤输出完整显示") {
+        if let yamlFixtureReason {
+            runner.skip("步骤输出完整显示", yamlFixtureReason)
+        } else {
+            runner.check("步骤输出完整显示") {
             guard let runID = okRunID else {
                 throw CheckFailure("没有可读详情的运行（上一条没跑成）")
             }
@@ -134,15 +218,14 @@ enum WorkflowRunDetailChecks {
                 print("      · 结构化输出完整显示（" + String(shown.count) + " 字，与原始 JSON 等价）")
             }
             print("      · 步骤回答完整带回来（" + String(answer.count) + " 字，未截断）")
+            }
         }
 
         // 验收标准 3：失败步骤显示失败原因。
-        runner.check("失败步骤显示失败原因") {
-            do {
-                createdFail = try createFailFixture(client: client)
-            } catch {
-                throw CheckFailure("建失败夹具失败：" + describe(error))
-            }
+        if let failFixtureReason {
+            runner.skip("失败步骤显示失败原因", failFixtureReason)
+        } else {
+            runner.check("失败步骤显示失败原因") {
             let ack = try CAOWorkflowListClient(client: client).submitRun(workflowName: failFixtureName)
             failRunID = ack.runID
             let finished = try waitForRunFinished(runID: ack.runID, detailClient: detailClient, timeout: 120)
@@ -171,15 +254,14 @@ enum WorkflowRunDetailChecks {
                 print("      · CAO 没记这一步的失败原文，但记了运行失败种类："
                     + (detail.runFailureKindDisplayName ?? detail.runFailureKind ?? ""))
             }
+            }
         }
 
         // 验收标准 3（续）：失败运行要显示失败原因原文。
-        runner.check("失败运行显示失败原因原文") {
-            do {
-                createdScript = try createScriptFixture(client: client)
-            } catch {
-                throw CheckFailure("建脚本夹具失败：" + describe(error))
-            }
+        if let scriptFixtureReason {
+            runner.skip("失败运行显示失败原因原文", scriptFixtureReason)
+        } else {
+            runner.check("失败运行显示失败原因原文") {
             let workflowClient = CAOWorkflowListClient(client: client)
             // 脚本型运行第一次要人工批准（CAO 的设计）。这里只为夹具批准一次：
             // 批准动作的界面是票 #33，本票不碰界面，只用接口让夹具能跑起来。
@@ -212,81 +294,8 @@ enum WorkflowRunDetailChecks {
                 "失败原因原文里没有脚本抛出的信息：" + reason
             )
             print("      · 失败原因原文（" + String(reason.count) + " 字）已带到界面数据源")
+            }
         }
-    }
-
-    // MARK: - 真实夹具
-
-    /// 建一个声明式 workflow 夹具：真跑一次，step 让 reviewer 回一句话。
-    private static func createYAMLFixture(client: CAOClient) throws -> Bool {
-        let source = """
-        name: __FIXTURE_NAME__
-        description: MuseLoop 票 28 的真实运行夹具
-        mode: sequential
-        steps:
-          - id: reply
-            provider: codex
-            agent: reviewer
-            prompt: "Reply with exactly: PASS"
-        """
-        .replacingOccurrences(of: "__FIXTURE_NAME__", with: yamlFixtureName)
-        _ = try? workflowDelete(client: client, name: yamlFixtureName)
-        let result = try client.request(
-            method: "POST",
-            url: client.url(for: "/workflows"),
-            json: ["name": yamlFixtureName, "source": source, "tier": "yaml"]
-        )
-        return result.jsonObject != nil
-    }
-
-    /// 建一个会失败的声明式夹具：prompt 引用一个不存在的步骤，CAO 立刻让这一步失败。
-    private static func createFailFixture(client: CAOClient) throws -> Bool {
-        let source = """
-        name: __FIXTURE_NAME__
-        description: MuseLoop 票 28 的失败夹具
-        mode: sequential
-        steps:
-          - id: boom
-            provider: codex
-            agent: reviewer
-            retries: 0
-            prompt: "reply {{steps.no-such-step.output.text}}"
-        """
-        .replacingOccurrences(of: "__FIXTURE_NAME__", with: failFixtureName)
-        _ = try? workflowDelete(client: client, name: failFixtureName)
-        let result = try client.request(
-            method: "POST",
-            url: client.url(for: "/workflows"),
-            json: ["name": failFixtureName, "source": source, "tier": "yaml"]
-        )
-        return result.jsonObject != nil
-    }
-
-    /// 建一个脚本型夹具：直接抛异常，CAO 会把调用栈当成失败原因。
-    private static func createScriptFixture(client: CAOClient) throws -> Bool {
-        let source = """
-        from __future__ import annotations
-
-
-        def main() -> None:
-            raise RuntimeError("museloop ticket 28 deliberate failure")
-
-
-        if __name__ == "__main__":
-            main()
-        """
-        _ = try? workflowDelete(client: client, name: scriptFixtureName)
-        let result = try client.request(
-            method: "POST",
-            url: client.url(for: "/workflows"),
-            json: ["name": scriptFixtureName, "source": source, "tier": "python"]
-        )
-        return result.jsonObject != nil
-    }
-
-    /// 删掉可能存在的同名夹具（保证重建不撞 409）。
-    private static func workflowDelete(client: CAOClient, name: String) throws {
-        _ = try? client.request(method: "DELETE", url: client.url(for: "/workflows/" + name))
     }
 
     /// 轮询运行详情，等某个运行结束（不再 running）。

@@ -6,11 +6,41 @@ import MuseLoopKit
 /// 一律跑真实 cao-server：真建 workflow、真启动运行、真删掉。
 /// 用例自带的 workflow 夹具（fixture）用完就删，不给别人的 CAO 留垃圾。
 /// 跑不了真实依赖的用例显式 skip，不做 mock。
+///
+/// 自给自足：夹具名带进程号（两个进程同时跑不会互相踩），
+/// 每条要用夹具的检查都先确保夹具在，夹具建不起来就显式 SKIP。
 enum WorkflowListChecks {
-    /// 脚本型夹具：只用来验证「列出」与「删除脚本」，不真跑（脚本型运行要人工批准）。
-    static let scriptFixtureName = "museloop-ticket27-script-fixture"
-    /// 声明式夹具：用来真跑一次（YAML 型运行不需要批准）。
-    static let yamlFixtureName = "museloop-ticket27-yaml-fixture"
+    /// 脚本型夹具前缀：只用来验证「列出」与「删除脚本」，不真跑（脚本型运行要人工批准）。
+    static let scriptFixtureBase = "museloop-ticket27-script-fixture"
+    /// 声明式夹具前缀：用来真跑一次（YAML 型运行不需要批准）。
+    static let yamlFixtureBase = "museloop-ticket27-yaml-fixture"
+
+    /// 脚本型夹具源码模板（`__FIXTURE_NAME__` 会被换成夹具名）。
+    static let scriptSourceTemplate = """
+    from __future__ import annotations
+
+    from cao_workflow import emit_output
+
+
+    def main() -> None:
+        emit_output({"ticket": 27})
+
+
+    if __name__ == "__main__":
+        main()
+    """
+
+    /// 声明式夹具源码模板：真跑一次，step 让 reviewer 回一句话。
+    static let yamlSourceTemplate = """
+    name: __FIXTURE_NAME__
+    description: MuseLoop 票 27 的真实运行夹具
+    mode: sequential
+    steps:
+      - id: reply
+        provider: codex
+        agent: reviewer
+        prompt: "Reply with exactly: PASS"
+    """
 
     static func run(_ runner: CheckRunner) {
         let client = CAOClient.fromEnvironment()
@@ -44,98 +74,139 @@ enum WorkflowListChecks {
         client: CAOClient,
         workflowClient: CAOWorkflowListClient
     ) {
-        var createdScript = false
-        var createdYAML = false
         var runID: String?
+        var scriptFixtureName = ""
+        var yamlFixtureName = ""
 
         defer {
             // 收尾：夹具与运行都真实删掉。
             if let runID {
                 _ = try? workflowClient.deleteRun(runID: runID)
             }
-            if createdYAML {
-                _ = try? workflowClient.deleteWorkflow(name: yamlFixtureName)
+            if !yamlFixtureName.isEmpty {
+                WorkflowFixtures.delete(client: client, name: yamlFixtureName)
             }
-            if createdScript {
-                _ = try? workflowClient.deleteWorkflow(name: scriptFixtureName)
+            if !scriptFixtureName.isEmpty {
+                WorkflowFixtures.delete(client: client, name: scriptFixtureName)
             }
+        }
+
+        // 夹具先备好：建不起来（权限、上游限制）就显式跳过依赖它的检查，不算失败。
+        var scriptFixtureReason: String? = nil
+        do {
+            scriptFixtureName = try WorkflowFixtures.ensure(
+                client: client,
+                base: scriptFixtureBase,
+                sourceTemplate: scriptSourceTemplate,
+                tier: "python"
+            )
+        } catch {
+            scriptFixtureReason = "脚本夹具建不起来：" + describe(error)
+        }
+        var yamlFixtureReason: String? = nil
+        do {
+            yamlFixtureName = try WorkflowFixtures.ensure(
+                client: client,
+                base: yamlFixtureBase,
+                sourceTemplate: yamlSourceTemplate,
+                tier: "yaml"
+            )
+        } catch {
+            yamlFixtureReason = "声明式夹具建不起来：" + describe(error)
         }
 
         // 验收标准 1：列表显示所有 workflow。
-        runner.check("列表显示所有 workflow") {
-            do {
-                createdScript = try createScriptFixture(client: client)
-            } catch {
-                throw CheckFailure("建脚本夹具失败：" + describe(error))
+        if let scriptFixtureReason {
+            runner.skip("列表显示所有 workflow", scriptFixtureReason)
+        } else {
+            runner.check("列表显示所有 workflow") {
+                let workflows = try workflowClient.fetchWorkflows()
+                try require(
+                    workflows.contains { $0.name == scriptFixtureName },
+                    "列表里没有刚建的脚本夹具"
+                )
+                for workflow in workflows {
+                    try require(!workflow.name.isEmpty, "有一条 workflow 缺名字")
+                    try require(!workflow.mode.isEmpty, "workflow " + workflow.name + " 缺形态")
+                }
+                print("      · 读到 " + String(workflows.count) + " 个 workflow，含刚建的脚本夹具")
             }
-            let workflows = try workflowClient.fetchWorkflows()
-            try require(
-                workflows.contains { $0.name == scriptFixtureName },
-                "列表里没有刚建的脚本夹具"
-            )
-            for workflow in workflows {
-                try require(!workflow.name.isEmpty, "有一条 workflow 缺名字")
-                try require(!workflow.mode.isEmpty, "workflow " + workflow.name + " 缺形态")
-            }
-            print("      · 读到 " + String(workflows.count) + " 个 workflow，含刚建的脚本夹具")
         }
 
-        // 验收标准 2：能启动一次运行并看到运行出现。
-        runner.check("能启动一次运行并看到运行出现") {
-            do {
-                createdYAML = try createYAMLFixture(client: client)
-            } catch {
-                throw CheckFailure("建声明式夹具失败：" + describe(error))
+        // 验收标准 2 与 3：能启动一次运行并看到运行出现、能删除运行。
+        if let yamlFixtureReason {
+            runner.skip("能启动一次运行并看到运行出现", yamlFixtureReason)
+            runner.skip("能删除运行", "上一步没跑成，没有可删的运行")
+        } else {
+            runner.check("能启动一次运行并看到运行出现") {
+                let ack = try workflowClient.submitRun(workflowName: yamlFixtureName)
+                runID = ack.runID
+                try require(!ack.runID.isEmpty, "提交后没有 run_id")
+                // 运行是后台驱动的：轮询运行列表，直到它出现。
+                let appeared = try waitForRun(runID: ack.runID, workflowClient: workflowClient, timeout: 30)
+                try require(
+                    appeared,
+                    "运行 " + ack.runID + " 没出现在运行列表里"
+                )
+                let runs = try workflowClient.fetchRuns()
+                let row = runs.first { $0.runID == ack.runID }
+                try require(row != nil, "运行列表里没有 " + ack.runID)
+                try requireEqual(row?.workflowName ?? "", yamlFixtureName, "运行所属的 workflow 名")
+                print("      · 运行 " + ack.runID + " 已出现在运行列表（状态 " + (row?.stateDisplayName ?? "?") + "）")
+                // 在跑的运行删不掉（服务端回 409，要先结束），所以等它跑完。
+                let finished = try waitForRunFinished(
+                    runID: ack.runID,
+                    workflowClient: workflowClient,
+                    timeout: 180
+                )
+                try require(finished, "运行 " + ack.runID + " 没在 180 秒内结束")
             }
-            let ack = try workflowClient.submitRun(workflowName: yamlFixtureName)
-            runID = ack.runID
-            try require(!ack.runID.isEmpty, "提交后没有 run_id")
-            // 运行是后台驱动的：轮询运行列表，直到它出现。
-            let appeared = try waitForRun(runID: ack.runID, workflowClient: workflowClient, timeout: 30)
-            try require(
-                appeared,
-                "运行 " + ack.runID + " 没出现在运行列表里"
-            )
-            let runs = try workflowClient.fetchRuns()
-            let row = runs.first { $0.runID == ack.runID }
-            try require(row != nil, "运行列表里没有 " + ack.runID)
-            try requireEqual(row?.workflowName ?? "", yamlFixtureName, "运行所属的 workflow 名")
-            print("      · 运行 " + ack.runID + " 已出现在运行列表（状态 " + (row?.stateDisplayName ?? "?") + "）")
-            // 在跑的运行删不掉（服务端回 409，要先结束），所以等它跑完。
-            let finished = try waitForRunFinished(
-                runID: ack.runID,
-                workflowClient: workflowClient,
-                timeout: 180
-            )
-            try require(finished, "运行 " + ack.runID + " 没在 180 秒内结束")
-        }
 
-        // 验收标准 3：能删除运行。
-        runner.check("能删除运行") {
-            guard let existingRunID = runID else {
-                throw CheckFailure("没有可删的运行（上一条没跑成）")
+            // 验收标准 3：能删除运行。
+            runner.check("能删除运行") {
+                guard let existingRunID = runID else {
+                    throw CheckFailure("没有可删的运行（上一条没跑成）")
+                }
+                let target = existingRunID
+                try workflowClient.deleteRun(runID: target)
+                let runs = try workflowClient.fetchRuns()
+                try require(
+                    !runs.contains { $0.runID == target },
+                    "运行 " + target + " 删掉后还在列表里"
+                )
+                runID = nil
+                print("      · 运行 " + target + " 已删除，列表里没有它了")
             }
-            let target = existingRunID
-            try workflowClient.deleteRun(runID: target)
-            let runs = try workflowClient.fetchRuns()
-            try require(
-                !runs.contains { $0.runID == target },
-                "运行 " + target + " 删掉后还在列表里"
-            )
-            runID = nil
-            print("      · 运行 " + target + " 已删除，列表里没有它了")
         }
 
         // 验收标准 4：能删除脚本。
-        runner.check("能删除脚本") {
-            try workflowClient.deleteWorkflow(name: scriptFixtureName)
-            createdScript = false
-            let workflows = try workflowClient.fetchWorkflows()
-            try require(
-                !workflows.contains { $0.name == scriptFixtureName },
-                "脚本 " + scriptFixtureName + " 删掉后还在列表里"
+        // 自给自足：夹具可能已经被别的进程删过，这里再备一次，备不起来就显式跳过。
+        var deleteFixtureReady = true
+        var deleteFixtureReason = ""
+        do {
+            scriptFixtureName = try WorkflowFixtures.ensure(
+                client: client,
+                base: scriptFixtureBase,
+                sourceTemplate: scriptSourceTemplate,
+                tier: "python"
             )
-            print("      · 脚本 " + scriptFixtureName + " 已删除，列表里没有它了")
+        } catch {
+            deleteFixtureReady = false
+            deleteFixtureReason = "脚本夹具建不起来：" + describe(error)
+        }
+        if deleteFixtureReady {
+            runner.check("能删除脚本") {
+                let target = scriptFixtureName
+                try workflowClient.deleteWorkflow(name: target)
+                let workflows = try workflowClient.fetchWorkflows()
+                try require(
+                    !workflows.contains { $0.name == target },
+                    "脚本 " + target + " 删掉后还在列表里"
+                )
+                print("      · 脚本 " + target + " 已删除，列表里没有它了")
+            }
+        } else {
+            runner.skip("能删除脚本", deleteFixtureReason)
         }
 
         // 验收标准 5：失败时给出原因。
@@ -164,58 +235,7 @@ enum WorkflowListChecks {
         }
     }
 
-    // MARK: - 真实夹具
-
-    /// 建一个脚本型 workflow 夹具（只 emit_output，不跑任何 agent）。
-    private static func createScriptFixture(client: CAOClient) throws -> Bool {
-        let source = """
-        from __future__ import annotations
-
-        from cao_workflow import emit_output
-
-
-        def main() -> None:
-            emit_output({"ticket": 27})
-
-
-        if __name__ == "__main__":
-            main()
-        """
-        _ = try? workflowDelete(client: client, name: scriptFixtureName)
-        let result = try client.request(
-            method: "POST",
-            url: client.url(for: "/workflows"),
-            json: ["name": scriptFixtureName, "source": source, "tier": "python"]
-        )
-        return result.jsonObject != nil
-    }
-
-    /// 建一个声明式 workflow 夹具：真跑一次，step 让 reviewer 回一句话。
-    private static func createYAMLFixture(client: CAOClient) throws -> Bool {
-        let source = """
-        name: __FIXTURE_NAME__
-        description: MuseLoop 票 27 的真实运行夹具
-        mode: sequential
-        steps:
-          - id: reply
-            provider: codex
-            agent: reviewer
-            prompt: "Reply with exactly: PASS"
-        """
-        .replacingOccurrences(of: "__FIXTURE_NAME__", with: yamlFixtureName)
-        _ = try? workflowDelete(client: client, name: yamlFixtureName)
-        let result = try client.request(
-            method: "POST",
-            url: client.url(for: "/workflows"),
-            json: ["name": yamlFixtureName, "source": source, "tier": "yaml"]
-        )
-        return result.jsonObject != nil
-    }
-
-    /// 删掉可能存在的同名夹具（保证重建不撞 409）。
-    private static func workflowDelete(client: CAOClient, name: String) throws {
-        _ = try? client.request(method: "DELETE", url: client.url(for: "/workflows/" + name))
-    }
+    // MARK: - 真实运行的等待
 
     /// 轮询运行列表，等某个运行结束（不再 running）。
     private static func waitForRunFinished(

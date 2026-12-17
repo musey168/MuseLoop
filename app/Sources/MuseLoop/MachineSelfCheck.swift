@@ -17,8 +17,10 @@ enum MachineSelfCheck {
         let succeeded: Bool
     }
 
-    /// 自检用的机器名。
-    static let machineName = "museloop-app-check"
+    /// 自检用的机器名：带进程号，两个自检同时跑不会撞。
+    static var machineName: String {
+        "museloop-app-check-" + String(ProcessInfo.processInfo.processIdentifier)
+    }
 
     /// 只读一遍：读 machine 列表并报真实结果（界面加载态与每一行）。
     @MainActor
