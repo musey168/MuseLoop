@@ -147,6 +147,14 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--terminal-reconnect-check") {
+            // 无界面跑一遍断线重连（票 #14）：真连终端、真掐断、真看重连与补发。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = TerminalReconnectSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--new-session-check") {
             // 无界面真建一个 session：走 App 自己那条路（CAOClient → POST /sessions），
             // 打印真实结果后收尾删掉，不给别人的 CAO 留垃圾。

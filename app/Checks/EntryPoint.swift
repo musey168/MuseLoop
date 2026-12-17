@@ -24,6 +24,11 @@ struct MuseLoopChecksMain {
             TerminalInputChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-reconnect") {
+            // 只跑断线重连与静默失败防护的检查（票 #14）。
+            TerminalReconnectChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--hc-client") {
             // 只跑 herdr-core 客户端检查（票 #43）。
             HCClientChecks.run(runner)
@@ -104,6 +109,8 @@ struct MuseLoopChecksMain {
         TerminalViewChecks.run(runner)
         // 票 #13：终端输入与尺寸的检查（真 agent、真服务端）。
         TerminalInputChecks.run(runner)
+        // 票 #14：断线重连与静默失败防护的检查（真终端、真 agent）。
+        TerminalReconnectChecks.run(runner)
         exit(runner.report())
     }
 
