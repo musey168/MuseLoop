@@ -19,6 +19,11 @@ struct MuseLoopChecksMain {
             TerminalViewChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-input") {
+            // 只跑终端输入与尺寸的检查（票 #13）。
+            TerminalInputChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--hc-client") {
             // 只跑 herdr-core 客户端检查（票 #43）。
             HCClientChecks.run(runner)
@@ -97,6 +102,8 @@ struct MuseLoopChecksMain {
         DependencyInventoryChecks.run(runner)
         // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
         TerminalViewChecks.run(runner)
+        // 票 #13：终端输入与尺寸的检查（真 agent、真服务端）。
+        TerminalInputChecks.run(runner)
         exit(runner.report())
     }
 
