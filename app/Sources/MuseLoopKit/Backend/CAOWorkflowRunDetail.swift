@@ -114,6 +114,25 @@ public struct CAOWorkflowStepDetail: Equatable, Sendable, Identifiable {
         }
     }
 
+    /// 这一步是不是正在执行（running）。
+    ///
+    /// 只有 running 才说明引擎正在驱动它，终端也才活着。
+    public var isRunning: Bool {
+        state.lowercased() == "running"
+    }
+
+    /// 这一步是不是已经结束了（状态不会再变）。
+    ///
+    /// 排队的（pending）与还没批准的（rerun_authorized 等）都不算结束。
+    public var isSettled: Bool {
+        switch state.lowercased() {
+        case "completed", "completed_unvalidated", "failed", "skipped", "cancelled":
+            return true
+        default:
+            return false
+        }
+    }
+
     /// 这一步是不是失败了。
     public var isFailed: Bool {
         state.lowercased() == "failed" || (error?.isEmpty == false)
