@@ -14,6 +14,11 @@ struct MuseLoopChecksMain {
             CAOClientChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-view") {
+            // 只跑终端实时画面的检查。
+            TerminalViewChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--hc-client") {
             // 只跑 herdr-core 客户端检查（票 #43）。
             HCClientChecks.run(runner)
@@ -32,6 +37,11 @@ struct MuseLoopChecksMain {
         if arguments.contains("--dependencies") {
             // 只跑依赖清单检查。
             DependencyInventoryChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--cli-layer") {
+            // 只跑命令行子进程层与系统页框架的检查。
+            CLIChecks.run(runner)
             exit(runner.report())
         }
         if arguments.contains("--session-list") {
@@ -59,9 +69,13 @@ struct MuseLoopChecksMain {
         // 票 #44 的终端映射检查也是真实行为检查，一并保留。
         TerminalMapChecks.run(runner)
         CodexLoginChecks.run(runner)
+        // 票 #39：命令行子进程层与系统页框架检查。
+        CLIChecks.run(runner)
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
         DependencyInventoryChecks.run(runner)
+        // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
+        TerminalViewChecks.run(runner)
         exit(runner.report())
     }
 

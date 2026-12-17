@@ -32,52 +32,41 @@ public enum HCTerminalLabels {
 /// terminal 是同一个实体，界面只显示一条。原生状态以 CAO 为准（它本身就来自
 /// herdr-core 的原生状态）；hc 的状态词只作为诊断信息留着，不做状态来源。
 public struct MappedTerminal: Equatable, Sendable, Identifiable {
-    /// CAO 的 terminal 标识（8 位十六进制）。
-    public let caoTerminalID: String
-    /// 所属 CAO session 名。
-    public let sessionName: String
-    /// CAO 的窗口名。
-    public let windowName: String?
-    /// profile 名。
-    public let agentProfile: String
-    /// provider 名。
-    public let provider: String
-    /// 人给的说明。
-    public let description: String?
-    /// 原生状态：以 CAO 为准。
-    public let status: CAOTerminalStatus
+    /// CAO 那边这条 terminal 的原始记录：身份、状态、说明都在这里。
+    public let caoTerminal: CAOTerminalSummary
     /// herdr-core 的地址（`t17` 这种）；没对上时是 nil。
     public let hcAddress: String?
     /// herdr-core 里程序自己说的状态词（working / idle / done…）：只做诊断展示。
     public let hcState: String?
 
-    /// 记录的身份：CAO 的 terminal 标识。
-    public var id: String { caoTerminalID }
-
-    /// 有没有对上 hc 的 terminal。
-    public var isMapped: Bool { hcAddress != nil }
-
     public init(
-        caoTerminalID: String,
-        sessionName: String,
-        windowName: String? = nil,
-        agentProfile: String,
-        provider: String,
-        description: String? = nil,
-        status: CAOTerminalStatus = .unknown,
+        caoTerminal: CAOTerminalSummary,
         hcAddress: String? = nil,
         hcState: String? = nil
     ) {
-        self.caoTerminalID = caoTerminalID
-        self.sessionName = sessionName
-        self.windowName = windowName
-        self.agentProfile = agentProfile
-        self.provider = provider
-        self.description = description
-        self.status = status
+        self.caoTerminal = caoTerminal
         self.hcAddress = hcAddress
         self.hcState = hcState
     }
+
+    /// 记录的身份：CAO 的 terminal 标识。
+    public var id: String { caoTerminal.id }
+    /// CAO 的 terminal 标识（8 位十六进制）。
+    public var caoTerminalID: String { caoTerminal.id }
+    /// 所属 CAO session 名。
+    public var sessionName: String { caoTerminal.sessionName }
+    /// CAO 的窗口名。
+    public var windowName: String? { caoTerminal.windowName }
+    /// profile 名。
+    public var agentProfile: String { caoTerminal.agentProfile }
+    /// provider 名。
+    public var provider: String { caoTerminal.provider }
+    /// 人给的说明。
+    public var description: String? { caoTerminal.description }
+    /// 原生状态：以 CAO 为准。
+    public var status: CAOTerminalStatus { caoTerminal.status }
+    /// 有没有对上 hc 的 terminal。
+    public var isMapped: Bool { hcAddress != nil }
 }
 
 /// 映射里冒出来的问题类型。映射错位在这里露出来，不静默吞掉。
@@ -231,13 +220,7 @@ public enum TerminalMap {
             }
 
             entries.append(MappedTerminal(
-                caoTerminalID: cao.id,
-                sessionName: cao.sessionName,
-                windowName: cao.windowName,
-                agentProfile: cao.agentProfile,
-                provider: cao.provider,
-                description: cao.description,
-                status: cao.status,
+                caoTerminal: cao,
                 hcAddress: address,
                 hcState: hcState
             ))

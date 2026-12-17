@@ -7,12 +7,20 @@ import MuseLoopKit
 /// 每个 terminal 带自己的原生状态。空态与错误态都是明确的一态。
 struct SessionListView: View {
     @ObservedObject var model: SessionListModel
+    /// 点开一个 terminal 时调用（点开就是看它的实时画面）。
+    var onOpenTerminal: ((CAOTerminalSummary) -> Void)?
+    // 票 #18 的新建 session：模型用 @StateObject 持有，父视图重画不丢已选内容。
     @StateObject private var newSessionModel = NewSessionModel()
     @State private var isCreatingSession = false
     private let palette: BrandPalette
 
-    init(model: SessionListModel, palette: BrandPalette? = nil) {
+    init(
+        model: SessionListModel,
+        onOpenTerminal: ((CAOTerminalSummary) -> Void)? = nil,
+        palette: BrandPalette? = nil
+    ) {
         self.model = model
+        self.onOpenTerminal = onOpenTerminal
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
@@ -126,7 +134,21 @@ struct SessionListView: View {
         }
     }
 
+    @ViewBuilder
     private func terminalRow(_ terminal: MappedTerminal) -> some View {
+        if let onOpenTerminal {
+            Button {
+                onOpenTerminal(terminal.caoTerminal)
+            } label: {
+                terminalRowContent(terminal)
+            }
+            .buttonStyle(.plain)
+        } else {
+            terminalRowContent(terminal)
+        }
+    }
+
+    private func terminalRowContent(_ terminal: MappedTerminal) -> some View {
         HStack(spacing: 6) {
             Text(terminal.agentProfile)
                 .font(.system(size: 12, weight: terminal.status.isActive ? .semibold : .regular))

@@ -47,17 +47,7 @@ final class SessionListModel: ObservableObject {
         if let map {
             return map.terminals
         }
-        return snapshot?.terminals.map { terminal in
-            MappedTerminal(
-                caoTerminalID: terminal.id,
-                sessionName: terminal.sessionName,
-                windowName: terminal.windowName,
-                agentProfile: terminal.agentProfile,
-                provider: terminal.provider,
-                description: terminal.description,
-                status: terminal.status
-            )
-        } ?? []
+        return snapshot?.terminals.map { MappedTerminal(caoTerminal: $0) } ?? []
     }
 
     /// 映射里冒出来的问题（映射错位在这里露出来）。
