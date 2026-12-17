@@ -62,19 +62,19 @@ scripts/smoke-new-user.sh       # 全新用户冒烟：主链路 + 逐条功能
     { "id" : "cao-server", "status" : "healthy", "detail" : "HTTP 200 ok" },
     { "id" : "herdr-core", "status" : "healthy" }
   ],
-  "session" : "cao-museloop-smoke-3435",
-  "conductorTerminal" : "0e7c2b2e",
+  "session" : "cao-museloop-smoke-13588",
+  "conductorTerminal" : "bfc31126",
   "conductorReady" : true,
   "framesSent" : 2,
   "echoed" : true,
   "submitted" : true,
-  "workers" : [ { "id" : "1e1529bc", "profile" : "developer", "status" : "processing", "statusLabel" : "在干活" } ],
-  "workerTerminal" : "1e1529bc",
-  "screenBytes" : 45691,
-  "screenFrames" : 310,
+  "workers" : [ { "id" : "680f27e2", "profile" : "developer", "status" : "processing", "statusLabel" : "在干活" } ],
+  "workerTerminal" : "680f27e2",
+  "screenBytes" : 43724,
+  "screenFrames" : 320,
   "screenHasContent" : true,
   "inboxMessages" : 1,
-  "receiptChars" : 2139,
+  "receiptChars" : 1129,
   "receiptHasMarker" : true
 }
 ```
@@ -82,24 +82,24 @@ scripts/smoke-new-user.sh       # 全新用户冒烟：主链路 + 逐条功能
 worker 的实时画面（AppKit 终端视图渲染出来的行，节选）：
 
 ```
-› 请按任务说明文件执行：/tmp/museloop-smoke-50/tasks/list_tmp_filenames.md
-  回报文本中必须原样包含标记：MUSELOOP_SMOKE_0e7c
-  完成后用 send_message 把结果发回给我（不要 receiver_id，直接回给派活的终端）。
-  [Assigned by terminal 0e7c2b2e. When done, send results back to terminal 0e7c2b2e using send_message]
+› 1. 开头原样带上标记：MUSELOOP_SMOKE_bfc3
+  2. 列出 /tmp 下的文件名清单（可适当截断，列出前 50 个即可）
+  3. 一句话说明总共有多少项
+  不要写代码，不要创建或修改任何文件。
+  [Assigned by terminal bfc31126. When done, send results back to terminal bfc31126 using send_message]
 • Working (6s • esc to interrupt)
 ```
 
 收回来的回执（conductor 的 inbox 里那条消息，节选）：
 
 ```
-任务完成（只读执行 ls -1 /tmp，未读取文件内容、未修改/删除任何文件）。
-
-标记：MUSELOOP_SMOKE_0e7c
-
-1) /tmp 下文件名：共 2688 项（ls -1 /tmp | wc -l = 2688），前 100 项如下：
+MUSELOOP_SMOKE_bfc3
+/tmp 目录下文件名（前 50 个，只读列出，未读文件内容、未做任何修改）：
 0017.sql
 0026.sql.bak
 0026_snapshot.json.bak
+106-0025_snapshot_old.json
+106-0025_sql_backup.sql
 ...
 ```
 
@@ -195,33 +195,32 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 
 | 指标 | 数字 |
 | --- | --- |
-| 文档篇数 | 20 |
-| 文档总字节 | 56,273 |
-| 最大的一篇 | `docs/measurements/terminal-stream-baseline.md` 5,869 字节 |
-| 从未被仓库内任何文件引用 | 5 篇（见下） |
-| 本票新增 | `docs/measurements/50-new-user-smoke.md` |
+| 文档篇数 | 22（含本票新增的 1 篇） |
+| 文档总字节 | 78,704（剔除本票新增的 16,449 后为 62,255） |
+| 最大的一篇 | 本票新增的 `docs/measurements/50-new-user-smoke.md` 16,449 字节；仓库原有最大的是 `docs/measurements/startup-memory-baseline.md` 5,982 字节 |
+| 从未被仓库内任何文件引用 | 2 篇（本票新增的这篇 + 票 #8 的 `startup-memory-baseline.md`） |
 
 分类结论：
 
 | 类别 | 篇数 | 字节 | 结论 |
 | --- | --- | --- | --- |
 | 复刻基准与参考（`docs/reference/`） | 2 | 3,219 | 留。这是「1:1 复刻 CAO Web UI 2.5.5」的对齐依据，改动它等于改规格 |
-| 决策记录（`docs/adr/`） | 5 | 9,096 | 留。ADR 是「为什么这么选」的存档，不该被当成说明书更新 |
-| 实测报告（`docs/measurements/`） | 4 | 18,520 | 留但要瘦（见下） |
-| 术语与流程（`GLOSSARY.md`、`AGENTS.md`、`docs/agents/`） | 4 | 8,825 | 留。这是协作契约 |
-| 依赖与日志规范（`docs/dependencies.md`、`docs/logging-spec.md`） | 2 | 10,758 | 留。规范写成检查的依据 |
-| 品牌素材说明（`brand/*.md`、`README.md`） | 3 | 9,795 | 留 |
+| 决策记录（`docs/adr/`） | 5 | 8,287 | 留。ADR 是「为什么这么选」的存档，不该被当成说明书更新 |
+| 实测报告（`docs/measurements/`） | 5 | 35,761 | 留但要瘦（见下） |
+| 术语与流程（`GLOSSARY.md`、`AGENTS.md`、`docs/agents/`） | 5 | 12,250 | 留。这是协作契约 |
+| 依赖与日志规范（`docs/dependencies.md`、`docs/logging-spec.md`） | 2 | 10,765 | 留。规范写成检查的依据 |
+| 品牌与说明（`brand/*.md`、`README.md`） | 3 | 8,422 | 留 |
 
-从未被引用的 5 篇：
+从未被引用的 2 篇：
 
 | 文档 | 字节 | 说明 |
 | --- | --- | --- |
-| `docs/measurements/terminal-stream-baseline.md` | 5,869 | 仓库内无人引用；数字靠 `scripts/terminal-perf.sh` 现跑现看，文档只是复述了测法 |
-| `docs/measurements/memory-graph-layout.md` | 2,628 | 仓库内无人引用；测量脚本在 `app/Checks/MemoryGraphChecks.swift` 里 |
-| `docs/adr/0005-terminal-readonly-view-swiftterm.md` | 1,615 | 仓库内无人引用；被仓库外的任务上下文（CONTEXT.md 必读清单）引用 |
-| `docs/adr/0002-full-native-parity-with-cao-web-ui.md` | 829 | 同上 |
-| `AGENTS.md` | 389 | 入口文件，本来就是给人与 agent 读的，引用与否无意义 |
+| `docs/measurements/50-new-user-smoke.md` | 16,449 | 本票新增。验收报告的引用方是交付说明（回执）与人，不是代码 |
+| `docs/measurements/startup-memory-baseline.md` | 5,982 | 票 #8 新增；数字靠 `scripts/startup-perf.sh` 现跑现看 |
 
+（在合进 `origin/merge-train-2` 最新 tip 之前，另有 5 篇在仓库内无人引用：
+`terminal-stream-baseline.md`、`memory-graph-layout.md`、`adr/0005`、`adr/0002`、`AGENTS.md`；
+票 #8 的启动性能文档把它们串起来了。）
 冗余文本的伤害点：
 
 1. **同一组实测数字被抄了三处**：终端渲染自研的「行覆盖 50%–61%、自研 800–1500 行」
