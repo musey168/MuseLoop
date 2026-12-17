@@ -44,6 +44,11 @@ struct MuseLoopChecksMain {
             SessionListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--profile-list") {
+            // 只跑 profile 列表、模板安装与新建的检查（票 #23）。
+            ProfileChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--new-session") {
             // 只跑新建 CAO session 的检查。
             NewSessionChecks.run(runner)
@@ -64,6 +69,8 @@ struct MuseLoopChecksMain {
         CodexLoginChecks.run(runner)
         // 票 #39：命令行子进程层与系统页框架检查。
         CLIChecks.run(runner)
+        // 票 #23：profile 列表、模板安装与新建的检查。
+        ProfileChecks.run(runner)
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
         DependencyInventoryChecks.run(runner)
