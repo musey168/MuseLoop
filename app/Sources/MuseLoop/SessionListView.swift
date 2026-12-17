@@ -9,6 +9,9 @@ struct SessionListView: View {
     @ObservedObject var model: SessionListModel
     /// 点开一个 terminal 时调用（点开就是看它的实时画面）。
     var onOpenTerminal: ((CAOTerminalSummary) -> Void)?
+    // 票 #18 的新建 session：模型用 @StateObject 持有，父视图重画不丢已选内容。
+    @StateObject private var newSessionModel = NewSessionModel()
+    @State private var isCreatingSession = false
     private let palette: BrandPalette
 
     init(
@@ -28,6 +31,13 @@ struct SessionListView: View {
         }
         .padding(12)
         .background(palette.color(for: .canvas))
+        // 新建入口接在票 #10 的列表上：建完刷新同一份列表，不另起一套。
+        .sheet(isPresented: $isCreatingSession) {
+            // 用 @StateObject 持有的模型：父视图重画时不会把已选内容冲掉。
+            NewSessionView(model: newSessionModel) { _ in
+                model.refresh()
+            }
+        }
     }
 
     private var header: some View {
@@ -41,6 +51,10 @@ struct SessionListView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
+            Button("新建 session") {
+                isCreatingSession = true
+            }
+            .font(.system(size: 12))
             Button("刷新") {
                 model.refresh()
             }
