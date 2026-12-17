@@ -13,6 +13,8 @@ struct TerminalDetailView: View {
     /// 要看的 terminal。
     let terminal: CAOTerminalSummary
     private let palette: BrandPalette
+    /// 输入框里的内容。
+    @State private var draft: String = ""
 
     init(model: TerminalDetailModel, terminal: CAOTerminalSummary, palette: BrandPalette? = nil) {
         self.model = model
@@ -30,8 +32,13 @@ struct TerminalDetailView: View {
                     .foregroundColor(palette.color(for: .ink))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            TerminalSurface(output: model.output)
+            TerminalSurface(
+                output: model.output,
+                onInput: { bytes in model.sendInput(bytes: bytes) },
+                onSizeChange: { rows, cols in model.sendResize(rows: rows, cols: cols) }
+            )
                 .frame(minWidth: 520, minHeight: 320)
+            inputBar
         }
         .padding(12)
         .background(palette.color(for: .canvas))
@@ -78,5 +85,30 @@ struct TerminalDetailView: View {
         case "cao-transcript": return "CAO 文字记录"
         default: return source
         }
+    }
+
+    /// 输入栏：既能打字直接送进 agent，也能点终端画面用键盘敲。
+    private var inputBar: some View {
+        HStack(spacing: 8) {
+            TextField("在这里打字，回车送进 agent", text: $draft)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12, design: .monospaced))
+                .onSubmit(sendDraft)
+            Button("发送", action: sendDraft)
+                .font(.system(size: 12, weight: .semibold))
+                .disabled(draft.isEmpty)
+            if let size = model.sentSize {
+                Text(size.displayText)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(palette.color(for: .muted))
+            }
+        }
+    }
+
+    /// 把输入框里的内容送出去（末尾补一个回车，agent 才会当成一条消息）。
+    private func sendDraft() {
+        let text = draft
+        draft = ""
+        model.sendText(text)
     }
 }

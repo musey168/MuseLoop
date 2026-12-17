@@ -19,9 +19,19 @@ struct MuseLoopChecksMain {
             TerminalViewChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-input") {
+            // 只跑终端输入与尺寸的检查（票 #13）。
+            TerminalInputChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--hc-client") {
             // 只跑 herdr-core 客户端检查（票 #43）。
             HCClientChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--machines") {
+            // 只跑 machine 管理检查（票 #45）。
+            MachineChecks.run(runner)
             exit(runner.report())
         }
         if arguments.contains("--terminal-map") {
@@ -83,6 +93,8 @@ struct MuseLoopChecksMain {
         WorkflowListChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
+        // 票 #45 的 machine 管理检查（真实 hc，不 mock）。
+        MachineChecks.run(runner)
         // 票 #44 的终端映射检查也是真实行为检查，一并保留。
         TerminalMapChecks.run(runner)
         CodexLoginChecks.run(runner)
@@ -97,6 +109,8 @@ struct MuseLoopChecksMain {
         TerminalViewChecks.run(runner)
         // 票 #21：菜单栏常驻与窗口生命周期的检查。
         AppLifecycleChecks.run(runner)
+        // 票 #13：终端输入与尺寸的检查（真 agent、真服务端）。
+        TerminalInputChecks.run(runner)
         exit(runner.report())
     }
 
