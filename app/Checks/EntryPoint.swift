@@ -24,6 +24,11 @@ struct MuseLoopChecksMain {
             HCClientChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--machines") {
+            // 只跑 machine 管理检查（票 #45）。
+            MachineChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-map") {
             // 只跑终端映射的检查（票 #44）。
             TerminalMapChecks.run(runner)
@@ -85,6 +90,8 @@ struct MuseLoopChecksMain {
         WorkflowRunDetailChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
+        // 票 #45 的 machine 管理检查（真实 hc，不 mock）。
+        MachineChecks.run(runner)
         // 票 #44 的终端映射检查也是真实行为检查，一并保留。
         TerminalMapChecks.run(runner)
         CodexLoginChecks.run(runner)

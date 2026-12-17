@@ -1,4 +1,5 @@
 import Foundation
+import MuseLoopKit
 
 /// 行为基线：连真实的 cao-server 与真实的 hc 跑一遍冒烟。
 /// 不 mock、不桩：连不上就是连不上，hc 跑不出预期输出就是跑不出。
@@ -131,6 +132,28 @@ enum LiveBaseline {
                 "hc exec 没有输出预期的标记，实际输出：" + result.stdout
             )
             return "输出 " + marker
+        })
+
+        // 8. machine 列表与真实 hc 一致（只读，不动机器）
+        outcomes.append(check("machine 列表与 hc 一致", requiresLive: true) {
+            let result = try Shell.run(
+                "/usr/bin/env",
+                arguments: ["hc", "machine", "ls", "--json"],
+                workingDirectory: URL(fileURLWithPath: "/")
+            )
+            try require(result.exitCode == 0, "hc machine ls 退出码 \(result.exitCode)：\(result.stderr)")
+            guard let object = try JSONSerialization.jsonObject(with: Data(result.stdout.utf8)) as? [String: Any],
+                  let machines = object["machines"] as? [[String: Any]] else {
+                throw CheckFailure("hc machine ls --json 的输出里没有 machines")
+            }
+            let cliNames = machines.compactMap { $0["name"] as? String }.sorted()
+            let client = HCClient.fromEnvironment()
+            let listed = try client.machineList()
+            let clientNames = listed.map { $0.name }.sorted()
+            try requireEqual(clientNames, cliNames, "App 与 hc 的 machine 列表")
+            return clientNames.isEmpty
+                ? "（当前没有 machine）"
+                : "共 " + String(clientNames.count) + " 台：" + clientNames.joined(separator: ",")
         })
 
         return outcomes
