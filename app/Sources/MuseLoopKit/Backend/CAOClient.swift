@@ -142,6 +142,11 @@ public struct CAOClient {
         try request(method: "POST", path: path, json: json)
     }
 
+    /// 发一次 PUT，body 是 JSON 对象。
+    public func put(_ path: String, json: [String: Any]) throws -> Result {
+        try request(method: "PUT", path: path, json: json)
+    }
+
     /// 发一次请求。非 2xx 一律抛 CAOError。
     public func request(method: String, path: String, json: [String: Any]? = nil) throws -> Result {
         try request(method: method, url: url(for: path), json: json)

@@ -134,6 +134,12 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--profile-edit-check") {
+            // 无界面跑一遍 profile 编辑：真读原文、改职责说明与参数、校验、存回去、再读回来。
+            let summary = ProfileEditSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--terminal-check") {
             // 无界面跑一遍终端实时画面：真连 cao-server 的终端 WebSocket，收真字节，渲染成画面后打印。
             let wanted = SelfCheckReport.terminalIDArgument()

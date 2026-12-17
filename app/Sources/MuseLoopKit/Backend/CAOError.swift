@@ -16,6 +16,8 @@ public struct CAOError: Error, CustomStringConvertible {
     public let kind: String?
     /// 错误体里的附加字段。
     public let detailMeta: [String: String]
+    /// 错误体里的 detail 对象（profile 写接口的 {message, errors} 就是它）。
+    public let detailObject: [String: Any]?
     /// 同一件事的 OperationError 版本：直接拿去写日志，四件套齐全。
     public let operationError: OperationError
 
@@ -24,12 +26,14 @@ public struct CAOError: Error, CustomStringConvertible {
         detail: String,
         kind: String? = nil,
         detailMeta: [String: String] = [:],
+        detailObject: [String: Any]? = nil,
         operationError: OperationError
     ) {
         self.statusCode = statusCode
         self.detail = detail
         self.kind = kind
         self.detailMeta = detailMeta
+        self.detailObject = detailObject
         self.operationError = operationError
     }
 
@@ -61,19 +65,23 @@ public struct CAOError: Error, CustomStringConvertible {
             detail: parsed.detail,
             kind: parsed.kind,
             detailMeta: parsed.meta,
+            detailObject: parsed.object,
             operationError: operationError
         )
     }
 
     /// 解析错误体。
-    public static func parse(body: Data) -> (detail: String, kind: String?, meta: [String: String]) {
+    public static func parse(
+        body: Data
+    ) -> (detail: String, kind: String?, meta: [String: String], object: [String: Any]?) {
         guard !body.isEmpty,
               let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else {
-            return ("", nil, [:])
+            return ("", nil, [:], nil)
         }
         var meta: [String: String] = [:]
         var detail = ""
         var kind: String?
+        var detailObject: [String: Any]?
 
         if let text = object["detail"] as? String {
             detail = text
@@ -87,6 +95,7 @@ public struct CAOError: Error, CustomStringConvertible {
             }
             detail = lines.joined(separator: "\n")
         } else if let dict = object["detail"] as? [String: Any] {
+            detailObject = dict
             for (key, value) in dict {
                 if let text = value as? String {
                     meta[key] = text
@@ -102,6 +111,6 @@ public struct CAOError: Error, CustomStringConvertible {
         if kind == nil, let topKind = object["kind"] as? String {
             kind = topKind
         }
-        return (detail, kind, meta)
+        return (detail, kind, meta, detailObject)
     }
 }

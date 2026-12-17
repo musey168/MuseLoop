@@ -94,6 +94,11 @@ struct MuseLoopChecksMain {
             SettingsChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--profile-edit") {
+            // 只跑 profile 编辑、参数与校验的检查（票 #24）。
+            ProfileEditChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--plan-approval") {
             // 只跑计划审批的检查（票 #33）。
             PlanApprovalChecks.run(runner)
@@ -181,6 +186,8 @@ struct MuseLoopChecksMain {
         SystemSettingsChecks.run(runner)
         // 票 #23：profile 列表、模板安装与新建的检查。
         ProfileChecks.run(runner)
+        // 票 #24：profile 编辑、参数与校验的检查。
+        ProfileEditChecks.run(runner)
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
         DependencyInventoryChecks.run(runner)
