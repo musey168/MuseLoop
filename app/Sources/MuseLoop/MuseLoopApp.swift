@@ -8,13 +8,21 @@ import MuseLoopKit
 @main
 struct MuseLoopApp: App {
     init() {
+        // 启动就记一条：发生了什么、影响谁、从哪查，都在这一条里。
+        let launch = Logger.shared.beginRequest(
+            "app.launch",
+            "MuseLoop 启动",
+            fields: ["subject": "museloop-app", "pid": String(ProcessInfo.processInfo.processIdentifier)]
+        )
         if CommandLine.arguments.contains("--self-check") {
+            launch.log(.info, "app.self_check", "跑自检后退出", fields: ["subject": "museloop-app"])
             print(SelfCheckReport.json())
             exit(0)
         }
         if CommandLine.arguments.contains("--window-check") {
             // 跑起来等窗口真的出现，再报窗口信息，供检查读取真实结果
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                launch.log(.info, "app.window_check", "窗口自检完成", fields: ["subject": "museloop-app"])
                 print(SelfCheckReport.windowJSON())
                 exit(0)
             }

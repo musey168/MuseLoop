@@ -63,6 +63,9 @@ enum RepositoryLayout {
         .deletingLastPathComponent()   // app
         .deletingLastPathComponent()   // 仓库根
 
+    /// SwiftPM 包根目录（app/）。模块边界 lint 在这里找各模块的源码。
+    static var appPackageRoot: URL { root.appendingPathComponent("app") }
+
     /// App 打包时使用的品牌素材副本位置。
     static func bundledBrandTokensURL() throws -> URL {
         let url = root.appendingPathComponent("app/Sources/MuseLoopKit/Resources/mascot-tokens.json")

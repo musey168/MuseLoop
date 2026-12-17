@@ -8,11 +8,24 @@ enum Shell {
         let stderr: String
     }
 
-    static func run(_ path: String, arguments: [String], workingDirectory: URL) throws -> Result {
+    static func run(
+        _ path: String,
+        arguments: [String],
+        workingDirectory: URL,
+        environment: [String: String]? = nil
+    ) throws -> Result {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         process.currentDirectoryURL = workingDirectory
+        if let environment {
+            // 覆盖式环境变量：在当前环境上叠加，不丢 PATH 之类的既有变量。
+            var merged = ProcessInfo.processInfo.environment
+            for (key, value) in environment {
+                merged[key] = value
+            }
+            process.environment = merged
+        }
 
         let outPipe = Pipe()
         let errPipe = Pipe()
