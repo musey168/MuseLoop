@@ -78,6 +78,23 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--workflow-list-check") {
+            // 无界面读一遍 workflow 与运行：打印真实状态后退出。
+            do {
+                let snapshot = try CAOWorkflowListClient().fetchSnapshot()
+                print(SelfCheckReport.workflowListJSON(snapshot))
+                exit(0)
+            } catch {
+                print(SelfCheckReport.workflowListErrorJSON(error))
+                exit(1)
+            }
+        }
+        if CommandLine.arguments.contains("--workflow-list-ui-check") {
+            // 真跑界面上的那个数据源：读列表、启动一次运行、删运行、删脚本。
+            let summary = WorkflowSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()

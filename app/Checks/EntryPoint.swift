@@ -29,6 +29,11 @@ struct MuseLoopChecksMain {
             SessionListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--workflows") {
+            // 只跑 workflow 列表、启动运行与删除的检查。
+            WorkflowListChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--new-session") {
             // 只跑新建 CAO session 的检查。
             NewSessionChecks.run(runner)
@@ -43,7 +48,9 @@ struct MuseLoopChecksMain {
         CAOClientChecks.run(runner)
         SessionListChecks.run(runner)
         // 票 #18 的新建 session 检查也要保留。
+        // 票 #27 的 workflow 列表、启动运行与删除检查也要保留。
         NewSessionChecks.run(runner)
+        WorkflowListChecks.run(runner)
         CodexLoginChecks.run(runner)
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)

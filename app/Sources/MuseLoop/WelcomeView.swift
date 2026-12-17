@@ -6,6 +6,7 @@ import MuseLoopKit
 struct WelcomeView: View {
     @ObservedObject var daemonModel: DaemonStatusModel
     @StateObject private var sessionListModel = SessionListModel()
+    @StateObject private var workflowListModel = WorkflowListModel()
     private let palette: BrandPalette
 
     init(daemonModel: DaemonStatusModel, palette: BrandPalette? = nil) {
@@ -32,6 +33,9 @@ struct WelcomeView: View {
 
             // 首页直接列出所有 CAO session 与 terminal，带各自的原生状态。
             SessionListView(model: sessionListModel, palette: palette)
+
+            // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
+            WorkflowListView(model: workflowListModel, palette: palette)
         }
         .frame(minWidth: 620, minHeight: 520)
         .padding(32)
@@ -41,9 +45,12 @@ struct WelcomeView: View {
             daemonModel.bootstrap()
             // 同时开始读 CAO 的 session 与 terminal 列表（定时刷新）。
             sessionListModel.start()
+            // 同时开始读 CAO 的 workflow 与运行列表（定时刷新）。
+            workflowListModel.start()
         }
         .onDisappear {
             sessionListModel.stop()
+            workflowListModel.stop()
         }
     }
 }
