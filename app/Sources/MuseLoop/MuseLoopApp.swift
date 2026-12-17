@@ -237,6 +237,24 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--memory-graph-check") {
+            // 无界面跑一遍 memory 关系图：真读列表、真读关系、真算布局、真点节点读正文。
+            let summary = MemoryGraphSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--memory-graph-ui-check") {
+            // 无界面跑一遍界面上的那个数据源：拼图、布局、点节点。
+            let summary = MemoryGraphSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--memory-graph-render-check") {
+            // 真把关系图那一页渲染成位图，数像素，证明图真的画出来了。
+            let summary = MemoryGraphRenderSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()
