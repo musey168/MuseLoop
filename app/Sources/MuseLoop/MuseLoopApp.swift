@@ -65,6 +65,22 @@ struct MuseLoopApp: App {
             print(SelfCheckReport.sessionListUIJSON(model))
             exit(model.errorMessage == nil ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--terminal-map-check") {
+            // 无界面真跑一遍终端映射：连真实的 cao-server 与真实的 hc，
+            // 打印每个 terminal 的 CAO 标识、hc 地址与状态后退出（票 #44）。
+            do {
+                let result = try TerminalMapClient().fetchMap()
+                print(SelfCheckReport.terminalMapJSON(result))
+                let identifiers = result.terminals.map { $0.caoTerminalID }
+                let addresses = result.terminals.compactMap { $0.hcAddress }
+                let unique = Set(identifiers).count == identifiers.count
+                    && Set(addresses).count == addresses.count
+                exit(unique ? 0 : 1)
+            } catch {
+                print(SelfCheckReport.sessionListErrorJSON(error))
+                exit(1)
+            }
+        }
         if CommandLine.arguments.contains("--system-page-check") {
             // 无界面跑一遍系统页：真起 cao 子进程，报一条成功命令与一条失败命令的真实结果。
             let outcome = SystemPageSelfCheck.run()
@@ -104,7 +120,6 @@ struct MuseLoopApp: App {
             )
             print(result.json)
             exit(result.ok ? 0 : 1)
-
         }
         if CommandLine.arguments.contains("--new-session-check") {
             // 无界面真建一个 session：走 App 自己那条路（CAOClient → POST /sessions），
@@ -289,6 +304,39 @@ extension SelfCheckReport {
         return jsonText(["sessions": sessions, "terminals": terminals])
     }
 
+    /// 终端映射的自检信息（票 #44）：只报真实读到的值。
+    static func terminalMapJSON(_ result: TerminalMapResult) -> String {
+        let terminals = result.terminals.map { terminal -> [String: Any] in
+            [
+                "id": terminal.caoTerminalID,
+                "session": terminal.sessionName,
+                "window": terminal.windowName ?? "",
+                "profile": terminal.agentProfile,
+                "status": terminal.status.rawValue,
+                "statusLabel": terminal.status.displayName,
+                "hcAddress": terminal.hcAddress ?? "",
+                "hcState": terminal.hcState ?? ""
+            ]
+        }
+        let anomalies = result.anomalies.map { anomaly -> [String: Any] in
+            [
+                "kind": anomaly.kind.rawValue,
+                "message": anomaly.message,
+                "id": anomaly.caoTerminalID ?? "",
+                "hcAddress": anomaly.hcAddress ?? ""
+            ]
+        }
+        return jsonText([
+            "terminalCount": result.terminals.count,
+            "mappedCount": result.mappedTerminals.count,
+            "uniqueIdCount": Set(result.terminals.map { $0.caoTerminalID }).count,
+            "uniqueAddressCount": Set(result.terminals.compactMap { $0.hcAddress }).count,
+            "consistent": result.isConsistent,
+            "terminals": terminals,
+            "anomalies": anomalies
+        ])
+    }
+
     /// 读列表失败时的自检信息。
     static func sessionListErrorJSON(_ error: Error) -> String {
         let message: String
@@ -318,15 +366,17 @@ extension SelfCheckReport {
         case .failed(let text):
             state = "failed"
             message = text
-        case .loaded(let snapshot):
+        case .loaded:
             state = "loaded"
-            rows = snapshot.terminals.map { terminal -> [String: Any] in
+            // 界面上的行来自终端映射：一个 terminal 一行，附带 hc 地址。
+            rows = model.displayTerminals.map { terminal -> [String: Any] in
                 [
                     "session": terminal.sessionName,
                     "profile": terminal.agentProfile,
-                    "id": String(terminal.id.prefix(8)),
+                    "id": String(terminal.caoTerminalID.prefix(8)),
                     "statusLabel": terminal.status.displayName,
-                    "provider": terminal.provider
+                    "provider": terminal.provider,
+                    "hcAddress": terminal.hcAddress ?? ""
                 ]
             }
         }

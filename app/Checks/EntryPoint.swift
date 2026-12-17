@@ -24,6 +24,11 @@ struct MuseLoopChecksMain {
             HCClientChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-map") {
+            // 只跑终端映射的检查（票 #44）。
+            TerminalMapChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-render") {
             // 只跑终端渲染的实测检查：验收时不用等整套护栏。
             TerminalRenderChecks.run(runner)
@@ -68,6 +73,8 @@ struct MuseLoopChecksMain {
         WorkflowListChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
+        // 票 #44 的终端映射检查也是真实行为检查，一并保留。
+        TerminalMapChecks.run(runner)
         CodexLoginChecks.run(runner)
         // 票 #39：命令行子进程层与系统页框架检查。
         CLIChecks.run(runner)
