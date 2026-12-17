@@ -4,7 +4,7 @@ MuseLoop 的 macOS 桌面应用。原生 SwiftUI 界面，后端用 CAO 编排�
 
 ## 状态
 
-设计已定，代码未开始。决策见 `docs/adr/`，术语见 `GLOSSARY.md`。
+应用骨架已搭起来：SwiftPM 包、品牌配色与图标接入、ad-hoc 签名打包。界面目前只有空壳，后续按复刻清单逐块替换。决策见 `docs/adr/`，术语见 `GLOSSARY.md`。
 
 ## 分支
 
@@ -17,7 +17,7 @@ MuseLoop 的 macOS 桌面应用。原生 SwiftUI 界面，后端用 CAO 编排�
 
 | 路径 | 内容 |
 | --- | --- |
-| `app/` | SwiftPM 包，代码开始后创建 |
+| `app/` | SwiftPM 包：App 源码、检查 runner、Info.plist 模板 |
 | `brand/` | MuseLoop 品牌素材包：图标、logo、吉祥物、托盘图标 |
 | `docs/adr/` | 架构决策记录 |
 | `docs/reference/` | CAO 2.5.5 复刻基准与界面文件对照清单 |
@@ -27,6 +27,16 @@ MuseLoop 的 macOS 桌面应用。原生 SwiftUI 界面，后端用 CAO 编排�
 ## 复刻基准
 
 第一版界面在结构与交互上 1:1 复刻 CAO Web UI 2.5.5，视觉与文案用 MuseLoop 品牌。见 `docs/reference/`。
+
+## 开发命令
+
+本机只有 Command Line Tools，没有 XCTest 框架，检查跑在仓库自带的轻量 runner 上（`app/Checks/`）。
+
+| 命令 | 作用 |
+| --- | --- |
+| `swift run --package-path app --scratch-path .build MuseLoopChecks` | 跑全部检查 |
+| `scripts/package-app.sh` | 打包出 ad-hoc 签名的 `.build/package/MuseLoop.app` |
+| `scripts/sync-brand-assets.sh` | 把品牌素材包同步进 App 资源 |
 
 ## 运行前提
 
