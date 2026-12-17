@@ -19,9 +19,19 @@ struct MuseLoopChecksMain {
             TerminalViewChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-input") {
+            // 只跑终端输入与尺寸的检查（票 #13）。
+            TerminalInputChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--hc-client") {
             // 只跑 herdr-core 客户端检查（票 #43）。
             HCClientChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--machines") {
+            // 只跑 machine 管理检查（票 #45）。
+            MachineChecks.run(runner)
             exit(runner.report())
         }
         if arguments.contains("--terminal-map") {
@@ -49,6 +59,11 @@ struct MuseLoopChecksMain {
             SessionListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--profile-list") {
+            // 只跑 profile 列表、模板安装与新建的检查（票 #23）。
+            ProfileChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--workflows") {
             // 只跑 workflow 列表、启动运行与删除的检查。
             WorkflowListChecks.run(runner)
@@ -73,16 +88,22 @@ struct MuseLoopChecksMain {
         WorkflowListChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
+        // 票 #45 的 machine 管理检查（真实 hc，不 mock）。
+        MachineChecks.run(runner)
         // 票 #44 的终端映射检查也是真实行为检查，一并保留。
         TerminalMapChecks.run(runner)
         CodexLoginChecks.run(runner)
         // 票 #39：命令行子进程层与系统页框架检查。
         CLIChecks.run(runner)
+        // 票 #23：profile 列表、模板安装与新建的检查。
+        ProfileChecks.run(runner)
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
         DependencyInventoryChecks.run(runner)
         // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
         TerminalViewChecks.run(runner)
+        // 票 #13：终端输入与尺寸的检查（真 agent、真服务端）。
+        TerminalInputChecks.run(runner)
         exit(runner.report())
     }
 

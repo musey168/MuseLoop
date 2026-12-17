@@ -128,6 +128,10 @@ public struct HCTerminal {
     public let reason: String?
     /// 程序是被哪个信号结束的。
     public let signal: Int?
+    /// 终端宽度（列）。服务端没报就是 nil。
+    public let cols: Int?
+    /// 终端高度（行）。服务端没报就是 nil。
+    public let rows: Int?
 
     public init(
         address: String,
@@ -141,7 +145,9 @@ public struct HCTerminal {
         keep: Bool = false,
         template: String? = nil,
         reason: String? = nil,
-        signal: Int? = nil
+        signal: Int? = nil,
+        cols: Int? = nil,
+        rows: Int? = nil
     ) {
         self.address = address
         self.name = name
@@ -155,6 +161,8 @@ public struct HCTerminal {
         self.template = template
         self.reason = reason
         self.signal = signal
+        self.cols = cols
+        self.rows = rows
     }
 
     /// 从 terminal 对象的 JSON 里解析。
@@ -187,7 +195,9 @@ public struct HCTerminal {
             keep: json["keep"] as? Bool ?? false,
             template: json["template"] as? String,
             reason: json["reason"] as? String,
-            signal: (json["signal"] as? NSNumber)?.intValue
+            signal: (json["signal"] as? NSNumber)?.intValue,
+            cols: (json["cols"] as? NSNumber)?.intValue,
+            rows: (json["rows"] as? NSNumber)?.intValue
         )
     }
 }
