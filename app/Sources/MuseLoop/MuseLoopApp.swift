@@ -99,6 +99,12 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--toolbox-check") {
+            // 真跑一遍执行与文件页：跑命令拿输出与退出码、读写真改文件、造大输出看截断提示。
+            let summary = ToolboxSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--profile-check") {
             // 无界面跑一遍 profile 页：真读列表、真从模板装一个 profile、真新建一个。
             let summary = ProfileSelfCheck.run()

@@ -34,6 +34,11 @@ struct MuseLoopChecksMain {
             MachineChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--exec-file") {
+            // 只跑执行命令与文件读写检查（票 #46）。
+            ExecFileChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-map") {
             // 只跑终端映射的检查（票 #44）。
             TerminalMapChecks.run(runner)
@@ -90,6 +95,8 @@ struct MuseLoopChecksMain {
         HCClientChecks.run(runner)
         // 票 #45 的 machine 管理检查（真实 hc，不 mock）。
         MachineChecks.run(runner)
+        // 票 #46 的执行命令与文件读写检查（真实 hc，不 mock）。
+        ExecFileChecks.run(runner)
         // 票 #44 的终端映射检查也是真实行为检查，一并保留。
         TerminalMapChecks.run(runner)
         CodexLoginChecks.run(runner)

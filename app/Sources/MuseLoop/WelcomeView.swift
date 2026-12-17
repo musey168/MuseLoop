@@ -4,9 +4,10 @@ import MuseLoopKit
 /// 第一版的空壳界面：品牌配色 + 吉祥物 + 一句说明 + daemon 状态面板。
 /// 界面结构后续按 CAO Web UI 2.5.5 的复刻清单逐块替换，这一版先把视觉基线立住。
 ///
-/// 现在有三块内容：CAO session 与 terminal 列表、workflow 与运行列表、系统页
+/// 现在有几块内容：CAO session 与 terminal 列表、workflow 与运行列表、系统页
 /// （承载 CAO 命令行独有能力的那一页，靠起 cao 子进程跑），
-/// 以及 machine 管理页（管理 herdr-core 记住的另一台机器）。
+/// machine 管理页（管理 herdr-core 记住的另一台机器），
+/// 以及执行与文件页（跑命令、读写文件，走 herdr-core 的 exec 与 file.*）。
 struct WelcomeView: View {
     /// 工作区里的两块内容。
     enum WorkspaceTab: String, CaseIterable, Identifiable {
@@ -20,6 +21,8 @@ struct WelcomeView: View {
         case machines
         /// profile 页：列出所有 profile，从模板安装或新建。
         case profiles
+        /// 执行与文件：跑命令、读写文件。
+        case toolbox
 
         var id: String { self.rawValue }
 
@@ -31,6 +34,7 @@ struct WelcomeView: View {
             case .system: return "系统页"
             case .machines: return "machine"
             case .profiles: return "Profile"
+            case .toolbox: return "执行与文件"
             }
         }
     }
@@ -41,6 +45,7 @@ struct WelcomeView: View {
     @StateObject private var systemPageModel = SystemPageModel()
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
+    @StateObject private var toolboxModel = ToolboxModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
     @State private var openedTerminal: CAOTerminalSummary?
@@ -91,6 +96,9 @@ struct WelcomeView: View {
             } else if tab == .machines {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)
+            } else if tab == .toolbox {
+                // 执行与文件：跑命令、读写文件（走 herdr-core 的 exec 与 file.*）。
+                ToolboxView(model: toolboxModel, palette: palette)
             } else {
                 SystemPageView(model: systemPageModel, palette: palette)
             }

@@ -325,6 +325,133 @@ public final class HCClient {
         return removed
     }
 
+    // MARK: - 执行命令与文件读写
+
+    /// 跑一条命令（machine.exec）。
+    ///
+    /// 命令没跑起来才抛错；跑起来了但退出码非零是结果，不是错误（看 HCExecResult.exitCode）。
+    ///
+    /// - Parameter request: 命令怎么跑：在哪台机器、什么目录、多久算超时。
+    public func exec(_ request: HCExecRequest) throws -> HCExecResult {
+        // 客户端的等待时间要比 hc 自己的超时长一点，否则命令还在跑，客户端先放弃了。
+        let hcTimeout = request.timeout ?? 60
+        let wait = max(self.timeout, hcTimeout + 5)
+        let object = try call("machine.exec", request.parameters, timeout: wait)
+        guard let result = HCExecResult(json: object) else {
+            throw OperationError(
+                location: "执行命令",
+                usage: "machine.exec 返回 stdout、stderr、code、truncated、timed_out",
+                nextStep: "用 hc schema 核对当前 hc 版本这个方法的返回结构",
+                cause: "machine.exec 的结果里没有 stdout 字段"
+            )
+        }
+        return result
+    }
+
+    /// 读文件（file.read）。
+    ///
+    /// - Parameters:
+    ///   - path: 文件路径（绝对路径，或相对 cwd）。
+    ///   - cwd: 相对路径从哪开始。
+    ///   - offset: 从第几行开始（从 1 起）。
+    ///   - limit: 最多给几行。
+    ///   - machine: 在哪台 machine 上读。
+    public func fileRead(
+        path: String,
+        cwd: String? = nil,
+        offset: Int? = nil,
+        limit: Int? = nil,
+        machine: String? = nil
+    ) throws -> HCFileReadResult {
+        var params: [String: Any] = ["path": path]
+        if let cwd, !cwd.isEmpty { params["cwd"] = cwd }
+        if let offset { params["offset"] = offset }
+        if let limit { params["limit"] = limit }
+        if let machine, !machine.isEmpty { params["on"] = machine }
+        let object = try call("file.read", params)
+        guard let result = HCFileReadResult(json: object) else {
+            throw OperationError(
+                location: "读取文件 " + path,
+                usage: "file.read 返回 text、first、last、lines",
+                nextStep: "用 hc schema 核对当前 hc 版本这个方法的返回结构",
+                cause: "file.read 的结果里没有 text 字段"
+            )
+        }
+        return result
+    }
+
+    /// 写文件（file.write）：整个文件换新内容，缺目录会建，已有文件保留权限。
+    ///
+    /// - Parameters:
+    ///   - path: 文件路径（绝对路径，或相对 cwd）。
+    ///   - data: 新内容。
+    ///   - cwd: 相对路径从哪开始。
+    ///   - machine: 在哪台 machine 上写。
+    public func fileWrite(
+        path: String,
+        data: Data,
+        cwd: String? = nil,
+        machine: String? = nil
+    ) throws -> HCFileResult {
+        var params: [String: Any] = [
+            "path": path,
+            "data": data.base64EncodedString()
+        ]
+        if let cwd, !cwd.isEmpty { params["cwd"] = cwd }
+        if let machine, !machine.isEmpty { params["on"] = machine }
+        let object = try call("file.write", params)
+        guard let result = HCFileResult(json: object) else {
+            throw OperationError(
+                location: "写文件 " + path,
+                usage: "file.write 返回 path 与 bytes",
+                nextStep: "用 hc schema 核对当前 hc 版本这个方法的返回结构",
+                cause: "file.write 的结果里没有 path 字段"
+            )
+        }
+        return result
+    }
+
+    /// 写文件（file.write）：写一段文本。
+    public func fileWrite(
+        path: String,
+        content: String,
+        cwd: String? = nil,
+        machine: String? = nil
+    ) throws -> HCFileResult {
+        try fileWrite(path: path, data: Data(content.utf8), cwd: cwd, machine: machine)
+    }
+
+    /// 改文件（file.edit）：每一处 old 必须在文件里唯一命中，全部改成功或全不改。
+    ///
+    /// - Parameters:
+    ///   - path: 文件路径（绝对路径，或相对 cwd）。
+    ///   - edits: 要替换的地方。
+    ///   - cwd: 相对路径从哪开始。
+    ///   - machine: 在哪台 machine 上改。
+    public func fileEdit(
+        path: String,
+        edits: [HCFileEdit],
+        cwd: String? = nil,
+        machine: String? = nil
+    ) throws -> HCFileResult {
+        var params: [String: Any] = [
+            "path": path,
+            "edits": edits.map { $0.parameters }
+        ]
+        if let cwd, !cwd.isEmpty { params["cwd"] = cwd }
+        if let machine, !machine.isEmpty { params["on"] = machine }
+        let object = try call("file.edit", params)
+        guard let result = HCFileResult(json: object) else {
+            throw OperationError(
+                location: "改文件 " + path,
+                usage: "file.edit 返回 path 与 bytes",
+                nextStep: "用 hc schema 核对当前 hc 版本这个方法的返回结构",
+                cause: "file.edit 的结果里没有 path 字段"
+            )
+        }
+        return result
+    }
+
     // MARK: - 连接管理
 
     /// 客户端被释放时结束 hc connect 子进程，不留孤儿进程。
