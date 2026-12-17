@@ -238,13 +238,23 @@ enum DaemonChecks {
     // MARK: - App 真跑
 
     /// 用真跑的 App 二进制（--daemon-check）确认两个 daemon 都被认成健康。
-    /// 需要环境变量 MUSELOOP_APP_BINARY 指向打包/构建出来的 App 可执行文件。
+    ///
+    /// App 二进制自己找：先看环境变量 MUSELOOP_APP_BINARY，再问 SwiftPM 要构建产物目录
+    /// （swift build --show-bin-path）。两处都找不到就显式 SKIP——跑不了真实依赖的用例
+    /// 不算失败（铁律 A1）。
     private static func appSelfCheckReportsHealthyDaemons(_ runner: CheckRunner) {
-        runner.check("App 真跑 --daemon-check 报两个 daemon 健康") {
-            guard let path = ProcessInfo.processInfo.environment["MUSELOOP_APP_BINARY"] else {
-                throw CheckFailure("没有设置 MUSELOOP_APP_BINARY，跳过")
-            }
-            let result = try Shell.run(path, arguments: ["--daemon-check"], workingDirectory: URL(fileURLWithPath: "/tmp"))
+        let name = "App 真跑 --daemon-check 报两个 daemon 健康"
+        guard let located = locateAppBinary() else {
+            runner.skip(
+                name,
+                "找不到 App 可执行文件：先在仓库根跑 swift build --package-path app "
+                    + "--scratch-path .build --product MuseLoop（或设 MUSELOOP_APP_BINARY）"
+            )
+            return
+        }
+        runner.check(name) {
+            print("      · 用 " + located.path + "（来源：" + located.source + "）")
+            let result = try Shell.run(located.path, arguments: ["--daemon-check"], workingDirectory: URL(fileURLWithPath: "/tmp"))
             try require(result.exitCode == 0, "--daemon-check 退出码 \(result.exitCode)：" + result.stderr)
             let payload = try Shell.jsonObject(result.stdout)
             guard let daemons = payload["daemons"] as? [[String: Any]] else {
@@ -263,6 +273,38 @@ enum DaemonChecks {
     }
 
     // MARK: - 小工具
+
+    /// 找 App 可执行文件。找不到返回 nil，由调用方显式跳过。
+    ///
+    /// 顺序：环境变量 MUSELOOP_APP_BINARY → swift build --show-bin-path 下的 MuseLoop。
+    private static func locateAppBinary() -> (path: String, source: String)? {
+        if let path = ProcessInfo.processInfo.environment["MUSELOOP_APP_BINARY"], !path.isEmpty {
+            if FileManager.default.isExecutableFile(atPath: path) {
+                return (path, "环境变量 MUSELOOP_APP_BINARY")
+            }
+            // 环境变量指的地方没有产物：不算失败，继续找构建目录。
+        }
+        let root = RepositoryLayout.root
+        let result = try? Shell.run(
+            "/usr/bin/env",
+            arguments: [
+                "swift", "build",
+                "--package-path", root.appendingPathComponent("app").path,
+                "--scratch-path", root.appendingPathComponent(".build").path,
+                "--show-bin-path"
+            ],
+            workingDirectory: root
+        )
+        guard let result, result.exitCode == 0 else { return nil }
+        let lines = result.stdout
+            .split(separator: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard let binPath = lines.last else { return nil }
+        let binary = binPath + "/MuseLoop"
+        guard FileManager.default.isExecutableFile(atPath: binary) else { return nil }
+        return (binary, "swift build --show-bin-path")
+    }
 
     /// 轮询直到健康。
     private static func waitUntilHealthy(supervisor: DaemonSupervisor, spec: DaemonSpec, timeout: TimeInterval) -> Bool {
