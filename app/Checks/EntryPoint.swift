@@ -109,6 +109,11 @@ struct MuseLoopChecksMain {
             TaskDeliveryChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--prompt-presets") {
+            // 只跑提示词预设的检查（票 #38）。
+            PromptPresetChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
@@ -153,6 +158,8 @@ struct MuseLoopChecksMain {
         InboxChecks.run(runner)
         // 票 #14：断线重连与静默失败防护的检查（真终端、真 agent）。
         TerminalReconnectChecks.run(runner)
+        // 票 #38：提示词预设的检查（真 App 状态文件、真预设存取）。
+        PromptPresetChecks.run(runner)
         exit(runner.report())
     }
 

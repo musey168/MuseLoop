@@ -194,6 +194,14 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--prompt-presets-check") {
+            // 无界面真跑一遍提示词预设（票 #38）：真存、真填输入框、真删。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = PromptPresetSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--workflow-list-check") {
             // 无界面读一遍 workflow 与运行：打印真实状态后退出。
             do {
