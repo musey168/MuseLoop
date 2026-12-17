@@ -170,6 +170,14 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--task-delivery-check") {
+            // 无界面真跑一遍「给 conductor 发任务」（票 #19）：真送、真等 worker 起来。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let summary = TaskDeliverySelfCheck.run()
+            print(summary.json)
+            exit(summary.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--workflow-list-check") {
             // 无界面读一遍 workflow 与运行：打印真实状态后退出。
             do {

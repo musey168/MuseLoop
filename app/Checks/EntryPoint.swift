@@ -94,6 +94,11 @@ struct MuseLoopChecksMain {
             AppLifecycleChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--task-delivery") {
+            // 只跑「给 conductor 发任务」的检查（票 #19）。
+            TaskDeliveryChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
@@ -132,6 +137,8 @@ struct MuseLoopChecksMain {
         AppLifecycleChecks.run(runner)
         // 票 #13：终端输入与尺寸的检查（真 agent、真服务端）。
         TerminalInputChecks.run(runner)
+        // 票 #19：给 conductor 发任务的检查（真 conductor、真 worker）。
+        TaskDeliveryChecks.run(runner)
         exit(runner.report())
     }
 
