@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import SwiftTerm
+import MuseLoopKit
 
 /// 终端画面：把 SwiftTerm 的 AppKit 终端视图包成 SwiftUI 能用的视图。
 ///
@@ -19,9 +20,9 @@ struct TerminalSurface: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> TerminalView {
-        let view = TerminalView(frame: .zero, font: Self.font)
-        view.fallbackFonts = [Self.fallbackFont]
-        Self.applyTheme(to: view)
+        let view = TerminalView(frame: .zero, font: TerminalTheme.font)
+        view.fallbackFonts = [TerminalTheme.fallbackFont]
+        TerminalTheme.apply(to: view)
         view.autoresizingMask = [.width, .height]
         // 委托负责把按键与尺寸变化交给上层（票 #13）。
         view.terminalDelegate = context.coordinator
@@ -66,53 +67,5 @@ struct TerminalSurface: NSViewRepresentable {
         func scrolled(source: TerminalView, position: Double) {}
 
         func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
-    }
-
-    /// 主字体：用 Menlo（CAO Web UI 的 xterm.js 也回退到 Menlo）。
-    static let font = NSFont(name: "Menlo", size: 13) ?? NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-
-    /// 中日韩字形兜底。
-    static let fallbackFont = NSFont(name: "PingFang SC", size: 13) ?? NSFont.systemFont(ofSize: 13)
-
-    /// 配色：对齐 CAO Web UI 的 xterm.js 主题（GitHub Dark）。
-    private static func applyTheme(to view: TerminalView) {
-        view.nativeBackgroundColor = NSColor(hex: 0x0d1117)
-        view.nativeForegroundColor = NSColor(hex: 0xc9d1d9)
-        view.caretColor = NSColor(hex: 0x58a6ff)
-        view.selectedTextBackgroundColor = NSColor(hex: 0x264f78)
-        // SwiftTerm 的 installColors 要正好 16 个颜色：前 8 个是基本色，后 8 个是亮色版本。
-        view.installColors(Self.palette)
-    }
-
-    /// 16 色调色板，顺序与 xterm.js 的 ANSI 顺序一致。
-    private static let palette: [SwiftTerm.Color] = [
-        SwiftTerm.Color(red8: 0x0d, green8: 0x11, blue8: 0x17), // black
-        SwiftTerm.Color(red8: 0xff, green8: 0x7b, blue8: 0x72), // red
-        SwiftTerm.Color(red8: 0x3f, green8: 0xb9, blue8: 0x50), // green
-        SwiftTerm.Color(red8: 0xd2, green8: 0x99, blue8: 0x22), // yellow
-        SwiftTerm.Color(red8: 0x58, green8: 0xa6, blue8: 0xff), // blue
-        SwiftTerm.Color(red8: 0xbc, green8: 0x8c, blue8: 0xff), // magenta
-        SwiftTerm.Color(red8: 0x39, green8: 0xd3, blue8: 0x53), // cyan
-        SwiftTerm.Color(red8: 0xc9, green8: 0xd1, blue8: 0xd9), // white
-        SwiftTerm.Color(red8: 0x48, green8: 0x4f, blue8: 0x58), // bright black
-        SwiftTerm.Color(red8: 0xff, green8: 0xa1, blue8: 0x98), // bright red
-        SwiftTerm.Color(red8: 0x56, green8: 0xd3, blue8: 0x64), // bright green
-        SwiftTerm.Color(red8: 0xe3, green8: 0xb3, blue8: 0x41), // bright yellow
-        SwiftTerm.Color(red8: 0x79, green8: 0xc0, blue8: 0xff), // bright blue
-        SwiftTerm.Color(red8: 0xd2, green8: 0xa8, blue8: 0xff), // bright magenta
-        SwiftTerm.Color(red8: 0x56, green8: 0xd4, blue8: 0xdd), // bright cyan
-        SwiftTerm.Color(red8: 0xf0, green8: 0xf6, blue8: 0xfc) // bright white
-    ]
-}
-
-/// 十六进制颜色（0xRRGGBB）转 NSColor。
-private extension NSColor {
-    convenience init(hex: UInt32) {
-        self.init(
-            srgbRed: CGFloat((hex >> 16) & 0xff) / 255.0,
-            green: CGFloat((hex >> 8) & 0xff) / 255.0,
-            blue: CGFloat(hex & 0xff) / 255.0,
-            alpha: 1.0
-        )
     }
 }

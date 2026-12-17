@@ -165,6 +165,15 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--split-workspace-check") {
+            // 无界面跑一遍分屏工作区（票 #15）：真建两个 session、真连两个终端、
+            // 真切布局、真改尺寸，并把整页离屏渲染成位图。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let summary = SplitWorkspaceSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--new-session-check") {
             // 无界面真建一个 session：走 App 自己那条路（CAOClient → POST /sessions），
             // 打印真实结果后收尾删掉，不给别人的 CAO 留垃圾。

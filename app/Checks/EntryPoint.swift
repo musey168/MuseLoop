@@ -29,6 +29,11 @@ struct MuseLoopChecksMain {
             TerminalReconnectChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--split-workspace") {
+            // 只跑分屏工作区的检查（票 #15）。
+            SplitWorkspaceChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--hc-client") {
             // 只跑 herdr-core 客户端检查（票 #43）。
             HCClientChecks.run(runner)
@@ -160,6 +165,8 @@ struct MuseLoopChecksMain {
         InboxChecks.run(runner)
         // 票 #14：断线重连与静默失败防护的检查（真终端、真 agent）。
         TerminalReconnectChecks.run(runner)
+        // 票 #15：分屏工作区的检查（真 session、真终端、真画面）。
+        SplitWorkspaceChecks.run(runner)
         exit(runner.report())
     }
 

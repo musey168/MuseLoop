@@ -23,6 +23,8 @@ struct WelcomeView: View {
         case profiles
         /// memory 页：看、搜、导出长期记忆。
         case memory
+        /// 分屏工作区：一个窗口里同时看多个 terminal（票 #15）。
+        case workspace
 
         var id: String { self.rawValue }
 
@@ -35,6 +37,7 @@ struct WelcomeView: View {
             case .machines: return "machine"
             case .profiles: return "Profile"
             case .memory: return "记忆"
+        case .workspace: return "分屏"
             }
         }
     }
@@ -47,6 +50,8 @@ struct WelcomeView: View {
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
     @StateObject private var memoryPanelModel = MemoryPanelModel()
+    /// 分屏工作区的数据源（票 #15）。
+    @StateObject private var splitWorkspaceModel = SplitWorkspaceModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
     @State private var openedTerminal: CAOTerminalSummary?
@@ -102,6 +107,9 @@ struct WelcomeView: View {
             } else if tab == .memory {
                 // 长期记忆：看、搜、导出。
                 MemoryPanelView(model: memoryPanelModel, palette: palette)
+            } else if tab == .workspace {
+                // 分屏工作区：一个窗口里同时看多个 terminal（票 #15）。
+                SplitWorkspaceView(model: splitWorkspaceModel, palette: palette)
             } else if tab == .workflows {
                 // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
                 WorkflowListView(model: workflowListModel, palette: palette)
@@ -130,6 +138,8 @@ struct WelcomeView: View {
             restoreAppState()
             // 同时读一遍 machine 列表（herdr-core 记住的那些机器）。
             machineListModel.refresh()
+            // 分屏工作区也要知道有哪些 terminal 可以打开（票 #15）。
+            splitWorkspaceModel.updateTerminals(sessionListModel.displayTerminals.map { $0.caoTerminal })
         }
         .onDisappear {
             sessionListModel.stop()
@@ -144,6 +154,8 @@ struct WelcomeView: View {
         .onChange(of: sessionListModel.snapshot) { _ in
             // 列表读回来之后，把上次的 terminal 自动打开，画面就看回来了。
             restoreRecentTerminal()
+            // 分屏工作区也要知道有哪些 terminal 可以打开（票 #15）。
+            splitWorkspaceModel.updateTerminals(sessionListModel.displayTerminals.map { $0.caoTerminal })
             // 最近会话可能被菜单栏改过：跟着 App 状态刷新一次。
             recentSessionName = stateStore.load().recentSessionName
         }
