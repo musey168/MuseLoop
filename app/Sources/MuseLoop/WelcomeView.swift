@@ -29,6 +29,8 @@ struct WelcomeView: View {
     @StateObject private var sessionListModel = SessionListModel()
     @StateObject private var systemPageModel = SystemPageModel()
     @State private var tab: WorkspaceTab = .sessions
+    /// 正在看的 terminal（点开它就看它的实时画面）。
+    @State private var openedTerminal: CAOTerminalSummary?
     private let palette: BrandPalette
 
     init(daemonModel: DaemonStatusModel, palette: BrandPalette? = nil) {
@@ -63,7 +65,11 @@ struct WelcomeView: View {
 
             // 首页直接列出所有 CAO session 与 terminal，带各自的原生状态。
             if tab == .sessions {
-                SessionListView(model: sessionListModel, palette: palette)
+                SessionListView(
+                    model: sessionListModel,
+                    onOpenTerminal: { openedTerminal = $0 },
+                    palette: palette
+                )
             } else {
                 SystemPageView(model: systemPageModel, palette: palette)
             }
@@ -79,6 +85,15 @@ struct WelcomeView: View {
         }
         .onDisappear {
             sessionListModel.stop()
+        }
+        .sheet(item: $openedTerminal) { terminal in
+            // 终端实时画面（只读）。
+            TerminalDetailView(
+                model: TerminalDetailModel(terminalID: terminal.id),
+                terminal: terminal,
+                palette: palette
+            )
+            .frame(minWidth: 640, minHeight: 460)
         }
     }
 }
