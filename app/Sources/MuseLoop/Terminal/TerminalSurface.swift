@@ -9,14 +9,22 @@ import SwiftTerm
 struct TerminalSurface: NSViewRepresentable {
     /// 字节缓冲区：收包线程写，界面线程读。
     @ObservedObject var output: TerminalOutput
-    /// 画面尺寸（行、列）。票 #13 会把它发给服务端；本票先用视图自己的尺寸。
-    var size: CGSize = .zero
+    /// 用户按键时回调（参数是终端按键的原始字节，中文就是 UTF-8 字节）。
+    var onInput: (([UInt8]) -> Void)?
+    /// 画面尺寸变了时回调（参数是新的行数与列数）。
+    var onSizeChange: ((Int, Int) -> Void)?
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
 
     func makeNSView(context: Context) -> TerminalView {
         let view = TerminalView(frame: .zero, font: Self.font)
         view.fallbackFonts = [Self.fallbackFont]
         Self.applyTheme(to: view)
         view.autoresizingMask = [.width, .height]
+        // 委托负责把按键与尺寸变化交给上层（票 #13）。
+        view.terminalDelegate = context.coordinator
         return view
     }
 
@@ -25,6 +33,34 @@ struct TerminalSurface: NSViewRepresentable {
         if !bytes.isEmpty {
             view.feed(byteArray: bytes[...])
         }
+        context.coordinator.onInput = onInput
+        context.coordinator.onSizeChange = onSizeChange
+    }
+
+    /// 协调器：SwiftTerm 的 TerminalViewDelegate 实现，把按键与尺寸变化递给上层。
+    final class Coordinator: NSObject, TerminalViewDelegate {
+        /// 用户按键时回调（主线程）。
+        var onInput: (([UInt8]) -> Void)?
+        /// 画面尺寸变了时回调（主线程）。
+        var onSizeChange: ((Int, Int) -> Void)?
+
+        /// 用户敲了键：SwiftTerm 已经把按键编码成终端字节了，原样交给上层。
+        func send(source: TerminalView, data: ArraySlice<UInt8>) {
+            onInput?(Array(data))
+        }
+
+        /// 画面尺寸变了：上层要把它同步给服务端（协议帧 type=resize）。
+        func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
+            onSizeChange?(newRows, newCols)
+        }
+
+        func setTerminalTitle(source: TerminalView, title: String) {}
+
+        func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
+
+        func scrolled(source: TerminalView, position: Double) {}
+
+        func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
     }
 
     /// 主字体：用 Menlo（CAO Web UI 的 xterm.js 也回退到 Menlo）。
