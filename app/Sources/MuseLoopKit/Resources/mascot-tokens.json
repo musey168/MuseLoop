@@ -1,0 +1,23 @@
+{
+  "name": "MuseLoop Mascot",
+  "version": "1.0",
+  "character": {
+    "species": "baby dinosaur",
+    "primaryVisual": "blue-periwinkle, rounded proportions, small dorsal spikes, glossy eyes, friendly smile",
+    "sourceOfTruth": "mascot-original.png",
+    "cutout": "mascot-cutout.png"
+  },
+  "brandColors": {
+    "museloop-blue": "#3659DD",
+    "ink": "#202338",
+    "muted": "#74798D",
+    "canvas": "#F7F8FC",
+    "white": "#FFFFFF"
+  },
+  "assetSizes": {
+    "appIconPng": [1024, 512, 256, 192, 180, 128, 96, 64, 48, 32, 16],
+    "avatarPng": [512, 256, 128, 64],
+    "faviconPng": [64, 32, 16],
+    "socialCard": "1200x630"
+  }
+}
