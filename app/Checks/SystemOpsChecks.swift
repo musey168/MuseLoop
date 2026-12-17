@@ -45,8 +45,14 @@ enum SystemOpsChecks {
         runner.check("fleet worker 没配 broker 时失败原因看得见") {
             try checkFleetFailure()
         }
-        runner.check("shell 编排能查 terminal 状态") {
-            try checkAgentStatus()
+        // 查状态要一个真实的 terminal：当前进程不在 CAO terminal 里就显式跳过。
+        if let terminalID = ProcessInfo.processInfo.environment["CAO_TERMINAL_ID"],
+           !terminalID.isEmpty {
+            runner.check("shell 编排能查 terminal 状态") {
+                try checkAgentStatus(terminalID: terminalID)
+            }
+        } else {
+            runner.skip("shell 编排能查 terminal 状态", "当前进程不在 CAO terminal 里（没有 CAO_TERMINAL_ID）")
         }
         runner.check("shell 编排失败时给出原因") {
             try checkAgentFailure()
@@ -224,11 +230,7 @@ enum SystemOpsChecks {
     }
 
     /// 验收标准 1：shell 编排能查 terminal 状态。
-    private static func checkAgentStatus() throws {
-        guard let terminalID = ProcessInfo.processInfo.environment["CAO_TERMINAL_ID"],
-              !terminalID.isEmpty else {
-            throw CheckFailure("当前进程不在 CAO terminal 里（没有 CAO_TERMINAL_ID），跑不了这条检查")
-        }
+    private static func checkAgentStatus(terminalID: String) throws {
         let agents = CAOAgentOperations(runner: CAOCLIRunner())
         let result = try agents.status(terminalID: terminalID)
         try requireEqual(result.exitCode, 0, "cao agent status 的退出码")
