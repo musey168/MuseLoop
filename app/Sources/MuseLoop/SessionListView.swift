@@ -7,6 +7,7 @@ import MuseLoopKit
 /// 每个 terminal 带自己的原生状态。空态与错误态都是明确的一态。
 struct SessionListView: View {
     @ObservedObject var model: SessionListModel
+    @StateObject private var newSessionModel = NewSessionModel()
     @State private var isCreatingSession = false
     private let palette: BrandPalette
 
@@ -24,7 +25,8 @@ struct SessionListView: View {
         .background(palette.color(for: .canvas))
         // 新建入口接在票 #10 的列表上：建完刷新同一份列表，不另起一套。
         .sheet(isPresented: $isCreatingSession) {
-            NewSessionView(model: NewSessionModel()) { _ in
+            // 用 @StateObject 持有的模型：父视图重画时不会把已选内容冲掉。
+            NewSessionView(model: newSessionModel) { _ in
                 model.refresh()
             }
         }
