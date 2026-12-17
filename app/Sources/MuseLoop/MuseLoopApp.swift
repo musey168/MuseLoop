@@ -323,6 +323,12 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--replay-check") {
+            // 真跑界面上的回放数据源：读最近一次运行，拖几个位置，打印每一刻的状态（票 #31）。
+            let summary = WorkflowReplaySelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--flow-list-check") {
             // 无界面读一遍 flow 列表：打印真实状态后退出。
             do {

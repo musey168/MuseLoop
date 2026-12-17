@@ -139,6 +139,11 @@ struct MuseLoopChecksMain {
             WorkflowEventTimelineChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--replay") {
+            // 只跑回放与拖动条（顺序、定位、与实时数据一致）的检查（票 #31）。
+            WorkflowReplayChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--flows") {
             // 只跑 flow 列表、启用、停用与立即运行的检查（票 #35）。
             FlowListChecks.run(runner)
@@ -199,6 +204,8 @@ struct MuseLoopChecksMain {
         WorkflowRunDetailChecks.run(runner)
         // 票 #30 的事件流与时间线检查也要保留。
         WorkflowEventTimelineChecks.run(runner)
+        // 票 #31 的回放与拖动条检查也是真实行为检查，一并保留。
+        WorkflowReplayChecks.run(runner)
         // 票 #35 的 flow 列表、启用、停用与立即运行检查也是真实行为检查，一并保留。
         FlowListChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
