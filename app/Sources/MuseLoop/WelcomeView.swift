@@ -25,6 +25,8 @@ struct WelcomeView: View {
         case machines
         /// profile 页：列出所有 profile，从模板安装或新建。
         case profiles
+        /// 插件页：列出已装插件，校验插件来源，删除插件。
+        case plugins
         /// memory 页：看、搜、导出长期记忆。
         case memory
         /// fleet 页：多节点 worker 的概况与列表（票 #11）。
@@ -45,6 +47,7 @@ struct WelcomeView: View {
             case .system: return "系统页"
             case .machines: return "machine"
             case .profiles: return "Profile"
+            case .plugins: return "插件"
             case .memory: return "记忆"
             case .fleet: return "fleet"
             case .flows: return "flow"
@@ -61,6 +64,7 @@ struct WelcomeView: View {
     @StateObject private var templatesModel = TemplatesModel()
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
+    @StateObject private var pluginListModel = PluginListModel()
     @StateObject private var memoryPanelModel = MemoryPanelModel()
     @StateObject private var fleetModel = FleetModel()
     @StateObject private var flowListModel = FlowListModel()
@@ -142,6 +146,9 @@ struct WelcomeView: View {
             } else if tab == .toolbox {
                 // 执行与文件：跑命令、读写文件（走 herdr-core 的 exec 与 file.*）。
                 ToolboxView(model: toolboxModel, palette: palette)
+            } else if tab == .plugins {
+                // 插件管理：已装插件、校验插件来源、删除插件。
+                PluginListView(model: pluginListModel, palette: palette)
             } else {
                 SystemPageView(model: systemPageModel, settingsModel: systemSettingsModel, palette: palette)
             }
@@ -166,6 +173,8 @@ struct WelcomeView: View {
             machineListModel.refresh()
             // 同时读一遍 flow 列表（定时流程）。
             flowListModel.refresh()
+            // 同时读一遍已装插件列表。
+            pluginListModel.refresh()
         }
         .onDisappear {
             sessionListModel.stop()

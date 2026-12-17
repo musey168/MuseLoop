@@ -228,6 +228,23 @@ struct MuseLoopApp: App {
                 exit(1)
             }
         }
+        if CommandLine.arguments.contains("--plugin-list-check") {
+            // 无界面读一遍已装插件：打印真实状态后退出（票 #36）。
+            do {
+                let listing = try CAOPluginClient().fetchPlugins()
+                print(SelfCheckReport.pluginListJSON(listing))
+                exit(0)
+            } catch {
+                print(SelfCheckReport.pluginListErrorJSON(error))
+                exit(1)
+            }
+        }
+        if CommandLine.arguments.contains("--plugin-list-ui-check") {
+            // 真跑插件页上的那个数据源：读列表、校验、删插件，外加一次失败（票 #36）。
+            let summary = PluginSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--workflow-list-ui-check") {
             // 真跑界面上的那个数据源：读列表、启动一次运行、删运行、删脚本。
             let summary = WorkflowSelfCheck.runThroughModel()
