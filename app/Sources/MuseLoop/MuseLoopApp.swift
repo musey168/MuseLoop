@@ -310,6 +310,12 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--event-timeline-check") {
+            // 真跑界面上的事件时间线数据源：读最近一次运行，按 seq 打印事件与服务端声明的缺口（票 #30）。
+            let summary = WorkflowEventTimelineSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--flow-list-check") {
             // 无界面读一遍 flow 列表：打印真实状态后退出。
             do {

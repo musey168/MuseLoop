@@ -129,6 +129,11 @@ struct MuseLoopChecksMain {
             WorkflowRunDetailChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--event-timeline") {
+            // 只跑事件流与时间线（顺序、缺口、与真实运行一致）的检查（票 #30）。
+            WorkflowEventTimelineChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--flows") {
             // 只跑 flow 列表、启用、停用与立即运行的检查（票 #35）。
             FlowListChecks.run(runner)
@@ -187,6 +192,8 @@ struct MuseLoopChecksMain {
         PlanApprovalChecks.run(runner)
         // 票 #28 的运行详情检查也要保留。
         WorkflowRunDetailChecks.run(runner)
+        // 票 #30 的事件流与时间线检查也要保留。
+        WorkflowEventTimelineChecks.run(runner)
         // 票 #35 的 flow 列表、启用、停用与立即运行检查也是真实行为检查，一并保留。
         FlowListChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
