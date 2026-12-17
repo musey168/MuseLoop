@@ -9,21 +9,25 @@ struct WorkflowRunDetailView: View {
     @ObservedObject var model: WorkflowRunDetailModel
     private let palette: BrandPalette
 
-    /// 详情页看哪一块：步骤还是事件流。
+    /// 详情页看哪一块：步骤、事件流还是回放。
     private enum RunDetailTab: String, CaseIterable {
         case steps
         case timeline
+        case playback
     }
 
     /// 当前看的块。
     @State private var tab: RunDetailTab = .steps
     /// 事件时间线的数据源（跟着这次运行走，不重写票 #28 的运行详情）。
     @StateObject private var timelineModel: WorkflowEventTimelineModel
+    /// 回放与拖动条的数据源（票 #31：数据源就是上面那条事件时间线）。
+    @StateObject private var playbackModel: WorkflowPlaybackModel
 
     init(model: WorkflowRunDetailModel, palette: BrandPalette? = nil) {
         self.model = model
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
         _timelineModel = StateObject(wrappedValue: WorkflowEventTimelineModel(runID: model.runID))
+        _playbackModel = StateObject(wrappedValue: WorkflowPlaybackModel(runID: model.runID))
     }
 
     var body: some View {
@@ -32,6 +36,7 @@ struct WorkflowRunDetailView: View {
             Picker("看哪一块", selection: $tab) {
                 Text("步骤").tag(RunDetailTab.steps)
                 Text("事件流").tag(RunDetailTab.timeline)
+                Text("回放").tag(RunDetailTab.playback)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -93,6 +98,9 @@ struct WorkflowRunDetailView: View {
         // 运行详情读不到时也照样看得见事件流。
         if tab == .timeline {
             WorkflowEventTimelineView(model: timelineModel, palette: palette)
+        } else if tab == .playback {
+            // 回放用的是同一条事件时间线，只是换一种读法（按位置折叠）。
+            WorkflowPlaybackView(model: playbackModel, palette: palette)
         } else {
             stepContent
         }
