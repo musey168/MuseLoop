@@ -102,12 +102,14 @@ struct SessionListView: View {
                 ForEach(snapshot.sessions) { session in
                     sessionSection(session: session, snapshot: snapshot)
                 }
+                anomalyNote
             }
         }
     }
 
     private func sessionSection(session: CAOSessionSummary, snapshot: CAOSessionListSnapshot) -> some View {
-        let terminals = snapshot.terminals(inSession: session.name)
+        // 一个 terminal 一行：行来自映射结果（身份是 CAO 的 terminal 标识）。
+        let terminals = model.displayTerminals(inSession: session.name)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text(session.name)
@@ -133,10 +135,10 @@ struct SessionListView: View {
     }
 
     @ViewBuilder
-    private func terminalRow(_ terminal: CAOTerminalSummary) -> some View {
+    private func terminalRow(_ terminal: MappedTerminal) -> some View {
         if let onOpenTerminal {
             Button {
-                onOpenTerminal(terminal)
+                onOpenTerminal(terminal.caoTerminal)
             } label: {
                 terminalRowContent(terminal)
             }
@@ -146,12 +148,16 @@ struct SessionListView: View {
         }
     }
 
-    private func terminalRowContent(_ terminal: CAOTerminalSummary) -> some View {
+    private func terminalRowContent(_ terminal: MappedTerminal) -> some View {
         HStack(spacing: 6) {
             Text(terminal.agentProfile)
                 .font(.system(size: 12, weight: terminal.status.isActive ? .semibold : .regular))
                 .foregroundColor(palette.color(for: .ink))
-            Text(String(terminal.id.prefix(8)))
+            Text(String(terminal.caoTerminalID.prefix(8)))
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(palette.color(for: .muted))
+            // 对上的 hc 地址：同一个 terminal 只有一个地址，界面上不重复出现。
+            Text(terminal.hcAddress ?? "未对上 hc")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
             Text(terminal.status.displayName)
@@ -167,6 +173,30 @@ struct SessionListView: View {
                     .lineLimit(1)
             }
             Spacer()
+        }
+    }
+
+    /// 映射问题的提示：有才显示，说清哪里对不上。
+    @ViewBuilder
+    private var anomalyNote: some View {
+        let anomalies = model.mapAnomalies
+        if !anomalies.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("有 " + String(anomalies.count) + " 处终端映射对不上")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                ForEach(Array(anomalies.prefix(3).enumerated()), id: \.offset) { _, anomaly in
+                    Text(anomaly.message)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else if let message = model.mapErrorMessage {
+            Text(message)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
