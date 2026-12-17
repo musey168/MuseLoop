@@ -34,7 +34,17 @@ public struct CAOCLIError: Error, CustomStringConvertible, Sendable {
 
     public var description: String {
         let stderrText = self.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-        let detail = stderrText.isEmpty ? "（stderr 为空）" : stderrText
+        let stdoutText = self.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 失败原因不一定在 stderr：cao 有些命令把理由打到 stdout
+        // （例如 "error: Terminal deadbeef not found"）。stderr 为空时用 stdout 兜底，
+        // 两边都有就都摆出来——失败原因不许被吞掉。
+        var detail = stderrText
+        if !stdoutText.isEmpty && !stderrText.contains(stdoutText) {
+            detail = detail.isEmpty ? stdoutText : detail + "\n" + stdoutText
+        }
+        if detail.isEmpty {
+            detail = "（命令没有输出任何信息）"
+        }
         return self.command.displayCommand + " 失败（退出码 " + String(self.exitCode) + "）：" + detail
     }
 }

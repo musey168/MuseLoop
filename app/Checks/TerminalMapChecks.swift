@@ -202,7 +202,10 @@ enum TerminalMapChecks {
 
     /// 真实映射：CAO 的每个 terminal 都能按标签对上 hc 的 terminal，且标签互相一致。
     private static func checkLiveMapping() throws {
-        let result = try TerminalMapClient().fetchMap()
+        // 标签比对要跟「造出这份映射的 hc 列表」是同一次读：
+        // terminal 会在两次读之间结束，那时地址就在 hc 的列表里找不到了。
+        let live = try readLiveSnapshot()
+        let result = live.result
         try require(!result.terminals.isEmpty, "真实环境里没读到任何 CAO terminal")
         try require(!result.mappedTerminals.isEmpty, "真实环境里没有 terminal 对上 hc")
 
@@ -214,7 +217,7 @@ enum TerminalMapChecks {
         )
 
         // 每个对上的 terminal，标签里的 session 与窗口都要跟 CAO 的记录一致。
-        let hcTerminals = try HCClient.fromEnvironment().terminalList(all: true)
+        let hcTerminals = live.hcTerminals
         var checked = 0
         for entry in result.mappedTerminals {
             guard let address = entry.hcAddress else { continue }
@@ -242,61 +245,77 @@ enum TerminalMapChecks {
             + " 条（不一致时以 CAO 为准）")
         print("      · 映射问题共 " + String(result.anomalies.count) + " 条："
             + (result.anomalies.isEmpty ? "无" : result.anomalies.map { $0.kind.rawValue }.joined(separator: ",")))
+
+        // 真实客户端那条路也走一遍：读得到 terminal，且没有标签错位。
+        let clientResult = try TerminalMapClient().fetchMap()
+        try require(!clientResult.terminals.isEmpty, "真实客户端没读到任何 CAO terminal")
+        let clientMismatches = clientResult.anomalies.filter { $0.kind == .labelMismatch }
+        try require(
+            clientMismatches.isEmpty,
+            "真实客户端读到的映射里有错位：" + clientMismatches.map { $0.message }.joined(separator: "；")
+        )
     }
 
     /// 真实列表里同一个 terminal 不出现两条记录。
     private static func checkLiveOneRowPerTerminal() throws {
-        let client = CAOClient.fromEnvironment()
-        let snapshot = try CAOSessionListClient(client: client).fetchSnapshot()
-        let result = try TerminalMapClient().fetchMap()
-
-        let identifiers = result.terminals.map { $0.caoTerminalID }
+        // 条数比对必须用同一份 CAO 数据：真实环境里别的 session 在跑、在结束，
+        // 两次读 CAO 会拿到不同的列表，拿两个时刻的世界互相比没有意义。
+        let live = try readLiveSnapshot()
+        let rawIdentifiers = Set(live.caoTerminals.map { $0.id })
+        let identifiers = live.result.terminals.map { $0.caoTerminalID }
         try requireEqual(Set(identifiers).count, identifiers.count, "映射结果的 terminal 标识唯一性")
-        let addresses = result.terminals.compactMap { $0.hcAddress }
+        let addresses = live.result.terminals.compactMap { $0.hcAddress }
         try requireEqual(Set(addresses).count, addresses.count, "映射结果的 hc 地址唯一性")
-
-        // 条数必须跟 CAO 原始返回的唯一 terminal 数一致（不多不少）。
-        var rawIdentifiers: Set<String> = []
-        for session in snapshot.sessions {
-            let detail = try client.get("/sessions/" + session.name)
-            guard let object = detail.jsonObject,
-                  let rows = object["terminals"] as? [[String: Any]] else {
-                throw CheckFailure("GET /sessions/" + session.name + " 里没有 terminals")
-            }
-            for row in rows {
-                if let id = row["id"] as? String { rawIdentifiers.insert(id) }
-            }
-        }
         try requireEqual(identifiers.count, rawIdentifiers.count, "映射记录条数与 CAO 的唯一 terminal 数")
+
+        // 真实客户端那条路也走一遍：条目不重复、hc 地址不重复。
+        let result = try TerminalMapClient().fetchMap()
+        let liveIdentifiers = result.terminals.map { $0.caoTerminalID }
+        try requireEqual(Set(liveIdentifiers).count, liveIdentifiers.count, "映射结果的 terminal 标识唯一性")
+        let liveAddresses = result.terminals.compactMap { $0.hcAddress }
+        try requireEqual(Set(liveAddresses).count, liveAddresses.count, "映射结果的 hc 地址唯一性")
+
         print("      · CAO 原始 " + String(rawIdentifiers.count) + " 个唯一 terminal，映射后 "
             + String(identifiers.count) + " 条记录，hc 地址 " + String(Set(addresses).count) + " 个，无重复")
     }
 
     /// 真实 terminal 的状态以 CAO 为准。
     private static func checkLiveStatusFromCAO() throws {
-        let client = CAOClient.fromEnvironment()
-        let snapshot = try CAOSessionListClient(client: client).fetchSnapshot()
-        let result = try TerminalMapClient().fetchMap()
-
+        // 状态比对同样用同一份数据：CAO 的列表在读的过程中会变（session 中途结束、
+        // 新的 terminal 冒出来），拿两次读的结果互相比，比的是两个时刻。
+        let live = try readLiveSnapshot()
         var compared = 0
-        for session in snapshot.sessions {
-            let detail = try client.get("/sessions/" + session.name)
-            guard let object = detail.jsonObject,
-                  let rows = object["terminals"] as? [[String: Any]] else {
-                throw CheckFailure("GET /sessions/" + session.name + " 里没有 terminals")
+        for terminal in live.caoTerminals {
+            guard let entry = live.result.terminals.first(where: { $0.caoTerminalID == terminal.id }) else {
+                throw CheckFailure("映射结果里少了 terminal " + terminal.id)
             }
-            for row in rows {
-                guard let id = row["id"] as? String else { continue }
-                guard let entry = result.terminals.first(where: { $0.caoTerminalID == id }) else {
-                    throw CheckFailure("映射结果里少了 terminal " + id)
-                }
-                let expected = CAOTerminalStatus(raw: row["status"] as? String)
-                try requireEqual(entry.status, expected, "terminal " + id + " 的状态")
-                compared += 1
-            }
+            try requireEqual(entry.status, terminal.status, "terminal " + terminal.id + " 的状态")
+            compared += 1
         }
         try require(compared > 0, "一条状态都没比对上")
         print("      · 逐条比对了 " + String(compared) + " 个 terminal 的状态，与 CAO 原文一致")
+    }
+
+    /// 一次读齐的真实数据：CAO 快照 + hc 列表 + 由这两份数据构造出的映射。
+    ///
+    /// 「映射结果 vs CAO 原始」的比对必须用同一份数据：真实环境里别的 session
+    /// 在跑、在结束，CAO 的列表两次读会不一样（有的 session 读的时候刚好没了）。
+    /// CAOSessionListClient 自己就会跳过读的过程中消失的 session，所以这一份快照
+    /// 永远是完整的。
+    private static func readLiveSnapshot() throws -> (
+        caoTerminals: [CAOTerminalSummary],
+        hcTerminals: [HCTerminal],
+        result: TerminalMapResult
+    ) {
+        let client = CAOClient.fromEnvironment()
+        let snapshot = try CAOSessionListClient(client: client).fetchSnapshot()
+        let hcTerminals = try HCClient.fromEnvironment().terminalList(all: true)
+        let result = TerminalMap.build(
+            caoTerminals: snapshot.terminals,
+            hcTerminals: hcTerminals,
+            scopeSessions: Set(snapshot.sessions.map { $0.name })
+        )
+        return (snapshot.terminals, hcTerminals, result)
     }
 
     /// CAO 的状态映射表（见 CAO 的 herdr-app 后端 HC_STATUS_TO_TERMINAL_STATUS）。
