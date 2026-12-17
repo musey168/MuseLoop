@@ -1,0 +1,12 @@
+{
+  "app_icon": [1024, 512, 256, 192, 180, 128, 96, 64, 48, 32, 16],
+  "avatar": [512, 256, 128, 64],
+  "favicon_png": [64, 32, 16],
+  "favicon_ico": [16, 32, 48, 64, 128, 256],
+  "source_of_truth": {
+    "app_icon": "../../app-icon-source.jpg",
+    "favicon": "../../app-icon-source.jpg",
+    "avatar": "../../mascot-original.png"
+  },
+  "note": "All PNG sizes were exported from the SVG masters, which embed the same source image. App icon and favicon come from the bear photo; the avatar comes from the mascot master."
+}

@@ -1,3 +1,0 @@
-error: unexpected argument '--unsupported-option' found
-
-Usage: grok [OPTIONS] [PROMPT] [COMMAND]
