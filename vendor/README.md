@@ -6,7 +6,7 @@ CAO **v2.5.5**（上游 tag `v2.5.5`，commit `d094b4b`）的完整源码，已�
 | --- | --- |
 | 来源 | https://github.com/awslabs/cli-agent-orchestrator/tree/v2.5.5 |
 | 中文化方式 | `branding/sinicize-source.py` + `branding/i18n-dict.json`（与运行时覆盖层同一份字典） |
-| 改动范围 | 前端 `web/src` 的 JSX 文本与白名单属性（337 + 192 处）、12 处显式补丁（模板前缀、跨节点文案、后端异常消息与对应判断、页面标题与品牌字样） |
+| 改动范围 | 前端 `web/src` 的 JSX 文本与白名单属性（337 + 192 处）、9 处显式补丁（模板前缀、跨节点文案、后端异常消息与对应判断、`index.html` 的 lang）；**产品名称、标题与图标保持上游原样** |
 | 未改动 | 逻辑、样式、测试、依赖、构建配置 |
 
 ## 重新中文化（跟上游）

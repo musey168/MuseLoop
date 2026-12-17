@@ -1,7 +1,6 @@
-/* MuseLoop 中文本地化层（运行时覆盖，无需改 CAO 源码）
+/* 中文本地化层（运行时覆盖，无需改 CAO 源码）
  * 做法：字典 + DOM 观察器。React 渲染出的文本节点按"整段精确匹配"替换，
  *       属性（title/placeholder/aria-label）按字典替换；终端输出等代码块跳过。
- * 品牌：CLI Agent Orchestrator → MuseLoop
  */
 (function () {
   if (window.__museloopI18n) return;
@@ -661,10 +660,7 @@
     "Approve": "批准",
   };
 
-  const BRAND = [
-    ["CLI Agent Orchestrator", "MuseLoop"],
-    ["Cli Agent Orchestrator", "MuseLoop"]
-  ];
+  const BRAND = [];
 
   /* 数字 + 量词的常见动态句式 */
   const PATTERNS = [
@@ -742,11 +738,7 @@
     for (let i = 0; i < kids.length; i++) walk(kids[i]);
   }
 
-  function applyBrandTitle() {
-    if (/CLI Agent Orchestrator/i.test(document.title)) {
-      document.title = document.title.replace(/CLI Agent Orchestrator/gi, "MuseLoop");
-    }
-  }
+  function applyBrandTitle() {}
 
   function flush() {
     const list = Array.from(pending);

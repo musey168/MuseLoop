@@ -152,9 +152,6 @@ cp "$BRAND_DIR/museloop-light.css" "$WU/museloop-light.css"
 cp "$BRAND_DIR/museloop-i18n.js"   "$WU/museloop-i18n.js"
 echo "==> 已注入 museloop-light.css / museloop-i18n.js"
 
-# ── 3. 品牌图标 ──
-[[ -f "$BRAND_DIR/museloop-logo.svg" ]] && cp "$BRAND_DIR/museloop-logo.svg" "$WU/favicon.svg"
-
 # ── 4. 改写 index.html（幂等；原始文件备份为 index.html.orig）──
 [[ -f "$WU/index.html.orig" ]] || cp "$WU/index.html" "$WU/index.html.orig"
 python3 - "$WU/index.html" <<'PY'
@@ -162,7 +159,7 @@ import re, sys, time
 p = sys.argv[1]; s = open(p, encoding="utf-8").read()
 v = str(int(time.time()))          # 版本戳：改完立即生效，不必手动清浏览器缓存
 s = s.replace('<html lang="en">', '<html lang="zh-CN">')
-s = re.sub(r"<title>.*?</title>", "<title>MuseLoop</title>", s)
+s = re.sub(r"<title>.*?</title>", "<title>CLI Agent Orchestrator</title>", s)
 # 清掉旧版本残留
 s = re.sub(r'\s*<link rel="stylesheet" href="/museloop-(?:theme|warm-override)\.css(?:\?v=\d+)?">', "", s)
 s = re.sub(r'\s*<link rel="stylesheet" href="/museloop-light\.css(?:\?v=\d+)?">', "", s)
@@ -171,7 +168,7 @@ s = s.replace("</head>", f'    <link rel="stylesheet" href="/museloop-light.css?
 s = s.replace("</body>", f'    <script src="/museloop-i18n.js?v={v}"></script>\n  </body>')
 open(p, "w", encoding="utf-8").write(s)
 PY
-echo "==> index.html 已更新（标题 MuseLoop / lang zh-CN）"
+echo "==> index.html 已更新（lang zh-CN；标题与图标保持 CAO 原样）"
 
 # ── 5. 重启服务 ──
 if pgrep -f "cli-agent-orchestrator/bin/python" >/dev/null 2>&1; then

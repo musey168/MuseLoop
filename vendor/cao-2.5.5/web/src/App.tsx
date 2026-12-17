@@ -143,7 +143,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <CaoMark size={32} />
-            <h1 className="text-lg font-bold text-white">MuseLoop</h1>
+            <h1 className="text-lg font-bold text-white">CLI Agent Orchestrator</h1>
           </div>
           <div className="flex items-center gap-4">
             <span className="text-xs text-gray-500">{sessions.length} session{sessions.length !== 1 ? 's' : ''}</span>

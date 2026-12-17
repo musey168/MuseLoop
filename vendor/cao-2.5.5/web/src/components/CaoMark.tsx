@@ -22,7 +22,7 @@ export function CaoMark({ size = 32 }: { size?: number }) {
       height={size}
       viewBox="0 0 120 120"
       role="img"
-      aria-label="MuseLoop"
+      aria-label="CLI Agent Orchestrator"
     >
       <g fill="none" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round">
         <path stroke="#3B90F0" d="M17.91 60V35.7L60 11.4" />

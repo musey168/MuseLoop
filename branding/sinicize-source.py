@@ -8,7 +8,7 @@
   1. 通用替换：JSX 文本节点 + 白名单属性（title/label/placeholder/aria-label 等），
      整段精确匹配 i18n-dict.json 才替换，不动结构、不动代码标识符。
   2. 显式补丁：跨节点拼接或含代码的文案（模板前缀、后端异常消息等），逐条精确替换。
-  3. 品牌：APP_TITLE / 页面标题 / 标记的 aria-label 改成 MuseLoop。
+  3. 语言：index.html 的 lang 改为 zh-CN（不改任何产品名称与图标）。
 
 跟上游：上游源码更新后，重新拉取源码并重跑本脚本即可（同一份字典）。
 """
@@ -24,15 +24,7 @@ ATTRS = ("title", "label", "placeholder", "aria-label", "description", "heading"
 
 # 显式补丁：{相对路径: [(旧, 新), ...]}
 PATCHES = {
-    "web/src/App.tsx": [
-        ('<h1 className="text-lg font-bold text-white">CLI Agent Orchestrator</h1>',
-         '<h1 className="text-lg font-bold text-white">MuseLoop</h1>'),
-    ],
-    "web/src/components/CaoMark.tsx": [
-        ('aria-label="CLI Agent Orchestrator"', 'aria-label="MuseLoop"'),
-    ],
     "web/index.html": [
-        ("<title>CLI Agent Orchestrator</title>", "<title>MuseLoop</title>"),
         ('<html lang="en">', '<html lang="zh-CN">'),
     ],
     # 模板前缀：后端 detail 拼在后面，字典无法整段匹配
