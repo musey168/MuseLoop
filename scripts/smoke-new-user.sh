@@ -257,6 +257,7 @@ print((d.get("detail") or {}).get("plan_id", ""))
 --terminal-reconnect-check
 --split-workspace-check
 --output-viewer-check
+--cao-tui-check
 --new-session-check
 --new-session-ui-check
 --task-delivery-check

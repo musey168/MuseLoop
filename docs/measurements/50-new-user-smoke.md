@@ -62,19 +62,19 @@ scripts/smoke-new-user.sh       # 全新用户冒烟：主链路 + 逐条功能
     { "id" : "cao-server", "status" : "healthy", "detail" : "HTTP 200 ok" },
     { "id" : "herdr-core", "status" : "healthy" }
   ],
-  "session" : "cao-museloop-smoke-13588",
-  "conductorTerminal" : "bfc31126",
+  "session" : "cao-museloop-smoke-25179",
+  "conductorTerminal" : "dd5d445d",
   "conductorReady" : true,
   "framesSent" : 2,
   "echoed" : true,
   "submitted" : true,
-  "workers" : [ { "id" : "680f27e2", "profile" : "developer", "status" : "processing", "statusLabel" : "在干活" } ],
-  "workerTerminal" : "680f27e2",
-  "screenBytes" : 43724,
-  "screenFrames" : 320,
+  "workers" : [ { "id" : "06271580", "profile" : "developer", "status" : "processing", "statusLabel" : "在干活" } ],
+  "workerTerminal" : "06271580",
+  "screenBytes" : 39334,
+  "screenFrames" : 321,
   "screenHasContent" : true,
   "inboxMessages" : 1,
-  "receiptChars" : 1129,
+  "receiptChars" : 823,
   "receiptHasMarker" : true
 }
 ```
@@ -82,25 +82,21 @@ scripts/smoke-new-user.sh       # 全新用户冒烟：主链路 + 逐条功能
 worker 的实时画面（AppKit 终端视图渲染出来的行，节选）：
 
 ```
-› 1. 开头原样带上标记：MUSELOOP_SMOKE_bfc3
-  2. 列出 /tmp 下的文件名清单（可适当截断，列出前 50 个即可）
-  3. 一句话说明总共有多少项
-  不要写代码，不要创建或修改任何文件。
-  [Assigned by terminal bfc31126. When done, send results back to terminal bfc31126 using send_message]
+› 请列出 /tmp 目录下的文件名（只读操作，不要修改任何文件）。完成后用 send_message
+  把结果回报给派发方，回报内容必须包含这串标记：MUSELOOP_SMOKE_dd5d。
+  [Assigned by terminal dd5d445d. When done, send results back to terminal dd5d445d using send_message]
 • Working (6s • esc to interrupt)
 ```
 
 收回来的回执（conductor 的 inbox 里那条消息，节选）：
 
 ```
-MUSELOOP_SMOKE_bfc3
-/tmp 目录下文件名（前 50 个，只读列出，未读文件内容、未做任何修改）：
-0017.sql
-0026.sql.bak
-0026_snapshot.json.bak
-106-0025_snapshot_old.json
-106-0025_sql_backup.sql
-...
+MUSELOOP_SMOKE_dd5d
+
+已完成（只读，未修改任何文件）：/tmp 下共 2689 个条目（ls -1 /tmp | wc -l = 2689，退出码 0）。
+
+开头 20 个：
+0017.sql, 0026.sql.bak, 0026_snapshot.json.bak, 106-0025_snapshot_old.json, ...
 ```
 
 ## 逐条功能
@@ -134,6 +130,7 @@ MUSELOOP_SMOKE_bfc3
 | 断线重连 | `--terminal-reconnect-check` | PASS | 掐断、真重连、真补发 |
 | 分栏工作区 | `--split-workspace-check` | PASS | 票 #15 |
 | 输出查看器 | `--output-viewer-check` | PASS | 票 #16 |
+| CAO TUI | `--cao-tui-check` | PASS | 票 #42 |
 | 新建 session | `--new-session-check` | PASS | 真建真删 |
 | 新建 session（界面数据源） | `--new-session-ui-check` | PASS | 界面上那条路 |
 | 给 conductor 发任务 | `--task-delivery-check` | PASS | 真送、真等 worker 起来 |
@@ -153,7 +150,7 @@ MUSELOOP_SMOKE_bfc3
 | flow 列表 | `--flow-list-check` / `--flow-list-ui-check` | PASS | 停用、启用、立即运行、删掉 |
 | memory 关系图 | `--memory-graph-check` / `--memory-graph-ui-check` / `--memory-graph-render-check` | PASS | 拼图、布局、点节点、渲染成位图数像素 |
 
-合计 47 条命令：**45 条通过，2 条失败**（下面逐条给原因）。
+合计 48 条命令：**46 条通过，2 条失败**（下面逐条给原因）。
 
 ## 人工真点清单
 
