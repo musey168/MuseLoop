@@ -38,7 +38,12 @@ let package = Package(
         // 没有 XCTest 框架，swift-testing 在这套环境里也发现不到用例。
         .executableTarget(
             name: "MuseLoopChecks",
-            dependencies: ["MuseLoopKit"],
+            dependencies: [
+                "MuseLoopKit",
+                // 票 #17：终端流性能基线要用真渲染器（SwiftTerm 头less）测
+                // 「输入到画面」的延迟与渲染侧的内存，跟 App 走同一条渲染路径。
+                .product(name: "SwiftTerm", package: "SwiftTerm")
+            ],
             path: "Checks"
         )
     ],

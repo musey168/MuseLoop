@@ -39,6 +39,11 @@ struct MuseLoopChecksMain {
             TerminalMapChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-perf") {
+            // 只跑终端流性能基线（票 #17）。
+            TerminalPerfChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-render") {
             // 只跑终端渲染的实测检查：验收时不用等整套护栏。
             TerminalRenderChecks.run(runner)
@@ -104,6 +109,8 @@ struct MuseLoopChecksMain {
         TerminalViewChecks.run(runner)
         // 票 #13：终端输入与尺寸的检查（真 agent、真服务端）。
         TerminalInputChecks.run(runner)
+        // 票 #17：终端流性能基线（真终端、真渲染器、真延迟与内存数字）。
+        TerminalPerfChecks.run(runner)
         exit(runner.report())
     }
 
