@@ -59,6 +59,14 @@ public struct CAOClient {
         return CAOClient(baseURL: baseURL, token: token, timeout: 10, logger: logger)
     }
 
+    /// 换一个超时时长，别的都一样。
+    ///
+    /// 建 session 这类要等 provider 初始化的请求，预算比默认的 10 秒长得多，
+    /// 但地址、token、日志去处都保持一致。
+    public func withTimeout(_ seconds: TimeInterval) -> CAOClient {
+        CAOClient(baseURL: baseURL, token: token, timeout: seconds, logger: logger)
+    }
+
     /// 一次接口调用的结果。
     public struct Result {
         /// HTTP 状态码。
@@ -136,13 +144,17 @@ public struct CAOClient {
 
     /// 发一次请求。非 2xx 一律抛 CAOError。
     public func request(method: String, path: String, json: [String: Any]? = nil) throws -> Result {
-        let requestURL = url(for: path)
+        try request(method: method, url: url(for: path), json: json)
+    }
+
+    /// 发一次请求，目标是完整 URL。需要带查询参数时用这个。
+    public func request(method: String, url requestURL: URL, json: [String: Any]? = nil) throws -> Result {
         try requireLoopback(requestURL)
 
         let context = logger.beginRequest(
             "cao.request",
-            "调用 CAO 接口 " + method + " " + path,
-            fields: ["subject": "cao-server", "method": method, "path": path]
+            "调用 CAO 接口 " + method + " " + requestURL.path,
+            fields: ["subject": "cao-server", "method": method, "path": requestURL.path]
         )
 
         var request = URLRequest(url: requestURL)
@@ -212,3 +224,8 @@ public struct CAOClient {
         )
     }
 }
+
+// CAOClient 是不可变的值类型：地址、token、超时都不改，方法本身不改状态。
+// 它的日志去处 FileLogSink 内部用串行队列写盘，跨线程调用是安全的。
+// 因此它可以在后台队列里用（比如建 session 这种要等的请求）。
+extension CAOClient: @unchecked Sendable {}

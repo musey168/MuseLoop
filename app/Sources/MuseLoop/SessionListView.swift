@@ -1,0 +1,158 @@
+import SwiftUI
+import MuseLoopKit
+
+/// CAO session 与 terminal 列表：首页直接能看到谁在干什么。
+///
+/// 结构照 CAO Web UI 2.5.5 的首页列表：session 一层，terminal 一层，
+/// 每个 terminal 带自己的原生状态。空态与错误态都是明确的一态。
+struct SessionListView: View {
+    @ObservedObject var model: SessionListModel
+    @StateObject private var newSessionModel = NewSessionModel()
+    @State private var isCreatingSession = false
+    private let palette: BrandPalette
+
+    init(model: SessionListModel, palette: BrandPalette? = nil) {
+        self.model = model
+        self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            content
+        }
+        .padding(12)
+        .background(palette.color(for: .canvas))
+        // 新建入口接在票 #10 的列表上：建完刷新同一份列表，不另起一套。
+        .sheet(isPresented: $isCreatingSession) {
+            // 用 @StateObject 持有的模型：父视图重画时不会把已选内容冲掉。
+            NewSessionView(model: newSessionModel) { _ in
+                model.refresh()
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text("CAO session 与 terminal")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(palette.color(for: .ink))
+            if let lastUpdated = model.lastUpdated {
+                Text("更新于 " + Self.timeText(lastUpdated))
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+            }
+            Spacer()
+            Button("新建 session") {
+                isCreatingSession = true
+            }
+            .font(.system(size: 12))
+            Button("刷新") {
+                model.refresh()
+            }
+            .font(.system(size: 12))
+            .disabled(model.isLoading)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.state {
+        case .idle:
+            Text("还没读列表")
+                .font(.system(size: 12))
+                .foregroundColor(palette.color(for: .muted))
+        case .loading:
+            Text("正在读 CAO 的 session 与 terminal…")
+                .font(.system(size: 12))
+                .foregroundColor(palette.color(for: .muted))
+        case .empty:
+            VStack(alignment: .leading, spacing: 4) {
+                Text("还没有 CAO session")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                Text("cao-server 起来了，但一个 session 都没有。建一个 session 后点刷新。")
+                    .font(.system(size: 12))
+                    .foregroundColor(palette.color(for: .muted))
+            }
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 4) {
+                Text("读不到 CAO 的 session 列表")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("重试") {
+                    model.refresh()
+                }
+                .font(.system(size: 12))
+            }
+        case .loaded(let snapshot):
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(snapshot.sessions) { session in
+                    sessionSection(session: session, snapshot: snapshot)
+                }
+            }
+        }
+    }
+
+    private func sessionSection(session: CAOSessionSummary, snapshot: CAOSessionListSnapshot) -> some View {
+        let terminals = snapshot.terminals(inSession: session.name)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(session.name)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .foregroundColor(palette.color(for: .ink))
+                Text(session.status)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                Text(String(terminals.count) + " 个 terminal")
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+            }
+            if terminals.isEmpty {
+                Text("这个 session 下还没有 terminal")
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+            } else {
+                ForEach(terminals) { terminal in
+                    terminalRow(terminal)
+                }
+            }
+        }
+    }
+
+    private func terminalRow(_ terminal: CAOTerminalSummary) -> some View {
+        HStack(spacing: 6) {
+            Text(terminal.agentProfile)
+                .font(.system(size: 12, weight: terminal.status.isActive ? .semibold : .regular))
+                .foregroundColor(palette.color(for: .ink))
+            Text(String(terminal.id.prefix(8)))
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(palette.color(for: .muted))
+            Text(terminal.status.displayName)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(palette.color(for: terminal.status.isActive ? .brandBlue : .muted))
+            Text(terminal.provider)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+            if let description = terminal.description, !description.isEmpty {
+                Text(description)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                    .lineLimit(1)
+            }
+            Spacer()
+        }
+    }
+
+    /// 时间只显示到分秒，够看出「刚刚还在动」。
+    static func timeText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter.string(from: date)
+    }
+}
+

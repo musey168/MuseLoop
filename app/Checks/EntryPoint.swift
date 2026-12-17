@@ -19,6 +19,26 @@ struct MuseLoopChecksMain {
             HCClientChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-render") {
+            // 只跑终端渲染的实测检查：验收时不用等整套护栏。
+            TerminalRenderChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--dependencies") {
+            // 只跑依赖清单检查。
+            DependencyInventoryChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--session-list") {
+            // 只跑 session 与 terminal 列表的检查。
+            SessionListChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--new-session") {
+            // 只跑新建 CAO session 的检查。
+            NewSessionChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
@@ -26,9 +46,15 @@ struct MuseLoopChecksMain {
         LoggingChecks.run(runner)
         GuardrailChecks.run(runner)
         CAOClientChecks.run(runner)
+        SessionListChecks.run(runner)
+        // 票 #18 的新建 session 检查也要保留。
+        NewSessionChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
         CodexLoginChecks.run(runner)
+        // 票 #7：终端渲染实测检查与依赖清单检查。
+        TerminalRenderChecks.run(runner)
+        DependencyInventoryChecks.run(runner)
         exit(runner.report())
     }
 

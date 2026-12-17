@@ -5,6 +5,7 @@ import MuseLoopKit
 /// 界面结构后续按 CAO Web UI 2.5.5 的复刻清单逐块替换，这一版先把视觉基线立住。
 struct WelcomeView: View {
     @ObservedObject var daemonModel: DaemonStatusModel
+    @StateObject private var sessionListModel = SessionListModel()
     private let palette: BrandPalette
 
     init(daemonModel: DaemonStatusModel, palette: BrandPalette? = nil) {
@@ -28,13 +29,21 @@ struct WelcomeView: View {
                 .foregroundColor(palette.color(for: .muted))
 
             DaemonStatusView(model: daemonModel, palette: palette)
+
+            // 首页直接列出所有 CAO session 与 terminal，带各自的原生状态。
+            SessionListView(model: sessionListModel, palette: palette)
         }
-        .frame(minWidth: 520, minHeight: 420)
+        .frame(minWidth: 620, minHeight: 520)
         .padding(32)
         .background(palette.color(for: .canvas))
         .task {
             // 首次进入窗口时：没在跑的 daemon 自动拉起来，然后开始定时探活。
             daemonModel.bootstrap()
+            // 同时开始读 CAO 的 session 与 terminal 列表（定时刷新）。
+            sessionListModel.start()
+        }
+        .onDisappear {
+            sessionListModel.stop()
         }
     }
 }

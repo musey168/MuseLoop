@@ -81,7 +81,30 @@ enum LiveBaseline {
             return "对齐 " + String(caoTerminalIDs.count) + " 个 CAO terminal"
         })
 
-        // 5. hc 服务在线
+        // 5. session 与 terminal 列表带原生状态
+        outcomes.append(check("CAO session 与 terminal 带原生状态", requiresLive: true) {
+            let sessions = try getArray("/sessions")
+            if sessions.isEmpty {
+                throw LiveSkip("当前没有 CAO session")
+            }
+            var terminalCount = 0
+            var statuses: [String: Int] = [:]
+            for session in sessions {
+                let name = session["name"] as? String ?? ""
+                guard !name.isEmpty else { continue }
+                let detail = try getJSON("/sessions/" + name)
+                for terminal in detail["terminals"] as? [[String: Any]] ?? [] {
+                    terminalCount += 1
+                    let status = (terminal["status"] as? String ?? "unknown").lowercased()
+                    statuses[status] = (statuses[status] ?? 0) + 1
+                }
+            }
+            try require(terminalCount > 0, "没有读到任何 terminal")
+            let summary = statuses.keys.sorted().map { $0 + " " + String(statuses[$0] ?? 0) }.joined(separator: "、")
+            return String(terminalCount) + " 个 terminal，状态：" + summary
+        })
+
+        // 6. hc 服务在线
         outcomes.append(check("hc 服务在线", requiresLive: true) {
             let result = try Shell.run("/usr/bin/env", arguments: ["hc", "server", "status"], workingDirectory: URL(fileURLWithPath: "/"))
             try require(result.exitCode == 0, "hc server status 退出码 \(result.exitCode)：\(result.stderr)")
@@ -94,7 +117,7 @@ enum LiveBaseline {
             return "hc " + version + "，core " + coreID
         })
 
-        // 6. hc 能真的执行命令
+        // 7. hc 能真的执行命令
         outcomes.append(check("hc 能执行真实命令", requiresLive: true) {
             let marker = "museloop-baseline-" + String(ProcessInfo.processInfo.processIdentifier)
             let result = try Shell.run(
