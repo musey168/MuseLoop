@@ -9,6 +9,7 @@ import MuseLoopKit
 /// （承载 CAO 命令行独有能力的那一页，靠起 cao 子进程跑），
 /// machine 管理页（管理 herdr-core 记住的另一台机器），
 /// 以及 fleet 页（CAO 多节点 worker 的概况与列表，票 #11）。
+/// 以及执行与文件页（跑命令、读写文件，走 herdr-core 的 exec 与 file.*）。
 struct WelcomeView: View {
     /// 工作区里的两块内容。
     enum WorkspaceTab: String, CaseIterable, Identifiable {
@@ -28,6 +29,8 @@ struct WelcomeView: View {
         case fleet
         /// flow 页：列出所有 flow（定时流程），能启用、停用、立即运行。
         case flows
+        /// 执行与文件：跑命令、读写文件。
+        case toolbox
 
         var id: String { self.rawValue }
 
@@ -42,6 +45,7 @@ struct WelcomeView: View {
             case .memory: return "记忆"
             case .fleet: return "fleet"
             case .flows: return "flow"
+            case .toolbox: return "执行与文件"
             }
         }
     }
@@ -56,6 +60,7 @@ struct WelcomeView: View {
     @StateObject private var memoryPanelModel = MemoryPanelModel()
     @StateObject private var fleetModel = FleetModel()
     @StateObject private var flowListModel = FlowListModel()
+    @StateObject private var toolboxModel = ToolboxModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 当前打开的详情面板。终端画面与运行详情共用一个 sheet。
     @State private var openedSheet: DetailSheet?
@@ -127,6 +132,9 @@ struct WelcomeView: View {
             } else if tab == .flows {
                 // flow 列表：能看有哪些 flow、能启用、能停用、能立即运行一次。
                 FlowListView(model: flowListModel, palette: palette)
+            } else if tab == .toolbox {
+                // 执行与文件：跑命令、读写文件（走 herdr-core 的 exec 与 file.*）。
+                ToolboxView(model: toolboxModel, palette: palette)
             } else {
                 SystemPageView(model: systemPageModel, settingsModel: systemSettingsModel, palette: palette)
             }
