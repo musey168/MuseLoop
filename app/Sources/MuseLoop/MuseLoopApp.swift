@@ -36,11 +36,20 @@ struct MuseLoopApp: App {
             exit(0)
         }
         if CommandLine.arguments.contains("--window-check") {
-            // 跑起来等窗口真的出现，再报窗口信息，供检查读取真实结果
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                launch.log(.info, "app.window_check", "窗口自检完成", fields: ["subject": "museloop-app"])
-                print(SelfCheckReport.windowJSON())
-                exit(0)
+            // 跑起来等主窗口真的出现，读出它的真实标题并断言是 MuseLoop（票 #8）。
+            MainWindowSelfCheck.start { summary in
+                launch.log(
+                    .info,
+                    "app.window_check",
+                    "窗口自检完成",
+                    fields: [
+                        "subject": "museloop-app",
+                        "title": summary.succeeded ? MainWindow.title : "wrong"
+                    ]
+                )
+                print(summary.json)
+                // 0 = 标题对；1 = 标题不对（真缺陷）；2 = 没拿到主窗口（环境问题，跳过）。
+                exit(summary.succeeded ? 0 : (summary.skipped ? 2 : 1))
             }
         }
         if CommandLine.arguments.contains("--daemon-probe") {
@@ -444,7 +453,7 @@ struct MuseLoopApp: App {
                     // 探针模式：真跑一遍「开窗 → 关窗 → 看 App 与 terminal 还在不在」。
                     if LifecycleProbe.isEnabled {
                         try? await Task.sleep(nanoseconds: 1_500_000_000)
-                        let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "MuseLoop" })
+                        let window = MainWindow.find()
                             ?? NSApp.windows.first(where: { $0.isVisible })
                             ?? NSApp.windows.first
                         LifecycleProbe.run(window: window, layout: layout, delegate: appDelegate)
@@ -669,17 +678,6 @@ extension SelfCheckReport {
             }
         }
         return jsonText(["state": state, "message": message, "rows": rows])
-    }
-
-    /// 窗口自检信息：报真实存在的窗口数量与标题。
-    static func windowJSON() -> String {
-        let windows = NSApp.windows
-        let titles = windows.map { $0.title }
-        let payload: [String: Any] = [
-            "windowCount": windows.count,
-            "windowTitles": titles
-        ]
-        return jsonText(payload)
     }
 
     /// 终端实时画面自检：把要测的 terminal id 从命令行参数里取出来（可选）。

@@ -2,6 +2,24 @@ import AppKit
 import SwiftUI
 import MuseLoopKit
 
+/// 主窗口的固定信息。
+///
+/// 窗口标题只有一个出处：这里。界面标题栏、菜单栏里显示的应用名、
+/// 窗口菜单里显示的窗口名，全部跟着它走（票 #8 的可见缺陷就是这里跑偏了）。
+enum MainWindow {
+    /// 主窗口标题。
+    static let title = "MuseLoop"
+    /// 主窗口在 AppKit 里的标识：SwiftUI 用场景 id 命名窗口，主窗口的 id 是 "main"。
+    static let identifier = NSUserInterfaceItemIdentifier("main")
+
+    /// 按标识找主窗口。
+    ///
+    /// 不能按标题找：菜单栏状态项的窗口现在也叫 MuseLoop，按标题找会找错。
+    static func find() -> NSWindow? {
+        NSApp.windows.first { $0.identifier == identifier }
+    }
+}
+
 /// 主窗口的窗口布局：位置与大小记在 App 状态里，下次打开恢复。
 ///
 /// 只管窗口自己的位置，不碰别的：终端归 CAO 与 herdr-core。
@@ -103,6 +121,10 @@ struct WindowAccessor: NSViewRepresentable {
         // 等窗口真正挂上来再给回调：第一帧时 view.window 可能还是 nil。
         DispatchQueue.main.async {
             if let window = view.window {
+                // 标题在这里定死：SwiftUI 场景名不一定落到窗口标题栏上，
+                // 落到这里才是唯一可靠的出处（窗口标题、窗口菜单、菜单栏应用名）。
+                window.title = MainWindow.title
+                window.titleVisibility = .visible
                 onResolve(window)
             }
         }

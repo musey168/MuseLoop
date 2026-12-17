@@ -106,6 +106,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard AppLifecyclePolicy.keepsStatusItem else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = status.title
+        // 状态栏窗口默认叫「Item-0」。它一旦成为 key window，
+        // 菜单栏里的应用名与窗口菜单里显示的就是这个名字，所以这里改成 MuseLoop。
+        item.button?.window?.title = MainWindow.title
         item.menu = buildMenu()
         statusItem = item
     }

@@ -86,9 +86,12 @@ herdr-core 0.1.23，codex-cli 0.178.0。2026-12-17 晚，同一台机器连跑 3
 
 ## 3. 实测出来的约束（别再重复踩）
 
-1. **窗口标题是 Item-0，不是 MuseLoop。** SwiftUI 的 Window("MuseLoop", id: "main")
-   场景建出来的窗口在 App 侧看到的标题是 Item-0。按标题找主窗口会找不到，
-   探针因此改成「第一个可见窗口」。这条属于 App 侧的显示问题，本票只记录不修。
+1. **「Item-0」不是主窗口的标题，是菜单栏状态项窗口的标题。**
+   主窗口（SwiftUI 场景 id 是 `main`）的标题就是 MuseLoop；状态栏那一项的
+   `NSStatusBarWindow` 默认叫「Item-0」，它成为 key window 时，菜单栏里的应用名与
+   窗口菜单里显示的就是这个名字。已修：主窗口标题在 `MainWindow.title` 一处定死，
+   状态栏窗口标题也改成同一个值；`--window-check` 会读出主窗口的真实标题并断言。
+   按标题找主窗口仍然不可靠（状态栏窗口也可能叫 MuseLoop），找窗口要按标识 `main`。
 2. **RSS 比 phys_footprint 大一个数量级（73 MB 对 15 MB）不是 bug。** RSS 把
    Swift 运行时、SwiftUI、Metal 这些共享页全算进来；phys_footprint 只算这个进程
    真正独占的物理页。报「App 占多少内存」用 phys_footprint，RSS 只能当参考。

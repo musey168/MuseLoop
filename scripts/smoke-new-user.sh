@@ -198,6 +198,13 @@ precondition_reason() {
         return 0
       fi
       ;;
+    window-check)
+      # 退出码 2：没拿到主窗口，标题这轮无从断言（不是标题缺陷）。
+      if grep -q '"skipped"[[:space:]]*:[[:space:]]*true' "$out" 2>/dev/null; then
+        echo "本机已有同一个 bundle id 的 App 实例在跑，macOS 不再给新实例开窗，主窗口标题这轮没验成"
+        return 0
+      fi
+      ;;
   esac
   return 1
 }
