@@ -81,6 +81,7 @@ print(next((r.get("run_id") or r.get("id") or "") for r in runs if "ms50" in str
 ' 2>/dev/null)"
     [[ -n "$run_id" ]] && api DELETE "/workflows/runs/$run_id" >/dev/null 2>&1
     api DELETE "/workflows/ms50-smoke-wf" >/dev/null 2>&1
+    api DELETE "/workflows/ms50-smoke-wf-steps" >/dev/null 2>&1
     api DELETE "/memory/ms50-smoke-memory" >/dev/null 2>&1
     api DELETE "/sessions/ms50-fixture" >/dev/null 2>&1
   fi
@@ -205,6 +206,9 @@ if [[ "$SKIP_LIST" != "1" && "$ONLY_FLOW" != "1" ]]; then
   api POST "/internal/memory/store" -H 'Content-Type: application/json' \
     -d '{"content":"票 #50 冒烟夹具记忆：全新用户第一次打开 MuseLoop 走的那条路。","scope":"global","memory_type":"project","key":"ms50-smoke-memory","tags":"smoke"}' >/dev/null
   # 一个 workflow 运行：运行详情要有东西可读。
+  # 两份夹具：
+  # - 脚本式（没有 step）：跑两次，运行对比要有得比；
+  # - 声明式（有 step）：运行才有事件，事件时间线要读。
   WF_SOURCE='from cao_workflow import emit_output
 
 
@@ -216,6 +220,16 @@ if __name__ == "__main__":
     main()'
   api POST "/workflows" -H 'Content-Type: application/json' \
     -d "$(python3 -c 'import json,sys;print(json.dumps({"name":"ms50-smoke-wf","source":sys.stdin.read(),"tier":"python"}))' <<< "$WF_SOURCE")" >/dev/null
+  WF_STEPS='name: ms50-smoke-wf-steps
+description: 票 #50 冒烟夹具
+mode: sequential
+steps:
+  - id: reply
+    provider: codex
+    agent: reviewer
+    prompt: "Reply with exactly: PASS"'
+  api POST "/workflows" -H 'Content-Type: application/json' \
+    -d "$(python3 -c 'import json,sys;print(json.dumps({"name":"ms50-smoke-wf-steps","source":sys.stdin.read(),"tier":"yaml"}))' <<< "$WF_STEPS")" >/dev/null
   # 第一次提交会被审批门拦住（这是 CAO 的设计），把计划批了再提交一次。
   PLAN_ID="$(api POST "/workflows/runs:submit" -H 'Content-Type: application/json' \
     -d '{"name_or_path":"ms50-smoke-wf","inputs":{}}' | python3 -c '
@@ -234,6 +248,22 @@ print((d.get("detail") or {}).get("plan_id", ""))
     # 再跑一次：运行对比要两次运行才有得比。
     api POST "/workflows/runs:submit" -H 'Content-Type: application/json' \
       -d '{"name_or_path":"ms50-smoke-wf","inputs":{}}' >/dev/null
+  fi
+  # 带 step 的那份也跑起来：事件时间线要有事件。
+  STEPS_PLAN_ID="$(api POST "/workflows/runs:submit" -H 'Content-Type: application/json' \
+    -d '{"name_or_path":"ms50-smoke-wf-steps","inputs":{}}' | python3 -c '
+import json,sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    d = {}
+print((d.get("detail") or {}).get("plan_id", ""))
+')"
+  if [[ -n "$STEPS_PLAN_ID" ]]; then
+    api POST "/workflows/plans/approve" -H 'Content-Type: application/json' \
+      -d "{\"plan_id\":\"$STEPS_PLAN_ID\"}" >/dev/null
+    api POST "/workflows/runs:submit" -H 'Content-Type: application/json' \
+      -d '{"name_or_path":"ms50-smoke-wf-steps","inputs":{}}' >/dev/null
   fi
 
   log "第 3 步：逐条功能"
@@ -280,6 +310,7 @@ print((d.get("detail") or {}).get("plan_id", ""))
 --memory-ui-check
 --run-detail-check
 --compare-diagnostics-check
+--event-timeline-check
 --flow-list-check
 --flow-list-ui-check
 --memory-graph-check

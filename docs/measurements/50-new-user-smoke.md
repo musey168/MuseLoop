@@ -62,19 +62,19 @@ scripts/smoke-new-user.sh       # 全新用户冒烟：主链路 + 逐条功能
     { "id" : "cao-server", "status" : "healthy", "detail" : "HTTP 200 ok" },
     { "id" : "herdr-core", "status" : "healthy" }
   ],
-  "session" : "cao-museloop-smoke-60125",
-  "conductorTerminal" : "c95972b5",
+  "session" : "cao-museloop-smoke-82404",
+  "conductorTerminal" : "7dad5fa6",
   "conductorReady" : true,
   "framesSent" : 2,
   "echoed" : true,
   "submitted" : true,
-  "workers" : [ { "id" : "8ac10c88", "profile" : "developer", "status" : "processing", "statusLabel" : "在干活" } ],
-  "workerTerminal" : "8ac10c88",
-  "screenBytes" : 39968,
-  "screenFrames" : 292,
+  "workers" : [ { "id" : "21a5d7a9", "profile" : "developer", "status" : "processing", "statusLabel" : "在干活" } ],
+  "workerTerminal" : "21a5d7a9",
+  "screenBytes" : 30416,
+  "screenFrames" : 232,
   "screenHasContent" : true,
   "inboxMessages" : 1,
-  "receiptChars" : 13445,
+  "receiptChars" : 43406,
   "receiptHasMarker" : true
 }
 ```
@@ -82,20 +82,17 @@ scripts/smoke-new-user.sh       # 全新用户冒烟：主链路 + 逐条功能
 worker 的实时画面（AppKit 终端视图渲染出来的行，节选）：
 
 ```
-› 任务：读取 /tmp 目录下的文件名（只列文件名，例如 ls /tmp 的输出），把完整文件名列表回报给派活的 supervisor。
-  要求：
-  1. 回报内容里必须原样带上这串标记：MUSELOOP_SMOKE_c959
-  2. 回报里列出你实际看到的文件名，不要编造。
-  [Assigned by terminal c95972b5. When done, send results back to terminal c95972b5 using send_message]
+› 请按任务描述文件执行：/private/tmp/museloop-smoke-50/tasks/MUSELOOP_SMOKE_7dad.md
+  回报内容里必须原样带上这串标记：MUSELOOP_SMOKE_7dad
+  [Assigned by terminal 7dad5fa6. When done, send results back to terminal 7dad5fa6 using send_message]
 • Working (6s • esc to interrupt)
 ```
 
 收回来的回执（conductor 的 inbox 里那条消息，节选）：
 
 ```
-MUSELOOP_SMOKE_c959
-/tmp 目录文件名列表（只读 ls /tmp，共 2697 项）。因篇幅较长分 4 条发送，本条为第 1/4 部分（按 ls 排序第 1–700 项）：
-
+MUSELOOP_SMOKE_7dad 任务完成：只读执行 ls -1 /tmp（未读取任何文件内容，未写入/删除）。
+/tmp 共 2702 个条目，完整文件名列表如下：
 0017.sql
 0026.sql.bak
 0026_snapshot.json.bak
@@ -152,10 +149,11 @@ MUSELOOP_SMOKE_c959
 | memory 面板 | `--memory-check` / `--memory-ui-check` | PASS | 真读、真搜、真导出 |
 | 运行详情 | `--run-detail-check` | PASS | 状态、输出、失败原因 |
 | 运行对比与诊断 | `--compare-diagnostics-check` | PASS | 票 #32；夹具跑两次才有得比 |
+| 事件时间线 | `--event-timeline-check` | **FAIL** | 见「冒烟查出来的真问题」第 4 条 |
 | flow 列表 | `--flow-list-check` / `--flow-list-ui-check` | PASS | 停用、启用、立即运行、删掉 |
 | memory 关系图 | `--memory-graph-check` / `--memory-graph-ui-check` / `--memory-graph-render-check` | PASS | 拼图、布局、点节点、渲染成位图数像素 |
 
-合计 49 条命令：**46 条通过，3 条失败**（下面逐条给原因）。
+合计 50 条命令：**47 条通过，3 条失败**（下面逐条给原因）。
 
 ## 人工真点清单
 
@@ -198,8 +196,8 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 | 指标 | 数字 |
 | --- | --- |
 | 文档篇数 | 22（含本票新增的 1 篇） |
-| 文档总字节 | 79,302（本篇自己也在算，所以是约数；剔除本篇 17,047 后为 62,255） |
-| 最大的一篇 | 本票新增的这一篇（17,047 字节，它自己就是这份交付说明）；仓库原有最大的是 `docs/measurements/startup-memory-baseline.md` 5,982 字节 |
+| 文档总字节 | 79,818（本篇自己也在算，所以是约数；剔除本篇 17,563 后为 62,255） |
+| 最大的一篇 | 本票新增的这一篇（17,563 字节，它自己就是这份交付说明）；仓库原有最大的是 `docs/measurements/startup-memory-baseline.md` 5,982 字节 |
 | 从未被仓库内任何文件引用 | 2 篇（本票新增的这篇 + 票 #8 的 `startup-memory-baseline.md`） |
 
 分类结论：
@@ -217,7 +215,7 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 
 | 文档 | 字节 | 说明 |
 | --- | --- | --- |
-| `docs/measurements/50-new-user-smoke.md` | 17,047 | 本票新增。验收报告的引用方是交付说明（回执）与人，不是代码 |
+| `docs/measurements/50-new-user-smoke.md` | 17,563 | 本票新增。验收报告的引用方是交付说明（回执）与人，不是代码 |
 | `docs/measurements/startup-memory-baseline.md` | 5,982 | 票 #8 新增；数字靠 `scripts/startup-perf.sh` 现跑现看 |
 
 （在合进 `origin/merge-train-2` 最新 tip 之前，另有 5 篇在仓库内无人引用：
@@ -255,3 +253,8 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 3. **本机没部署 fleet**（`--fleet-check`）：CAO 返回 503 并给出人话说明
    （`No fleet configured. Set CAO_ELASTIC_BROKER_URL ...`）。
    这是环境状态，不是 App 的问题：界面侧（`--fleet-ui-check`）把这条说明如实显示出来，没有崩。
+4. **事件时间线的夹具没跑出事件**（`--event-timeline-check`）：这条检查读「最近一次运行」的事件。
+   脚本铺了两份 workflow 夹具（脚本式跑两次给运行对比用，声明式带 step 给事件用），
+   但最近的那次运行仍是脚本式的，没有 step 就没有事件 → 「运行 run-… 没有读到任何事件」。
+   单独只铺声明式夹具的那一轮，这条检查是绿的（读到 5 个事件：step.started 等），
+   所以功能本身没问题，是夹具的先后顺序不对。
