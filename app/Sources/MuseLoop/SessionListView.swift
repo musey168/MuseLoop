@@ -207,15 +207,15 @@ struct SessionListView: View {
 
     /// 收件箱入口：带未读数角标（票 #20）。
     private func inboxButton(_ terminal: MappedTerminal) -> some View {
-        let unread = model.inboxUnreadCounts[terminal.caoTerminalID] ?? 0
+        let badge = (model.inboxUnread[terminal.caoTerminalID] ?? .count(0)).badgeText
         return Button {
             inboxTarget = InboxTarget(id: terminal.caoTerminalID)
         } label: {
             HStack(spacing: 4) {
                 Text("收件箱")
                     .font(.system(size: 11))
-                if unread > 0 {
-                    Text(String(unread))
+                if !badge.isEmpty {
+                    Text(badge)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundColor(palette.color(for: .white))
                         .padding(.horizontal, 5)

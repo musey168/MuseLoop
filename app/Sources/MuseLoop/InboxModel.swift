@@ -84,8 +84,8 @@ final class InboxModel: ObservableObject {
         let terminalID = self.terminalID
         Task { [weak self] in
             do {
-                let fetched = try await Task.detached { try client.fetchMessages(terminalID: terminalID) }.value
-                await MainActor.run { self?.apply(messages: fetched) }
+                let fetched = try await Task.detached { try client.fetchSnapshot(terminalID: terminalID) }.value
+                await MainActor.run { self?.apply(messages: fetched.messages) }
             } catch {
                 await MainActor.run { self?.apply(error: error) }
             }
