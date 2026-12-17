@@ -59,6 +59,11 @@ struct MuseLoopChecksMain {
             WorkflowListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--memory") {
+            // 只跑 memory 列表、搜索与导出的检查（票 #25）。
+            MemoryChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--new-session") {
             // 只跑新建 CAO session 的检查。
             NewSessionChecks.run(runner)
@@ -88,6 +93,8 @@ struct MuseLoopChecksMain {
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
         DependencyInventoryChecks.run(runner)
+        // 票 #25：memory 列表、搜索与导出的检查。
+        MemoryChecks.run(runner)
         // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
         TerminalViewChecks.run(runner)
         exit(runner.report())

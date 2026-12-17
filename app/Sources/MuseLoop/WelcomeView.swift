@@ -4,7 +4,8 @@ import MuseLoopKit
 /// 第一版的空壳界面：品牌配色 + 吉祥物 + 一句说明 + daemon 状态面板。
 /// 界面结构后续按 CAO Web UI 2.5.5 的复刻清单逐块替换，这一版先把视觉基线立住。
 ///
-/// 现在有两块内容：CAO session 与 terminal 列表，以及系统页
+/// 现在有这几块内容：CAO session 与 terminal 列表、workflow 与运行、
+/// memory 面板（看、搜、导出长期记忆），以及系统页
 /// （承载 CAO 命令行独有能力的那一页，靠起 cao 子进程跑）。
 struct WelcomeView: View {
     /// 工作区里的两块内容。
@@ -17,6 +18,8 @@ struct WelcomeView: View {
         case system
         /// profile 页：列出所有 profile，从模板安装或新建。
         case profiles
+        /// memory 页：看、搜、导出长期记忆。
+        case memory
 
         var id: String { self.rawValue }
 
@@ -27,6 +30,7 @@ struct WelcomeView: View {
             case .workflows: return "workflow"
             case .system: return "系统页"
             case .profiles: return "Profile"
+            case .memory: return "记忆"
             }
         }
     }
@@ -36,6 +40,7 @@ struct WelcomeView: View {
     @StateObject private var workflowListModel = WorkflowListModel()
     @StateObject private var systemPageModel = SystemPageModel()
     @StateObject private var profileListModel = ProfileListModel()
+    @StateObject private var memoryPanelModel = MemoryPanelModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
     @State private var openedTerminal: CAOTerminalSummary?
@@ -80,6 +85,9 @@ struct WelcomeView: View {
                 )
             } else if tab == .profiles {
                 ProfileListView(model: profileListModel, palette: palette)
+            } else if tab == .memory {
+                // 长期记忆：看、搜、导出。
+                MemoryPanelView(model: memoryPanelModel, palette: palette)
             } else if tab == .workflows {
                 // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
                 WorkflowListView(model: workflowListModel, palette: palette)
@@ -99,6 +107,8 @@ struct WelcomeView: View {
             profileListModel.refresh()
             // 同时开始读 CAO 的 workflow 与运行列表（定时刷新）。
             workflowListModel.start()
+            // memory 页的数据源：进页面时读一次。
+            memoryPanelModel.refresh()
         }
         .onDisappear {
             sessionListModel.stop()
