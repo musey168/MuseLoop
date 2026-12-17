@@ -627,6 +627,38 @@
     "Trailing gap": "尾部缺口",
     "Select the newest event and follow new ones": "选中最新事件并跟随新事件",
     "Event timeline": "事件时间线",
+    "No fleet configured. Set CAO_ELASTIC_BROKER_URL and CAO_ELASTIC_BROKER_TOKEN to point at your fleet's worker broker (port-forward it first if you are outside the cluster). These commands do not create a fleet: deploy one with its own manifests first, e.g. examples/cao-clusters/kubernetes/eks/deploy.sh.": "尚未配置集群。请设置 CAO_ELASTIC_BROKER_URL 与 CAO_ELASTIC_BROKER_TOKEN，指向你集群的 worker broker（若你在集群外，请先做端口转发）。这些命令不会创建集群：请先用它自己的清单部署一个，例如 examples/cao-clusters/kubernetes/eks/deploy.sh。",
+    "Also defined in:": "同时定义于：",
+    "installed": "已安装",
+    "built-in": "内置",
+    ". The": "。实际加载的是",
+    "local": "本地",
+    "copy is what loads.": "副本。",
+    "This profile declares no params. Edit it to add some.": "该档案未声明参数。编辑它以添加。",
+    "This profile declares no params. Clone it to add some.": "该档案未声明参数。克隆它以添加。",
+    "profiles discovered": "个档案已发现",
+    "profile name": "个档案名称",
+    "s": "",
+    "defined in more than one enabled directory — the first-scanned one wins. Disable a directory to change which is active.": "在多个已启用目录中都有定义 —— 先扫描到的那个生效。停用某个目录可改变生效的是哪一个。",
+    "Only needed when the cao-server runs with authentication. The token is sent as": "仅当 cao-server 启用鉴权时才需要。令牌会作为",
+    "on every request and on the terminal WebSocket handshake. It is kept for this browser tab only (sessionStorage) and discarded when the tab closes. You can also open the UI as": "随每个请求以及终端 WebSocket 握手一起发送。它只为当前浏览器标签页保留（sessionStorage），标签页关闭即丢弃。你也可以用如下地址打开界面来设置：",
+    "to set it.": "来设置。",
+    "Paste the server token": "粘贴服务令牌",
+    "Token set for this tab": "已为当前标签页设置令牌",
+    "No token set; requests are sent without a bearer.": "未设置令牌；请求不带 bearer。",
+    "A token is set for this tab.": "已为当前标签页设置令牌。",
+    "Memories (": "记忆（",
+    "All types": "全部类型",
+    "user": "用户",
+    "feedback": "反馈",
+    "reference": "参考",
+    "Clear scope…": "清除作用域…",
+    "Workflow runs": "工作流运行记录",
+    "Newest first. Select a run to open it.": "最新优先。选择一次运行以打开。",
+    "Run a workflow": "运行工作流",
+    "Approve a plan id": "批准计划 ID",
+    "Paste the plan id an agent reported with approval_required. Approval covers that script with exactly those inputs.": "粘贴智能体以 approval_required 报告的计划 ID。批准仅覆盖该脚本及完全相同的输入。",
+    "Approve": "批准",
   };
 
   const BRAND = [
@@ -636,6 +668,8 @@
 
   /* 数字 + 量词的常见动态句式 */
   const PATTERNS = [
+    [/^No fleet reachable: (.+)$/s, (m) => "集群不可达：" + translate(m[1])],
+    [/^Also defined in: (.+)$/, (m) => "同时定义于：" + m[1].split(", ").map(translate).join("、")],
     [/^(\d+) sessions?$/, "$1 个会话"],
     [/^(\d+) agents?$/, "$1 个智能体"],
     [/^(\d+) profiles?$/, "$1 个档案"],
@@ -660,8 +694,10 @@
       return raw.replace(trimmed, DICT[trimmed]);
     }
     for (const [re, rep] of PATTERNS) {
-      if (re.test(trimmed)) {
-        return raw.replace(trimmed, trimmed.replace(re, rep));
+      const m = trimmed.match(re);
+      if (m) {
+        const out = typeof rep === "function" ? rep(m) : trimmed.replace(re, rep);
+        return raw.replace(trimmed, out);
       }
     }
     let out = raw;
