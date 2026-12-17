@@ -14,9 +14,16 @@ struct MuseLoopChecksMain {
             CAOClientChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-view") {
+            // 只跑终端实时画面的检查。
+            TerminalViewChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--session-list") {
             // 只跑 session 与 terminal 列表的检查。
             SessionListChecks.run(runner)
+        // 票 #12 的终端实时画面检查也要保留：渲染与真实链路都是真跑。
+        TerminalViewChecks.run(runner)
             exit(runner.report())
         }
         BrandPaletteChecks.run(runner)
