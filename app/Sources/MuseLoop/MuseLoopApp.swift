@@ -43,6 +43,28 @@ struct MuseLoopApp: App {
             print(SelfCheckReport.daemonJSON(states))
             exit(states.allSatisfy { $0.status == .healthy } ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--session-list-check") {
+            // 无界面跑一遍列表：真读 cao-server 的 session 与 terminal，打印真实状态后退出。
+            do {
+                let snapshot = try CAOSessionListClient().fetchSnapshot()
+                print(SelfCheckReport.sessionListJSON(snapshot))
+                exit(snapshot.sessions.isEmpty ? 1 : 0)
+            } catch {
+                print(SelfCheckReport.sessionListErrorJSON(error))
+                exit(1)
+            }
+        }
+        if CommandLine.arguments.contains("--session-list-ui-check") {
+            // 真跑界面上的那个数据源：等它读完，把界面状态与每一行打印出来。
+            let model = SessionListModel()
+            model.refresh()
+            let deadline = Date().addingTimeInterval(15)
+            while Date() < deadline, model.isLoading {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            print(SelfCheckReport.sessionListUIJSON(model))
+            exit(model.errorMessage == nil ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()
@@ -64,6 +86,74 @@ struct MuseLoopApp: App {
 
 /// 窗口自检信息：报真实存在的窗口数量与标题。
 extension SelfCheckReport {
+    /// session 与 terminal 列表自检信息：只报真实读到的值。
+    static func sessionListJSON(_ snapshot: CAOSessionListSnapshot) -> String {
+        let sessions = snapshot.sessions.map { session -> [String: Any] in
+            [
+                "name": session.name,
+                "status": session.status,
+                "terminalCount": snapshot.terminals(inSession: session.name).count
+            ]
+        }
+        let terminals = snapshot.terminals.map { terminal -> [String: Any] in
+            [
+                "id": terminal.id,
+                "session": terminal.sessionName,
+                "profile": terminal.agentProfile,
+                "provider": terminal.provider,
+                "status": terminal.status.rawValue,
+                "statusLabel": terminal.status.displayName,
+                "description": terminal.description ?? ""
+            ]
+        }
+        return jsonText(["sessions": sessions, "terminals": terminals])
+    }
+
+    /// 读列表失败时的自检信息。
+    static func sessionListErrorJSON(_ error: Error) -> String {
+        let message: String
+        if let caoError = error as? CAOError {
+            message = caoError.description
+        } else if let operationError = error as? OperationError {
+            message = operationError.description
+        } else {
+            message = String(describing: error)
+        }
+        return jsonText(["error": message])
+    }
+
+    /// 界面数据源的自检信息：界面状态 + 每一行会显示的内容。
+    @MainActor
+    static func sessionListUIJSON(_ model: SessionListModel) -> String {
+        var state = "idle"
+        var message = ""
+        var rows: [[String: Any]] = []
+        switch model.state {
+        case .idle:
+            state = "idle"
+        case .loading:
+            state = "loading"
+        case .empty:
+            state = "empty"
+        case .failed(let text):
+            state = "failed"
+            message = text
+        case .loaded(let snapshot):
+            state = "loaded"
+            rows = snapshot.terminals.map { terminal -> [String: Any] in
+                [
+                    "session": terminal.sessionName,
+                    "profile": terminal.agentProfile,
+                    "id": String(terminal.id.prefix(8)),
+                    "statusLabel": terminal.status.displayName,
+                    "provider": terminal.provider
+                ]
+            }
+        }
+        return jsonText(["state": state, "message": message, "rows": rows])
+    }
+
+    /// 窗口自检信息：报真实存在的窗口数量与标题。
     static func windowJSON() -> String {
         let windows = NSApp.windows
         let titles = windows.map { $0.title }
@@ -71,11 +161,7 @@ extension SelfCheckReport {
             "windowCount": windows.count,
             "windowTitles": titles
         ]
-        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]),
-              let text = String(data: data, encoding: .utf8) else {
-            return "{}"
-        }
-        return text
+        return jsonText(payload)
     }
 
     /// daemon 状态自检信息。
@@ -91,6 +177,11 @@ extension SelfCheckReport {
                 ] as [String: Any]
             }
         ]
+        return jsonText(payload)
+    }
+
+    /// JSON 序列化。
+    private static func jsonText(_ payload: [String: Any]) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]),
               let text = String(data: data, encoding: .utf8) else {
             return "{}"
