@@ -298,3 +298,5 @@ public struct CAOSessionListClient {
     }
 }
 
+// 里面只有一个不可变的 CAOClient，可以跨线程用。
+extension CAOSessionListClient: Sendable {}

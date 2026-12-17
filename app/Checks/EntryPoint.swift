@@ -29,6 +29,11 @@ struct MuseLoopChecksMain {
             SessionListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--new-session") {
+            // 只跑新建 CAO session 的检查。
+            NewSessionChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
@@ -37,6 +42,8 @@ struct MuseLoopChecksMain {
         GuardrailChecks.run(runner)
         CAOClientChecks.run(runner)
         SessionListChecks.run(runner)
+        // 票 #18 的新建 session 检查也要保留。
+        NewSessionChecks.run(runner)
         CodexLoginChecks.run(runner)
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
