@@ -107,8 +107,11 @@ public struct HCTerminal {
     public let address: String
     /// 名字。
     public let name: String
-    /// 状态（working / idle / blocked / done）。
+    /// terminal 的存活性（live / finished）：程序还在跑还是已经结束。
     public let state: String
+    /// 程序自己说的状态词（working / idle / done / blocked / error，OSC 7501）。
+    /// 拿不到时是 nil：程序没说过，或它已经退出。
+    public let agentState: String?
     /// 工作目录。
     public let cwd: String
     /// 标签（CAO 靠标签把 terminal 与 CAO 记录对上）。
@@ -126,6 +129,7 @@ public struct HCTerminal {
         address: String,
         name: String,
         state: String,
+        agentState: String? = nil,
         cwd: String,
         labels: [String: String],
         argv: [String],
@@ -136,6 +140,7 @@ public struct HCTerminal {
         self.address = address
         self.name = name
         self.state = state
+        self.agentState = agentState
         self.cwd = cwd
         self.labels = labels
         self.argv = argv
@@ -153,10 +158,20 @@ public struct HCTerminal {
                 labels[key] = value as? String ?? String(describing: value)
             }
         }
+        // 原始 RPC 里 status 是一个 7501 记录对象（里面才有 working / idle 这类状态词）；
+        // 少数时候是字符串，两种都认。
+        let rawStatus = json["status"]
+        let agentState: String?
+        if let object = rawStatus as? [String: Any] {
+            agentState = object["state"] as? String
+        } else {
+            agentState = rawStatus as? String
+        }
         self.init(
             address: address,
             name: json["name"] as? String ?? "",
             state: json["state"] as? String ?? "",
+            agentState: agentState,
             cwd: json["cwd"] as? String ?? "",
             labels: labels,
             argv: json["argv"] as? [String] ?? [],

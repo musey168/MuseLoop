@@ -11,6 +11,8 @@ struct WelcomeView: View {
     enum WorkspaceTab: String, CaseIterable, Identifiable {
         /// CAO session 与 terminal 列表。
         case sessions
+        /// workflow 与运行列表。
+        case workflows
         /// 系统页：CAO 命令行独有能力。
         case system
 
@@ -20,6 +22,7 @@ struct WelcomeView: View {
         var title: String {
             switch self {
             case .sessions: return "会话"
+            case .workflows: return "workflow"
             case .system: return "系统页"
             }
         }
@@ -27,6 +30,7 @@ struct WelcomeView: View {
 
     @ObservedObject var daemonModel: DaemonStatusModel
     @StateObject private var sessionListModel = SessionListModel()
+    @StateObject private var workflowListModel = WorkflowListModel()
     @StateObject private var systemPageModel = SystemPageModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
@@ -70,6 +74,9 @@ struct WelcomeView: View {
                     onOpenTerminal: { openedTerminal = $0 },
                     palette: palette
                 )
+            } else if tab == .workflows {
+                // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
+                WorkflowListView(model: workflowListModel, palette: palette)
             } else {
                 SystemPageView(model: systemPageModel, palette: palette)
             }
@@ -82,9 +89,12 @@ struct WelcomeView: View {
             daemonModel.bootstrap()
             // 同时开始读 CAO 的 session 与 terminal 列表（定时刷新）。
             sessionListModel.start()
+            // 同时开始读 CAO 的 workflow 与运行列表（定时刷新）。
+            workflowListModel.start()
         }
         .onDisappear {
             sessionListModel.stop()
+            workflowListModel.stop()
         }
         .sheet(item: $openedTerminal) { terminal in
             // 终端实时画面（只读）。
