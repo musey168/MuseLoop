@@ -104,6 +104,9 @@ trap cleanup EXIT
 log "清空隔离目录并重建"
 find "$SMOKE_ROOT" -mindepth 1 -delete 2>/dev/null
 mkdir -p "$SMOKE_ROOT/home" "$RESULTS" "$LOGS"
+# 整段脚本就在隔离目录里跑：cao-server 的工作目录就是 session 的工作目录，
+# agent 写的任务说明文件之类的产物落在隔离目录，不往用户的仓库里扔东西。
+cd "$SMOKE_ROOT" || exit 1
 
 # 隔离环境变量：
 # - HOME 指到空目录：CAO 配置、App 状态、日志、herdr-core 状态全在里面，等于全新用户；
@@ -187,6 +190,8 @@ if [[ "$ONLY_FLOW" != "1" ]]; then
   run_check app-self-check --self-check
   run_check codex-status --codex-status
   run_check daemon-probe --daemon-probe
+  run_check window-check --window-check
+  run_check daemon-check --daemon-check
 fi
 
 log "第 2 步：完整冒烟链路（依赖检测 → 起会话 → 派活 → 看 worker 画面 → 收回执）"
@@ -250,6 +255,8 @@ print((d.get("detail") or {}).get("plan_id", ""))
 --terminal-check
 --terminal-input-check
 --terminal-reconnect-check
+--split-workspace-check
+--output-viewer-check
 --new-session-check
 --new-session-ui-check
 --task-delivery-check
@@ -262,6 +269,7 @@ print((d.get("detail") or {}).get("plan_id", ""))
 --plugin-list-check
 --plugin-list-ui-check
 --workflow-list-ui-check
+--workflow-editor-check
 --plan-approval-ui-check
 --notification-check
 --memory-check
