@@ -7,6 +7,7 @@ struct MuseLoopChecksMain {
         let runner = CheckRunner()
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
+        CodexLoginChecks.run(runner)
         exit(runner.report())
     }
 }
