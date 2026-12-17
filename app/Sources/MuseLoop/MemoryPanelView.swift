@@ -1,0 +1,273 @@
+import SwiftUI
+import AppKit
+import MuseLoopKit
+
+/// memory 面板：看长期记忆、搜、导出。
+///
+/// 结构照 CAO Web UI 2.5.5 的 MemoryPanel：作用域与类型过滤、搜索框、列表。
+/// 空态、错误态、动作失败都是明确的一态，失败原因原样显示。
+struct MemoryPanelView: View {
+    @ObservedObject var model: MemoryPanelModel
+    /// 导出时选的作用域与归属（同一个 (scope, scope_id) 组合）。
+    @State private var exportTargetIndex: Int = 0
+    private let palette: BrandPalette
+
+    init(model: MemoryPanelModel, palette: BrandPalette? = nil) {
+        self.model = model
+        self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            filters
+            actionBanner
+            content
+        }
+        .padding(12)
+        .background(palette.color(for: .canvas))
+        .onChange(of: model.scopeFilter) { _ in
+            model.refresh()
+        }
+        .onChange(of: model.typeFilter) { _ in
+            model.refresh()
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text("长期记忆")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(palette.color(for: .ink))
+            if let lastUpdated = model.lastUpdated {
+                Text("更新于 " + Self.timeText(lastUpdated))
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+            }
+            Spacer()
+            TextField("搜关键词", text: $model.searchText)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12))
+                .frame(width: 180)
+                .onSubmit { model.search() }
+            Button("搜索") {
+                model.search()
+            }
+            .font(.system(size: 12))
+            .disabled(model.isLoading)
+            Button("刷新") {
+                model.refresh()
+            }
+            .font(.system(size: 12))
+            .disabled(model.isLoading)
+        }
+    }
+
+    /// 作用域与类型过滤。
+    private var filters: some View {
+        HStack(spacing: 8) {
+            Picker("", selection: $model.scopeFilter) {
+                Text("全部作用域").tag("")
+                ForEach(model.availableScopes, id: \.self) { scope in
+                    Text(scope).tag(scope)
+                }
+            }
+            .labelsHidden()
+            .frame(width: 150)
+            Picker("", selection: $model.typeFilter) {
+                Text("全部类型").tag("")
+                ForEach(Self.memoryTypes, id: \.self) { type in
+                    Text(type).tag(type)
+                }
+            }
+            .labelsHidden()
+            .frame(width: 130)
+            Spacer()
+            exportButton
+        }
+    }
+
+    /// 导出：先选作用域与归属，再选保存位置。
+    private var exportButton: some View {
+        HStack(spacing: 6) {
+            if !model.exportTargets.isEmpty {
+                Picker("", selection: $exportTargetIndex) {
+                    ForEach(Array(model.exportTargets.enumerated()), id: \.offset) { index, target in
+                        Text(Self.targetLabel(target)).tag(index)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 190)
+            }
+            Button(model.isExporting ? "导出中…" : "导出") {
+                presentExportPanel()
+            }
+            .font(.system(size: 12))
+            .disabled(model.isExporting || model.exportTargets.isEmpty)
+        }
+    }
+
+    /// 动作结果与失败原因：失败时必须看得到原因。
+    @ViewBuilder
+    private var actionBanner: some View {
+        if let message = model.actionMessage {
+            Text(message)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .brandBlue))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if let error = model.actionErrorMessage {
+            Text(error)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .ink))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.state {
+        case .idle:
+            Text("还没读记忆")
+                .font(.system(size: 12))
+                .foregroundColor(palette.color(for: .muted))
+        case .loading:
+            Text("正在读 CAO 的记忆…")
+                .font(.system(size: 12))
+                .foregroundColor(palette.color(for: .muted))
+        case .empty:
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.isSearchMode ? "没搜到记忆" : "还没有记忆")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                Text(model.isSearchMode
+                     ? "换个关键词再搜一次。搜索按键名过滤，口径与 CAO 的记忆列表一致。"
+                     : "cao-server 起来了，但当前过滤条件下没有记忆。先清掉过滤条件，或让 agent 记一条。")
+                    .font(.system(size: 12))
+                    .foregroundColor(palette.color(for: .muted))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 4) {
+                Text("读不到 CAO 的记忆")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("重试") {
+                    model.refresh()
+                }
+                .font(.system(size: 12))
+            }
+        case .loaded:
+            VStack(alignment: .leading, spacing: 6) {
+                if model.isSearchMode {
+                    Text("搜索结果（" + String(model.searchHits.count) + "）")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(palette.color(for: .ink))
+                    ForEach(model.searchHits) { hit in
+                        searchRow(hit)
+                    }
+                } else {
+                    Text("记忆（" + String(model.entries.count) + "）")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(palette.color(for: .ink))
+                    ForEach(model.entries) { entry in
+                        entryRow(entry)
+                    }
+                }
+            }
+        }
+    }
+
+    /// 列表里的一行。
+    private func entryRow(_ entry: CAOMemorySummary) -> some View {
+        HStack(spacing: 6) {
+            Text(entry.key)
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .foregroundColor(palette.color(for: .ink))
+            Text(entry.scopeDisplayName)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+            Text(entry.typeDisplayName)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+            if !entry.tags.isEmpty {
+                Text(entry.tags.joined(separator: ","))
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text(Self.shortTime(entry.updatedAt))
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(palette.color(for: .muted))
+        }
+    }
+
+    /// 搜索结果里的一行：跟列表一样，只是标出命中的关键词。
+    private func searchRow(_ entry: CAOMemorySummary) -> some View {
+        HStack(spacing: 6) {
+            Text(entry.key)
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .foregroundColor(palette.color(for: .ink))
+            Text(entry.scopeDisplayName)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+            Text(entry.typeDisplayName)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+            if !entry.tags.isEmpty {
+                Text(entry.tags.joined(separator: ","))
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text(Self.shortTime(entry.updatedAt))
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(palette.color(for: .muted))
+        }
+    }
+
+    /// 导出：先选保存位置，再让模型去下载并写盘。
+    private func presentExportPanel() {
+        guard model.exportTargets.indices.contains(exportTargetIndex) else { return }
+        let target = model.exportTargets[exportTargetIndex]
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "cao-memory-" + target.scope + ".tar.gz"
+        panel.canCreateDirectories = true
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            Task { @MainActor in
+                model.export(scope: target.scope, scopeID: target.scopeID, to: url)
+            }
+        }
+    }
+
+    /// 可选的记忆类型（与 CAO 的一致）。
+    static let memoryTypes = ["user", "feedback", "project", "reference"]
+
+    /// 导出目标的标签：作用域 + 归属。
+    static func targetLabel(_ target: (scope: String, scopeID: String?)) -> String {
+        if let scopeID = target.scopeID, !scopeID.isEmpty {
+            return target.scope + " / " + scopeID
+        }
+        return target.scope
+    }
+
+    /// 时间只显示到分秒。
+    static func timeText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter.string(from: date)
+    }
+
+    /// CAO 给的是 ISO-8601 原文，这里截到分钟显示。
+    static func shortTime(_ iso: String) -> String {
+        guard iso.count >= 16 else { return iso }
+        return String(iso.prefix(16)).replacingOccurrences(of: "T", with: " ")
+    }
+}

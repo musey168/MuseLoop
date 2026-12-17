@@ -9,6 +9,10 @@ import MuseLoopKit
 @main
 struct MuseLoopApp: App {
     @StateObject private var daemonModel = DaemonStatusModel()
+    /// 菜单栏与窗口生命周期（票 #21）。
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    /// 窗口布局的记录与恢复。
+    private let layout = WindowLayoutController()
 
     init() {
         // 启动就记一条：发生了什么、影响谁、从哪查，都在这一条里。
@@ -87,6 +91,12 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--system-settings-check") {
+            // 无界面跑一遍系统页的读写：真起 cao 子进程，真写盘，真还原（票 #40）。
+            let outcome = SystemSettingsSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--machine-list-check") {
             // 无界面读一遍 machine 列表：走界面上的那个数据源，打印真实状态后退出。
             let summary = MachineSelfCheck.runListOnly()
@@ -153,6 +163,14 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--terminal-reconnect-check") {
+            // 无界面跑一遍断线重连（票 #14）：真连终端、真掐断、真看重连与补发。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = TerminalReconnectSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--new-session-check") {
             // 无界面真建一个 session：走 App 自己那条路（CAOClient → POST /sessions），
             // 打印真实结果后收尾删掉，不给别人的 CAO 留垃圾。
@@ -165,6 +183,14 @@ struct MuseLoopApp: App {
             let summary = NewSessionSelfCheck.runThroughModel()
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--task-delivery-check") {
+            // 无界面真跑一遍「给 conductor 发任务」（票 #19）：真送、真等 worker 起来。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let summary = TaskDeliverySelfCheck.run()
+            print(summary.json)
+            exit(summary.passed ? 0 : 1)
         }
         if CommandLine.arguments.contains("--workflow-list-check") {
             // 无界面读一遍 workflow 与运行：打印真实状态后退出。
@@ -183,6 +209,24 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--plan-approval-ui-check") {
+            // 真跑界面上的那条路：拦下、批准并运行、拒绝并留痕（票 #33）。
+            let summary = PlanApprovalSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--memory-check") {
+            // 无界面跑一遍 memory 面板：真读列表、真搜、真导出一份归档并解开看。
+            let summary = MemorySelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--memory-ui-check") {
+            // 真跑界面上的那个数据源：读列表、搜索、导出。
+            let summary = MemorySelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()
@@ -192,8 +236,26 @@ struct MuseLoopApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("MuseLoop") {
-            RootView(daemonModel: daemonModel)
+        // 用 Window（单窗口场景）而不是 WindowGroup：菜单栏的「打开主窗口」
+        // 要开回同一个窗口，不是新开一个。
+        Window("MuseLoop", id: "main") {
+            RootView(daemonModel: daemonModel, appDelegate: appDelegate)
+                .background(
+                    // 拿到真正的 NSWindow，才能记位置与恢复位置。
+                    WindowAccessor { window in
+                        layout.attach(to: window)
+                    }
+                )
+                .task {
+                    // 探针模式：真跑一遍「开窗 → 关窗 → 看 App 与 terminal 还在不在」。
+                    if LifecycleProbe.isEnabled {
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "MuseLoop" })
+                            ?? NSApp.windows.first(where: { $0.isVisible })
+                            ?? NSApp.windows.first
+                        LifecycleProbe.run(window: window, layout: layout, delegate: appDelegate)
+                    }
+                }
         }
         .windowResizability(.contentMinSize)
         .commands {

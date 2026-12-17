@@ -111,6 +111,10 @@ enum TerminalSelfCheck {
             state = "connecting"
         case .streaming:
             state = "streaming"
+        case .reconnecting(let attempt, let delay):
+            state = "reconnecting"
+            message = "第 " + String(attempt) + " 次重连，等 "
+                + String(format: "%.1f", delay) + " 秒"
         case .failed(let text):
             state = "failed"
             message = text

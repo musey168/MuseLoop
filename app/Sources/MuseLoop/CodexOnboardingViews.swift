@@ -6,10 +6,19 @@ import MuseLoopKit
 struct RootView: View {
     @ObservedObject var daemonModel: DaemonStatusModel
     @StateObject private var model = CodexOnboardingModel()
+    /// 菜单栏与窗口生命周期的 delegate（票 #21）。
+    var appDelegate: AppDelegate?
+    /// 打开窗口的能力（SwiftUI 只在视图里给）。
+    @Environment(\.openWindow) private var openWindow
     private let palette: BrandPalette
 
-    init(daemonModel: DaemonStatusModel, palette: BrandPalette? = nil) {
+    init(
+        daemonModel: DaemonStatusModel,
+        appDelegate: AppDelegate? = nil,
+        palette: BrandPalette? = nil
+    ) {
         self.daemonModel = daemonModel
+        self.appDelegate = appDelegate
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
@@ -41,6 +50,27 @@ struct RootView: View {
         .background(palette.color(for: .canvas))
         .task {
             model.detect()
+            wireMenuBar()
+        }
+    }
+
+    /// 把菜单栏的「打开主窗口」「打开某个 session」接到 SwiftUI 上。
+    private func wireMenuBar() {
+        guard let appDelegate else { return }
+        appDelegate.openMainWindow = { [openWindow] in
+            // 窗口还在就把它叫到前面；已经关了就重新开一个。
+            if let existing = NSApp.windows.first(where: { $0.isVisible && $0.title == "MuseLoop" }) {
+                existing.makeKeyAndOrderFront(nil)
+            } else {
+                openWindow(id: "main")
+            }
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        appDelegate.openSession = { [openWindow] name in
+            AppStateStore().update { state in
+                state.recentSessionName = name
+            }
+            appDelegate.openMainWindow?()
         }
     }
 }
