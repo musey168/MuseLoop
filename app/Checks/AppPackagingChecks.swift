@@ -50,6 +50,19 @@ enum AppPackagingChecks {
             try requireEqual(minos, "13.4", "二进制最低系统版本")
         }
 
+        runner.check("打包后的 App 自带 cao-server 与 hc") {
+            let binDir = appBundle.appendingPathComponent("Contents/Resources/bin")
+            for name in ["cao-server", "hc"] {
+                let binary = binDir.appendingPathComponent(name)
+                try require(FileManager.default.fileExists(atPath: binary.path), "App 里缺少自带的 \(name)")
+                try require(FileManager.default.isExecutableFile(atPath: binary.path), "自带的 \(name) 不可执行")
+            }
+            // 自带的 hc 真的能跑起来（不是摆在那儿的文件）
+            let version = try Shell.run(binDir.appendingPathComponent("hc").path, arguments: ["--version"], workingDirectory: root)
+            try require(version.exitCode == 0, "自带的 hc 跑不起来：\(version.stderr)")
+            try require(version.stdout.contains("hc "), "自带的 hc 版本输出不对：\(version.stdout)")
+        }
+
         runner.check("应用图标来自品牌素材包") {
             let icns = appBundle.appendingPathComponent("Contents/Resources/AppIcon.icns")
             try require(FileManager.default.fileExists(atPath: icns.path), "缺少 AppIcon.icns")
