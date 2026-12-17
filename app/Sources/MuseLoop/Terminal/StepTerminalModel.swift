@@ -105,7 +105,12 @@ final class StepTerminalModel: ObservableObject {
         // 终端标识变了（重跑会换一个新终端）：换流。
         if step.terminalID != terminalID {
             terminalID = step.terminalID
-            restartStream()
+            if running {
+                restartStream()
+            } else {
+                // 已经结束的步骤不连实时流：画面从存档里取。
+                stopStream()
+            }
         }
 
         if running {
