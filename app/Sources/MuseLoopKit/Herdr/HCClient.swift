@@ -1,0 +1,322 @@
+import Foundation
+
+/// herdr-core 客户端基础：握手、方法调用、错误处理。
+///
+/// 约定：
+/// - 线上协议是 JSON-RPC 2.0，由 hc connect 子进程承载（见 HCTransport）；
+/// - 每次调用先握手（hello），协议代次或方法集对不上就抛 HCProtocolError；
+/// - 服务端回错误时抛 HCRPCError，带稳定的 kind 与人话说明；
+/// - 传输层失败抛 OperationError（错在哪/正确用法/下一步/原因四件套）；
+/// - 每次调用都写日志，成功失败都带请求 ID。
+public final class HCClient {
+    /// 默认的 hc session。CAO 的 terminal 落在名为 cao 的 hc session 里。
+    public static let defaultSession = "cao"
+    /// 环境变量：直接指定 hc session 时用它。
+    public static let sessionEnvironmentKey = "HC_SESSION"
+    /// MuseLoop 支持的协议代次。
+    public static let supportedGeneration = 1
+    /// MuseLoop 需要的必需方法集（与 CAO 自己的客户端一致）。
+    public static let requiredMethods: Set<String> = [
+        "hello",
+        "server.status",
+        "terminal.run",
+        "terminal.list",
+        "terminal.get",
+        "terminal.kill",
+        "terminal.rm",
+        "terminal.read",
+        "terminal.send",
+        "terminal.keys",
+        "terminal.label",
+        "doc.get",
+        "doc.set",
+        "events.subscribe"
+    ]
+
+    /// hc session 名。
+    public let session: String
+    /// 单次调用超时秒数。
+    public let timeout: TimeInterval
+    /// 日志去处。
+    public let logger: Logger
+    /// 指定的 hc 可执行文件。缺省时在 PATH 上找（见 HCTransport.locateBinary）。
+    public let binaryPath: String?
+
+    private var connection: HCConnection?
+    private var nextRequestID = 1
+    private let lock = NSLock()
+
+    public init(
+        session: String = HCClient.defaultSession,
+        timeout: TimeInterval = 10,
+        logger: Logger = .shared,
+        binaryPath: String? = nil
+    ) {
+        self.session = session
+        self.timeout = timeout
+        self.logger = logger
+        self.binaryPath = binaryPath
+    }
+
+    /// 按环境变量造客户端：HC_SESSION 指定 hc session，缺省用 cao。
+    public static func fromEnvironment(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        logger: Logger = .shared
+    ) -> HCClient {
+        let session = environment[sessionEnvironmentKey].flatMap { $0.isEmpty ? nil : $0 }
+            ?? defaultSession
+        return HCClient(session: session, timeout: 10, logger: logger)
+    }
+
+    // MARK: - 握手
+
+    /// 握手：发 hello，校验协议代次与必需方法集。
+    ///
+    /// - Returns: herdr-core 的自述信息。
+    public func hello() throws -> HCHello {
+        let object = try call("hello")
+        guard let hello = HCHello(json: object) else {
+            throw OperationError(
+                location: "herdr-core 握手 hello",
+                usage: "hello 返回一个 JSON 对象，里面有 generation、version、core、methods",
+                nextStep: "用 hc schema 核对当前 hc 版本的 hello 结果结构",
+                cause: "hello 的结果里没有 generation 字段"
+            )
+        }
+        guard hello.generation == HCClient.supportedGeneration else {
+            throw HCProtocolError(
+                reason: "herdr-core 说的是协议代次 " + String(hello.generation)
+                    + "，MuseLoop 支持 " + String(HCClient.supportedGeneration),
+                nextStep: "把两端的 herdr-core 升到同一版本后重试"
+            )
+        }
+        let missing = HCClient.requiredMethods.subtracting(Set(hello.methods))
+        if !missing.isEmpty {
+            throw HCProtocolError(
+                reason: "herdr-core 缺少 MuseLoop 需要的方法：" + missing.sorted().joined(separator: ","),
+                nextStep: "升级 herdr-core 到支持这些方法的版本后重试"
+            )
+        }
+        return hello
+    }
+
+    // MARK: - 方法调用
+
+    /// 调一个方法，返回结果对象。
+    ///
+    /// - Parameters:
+    ///   - method: 方法名，例如 terminal.list。
+    ///   - params: 参数对象。
+    ///   - timeout: 本次调用超时秒数，缺省用客户端的。
+    public func call(
+        _ method: String,
+        _ params: [String: Any] = [:],
+        timeout: TimeInterval? = nil
+    ) throws -> [String: Any] {
+        let wait = timeout ?? self.timeout
+        lock.lock()
+        defer { lock.unlock() }
+
+        let context = logger.beginRequest(
+            "hc.request",
+            "调用 herdr-core 方法 " + method,
+            fields: ["subject": "herdr-core", "method": method]
+        )
+
+        let connection = try ensureConnection(method: method)
+        let requestID = nextRequestID
+        nextRequestID += 1
+        let request: [String: Any] = [
+            "jsonrpc": "2.0",
+            "id": requestID,
+            "method": method,
+            "params": params
+        ]
+
+        do {
+            try connection.write(request)
+        } catch let error as OperationError {
+            dropConnection()
+            context.failure(error, event: "hc.request.failed")
+            throw error
+        } catch {
+            dropConnection()
+            let operationError = OperationError(
+                location: "调用 herdr-core 方法 " + method,
+                usage: "hc connect 用 stdin/stdout 说话，一行一个 JSON-RPC 对象",
+                nextStep: "重试本操作；连续失败就检查 hc server status",
+                cause: error.localizedDescription
+            )
+            context.failure(operationError, event: "hc.request.failed")
+            throw operationError
+        }
+
+        // 按 id 匹配响应：期间来的通知（events.subscribe 才有）先跳过。
+        while true {
+            guard let message = connection.nextMessage(timeout: wait) else {
+                dropConnection()
+                let cause = connection.standardErrorTail.isEmpty
+                    ? "herdr-core 在 " + String(Int(wait)) + " 秒内没有回应"
+                    : "herdr-core 在 " + String(Int(wait)) + " 秒内没有回应："
+                        + connection.standardErrorTail
+                let operationError = OperationError(
+                    location: "调用 herdr-core 方法 " + method,
+                    usage: "plain 模式下 core 一次只处理一个请求；长时间不回应说明它被别的调用占着",
+                    nextStep: "稍后重试；若一直卡住，用 hc server status 看 core 是否健康",
+                    cause: cause
+                )
+                context.failure(operationError, event: "hc.request.failed")
+                throw operationError
+            }
+            guard let messageID = message["id"] as? NSNumber,
+                  messageID.intValue == requestID else {
+                continue
+            }
+            if let error = HCRPCError.parse(message) {
+                let operationError = OperationError(
+                    location: "调用 herdr-core 方法 " + method,
+                    usage: "hc 的方法调用按 schema 给参数；错误体的 data.kind 是稳定的错误分类",
+                    nextStep: error.nextStep,
+                    cause: error.readable
+                )
+                context.failure(operationError, event: "hc.request.failed", fields: ["kind": error.kind])
+                throw error
+            }
+            guard let result = message["result"] as? [String: Any] else {
+                let operationError = OperationError(
+                    location: "调用 herdr-core 方法 " + method,
+                    usage: "hc 的成功响应里有 result 对象",
+                    nextStep: "用 hc schema 核对当前 hc 版本这个方法的返回结构",
+                    cause: "响应里没有 result 对象"
+                )
+                context.failure(operationError, event: "hc.request.failed")
+                throw operationError
+            }
+            context.log(
+                .info,
+                "hc.request.done",
+                "herdr-core 方法 " + method + " 返回",
+                fields: ["method": method]
+            )
+            return result
+        }
+    }
+
+    // MARK: - 只读方法
+
+    /// 读 core 的运行状态。
+    public func serverStatus() throws -> HCServerStatus {
+        let object = try call("server.status")
+        guard let status = HCServerStatus(json: object) else {
+            throw OperationError(
+                location: "读取 herdr-core 状态 server.status",
+                usage: "server.status 返回 core、version、live、finished 等字段",
+                nextStep: "用 hc schema 核对当前 hc 版本的结构",
+                cause: "server.status 的结果里没有 core 字段"
+            )
+        }
+        return status
+    }
+
+    /// 列 terminal。
+    ///
+    /// - Parameter all: 是否把已结束的也算进来。
+    public func terminalList(all: Bool = true) throws -> [HCTerminal] {
+        let object = try call("terminal.list", ["all": all])
+        let raw = object["terminals"] as? [[String: Any]] ?? []
+        return raw.compactMap { HCTerminal(json: $0) }
+    }
+
+    /// 读一个 terminal。
+    public func terminalGet(_ address: String) throws -> HCTerminal {
+        let object = try call("terminal.get", ["terminal": address])
+        guard let terminal = HCTerminal(json: object) else {
+            throw OperationError(
+                location: "读取 herdr-core terminal " + address,
+                usage: "terminal.get 返回一个 terminal 对象，里面有 address、state、labels",
+                nextStep: "用 hc schema 核对当前 hc 版本的结构",
+                cause: "terminal.get 的结果里没有 address 字段"
+            )
+        }
+        return terminal
+    }
+
+    /// 读一个 terminal 的屏幕内容。
+    ///
+    /// - Parameters:
+    ///   - address: terminal 地址。
+    ///   - lines: 要读多少行，缺省读一屏。
+    public func terminalRead(_ address: String, lines: Int? = nil) throws -> HCReadResult {
+        var params: [String: Any] = ["terminal": address]
+        if let lines {
+            params["lines"] = lines
+        }
+        let object = try call("terminal.read", params)
+        guard let result = HCReadResult(json: object) else {
+            throw OperationError(
+                location: "读取 herdr-core terminal " + address + " 的屏幕",
+                usage: "terminal.read 返回 text、complete、how",
+                nextStep: "用 hc schema 核对当前 hc 版本的结构",
+                cause: "terminal.read 的结果里没有 text 字段"
+            )
+        }
+        return result
+    }
+
+    // MARK: - 连接管理
+
+    /// 客户端被释放时结束 hc connect 子进程，不留孤儿进程。
+    deinit {
+        connection?.close()
+    }
+
+    /// 关掉连接，结束 hc connect 子进程。
+    public func close() {
+        lock.lock()
+        dropConnection()
+        lock.unlock()
+    }
+
+    // MARK: - 内部实现
+
+    /// 拿到可用连接；没有或者已经断开了就起一个新的。
+    private func ensureConnection(method: String) throws -> HCConnection {
+        if let existing = connection, existing.isAlive {
+            return existing
+        }
+        dropConnection()
+        guard let binary = binaryPath ?? HCTransport.locateBinary() else {
+            throw OperationError(
+                location: "起 hc connect 子进程（准备调用 " + method + "）",
+                usage: "MuseLoop 通过 hc connect 与 herdr-core 说话，hc 必须装在本机且在 PATH 上",
+                nextStep: "先在终端跑 hc --version 确认 herdr-core 装好了，再重试本操作",
+                cause: "PATH 上找不到 hc，也找不到 herdr-core"
+            )
+        }
+        let environment = HCTransport.makeEnvironment(session: session)
+        do {
+            let created = try HCConnection(
+                binary: binary,
+                session: session,
+                environment: environment
+            )
+            connection = created
+            return created
+        } catch let error as OperationError {
+            throw error
+        } catch {
+            throw OperationError(
+                location: "起 hc connect 子进程（准备调用 " + method + "）",
+                usage: "MuseLoop 通过 hc connect 与 herdr-core 说话",
+                nextStep: "先在终端跑 hc --version 确认 herdr-core 装好了，再重试本操作",
+                cause: error.localizedDescription
+            )
+        }
+    }
+
+    /// 丢掉当前连接。
+    private func dropConnection() {
+        connection?.close()
+        connection = nil
+    }
+}

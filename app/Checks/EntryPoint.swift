@@ -14,6 +14,11 @@ struct MuseLoopChecksMain {
             CAOClientChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--hc-client") {
+            // 只跑 herdr-core 客户端检查（票 #43）。
+            HCClientChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
@@ -21,6 +26,8 @@ struct MuseLoopChecksMain {
         LoggingChecks.run(runner)
         GuardrailChecks.run(runner)
         CAOClientChecks.run(runner)
+        // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
+        HCClientChecks.run(runner)
         CodexLoginChecks.run(runner)
         exit(runner.report())
     }
