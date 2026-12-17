@@ -129,4 +129,18 @@ public final class AppStateStore {
             state.recentSessionName = ref.sessionName
         }
     }
+
+    /// 记下这批提示词预设（票 #38）。
+    ///
+    /// 整体覆盖：预设列表由界面维护，存的时候给的是完整列表。
+    public func recordPromptPresets(_ presets: [PromptPreset]) {
+        update { state in
+            state.promptPresets = presets
+        }
+    }
+
+    /// 读出现在存的提示词预设（没有就是空）。
+    public func promptPresets() -> [PromptPreset] {
+        load().promptPresetList
+    }
 }
