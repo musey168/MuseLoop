@@ -89,6 +89,11 @@ struct MuseLoopChecksMain {
             NewSessionChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--app-lifecycle") {
+            // 只跑菜单栏常驻与窗口生命周期的检查（票 #21）。
+            AppLifecycleChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
@@ -123,6 +128,8 @@ struct MuseLoopChecksMain {
         MemoryChecks.run(runner)
         // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
         TerminalViewChecks.run(runner)
+        // 票 #21：菜单栏常驻与窗口生命周期的检查。
+        AppLifecycleChecks.run(runner)
         // 票 #13：终端输入与尺寸的检查（真 agent、真服务端）。
         TerminalInputChecks.run(runner)
         exit(runner.report())

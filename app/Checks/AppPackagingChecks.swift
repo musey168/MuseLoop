@@ -118,7 +118,9 @@ enum AppPackagingChecks {
             let windowCheck = try Shell.run(binary.path, arguments: ["--window-check"], workingDirectory: root)
             try require(windowCheck.exitCode == 0, "窗口自检退出码 " + String(windowCheck.exitCode) + "：" + windowCheck.stderr)
             let report = try Shell.jsonObject(windowCheck.stdout)
-            try requireEqual(report["windowCount"] as? Int ?? 0, 1, "窗口数量")
+            // 票 #21 之后，主窗口可能会带上「上次看过的 terminal」的弹窗：
+            // 窗口至少要有一个，但不一定只有一个。
+            try require((report["windowCount"] as? Int ?? 0) >= 1, "窗口数量")
             let titles = report["windowTitles"] as? [String] ?? []
             try require(titles.contains("MuseLoop"), "窗口标题不对：" + titles.joined(separator: ","))
         }

@@ -9,6 +9,10 @@ struct SessionListView: View {
     @ObservedObject var model: SessionListModel
     /// 点开一个 terminal 时调用（点开就是看它的实时画面）。
     var onOpenTerminal: ((CAOTerminalSummary) -> Void)?
+    /// 最近打开过的 CAO session（App 状态里的），界面上标出来。
+    var recentSessionName: String?
+    /// 点某个 session 时调用（记成最近会话）。
+    var onSelectSession: ((String) -> Void)?
     // 票 #18 的新建 session：模型用 @StateObject 持有，父视图重画不丢已选内容。
     @StateObject private var newSessionModel = NewSessionModel()
     @State private var isCreatingSession = false
@@ -17,10 +21,14 @@ struct SessionListView: View {
     init(
         model: SessionListModel,
         onOpenTerminal: ((CAOTerminalSummary) -> Void)? = nil,
+        recentSessionName: String? = nil,
+        onSelectSession: ((String) -> Void)? = nil,
         palette: BrandPalette? = nil
     ) {
         self.model = model
         self.onOpenTerminal = onOpenTerminal
+        self.recentSessionName = recentSessionName
+        self.onSelectSession = onSelectSession
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
@@ -112,15 +120,32 @@ struct SessionListView: View {
         let terminals = model.displayTerminals(inSession: session.name)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text(session.name)
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .foregroundColor(palette.color(for: .ink))
+                if let onSelectSession {
+                    Button {
+                        onSelectSession(session.name)
+                    } label: {
+                        Text(session.name)
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .foregroundColor(palette.color(for: .ink))
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text(session.name)
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .foregroundColor(palette.color(for: .ink))
+                }
                 Text(session.status)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                 Text(String(terminals.count) + " 个 terminal")
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
+                // 最近打开过的 session 标出来：重开 App 时一眼看得到。
+                if recentSessionName == session.name {
+                    Text("最近")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(palette.color(for: .brandBlue))
+                }
             }
             if terminals.isEmpty {
                 Text("这个 session 下还没有 terminal")
