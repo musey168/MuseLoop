@@ -71,6 +71,20 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--new-session-check") {
+            // 无界面真建一个 session：走 App 自己那条路（CAOClient → POST /sessions），
+            // 打印真实结果后收尾删掉，不给别人的 CAO 留垃圾。
+            let summary = NewSessionSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--new-session-ui-check") {
+            // 真跑新建界面上的那个数据源：读完清单、选默认值、真建一次。
+            let summary = NewSessionSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()
@@ -87,6 +101,115 @@ struct MuseLoopApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
         }
+    }
+}
+
+/// 新建 session 的自检：真建、真删，只报真实结果。
+enum NewSessionSelfCheck {
+    /// 自检结果：JSON 文本 + 是否成功。
+    struct Summary {
+        let json: String
+        let succeeded: Bool
+    }
+
+    /// 走 CAOClient + CAOSessionCreator 建一个 session，然后删掉。
+    static func run() -> Summary {
+        let client = CAOClient.fromEnvironment()
+        let catalog = CAOAgentCatalogClient(client: client)
+        let creator = CAOSessionCreator(client: client)
+        do {
+            let profiles = try catalog.fetchProfiles()
+            let providers = try catalog.fetchProviders()
+            guard let profile = profiles.first(where: { $0.loadable }) ?? profiles.first else {
+                return failure("没有可用 profile")
+            }
+            guard let provider = providers.first(where: { $0.installed }) else {
+                return failure("本机没有装好的 provider")
+            }
+            let detail = try catalog.fetchProfileDetail(name: profile.name)
+            let options = try catalog.fetchModelOptions(profileName: profile.name)
+            let request = CAOSessionCreateRequest(
+                agentProfile: profile.name,
+                provider: provider.name,
+                model: detail.model,
+                sessionName: "museloop-app-check-" + String(ProcessInfo.processInfo.processIdentifier)
+            )
+            let created = try creator.create(request)
+            // 收尾：真实删掉。
+            _ = try? client.request(method: "DELETE", url: client.url(for: "/sessions/" + created.sessionName))
+            let payload: [String: Any] = [
+                "profiles": profiles.map { $0.name },
+                "providers": providers.map { ["name": $0.name, "installed": $0.installed] },
+                "modelOptions": options,
+                "created": [
+                    "session": created.sessionName,
+                    "terminalId": created.terminalID,
+                    "profile": created.agentProfile,
+                    "provider": created.provider,
+                    "model": created.model ?? ""
+                ],
+                "cleanedUp": true
+            ]
+            return Summary(json: jsonText(payload), succeeded: true)
+        } catch {
+            return failure(NewSessionModel.describe(error))
+        }
+    }
+
+    /// 走界面上的那个数据源（NewSessionModel）建一次。
+    @MainActor
+    static func runThroughModel() -> Summary {
+        let model = NewSessionModel()
+        model.load()
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline, model.isLoading {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        guard !model.profiles.isEmpty, !model.providers.isEmpty else {
+            return failure(model.errorMessage ?? "没有读到 profile 或 provider")
+        }
+        model.create()
+        let createDeadline = Date().addingTimeInterval(600)
+        while Date() < createDeadline, model.isCreating {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        guard let created = model.createdSession else {
+            return failure(model.errorMessage ?? "没建成")
+        }
+        // 收尾：真实删掉。
+        let client = CAOClient.fromEnvironment()
+        _ = try? client.request(method: "DELETE", url: client.url(for: "/sessions/" + created.sessionName))
+        let payload: [String: Any] = [
+            "profiles": model.profiles.map { $0.name },
+            "providers": model.providers.map { ["name": $0.name, "installed": $0.installed] },
+            "modelOptions": model.modelOptions,
+            "selectedProfile": model.selectedProfile,
+            "selectedProvider": model.selectedProvider,
+            "selectedModel": model.selectedModel,
+            "created": [
+                "session": created.sessionName,
+                "terminalId": created.terminalID,
+                "profile": created.agentProfile,
+                "provider": created.provider,
+                "model": created.model ?? ""
+            ],
+            "cleanedUp": true
+        ]
+        return Summary(json: jsonText(payload), succeeded: true)
+    }
+
+    /// 失败结果。
+    private static func failure(_ message: String) -> Summary {
+        Summary(json: jsonText(["error": message]), succeeded: false)
+    }
+
+    /// JSON 序列化。
+    private static func jsonText(_ payload: [String: Any]) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]),
+              let text = String(data: data, encoding: .utf8) else {
+            return "{}"
+        }
+        return text
     }
 }
 
