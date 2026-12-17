@@ -84,7 +84,6 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
-        }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()
