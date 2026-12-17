@@ -113,11 +113,53 @@ public struct CAOInboxSendResult: Equatable, Sendable {
     }
 }
 
+/// 收件箱的一个快照：读到的消息 + 这个条数是不是完整的。
+///
+/// 票 #48：服务端一次最多给 100 条。条数达到上限时说明服务端那边还有更多，
+/// 这时候条数只是下限，界面不能说「一共就这么多条」。
+public struct CAOInboxSnapshot: Equatable, Sendable {
+    /// 读到的消息（新的一条在前）。
+    public let messages: [CAOInboxMessage]
+    /// 条数是不是完整的（false 表示服务端一次给不完）。
+    public let isComplete: Bool
+
+    public init(messages: [CAOInboxMessage], isComplete: Bool) {
+        self.messages = messages
+        self.isComplete = isComplete
+    }
+}
+
+/// 某个 terminal 的未读消息数，以及这个数可不可信。
+///
+/// 票 #48：读不到的时候必须说「读不到」，不能当成 0 条——
+/// 那是把「不知道」说成「没有」，界面上的未读角标会骗人。
+public enum CAOInboxUnread: Equatable, Sendable {
+    /// 准确的条数。
+    case count(Int)
+    /// 至少这么多条（服务端一次给不完，这个数是下限）。
+    case atLeast(Int)
+    /// 读不到（网络或服务端出错）。
+    case unknown
+
+    /// 界面上写的角标文字（没有未读时为空）。
+    public var badgeText: String {
+        switch self {
+        case .count(let value) where value > 0: return String(value)
+        case .atLeast(let value) where value > 0: return "≥" + String(value)
+        case .unknown: return "?"
+        default: return ""
+        }
+    }
+}
+
 /// CAO inbox 的客户端：读一个 terminal 的 inbox、往一个 terminal 的 inbox 发消息。
 ///
 /// 数据来源只有 CAO（ADR 0003：CAO 为主）。App 不自己存消息正文，
 /// 只在本地记「哪条消息读过了」（见 AppState 的 readInboxMessageIDs）。
 public struct CAOInboxClient: @unchecked Sendable {
+    /// 服务端一次最多给多少条消息（GET /terminals/{id}/inbox/messages 的 limit 上限）。
+    public static let serverLimit = 100
+
     /// HTTP 客户端。
     public let client: CAOClient
 
@@ -129,13 +171,14 @@ public struct CAOInboxClient: @unchecked Sendable {
     ///
     /// - Parameters:
     ///   - terminalID: 收消息的 terminal 标识。
-    ///   - limit: 最多取多少条（后端上限 100）。
+    ///   - limit: 最多取多少条（后端上限 100）。默认取到后端上限：
+    ///     取少了界面上会把「读到的条数」当成全部，未读数就偏小。
     ///   - status: 只取某个状态的消息（nil 表示全要）。
     ///   - order: `desc` 是新的在前，`asc` 是老的在前。
     ///   - senderID: 只取某个发送方的消息。
     public func fetchMessages(
         terminalID: String,
-        limit: Int = 50,
+        limit: Int = CAOInboxClient.serverLimit,
         status: CAOInboxStatus? = nil,
         order: String = "desc",
         senderID: String? = nil
@@ -180,6 +223,38 @@ public struct CAOInboxClient: @unchecked Sendable {
             )
         }
         return rows.compactMap { CAOInboxMessage(json: $0) }
+    }
+
+    /// 读一个 terminal 的收件箱（一次读到服务端给的上限）。
+    ///
+    /// - Returns: 消息与「条数是不是完整的」。条数达到服务端上限时说明
+    ///   服务端那边还有更多，这个条数只是下限，不能当成准确总数。
+    public func fetchSnapshot(terminalID: String) throws -> CAOInboxSnapshot {
+        let messages = try fetchMessages(terminalID: terminalID, limit: Self.serverLimit)
+        return CAOInboxSnapshot(
+            messages: messages,
+            isComplete: messages.count < Self.serverLimit
+        )
+    }
+
+    /// 数一个 terminal 的未读消息（用户点开过的不算）。
+    ///
+    /// 读不到的时候返回 `.unknown`：不能当成 0 条——
+    /// 把「读不到」说成「没有」就是静默算错（票 #48）。
+    public func fetchUnread(terminalID: String, readMessageIDs: Set<String>) -> CAOInboxUnread {
+        do {
+            let snapshot = try fetchSnapshot(terminalID: terminalID)
+            let unread = snapshot.messages.filter { !readMessageIDs.contains($0.id) }.count
+            return snapshot.isComplete ? .count(unread) : .atLeast(unread)
+        } catch {
+            Logger.shared.log(
+                .warn,
+                "inbox.unread.failed",
+                "读未读数失败，按读不到处理（不当成 0 条）：" + String(describing: error),
+                fields: ["subject": terminalID]
+            )
+            return .unknown
+        }
     }
 
     /// 往一个 terminal 的 inbox 发消息（CAO 会自己去贴到对方的输入框）。

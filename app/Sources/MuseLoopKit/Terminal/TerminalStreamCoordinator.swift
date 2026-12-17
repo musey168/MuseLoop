@@ -168,6 +168,11 @@ public final class TerminalStreamCoordinator: @unchecked Sendable {
         lock.lock()
         stopped = true
         let current = session
+        lock.unlock()
+        // 票 #48：先关连接。连接里排队没送出去的帧会回到 outbox（handleSendFailure），
+        // 这样「关掉时还没送出去的输入」这笔账才算得准。
+        current?.close()
+        lock.lock()
         let pendingFrames = outbox.count
         session = nil
         outbox.removeAll()
@@ -176,7 +181,6 @@ public final class TerminalStreamCoordinator: @unchecked Sendable {
         pingItem?.cancel()
         pingItem = nil
         lock.unlock()
-        current?.close()
         receiveTask?.cancel()
         receiveTask = nil
         if pendingFrames > 0 {
