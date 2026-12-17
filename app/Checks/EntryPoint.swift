@@ -54,6 +54,11 @@ struct MuseLoopChecksMain {
             CLIChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--system-settings") {
+            // 只跑系统页的环境变量、配置与本地启动决定检查（票 #40）。
+            SystemSettingsChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--session-list") {
             // 只跑 session 与 terminal 列表的检查。
             SessionListChecks.run(runner)
@@ -95,6 +100,8 @@ struct MuseLoopChecksMain {
         CodexLoginChecks.run(runner)
         // 票 #39：命令行子进程层与系统页框架检查。
         CLIChecks.run(runner)
+        // 票 #40：系统页的环境变量、配置与本地启动决定检查（真跑 cao 命令行）。
+        SystemSettingsChecks.run(runner)
         // 票 #23：profile 列表、模板安装与新建的检查。
         ProfileChecks.run(runner)
         // 票 #7：终端渲染实测检查与依赖清单检查。
