@@ -27,6 +27,8 @@ struct WelcomeView: View {
         case profiles
         /// 插件页：列出已装插件，校验插件来源，删除插件。
         case plugins
+        /// 设置页：改 agent 目录、记忆目录、技能目录。
+        case settings
         /// memory 页：看、搜、导出长期记忆。
         case memory
         /// fleet 页：多节点 worker 的概况与列表（票 #11）。
@@ -48,6 +50,7 @@ struct WelcomeView: View {
             case .machines: return "machine"
             case .profiles: return "Profile"
             case .plugins: return "插件"
+            case .settings: return "设置"
             case .memory: return "记忆"
             case .fleet: return "fleet"
             case .flows: return "flow"
@@ -65,6 +68,7 @@ struct WelcomeView: View {
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
     @StateObject private var pluginListModel = PluginListModel()
+    @StateObject private var settingsModel = SettingsModel()
     @StateObject private var memoryPanelModel = MemoryPanelModel()
     @StateObject private var fleetModel = FleetModel()
     @StateObject private var flowListModel = FlowListModel()
@@ -149,6 +153,8 @@ struct WelcomeView: View {
             } else if tab == .plugins {
                 // 插件管理：已装插件、校验插件来源、删除插件。
                 PluginListView(model: pluginListModel, palette: palette)
+            } else if tab == .settings {
+                SettingsView(model: settingsModel, palette: palette)
             } else {
                 SystemPageView(model: systemPageModel, settingsModel: systemSettingsModel, palette: palette)
             }
@@ -175,6 +181,8 @@ struct WelcomeView: View {
             flowListModel.refresh()
             // 同时读一遍已装插件列表。
             pluginListModel.refresh()
+            // 设置页的数据源：进页面时读一次三类目录的真实配置。
+            settingsModel.load()
         }
         .onDisappear {
             sessionListModel.stop()

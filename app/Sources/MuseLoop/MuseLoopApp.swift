@@ -98,6 +98,12 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--settings-check") {
+            // 无界面跑一遍设置页：真读三类目录，再塞一个错误配置看有没有提示（票 #37）。
+            let summary = SettingsSelfCheck.run()
+            print(summary.json)
+            exit(summary.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--system-settings-check") {
             // 无界面跑一遍系统页的读写：真起 cao 子进程，真写盘，真还原（票 #40）。
             let outcome = SystemSettingsSelfCheck.run()

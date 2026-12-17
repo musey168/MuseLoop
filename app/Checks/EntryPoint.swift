@@ -89,6 +89,11 @@ struct MuseLoopChecksMain {
             ProfileChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--settings") {
+            // 只跑设置页的检查（票 #37）：三类目录的读写与错误提示。
+            SettingsChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--plan-approval") {
             // 只跑计划审批的检查（票 #33）。
             PlanApprovalChecks.run(runner)
@@ -179,6 +184,8 @@ struct MuseLoopChecksMain {
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
         DependencyInventoryChecks.run(runner)
+        // 票 #37：设置页的检查（真实 cao-server 与真实 settings.json）。
+        SettingsChecks.run(runner)
         // 票 #25：memory 列表、搜索与导出的检查。
         MemoryChecks.run(runner)
         // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
