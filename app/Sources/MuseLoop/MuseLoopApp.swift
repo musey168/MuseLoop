@@ -65,6 +65,12 @@ struct MuseLoopApp: App {
             print(SelfCheckReport.sessionListUIJSON(model))
             exit(model.errorMessage == nil ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--system-page-check") {
+            // 无界面跑一遍系统页：真起 cao 子进程，报一条成功命令与一条失败命令的真实结果。
+            let outcome = SystemPageSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()

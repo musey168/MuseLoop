@@ -24,6 +24,11 @@ struct MuseLoopChecksMain {
             DependencyInventoryChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--cli-layer") {
+            // 只跑命令行子进程层与系统页框架的检查。
+            CLIChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--session-list") {
             // 只跑 session 与 terminal 列表的检查。
             SessionListChecks.run(runner)
@@ -38,6 +43,8 @@ struct MuseLoopChecksMain {
         CAOClientChecks.run(runner)
         SessionListChecks.run(runner)
         CodexLoginChecks.run(runner)
+        // 票 #39：命令行子进程层与系统页框架检查。
+        CLIChecks.run(runner)
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
         DependencyInventoryChecks.run(runner)
