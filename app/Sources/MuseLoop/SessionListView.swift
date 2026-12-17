@@ -19,6 +19,8 @@ struct SessionListView: View {
     // 票 #19 的「给 conductor 发任务」。
     @StateObject private var taskDeliveryModel = TaskDeliveryModel()
     @State private var isSendingTask = false
+    // 票 #20 的收件箱：看某个 terminal 的 inbox（worker 的回执在这里）。
+    @State private var inboxTarget: InboxTarget?
     private let palette: BrandPalette
 
     init(
@@ -47,6 +49,13 @@ struct SessionListView: View {
             // 用 @StateObject 持有的模型：父视图重画时不会把已选内容冲掉。
             NewSessionView(model: newSessionModel) { _ in
                 model.refresh()
+            }
+        }
+        .sheet(item: $inboxTarget) { target in
+            InboxSheet(terminalID: target.id) {
+                // 关掉收件箱：未读角标要马上跟上（用户在面板里点过消息）。
+                inboxTarget = nil
+                model.refreshInboxUnread(force: true)
             }
         }
         .sheet(isPresented: $isSendingTask) {
@@ -180,16 +189,44 @@ struct SessionListView: View {
 
     @ViewBuilder
     private func terminalRow(_ terminal: MappedTerminal) -> some View {
-        if let onOpenTerminal {
-            Button {
-                onOpenTerminal(terminal.caoTerminal)
-            } label: {
+        HStack(spacing: 6) {
+            if let onOpenTerminal {
+                Button {
+                    onOpenTerminal(terminal.caoTerminal)
+                } label: {
+                    terminalRowContent(terminal)
+                }
+                .buttonStyle(.plain)
+            } else {
                 terminalRowContent(terminal)
             }
-            .buttonStyle(.plain)
-        } else {
-            terminalRowContent(terminal)
+            Spacer()
+            inboxButton(terminal)
         }
+    }
+
+    /// 收件箱入口：带未读数角标（票 #20）。
+    private func inboxButton(_ terminal: MappedTerminal) -> some View {
+        let unread = model.inboxUnreadCounts[terminal.caoTerminalID] ?? 0
+        return Button {
+            inboxTarget = InboxTarget(id: terminal.caoTerminalID)
+        } label: {
+            HStack(spacing: 4) {
+                Text("收件箱")
+                    .font(.system(size: 11))
+                if unread > 0 {
+                    Text(String(unread))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(palette.color(for: .white))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(palette.color(for: .brandBlue))
+                        .cornerRadius(8)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundColor(palette.color(for: .muted))
     }
 
     private func terminalRowContent(_ terminal: MappedTerminal) -> some View {
@@ -216,7 +253,6 @@ struct SessionListView: View {
                     .foregroundColor(palette.color(for: .muted))
                     .lineLimit(1)
             }
-            Spacer()
         }
     }
 

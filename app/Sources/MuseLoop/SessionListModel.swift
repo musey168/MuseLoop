@@ -20,11 +20,21 @@ final class SessionListModel: ObservableObject {
     @Published private(set) var map: TerminalMapResult?
     /// 读映射失败时的说明（人话）。CAO 列表本身不受影响。
     @Published private(set) var mapErrorMessage: String?
+    /// 每个 terminal 的未读消息数（票 #20）。
+    @Published private(set) var inboxUnreadCounts: [String: Int] = [:]
 
     private let listClient: CAOSessionListClient
     /// 终端映射的数据源。缺省连真实的 cao-server 与真实的 hc。
     private let mapClient: TerminalMapClient?
+    /// 收件箱的数据源（票 #20）：数未读消息。
+    private let inboxClient: CAOInboxClient
+    /// App 状态：记着哪些 inbox 消息读过了。
+    private let stateStore: AppStateStore
     private var timer: Timer?
+    /// 上次数未读的时间（未读数不需要 5 秒一跳，按这个间隔读就够了）。
+    private var lastInboxUnreadRefresh: Date?
+    /// 未读数的刷新间隔（秒）。
+    private let inboxUnreadInterval: TimeInterval
 
     /// 自动刷新间隔。列表要能看出新建与结束的 terminal，所以定时重读。
     private let refreshInterval: TimeInterval
@@ -32,11 +42,17 @@ final class SessionListModel: ObservableObject {
     init(
         listClient: CAOSessionListClient = CAOSessionListClient(),
         mapClient: TerminalMapClient? = TerminalMapClient(),
-        refreshInterval: TimeInterval = 5
+        inboxClient: CAOInboxClient = CAOInboxClient(),
+        stateStore: AppStateStore = AppStateStore(),
+        refreshInterval: TimeInterval = 5,
+        inboxUnreadInterval: TimeInterval = 15
     ) {
         self.listClient = listClient
         self.mapClient = mapClient
+        self.inboxClient = inboxClient
+        self.stateStore = stateStore
         self.refreshInterval = refreshInterval
+        self.inboxUnreadInterval = inboxUnreadInterval
     }
 
     /// 界面要显示的行：一个 terminal 一行。
@@ -109,6 +125,7 @@ final class SessionListModel: ObservableObject {
         self.errorMessage = nil
         self.isLoading = false
         self.lastUpdated = Date()
+        refreshInboxUnread()
         Logger.shared.log(
             .info,
             "session.list.refreshed",
@@ -131,6 +148,40 @@ final class SessionListModel: ObservableObject {
                     "anomalies": String(map.anomalies.count)
                 ]
             )
+        }
+    }
+
+    /// 数一遍各 terminal 的未读消息数（票 #20）。
+    ///
+    /// 未读 = CAO 的 inbox 里有、但用户在 App 里还没点开过的消息。
+    /// 默认按 15 秒的间隔读（列表本身是 5 秒一跳，未读数不用那么密）。
+    /// - Parameter force: true 时忽略间隔立刻读（用户在收件箱里点过消息后要马上更新角标）。
+    func refreshInboxUnread(force: Bool = false) {
+        let now = Date()
+        if !force, let last = lastInboxUnreadRefresh,
+           now.timeIntervalSince(last) < inboxUnreadInterval {
+            return
+        }
+        lastInboxUnreadRefresh = now
+        let terminalIDs = displayTerminals.map { $0.caoTerminalID }
+        guard !terminalIDs.isEmpty else {
+            inboxUnreadCounts = [:]
+            return
+        }
+        let client = inboxClient
+        let readIDs = stateStore.load().readInboxMessageIDSet
+        Task { [weak self] in
+            var counts: [String: Int] = [:]
+            for terminalID in terminalIDs {
+                let fetched = try? await Task.detached {
+                    try client.fetchMessages(terminalID: terminalID, limit: 50)
+                }.value
+                guard let messages = fetched else { continue }
+                counts[terminalID] = messages.filter { !readIDs.contains($0.id) }.count
+            }
+            await MainActor.run {
+                self?.inboxUnreadCounts = counts
+            }
         }
     }
 

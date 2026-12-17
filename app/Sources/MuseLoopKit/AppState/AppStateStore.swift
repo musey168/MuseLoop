@@ -112,6 +112,16 @@ public final class AppStateStore {
         }
     }
 
+    /// 记下这些 inbox 消息读过了（去重后写回 App 状态）。
+    public func recordInboxRead(messageIDs: [String]) {
+        guard !messageIDs.isEmpty else { return }
+        update { state in
+            var ids = state.readInboxMessageIDSet
+            ids.formUnion(messageIDs)
+            state.readInboxMessageIDs = ids.sorted()
+        }
+    }
+
     /// 记下最近打开过的 terminal。
     public func recordRecentTerminal(_ ref: RecentTerminalRef) {
         update { state in
