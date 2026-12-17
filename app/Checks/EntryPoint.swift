@@ -9,10 +9,16 @@ struct MuseLoopChecksMain {
             exit(runBaseline())
         }
         let runner = CheckRunner()
+        if arguments.contains("--cao-client") {
+            // 只跑 CAO 客户端检查：验收时不用等整套护栏。
+            CAOClientChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         LoggingChecks.run(runner)
         GuardrailChecks.run(runner)
+        CAOClientChecks.run(runner)
         exit(runner.report())
     }
 
