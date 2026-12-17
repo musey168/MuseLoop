@@ -87,6 +87,12 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--settings-check") {
+            // 无界面跑一遍设置页：真读三类目录，再塞一个错误配置看有没有提示（票 #37）。
+            let summary = SettingsSelfCheck.run()
+            print(summary.json)
+            exit(summary.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--machine-list-check") {
             // 无界面读一遍 machine 列表：走界面上的那个数据源，打印真实状态后退出。
             let summary = MachineSelfCheck.runListOnly()

@@ -20,6 +20,8 @@ struct WelcomeView: View {
         case machines
         /// profile 页：列出所有 profile，从模板安装或新建。
         case profiles
+        /// 设置页：改 agent 目录、记忆目录、技能目录。
+        case settings
 
         var id: String { self.rawValue }
 
@@ -31,6 +33,7 @@ struct WelcomeView: View {
             case .system: return "系统页"
             case .machines: return "machine"
             case .profiles: return "Profile"
+            case .settings: return "设置"
             }
         }
     }
@@ -41,6 +44,7 @@ struct WelcomeView: View {
     @StateObject private var systemPageModel = SystemPageModel()
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
+    @StateObject private var settingsModel = SettingsModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
     @State private var openedTerminal: CAOTerminalSummary?
@@ -91,6 +95,8 @@ struct WelcomeView: View {
             } else if tab == .machines {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)
+            } else if tab == .settings {
+                SettingsView(model: settingsModel, palette: palette)
             } else {
                 SystemPageView(model: systemPageModel, palette: palette)
             }
@@ -109,6 +115,8 @@ struct WelcomeView: View {
             workflowListModel.start()
             // 同时读一遍 machine 列表（herdr-core 记住的那些机器）。
             machineListModel.refresh()
+            // 设置页的数据源：进页面时读一次三类目录的真实配置。
+            settingsModel.load()
         }
         .onDisappear {
             sessionListModel.stop()

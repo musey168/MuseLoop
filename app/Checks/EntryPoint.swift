@@ -64,6 +64,11 @@ struct MuseLoopChecksMain {
             ProfileChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--settings") {
+            // 只跑设置页的检查（票 #37）：三类目录的读写与错误提示。
+            SettingsChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--workflows") {
             // 只跑 workflow 列表、启动运行与删除的检查。
             WorkflowListChecks.run(runner)
@@ -100,6 +105,8 @@ struct MuseLoopChecksMain {
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
         DependencyInventoryChecks.run(runner)
+        // 票 #37：设置页的检查（真实 cao-server 与真实 settings.json）。
+        SettingsChecks.run(runner)
         // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
         TerminalViewChecks.run(runner)
         // 票 #13：终端输入与尺寸的检查（真 agent、真服务端）。
