@@ -11,6 +11,7 @@ struct MuseLoopChecksMain {
         let runner = CheckRunner()
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
+        LoggingChecks.run(runner)
         GuardrailChecks.run(runner)
         exit(runner.report())
     }
