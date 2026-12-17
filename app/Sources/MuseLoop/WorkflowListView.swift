@@ -20,7 +20,9 @@ struct WorkflowListView: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             actionBanner
+            approvalPanel
             content
+            approvalDecisionSection
         }
         .padding(12)
         .background(palette.color(for: .canvas))
@@ -61,6 +63,68 @@ struct WorkflowListView: View {
         }
     }
 
+
+    /// 等批准的计划：显示计划标识，给「批准并运行」与「拒绝」两个动作。
+    @ViewBuilder
+    private var approvalPanel: some View {
+        if let pending = model.pendingApproval {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("这个计划要人批准才能运行：" + pending.workflowName)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                Text("计划标识：" + pending.planID)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(palette.color(for: .muted))
+                    .textSelection(.enabled)
+                Text(pending.message)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    Button(model.runningWorkflowName != nil ? "处理中…" : "批准并运行") {
+                        model.approvePendingApproval()
+                    }
+                    .font(.system(size: 11))
+                    .disabled(model.runningWorkflowName != nil)
+                    Button("拒绝") {
+                        model.rejectPendingApproval()
+                    }
+                    .font(.system(size: 11))
+                }
+            }
+            .padding(8)
+        }
+    }
+
+    /// 审批记录：批准与拒绝都留着，最新的在上面。
+    @ViewBuilder
+    private var approvalDecisionSection: some View {
+        if !model.approvalDecisions.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("审批记录（" + String(model.approvalDecisions.count) + "）")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                ForEach(Array(model.approvalDecisions.reversed().prefix(5))) { decision in
+                    HStack(spacing: 6) {
+                        Text(decision.decisionDisplayName)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(palette.color(for: .muted))
+                        Text(decision.workflowName)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(palette.color(for: .muted))
+                        Text(decision.planID)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(palette.color(for: .muted))
+                            .lineLimit(1)
+                        Spacer()
+                        Text(decision.decidedAt)
+                            .font(.system(size: 10))
+                            .foregroundColor(palette.color(for: .muted))
+                    }
+                }
+            }
+        }
+    }
     @ViewBuilder
     private var content: some View {
         switch model.state {

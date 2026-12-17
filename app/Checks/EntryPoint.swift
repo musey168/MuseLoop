@@ -69,6 +69,11 @@ struct MuseLoopChecksMain {
             ProfileChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--plan-approval") {
+            // 只跑计划审批的检查（票 #33）。
+            PlanApprovalChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--workflows") {
             // 只跑 workflow 列表、启动运行与删除的检查。
             WorkflowListChecks.run(runner)
@@ -91,6 +96,8 @@ struct MuseLoopChecksMain {
         // 票 #27 的 workflow 列表、启动运行与删除检查也要保留。
         NewSessionChecks.run(runner)
         WorkflowListChecks.run(runner)
+        // 票 #33 的计划审批检查（真实 cao-server，真批准与真拒绝）。
+        PlanApprovalChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
         // 票 #45 的 machine 管理检查（真实 hc，不 mock）。
