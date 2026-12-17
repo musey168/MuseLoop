@@ -231,6 +231,9 @@ print((d.get("detail") or {}).get("plan_id", ""))
       -d "{\"plan_id\":\"$PLAN_ID\"}" >/dev/null
     api POST "/workflows/runs:submit" -H 'Content-Type: application/json' \
       -d '{"name_or_path":"ms50-smoke-wf","inputs":{}}' >/dev/null
+    # 再跑一次：运行对比要两次运行才有得比。
+    api POST "/workflows/runs:submit" -H 'Content-Type: application/json' \
+      -d '{"name_or_path":"ms50-smoke-wf","inputs":{}}' >/dev/null
   fi
 
   log "第 3 步：逐条功能"
@@ -276,6 +279,7 @@ print((d.get("detail") or {}).get("plan_id", ""))
 --memory-check
 --memory-ui-check
 --run-detail-check
+--compare-diagnostics-check
 --flow-list-check
 --flow-list-ui-check
 --memory-graph-check
