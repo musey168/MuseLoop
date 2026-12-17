@@ -33,8 +33,8 @@ struct WelcomeView: View {
     @StateObject private var workflowListModel = WorkflowListModel()
     @StateObject private var systemPageModel = SystemPageModel()
     @State private var tab: WorkspaceTab = .sessions
-    /// 正在看的 terminal（点开它就看它的实时画面）。
-    @State private var openedTerminal: CAOTerminalSummary?
+    /// 当前打开的详情面板。终端画面与运行详情共用一个 sheet。
+    @State private var openedSheet: DetailSheet?
     private let palette: BrandPalette
 
     init(daemonModel: DaemonStatusModel, palette: BrandPalette? = nil) {
@@ -71,12 +71,16 @@ struct WelcomeView: View {
             if tab == .sessions {
                 SessionListView(
                     model: sessionListModel,
-                    onOpenTerminal: { openedTerminal = $0 },
+                    onOpenTerminal: { openedSheet = .terminal($0) },
                     palette: palette
                 )
             } else if tab == .workflows {
                 // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
-                WorkflowListView(model: workflowListModel, palette: palette)
+                WorkflowListView(
+                    model: workflowListModel,
+                    onOpenRun: { openedSheet = .run($0) },
+                    palette: palette
+                )
             } else {
                 SystemPageView(model: systemPageModel, palette: palette)
             }
@@ -96,14 +100,37 @@ struct WelcomeView: View {
             sessionListModel.stop()
             workflowListModel.stop()
         }
-        .sheet(item: $openedTerminal) { terminal in
-            // 终端实时画面（只读）。
-            TerminalDetailView(
-                model: TerminalDetailModel(terminalID: terminal.id),
-                terminal: terminal,
-                palette: palette
-            )
-            .frame(minWidth: 640, minHeight: 460)
+        .sheet(item: $openedSheet) { sheet in
+            switch sheet {
+            case .terminal(let terminal):
+                // 终端实时画面（只读）。
+                TerminalDetailView(
+                    model: TerminalDetailModel(terminalID: terminal.id),
+                    terminal: terminal,
+                    palette: palette
+                )
+                .frame(minWidth: 640, minHeight: 460)
+            case .run(let run):
+                // 运行详情：每一步的状态、输出与失败原因（票 #28）。
+                WorkflowRunDetailView(
+                    model: WorkflowRunDetailModel(runID: run.runID),
+                    palette: palette
+                )
+                .frame(minWidth: 680, minHeight: 480)
+            }
+        }
+    }
+
+    /// 详情面板打开的东西。
+    private enum DetailSheet: Identifiable {
+        case terminal(CAOTerminalSummary)
+        case run(CAOWorkflowRun)
+
+        var id: String {
+            switch self {
+            case .terminal(let terminal): return "terminal-" + terminal.id
+            case .run(let run): return "run-" + run.runID
+            }
         }
     }
 }
