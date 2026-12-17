@@ -3,9 +3,32 @@ import MuseLoopKit
 
 /// 第一版的空壳界面：品牌配色 + 吉祥物 + 一句说明 + daemon 状态面板。
 /// 界面结构后续按 CAO Web UI 2.5.5 的复刻清单逐块替换，这一版先把视觉基线立住。
+///
+/// 现在有两块内容：CAO session 与 terminal 列表，以及系统页
+/// （承载 CAO 命令行独有能力的那一页，靠起 cao 子进程跑）。
 struct WelcomeView: View {
+    /// 工作区里的两块内容。
+    enum WorkspaceTab: String, CaseIterable, Identifiable {
+        /// CAO session 与 terminal 列表。
+        case sessions
+        /// 系统页：CAO 命令行独有能力。
+        case system
+
+        var id: String { self.rawValue }
+
+        /// 标签上的中文名。
+        var title: String {
+            switch self {
+            case .sessions: return "会话"
+            case .system: return "系统页"
+            }
+        }
+    }
+
     @ObservedObject var daemonModel: DaemonStatusModel
     @StateObject private var sessionListModel = SessionListModel()
+    @StateObject private var systemPageModel = SystemPageModel()
+    @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
     @State private var openedTerminal: CAOTerminalSummary?
     private let palette: BrandPalette
@@ -32,12 +55,24 @@ struct WelcomeView: View {
 
             DaemonStatusView(model: daemonModel, palette: palette)
 
+            Picker("", selection: $tab) {
+                ForEach(WorkspaceTab.allCases) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
             // 首页直接列出所有 CAO session 与 terminal，带各自的原生状态。
-            SessionListView(
-                model: sessionListModel,
-                onOpenTerminal: { openedTerminal = $0 },
-                palette: palette
-            )
+            if tab == .sessions {
+                SessionListView(
+                    model: sessionListModel,
+                    onOpenTerminal: { openedTerminal = $0 },
+                    palette: palette
+                )
+            } else {
+                SystemPageView(model: systemPageModel, palette: palette)
+            }
         }
         .frame(minWidth: 620, minHeight: 520)
         .padding(32)
