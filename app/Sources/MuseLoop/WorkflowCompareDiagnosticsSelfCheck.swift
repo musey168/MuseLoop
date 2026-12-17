@@ -45,14 +45,26 @@ enum WorkflowCompareDiagnosticsSelfCheck {
         }
 
         // 产物：走界面上的那个数据源。
-        let artifactsModel = WorkflowRunArtifactsModel(runID: baseline.runID)
-        artifactsModel.load()
-        wait(
-            until: { !artifactsModel.isLoading || artifactsModel.errorMessage != nil },
-            timeout: 30
-        )
-        if let message = artifactsModel.errorMessage {
-            return failure("读产物失败：" + message)
+        //
+        // 不是每一次运行都有产物（产物来自声明了报告文件的输入），
+        // 所以往后翻几次运行，找到第一个带产物的运行；都找不到就是真的没有。
+        var artifactsModel = WorkflowRunArtifactsModel(runID: baseline.runID)
+        var artifactRunID = baseline.runID
+        for run in runs.prefix(20) {
+            let model = WorkflowRunArtifactsModel(runID: run.runID)
+            model.load()
+            wait(
+                until: { !model.isLoading || model.errorMessage != nil },
+                timeout: 30
+            )
+            if let message = model.errorMessage {
+                return failure("读产物失败：" + message)
+            }
+            if !model.artifacts.isEmpty {
+                artifactsModel = model
+                artifactRunID = run.runID
+                break
+            }
         }
 
         // 诊断包：真读真写，导出到本次自检自己的临时目录，随后删掉。
@@ -90,6 +102,7 @@ enum WorkflowCompareDiagnosticsSelfCheck {
                     "compare": step.compare?.summary ?? ""
                 ]
             },
+            "artifactRunId": artifactRunID,
             "artifacts": artifactsModel.artifacts.map { artifact -> [String: Any] in
                 [
                     "input": artifact.input,
