@@ -65,6 +65,12 @@ struct MuseLoopApp: App {
             print(SelfCheckReport.sessionListUIJSON(model))
             exit(model.errorMessage == nil ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--system-page-check") {
+            // 无界面跑一遍系统页：真起 cao 子进程，报一条成功命令与一条失败命令的真实结果。
+            let outcome = SystemPageSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--terminal-check") {
             // 无界面跑一遍终端实时画面：真连 cao-server 的终端 WebSocket，收真字节，渲染成画面后打印。
             let wanted = SelfCheckReport.terminalIDArgument()
@@ -98,6 +104,7 @@ struct MuseLoopApp: App {
             )
             print(result.json)
             exit(result.ok ? 0 : 1)
+
         }
         if CommandLine.arguments.contains("--new-session-check") {
             // 无界面真建一个 session：走 App 自己那条路（CAOClient → POST /sessions），
