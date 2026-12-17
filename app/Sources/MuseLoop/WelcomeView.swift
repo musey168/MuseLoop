@@ -65,6 +65,9 @@ struct WelcomeView: View {
     @StateObject private var systemPageModel = SystemPageModel()
     @StateObject private var systemSettingsModel = SystemSettingsModel()
     @StateObject private var templatesModel = TemplatesModel()
+    @StateObject private var systemOpsModel = SystemOpsModel()
+    @StateObject private var fleetWorkerModel = FleetWorkerModel()
+    @StateObject private var shellOrchestrationModel = ShellOrchestrationModel()
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
     @StateObject private var pluginListModel = PluginListModel()
@@ -156,7 +159,14 @@ struct WelcomeView: View {
             } else if tab == .settings {
                 SettingsView(model: settingsModel, palette: palette)
             } else {
-                SystemPageView(model: systemPageModel, settingsModel: systemSettingsModel, palette: palette)
+                SystemPageView(
+                    model: systemPageModel,
+                    settingsModel: systemSettingsModel,
+                    opsModel: systemOpsModel,
+                    fleetModel: fleetWorkerModel,
+                    orchestrationModel: shellOrchestrationModel,
+                    palette: palette
+                )
             }
         }
         .frame(minWidth: 620, minHeight: 520)
