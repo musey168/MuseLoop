@@ -51,10 +51,12 @@ struct ProfileListView: View {
             }
             Spacer()
             Button("从模板安装") {
+                installModel.reset()
                 isInstalling = true
             }
             .font(.system(size: 12))
             Button("新建 profile") {
+                createModel.reset()
                 isCreating = true
             }
             .font(.system(size: 12))

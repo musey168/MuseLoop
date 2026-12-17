@@ -40,6 +40,15 @@ final class ProfileCreateModel: ObservableObject {
         isNameValid && !isCreating
     }
 
+    /// 清掉上一次的状态：重新打开弹窗时用。
+    func reset() {
+        name = ""
+        description = ""
+        prompt = ""
+        errorMessage = nil
+        createdName = nil
+    }
+
     /// 拼出来的 profile 文档（界面上给用户看清楚要写进去什么）。
     var document: String {
         let trimmedName = name.trimmingCharacters(in: .whitespaces)

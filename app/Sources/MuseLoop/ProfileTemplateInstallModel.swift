@@ -56,6 +56,17 @@ final class ProfileTemplateInstallModel: ObservableObject {
             && !isBusy
     }
 
+    /// 清掉上一次的状态：重新打开弹窗时用，别把上次的预览装到这次的名字上。
+    func reset() {
+        selectedTemplateName = ""
+        schema = nil
+        configValues = [:]
+        previewContent = nil
+        profileName = ""
+        errorMessage = nil
+        installResult = nil
+    }
+
     /// 读模板清单。
     func loadTemplates() {
         isBusy = true
