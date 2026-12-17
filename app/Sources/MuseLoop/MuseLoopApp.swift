@@ -165,6 +165,15 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--cao-tui-check") {
+            // 无界面跑一遍内置终端的 CAO 终端界面（票 #42）：
+            // 真起 cao tui、真收字节、真换尺寸、真发按键让它退出。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = CAOTUISelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--new-session-check") {
             // 无界面真建一个 session：走 App 自己那条路（CAOClient → POST /sessions），
             // 打印真实结果后收尾删掉，不给别人的 CAO 留垃圾。

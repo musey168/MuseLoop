@@ -29,6 +29,11 @@ struct MuseLoopChecksMain {
             TerminalReconnectChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--cao-tui") {
+            // 只跑内置终端里 CAO 终端界面的检查（票 #42）。
+            CAOTUIChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--hc-client") {
             // 只跑 herdr-core 客户端检查（票 #43）。
             HCClientChecks.run(runner)
@@ -160,6 +165,8 @@ struct MuseLoopChecksMain {
         InboxChecks.run(runner)
         // 票 #14：断线重连与静默失败防护的检查（真终端、真 agent）。
         TerminalReconnectChecks.run(runner)
+        // 票 #42：内置终端里 CAO 终端界面的检查（真 cao tui、真伪终端）。
+        CAOTUIChecks.run(runner)
         exit(runner.report())
     }
 

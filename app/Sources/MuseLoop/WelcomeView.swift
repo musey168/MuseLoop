@@ -80,6 +80,9 @@ struct WelcomeView: View {
 
             DaemonStatusView(model: daemonModel, palette: palette)
 
+            // 内置终端：直接跑 CAO 自带的终端界面（cao tui）。
+            CAOTUIEntryView(palette: palette)
+
             Picker("", selection: $tab) {
                 ForEach(WorkspaceTab.allCases) { item in
                     Text(item.title).tag(item)
