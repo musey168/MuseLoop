@@ -29,6 +29,11 @@ struct MuseLoopChecksMain {
             TerminalReconnectChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--output-viewer") {
+            // 只跑输出查看器的检查（票 #16）。
+            OutputViewerChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--hc-client") {
             // 只跑 herdr-core 客户端检查（票 #43）。
             HCClientChecks.run(runner)
@@ -160,6 +165,8 @@ struct MuseLoopChecksMain {
         InboxChecks.run(runner)
         // 票 #14：断线重连与静默失败防护的检查（真终端、真 agent）。
         TerminalReconnectChecks.run(runner)
+        // 票 #16：输出查看器的检查（真 cao-server、真终端、真 herdr-core）。
+        OutputViewerChecks.run(runner)
         exit(runner.report())
     }
 
