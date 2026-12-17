@@ -57,19 +57,32 @@ public struct AppState: Codable, Equatable, Sendable {
     public var recentTerminal: RecentTerminalRef?
     /// 待打开的 terminal（从通知跳回来时写进来，界面打开后就清掉）。
     public var pendingTerminalID: String?
+    /// 已经读过的 inbox 消息标识。
+    ///
+    /// CAO 的 inbox 里没有「已读」这个字段（后端只记投递状态），
+    /// 所以「读过」这件事记在 App 状态里：看过收件箱就记下消息标识。
+    /// nil 表示还没读过任何消息（老版本的状态文件没有这个字段）。
+    public var readInboxMessageIDs: [String]?
 
     public init(
         windowFrame: WindowFrame? = nil,
         selectedTab: String? = nil,
         recentSessionName: String? = nil,
         recentTerminal: RecentTerminalRef? = nil,
-        pendingTerminalID: String? = nil
+        pendingTerminalID: String? = nil,
+        readInboxMessageIDs: [String]? = nil
     ) {
         self.windowFrame = windowFrame
         self.selectedTab = selectedTab
         self.recentSessionName = recentSessionName
         self.recentTerminal = recentTerminal
         self.pendingTerminalID = pendingTerminalID
+        self.readInboxMessageIDs = readInboxMessageIDs
+    }
+
+    /// 读过的 inbox 消息标识集合。
+    public var readInboxMessageIDSet: Set<String> {
+        Set(readInboxMessageIDs ?? [])
     }
 
     /// 空状态：第一次启动时用这个。

@@ -104,6 +104,11 @@ struct MuseLoopChecksMain {
             AppLifecycleChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--inbox") {
+            // 只跑收件箱与回执的检查（票 #20）。
+            InboxChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--task-delivery") {
             // 只跑「给 conductor 发任务」的检查（票 #19）。
             TaskDeliveryChecks.run(runner)
@@ -151,6 +156,8 @@ struct MuseLoopChecksMain {
         TerminalInputChecks.run(runner)
         // 票 #19：给 conductor 发任务的检查（真 conductor、真 worker）。
         TaskDeliveryChecks.run(runner)
+        // 票 #20：收件箱与回执的检查（真 cao-server、真 inbox 消息）。
+        InboxChecks.run(runner)
         // 票 #14：断线重连与静默失败防护的检查（真终端、真 agent）。
         TerminalReconnectChecks.run(runner)
         exit(runner.report())

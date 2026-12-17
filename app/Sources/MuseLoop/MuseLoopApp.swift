@@ -186,6 +186,14 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--inbox-check") {
+            // 无界面真跑一遍收件箱与回执（票 #20）：真读 inbox、真判未读已读、真发一条。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = InboxSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--workflow-list-check") {
             // 无界面读一遍 workflow 与运行：打印真实状态后退出。
             do {
