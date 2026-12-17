@@ -5,14 +5,20 @@ import MuseLoopKit
 ///
 /// 两条规矩，都是为了让检查能自给自足：
 ///
-/// 1. 夹具名带进程号：两个进程同时跑检查时，不会互相删掉对方的夹具。
+/// 1. 夹具名带本次运行的随机后缀：每次跑都不一样，
+///    多个 worker 并行跑时不会互相删掉对方的夹具。
 /// 2. 用之前先确保夹具在：先删掉同名残留再重建，不依赖上一次运行留下的状态。
 ///
 /// 建夹具建不起来（权限、上游限制）时由调用方显式 SKIP，不算失败。
 enum WorkflowFixtures {
-    /// 本进程专属的夹具名：别的进程不会撞。
+    /// 本次运行专属的随机后缀：每次跑检查都不一样，别的进程也不会撞。
+    ///
+    /// 一次运行内固定不变：同一条检查前后用到的是同一个夹具名。
+    private static let runToken = UUID().uuidString.prefix(8).lowercased()
+
+    /// 本次运行专属的夹具名：别的进程、别的运行都不会撞。
     static func name(_ base: String) -> String {
-        base + "-" + String(ProcessInfo.processInfo.processIdentifier)
+        base + "-" + String(runToken)
     }
 
     /// 备好一个夹具：删掉同名残留再重建，返回夹具名。

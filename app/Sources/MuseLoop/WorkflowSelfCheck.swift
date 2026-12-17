@@ -15,10 +15,8 @@ enum WorkflowSelfCheck {
 
     /// 声明式夹具名：能真跑一次（YAML 型运行不需要人工批准）。
     ///
-    /// 带进程号：两个自检同时跑时不会互相删掉对方的夹具。
-    static var fixtureName: String {
-        "museloop-ticket27-app-fixture-" + String(ProcessInfo.processInfo.processIdentifier)
-    }
+    /// 带本次运行的随机后缀：多个 worker 并行跑时不会互相删掉对方的夹具。
+    static let fixtureName = "museloop-ticket27-app-fixture-" + UUID().uuidString.prefix(8).lowercased()
 
     /// 走界面上的那个数据源跑一遍。
     @MainActor

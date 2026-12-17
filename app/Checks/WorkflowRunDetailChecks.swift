@@ -7,7 +7,7 @@ import MuseLoopKit
 /// 用完把夹具与运行都删掉，不给别人的 CAO 留垃圾。
 /// 跑不了真实依赖的用例显式 skip，不做 mock。
 ///
-/// 自给自足：夹具名带进程号（两个进程同时跑不会互相踩），
+/// 自给自足：夹具名带本次运行的随机后缀（多个 worker 并行跑不会互相踩），
 /// 用之前先确保夹具在，夹具建不起来就显式 SKIP。
 enum WorkflowRunDetailChecks {
     /// 声明式夹具前缀：真跑一次，step 让 reviewer 回一句话。
