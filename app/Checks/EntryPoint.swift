@@ -39,6 +39,11 @@ struct MuseLoopChecksMain {
             OutputViewerChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--cao-tui") {
+            // 只跑内置终端里 CAO 终端界面的检查（票 #42）。
+            CAOTUIChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--hc-client") {
             // 只跑 herdr-core 客户端检查（票 #43）。
             HCClientChecks.run(runner)
@@ -272,6 +277,8 @@ struct MuseLoopChecksMain {
         OutputViewerChecks.run(runner)
         // 票 #8：启动耗时与常驻内存基线（真拉起打包好的 App 量数字）。
         StartupPerfChecks.run(runner)
+        // 票 #42：内置终端里 CAO 终端界面的检查（真 cao tui、真伪终端）。
+        CAOTUIChecks.run(runner)
         exit(runner.report())
     }
 
