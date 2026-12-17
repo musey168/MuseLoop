@@ -36,7 +36,12 @@ public struct CAOPlanApprovalRefusal: Equatable, Sendable {
               let kind = Kind(rawValue: rawKind) else {
             return nil
         }
-        let planID = caoError.detailMeta["plan_id"].flatMap { $0.isEmpty ? nil : $0 }
+        // 票 #48：null 的 plan_id 不能变成字符串 "null" 这样的假标识。
+        let planID = caoError.detailMeta["plan_id"].flatMap { value -> String? in
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty || trimmed == "null" || trimmed == "<null>" { return nil }
+            return trimmed
+        }
         return CAOPlanApprovalRefusal(
             kind: kind,
             planID: planID,

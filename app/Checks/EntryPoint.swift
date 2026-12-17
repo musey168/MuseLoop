@@ -39,6 +39,11 @@ struct MuseLoopChecksMain {
             MachineChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--guard-cases") {
+            // 只跑拦事故用例与静默失败专项的检查（票 #48）。
+            GuardCaseChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-map") {
             // 只跑终端映射的检查（票 #44）。
             TerminalMapChecks.run(runner)
@@ -153,6 +158,8 @@ struct MuseLoopChecksMain {
         InboxChecks.run(runner)
         // 票 #14：断线重连与静默失败防护的检查（真终端、真 agent）。
         TerminalReconnectChecks.run(runner)
+        // 票 #48：拦事故用例（五个最容易悄悄算错的角落）。
+        GuardCaseChecks.run(runner)
         exit(runner.report())
     }
 

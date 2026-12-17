@@ -21,7 +21,10 @@ final class SessionListModel: ObservableObject {
     /// 读映射失败时的说明（人话）。CAO 列表本身不受影响。
     @Published private(set) var mapErrorMessage: String?
     /// 每个 terminal 的未读消息数（票 #20）。
-    @Published private(set) var inboxUnreadCounts: [String: Int] = [:]
+    ///
+    /// 票 #48：值是「条数 + 这个数可不可信」：读不到时是 .unknown，
+    /// 不能当成 0 条（那是把「不知道」说成「没有」）。
+    @Published private(set) var inboxUnread: [String: CAOInboxUnread] = [:]
 
     private let listClient: CAOSessionListClient
     /// 终端映射的数据源。缺省连真实的 cao-server 与真实的 hc。
@@ -165,22 +168,22 @@ final class SessionListModel: ObservableObject {
         lastInboxUnreadRefresh = now
         let terminalIDs = displayTerminals.map { $0.caoTerminalID }
         guard !terminalIDs.isEmpty else {
-            inboxUnreadCounts = [:]
+            inboxUnread = [:]
             return
         }
         let client = inboxClient
         let readIDs = stateStore.load().readInboxMessageIDSet
         Task { [weak self] in
-            var counts: [String: Int] = [:]
+            var counts: [String: CAOInboxUnread] = [:]
             for terminalID in terminalIDs {
-                let fetched = try? await Task.detached {
-                    try client.fetchMessages(terminalID: terminalID, limit: 50)
+                // 读不到就记成「读不到」，不能当成 0 条（票 #48）。
+                let unread = await Task.detached {
+                    client.fetchUnread(terminalID: terminalID, readMessageIDs: readIDs)
                 }.value
-                guard let messages = fetched else { continue }
-                counts[terminalID] = messages.filter { !readIDs.contains($0.id) }.count
+                counts[terminalID] = unread
             }
             await MainActor.run {
-                self?.inboxUnreadCounts = counts
+                self?.inboxUnread = counts
             }
         }
     }

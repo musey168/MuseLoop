@@ -90,6 +90,11 @@ public struct CAOError: Error, CustomStringConvertible {
             for (key, value) in dict {
                 if let text = value as? String {
                     meta[key] = text
+                } else if value is NSNull {
+                    // 票 #48：null 是「没有这个值」，不是字符串 "null"。
+                    // 服务端冻结失败时 plan_id 就是 null：把它变成字符串会得到一个
+                    // 看起来能批准的假标识（「批准 null」只会批准错东西或者直接失败）。
+                    continue
                 } else {
                     meta[key] = String(describing: value)
                 }

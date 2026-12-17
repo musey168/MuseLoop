@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 /// 一次审批决定。
 ///
@@ -100,7 +101,124 @@ public struct WorkflowApprovalLedger: Sendable {
 
     /// 全部决定（按写入顺序，最新的在最后）。
     public func decisions() -> [WorkflowApprovalDecision] {
-        guard let data = try? Data(contentsOf: fileURL),
+        guard let data = try? readLocked() else { return [] }
+        return WorkflowApprovalLedger.parse(data)
+    }
+
+    /// 某个计划最近一次决定。
+    public func decision(forPlanID planID: String) -> WorkflowApprovalDecision? {
+        decisions().last { $0.planID == planID }
+    }
+
+    /// 记一条决定。写文件失败就抛错：拒绝没记下来是不能装作记下了的。
+    ///
+    /// 票 #48：「读旧内容—加一条—写回去」这一整段必须锁住同一个文件。
+    /// 不锁的话两次写撞在一起，后写的那份会把先写的那份覆盖掉：
+    /// 「拒绝过这个计划」这件事就凭空没了（静默失败）。
+    public func record(_ decision: WorkflowApprovalDecision) throws {
+        let directory = fileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let fd = try openLocked()
+        defer { close(fd) }
+        var all = WorkflowApprovalLedger.parse(WorkflowApprovalLedger.readAll(fd))
+        all.append(decision)
+        let payload: [String: Any] = ["decisions": all.map(WorkflowApprovalLedger.encode)]
+        let data = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
+        _ = ftruncate(fd, 0)
+        _ = lseek(fd, 0, SEEK_SET)
+        try WorkflowApprovalLedger.writeAll(fd, data)
+    }
+
+    // MARK: - 内部实现
+
+    /// 读台账文件。读的时候也上锁：不然可能读到别人写了一半的文件。
+    private func readLocked() throws -> Data {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return Data() }
+        let fd = open(fileURL.path, O_RDONLY)
+        guard fd >= 0 else {
+            throw OperationError(
+                location: "审批台账 " + fileURL.path,
+                usage: "台账文件要在本机可读",
+                nextStep: "检查目录权限后重试",
+                cause: "打不开台账文件：" + String(cString: strerror(errno))
+            )
+        }
+        defer { close(fd) }
+        while flock(fd, LOCK_SH) != 0 {
+            if errno == EINTR { continue }
+            throw OperationError(
+                location: "审批台账 " + fileURL.path,
+                usage: "台账文件要在本机可读",
+                nextStep: "检查目录权限后重试",
+                cause: "锁不住台账文件：" + String(cString: strerror(errno))
+            )
+        }
+        return WorkflowApprovalLedger.readAll(fd)
+    }
+
+    /// 打开台账文件并加写锁（锁到关掉句柄为止）。
+    private func openLocked() throws -> Int32 {
+        let fd = open(fileURL.path, O_RDWR | O_CREAT, 0o644)
+        guard fd >= 0 else {
+            throw OperationError(
+                location: "审批台账 " + fileURL.path,
+                usage: "台账文件要在本机可写",
+                nextStep: "检查目录权限后重试",
+                cause: "打不开台账文件：" + String(cString: strerror(errno))
+            )
+        }
+        while flock(fd, LOCK_EX) != 0 {
+            if errno == EINTR { continue }
+            let reason = String(cString: strerror(errno))
+            close(fd)
+            throw OperationError(
+                location: "审批台账 " + fileURL.path,
+                usage: "台账文件要在本机可写",
+                nextStep: "检查目录权限后重试",
+                cause: "锁不住台账文件：" + reason
+            )
+        }
+        return fd
+    }
+
+    /// 把一个文件描述符里的内容全部读出来。
+    private static func readAll(_ fd: Int32) -> Data {
+        var data = Data()
+        let capacity = 8192
+        var buffer = [UInt8](repeating: 0, count: capacity)
+        while true {
+            let count = buffer.withUnsafeMutableBytes { pointer in
+                Darwin.read(fd, pointer.baseAddress, capacity)
+            }
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
+
+    /// 把数据全部写进一个文件描述符。
+    private static func writeAll(_ fd: Int32, _ data: Data) throws {
+        try data.withUnsafeBytes { pointer in
+            guard let base = pointer.baseAddress else { return }
+            var offset = 0
+            while offset < pointer.count {
+                let written = Darwin.write(fd, base.advanced(by: offset), pointer.count - offset)
+                if written <= 0 {
+                    throw OperationError(
+                        location: "审批台账 " + URL(fileURLWithPath: "/").path,
+                        usage: "台账文件要在本机可写",
+                        nextStep: "检查磁盘空间与目录权限后重试",
+                        cause: "写台账文件失败"
+                    )
+                }
+                offset += written
+            }
+        }
+    }
+
+    /// 解析台账文件的内容。坏掉就当没有记录，不让界面因此崩掉。
+    private static func parse(_ data: Data) -> [WorkflowApprovalDecision] {
+        guard !data.isEmpty,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let rows = object["decisions"] as? [[String: Any]] else {
             return []
@@ -119,22 +237,6 @@ public struct WorkflowApprovalLedger: Sendable {
                 note: row["note"] as? String ?? ""
             )
         }
-    }
-
-    /// 某个计划最近一次决定。
-    public func decision(forPlanID planID: String) -> WorkflowApprovalDecision? {
-        decisions().last { $0.planID == planID }
-    }
-
-    /// 记一条决定。写文件失败就抛错：拒绝没记下来是不能装作记下了的。
-    public func record(_ decision: WorkflowApprovalDecision) throws {
-        var all = decisions()
-        all.append(decision)
-        let payload: [String: Any] = ["decisions": all.map(WorkflowApprovalLedger.encode)]
-        let data = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])
-        let directory = fileURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try data.write(to: fileURL, options: .atomic)
     }
 
     /// 一条决定写成 JSON 里的字典。
