@@ -214,8 +214,9 @@ public struct HCTerminal {
 
 /// 一个 hc 模板：名字、说明、启动命令。
 ///
-/// 模板是 `~/.config/herdr-core/templates/<name>.md`：frontmatter 里写
-/// `name` / `description` / `command`，正文是给 agent 的第一条消息。
+/// 模板是 `~/.config/herdr-core/templates/<name>.md`：frontmatter 是逐行的
+/// `键: 值`（`command` 必填，还有 `description` / `ready` / `submit` / `stop`），
+/// 正文是给 agent 的第一条消息。名字取文件名。
 public struct HCTemplate: Equatable, Sendable, Identifiable {
     /// 模板名（文件名去掉 .md）。用它启动。
     public let name: String

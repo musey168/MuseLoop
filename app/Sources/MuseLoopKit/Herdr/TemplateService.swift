@@ -2,8 +2,9 @@ import Foundation
 
 /// 模板服务：列 hc 模板、按模板起 terminal。
 ///
-/// 模板住在 `~/.config/herdr-core/templates/<name>.md`（frontmatter 写
-/// `name` / `description` / `command`，正文是给 agent 的第一条消息）。
+/// 模板住在 `~/.config/herdr-core/templates/<name>.md`：frontmatter 是逐行的
+/// `键: 值`（`command` 必填，还有 `description` / `ready` / `submit` / `stop`），
+/// 正文是给 agent 的第一条消息。模板名取文件名（frontmatter 里的 name 不作数）。
 /// 这个服务只做两件事：读清单、起 terminal。传输层还是票 #43 的 HCClient。
 public struct TemplateService {
     /// herdr-core 客户端。
@@ -26,14 +27,16 @@ public struct TemplateService {
     ///   - cwd: 工作目录。
     ///   - terminalName: 给 terminal 起的名字（1-32 个 a-z 0-9 - _）。
     ///   - keep: 失落后是否原地恢复。
-    /// - Returns: 起好的 terminal（含地址与状态）。
+    ///   - startTimeout: 等 agent 就绪的上限（秒）。
+    /// - Returns: 起好的 terminal（含地址、状态，以及第一条消息有没有送出去）。
     @discardableResult
     public func start(
         template: HCTemplate,
         task: String? = nil,
         cwd: String? = nil,
         terminalName: String? = nil,
-        keep: Bool = false
+        keep: Bool = false,
+        startTimeout: TimeInterval = HCClient.templateStartTimeout
     ) throws -> HCTerminal {
         guard template.isUsable else {
             throw OperationError(
@@ -48,7 +51,8 @@ public struct TemplateService {
             task: task,
             cwd: cwd,
             terminalName: terminalName,
-            keep: keep
+            keep: keep,
+            startTimeout: startTimeout
         )
         Logger.shared.log(
             .info,
