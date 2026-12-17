@@ -14,6 +14,16 @@ struct MuseLoopChecksMain {
             CAOClientChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-render") {
+            // 只跑终端渲染的实测检查：验收时不用等整套护栏。
+            TerminalRenderChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--dependencies") {
+            // 只跑依赖清单检查。
+            DependencyInventoryChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
@@ -21,6 +31,9 @@ struct MuseLoopChecksMain {
         LoggingChecks.run(runner)
         GuardrailChecks.run(runner)
         CAOClientChecks.run(runner)
+        // 票 #7：终端渲染实测检查与依赖清单检查。
+        TerminalRenderChecks.run(runner)
+        DependencyInventoryChecks.run(runner)
         exit(runner.report())
     }
 
