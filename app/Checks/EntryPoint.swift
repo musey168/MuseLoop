@@ -27,6 +27,7 @@ struct MuseLoopChecksMain {
         GuardrailChecks.run(runner)
         CAOClientChecks.run(runner)
         SessionListChecks.run(runner)
+        CodexLoginChecks.run(runner)
         exit(runner.report())
     }
 
