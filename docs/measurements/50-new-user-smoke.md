@@ -193,8 +193,8 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 | 指标 | 数字 |
 | --- | --- |
 | 文档篇数 | 22（含本票新增的 1 篇） |
-| 文档总字节 | 78,704（剔除本票新增的 16,449 后为 62,255） |
-| 最大的一篇 | 本票新增的 `docs/measurements/50-new-user-smoke.md` 16,449 字节；仓库原有最大的是 `docs/measurements/startup-memory-baseline.md` 5,982 字节 |
+| 文档总字节 | 78,735（剔除本票新增的这一篇 16,480 后为 62,255） |
+| 最大的一篇 | 本票新增的这一篇（约 16.5 KB，它自己就是这份交付说明）；仓库原有最大的是 `docs/measurements/startup-memory-baseline.md` 5,982 字节 |
 | 从未被仓库内任何文件引用 | 2 篇（本票新增的这篇 + 票 #8 的 `startup-memory-baseline.md`） |
 
 分类结论：
@@ -212,7 +212,7 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 
 | 文档 | 字节 | 说明 |
 | --- | --- | --- |
-| `docs/measurements/50-new-user-smoke.md` | 16,449 | 本票新增。验收报告的引用方是交付说明（回执）与人，不是代码 |
+| `docs/measurements/50-new-user-smoke.md` | 16,480 | 本票新增。验收报告的引用方是交付说明（回执）与人，不是代码 |
 | `docs/measurements/startup-memory-baseline.md` | 5,982 | 票 #8 新增；数字靠 `scripts/startup-perf.sh` 现跑现看 |
 
 （在合进 `origin/merge-train-2` 最新 tip 之前，另有 5 篇在仓库内无人引用：
