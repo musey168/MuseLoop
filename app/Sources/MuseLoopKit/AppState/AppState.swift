@@ -63,6 +63,11 @@ public struct AppState: Codable, Equatable, Sendable {
     /// 所以「读过」这件事记在 App 状态里：看过收件箱就记下消息标识。
     /// nil 表示还没读过任何消息（老版本的状态文件没有这个字段）。
     public var readInboxMessageIDs: [String]?
+    /// 提示词预设（票 #38）：常用的任务原文，一键填进任务输入框。
+    ///
+    /// 存在 App 状态里而不是 CAO：预设是界面偏好，不是编排状态。
+    /// nil 表示还没有预设（老版本的状态文件没有这个字段）。
+    public var promptPresets: [PromptPreset]?
 
     public init(
         windowFrame: WindowFrame? = nil,
@@ -70,7 +75,8 @@ public struct AppState: Codable, Equatable, Sendable {
         recentSessionName: String? = nil,
         recentTerminal: RecentTerminalRef? = nil,
         pendingTerminalID: String? = nil,
-        readInboxMessageIDs: [String]? = nil
+        readInboxMessageIDs: [String]? = nil,
+        promptPresets: [PromptPreset]? = nil
     ) {
         self.windowFrame = windowFrame
         self.selectedTab = selectedTab
@@ -78,11 +84,17 @@ public struct AppState: Codable, Equatable, Sendable {
         self.recentTerminal = recentTerminal
         self.pendingTerminalID = pendingTerminalID
         self.readInboxMessageIDs = readInboxMessageIDs
+        self.promptPresets = promptPresets
     }
 
     /// 读过的 inbox 消息标识集合。
     public var readInboxMessageIDSet: Set<String> {
         Set(readInboxMessageIDs ?? [])
+    }
+
+    /// 提示词预设列表（没有就是空）。
+    public var promptPresetList: [PromptPreset] {
+        promptPresets ?? []
     }
 
     /// 空状态：第一次启动时用这个。

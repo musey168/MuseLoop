@@ -29,16 +29,22 @@ final class TaskDeliveryModel: ObservableObject {
     @Published private(set) var spawnedWorkers: [CAOTerminalSummary] = []
     /// 正在等 worker 出现。
     @Published private(set) var isWatching = false
+    /// 提示词预设（票 #38）：常用的任务原文，一键填进任务输入框。
+    @Published private(set) var presets: [PromptPreset] = []
 
     private let listClient: CAOSessionListClient
     private let delivery: CAOTaskDelivery
+    /// 预设存在 App 状态里（不进 CAO）。
+    private let presetStore: PromptPresetStore
 
     init(
         listClient: CAOSessionListClient = CAOSessionListClient(),
-        delivery: CAOTaskDelivery = CAOTaskDelivery()
+        delivery: CAOTaskDelivery = CAOTaskDelivery(),
+        presetStore: PromptPresetStore = PromptPresetStore()
     ) {
         self.listClient = listClient
         self.delivery = delivery
+        self.presetStore = presetStore
     }
 
     /// 能不能发：有目标、有文字、不在发送中。
@@ -73,6 +79,58 @@ final class TaskDeliveryModel: ObservableObject {
         result = nil
         spawnedWorkers = []
         isWatching = false
+    }
+
+    // MARK: - 提示词预设（票 #38）
+
+    /// 读一遍预设（App 状态）。
+    func loadPresets() {
+        presets = presetStore.load()
+    }
+
+    /// 把一条预设填进任务输入框。
+    ///
+    /// 内容原样填入：多行、引号、中文都不改写（这里只赋值，不 trim、不转义）。
+    func insertPreset(_ preset: PromptPreset) {
+        taskText = preset.text
+        Logger.shared.log(
+            .info,
+            "prompt_preset.insert",
+            "把提示词预设填进了任务输入框",
+            fields: ["subject": "prompt-preset", "chars": String(preset.text.count)]
+        )
+    }
+
+    /// 把当前任务文字存成预设。
+    ///
+    /// 名字为空或任务文字为空就不存（返回 nil）。同名预设被覆盖（和 CAO Web UI 一致）。
+    /// 存进去的文字是原样的：只是拿它判空，不改内容。
+    @discardableResult
+    func savePreset(label: String) -> PromptPreset? {
+        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        guard !taskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        guard let preset = presetStore.save(label: name, text: taskText) else { return nil }
+        presets = presetStore.load()
+        Logger.shared.log(
+            .info,
+            "prompt_preset.saved",
+            "存了一条提示词预设",
+            fields: ["subject": "prompt-preset", "count": String(presets.count)]
+        )
+        return preset
+    }
+
+    /// 删掉一条预设。
+    func deletePreset(id: String) {
+        guard presetStore.delete(id: id) else { return }
+        presets = presetStore.load()
+        Logger.shared.log(
+            .info,
+            "prompt_preset.deleted",
+            "删掉了一条提示词预设",
+            fields: ["subject": "prompt-preset", "count": String(presets.count)]
+        )
     }
 
     /// 把任务送进选中的 terminal。

@@ -15,6 +15,12 @@ struct TaskDeliveryView: View {
     /// 关掉这个界面时调用。
     var onClose: (() -> Void)?
     private let palette: BrandPalette
+    /// 预设面板是不是展开着。
+    @State private var showPresets = false
+    /// 「存为预设」这一行是不是展开着。
+    @State private var showSaveRow = false
+    /// 新预设的名字。
+    @State private var newPresetLabel = ""
 
     init(model: TaskDeliveryModel, onClose: (() -> Void)? = nil, palette: BrandPalette? = nil) {
         self.model = model
@@ -33,7 +39,10 @@ struct TaskDeliveryView: View {
         .padding(12)
         .frame(width: 560, height: 460)
         .background(palette.color(for: .canvas))
-        .onAppear { model.load() }
+        .onAppear {
+            model.load()
+            model.loadPresets()
+        }
     }
 
     private var header: some View {
@@ -76,6 +85,7 @@ struct TaskDeliveryView: View {
             Text("任务")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
+            presetBar
             TextEditor(text: $model.taskText)
                 .font(.system(size: 12, design: .monospaced))
                 .frame(height: 140)
@@ -91,7 +101,88 @@ struct TaskDeliveryView: View {
                 .font(.system(size: 12, weight: .semibold))
                 .disabled(!model.canSend)
             }
+            if showSaveRow {
+                savePresetRow
+            }
+            if showPresets {
+                presetList
+            }
         }
+    }
+
+    /// 预设这一排按钮。
+    private var presetBar: some View {
+        HStack(spacing: 8) {
+            Button("预设") {
+                showPresets.toggle()
+            }
+            .font(.system(size: 12))
+            Button("存为预设") {
+                showSaveRow.toggle()
+                if showSaveRow {
+                    newPresetLabel = ""
+                    showPresets = false
+                }
+            }
+            .font(.system(size: 12))
+            .disabled(model.taskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Spacer()
+            Text(model.presets.isEmpty ? "还没有预设" : "已有 " + String(model.presets.count) + " 条预设")
+                .font(.system(size: 10))
+                .foregroundColor(palette.color(for: .muted))
+        }
+    }
+
+    /// 存新预设的一行：名字 + 保存 / 取消。
+    private var savePresetRow: some View {
+        HStack(spacing: 6) {
+            TextField("预设名字", text: $newPresetLabel)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12))
+            Button("保存") {
+                if model.savePreset(label: newPresetLabel) != nil {
+                    showSaveRow = false
+                    newPresetLabel = ""
+                    showPresets = true
+                }
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .disabled(newPresetLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("取消") {
+                showSaveRow = false
+                newPresetLabel = ""
+            }
+            .font(.system(size: 12))
+        }
+    }
+
+    /// 预设列表：点名字填进任务输入框，点「删」删掉这条。
+    private var presetList: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if model.presets.isEmpty {
+                Text("还没有预设。写好任务文字后点「存为预设」。")
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+            } else {
+                ForEach(model.presets) { preset in
+                    HStack(spacing: 6) {
+                        Button(action: { model.insertPreset(preset) }) {
+                            Text(preset.label)
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        .help(preset.text)
+                        Spacer()
+                        Button("删") {
+                            model.deletePreset(id: preset.id)
+                        }
+                        .font(.system(size: 11))
+                    }
+                }
+            }
+        }
+        .frame(maxHeight: 110, alignment: .top)
     }
 
     /// 结果：成功、失败、派出来的 worker，都明说。

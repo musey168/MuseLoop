@@ -134,6 +134,11 @@ struct MuseLoopChecksMain {
             FlowListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--memory-graph") {
+            // 只跑 memory 关系图的检查（票 #26）。
+            MemoryGraphChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--new-session") {
             // 只跑新建 CAO session 的检查。
             NewSessionChecks.run(runner)
@@ -157,6 +162,11 @@ struct MuseLoopChecksMain {
         if arguments.contains("--task-delivery") {
             // 只跑「给 conductor 发任务」的检查（票 #19）。
             TaskDeliveryChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--prompt-presets") {
+            // 只跑提示词预设的检查（票 #38）。
+            PromptPresetChecks.run(runner)
             exit(runner.report())
         }
         BrandPaletteChecks.run(runner)
@@ -205,6 +215,8 @@ struct MuseLoopChecksMain {
         SettingsChecks.run(runner)
         // 票 #25：memory 列表、搜索与导出的检查。
         MemoryChecks.run(runner)
+        // 票 #26：memory 关系图的检查。
+        MemoryGraphChecks.run(runner)
         // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
         TerminalViewChecks.run(runner)
         // 票 #21：菜单栏常驻与窗口生命周期的检查。
@@ -223,6 +235,8 @@ struct MuseLoopChecksMain {
         FleetChecks.run(runner)
         // 票 #17：终端流性能基线（真终端、真渲染器、真延迟与内存数字）。
         TerminalPerfChecks.run(runner)
+        // 票 #38：提示词预设的检查（真 App 状态文件、真预设存取）。
+        PromptPresetChecks.run(runner)
         exit(runner.report())
     }
 
