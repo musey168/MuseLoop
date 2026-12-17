@@ -206,6 +206,14 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--output-viewer-check") {
+            // 无界面跑一遍输出查看器（票 #16）：真读输出、真读范围、真灌大输出量耗时。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = OutputViewerSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--new-session-check") {
             // 无界面真建一个 session：走 App 自己那条路（CAOClient → POST /sessions），
             // 打印真实结果后收尾删掉，不给别人的 CAO 留垃圾。
