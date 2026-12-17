@@ -79,6 +79,8 @@
 | `app.self_check` | App 跑自检后退出 |
 | `app.window_check` | 窗口自检完成 |
 | `daemon.probe` | 探活 CAO daemon |
+| `daemon.launch` | 拉起没在运行的 daemon（票 #3） |
+| `daemon.restart` | 重启 daemon（票 #3） |
 | `daemon.drill` | 故障演练：人为停掉 daemon |
 | `session.create` | 新建 CAO session |
 | `session.create.accepted` | 已受理新建请求 |
@@ -119,7 +121,8 @@ tail -10 ~/Library/Logs/MuseLoop/museloop.log
 | `app/Sources/MuseLoopKit/Logging/LogStore.swift` | 日志文件位置 |
 | `app/Sources/MuseLoopKit/Logging/Logger.swift` | 写日志、开请求、记失败 |
 | `app/Sources/MuseLoopKit/Logging/OperationError.swift` | 错误的四件套字段 |
-| `app/Sources/MuseLoopKit/Backend/DaemonHealth.swift` | daemon 真实探活与错误说明 |
+| `app/Sources/MuseLoopKit/Backend/DaemonHealth.swift` | daemon 真实探活与错误说明（HTTP 探活唯一实现，票 #3 的 HTTP 探活也走它） |
+| `app/Sources/MuseLoopKit/Daemons/DaemonSupervisor.swift` | daemon 拉起与常驻：探活、LaunchAgent 托管、重启（票 #3） |
 
 用法：
 

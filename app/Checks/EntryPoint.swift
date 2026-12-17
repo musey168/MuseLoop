@@ -11,6 +11,8 @@ struct MuseLoopChecksMain {
         let runner = CheckRunner()
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
+        // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
+        DaemonChecks.run(runner)
         LoggingChecks.run(runner)
         GuardrailChecks.run(runner)
         exit(runner.report())
