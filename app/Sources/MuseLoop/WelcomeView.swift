@@ -6,6 +6,8 @@ import MuseLoopKit
 struct WelcomeView: View {
     @ObservedObject var daemonModel: DaemonStatusModel
     @StateObject private var sessionListModel = SessionListModel()
+    /// 正在看的 terminal（点开它就看它的实时画面）。
+    @State private var openedTerminal: CAOTerminalSummary?
     private let palette: BrandPalette
 
     init(daemonModel: DaemonStatusModel, palette: BrandPalette? = nil) {
@@ -31,7 +33,11 @@ struct WelcomeView: View {
             DaemonStatusView(model: daemonModel, palette: palette)
 
             // 首页直接列出所有 CAO session 与 terminal，带各自的原生状态。
-            SessionListView(model: sessionListModel, palette: palette)
+            SessionListView(
+                model: sessionListModel,
+                onOpenTerminal: { openedTerminal = $0 },
+                palette: palette
+            )
         }
         .frame(minWidth: 620, minHeight: 520)
         .padding(32)
@@ -44,6 +50,15 @@ struct WelcomeView: View {
         }
         .onDisappear {
             sessionListModel.stop()
+        }
+        .sheet(item: $openedTerminal) { terminal in
+            // 终端实时画面（只读）。
+            TerminalDetailView(
+                model: TerminalDetailModel(terminalID: terminal.id),
+                terminal: terminal,
+                palette: palette
+            )
+            .frame(minWidth: 640, minHeight: 460)
         }
     }
 }

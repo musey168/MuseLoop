@@ -65,6 +65,40 @@ struct MuseLoopApp: App {
             print(SelfCheckReport.sessionListUIJSON(model))
             exit(model.errorMessage == nil ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--terminal-check") {
+            // 无界面跑一遍终端实时画面：真连 cao-server 的终端 WebSocket，收真字节，渲染成画面后打印。
+            let wanted = SelfCheckReport.terminalIDArgument()
+            // AppKit 的视图要在主线程上建，所以先在主线程把应用对象准备好。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let box = CollectedBox()
+            let done = DispatchSemaphore(value: 0)
+            Thread.detachNewThread {
+                Task {
+                    box.store(await TerminalSelfCheck.collect(terminalID: wanted))
+                    done.signal()
+                }
+            }
+            done.wait()
+            let collected = box.value ?? TerminalSelfCheck.Collected()
+            let screen = TerminalScreen(cols: 100, rows: 30)
+            screen.feed(collected.bytes)
+            let rendered = TerminalSelfCheck.renderWithAppKitView(bytes: collected.bytes)
+            let wideChar = TerminalSelfCheck.verifyWideCharInAppKitView()
+            // 用界面上真正的数据源（TerminalDetailModel）再跑一遍，看它是否连上并在收流。
+            let model = TerminalSelfCheck.runModelCheck(terminalID: collected.terminalID, seconds: 4)
+            let result = TerminalSelfCheck.report(
+                collected: collected,
+                screen: screen,
+                viewRows: rendered.rows,
+                viewWidths: rendered.widths,
+                viewError: rendered.error,
+                wideChar: wideChar,
+                model: model
+            )
+            print(result.json)
+            exit(result.ok ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--new-session-check") {
             // 无界面真建一个 session：走 App 自己那条路（CAOClient → POST /sessions），
             // 打印真实结果后收尾删掉，不给别人的 CAO 留垃圾。
@@ -284,6 +318,20 @@ extension SelfCheckReport {
             "windowTitles": titles
         ]
         return jsonText(payload)
+    }
+
+    /// 终端实时画面自检：把要测的 terminal id 从命令行参数里取出来（可选）。
+    static func terminalIDArgument() -> String? {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: "--terminal-check"), index + 1 < arguments.count else {
+            return nil
+        }
+        return arguments[index + 1]
+    }
+
+    /// 终端自检的 JSON 输出。
+    static func terminalJSON(_ payload: [String: Any]) -> String {
+        jsonText(payload)
     }
 
     /// daemon 状态自检信息。
