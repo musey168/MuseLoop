@@ -19,22 +19,33 @@ final class TerminalDetailModel: ObservableObject {
 
     /// 当前状态。
     @Published private(set) var state: State = .connecting
+    /// 画面是从哪儿回看回来的（hc 屏幕 / CAO 文字记录 / 没有）。
+    @Published private(set) var restoredFrom: String?
     /// 字节缓冲区：收包线程写，界面线程读。
     let output = TerminalOutput()
 
     private let terminalID: String
     private let streamClient: TerminalStreamClient
+    /// 回看画面的数据源：重开 App 时先把之前的画面取回来。
+    private let restorer: TerminalSnapshotRestorer
     private var task: Task<Void, Never>?
 
-    init(terminalID: String, streamClient: TerminalStreamClient = TerminalStreamClient()) {
+    init(
+        terminalID: String,
+        streamClient: TerminalStreamClient = TerminalStreamClient(),
+        restorer: TerminalSnapshotRestorer = TerminalSnapshotRestorer()
+    ) {
         self.terminalID = terminalID
         self.streamClient = streamClient
+        self.restorer = restorer
     }
 
     /// 开始连。
     func start() {
         guard task == nil else { return }
         state = .connecting
+        // 先回看：把关 App 之前的那一屏取回来，界面上立刻能看到东西。
+        restoreSnapshot()
         let output = self.output
         let terminalID = self.terminalID
         let streamClient = self.streamClient
@@ -69,6 +80,27 @@ final class TerminalDetailModel: ObservableObject {
     func stop() {
         task?.cancel()
         task = nil
+    }
+
+    /// 回看画面：先问 herdr-core 要屏幕，没有就问 CAO 要文字记录。
+    private func restoreSnapshot() {
+        let terminalID = self.terminalID
+        let restorer = self.restorer
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let snapshot = restorer.restore(terminalID: terminalID)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.restoredFrom = snapshot.source
+                guard !snapshot.isEmpty else { return }
+                self.output.append(Array(snapshot.text.utf8))
+                Logger.shared.log(
+                    .info,
+                    "terminal.snapshot.restored",
+                    "回看画面：" + snapshot.source,
+                    fields: ["subject": "museloop-app", "terminal": String(terminalID.prefix(8))]
+                )
+            }
+        }
     }
 
     /// 把错误翻成人话。

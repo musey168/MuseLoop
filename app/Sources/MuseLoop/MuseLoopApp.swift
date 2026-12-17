@@ -9,6 +9,10 @@ import MuseLoopKit
 @main
 struct MuseLoopApp: App {
     @StateObject private var daemonModel = DaemonStatusModel()
+    /// 菜单栏与窗口生命周期（票 #21）。
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    /// 窗口布局的记录与恢复。
+    private let layout = WindowLayoutController()
 
     init() {
         // 启动就记一条：发生了什么、影响谁、从哪查，都在这一条里。
@@ -166,8 +170,26 @@ struct MuseLoopApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("MuseLoop") {
-            RootView(daemonModel: daemonModel)
+        // 用 Window（单窗口场景）而不是 WindowGroup：菜单栏的「打开主窗口」
+        // 要开回同一个窗口，不是新开一个。
+        Window("MuseLoop", id: "main") {
+            RootView(daemonModel: daemonModel, appDelegate: appDelegate)
+                .background(
+                    // 拿到真正的 NSWindow，才能记位置与恢复位置。
+                    WindowAccessor { window in
+                        layout.attach(to: window)
+                    }
+                )
+                .task {
+                    // 探针模式：真跑一遍「开窗 → 关窗 → 看 App 与 terminal 还在不在」。
+                    if LifecycleProbe.isEnabled {
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "MuseLoop" })
+                            ?? NSApp.windows.first(where: { $0.isVisible })
+                            ?? NSApp.windows.first
+                        LifecycleProbe.run(window: window, layout: layout, delegate: appDelegate)
+                    }
+                }
         }
         .windowResizability(.contentMinSize)
         .commands {

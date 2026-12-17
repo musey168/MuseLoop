@@ -50,6 +50,12 @@ struct TerminalDetailView: View {
             Text(statusText)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .muted))
+            // 画面从哪儿来的：回看（hc 屏幕 / CAO 文字记录）还是实时流。
+            if let restoredFrom = model.restoredFrom, !restoredFrom.isEmpty, restoredFrom != "none" {
+                Text("画面来自" + Self.sourceLabel(restoredFrom))
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+            }
             Spacer()
             Text(String(output.totalBytes) + " 字节")
                 .font(.system(size: 11, design: .monospaced))
@@ -62,6 +68,15 @@ struct TerminalDetailView: View {
         case .connecting: return "正在连接…"
         case .streaming: return "实时输出中"
         case .failed: return "已断开"
+        }
+    }
+
+    /// 回看来源的中文说法。
+    static func sourceLabel(_ source: String) -> String {
+        switch source {
+        case "hc-screen": return "herdr-core 屏幕回看"
+        case "cao-transcript": return "CAO 文字记录"
+        default: return source
         }
     }
 }
