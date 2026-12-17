@@ -263,6 +263,96 @@ public final class HCClient {
         return result
     }
 
+    // MARK: - 模板与 keep
+
+    /// 列 hc 模板（`~/.config/herdr-core/templates/<name>.md`）。
+    ///
+    /// 模板是「起一个什么角色的 agent」的现成配置：frontmatter 写
+    /// `name` / `description` / `command`，正文是给它的第一条消息。
+    public func templatesList() throws -> [HCTemplate] {
+        let object = try call("templates.list")
+        let raw = object["templates"] as? [[String: Any]] ?? []
+        return raw.compactMap { HCTemplate(json: $0) }
+    }
+
+    /// 起一个 terminal：跑一条命令。
+    ///
+    /// - Parameters:
+    ///   - argv: 命令与参数。argv[0] 是模板名时，herdr-core 会按模板起进程。
+    ///   - cwd: 工作目录。
+    ///   - name: terminal 名字（1-32 个 a-z 0-9 - _）。
+    ///   - labels: 标签。
+    ///   - keep: 失落后是否原地恢复。
+    ///   - timeout: 起进程时最多等多久（秒）。
+    public func terminalRun(
+        argv: [String],
+        cwd: String? = nil,
+        name: String? = nil,
+        labels: [String: String] = [:],
+        keep: Bool = false,
+        timeout: TimeInterval? = nil
+    ) throws -> HCTerminal {
+        var params: [String: Any] = ["argv": argv]
+        if let cwd { params["cwd"] = cwd }
+        if let name { params["name"] = name }
+        if !labels.isEmpty { params["labels"] = labels }
+        if keep { params["keep"] = true }
+        if let timeout { params["timeout"] = Int(timeout) }
+        let object = try call("terminal.run", params, timeout: timeout.map { $0 + 10 })
+        guard let terminal = HCTerminal(json: object) else {
+            throw OperationError(
+                location: "在 herdr-core 里起 terminal",
+                usage: "terminal.run 返回一个 terminal 对象，里面有 address、state、argv",
+                nextStep: "用 hc schema 核对当前 hc 版本的结构",
+                cause: "terminal.run 的结果里没有 address 字段"
+            )
+        }
+        return terminal
+    }
+
+    /// 按模板起一个 terminal。
+    ///
+    /// 模板名放在 argv[0]，任务作为 argv[1]：herdr-core 会起模板的命令，
+    /// 等 agent 准备好后把「模板正文 + 任务」作为第一条消息发进去。
+    ///
+    /// - Parameters:
+    ///   - name: 模板名（文件名去掉 .md）。
+    ///   - task: 这次要它做的事。可空。
+    ///   - cwd: 工作目录。
+    ///   - terminalName: 给这个 terminal 起的名字。
+    ///   - keep: 失落后是否原地恢复。
+    public func runTemplate(
+        name: String,
+        task: String? = nil,
+        cwd: String? = nil,
+        terminalName: String? = nil,
+        keep: Bool = false
+    ) throws -> HCTerminal {
+        var argv = [name]
+        if let task, !task.isEmpty {
+            argv.append(task)
+        }
+        return try terminalRun(argv: argv, cwd: cwd, name: terminalName, keep: keep)
+    }
+
+    /// 设置某个 terminal 的 keep：失落后在原地恢复。
+    ///
+    /// keep 的语义（hc 0.1.23 的 terminal.keep 说明）：
+    /// - 进程被信号打死（没有退出码）这类「丢失」，会在同一个 terminal 里重启一个 shell；
+    /// - 正常退出或显式 kill 是终态，不会恢复。
+    public func setKeep(_ address: String, keep: Bool) throws -> HCTerminal {
+        let object = try call("terminal.keep", ["terminal": address, "keep": keep])
+        guard let terminal = HCTerminal(json: object) else {
+            throw OperationError(
+                location: "设置 herdr-core terminal " + address + " 的 keep",
+                usage: "terminal.keep 返回一个 terminal 对象，里面的 keep 字段是设置结果",
+                nextStep: "用 hc schema 核对当前 hc 版本的结构",
+                cause: "terminal.keep 的结果里没有 address 字段"
+            )
+        }
+        return terminal
+    }
+
     // MARK: - 连接管理
 
     /// 客户端被释放时结束 hc connect 子进程，不留孤儿进程。

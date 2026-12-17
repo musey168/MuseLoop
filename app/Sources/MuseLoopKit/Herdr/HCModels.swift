@@ -120,6 +120,14 @@ public struct HCTerminal {
     public let argv: [String]
     /// 进程号。
     public let pid: Int?
+    /// 失落后是否原地恢复（keep）。true 时程序丢了会在同一个 terminal 里重启一个 shell。
+    public let keep: Bool
+    /// 用哪个 hc 模板起的（没有就是普通命令）。
+    public let template: String?
+    /// 程序为什么结束的（exited / signaled / killed…）。没结束就是 nil。
+    public let reason: String?
+    /// 程序是被哪个信号结束的。
+    public let signal: Int?
 
     public init(
         address: String,
@@ -129,7 +137,11 @@ public struct HCTerminal {
         cwd: String,
         labels: [String: String],
         argv: [String],
-        pid: Int?
+        pid: Int?,
+        keep: Bool = false,
+        template: String? = nil,
+        reason: String? = nil,
+        signal: Int? = nil
     ) {
         self.address = address
         self.name = name
@@ -139,6 +151,10 @@ public struct HCTerminal {
         self.labels = labels
         self.argv = argv
         self.pid = pid
+        self.keep = keep
+        self.template = template
+        self.reason = reason
+        self.signal = signal
     }
 
     /// 从 terminal 对象的 JSON 里解析。
@@ -167,7 +183,55 @@ public struct HCTerminal {
             cwd: json["cwd"] as? String ?? "",
             labels: labels,
             argv: json["argv"] as? [String] ?? [],
-            pid: (json["pid"] as? NSNumber)?.intValue
+            pid: (json["pid"] as? NSNumber)?.intValue,
+            keep: json["keep"] as? Bool ?? false,
+            template: json["template"] as? String,
+            reason: json["reason"] as? String,
+            signal: (json["signal"] as? NSNumber)?.intValue
+        )
+    }
+}
+
+/// 一个 hc 模板：名字、说明、启动命令。
+///
+/// 模板是 `~/.config/herdr-core/templates/<name>.md`：frontmatter 里写
+/// `name` / `description` / `command`，正文是给 agent 的第一条消息。
+public struct HCTemplate: Equatable, Sendable, Identifiable {
+    /// 模板名（文件名去掉 .md）。用它启动。
+    public let name: String
+    /// 模板说明：选角色时看的那句话。
+    public let description: String
+    /// 模板的启动命令。
+    public let command: String
+    /// 模板文件有问题时的说明（例如命令写错）。没有就是 nil。
+    public let error: String?
+
+    public init(
+        name: String,
+        description: String,
+        command: String,
+        error: String? = nil
+    ) {
+        self.name = name
+        self.description = description
+        self.command = command
+        self.error = error
+    }
+
+    /// 模板身份：名字。
+    public var id: String { name }
+
+    /// 这个模板能不能用：文件本身没报错。
+    public var isUsable: Bool { error == nil }
+
+    /// 从 templates.list 的 JSON 里解析。
+    public init?(json: [String: Any]) {
+        guard let name = json["name"] as? String, !name.isEmpty else { return nil }
+        self.init(
+            name: name,
+            description: json["description"] as? String ?? "",
+            command: json["command"] as? String ?? "",
+            error: json["error"] as? String
         )
     }
 }

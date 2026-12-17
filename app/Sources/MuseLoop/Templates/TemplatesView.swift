@@ -1,0 +1,216 @@
+import SwiftUI
+import MuseLoopKit
+
+/// 「模板」那一页：列 herdr-core 的模板，按模板起一个 terminal，并能给它开保活。
+///
+/// 模板住在 ~/.config/herdr-core/templates/<name>.md：一个角色该用什么命令、
+/// 第一句话说什么，都写在里面。界面只做两件事——挑一个模板、给它一件事。
+struct TemplatesView: View {
+    /// 数据源。
+    @ObservedObject var model: TemplatesModel
+    private let palette: BrandPalette
+
+    init(model: TemplatesModel, palette: BrandPalette? = nil) {
+        self.model = model
+        self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header
+            content
+        }
+        .padding(12)
+        .background(palette.color(for: .canvas))
+        .onAppear { model.refresh() }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text("hc 模板")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(palette.color(for: .ink))
+            Text("模板在 ~/.config/herdr-core/templates")
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+            Spacer()
+            Button("刷新") {
+                model.refresh()
+            }
+            .font(.system(size: 12))
+            .disabled(model.isLoading)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.state {
+        case .idle:
+            Text("还没读模板")
+                .font(.system(size: 12))
+                .foregroundColor(palette.color(for: .muted))
+        case .loading:
+            Text("正在读模板…")
+                .font(.system(size: 12))
+                .foregroundColor(palette.color(for: .muted))
+        case .empty:
+            VStack(alignment: .leading, spacing: 4) {
+                Text("还没有模板")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                Text("在 ~/.config/herdr-core/templates 里放一个 <名字>.md，frontmatter 写 name、description、command，正文写给它的第一条消息。")
+                    .font(.system(size: 12))
+                    .foregroundColor(palette.color(for: .muted))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 4) {
+                Text("读不到模板清单")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("重试") {
+                    model.refresh()
+                }
+                .font(.system(size: 12))
+            }
+        case .loaded:
+            VStack(alignment: .leading, spacing: 10) {
+                templateList
+                launcher
+                startedList
+            }
+        }
+    }
+
+    /// 模板清单：名字、说明、命令。
+    private var templateList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(model.templates) { template in
+                Button {
+                    model.selectedTemplateName = template.name
+                } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(template.name)
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .foregroundColor(palette.color(for: .ink))
+                        Text(template.description)
+                            .font(.system(size: 11))
+                            .foregroundColor(palette.color(for: .muted))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Text(template.command)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(palette.color(for: .muted))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(palette.color(for: .white))
+                }
+                .buttonStyle(.plain)
+                if let error = template.error, !error.isEmpty {
+                    Text(template.name + " 用不了：" + error)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                        .padding(.leading, 8)
+                }
+            }
+        }
+    }
+
+    /// 启动区：给模板一件事，然后起一个 terminal。
+    private var launcher: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("这次要它做的事")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                TextField("例如：只读地审一遍 app/Sources", text: $model.task)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12))
+                Button("启动") {
+                    model.start()
+                }
+                .font(.system(size: 12))
+                .disabled(model.selectedTemplate == nil)
+            }
+            HStack(spacing: 6) {
+                Text("工作目录")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                TextField("空 = 当前目录", text: $model.workingDirectory)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12))
+                if let message = model.statusMessage {
+                    Text(message)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                }
+            }
+        }
+    }
+
+    /// 起过的模板 terminal：地址、状态、保活开关。
+    @ViewBuilder
+    private var startedList: some View {
+        if !model.startedTerminals.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("这次起过的 terminal")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                ForEach(model.startedTerminals, id: \.address) { terminal in
+                    HStack(spacing: 8) {
+                        Text(terminal.address)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(palette.color(for: .ink))
+                        Text(terminal.state)
+                            .font(.system(size: 11))
+                            .foregroundColor(palette.color(for: .muted))
+                        if let template = terminal.template {
+                            Text(template)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundColor(palette.color(for: .muted))
+                        }
+                        Spacer()
+                        KeepSwitch(target: .hcAddress(terminal.address), initialKeep: terminal.keep, palette: palette)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 保活开关：一个 terminal 的 keep。
+struct KeepSwitch: View {
+    /// 数据源。
+    @StateObject private var model: KeepModel
+    private let palette: BrandPalette
+
+    init(target: KeepModel.Target, initialKeep: Bool = false, palette: BrandPalette? = nil) {
+        _model = StateObject(wrappedValue: KeepModel(target: target, initialKeep: initialKeep))
+        self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Toggle("保活", isOn: Binding(
+                get: { model.isOn },
+                set: { model.setKeep($0) }
+            ))
+            .toggleStyle(.checkbox)
+            .font(.system(size: 11))
+            .disabled(model.isWorking)
+            .onAppear { model.refresh() }
+            if let message = model.errorMessage {
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}

@@ -13,6 +13,8 @@ struct WelcomeView: View {
         case sessions
         /// workflow 与运行列表。
         case workflows
+        /// herdr-core 的模板。
+        case templates
         /// 系统页：CAO 命令行独有能力。
         case system
 
@@ -23,6 +25,7 @@ struct WelcomeView: View {
             switch self {
             case .sessions: return "会话"
             case .workflows: return "workflow"
+            case .templates: return "模板"
             case .system: return "系统页"
             }
         }
@@ -32,6 +35,7 @@ struct WelcomeView: View {
     @StateObject private var sessionListModel = SessionListModel()
     @StateObject private var workflowListModel = WorkflowListModel()
     @StateObject private var systemPageModel = SystemPageModel()
+    @StateObject private var templatesModel = TemplatesModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
     @State private var openedTerminal: CAOTerminalSummary?
@@ -77,6 +81,9 @@ struct WelcomeView: View {
             } else if tab == .workflows {
                 // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
                 WorkflowListView(model: workflowListModel, palette: palette)
+            } else if tab == .templates {
+                // 模板：herdr-core 的模板清单、按模板起 terminal、给 terminal 开保活。
+                TemplatesView(model: templatesModel, palette: palette)
             } else {
                 SystemPageView(model: systemPageModel, palette: palette)
             }
