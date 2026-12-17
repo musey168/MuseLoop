@@ -51,6 +51,14 @@ final class MemoryPanelModel: ObservableObject {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// 列表当前显示的那批记忆。
+    ///
+    /// 搜索模式是搜索命中，否则是全部条目。
+    /// 关系图的节点就用这一批，所以图上的节点与列表里看到的完全一致。
+    var displayedEntries: [CAOMemorySummary] {
+        isSearchMode ? searchHits : entries
+    }
+
     /// 列表里出现的所有作用域（去重、排序）。给过滤下拉用。
     var availableScopes: [String] {
         Array(Set(entries.map { $0.scope })).sorted()
