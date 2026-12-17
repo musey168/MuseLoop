@@ -13,6 +13,8 @@ struct ProfileListView: View {
     @StateObject private var createModel = ProfileCreateModel()
     @State private var isInstalling = false
     @State private var isCreating = false
+    /// 正在编辑的 profile（只有本地 store 里的能编辑）。
+    @State private var editingProfile: CAOAgentProfile?
 
     init(model: ProfileListModel, palette: BrandPalette? = nil) {
         self.model = model
@@ -34,6 +36,15 @@ struct ProfileListView: View {
         }
         .sheet(isPresented: $isCreating) {
             ProfileCreateView(model: createModel, palette: palette) { _ in
+                model.refresh()
+            }
+        }
+        .sheet(item: $editingProfile) { profile in
+            ProfileEditorView(
+                model: ProfileEditorModel(profileName: profile.name),
+                palette: palette
+            ) { _ in
+                // 存完刷新同一份列表，不另起一套。
                 model.refresh()
             }
         }
@@ -141,6 +152,12 @@ struct ProfileListView: View {
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .lineLimit(1)
+            }
+            if profile.source == "local" {
+                Button("编辑") {
+                    editingProfile = profile
+                }
+                .font(.system(size: 11))
             }
             Spacer()
         }
