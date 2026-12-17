@@ -5,8 +5,8 @@ import Foundation
 /// 三种可能：跑起来了、被服务端拦下等批准、或者别的失败。
 /// 拦下与失败分开，是因为拦下时人还有一个动作要做（批准或拒绝）。
 public enum CAOWorkflowStartOutcome: Equatable, Sendable {
-    /// 已经在跑。带着运行标识。
-    case started(runID: String)
+    /// 已经在跑。带着运行标识与运行状态。
+    case started(runID: String, state: String)
     /// 被服务端拦下：这个计划要人批准才能跑。
     case approvalRequired(CAOPlanApprovalRefusal)
     /// 别的失败，一句人话说明。
@@ -20,7 +20,7 @@ public enum CAOWorkflowStartOutcome: Equatable, Sendable {
 
     /// 跑起来了就返回运行标识，否则 nil。
     public var runID: String? {
-        if case .started(let runID) = self { return runID }
+        if case .started(let runID, _) = self { return runID }
         return nil
     }
 }
@@ -61,7 +61,7 @@ public struct CAOWorkflowApprovalService {
     ) -> CAOWorkflowStartOutcome {
         do {
             let ack = try workflowClient.submitRun(workflowName: workflowName, inputs: inputs)
-            return .started(runID: ack.runID)
+            return .started(runID: ack.runID, state: ack.state)
         } catch {
             if let refusal = CAOPlanApprovalRefusal.parse(error) {
                 Logger.shared.log(

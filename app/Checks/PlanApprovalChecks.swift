@@ -102,7 +102,7 @@ enum PlanApprovalChecks {
             let planID = refusal.planID ?? ""
             try require(!planID.isEmpty, "拿不到被拦下时的 plan_id")
             let outcome = service.approveAndStart(planID: planID, workflowName: approveFixtureName)
-            guard case .started(let runID) = outcome else {
+            guard case .started(let runID, _) = outcome else {
                 throw CheckFailure("批准后仍然没跑起来，结果是 " + describeOutcome(outcome))
             }
             runIDs.append(runID)
@@ -225,7 +225,7 @@ enum PlanApprovalChecks {
         runIDs: inout [String]
     ) -> CAOWorkflowStartOutcome {
         let outcome = service.startRun(workflowName: workflowName)
-        if case .started(let runID) = outcome {
+        if case .started(let runID, _) = outcome {
             runIDs.append(runID)
         }
         return outcome
@@ -267,7 +267,7 @@ enum PlanApprovalChecks {
     /// 把结果翻成人话。
     private static func describeOutcome(_ outcome: CAOWorkflowStartOutcome) -> String {
         switch outcome {
-        case .started(let runID): return "已启动 " + runID
+        case .started(let runID, let state): return "已启动 " + runID + "（" + state + "）"
         case .approvalRequired(let refusal): return "被拦下，plan_id = " + (refusal.planID ?? "")
         case .failed(let message): return "失败：" + message
         }

@@ -73,7 +73,7 @@ public struct WorkflowApprovalDecision: Codable, Equatable, Sendable, Identifiab
 ///
 /// 文件格式：{"decisions": [ ... ]}，最新的在最后。
 /// 文件不存在或坏了就当没有记录，不让界面因此崩掉。
-public struct WorkflowApprovalLedger {
+public struct WorkflowApprovalLedger: Sendable {
     /// 环境变量：改台账文件位置（检查与排障时用，隔离自己的状态）。
     public static let fileEnvironmentKey = "MUSELOOP_APPROVAL_LEDGER_FILE"
     /// 台账文件名。

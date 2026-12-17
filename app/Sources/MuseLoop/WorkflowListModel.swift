@@ -254,10 +254,10 @@ final class WorkflowListModel: ObservableObject {
     /// 启动结果落到界面上。
     private func applyStartOutcome(_ outcome: CAOWorkflowStartOutcome, workflowName: String) {
         switch outcome {
-        case .started(let runID):
+        case .started(let runID, let state):
             pendingApproval = nil
             lastStartedRunID = runID
-            actionMessage = "已启动运行 " + runID
+            actionMessage = "已启动运行 " + runID + "（" + state + "）"
             refresh()
         case .approvalRequired(let refusal):
             pendingApproval = PendingWorkflowApproval(
