@@ -99,6 +99,12 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--profile-check") {
+            // 无界面跑一遍 profile 页：真读列表、真从模板装一个 profile、真新建一个。
+            let summary = ProfileSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--terminal-check") {
             // 无界面跑一遍终端实时画面：真连 cao-server 的终端 WebSocket，收真字节，渲染成画面后打印。
             let wanted = SelfCheckReport.terminalIDArgument()

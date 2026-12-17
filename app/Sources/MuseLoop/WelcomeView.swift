@@ -18,6 +18,8 @@ struct WelcomeView: View {
         case system
         /// machine 管理：添加、列出、连接、重命名、移除另一台机器。
         case machines
+        /// profile 页：列出所有 profile，从模板安装或新建。
+        case profiles
 
         var id: String { self.rawValue }
 
@@ -28,6 +30,7 @@ struct WelcomeView: View {
             case .workflows: return "workflow"
             case .system: return "系统页"
             case .machines: return "machine"
+            case .profiles: return "Profile"
             }
         }
     }
@@ -37,6 +40,7 @@ struct WelcomeView: View {
     @StateObject private var workflowListModel = WorkflowListModel()
     @StateObject private var systemPageModel = SystemPageModel()
     @StateObject private var machineListModel = MachineListModel()
+    @StateObject private var profileListModel = ProfileListModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
     @State private var openedTerminal: CAOTerminalSummary?
@@ -79,6 +83,8 @@ struct WelcomeView: View {
                     onOpenTerminal: { openedTerminal = $0 },
                     palette: palette
                 )
+            } else if tab == .profiles {
+                ProfileListView(model: profileListModel, palette: palette)
             } else if tab == .workflows {
                 // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
                 WorkflowListView(model: workflowListModel, palette: palette)
@@ -97,6 +103,8 @@ struct WelcomeView: View {
             daemonModel.bootstrap()
             // 同时开始读 CAO 的 session 与 terminal 列表（定时刷新）。
             sessionListModel.start()
+            // profile 页的数据源：进页面时读一次。
+            profileListModel.refresh()
             // 同时开始读 CAO 的 workflow 与运行列表（定时刷新）。
             workflowListModel.start()
             // 同时读一遍 machine 列表（herdr-core 记住的那些机器）。
