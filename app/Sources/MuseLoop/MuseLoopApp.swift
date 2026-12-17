@@ -303,6 +303,12 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--workflow-editor-check") {
+            // 真跑界面上的那个数据源：读 spec、改步骤、校验、保存、真跑一次（票 #34）。
+            let summary = WorkflowEditorSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--plan-approval-ui-check") {
             // 真跑界面上的那条路：拦下、批准并运行、拒绝并留痕（票 #33）。
             let summary = PlanApprovalSelfCheck.runThroughModel()

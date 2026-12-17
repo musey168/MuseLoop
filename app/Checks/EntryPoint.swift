@@ -134,6 +134,11 @@ struct MuseLoopChecksMain {
             PluginChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--workflow-editor") {
+            // 只跑 workflow 编辑器的检查（票 #34）。
+            WorkflowEditorChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--memory") {
             // 只跑 memory 列表、搜索与导出的检查（票 #25）。
             MemoryChecks.run(runner)
@@ -204,6 +209,8 @@ struct MuseLoopChecksMain {
         WorkflowRunDetailChecks.run(runner)
         // 票 #35 的 flow 列表、启用、停用与立即运行检查也是真实行为检查，一并保留。
         FlowListChecks.run(runner)
+        // 票 #34 的 workflow 编辑器检查（真实 cao-server，真读 spec、真校验、真保存、真跑）。
+        WorkflowEditorChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
         // 票 #45 的 machine 管理检查（真实 hc，不 mock）。
