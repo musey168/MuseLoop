@@ -44,6 +44,9 @@ struct WelcomeView: View {
     @StateObject private var workflowListModel = WorkflowListModel()
     @StateObject private var systemPageModel = SystemPageModel()
     @StateObject private var systemSettingsModel = SystemSettingsModel()
+    @StateObject private var systemOpsModel = SystemOpsModel()
+    @StateObject private var fleetWorkerModel = FleetWorkerModel()
+    @StateObject private var shellOrchestrationModel = ShellOrchestrationModel()
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
     @StateObject private var memoryPanelModel = MemoryPanelModel()
@@ -109,7 +112,14 @@ struct WelcomeView: View {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)
             } else {
-                SystemPageView(model: systemPageModel, settingsModel: systemSettingsModel, palette: palette)
+                SystemPageView(
+                    model: systemPageModel,
+                    settingsModel: systemSettingsModel,
+                    opsModel: systemOpsModel,
+                    fleetModel: fleetWorkerModel,
+                    orchestrationModel: shellOrchestrationModel,
+                    palette: palette
+                )
             }
         }
         .frame(minWidth: 620, minHeight: 520)

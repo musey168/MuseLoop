@@ -4,13 +4,23 @@ import MuseLoopKit
 /// 系统页：承载 CAO 命令行独有能力的那一页。
 ///
 /// 这些能力在 cao-server 里没有 HTTP 路由，只能起 cao 子进程跑。
-/// 页面分四块：只读命令、环境变量、配置、本地启动决定。
-/// 后三块能写，写操作真落盘；失败时退出码与 stderr 原文都摆在台面上。
+/// 页面分八块：只读命令、信息、运维、fleet、shell 编排、环境变量、配置、本地启动决定。
+/// 能写的都真落盘；失败时退出码与 stderr 原文都摆在台面上；
+/// 危险操作（关停、初始化、更新、释放 worker、删 terminal）先要用户确认。
+@MainActor
 struct SystemPageView: View {
-    /// 页面上的四个分区。
+    /// 页面上的分区。
     private enum Tab: String, CaseIterable, Identifiable {
         /// 只读命令。
         case commands
+        /// 编排信息。
+        case info
+        /// 关停、初始化、更新。
+        case operations
+        /// fleet 里的 worker。
+        case fleet
+        /// shell 编排。
+        case orchestration
         /// 环境变量。
         case environment
         /// 配置。
@@ -23,6 +33,10 @@ struct SystemPageView: View {
         var title: String {
             switch self {
             case .commands: return "命令"
+            case .info: return "信息"
+            case .operations: return "运维"
+            case .fleet: return "fleet"
+            case .orchestration: return "shell"
             case .environment: return "环境变量"
             case .configuration: return "配置"
             case .decisions: return "启动决定"
@@ -32,16 +46,25 @@ struct SystemPageView: View {
 
     @ObservedObject var model: SystemPageModel
     @ObservedObject var settingsModel: SystemSettingsModel
+    @ObservedObject var opsModel: SystemOpsModel
+    @ObservedObject var fleetModel: FleetWorkerModel
+    @ObservedObject var orchestrationModel: ShellOrchestrationModel
     @State private var tab: Tab = .commands
     private let palette: BrandPalette
 
     init(
         model: SystemPageModel,
         settingsModel: SystemSettingsModel,
+        opsModel: SystemOpsModel? = nil,
+        fleetModel: FleetWorkerModel? = nil,
+        orchestrationModel: ShellOrchestrationModel? = nil,
         palette: BrandPalette? = nil
     ) {
         self.model = model
         self.settingsModel = settingsModel
+        self.opsModel = opsModel ?? SystemOpsModel()
+        self.fleetModel = fleetModel ?? FleetWorkerModel()
+        self.orchestrationModel = orchestrationModel ?? ShellOrchestrationModel()
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
@@ -62,6 +85,14 @@ struct SystemPageView: View {
                     commandList
                     outputPane
                 }
+            case .info:
+                SystemInfoPane(model: opsModel, palette: palette)
+            case .operations:
+                SystemOperationsPane(model: opsModel, palette: palette)
+            case .fleet:
+                SystemFleetPane(model: fleetModel, palette: palette)
+            case .orchestration:
+                SystemOrchestrationPane(model: orchestrationModel, palette: palette)
             case .environment:
                 environmentPane
             case .configuration:
