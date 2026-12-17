@@ -14,6 +14,11 @@ struct MuseLoopChecksMain {
             CAOClientChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--session-list") {
+            // 只跑 session 与 terminal 列表的检查。
+            SessionListChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
@@ -21,6 +26,7 @@ struct MuseLoopChecksMain {
         LoggingChecks.run(runner)
         GuardrailChecks.run(runner)
         CAOClientChecks.run(runner)
+        SessionListChecks.run(runner)
         exit(runner.report())
     }
 

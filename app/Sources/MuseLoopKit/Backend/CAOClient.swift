@@ -136,13 +136,17 @@ public struct CAOClient {
 
     /// 发一次请求。非 2xx 一律抛 CAOError。
     public func request(method: String, path: String, json: [String: Any]? = nil) throws -> Result {
-        let requestURL = url(for: path)
+        try request(method: method, url: url(for: path), json: json)
+    }
+
+    /// 发一次请求，目标是完整 URL。需要带查询参数时用这个。
+    public func request(method: String, url requestURL: URL, json: [String: Any]? = nil) throws -> Result {
         try requireLoopback(requestURL)
 
         let context = logger.beginRequest(
             "cao.request",
-            "调用 CAO 接口 " + method + " " + path,
-            fields: ["subject": "cao-server", "method": method, "path": path]
+            "调用 CAO 接口 " + method + " " + requestURL.path,
+            fields: ["subject": "cao-server", "method": method, "path": requestURL.path]
         )
 
         var request = URLRequest(url: requestURL)
