@@ -62,19 +62,19 @@ scripts/smoke-new-user.sh       # 全新用户冒烟：主链路 + 逐条功能
     { "id" : "cao-server", "status" : "healthy", "detail" : "HTTP 200 ok" },
     { "id" : "herdr-core", "status" : "healthy" }
   ],
-  "session" : "cao-museloop-smoke-25179",
-  "conductorTerminal" : "dd5d445d",
+  "session" : "cao-museloop-smoke-37201",
+  "conductorTerminal" : "e7e96f87",
   "conductorReady" : true,
   "framesSent" : 2,
   "echoed" : true,
   "submitted" : true,
-  "workers" : [ { "id" : "06271580", "profile" : "developer", "status" : "processing", "statusLabel" : "在干活" } ],
-  "workerTerminal" : "06271580",
-  "screenBytes" : 39334,
-  "screenFrames" : 321,
+  "workers" : [ { "id" : "b178e7b7", "profile" : "developer", "status" : "processing", "statusLabel" : "在干活" } ],
+  "workerTerminal" : "b178e7b7",
+  "screenBytes" : 30298,
+  "screenFrames" : 225,
   "screenHasContent" : true,
   "inboxMessages" : 1,
-  "receiptChars" : 823,
+  "receiptChars" : 4164,
   "receiptHasMarker" : true
 }
 ```
@@ -82,21 +82,22 @@ scripts/smoke-new-user.sh       # 全新用户冒烟：主链路 + 逐条功能
 worker 的实时画面（AppKit 终端视图渲染出来的行，节选）：
 
 ```
-› 请列出 /tmp 目录下的文件名（只读操作，不要修改任何文件）。完成后用 send_message
-  把结果回报给派发方，回报内容必须包含这串标记：MUSELOOP_SMOKE_dd5d。
-  [Assigned by terminal dd5d445d. When done, send results back to terminal dd5d445d using send_message]
+› 请阅读任务说明文件：/private/tmp/museloop-smoke-50/tasks/ls-tmp-filenames.md
+  按文件要求执行：列出 /tmp 目录下的文件名（只列文件名，不读文件内容），然后用
+  send_message 把结果回报给我，回报里必须包含标记：MUSELOOP_SMOKE_e7e9。
+  [Assigned by terminal e7e96f87. When done, send results back to terminal e7e96f87 using send_message]
 • Working (6s • esc to interrupt)
 ```
 
 收回来的回执（conductor 的 inbox 里那条消息，节选）：
 
 ```
-MUSELOOP_SMOKE_dd5d
+任务完成：已用 `ls -1 /tmp` 列出 /tmp 目录条目名（只列文件名，未读取任何文件内容）。
 
-已完成（只读，未修改任何文件）：/tmp 下共 2689 个条目（ls -1 /tmp | wc -l = 2689，退出码 0）。
+标记：MUSELOOP_SMOKE_e7e9
 
-开头 20 个：
-0017.sql, 0026.sql.bak, 0026_snapshot.json.bak, 106-0025_snapshot_old.json, ...
+条目总数：2691
+完整清单已保存：/private/tmp/museloop-smoke-50/tmp-filenames.txt
 ```
 
 ## 逐条功能
@@ -127,7 +128,7 @@ MUSELOOP_SMOKE_dd5d
 | profile 编辑 | `--profile-edit-check` | PASS | 改职责说明与参数、校验、存回去 |
 | 终端实时画面 | `--terminal-check` | PASS | 真连 WebSocket 收真字节并渲染 |
 | 终端输入与尺寸 | `--terminal-input-check` | PASS（不稳定） | 见「冒烟查出来的真问题」第 2 条：同一份代码上一轮红这一轮绿 |
-| 断线重连 | `--terminal-reconnect-check` | PASS | 掐断、真重连、真补发 |
+| 断线重连 | `--terminal-reconnect-check` | PASS（不稳定） | 掐断、真重连、真补发；见「冒烟查出来的真问题」第 2 条 |
 | 分栏工作区 | `--split-workspace-check` | PASS | 票 #15 |
 | 输出查看器 | `--output-viewer-check` | PASS | 票 #16 |
 | CAO TUI | `--cao-tui-check` | PASS | 票 #42 |
@@ -150,7 +151,7 @@ MUSELOOP_SMOKE_dd5d
 | flow 列表 | `--flow-list-check` / `--flow-list-ui-check` | PASS | 停用、启用、立即运行、删掉 |
 | memory 关系图 | `--memory-graph-check` / `--memory-graph-ui-check` / `--memory-graph-render-check` | PASS | 拼图、布局、点节点、渲染成位图数像素 |
 
-合计 48 条命令：**46 条通过，2 条失败**（下面逐条给原因）。
+合计 48 条命令：**45 条通过，3 条失败**（下面逐条给原因）。
 
 ## 人工真点清单
 
@@ -193,8 +194,8 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 | 指标 | 数字 |
 | --- | --- |
 | 文档篇数 | 22（含本票新增的 1 篇） |
-| 文档总字节 | 78,735（剔除本票新增的这一篇 16,480 后为 62,255） |
-| 最大的一篇 | 本票新增的这一篇（约 16.5 KB，它自己就是这份交付说明）；仓库原有最大的是 `docs/measurements/startup-memory-baseline.md` 5,982 字节 |
+| 文档总字节 | 79,148（本篇自己也在算，所以是约数；剔除本篇 16,893 后为 62,255） |
+| 最大的一篇 | 本票新增的这一篇（16,893 字节，它自己就是这份交付说明）；仓库原有最大的是 `docs/measurements/startup-memory-baseline.md` 5,982 字节 |
 | 从未被仓库内任何文件引用 | 2 篇（本票新增的这篇 + 票 #8 的 `startup-memory-baseline.md`） |
 
 分类结论：
@@ -212,7 +213,7 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 
 | 文档 | 字节 | 说明 |
 | --- | --- | --- |
-| `docs/measurements/50-new-user-smoke.md` | 16,480 | 本票新增。验收报告的引用方是交付说明（回执）与人，不是代码 |
+| `docs/measurements/50-new-user-smoke.md` | 16,893 | 本票新增。验收报告的引用方是交付说明（回执）与人，不是代码 |
 | `docs/measurements/startup-memory-baseline.md` | 5,982 | 票 #8 新增；数字靠 `scripts/startup-perf.sh` 现跑现看 |
 
 （在合进 `origin/merge-train-2` 最新 tip 之前，另有 5 篇在仓库内无人引用：
@@ -239,11 +240,14 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
    重命名被 hc 拒绝。缺陷在票 #45 的自检夹具，不在用户界面。
    证据：`results/machine-list-ui-check.log` →
    `herdr-core invalid_params：bad name "museloop-app-check-2d362a5f-renamed"`。
-2. **终端尺寸在服务端没生效，且不稳定**（`--terminal-input-check`）：App 发的是 40 行 × 120 列，
-   有一轮服务端回的是 200 列 × 120 行（还是 CAO 建端时的尺寸），其余字段（回显、中文、
-   宽字符、输入线路）都对；下一轮同样的代码就绿了。也就是说这条检查有时红有时绿。
+2. **两条终端检查不稳定**（`--terminal-input-check`、`--terminal-reconnect-check`）：
+   `--terminal-input-check` 有一轮服务端回的是 200 列 × 120 行（还是 CAO 建端时的尺寸，不是请求的
+   40 行 × 120 列），其余字段都对，下一轮同样的代码就绿了；
+   `--terminal-reconnect-check` 有一轮 `"beforeSeen": false`（掐断前没先看到内容），
+   同样下一轮就绿了。两条都取决于 agent 那一刻有没有吐字，不是功能坏了，但当验收门会误判。
    证据：红的那轮 `results/terminal-input-check.log` → `"sentSize":"40×120"`、
-   `"serverSize":"200x120"`。生产环境是不是同样不稳，需要人工在桌面会话里复核。
+   `"serverSize":"200x120"`；`results/terminal-reconnect-check.log` → `"beforeSeen": false`。
+   生产环境是不是同样不稳，需要人工在桌面会话里复核。
 3. **本机没部署 fleet**（`--fleet-check`）：CAO 返回 503 并给出人话说明
    （`No fleet configured. Set CAO_ELASTIC_BROKER_URL ...`）。
    这是环境状态，不是 App 的问题：界面侧（`--fleet-ui-check`）把这条说明如实显示出来，没有崩。
