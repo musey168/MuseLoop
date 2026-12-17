@@ -15,6 +15,8 @@ struct TerminalDetailView: View {
     private let palette: BrandPalette
     /// 输入框里的内容。
     @State private var draft: String = ""
+    /// 输出查看器（票 #16）是否打开。
+    @State private var showsOutputViewer: Bool = false
 
     init(model: TerminalDetailModel, terminal: CAOTerminalSummary, palette: BrandPalette? = nil) {
         self.model = model
@@ -58,6 +60,13 @@ struct TerminalDetailView: View {
         .background(palette.color(for: .canvas))
         .onAppear { model.start() }
         .onDisappear { model.stop() }
+        .sheet(isPresented: $showsOutputViewer) {
+            OutputViewerView(
+                model: OutputViewerModel(terminalID: terminal.id),
+                palette: palette
+            )
+            .frame(minWidth: 720, minHeight: 520)
+        }
     }
 
     private var header: some View {
@@ -80,6 +89,9 @@ struct TerminalDetailView: View {
             Spacer()
             // 保活：让这个 terminal 在丢失之后原地恢复（herdr-core 的 keep）。
             KeepSwitch(target: .caoTerminalID(terminal.id), palette: palette)
+            // 输出查看器（票 #16）：看原始输出与指定范围的历史。
+            Button("查看输出") { showsOutputViewer = true }
+                .font(.system(size: 11, weight: .semibold))
             Text(String(output.totalBytes) + " 字节")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
