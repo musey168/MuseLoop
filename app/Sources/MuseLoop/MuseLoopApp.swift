@@ -110,6 +110,13 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--system-ops-check") {
+            // 无界面跑一遍系统页的信息、运维、fleet 与 shell 编排（票 #41）。
+            // 危险操作只验证「先确认再发命令」，绝不在这里真关停或真更新。
+            let outcome = SystemOpsSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--machine-list-check") {
             // 无界面读一遍 machine 列表：走界面上的那个数据源，打印真实状态后退出。
             let summary = MachineSelfCheck.runListOnly()
