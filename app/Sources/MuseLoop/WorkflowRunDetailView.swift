@@ -9,14 +9,32 @@ struct WorkflowRunDetailView: View {
     @ObservedObject var model: WorkflowRunDetailModel
     private let palette: BrandPalette
 
+    /// 详情页看哪一块：步骤还是事件流。
+    private enum RunDetailTab: String, CaseIterable {
+        case steps
+        case timeline
+    }
+
+    /// 当前看的块。
+    @State private var tab: RunDetailTab = .steps
+    /// 事件时间线的数据源（跟着这次运行走，不重写票 #28 的运行详情）。
+    @StateObject private var timelineModel: WorkflowEventTimelineModel
+
     init(model: WorkflowRunDetailModel, palette: BrandPalette? = nil) {
         self.model = model
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
+        _timelineModel = StateObject(wrappedValue: WorkflowEventTimelineModel(runID: model.runID))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
+            Picker("看哪一块", selection: $tab) {
+                Text("步骤").tag(RunDetailTab.steps)
+                Text("事件流").tag(RunDetailTab.timeline)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
             content
         }
         .padding(12)
@@ -71,6 +89,17 @@ struct WorkflowRunDetailView: View {
 
     @ViewBuilder
     private var content: some View {
+        // 事件流与步骤详情是两块独立的东西：事件流自己读自己的数据源，
+        // 运行详情读不到时也照样看得见事件流。
+        if tab == .timeline {
+            WorkflowEventTimelineView(model: timelineModel, palette: palette)
+        } else {
+            stepContent
+        }
+    }
+
+    @ViewBuilder
+    private var stepContent: some View {
         switch model.state {
         case .idle:
             Text("还没读运行详情")
@@ -178,6 +207,10 @@ struct WorkflowRunDetailView: View {
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+            // 步骤终端：这一项跑在哪个 terminal 上都能看实时画面（票 #29）。
+            if let terminal = model.stepTerminal(for: step) {
+                StepTerminalView(model: terminal, palette: palette)
             }
             // 步骤输出：完整显示，不截断。
             if !step.outputText.isEmpty {

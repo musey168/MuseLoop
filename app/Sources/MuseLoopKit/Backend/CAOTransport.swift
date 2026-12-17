@@ -112,4 +112,77 @@ public enum CAOTransport {
         }
         return text
     }
+
+    /// 流式读一次响应，逐行回调（服务端不关闭连接时不会返回）。
+    ///
+    /// 这是本出口的第二个形态：普通请求用 `send`（一次读完），
+    /// 服务端推送的事件流用这里（读到服务端关闭为止）。
+    /// 两条路都在同一个文件里，保证「所有对 cao-server 的 HTTP 都从这里发」这条规矩不被绕开。
+    ///
+    /// - Parameters:
+    ///   - request: 要发的请求（调用方自己设 Accept 等头）。
+    ///   - timeout: 整条流的最长等待秒数。超时按「流没结束」处理，抛 OperationError。
+    ///   - usage: 出错时告诉调用方「这件事本来该怎么用」。
+    ///   - nextStep: 出错时告诉调用方「下一步做什么」。
+    ///   - onLine: 每读到一行正文回调一次（行末换行已去掉）。
+    ///   - onEnd: 流正常结束（服务端关闭连接）后回调一次。
+    public static func streamLines(
+        _ request: URLRequest,
+        timeout: TimeInterval,
+        usage: String,
+        nextStep: String,
+        onLine: @escaping (String) -> Void,
+        onEnd: @escaping () -> Void = {}
+    ) throws {
+        var outgoing = request
+        outgoing.timeoutInterval = timeout
+        let method = outgoing.httpMethod ?? "GET"
+        let location = method + " " + (outgoing.url?.absoluteString ?? "?")
+
+        let semaphore = DispatchSemaphore(value: 0)
+        var failure: Error?
+
+        Task {
+            do {
+                let (bytes, response) = try await URLSession.shared.bytes(for: outgoing)
+                let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+                guard (200..<300).contains(statusCode) else {
+                    throw OperationError(
+                        location: location,
+                        usage: usage,
+                        nextStep: nextStep,
+                        cause: "服务端回了 HTTP " + String(statusCode)
+                    )
+                }
+                for try await line in bytes.lines {
+                    onLine(line)
+                }
+                // 流正常结束：调用方可以在这里收尾（例如把最后一帧算出来）。
+                onEnd()
+            } catch {
+                failure = error
+            }
+            semaphore.signal()
+        }
+
+        if semaphore.wait(timeout: .now() + timeout + 1) == .timedOut {
+            throw OperationError(
+                location: location,
+                usage: usage,
+                nextStep: nextStep,
+                cause: "事件流超时（超过 " + String(Int(timeout)) + " 秒还没结束）"
+            )
+        }
+        if let failure {
+            if let operationError = failure as? OperationError {
+                throw operationError
+            }
+            throw OperationError(
+                location: location,
+                usage: usage,
+                nextStep: nextStep,
+                cause: describe(error: failure)
+            )
+        }
+    }
 }
