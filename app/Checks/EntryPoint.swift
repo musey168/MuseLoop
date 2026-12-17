@@ -24,6 +24,11 @@ struct MuseLoopChecksMain {
             HCClientChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--terminal-map") {
+            // 只跑终端映射的检查（票 #44）。
+            TerminalMapChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-render") {
             // 只跑终端渲染的实测检查：验收时不用等整套护栏。
             TerminalRenderChecks.run(runner)
@@ -49,6 +54,11 @@ struct MuseLoopChecksMain {
             ProfileChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--workflows") {
+            // 只跑 workflow 列表、启动运行与删除的检查。
+            WorkflowListChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--new-session") {
             // 只跑新建 CAO session 的检查。
             NewSessionChecks.run(runner)
@@ -63,9 +73,13 @@ struct MuseLoopChecksMain {
         CAOClientChecks.run(runner)
         SessionListChecks.run(runner)
         // 票 #18 的新建 session 检查也要保留。
+        // 票 #27 的 workflow 列表、启动运行与删除检查也要保留。
         NewSessionChecks.run(runner)
+        WorkflowListChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
+        // 票 #44 的终端映射检查也是真实行为检查，一并保留。
+        TerminalMapChecks.run(runner)
         CodexLoginChecks.run(runner)
         // 票 #39：命令行子进程层与系统页框架检查。
         CLIChecks.run(runner)
