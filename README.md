@@ -35,8 +35,26 @@ MuseLoop 的 macOS 桌面应用。原生 SwiftUI 界面，后端用 CAO 编排�
 | 命令 | 作用 |
 | --- | --- |
 | `swift run --package-path app --scratch-path .build MuseLoopChecks` | 跑全部检查 |
+| `scripts/lint-boundaries.sh` | 模块边界 lint：查循环依赖与越层依赖 |
+| `scripts/baseline.sh` | 行为基线：连真实的 cao-server 与 hc 跑冒烟 |
+| `scripts/pre-push.sh` | 推送前护栏：lint + 基线，全绿才放行 |
+| `scripts/install-hooks.sh` | 把 pre-push 钩子装到本仓库（core.hooksPath） |
 | `scripts/package-app.sh` | 打包出 ad-hoc 签名的 `.build/package/MuseLoop.app` |
 | `scripts/sync-brand-assets.sh` | 把品牌素材包同步进 App 资源 |
+
+## 开发护栏
+
+模块边界 lint 跑在独立工具包 `tools/boundary-lint/`：循环依赖本身会让 app 包编译失败，
+lint 必须能在编译失败时照样报出循环，所以它不依赖 app 包。越层规则写在 `module-boundaries.json`。
+
+行为基线连真实的 `cao-server` 与 `hc`：健康检查、profile、会话、CAO terminal 与 hc terminal 的对应关系、
+hc 在线状态、hc 执行真实命令。真实依赖不在场时该条按 `@requires-live` 显式跳过，不做假兜底。
+
+pre-push 钩子在 `scripts/git-hooks/pre-push`，装一次即可：
+
+```bash
+scripts/install-hooks.sh
+```
 
 ## 运行前提
 
