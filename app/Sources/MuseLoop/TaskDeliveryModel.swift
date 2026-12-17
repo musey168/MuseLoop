@@ -1,0 +1,162 @@
+import Foundation
+import Combine
+import MuseLoopKit
+
+/// 「给 conductor 发任务」界面的数据源。
+///
+/// 职责分两段：
+/// 1. 把任务文字真的送进 conductor 的终端（MuseLoopKit 里的 CAOTaskDelivery）；
+/// 2. 送出之后盯着这个 session 的 terminal 列表，看 conductor 派出来的新 worker
+///    有没有出现、状态是什么。
+///
+/// 派活本身是 conductor 用它自己的 MCP 工具做的（assign / handoff），
+/// App 不直接调这两个接口：App 只负责把任务送到 conductor 面前。
+@MainActor
+final class TaskDeliveryModel: ObservableObject {
+    /// 任务文字（界面上的输入框内容）。
+    @Published var taskText: String = ""
+    /// 选中的目标 terminal id。
+    @Published var selectedTerminalID: String = ""
+    /// 可选的目标 terminal（按 session 分组展示）。
+    @Published private(set) var terminals: [CAOTerminalSummary] = []
+    /// 正在读列表。
+    @Published private(set) var isLoading = false
+    /// 正在发送。
+    @Published private(set) var isSending = false
+    /// 投递结果。
+    @Published private(set) var result: CAOTaskDeliveryResult?
+    /// 投递之后新出现的 worker（conductor 派出来的）。
+    @Published private(set) var spawnedWorkers: [CAOTerminalSummary] = []
+    /// 正在等 worker 出现。
+    @Published private(set) var isWatching = false
+
+    private let listClient: CAOSessionListClient
+    private let delivery: CAOTaskDelivery
+
+    init(
+        listClient: CAOSessionListClient = CAOSessionListClient(),
+        delivery: CAOTaskDelivery = CAOTaskDelivery()
+    ) {
+        self.listClient = listClient
+        self.delivery = delivery
+    }
+
+    /// 能不能发：有目标、有文字、不在发送中。
+    var canSend: Bool {
+        !isSending && !selectedTerminalID.isEmpty && !taskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// 选中的目标 terminal。
+    var selectedTerminal: CAOTerminalSummary? {
+        terminals.first { $0.id == selectedTerminalID }
+    }
+
+    /// 读一遍 terminal 列表，并挑一个默认目标。
+    ///
+    /// 默认目标：profile 看着像 conductor 的那个（supervisor / conductor / orchestrator），
+    /// 没有就取第一个。挑错了用户可以在界面上改。
+    func load() {
+        isLoading = true
+        let client = listClient
+        Task { [weak self] in
+            do {
+                let snapshot = try await Task.detached { try client.fetchSnapshot() }.value
+                await MainActor.run { self?.apply(snapshot: snapshot) }
+            } catch {
+                await MainActor.run { self?.apply(error: error) }
+            }
+        }
+    }
+
+    /// 清掉上一次的发送结果（关掉界面时用）。
+    func reset() {
+        result = nil
+        spawnedWorkers = []
+        isWatching = false
+    }
+
+    /// 把任务送进选中的 terminal。
+    ///
+    /// 送完盯一会儿这个 session：conductor 派出来的 worker 会作为新 terminal 出现。
+    func send() {
+        guard canSend else { return }
+        let targetID = selectedTerminalID
+        let text = taskText
+        isSending = true
+        result = nil
+        spawnedWorkers = []
+        let delivery = self.delivery
+        let listClient = self.listClient
+
+        Task { [weak self] in
+            // 送出之前先记下现在有哪些 terminal：之后多出来的就是新 worker。
+            let before = (try? await Task.detached { try listClient.fetchSnapshot() }.value)?.terminals ?? []
+            let knownIDs = Set(before.map { $0.id })
+            let outcome = await delivery.deliver(task: text, toTerminalID: targetID)
+            await MainActor.run {
+                guard let self else { return }
+                self.isSending = false
+                self.result = outcome
+                if outcome.succeeded {
+                    self.taskText = ""
+                    self.isWatching = true
+                    self.watchForWorkers(knownIDs: knownIDs, listClient: listClient)
+                }
+            }
+        }
+    }
+
+    /// 盯住 terminal 列表，等 conductor 派出来的 worker 出现。
+    ///
+    /// 看的是全量列表（界面上也是全量列表）：送出之前记下有哪些 terminal，
+    /// 之后多出来的就是新 worker。
+    private func watchForWorkers(knownIDs: Set<String>, listClient: CAOSessionListClient) {
+        let deadline = Date().addingTimeInterval(120)
+        Task { [weak self] in
+            while Date() < deadline {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                guard let self else { return }
+                let snapshot = try? await Task.detached { try listClient.fetchSnapshot() }.value
+                let spawned = (snapshot?.terminals ?? []).filter { !knownIDs.contains($0.id) }
+                if !spawned.isEmpty {
+                    await MainActor.run {
+                        self.spawnedWorkers = spawned
+                        self.isWatching = false
+                    }
+                    return
+                }
+                if Task.isCancelled { return }
+            }
+            await MainActor.run { self?.isWatching = false }
+        }
+    }
+
+    /// 读到列表：填目标列表、挑默认目标。
+    private func apply(snapshot: CAOSessionListSnapshot) {
+        isLoading = false
+        terminals = snapshot.terminals
+        if terminals.isEmpty {
+            Logger.shared.log(
+                .warn,
+                "task.delivery.no_terminal",
+                "CAO 上一个 terminal 都没有，没法发任务"
+            )
+            return
+        }
+        if !terminals.contains(where: { $0.id == selectedTerminalID }) {
+            let preferred = terminals.first { CAOTaskDelivery.looksLikeConductor(profile: $0.agentProfile) }
+            selectedTerminalID = (preferred ?? terminals[0]).id
+        }
+    }
+
+    /// 读失败：把原因留在界面上。
+    private func apply(error: Error) {
+        isLoading = false
+        Logger.shared.log(
+            .error,
+            "task.delivery.list_failed",
+            "读 terminal 列表失败：" + String(describing: error),
+            fields: ["subject": "cao-server"]
+        )
+    }
+}

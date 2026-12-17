@@ -79,6 +79,24 @@ public struct TerminalStreamClient {
         return components.url
     }
 
+    /// 建一条终端 WebSocket 连接（握手交给 `TerminalStreamSession` 去做）。
+    ///
+    /// 什么时候用这个而不是 `stream(...)`：只想发控制帧、不需要收流的场景
+    /// （票 #19：把任务文字送进 conductor 的终端）。`stream(...)` 是收流循环，
+    /// 它的返回值是流结束；这里要的只是「一条能发帧的连接」。
+    ///
+    /// - Throws: 拼不出 WebSocket 地址时抛 `TerminalStreamError.transport`。
+    public func openSession(terminalID: String) throws -> TerminalStreamSession {
+        guard let url = webSocketURL(terminalID: terminalID) else {
+            throw TerminalStreamError.transport("拼不出 WebSocket 地址：" + client.baseURL.absoluteString)
+        }
+        var request = URLRequest(url: url)
+        if let token = client.token, !token.isEmpty {
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
+        return TerminalStreamSession(request: request)
+    }
+
     /// 连上终端，把服务端推来的字节喂给 `onBytes`。函数返回即代表流结束（正常结束或出错）。
     ///
     /// - Parameter onBytes: 每次收到一帧就调用一次，参数是这一帧的原始字节。

@@ -3,24 +3,71 @@ import MuseLoopKit
 
 /// 系统页：承载 CAO 命令行独有能力的那一页。
 ///
-/// 这些能力在 cao-server 里没有 HTTP 路由，只能起 cao 子进程跑，
-/// 所以本页只做框架：左边选命令，右边看输出。
-/// 命令失败时退出码与 stderr 原文都摆在台面上，不做隐藏。
+/// 这些能力在 cao-server 里没有 HTTP 路由，只能起 cao 子进程跑。
+/// 页面分四块：只读命令、环境变量、配置、本地启动决定。
+/// 后三块能写，写操作真落盘；失败时退出码与 stderr 原文都摆在台面上。
 struct SystemPageView: View {
+    /// 页面上的四个分区。
+    private enum Tab: String, CaseIterable, Identifiable {
+        /// 只读命令。
+        case commands
+        /// 环境变量。
+        case environment
+        /// 配置。
+        case configuration
+        /// 本地启动决定。
+        case decisions
+
+        var id: String { self.rawValue }
+
+        var title: String {
+            switch self {
+            case .commands: return "命令"
+            case .environment: return "环境变量"
+            case .configuration: return "配置"
+            case .decisions: return "启动决定"
+            }
+        }
+    }
+
     @ObservedObject var model: SystemPageModel
+    @ObservedObject var settingsModel: SystemSettingsModel
+    @State private var tab: Tab = .commands
     private let palette: BrandPalette
 
-    init(model: SystemPageModel, palette: BrandPalette? = nil) {
+    init(
+        model: SystemPageModel,
+        settingsModel: SystemSettingsModel,
+        palette: BrandPalette? = nil
+    ) {
         self.model = model
+        self.settingsModel = settingsModel
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
-            HStack(alignment: .top, spacing: 12) {
-                commandList
-                outputPane
+            Picker("", selection: $tab) {
+                ForEach(Tab.allCases) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
+            switch tab {
+            case .commands:
+                HStack(alignment: .top, spacing: 12) {
+                    commandList
+                    outputPane
+                }
+            case .environment:
+                environmentPane
+            case .configuration:
+                configurationPane
+            case .decisions:
+                decisionsPane
             }
         }
         .padding(12)
@@ -37,6 +84,8 @@ struct SystemPageView: View {
                 .foregroundColor(palette.color(for: .muted))
         }
     }
+
+    // MARK: - 只读命令
 
     private var commandList: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -85,19 +134,7 @@ struct SystemPageView: View {
             }
 
             if let message = model.state.failureMessage {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("命令失败")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(palette.color(for: .ink))
-                    Text(message)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundColor(palette.color(for: .ink))
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(palette.color(for: .white))
+                failureBox(message)
             } else if model.state == .running {
                 Text("正在跑 cao 子进程…")
                     .font(.system(size: 11))
@@ -161,5 +198,158 @@ struct SystemPageView: View {
                     .background(palette.color(for: .white))
             }
         }
+    }
+
+    // MARK: - 环境变量
+
+    private var environmentPane: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                TextField("变量名", text: $settingsModel.environmentKey)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 200)
+                TextField("值", text: $settingsModel.environmentValue)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 220)
+                Button("写入") { settingsModel.setEnvironmentVariable() }
+                Button("刷新") { settingsModel.refreshEnvironment() }
+                if settingsModel.isBusy { Text("跑着…").font(.system(size: 11)) }
+            }
+            settingsResultBar
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(settingsModel.environmentVariables) { item in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(item.key)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundColor(palette.color(for: .ink))
+                        Text(item.value)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(palette.color(for: .muted))
+                            .textSelection(.enabled)
+                        Spacer()
+                        Button("删除") { settingsModel.unsetEnvironmentVariable(key: item.key) }
+                            .font(.system(size: 11))
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: - 配置
+
+    private var configurationPane: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                TextField("配置键，例如 logging.level", text: $settingsModel.configurationKey)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 240)
+                TextField("值", text: $settingsModel.configurationValue)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 200)
+                Button("写入") { settingsModel.setConfiguration() }
+                Button("刷新") { settingsModel.refreshConfiguration() }
+                if settingsModel.isBusy { Text("跑着…").font(.system(size: 11)) }
+            }
+            Text("受保护的关键配置（终端后端、agents 目录、memory 设置、skills 目录）不给写入口。")
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+            settingsResultBar
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(settingsModel.configurationEntries) { item in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(item.key)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundColor(palette.color(for: .ink))
+                        Text(item.value)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(palette.color(for: .muted))
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: - 本地启动决定
+
+    private var decisionsPane: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Picker("决策点", selection: $settingsModel.decisionPoint) {
+                    ForEach(CAODecisionOperations.points, id: \.self) { point in
+                        Text(point).tag(point)
+                    }
+                }
+                .frame(width: 180)
+                Picker("状态", selection: $settingsModel.decisionState) {
+                    ForEach(CAODecisionOperations.states, id: \.self) { state in
+                        Text(state).tag(state)
+                    }
+                }
+                .frame(width: 140)
+                Button("写入") { settingsModel.applyDecision() }
+                Button("刷新") { settingsModel.refreshDecisions() }
+                if settingsModel.isBusy { Text("跑着…").font(.system(size: 11)) }
+            }
+            settingsResultBar
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(settingsModel.decisionStatus?.points ?? []) { point in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(point.point)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundColor(palette.color(for: .ink))
+                        Text(point.state)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(palette.color(for: .muted))
+                        if let decider = point.decider {
+                            Text(decider)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundColor(palette.color(for: .muted))
+                        }
+                    }
+                }
+                if let halted = settingsModel.decisionStatus?.halted, halted {
+                    Text("当前处于全局停手状态。")
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .ink))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: - 共用零件
+
+    /// 写操作的结果条：成功说结果，失败摆退出码与 stderr。
+    @ViewBuilder
+    private var settingsResultBar: some View {
+        if let failure = settingsModel.lastFailure {
+            failureBox(failure)
+        } else if let message = settingsModel.lastMessage {
+            Text(message)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(palette.color(for: .ink))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// 失败盒：退出码与 stderr 原文都在，不隐藏。
+    private func failureBox(_ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("操作失败")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(palette.color(for: .ink))
+            Text(message)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(palette.color(for: .ink))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(palette.color(for: .white))
     }
 }

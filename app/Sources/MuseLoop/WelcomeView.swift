@@ -4,7 +4,8 @@ import MuseLoopKit
 /// 第一版的空壳界面：品牌配色 + 吉祥物 + 一句说明 + daemon 状态面板。
 /// 界面结构后续按 CAO Web UI 2.5.5 的复刻清单逐块替换，这一版先把视觉基线立住。
 ///
-/// 现在有三块内容：CAO session 与 terminal 列表、workflow 与运行列表、系统页
+/// 现在有这几块内容：CAO session 与 terminal 列表、workflow 与运行、
+/// memory 面板（看、搜、导出长期记忆）、系统页
 /// （承载 CAO 命令行独有能力的那一页，靠起 cao 子进程跑），
 /// 以及 machine 管理页（管理 herdr-core 记住的另一台机器）。
 struct WelcomeView: View {
@@ -22,6 +23,8 @@ struct WelcomeView: View {
         case profiles
         /// 设置页：改 agent 目录、记忆目录、技能目录。
         case settings
+        /// memory 页：看、搜、导出长期记忆。
+        case memory
 
         var id: String { self.rawValue }
 
@@ -34,6 +37,7 @@ struct WelcomeView: View {
             case .machines: return "machine"
             case .profiles: return "Profile"
             case .settings: return "设置"
+            case .memory: return "记忆"
             }
         }
     }
@@ -42,12 +46,20 @@ struct WelcomeView: View {
     @StateObject private var sessionListModel = SessionListModel()
     @StateObject private var workflowListModel = WorkflowListModel()
     @StateObject private var systemPageModel = SystemPageModel()
+    @StateObject private var systemSettingsModel = SystemSettingsModel()
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
     @StateObject private var settingsModel = SettingsModel()
+    @StateObject private var memoryPanelModel = MemoryPanelModel()
     @State private var tab: WorkspaceTab = .sessions
     /// 正在看的 terminal（点开它就看它的实时画面）。
     @State private var openedTerminal: CAOTerminalSummary?
+    /// 最近打开过的 CAO session（App 状态里的，下次打开还在）。
+    @State private var recentSessionName: String?
+    /// 最近打开过的 terminal 已经自动打开过了没：只自动开一次。
+    @State private var didRestoreRecentTerminal = false
+    /// App 状态存储：窗口布局、页签、最近会话都走它。
+    private let stateStore = AppStateStore()
     private let palette: BrandPalette
 
     init(daemonModel: DaemonStatusModel, palette: BrandPalette? = nil) {
@@ -84,11 +96,16 @@ struct WelcomeView: View {
             if tab == .sessions {
                 SessionListView(
                     model: sessionListModel,
-                    onOpenTerminal: { openedTerminal = $0 },
+                    onOpenTerminal: { openTerminal($0) },
+                    recentSessionName: recentSessionName,
+                    onSelectSession: { recordRecentSession($0) },
                     palette: palette
                 )
             } else if tab == .profiles {
                 ProfileListView(model: profileListModel, palette: palette)
+            } else if tab == .memory {
+                // 长期记忆：看、搜、导出。
+                MemoryPanelView(model: memoryPanelModel, palette: palette)
             } else if tab == .workflows {
                 // workflow 与运行：能看有哪些 workflow、能启动一次运行、能删运行与脚本。
                 WorkflowListView(model: workflowListModel, palette: palette)
@@ -98,7 +115,7 @@ struct WelcomeView: View {
             } else if tab == .settings {
                 SettingsView(model: settingsModel, palette: palette)
             } else {
-                SystemPageView(model: systemPageModel, palette: palette)
+                SystemPageView(model: systemPageModel, settingsModel: systemSettingsModel, palette: palette)
             }
         }
         .frame(minWidth: 620, minHeight: 520)
@@ -113,6 +130,10 @@ struct WelcomeView: View {
             profileListModel.refresh()
             // 同时开始读 CAO 的 workflow 与运行列表（定时刷新）。
             workflowListModel.start()
+            // memory 页的数据源：进页面时读一次。
+            memoryPanelModel.refresh()
+            // 恢复上次的页签与最近会话（App 状态）。
+            restoreAppState()
             // 同时读一遍 machine 列表（herdr-core 记住的那些机器）。
             machineListModel.refresh()
             // 设置页的数据源：进页面时读一次三类目录的真实配置。
@@ -121,6 +142,18 @@ struct WelcomeView: View {
         .onDisappear {
             sessionListModel.stop()
             workflowListModel.stop()
+        }
+        .onChange(of: tab) { newTab in
+            // 页签写回 App 状态：下次打开还在这一页。
+            stateStore.update { state in
+                state.selectedTab = newTab.rawValue
+            }
+        }
+        .onChange(of: sessionListModel.snapshot) { _ in
+            // 列表读回来之后，把上次的 terminal 自动打开，画面就看回来了。
+            restoreRecentTerminal()
+            // 最近会话可能被菜单栏改过：跟着 App 状态刷新一次。
+            recentSessionName = stateStore.load().recentSessionName
         }
         .sheet(item: $openedTerminal) { terminal in
             // 终端实时画面（只读）。
@@ -131,5 +164,53 @@ struct WelcomeView: View {
             )
             .frame(minWidth: 640, minHeight: 460)
         }
+    }
+
+    // MARK: - App 状态（票 #21）
+
+    /// 恢复上次的页签与最近会话。
+    private func restoreAppState() {
+        let state = stateStore.load()
+        if let raw = state.selectedTab, let restored = WorkspaceTab(rawValue: raw) {
+            tab = restored
+        }
+        recentSessionName = state.recentSessionName
+    }
+
+    /// 打开一个 terminal 的画面，并把它记成最近的。
+    private func openTerminal(_ terminal: CAOTerminalSummary) {
+        openedTerminal = terminal
+        recordRecentSession(terminal.sessionName)
+        stateStore.recordRecentTerminal(
+            RecentTerminalRef(
+                id: terminal.id,
+                sessionName: terminal.sessionName,
+                profile: terminal.agentProfile,
+                provider: terminal.provider
+            )
+        )
+    }
+
+    /// 记住最近打开过的 CAO session。
+    private func recordRecentSession(_ name: String) {
+        recentSessionName = name
+        stateStore.recordRecentSession(name)
+    }
+
+    /// 上次打开过的 terminal：这次自动打开，画面直接看回来。
+    private func restoreRecentTerminal() {
+        guard !didRestoreRecentTerminal else { return }
+        guard let ref = stateStore.load().recentTerminal else { return }
+        guard let terminal = sessionListModel.displayTerminals
+            .first(where: { $0.caoTerminalID == ref.id })?
+            .caoTerminal else { return }
+        didRestoreRecentTerminal = true
+        openedTerminal = terminal
+        Logger.shared.log(
+            .info,
+            "app.recent_terminal.restored",
+            "把上次的 terminal 打开，画面看回来",
+            fields: ["subject": "museloop-app", "terminal": String(ref.id.prefix(8))]
+        )
     }
 }

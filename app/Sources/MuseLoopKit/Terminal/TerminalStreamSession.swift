@@ -75,6 +75,11 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
     public var onOpen: ((TerminalStreamSession) -> Void)?
     /// 服务端关掉连接时回调（回调发生在 delegate 队列上，不是主线程）。
     public var onClose: ((TerminalStreamSession) -> Void)?
+    /// 一帧发不出去时回调（参数是没能送出去的那一帧）。
+    ///
+    /// 票 #14：发不出去必须有人兜住。以前这一帧是静默丢掉的，用户打完字
+    /// 什么反应都看不到——这就是典型的静默失败。
+    public var onSendFailure: ((String) -> Void)?
 
     private let request: URLRequest
     private let logger: Logger
@@ -130,6 +135,16 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
         return lastCloseCode
     }
 
+    /// 连接是不是已经关掉了。
+    ///
+    /// 关掉之后发任何帧都不会出去，调用方要先问一句这个，
+    /// 不然用户输入的内容会凭空消失。
+    public var isClosed: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return closed
+    }
+
     /// 收下一条消息（服务端推来的是二进制帧：PTY 原始字节）。
     public func receive() async throws -> URLSessionWebSocketTask.Message {
         lock.lock()
@@ -144,7 +159,8 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
     /// 发一段输入文本（协议帧 type=input）。
     ///
     /// 握手完成前调用也没关系：帧会排队，握手完成后按顺序补发。
-    public func sendInput(_ text: String) {
+    @discardableResult
+    public func sendInput(_ text: String) -> Bool {
         send(frame: TerminalControlFrame.input(text))
     }
 
@@ -168,16 +184,20 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
     }
 
     /// 改服务端 PTY 的尺寸（协议帧 type=resize）。
-    public func sendResize(rows: Int, cols: Int) {
+    @discardableResult
+    public func sendResize(rows: Int, cols: Int) -> Bool {
         send(frame: TerminalControlFrame.resize(rows: rows, cols: cols))
     }
 
     /// 排队并发送一帧。
-    private func send(frame: String) {
+    ///
+    /// - Returns: false 表示连接已经关了，这帧没发出去（调用方要自己兜住，别静默丢）。
+    @discardableResult
+    public func send(frame: String) -> Bool {
         lock.lock()
         if closed {
             lock.unlock()
-            return
+            return false
         }
         let ready = opened
         if !ready {
@@ -187,6 +207,7 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
         if ready {
             deliver(frame)
         }
+        return true
     }
 
     /// 真发一帧（串行队列，保证顺序）。
@@ -203,9 +224,67 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
                         "terminal.send.failed",
                         "终端控制帧发送失败：" + String(describing: error)
                     )
+                    // 票 #14：发送失败要把这一帧交回去，让上层重排或重发，
+                    // 不能就这么丢掉（丢了用户就不知道字没送出去）。
+                    self.onSendFailure?(frame)
                 }
             }
         }
+    }
+
+    /// 心跳：发一个 ping，等 pong。
+    ///
+    /// - Parameter completion: true 表示 pong 回来了；false 表示超时或连接已经关了。
+    ///   「连接还在但没反应」是最难查的一种故障（TCP 半开、代理挂住连接），
+    ///   只有主动 ping 才查得出来。
+    public func sendPing(timeout: TimeInterval, completion: @escaping (Bool) -> Void) {
+        lock.lock()
+        let task = self.task
+        let closed = self.closed
+        lock.unlock()
+        guard let task, !closed else {
+            completion(false)
+            return
+        }
+        let guardLock = NSLock()
+        var finished = false
+        let timer = DispatchWorkItem {
+            guardLock.lock()
+            let done = finished
+            guardLock.unlock()
+            guard !done else { return }
+            completion(false)
+        }
+        task.sendPing { error in
+            guardLock.lock()
+            finished = true
+            guardLock.unlock()
+            timer.cancel()
+            completion(error == nil)
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+    }
+
+    /// 硬断：把底层连接直接掐掉，不等关闭握手。
+    ///
+    /// 用来模拟「网络掉了」：连接看起来还在，其实已经不通了。
+    /// 正常关闭走 close()，那条路服务端能收到关闭帧。
+    public func abort() {
+        lock.lock()
+        if closed {
+            lock.unlock()
+            return
+        }
+        closed = true
+        opened = false
+        pendingFrames.removeAll()
+        let task = self.task
+        let session = self.session
+        self.task = nil
+        self.session = nil
+        lock.unlock()
+        task?.cancel(with: .goingAway, reason: nil)
+        session?.invalidateAndCancel()
     }
 
     /// 关掉连接。重复调用没有副作用。
