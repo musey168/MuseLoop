@@ -17,6 +17,8 @@ struct WelcomeView: View {
         case sessions
         /// workflow 与运行列表。
         case workflows
+        /// herdr-core 的模板。
+        case templates
         /// 系统页：CAO 命令行独有能力。
         case system
         /// machine 管理：添加、列出、连接、重命名、移除另一台机器。
@@ -39,6 +41,7 @@ struct WelcomeView: View {
             switch self {
             case .sessions: return "会话"
             case .workflows: return "workflow"
+            case .templates: return "模板"
             case .system: return "系统页"
             case .machines: return "machine"
             case .profiles: return "Profile"
@@ -55,6 +58,7 @@ struct WelcomeView: View {
     @StateObject private var workflowListModel = WorkflowListModel()
     @StateObject private var systemPageModel = SystemPageModel()
     @StateObject private var systemSettingsModel = SystemSettingsModel()
+    @StateObject private var templatesModel = TemplatesModel()
     @StateObject private var machineListModel = MachineListModel()
     @StateObject private var profileListModel = ProfileListModel()
     @StateObject private var memoryPanelModel = MemoryPanelModel()
@@ -126,6 +130,9 @@ struct WelcomeView: View {
             } else if tab == .fleet {
                 // fleet：多节点 worker 的概况与列表（票 #11）。
                 FleetView(model: fleetModel, palette: palette)
+            } else if tab == .templates {
+                // 模板：herdr-core 的模板清单、按模板起 terminal、给 terminal 开保活。
+                TemplatesView(model: templatesModel, palette: palette)
             } else if tab == .machines {
                 // machine 管理：另一台 core（herdr-core 记住的机器）。
                 MachineListView(model: machineListModel, palette: palette)

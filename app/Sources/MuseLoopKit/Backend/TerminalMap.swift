@@ -38,15 +38,19 @@ public struct MappedTerminal: Equatable, Sendable, Identifiable {
     public let hcAddress: String?
     /// herdr-core 里程序自己说的状态词（working / idle / done…）：只做诊断展示。
     public let hcState: String?
+    /// 这个 terminal 是否设了 keep（失落后原地恢复）。没对上 hc 时是 false。
+    public let keep: Bool
 
     public init(
         caoTerminal: CAOTerminalSummary,
         hcAddress: String? = nil,
-        hcState: String? = nil
+        hcState: String? = nil,
+        keep: Bool = false
     ) {
         self.caoTerminal = caoTerminal
         self.hcAddress = hcAddress
         self.hcState = hcState
+        self.keep = keep
     }
 
     /// 记录的身份：CAO 的 terminal 标识。
@@ -183,6 +187,7 @@ public enum TerminalMap {
             let candidates = byCAOIdentifier[cao.id] ?? []
             var address: String?
             var hcState: String?
+            var keep = false
 
             if candidates.isEmpty {
                 // 已结束的 terminal 从 hc 里消失是正常的，不算问题。
@@ -208,6 +213,7 @@ public enum TerminalMap {
                 if problems.isEmpty {
                     address = hc.address
                     hcState = hc.agentState
+                    keep = hc.keep
                 } else {
                     anomalies.append(TerminalMapAnomaly(
                         kind: .labelMismatch,
@@ -222,7 +228,8 @@ public enum TerminalMap {
             entries.append(MappedTerminal(
                 caoTerminal: cao,
                 hcAddress: address,
-                hcState: hcState
+                hcState: hcState,
+                keep: keep
             ))
         }
 

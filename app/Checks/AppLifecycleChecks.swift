@@ -151,8 +151,13 @@ enum AppLifecycleChecks {
     ///
     /// 这是静态检查，但它卡住的是最要命的那种回归：哪天有人在退出流程里
     /// 加一句 kill，worker 就会跟着 App 一起死。
+    ///
+    /// 例外：*SelfCheck.swift 是「无界面自检」用的诊断入口，只在显式命令行开关下跑，
+    /// 而且只会杀它自己起的夹具 terminal（票 #47 的 keep 恢复检查就必须这么做）。
+    /// 把这类文件排除掉，护栏要拦的仍然是 App 运行时路径里的 kill。
     private static func checkNoTerminalKillInSources() throws {
-        let sources = Self.appSourceFiles()
+        let allSources = Self.appSourceFiles()
+        let sources = allSources.filter { $0.lastPathComponent.hasSuffix("SelfCheck.swift") == false }
         try require(!sources.isEmpty, "找不到 App 源码目录")
         let forbidden = ["terminal.kill", "terminal.rm", "killTerminal"]
         var hits: [String] = []
@@ -165,7 +170,8 @@ enum AppLifecycleChecks {
             }
         }
         try require(hits.isEmpty, "App 源码里出现了杀 terminal 的调用：" + hits.joined(separator: "；"))
-        print("      · 扫了 " + String(sources.count) + " 个 App 源文件，没有杀 terminal 的调用")
+        print("      · 扫了 " + String(sources.count) + " 个 App 源文件（跳过 "
+            + String(allSources.count - sources.count) + " 个自检文件），没有杀 terminal 的调用")
     }
 
     // MARK: - 小工具

@@ -120,6 +120,18 @@ public struct HCTerminal {
     public let argv: [String]
     /// 进程号。
     public let pid: Int?
+    /// 失落后是否原地恢复（keep）。true 时程序丢了会在同一个 terminal 里重启一个 shell。
+    public let keep: Bool
+    /// 用哪个 hc 模板起的（没有就是普通命令）。
+    public let template: String?
+    /// 程序为什么结束的（exited / signaled / killed…）。没结束就是 nil。
+    public let reason: String?
+    /// 程序是被哪个信号结束的。
+    public let signal: Int?
+    /// 模板启动时第一条消息有没有送出去。普通命令起的 terminal 没有这个字段。
+    public let firstMessageSent: Bool?
+    /// 第一条消息没送出去的原因（例如程序在就绪前就退出了）。
+    public let firstMessageReason: String?
     /// 终端宽度（列）。服务端没报就是 nil。
     public let cols: Int?
     /// 终端高度（行）。服务端没报就是 nil。
@@ -134,6 +146,12 @@ public struct HCTerminal {
         labels: [String: String],
         argv: [String],
         pid: Int?,
+        keep: Bool = false,
+        template: String? = nil,
+        reason: String? = nil,
+        signal: Int? = nil,
+        firstMessageSent: Bool? = nil,
+        firstMessageReason: String? = nil,
         cols: Int? = nil,
         rows: Int? = nil
     ) {
@@ -145,6 +163,12 @@ public struct HCTerminal {
         self.labels = labels
         self.argv = argv
         self.pid = pid
+        self.keep = keep
+        self.template = template
+        self.reason = reason
+        self.signal = signal
+        self.firstMessageSent = firstMessageSent
+        self.firstMessageReason = firstMessageReason
         self.cols = cols
         self.rows = rows
     }
@@ -176,8 +200,59 @@ public struct HCTerminal {
             labels: labels,
             argv: json["argv"] as? [String] ?? [],
             pid: (json["pid"] as? NSNumber)?.intValue,
+            keep: json["keep"] as? Bool ?? false,
+            template: json["template"] as? String,
+            reason: json["reason"] as? String,
+            signal: (json["signal"] as? NSNumber)?.intValue,
+            firstMessageSent: (json["first_message"] as? [String: Any])?["sent"] as? Bool,
+            firstMessageReason: (json["first_message"] as? [String: Any])?["reason"] as? String,
             cols: (json["cols"] as? NSNumber)?.intValue,
             rows: (json["rows"] as? NSNumber)?.intValue
+        )
+    }
+}
+
+/// 一个 hc 模板：名字、说明、启动命令。
+///
+/// 模板是 `~/.config/herdr-core/templates/<name>.md`：frontmatter 是逐行的
+/// `键: 值`（`command` 必填，还有 `description` / `ready` / `submit` / `stop`），
+/// 正文是给 agent 的第一条消息。名字取文件名。
+public struct HCTemplate: Equatable, Sendable, Identifiable {
+    /// 模板名（文件名去掉 .md）。用它启动。
+    public let name: String
+    /// 模板说明：选角色时看的那句话。
+    public let description: String
+    /// 模板的启动命令。
+    public let command: String
+    /// 模板文件有问题时的说明（例如命令写错）。没有就是 nil。
+    public let error: String?
+
+    public init(
+        name: String,
+        description: String,
+        command: String,
+        error: String? = nil
+    ) {
+        self.name = name
+        self.description = description
+        self.command = command
+        self.error = error
+    }
+
+    /// 模板身份：名字。
+    public var id: String { name }
+
+    /// 这个模板能不能用：文件本身没报错。
+    public var isUsable: Bool { error == nil }
+
+    /// 从 templates.list 的 JSON 里解析。
+    public init?(json: [String: Any]) {
+        guard let name = json["name"] as? String, !name.isEmpty else { return nil }
+        self.init(
+            name: name,
+            description: json["description"] as? String ?? "",
+            command: json["command"] as? String ?? "",
+            error: json["error"] as? String
         )
     }
 }

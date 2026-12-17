@@ -85,6 +85,13 @@ struct MuseLoopApp: App {
                 exit(1)
             }
         }
+        if CommandLine.arguments.contains("--templates-keep-check") {
+            // 无界面真跑一遍模板与 keep（票 #47）：走界面上的数据源，
+            // 读模板清单、按模板起 terminal、开保活、被打死后原地恢复，打印真实结果后退出。
+            let summary = TemplatesSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--system-page-check") {
             // 无界面跑一遍系统页：真起 cao 子进程，报一条成功命令与一条失败命令的真实结果。
             let outcome = SystemPageSelfCheck.run()

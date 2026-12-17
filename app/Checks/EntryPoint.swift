@@ -54,6 +54,11 @@ struct MuseLoopChecksMain {
             TerminalPerfChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--templates-keep") {
+            // 只跑 hc 模板与 keep 的检查（票 #47）。
+            TemplatesKeepChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-render") {
             // 只跑终端渲染的实测检查：验收时不用等整套护栏。
             TerminalRenderChecks.run(runner)
@@ -155,6 +160,8 @@ struct MuseLoopChecksMain {
         ExecFileChecks.run(runner)
         // 票 #44 的终端映射检查也是真实行为检查，一并保留。
         TerminalMapChecks.run(runner)
+        // 票 #47 的模板与 keep 检查也是真实行为检查，一并保留。
+        TemplatesKeepChecks.run(runner)
         CodexLoginChecks.run(runner)
         // 票 #39：命令行子进程层与系统页框架检查。
         CLIChecks.run(runner)

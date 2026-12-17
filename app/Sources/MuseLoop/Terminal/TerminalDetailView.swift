@@ -78,6 +78,8 @@ struct TerminalDetailView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
+            // 保活：让这个 terminal 在丢失之后原地恢复（herdr-core 的 keep）。
+            KeepSwitch(target: .caoTerminalID(terminal.id), palette: palette)
             Text(String(output.totalBytes) + " 字节")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
