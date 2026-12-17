@@ -83,8 +83,9 @@ struct SettingsView: View {
                     Toggle(
                         "停用",
                         isOn: Binding(
-                            get: { model.agentDirs.isDisabled(model.providerDirInputs[provider] ?? "") },
-                            set: { _ in model.toggleDisabled(model.providerDirInputs[provider] ?? "") }
+                            // 停用状态跟着「已保存的目录」走：输入框里还没保存的改动不算数。
+                            get: { model.agentDirs.isDisabled(model.agentDirs.directory(for: provider)) },
+                            set: { _ in model.toggleDisabled(model.agentDirs.directory(for: provider)) }
                         )
                     )
                     .labelsHidden()
@@ -97,6 +98,8 @@ struct SettingsView: View {
                 dirs: model.agentDirs.extraDirs,
                 input: $model.agentExtraDirInput,
                 placeholder: "/path/to/agent-profiles",
+                disabledDirs: model.agentDirs.disabledDirs,
+                onToggleDisabled: { model.toggleDisabled($0) },
                 onRemove: { model.removeAgentExtraDir($0) }
             )
 
@@ -191,6 +194,8 @@ struct SettingsView: View {
         dirs: [String],
         input: Binding<String>,
         placeholder: String,
+        disabledDirs: [String]? = nil,
+        onToggleDisabled: ((String) -> Void)? = nil,
         onRemove: @escaping (String) -> Void
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -209,6 +214,17 @@ struct SettingsView: View {
                         .foregroundColor(palette.color(for: .ink))
                         .textSelection(.enabled)
                     Spacer()
+                    if let disabledDirs, let onToggleDisabled {
+                        Toggle(
+                            "停用",
+                            isOn: Binding(
+                                get: { disabledDirs.contains(dir) },
+                                set: { _ in onToggleDisabled(dir) }
+                            )
+                        )
+                        .labelsHidden()
+                        .toggleStyle(.checkbox)
+                    }
                     Button("移除") { onRemove(dir) }
                         .font(.system(size: 11))
                 }
