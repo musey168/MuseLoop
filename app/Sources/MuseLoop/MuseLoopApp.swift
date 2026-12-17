@@ -253,6 +253,15 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--smoke-flow-check") {
+            // 全新用户冒烟（票 #50）：一个进程里跑完整条链路——
+            // 依赖检测 → 起会话 → 派活 → 看 worker 实时画面 → 收回执。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = SmokeFlowSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--fleet-check") {
             // 无界面读一遍 fleet：真读 cao-server 的 /fleet/status 与 /fleet/workers，打印真实结果后退出。
             let summary = FleetSelfCheck.run()
