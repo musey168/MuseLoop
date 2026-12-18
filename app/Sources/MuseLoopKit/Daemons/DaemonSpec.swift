@@ -136,14 +136,8 @@ public enum DaemonBinaryLocator {
     }
 
     /// 默认查找路径：PATH + 常见的用户级安装目录。
+    /// 清单与 codex 检测共用 `ExecutableSearchPaths`，两边不再各写一份。
     public static func defaultSearchPaths() -> [String] {
-        var paths = (ProcessInfo.processInfo.environment["PATH"] ?? "")
-            .split(separator: ":")
-            .map(String.init)
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        paths.append(home + "/.local/bin")
-        paths.append("/opt/homebrew/bin")
-        paths.append("/usr/local/bin")
-        return paths
+        ExecutableSearchPaths.defaultPathEntries()
     }
 }
