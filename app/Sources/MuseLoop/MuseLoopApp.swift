@@ -192,6 +192,13 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--profile-lifecycle-check") {
+            // 无界面跑一遍 profile 的生命周期：真克隆、真导出、真导入、真删除，
+            // 再按服务端 schema 建一个，最后在真列表上按 provider 与来源筛一遍。
+            let summary = ProfileLifecycleSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--terminal-check") {
             // 无界面跑一遍终端实时画面：真连 cao-server 的终端 WebSocket，收真字节，渲染成画面后打印。
             let wanted = SelfCheckReport.terminalIDArgument()

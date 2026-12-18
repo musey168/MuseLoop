@@ -117,14 +117,14 @@ enum ProfileSelfCheck {
         let createModel = ProfileCreateModel()
         createModel.name = temporaryName("new")
         createModel.description = "票 #23 自检真建的 profile"
-        createModel.prompt = "# 自检\n\n这是自检真建的 profile。"
+        createModel.body = "# 自检\n\n这是自检真建的 profile。"
         createModel.create()
         wait(timeout: 30) { createModel.isCreating }
         let created = createModel.createdName
         payload["create"] = [
             "name": createModel.name,
             "created": created ?? "",
-            "documentChars": createModel.document.count
+            "documentChars": createModel.document?.count ?? 0
         ]
         if let created {
             // 建完要出现在 CAO 的列表里（真实读一遍）。
