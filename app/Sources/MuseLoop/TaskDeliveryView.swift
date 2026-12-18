@@ -127,10 +127,17 @@ struct TaskDeliveryView: View {
             .font(.system(size: 12))
             .disabled(model.taskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Spacer()
-            Text(model.presets.isEmpty ? "还没有预设" : "已有 " + String(model.presets.count) + " 条预设")
+            Text(presetCountText)
                 .font(.system(size: 10))
                 .foregroundColor(palette.color(for: .muted))
         }
+    }
+
+    /// 预设条数：本地与站点只读分开说。
+    private var presetCountText: String {
+        let local = model.presets.isEmpty ? "还没有本地预设" : "本地 " + String(model.presets.count) + " 条"
+        guard !model.sitePresets.isEmpty else { return local }
+        return local + "，站点只读 " + String(model.sitePresets.count) + " 条"
     }
 
     /// 存新预设的一行：名字 + 保存 / 取消。
@@ -159,6 +166,29 @@ struct TaskDeliveryView: View {
     /// 预设列表：点名字填进任务输入框，点「删」删掉这条。
     private var presetList: some View {
         VStack(alignment: .leading, spacing: 2) {
+            if !model.sitePresets.isEmpty {
+                Text("站点只读预设")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(palette.color(for: .brandBlue))
+                ForEach(model.sitePresets) { preset in
+                    HStack(spacing: 6) {
+                        Button(action: { model.insertSitePreset(preset) }) {
+                            Text(preset.label)
+                                .font(.system(size: 11))
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        .help(preset.text)
+                        Text("只读")
+                            .font(.system(size: 10))
+                            .foregroundColor(palette.color(for: .muted))
+                        Spacer()
+                    }
+                }
+            }
+            Text("本地预设")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(palette.color(for: .muted))
             if model.presets.isEmpty {
                 Text("还没有预设。写好任务文字后点「存为预设」。")
                     .font(.system(size: 11))

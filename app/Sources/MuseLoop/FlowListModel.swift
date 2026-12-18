@@ -2,6 +2,70 @@ import Foundation
 import Combine
 import MuseLoopKit
 
+/// 新建 flow 时填的一页表单。
+///
+/// 时间表既可以选预设也可以自己写 cron，所以这里记着「是不是自定义」：
+/// 选了预设就跟着预设走，改成自定义才用下面手写的文本。
+struct FlowCreateDraft: Equatable {
+    /// flow 名（会变成文件名，所以只认字母、数字、下划线与短横线）。
+    var name: String = ""
+    /// 手写的 cron 表达式（自定义模式下用）。
+    var schedule: String = CAOFlowSchedulePresets.all[2].cron
+    /// 预设下拉当前选中的 cron。
+    var selectedPresetCron: String = CAOFlowSchedulePresets.all[2].cron
+    /// 是不是自定义 cron。
+    var isCustomSchedule: Bool = false
+    /// 用的 profile 名。
+    var agentProfile: String = ""
+    /// 用的 provider 名。空就是服务端默认。
+    var provider: String = ""
+    /// 人是不是自己选过 provider。选过就不再自动挑默认值。
+    var providerChosen: Bool = false
+    /// 提示词正文。
+    var promptTemplate: String = ""
+
+    /// 当前该用的 cron 表达式（预设模式下取预设，自定义模式下取手写的）。
+    var effectiveSchedule: String {
+        isCustomSchedule ? schedule : selectedPresetCron
+    }
+
+    /// 换成某个预设：cron 用预设的，自定义模式关掉。
+    mutating func select(preset cron: String) {
+        isCustomSchedule = false
+        selectedPresetCron = cron
+    }
+
+    /// 改成自定义 cron：手写的文本生效。
+    mutating func selectCustom() {
+        isCustomSchedule = true
+    }
+
+    /// 填得对不对。不对就说明缺什么、为什么。
+    var validationMessage: String? {
+        let bareName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if bareName.isEmpty {
+            return "先给 flow 起个名字"
+        }
+        // 名字的规则与服务端同一套（CAOFlowName）：只认 ASCII 字母数字与 _ -。
+        if !bareName.unicodeScalars.allSatisfy({ CAOFlowName.allowedCharacters.contains($0) }) {
+            return "flow 名只认 A-Z a-z 0-9 _ -（CAO 的规则是 ^[A-Za-z0-9_-]{1,64}$）"
+        }
+        if bareName.count > CAOFlowName.maxLength {
+            return "flow 名最长 64 个字符（CAO 的规则是 1 到 64 个）"
+        }
+        if !CAOFlowSchedulePresets.isValidCronExpression(effectiveSchedule) {
+            return "时间表要是五段 cron（例如 0 9 * * *）"
+        }
+        if agentProfile.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "填一个 profile 名"
+        }
+        if promptTemplate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "写一句这个 flow 要让 agent 做什么"
+        }
+        return nil
+    }
+}
+
 /// 界面上「flow 列表」的数据源。
 ///
 /// 读的是 CAO 的接口：GET /flows 拿所有 flow；启用、停用、立即运行各有各的路由。
@@ -23,9 +87,27 @@ final class FlowListModel: ObservableObject {
     @Published private(set) var actingFlowName: String?
     /// 最近一次立即运行的 flow 名。
     @Published private(set) var lastRunFlowName: String?
+    /// 新建 flow 的表单。
+    @Published var createDraft = FlowCreateDraft()
+    /// 正在新建 flow。
+    @Published private(set) var isCreating = false
+    /// 正在删除的 flow 名。非空表示这个 flow 正在被删。
+    @Published private(set) var deletingFlowName: String?
+    /// 按 provider 过滤。空串表示不按 provider 筛。
+    @Published var providerFilter: String = ""
+    /// 按来源过滤。
+    @Published var sourceFilter: CAOFlowSourceFilter = .all
 
     private let flowClient: CAOFlowListClient
     private var timer: Timer?
+    /// profile 名 → profile 来源（built-in / local）。用来算 flow 的来源。
+    private var profileSources: [String: String] = [:]
+    /// CAO 装着的 provider（新建 flow 时选）。
+    private var providers: [CAOProvider] = []
+    /// CAO 装着的 profile 名（新建 flow 的 profile 下拉用）。
+    private var profileNames: [String] = []
+    /// 上次读 profile 与 provider 清单的时间（用来少读几遍）。
+    private var lastCatalogFetch: Date?
 
     /// 自动刷新间隔。flow 的启用状态与上次运行时间会自己变，定时重读才看得出变化。
     private let refreshInterval: TimeInterval
@@ -47,10 +129,84 @@ final class FlowListModel: ObservableObject {
         )
     }
 
+    /// 当前过滤条件。
+    var filter: CAOFlowFilter {
+        CAOFlowFilter(provider: providerFilter, source: sourceFilter)
+    }
+
+    /// 过滤之后要显示的 flow。
+    var filteredFlows: [CAOFlow] {
+        filter.apply(to: flows, profileSources: profileSources)
+    }
+
+    /// 列表里出现过的 provider（去重、排序）：过滤下拉的选项。
+    var availableProviders: [String] {
+        var seen: Set<String> = []
+        var out: [String] = []
+        for flow in flows where !flow.provider.isEmpty {
+            if seen.insert(flow.provider).inserted {
+                out.append(flow.provider)
+            }
+        }
+        return out.sorted()
+    }
+
+    /// CAO 里装着的 provider（新建 flow 的下拉用）。
+    var providerOptions: [String] {
+        providers.map(\.name)
+    }
+
+    /// 装好的 provider（CAO Web UI 默认选第一个装好的那个）。
+    var installedProviderOptions: [String] {
+        providers.filter { $0.installed }.map(\.name)
+    }
+
+    /// CAO 装着的 profile 名（新建 flow 的 profile 下拉用）。
+    var profileOptions: [String] {
+        profileNames.sorted()
+    }
+
+    /// 某个 flow 的来源（它用的 profile 是内置还是本地）。
+    func source(of flow: CAOFlow) -> CAOFlowSourceFilter {
+        CAOFlowSourceFilter.classify(profileSource: profileSources[flow.agentProfile])
+    }
+
     /// 进入界面时调用：先读一次，然后开始定时刷新。
     func start() {
         refresh()
+        refreshCatalog()
         startTimer()
+    }
+
+    /// 读 profile 与 provider 清单：算 flow 的来源要用 profile 的来源，
+    /// 新建 flow 的 provider 下拉也要用它。
+    ///
+    /// 清单变化很慢，所以最多 60 秒读一次，不跟着 5 秒一次的列表刷新跑。
+    func refreshCatalog() {
+        if let last = lastCatalogFetch, Date().timeIntervalSince(last) < 60 {
+            return
+        }
+        lastCatalogFetch = Date()
+        let client = flowClient
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let info = Self.fetchCatalogInfo(client: client)
+            DispatchQueue.main.async {
+                self?.profileSources = info.profileSources
+                self?.providers = info.providers
+                self?.profileNames = info.profileNames
+                self?.defaultProviderIfUnchosen()
+            }
+        }
+    }
+
+    /// 没选过 provider 时，默认挑第一个装好的那个。
+    ///
+    /// 与 CAO Web UI 一致：新建表单默认选第一个已安装的 provider。
+    /// 人自己选过（哪怕选的是「服务端默认」）就不再改。
+    private func defaultProviderIfUnchosen() {
+        guard !createDraft.providerChosen else { return }
+        guard createDraft.provider.isEmpty else { return }
+        createDraft.provider = installedProviderOptions.first ?? ""
     }
 
     /// 停止定时刷新。
@@ -72,6 +228,69 @@ final class FlowListModel: ObservableObject {
             } catch {
                 DispatchQueue.main.async {
                     self?.apply(error: error)
+                }
+            }
+        }
+    }
+
+    /// 新建一个 flow：走界面上的那个动作，成功后刷新列表。
+    func createFlow() {
+        guard !isCreating else { return }
+        if let problem = createDraft.validationMessage {
+            actionMessage = nil
+            actionErrorMessage = problem
+            return
+        }
+        isCreating = true
+        actionMessage = nil
+        actionErrorMessage = nil
+        let client = flowClient
+        let draft = createDraft
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let flow = try client.createFlow(
+                    name: draft.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                    schedule: draft.effectiveSchedule.trimmingCharacters(in: .whitespacesAndNewlines),
+                    agentProfile: draft.agentProfile.trimmingCharacters(in: .whitespacesAndNewlines),
+                    provider: draft.provider.trimmingCharacters(in: .whitespacesAndNewlines),
+                    promptTemplate: draft.promptTemplate
+                )
+                DispatchQueue.main.async {
+                    self?.isCreating = false
+                    self?.actionMessage = "已新建 flow " + flow.name
+                    self?.createDraft = FlowCreateDraft()
+                    self?.refresh()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.isCreating = false
+                    self?.actionErrorMessage = Self.describe(error)
+                    self?.logFailure(action: "新建 flow", error: error)
+                }
+            }
+        }
+    }
+
+    /// 删掉一个 flow：CAO 会停掉它的定时任务。
+    func deleteFlow(flowName: String) {
+        guard deletingFlowName == nil else { return }
+        deletingFlowName = flowName
+        actionMessage = nil
+        actionErrorMessage = nil
+        let client = flowClient
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                try client.deleteFlow(name: flowName)
+                DispatchQueue.main.async {
+                    self?.deletingFlowName = nil
+                    self?.actionMessage = "已删除 flow " + flowName + "（定时任务也停了）"
+                    self?.refresh()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.deletingFlowName = nil
+                    self?.actionErrorMessage = Self.describe(error)
+                    self?.logFailure(action: "删除 flow", error: error)
                 }
             }
         }
@@ -206,5 +425,27 @@ final class FlowListModel: ObservableObject {
         }
         timer.tolerance = 1
         self.timer = timer
+    }
+
+    /// 读一次 profile 清单，取每个 profile 的来源。
+    ///
+    /// 读不到不算失败：来源筛只是界面上的一层过滤，
+    /// profile 清单读不到时所有 flow 归到「来源未知」，不假装它是内置还是本地。
+    nonisolated private static func fetchCatalogInfo(
+        client: CAOFlowListClient
+    ) -> (
+        profileSources: [String: String],
+        profileNames: [String],
+        providers: [CAOProvider]
+    ) {
+        let catalog = CAOAgentCatalogClient(client: client.client)
+        guard let profiles = try? catalog.fetchProfiles() else {
+            return ([:], [], [])
+        }
+        var out: [String: String] = [:]
+        for profile in profiles {
+            out[profile.name] = profile.source
+        }
+        return (out, profiles.map(\.name), (try? catalog.fetchProviders()) ?? [])
     }
 }

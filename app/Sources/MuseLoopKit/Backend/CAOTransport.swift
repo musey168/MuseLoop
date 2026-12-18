@@ -45,23 +45,27 @@ public enum CAOTransport {
         let method = outgoing.httpMethod ?? "GET"
         let location = method + " " + (outgoing.url?.absoluteString ?? "?")
 
-        var outcome: Result<Response, Error>?
+        // 票 #51 第 5 条：结果是在 URLSession 的回调线程上写的、在调用方线程上读的。
+        // 以前这是一个裸的 var（跨线程读写没有同步，靠 semaphore 的顺序凑合保证可见性）：
+        // 形式上就是竞争，超时那条路上尤其明显（超时之后回调还会来写）。
+        // 现在结果放进带锁的小盒子，读写都有同步。
+        let outcomeBox = LockedBox<Result<Response, Error>>()
         let semaphore = DispatchSemaphore(value: 0)
         let task = URLSession.shared.dataTask(with: outgoing) { data, response, error in
             defer { semaphore.signal() }
             if let error {
-                outcome = .failure(error)
+                outcomeBox.set(.failure(error))
                 return
             }
             let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
             let payload = data ?? Data()
-            outcome = .success(
+            outcomeBox.set(.success(
                 Response(
                     statusCode: statusCode,
                     data: payload,
                     text: String(data: payload, encoding: .utf8) ?? ""
                 )
-            )
+            ))
         }
         task.resume()
 
@@ -73,7 +77,7 @@ public enum CAOTransport {
                 cause: "请求超时（超过 " + String(Int(timeout)) + " 秒）"
             )
         }
-        guard let outcome else {
+        guard let outcome = outcomeBox.get() else {
             throw OperationError(
                 location: location,
                 usage: usage,
@@ -91,6 +95,29 @@ public enum CAOTransport {
                 nextStep: nextStep,
                 cause: describe(error: error)
             )
+        }
+    }
+
+    /// 带锁的小盒子：跨线程传一次结果用。
+    ///
+    /// 为什么单独一个类：结果是在 URLSession 的回调线程上写、在调用方线程上读的，
+    /// 裸 var 是跨线程读写没有同步（票 #51 第 5 条）。锁的粒度只在这一次读写上。
+    private final class LockedBox<Value>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: Value?
+
+        /// 写一次（回调线程）。
+        func set(_ newValue: Value) {
+            lock.lock()
+            value = newValue
+            lock.unlock()
+        }
+
+        /// 读一次（调用方线程）。
+        func get() -> Value? {
+            lock.lock()
+            defer { lock.unlock() }
+            return value
         }
     }
 

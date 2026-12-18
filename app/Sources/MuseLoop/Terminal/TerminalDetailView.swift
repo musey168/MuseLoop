@@ -34,6 +34,13 @@ struct TerminalDetailView: View {
                     .foregroundColor(palette.color(for: .ink))
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // 票 #51 第 2 条：输入里有字节没原样送到时，界面上必须说清楚（含下一步）。
+            if let notice = model.inputNotice {
+                Text(notice)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if case .failed(let message) = model.state {
                 Text(message)
                     .font(.system(size: 12, weight: .semibold))

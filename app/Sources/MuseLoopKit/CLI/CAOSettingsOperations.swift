@@ -180,10 +180,17 @@ public struct CAOSettingsOperations: Sendable {
 
     /// 环境变量名只允许字母、数字与下划线，且不能以数字开头。
     public static func validateEnvironmentKey(_ key: String) throws {
-        let pattern = "^[A-Za-z_][A-Za-z0-9_]*$"
-        guard key.range(of: pattern, options: .regularExpression) != nil else {
+        guard self.isValidEnvironmentKey(key) else {
             throw CAOSettingsError.invalidEnvironmentKey(key)
         }
+    }
+
+    /// 这个名字是不是合法的环境变量名（只允许字母、数字与下划线，且不能以数字开头）。
+    ///
+    /// 校验与解析共用这一条口径：能写进去的名字，才能被读回来。
+    public static func isValidEnvironmentKey(_ key: String) -> Bool {
+        let pattern = "^[A-Za-z_][A-Za-z0-9_]*$"
+        return key.range(of: pattern, options: .regularExpression) != nil
     }
 
     /// 环境变量值不能带换行：CAO 的 .env 是一行一个变量，带换行会写坏文件。
@@ -230,21 +237,47 @@ public struct CAOSettingsOperations: Sendable {
     // MARK: - 解析
 
     /// 解析 `cao env list` 的输出：一行一个 `KEY=VALUE`。
-    /// 认不出来时跳过该行，不编条目。
+    ///
+    /// 票 #51 第 3 条：以前只要行里有 `=` 就算一条，
+    /// 于是「warning: x=1」这种提示行会凭空多出一条假的环境变量。
+    /// 现在只认真正的 `KEY=VALUE`：
+    /// - 键必须符合环境变量名的形状（字母、数字、下划线，且不能以数字开头）；
+    /// - 提示行与诊断行（warning/error/note 之类）直接排除；
+    /// - 认不出来就跳过该行，不编条目。
     public static func parseEnvironmentList(_ stdout: String) -> [CAOEnvironmentVariable] {
         var items: [CAOEnvironmentVariable] = []
         for line in stdout.split(separator: "\n", omittingEmptySubsequences: true) {
             let text = line.trimmingCharacters(in: .whitespaces)
             if text.isEmpty { continue }
-            // 「No env vars set in ...」这类提示不是条目。
-            guard text.contains("=") else { continue }
+            // 「No env vars set in ...」「warning: x=1」这类提示不是条目。
+            if Self.isDiagnosticLine(text) { continue }
             guard let separator = text.firstIndex(of: "=") else { continue }
+            // 键不修剪：真实输出就是 `KEY=VALUE`（CAO 的 `cao env list` 逐行这么写）。
+            // 键两边带空格说明这一行不是真的 `KEY=VALUE`，不认。
             let key = String(text[text.startIndex..<separator])
-            let value = String(text[text.index(after: separator)...])
-            guard !key.isEmpty else { continue }
+            var value = String(text[text.index(after: separator)...])
+            // Windows 风格换行留下的回车不是值的一部分。
+            if value.hasSuffix("\r") { value.removeLast() }
+            guard Self.isValidEnvironmentKey(key) else { continue }
             items.append(CAOEnvironmentVariable(key: key, value: value))
         }
         return items
+    }
+
+    /// 提示行与诊断行：不是环境变量条目。
+    private static let diagnosticPrefixes: [String] = [
+        "warning:", "warn:", "error:", "err:", "note:", "info:", "debug:", "trace:", "fatal:", "hint:"
+    ]
+
+    /// 这一行是不是提示/诊断输出（而不是 `KEY=VALUE`）。
+    public static func isDiagnosticLine(_ line: String) -> Bool {
+        let text = line.trimmingCharacters(in: .whitespaces)
+        if text.isEmpty { return true }
+        let lowercased = text.lowercased()
+        if self.diagnosticPrefixes.contains(where: { lowercased.hasPrefix($0) }) { return true }
+        // 注释与带前缀的日志行（[2026-01-01 ...]、# 注释）。
+        if text.hasPrefix("#") || text.hasPrefix("[") { return true }
+        return false
     }
 
     /// 解析 `cao config list` 的输出：一行一个 `key = value`。

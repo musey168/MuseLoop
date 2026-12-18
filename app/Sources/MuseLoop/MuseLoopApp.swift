@@ -15,6 +15,26 @@ struct MuseLoopApp: App {
     private let layout = WindowLayoutController()
 
     init() {
+        // 崩溃兜底自检（票 #52 B7）：先准备（崩溃日志指到临时目录、装上处理器），再跑。
+        if CommandLine.arguments.contains("--crash-guard-check") {
+            CrashGuardSelfCheck.prepare()
+            let summary = CrashGuardSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--crash-guard-crash-child") {
+            // 子进程：装上处理器后故意真崩一次，证明进程不会静默退出。
+            CrashGuard.shared.install()
+            CrashGuardSelfCheck.triggerRealCrash()
+        }
+        // 状态三通道自检（票 #52 B6）：图标 + 文案 + 朗读短语，真的画出来看看。
+        if CommandLine.arguments.contains("--state-cue-check") {
+            let summary = StateCueSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        // 崩溃兜底：装上信号与未捕获异常的处理器（真崩了不会一声不响地没了）。
+        CrashGuard.shared.install()
         // 启动探针（票 #8）：开着就开跑，报启动耗时与常驻内存。
         StartupProbe.startIfEnabled()
         // 启动就记一条：发生了什么、影响谁、从哪查，都在这一条里。
@@ -159,9 +179,23 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--silent-failure-51a-check") {
+            // 无界面跑一遍票 #51 静默失败专项的第 1、3 条：
+            // 自动配置不许填假账号；cao env list 的解析不许把提示行当变量。
+            let summary = SilentFailure51aSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--profile-edit-check") {
             // 无界面跑一遍 profile 编辑：真读原文、改职责说明与参数、校验、存回去、再读回来。
             let summary = ProfileEditSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--profile-lifecycle-check") {
+            // 无界面跑一遍 profile 的生命周期：真克隆、真导出、真导入、真删除，
+            // 再按服务端 schema 建一个，最后在真列表上按 provider 与来源筛一遍。
+            let summary = ProfileLifecycleSelfCheck.run()
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
@@ -206,6 +240,14 @@ struct MuseLoopApp: App {
             let outcome = TerminalInputSelfCheck.run()
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--silent-failure-51b-check") {
+            // 无界面跑一遍票 #51 静默失败专项的第 2、4、5、6 条：
+            // 非法 UTF-8 的输入要有提示；CAO 已删 session 底下活着的终端要报成孤儿；
+            // HTTP 出口的并发结果要可靠；排队中的帧不算送出去了。
+            let summary = SilentFailure51bSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
         }
         if CommandLine.arguments.contains("--terminal-reconnect-check") {
             // 无界面跑一遍断线重连（票 #14）：真连终端、真掐断、真看重连与补发。
@@ -305,6 +347,22 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--health-card-check") {
+            // 无界面跑一遍系统页的 health 面板（票 #52 B1）：真探 cao-server，再探一个没人听的端口。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = HealthCardSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--ui-presets-check") {
+            // 无界面跑一遍站点只读预设（票 #52 B12）：真读 ui-presets.json、真填输入框、真发起安装。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = UIPresetsSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--workflow-list-check") {
             // 无界面读一遍 workflow 与运行：打印真实状态后退出。
             do {
@@ -345,6 +403,13 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--workflow-flow-check") {
+            // 真跑界面上的那两个数据源：编辑器里的图与 spec 对得上，
+            // 运行页的图上每步状态与服务端一致（包 07 / B14）。
+            let summary = WorkflowFlowSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--plan-approval-ui-check") {
             // 真跑界面上的那条路：拦下、批准并运行、拒绝并留痕（票 #33）。
             let summary = PlanApprovalSelfCheck.runThroughModel()
@@ -373,6 +438,24 @@ struct MuseLoopApp: App {
         if CommandLine.arguments.contains("--run-detail-check") {
             // 真跑界面上的运行详情数据源：读最近一次运行，逐步打印状态、输出与失败原因。
             let summary = WorkflowRunDetailSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--session-delete-check") {
+            // 真跑一遍界面上的「删除 session」与「改 agent 描述」数据源（B8）：
+            // 真建夹具 session、真改描述读回、真删，收尾不留垃圾。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let summary = SessionDeleteSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--run-control-check") {
+            // 真跑一遍界面上的运行结果面板数据源（B9）：
+            // 读最近一次跑完的运行，打印结果、进度、时长与跟随状态。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let summary = WorkflowRunControlSelfCheck.run()
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
@@ -412,6 +495,18 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--flow-create-delete-check") {
+            // 真跑界面上的那个数据源：新建、过滤、删掉（票 #52 的 B4 与 B11）。
+            let summary = FlowCreateDeleteSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--workflow-input-form-check") {
+            // 真跑界面上的那个数据源：打开输入表单、带输入启动一次（票 #52 的 B10）。
+            let summary = WorkflowInputFormSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--memory-graph-check") {
             // 无界面跑一遍 memory 关系图：真读列表、真读关系、真算布局、真点节点读正文。
             let summary = MemoryGraphSelfCheck.run()
@@ -430,6 +525,19 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--memory-manage-check") {
+            // 票 B5：无界面真跑一遍删除记忆、redact 导出与 Obsidian 导出。
+            let summary = MemoryManageSelfCheck.runThroughModels()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--synced-terminal-check") {
+            // 票 B13：无界面真跑一遍选中事件联动那一步的终端。
+            let runID = CommandLine.arguments.last(where: { $0.hasPrefix("run-") })
+            let summary = SyncedTerminalPaneSelfCheck.run(runID: runID)
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()
@@ -442,23 +550,26 @@ struct MuseLoopApp: App {
         // 用 Window（单窗口场景）而不是 WindowGroup：菜单栏的「打开主窗口」
         // 要开回同一个窗口，不是新开一个。
         Window("MuseLoop", id: "main") {
-            RootView(daemonModel: daemonModel, appDelegate: appDelegate)
-                .background(
-                    // 拿到真正的 NSWindow，才能记位置与恢复位置。
-                    WindowAccessor { window in
-                        layout.attach(to: window)
+            // App 级崩溃兜底（票 #52 B7）：出了事，整窗换成提示页，写清发生了什么与下一步。
+            CrashBoundaryView {
+                RootView(daemonModel: daemonModel, appDelegate: appDelegate)
+                    .background(
+                        // 拿到真正的 NSWindow，才能记位置与恢复位置。
+                        WindowAccessor { window in
+                            layout.attach(to: window)
+                        }
+                    )
+                    .task {
+                        // 探针模式：真跑一遍「开窗 → 关窗 → 看 App 与 terminal 还在不在」。
+                        if LifecycleProbe.isEnabled {
+                            try? await Task.sleep(nanoseconds: 1_500_000_000)
+                            let window = MainWindow.find()
+                                ?? NSApp.windows.first(where: { $0.isVisible })
+                                ?? NSApp.windows.first
+                            LifecycleProbe.run(window: window, layout: layout, delegate: appDelegate)
+                        }
                     }
-                )
-                .task {
-                    // 探针模式：真跑一遍「开窗 → 关窗 → 看 App 与 terminal 还在不在」。
-                    if LifecycleProbe.isEnabled {
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
-                        let window = MainWindow.find()
-                            ?? NSApp.windows.first(where: { $0.isVisible })
-                            ?? NSApp.windows.first
-                        LifecycleProbe.run(window: window, layout: layout, delegate: appDelegate)
-                    }
-                }
+            }
         }
         .windowResizability(.contentMinSize)
         .commands {

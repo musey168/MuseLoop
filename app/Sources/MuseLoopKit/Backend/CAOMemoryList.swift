@@ -133,6 +133,40 @@ public struct CAOMemoryExport: Equatable, Sendable {
     }
 }
 
+/// 删除一条记忆的结果（DELETE /memory/{key} 的返回）。
+///
+/// `action` 是服务端自己的说法：`deleted` 表示真的删了，
+/// `absent` 表示这条记忆本来就不在（服务端会回 404，这里留个字段原样透出）。
+public struct CAOMemoryDeleteResult: Equatable, Sendable {
+    /// 被删的键。
+    public let key: String
+    /// 删除时的作用域。
+    public let scope: String
+    /// 服务端给的动作（deleted / absent）。
+    public let action: String
+    /// 服务端删掉的文件路径（native 记忆才有）。
+    public let path: String?
+    /// 记忆的来源形态。
+    public let sourceKind: String
+
+    public init(
+        key: String,
+        scope: String,
+        action: String,
+        path: String? = nil,
+        sourceKind: String = "native"
+    ) {
+        self.key = key
+        self.scope = scope
+        self.action = action
+        self.path = path
+        self.sourceKind = sourceKind
+    }
+
+    /// 服务端是不是真的删掉了。
+    public var didDelete: Bool { action == "deleted" }
+}
+
 /// 列表界面要呈现的状态。空态、错误态都是明确的一态。
 public enum CAOMemoryListState: Equatable, Sendable {
     /// 还没读过。
@@ -311,6 +345,64 @@ public struct CAOMemoryListClient {
             data: result.data,
             filename: "cao-memory-" + bare + ".tar.gz",
             scope: bare
+        )
+    }
+
+    // MARK: - 删除
+
+    /// DELETE /memory/{key}：删掉一条记忆（不可恢复）。
+    ///
+    /// 服务端的硬约束（与 GET /memory/{key} 一致）：
+    /// - scope 必填，默认是 project；
+    /// - scope 不是 global 时必须带 scope_id，否则服务端回 400。
+    ///
+    /// 删除是不可逆的：界面上必须先做二次确认，确认框里写清删的是哪一条。
+    public func deleteMemory(
+        key: String,
+        scope: String,
+        scopeID: String? = nil
+    ) throws -> CAOMemoryDeleteResult {
+        let bareKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !bareKey.isEmpty else {
+            throw OperationError(
+                location: "CAO memory 删除 DELETE /memory/{key}",
+                usage: "删除记忆要给出记忆的键",
+                nextStep: "在列表里点要删的那一条，再点删除",
+                cause: "没有选记忆"
+            )
+        }
+        let bareScope = scope.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !bareScope.isEmpty else {
+            throw OperationError(
+                location: "CAO memory 删除 DELETE /memory/{key}",
+                usage: "删除记忆要给出作用域（global 或 project）",
+                nextStep: "在列表里点要删的那一条，再点删除",
+                cause: "没有选作用域"
+            )
+        }
+        var items: [URLQueryItem] = [URLQueryItem(name: "scope", value: bareScope)]
+        if let scopeID, !scopeID.isEmpty {
+            items.append(URLQueryItem(name: "scope_id", value: scopeID))
+        }
+        let encoded = bareKey.addingPercentEncoding(
+            withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        ) ?? bareKey
+        let url = try queryURL(path: "/memory/" + encoded, items: items, what: "memory 删除")
+        let result = try client.request(method: "DELETE", url: url)
+        guard let row = result.jsonObject else {
+            throw OperationError(
+                location: "CAO memory 删除 DELETE " + url.absoluteString,
+                usage: "DELETE /memory/{key} 返回一个 JSON 对象（success / action / path）",
+                nextStep: "刷新列表看看这条记忆是不是已经没了，再重试",
+                cause: "响应正文不是 JSON 对象：" + String(result.text.prefix(200))
+            )
+        }
+        return CAOMemoryDeleteResult(
+            key: bareKey,
+            scope: bareScope,
+            action: row["action"] as? String ?? "",
+            path: row["path"] as? String,
+            sourceKind: row["source_kind"] as? String ?? "native"
         )
     }
 

@@ -64,9 +64,19 @@ struct MuseLoopChecksMain {
             GuardCaseChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--silent-failure-51a") {
+            // 只跑票 #51 静默失败专项的第 1、3 条（自动配置不许填假账号；env list 解析不许把提示行当变量）。
+            SilentFailure51aChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-map") {
             // 只跑终端映射的检查（票 #44）。
             TerminalMapChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--silent-failure-51b") {
+            // 只跑票 #51 静默失败专项的第 2、4、5、6 条。
+            SilentFailure51bChecks.run(runner)
             exit(runner.report())
         }
         if arguments.contains("--terminal-perf") {
@@ -114,6 +124,11 @@ struct MuseLoopChecksMain {
             SessionListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--session-delete") {
+            // 只跑删除 CAO session 与改单个 agent 描述的检查（B8）。
+            SessionDeleteChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--profile-list") {
             // 只跑 profile 列表、模板安装与新建的检查（票 #23）。
             ProfileChecks.run(runner)
@@ -127,6 +142,11 @@ struct MuseLoopChecksMain {
         if arguments.contains("--profile-edit") {
             // 只跑 profile 编辑、参数与校验的检查（票 #24）。
             ProfileEditChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--profile-lifecycle") {
+            // 只跑 profile 克隆/导出/导入/删除、schema 表单与过滤的检查（票 #52）。
+            ProfileLifecycleChecks.run(runner)
             exit(runner.report())
         }
         if arguments.contains("--plan-approval") {
@@ -154,6 +174,11 @@ struct MuseLoopChecksMain {
             WorkflowEditorChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--workflow-flow") {
+            // 只跑 workflow 流程图的检查（包 07 / B14）。
+            WorkflowFlowChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--memory") {
             // 只跑 memory 列表、搜索与导出的检查（票 #25）。
             MemoryChecks.run(runner)
@@ -167,6 +192,11 @@ struct MuseLoopChecksMain {
         if arguments.contains("--run-detail") {
             // 只跑运行详情（步骤状态、输出、失败原因）的检查。
             WorkflowRunDetailChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--run-control") {
+            // 只跑运行结果面板、取消与恢复的检查（B9）。
+            WorkflowRunControlChecks.run(runner)
             exit(runner.report())
         }
         if arguments.contains("--step-terminal") {
@@ -189,9 +219,29 @@ struct MuseLoopChecksMain {
             FlowListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--flow-create-delete") {
+            // 只跑 flow 的新建、删除、cron 预设与过滤的检查（票 #52 的 B4 与 B11）。
+            FlowCreateDeleteChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--workflow-input-form") {
+            // 只跑 workflow 启动输入表单的检查（票 #52 的 B10）。
+            WorkflowInputFormChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--memory-graph") {
             // 只跑 memory 关系图的检查（票 #26）。
             MemoryGraphChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--memory-manage") {
+            // 只跑 memory 删除、redact 开关与 Obsidian 导出的检查（票 B5）。
+            MemoryManageChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--synced-terminal") {
+            // 只跑事件选中联动步骤终端的检查（票 B13）。
+            SyncedTerminalPaneChecks.run(runner)
             exit(runner.report())
         }
         if arguments.contains("--new-session") {
@@ -209,6 +259,16 @@ struct MuseLoopChecksMain {
             AppLifecycleChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--state-cue") {
+            // 只跑状态三通道的检查（票 #52 B6）。
+            StateCueChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--crash-guard") {
+            // 只跑 App 级崩溃兜底的检查（票 #52 B7）。
+            CrashGuardChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--inbox") {
             // 只跑收件箱与回执的检查（票 #20）。
             InboxChecks.run(runner)
@@ -224,6 +284,16 @@ struct MuseLoopChecksMain {
             PromptPresetChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--health-card") {
+            // 只跑系统页 health 面板的检查（票 #52 B1）。
+            HealthCardChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--ui-presets") {
+            // 只跑站点只读预设的检查（票 #52 B12）。
+            UIPresetsChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
@@ -232,6 +302,8 @@ struct MuseLoopChecksMain {
         GuardrailChecks.run(runner)
         CAOClientChecks.run(runner)
         SessionListChecks.run(runner)
+        // B8 的删除 session 与改 agent 描述检查也是真实行为检查，一并保留。
+        SessionDeleteChecks.run(runner)
         // 票 #18 的新建 session 检查也要保留。
         // 票 #27 的 workflow 列表、启动运行与删除检查也要保留。
         NewSessionChecks.run(runner)
@@ -242,6 +314,8 @@ struct MuseLoopChecksMain {
         PlanApprovalChecks.run(runner)
         // 票 #28 的运行详情检查也要保留。
         WorkflowRunDetailChecks.run(runner)
+        // B9 的运行结果面板、取消与恢复检查也是真实行为检查，一并保留。
+        WorkflowRunControlChecks.run(runner)
         // 票 #32 的运行对比、诊断包导出与产物检查也要保留。
         WorkflowCompareDiagnosticsChecks.run(runner)
         // 票 #29 的步骤终端检查也要保留。
@@ -252,8 +326,14 @@ struct MuseLoopChecksMain {
         WorkflowReplayChecks.run(runner)
         // 票 #35 的 flow 列表、启用、停用与立即运行检查也是真实行为检查，一并保留。
         FlowListChecks.run(runner)
+        // 票 #52 的 B4 与 B11：flow 的新建、删除、cron 预设与过滤检查。
+        FlowCreateDeleteChecks.run(runner)
+        // 票 #52 的 B10：workflow 启动输入表单的检查。
+        WorkflowInputFormChecks.run(runner)
         // 票 #34 的 workflow 编辑器检查（真实 cao-server，真读 spec、真校验、真保存、真跑）。
         WorkflowEditorChecks.run(runner)
+        // 包 07（B14）的 workflow 流程图检查（真实 cao-server，真跑多步骤 workflow）。
+        WorkflowFlowChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
         HCClientChecks.run(runner)
         // 票 #45 的 machine 管理检查（真实 hc，不 mock）。
@@ -262,6 +342,8 @@ struct MuseLoopChecksMain {
         ExecFileChecks.run(runner)
         // 票 #44 的终端映射检查也是真实行为检查，一并保留。
         TerminalMapChecks.run(runner)
+        // 票 #51 第 2、4、5、6 条：静默失败专项（非法 UTF-8 提示、孤儿终端、HTTP 并发、帧的记账）。
+        SilentFailure51bChecks.run(runner)
         // 票 #47 的模板与 keep 检查也是真实行为检查，一并保留。
         TemplatesKeepChecks.run(runner)
         CodexLoginChecks.run(runner)
@@ -275,6 +357,8 @@ struct MuseLoopChecksMain {
         ProfileChecks.run(runner)
         // 票 #24：profile 编辑、参数与校验的检查。
         ProfileEditChecks.run(runner)
+        // 票 #52：profile 克隆/导出/导入/删除、schema 表单与过滤的检查。
+        ProfileLifecycleChecks.run(runner)
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
         DependencyInventoryChecks.run(runner)
@@ -284,6 +368,10 @@ struct MuseLoopChecksMain {
         MemoryChecks.run(runner)
         // 票 #26：memory 关系图的检查。
         MemoryGraphChecks.run(runner)
+        // 票 B5：memory 删除、redact 开关与 Obsidian 导出的检查。
+        MemoryManageChecks.run(runner)
+        // 票 B13：事件选中联动步骤终端的检查。
+        SyncedTerminalPaneChecks.run(runner)
         // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
         TerminalViewChecks.run(runner)
         // 票 #21：菜单栏常驻与窗口生命周期的检查。
@@ -304,6 +392,10 @@ struct MuseLoopChecksMain {
         TerminalPerfChecks.run(runner)
         // 票 #38：提示词预设的检查（真 App 状态文件、真预设存取）。
         PromptPresetChecks.run(runner)
+        // 票 #52 B1：系统页 health 面板的检查（真 cao-server、真没人听的端口）。
+        HealthCardChecks.run(runner)
+        // 票 #52 B12：站点只读预设的检查（真 ui-presets.json、真 cao-server）。
+        UIPresetsChecks.run(runner)
         // 票 #15：分屏工作区的检查（真 session、真终端、真画面）。
         SplitWorkspaceChecks.run(runner)
         // 票 #16：输出查看器的检查（真 cao-server、真终端、真 herdr-core）。
@@ -314,6 +406,12 @@ struct MuseLoopChecksMain {
         CAOTUIChecks.run(runner)
         // 票 #48：拦事故用例（五个最容易悄悄算错的角落）。
         GuardCaseChecks.run(runner)
+        // 票 #51 第 1、3 条：自动配置不许填假账号；env list 解析不许把提示行当变量。
+        SilentFailure51aChecks.run(runner)
+        // 票 #52 B6：状态语义三通道（图标 + 文案 + 朗读短语）的检查。
+        StateCueChecks.run(runner)
+        // 票 #52 B7：App 级崩溃兜底与崩溃日志落盘的检查。
+        CrashGuardChecks.run(runner)
         exit(runner.report())
     }
 

@@ -220,6 +220,8 @@ struct WelcomeView: View {
             machineListModel.refresh()
             // 同时读一遍 flow 列表（定时流程）。
             flowListModel.refresh()
+            // flow 的新建表单要用 profile 与 provider 清单（下拉里的选项）。
+            flowListModel.refreshCatalog()
             // 同时读一遍已装插件列表。
             pluginListModel.refresh()
             // 设置页的数据源：进页面时读一次三类目录的真实配置。

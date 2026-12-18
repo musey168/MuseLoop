@@ -26,7 +26,20 @@ final class SessionListModel: ObservableObject {
     /// 不能当成 0 条（那是把「不知道」说成「没有」）。
     @Published private(set) var inboxUnread: [String: CAOInboxUnread] = [:]
 
+    /// 正在删除的 session 名（删除中禁用按钮，不让连点两次）。
+    @Published private(set) var deletingSessionName: String?
+    /// 最近一次动作的结果说明（人话）。例如「已删除 session cao-x」。
+    @Published private(set) var actionMessage: String?
+    /// 最近一次动作失败的说明（人话）。
+    @Published private(set) var actionErrorMessage: String?
+    /// 改 agent 描述失败时的说明（人话）。
+    @Published private(set) var descriptionErrorMessage: String?
+
     private let listClient: CAOSessionListClient
+    /// 删除 session 的数据源（票 #54 之后的 B8：DELETE /sessions/{name}）。
+    private let deleteClient: CAOSessionDeleteClient
+    /// 改单个 agent 描述的数据源（B8：PATCH /terminals/{id}/description）。
+    private let descriptionClient: CAOAgentDescriptionClient
     /// 终端映射的数据源。缺省连真实的 cao-server 与真实的 hc。
     private let mapClient: TerminalMapClient?
     /// 收件箱的数据源（票 #20）：数未读消息。
@@ -47,10 +60,14 @@ final class SessionListModel: ObservableObject {
         mapClient: TerminalMapClient? = TerminalMapClient(),
         inboxClient: CAOInboxClient = CAOInboxClient(),
         stateStore: AppStateStore = AppStateStore(),
+        deleteClient: CAOSessionDeleteClient = CAOSessionDeleteClient(),
+        descriptionClient: CAOAgentDescriptionClient = CAOAgentDescriptionClient(),
         refreshInterval: TimeInterval = 5,
         inboxUnreadInterval: TimeInterval = 15
     ) {
         self.listClient = listClient
+        self.deleteClient = deleteClient
+        self.descriptionClient = descriptionClient
         self.mapClient = mapClient
         self.inboxClient = inboxClient
         self.stateStore = stateStore
@@ -226,6 +243,125 @@ final class SessionListModel: ObservableObject {
         if let caoError = error as? CAOError { return caoError.description }
         if let operationError = error as? OperationError { return operationError.description }
         return String(describing: error)
+    }
+
+    // MARK: - B8：删除 session、改单个 agent 的描述
+
+    /// 删除一个 CAO session。
+    ///
+    /// 删除会连这个 session 名下的所有 terminal 一起拆掉（不可撤销），
+    /// 所以界面上必须先弹确认框把会没的 terminal 列出来再调用这里。
+    ///
+    /// 删完会重读列表：服务端对一个本来就不存在的 session 也回 200，
+    /// 「列表里还有没有」才是判断依据。
+    func deleteSession(name: String) {
+        guard deletingSessionName == nil else { return }
+        deletingSessionName = name
+        actionMessage = nil
+        actionErrorMessage = nil
+        let client = deleteClient
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let outcome = try client.deleteSession(name: name)
+                DispatchQueue.main.async {
+                    self?.deletingSessionName = nil
+                    self?.actionMessage = outcome.summary
+                    // 409 不是失败，是「收尾推迟」：记一条 warn 便于事后追。
+                    if outcome.cleanupDeferred {
+                        Logger.shared.log(
+                            .warn,
+                            "session.delete.deferred",
+                            "session " + name + " 已删除，残留收尾未完成",
+                            fields: [
+                                "subject": "cao-server",
+                                "session": name,
+                                "reason": outcome.deferredReason ?? ""
+                            ]
+                        )
+                    }
+                    self?.refresh()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.deletingSessionName = nil
+                    self?.actionErrorMessage = Self.describe(error)
+                    self?.logFailure(action: "删除 session " + name, error: error)
+                }
+            }
+        }
+    }
+
+    /// 改一个 terminal 的描述（CAO 的 AgentDescription）。
+    ///
+    /// 这个描述说的是**这个 agent 实例**在干什么，
+    /// 跟 profile 的职责说明不是一回事，界面上要分开标注。
+    func updateDescription(terminalID: String, description: String?) {
+        descriptionErrorMessage = nil
+        let client = descriptionClient
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let saved = try client.updateDescription(terminalID: terminalID, description: description)
+                DispatchQueue.main.async {
+                    self?.applyDescription(saved, terminalID: terminalID)
+                    self?.actionMessage = "已改好 " + String(terminalID.prefix(8)) + " 的描述"
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.descriptionErrorMessage = Self.describe(error)
+                    self?.logFailure(action: "改 agent 描述 " + terminalID, error: error)
+                }
+            }
+        }
+    }
+
+    /// 把服务端存下来的描述写回本地快照（不用等下一次刷新）。
+    private func applyDescription(_ description: String?, terminalID: String) {
+        guard let snapshot else { return }
+        let terminals = snapshot.terminals.map { terminal in
+            guard terminal.id == terminalID else { return terminal }
+            return CAOTerminalSummary(
+                id: terminal.id,
+                sessionName: terminal.sessionName,
+                windowName: terminal.windowName,
+                provider: terminal.provider,
+                agentProfile: terminal.agentProfile,
+                description: description,
+                model: terminal.model,
+                workingDirectory: terminal.workingDirectory,
+                lastActive: terminal.lastActive,
+                pendingInboxCount: terminal.pendingInboxCount,
+                status: terminal.status
+            )
+        }
+        self.snapshot = CAOSessionListSnapshot(sessions: snapshot.sessions, terminals: terminals)
+    }
+
+    /// 记一次失败。错误走既有日志通道，成功失败都带请求 ID。
+    private func logFailure(action: String, error: Error) {
+        if let operationError = error as? OperationError {
+            Logger.shared.failure(
+                operationError,
+                event: "session.action.failed",
+                fields: ["subject": "cao-server", "action": action]
+            )
+        } else if let caoError = error as? CAOError {
+            Logger.shared.failure(
+                caoError.operationError,
+                event: "session.action.failed",
+                fields: [
+                    "subject": "cao-server",
+                    "action": action,
+                    "status_code": String(caoError.statusCode ?? -1)
+                ]
+            )
+        } else {
+            Logger.shared.log(
+                .error,
+                "session.action.failed",
+                action + "失败：" + Self.describe(error),
+                fields: ["subject": "cao-server", "action": action]
+            )
+        }
     }
 
     private func startTimer() {

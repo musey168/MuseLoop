@@ -16,25 +16,30 @@ public enum CAOProfileDocumentText {
     }
 
     /// 按行切一份文档：保留行尾，区分 \n 与 \r\n。
+    ///
+    /// 按 unicode scalar 走（不是按 Character）：Swift 把 "\r\n" 当成**一个**
+    /// Character（grapheme cluster），按 Character 迭代时永远等不到单独的 "\n"，
+    /// CRLF 文档会整篇当成一行 —— 克隆/导入 CRLF 文档时 frontmatter 就定位不到，
+    /// name 改不了（服务端回 400）。
     public static func split(_ text: String) -> Lines {
         var texts: [String] = []
         var eols: [String] = []
-        var current = ""
-        for character in text {
-            if character == "\n" {
+        var current: [Unicode.Scalar] = []
+        for scalar in text.unicodeScalars {
+            if scalar == "\n" {
                 var eol = "\n"
-                if current.hasSuffix("\r") {
+                if current.last == "\r" {
                     current.removeLast()
                     eol = "\r\n"
                 }
-                texts.append(current)
+                texts.append(String(String.UnicodeScalarView(current)))
                 eols.append(eol)
-                current = ""
+                current = []
             } else {
-                current.append(character)
+                current.append(scalar)
             }
         }
-        texts.append(current)
+        texts.append(String(String.UnicodeScalarView(current)))
         eols.append("")
         return Lines(texts: texts, eols: eols)
     }
