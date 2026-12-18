@@ -129,6 +129,11 @@ struct MuseLoopChecksMain {
             ProfileEditChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--profile-lifecycle") {
+            // 只跑 profile 克隆/导出/导入/删除、schema 表单与过滤的检查（票 #52）。
+            ProfileLifecycleChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--plan-approval") {
             // 只跑计划审批的检查（票 #33）。
             PlanApprovalChecks.run(runner)
@@ -275,6 +280,8 @@ struct MuseLoopChecksMain {
         ProfileChecks.run(runner)
         // 票 #24：profile 编辑、参数与校验的检查。
         ProfileEditChecks.run(runner)
+        // 票 #52：profile 克隆/导出/导入/删除、schema 表单与过滤的检查。
+        ProfileLifecycleChecks.run(runner)
         // 票 #7：终端渲染实测检查与依赖清单检查。
         TerminalRenderChecks.run(runner)
         DependencyInventoryChecks.run(runner)
