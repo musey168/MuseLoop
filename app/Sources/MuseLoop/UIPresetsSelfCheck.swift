@@ -32,6 +32,78 @@ enum UIPresetsSelfCheck {
         payload["liveInstallCount"] = livePresets.installs.count
         payload["liveIsEmpty"] = livePresets.isEmpty
 
+        // 断言：读到的条数与来源要和期望一致。
+        //
+        // 服务端有没有这个文件由部署方决定，所以期望值不是写死的条数，而是
+        // 「服务端原文里合规的条目」：
+        // - 服务端给了这个文件：读出来的条数、名字、来源必须和原文一一对应；
+        // - 服务端没给：读出来必须是空的（当没有，不报错）。
+        let liveBody = (try? liveClient.get("/ui-presets.json"))?.jsonObject
+        if let body = liveBody {
+            let rawPrompts: [[String: Any]] = (body["prompts"] as? [Any] ?? []).compactMap { item -> [String: Any]? in
+                guard let dict = item as? [String: Any],
+                      let label = dict["label"] as? String, !label.isEmpty,
+                      dict["text"] is String else { return nil }
+                return dict
+            }
+            let rawInstalls: [[String: Any]] = (body["installs"] as? [Any] ?? []).compactMap { item -> [String: Any]? in
+                guard let dict = item as? [String: Any],
+                      let label = dict["label"] as? String, !label.isEmpty,
+                      let source = dict["source"] as? String, !source.isEmpty else { return nil }
+                return dict
+            }
+            payload["liveServedFile"] = true
+            payload["liveExpectedPromptCount"] = rawPrompts.count
+            payload["liveExpectedInstallCount"] = rawInstalls.count
+            if livePresets.prompts.count != rawPrompts.count {
+                succeeded = false
+                payload["stage"] = "live-prompts"
+                payload["error"] = "提示词条数与服务端原文对不上：读到 "
+                    + String(livePresets.prompts.count) + "，原文里合规的有 "
+                    + String(rawPrompts.count)
+                return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
+            }
+            if livePresets.installs.count != rawInstalls.count {
+                succeeded = false
+                payload["stage"] = "live-installs"
+                payload["error"] = "安装项条数与服务端原文对不上：读到 "
+                    + String(livePresets.installs.count) + "，原文里合规的有 "
+                    + String(rawInstalls.count)
+                return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
+            }
+            // 名字与来源逐条对得上。
+            for (index, preset) in livePresets.prompts.enumerated() {
+                let expected = rawPrompts[index]["label"] as? String ?? ""
+                if preset.label != expected {
+                    succeeded = false
+                    payload["stage"] = "live-prompt-label"
+                    payload["error"] = "第 " + String(index) + " 条提示词名字对不上：读到 "
+                        + preset.label + "，原文是 " + expected
+                    return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
+                }
+            }
+            for (index, preset) in livePresets.installs.enumerated() {
+                let expected = rawInstalls[index]["source"] as? String ?? ""
+                if preset.source != expected {
+                    succeeded = false
+                    payload["stage"] = "live-install-source"
+                    payload["error"] = "第 " + String(index) + " 条安装项来源对不上：读到 "
+                        + preset.source + "，原文是 " + expected
+                    return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
+                }
+            }
+        } else {
+            // 服务端没有这个文件：读出来必须是空的。
+            payload["liveServedFile"] = false
+            if !livePresets.isEmpty {
+                succeeded = false
+                payload["stage"] = "live-absent"
+                payload["error"] = "服务端没有 ui-presets.json，却读出了 "
+                    + String(livePresets.prompts.count + livePresets.installs.count) + " 条"
+                return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
+            }
+        }
+
         // 2. 临时服务器提供 ui-presets.json。
         let server = LoopbackJSONServer(routes: [
             "/ui-presets.json": .json(Self.presetsJSON),
