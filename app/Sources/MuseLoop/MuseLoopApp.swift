@@ -36,7 +36,7 @@ struct MuseLoopApp: App {
             // AppKit 的视图要在主线程上建，所以先把应用对象准备好（不显示窗口）。
             let application = NSApplication.shared
             application.setActivationPolicy(.prohibited)
-            let summary = ScreenShots.run(
+            let summary = RaceScreenShots.run(
                 outputDirectory: URL(fileURLWithPath: outputPath)
             )
             print(summary.json)
@@ -566,7 +566,7 @@ struct MuseLoopApp: App {
         Window("MuseLoop", id: "main") {
             // App 级崩溃兜底（票 #52 B7）：出了事，整窗换成提示页，写清发生了什么与下一步。
             CrashBoundaryView {
-                RootView(daemonModel: daemonModel, appDelegate: appDelegate)
+                RaceRootView()
                     .background(
                         // 拿到真正的 NSWindow，才能记位置与恢复位置。
                         WindowAccessor { window in
