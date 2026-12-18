@@ -205,6 +205,8 @@ worker 终端里起的 GUI 进程接不到窗口服务（0 windows、截屏全�
 | 20 | 关系图 | 点一个节点 | 右侧出现该条记忆正文 | `--memory-graph-ui-check` |
 | 21 | 菜单栏 | 退出 App 再从菜单栏打开 | 窗口回到原位，常驻还在 | `--app-lifecycle`（Checks runner） |
 | 22 | 提示词预设 | 存一条预设再点它 | 输入框被填上预设原文 | `--prompt-presets-check` |
+| 23 | 终端画面 | 往终端输入框里贴一段含非法 UTF-8 字节的内容（例如从二进制文件里截一段） | 输入框上方出现提示「这段输入里有字节无法原样送达，已被替换成 U+FFFD。下一步：改用 UTF-8 文本输入（复制粘贴文字），不要往终端发二进制字节。」；下一次正常输入时该提示消失 | `--silent-failure-51b`（`TerminalInputNotice` 用例） |
+| 24 | 终端映射 | 先建一个 session 让 hc 终端活起来，再删掉这个 CAO session，然后打开终端映射 | 那条还活着的 hc 终端被标成孤儿（提示「session 被删了，终端还活着」）；别的 cao-server 的终端不被误报成孤儿，来源不明的标成「来源不明」 | `--terminal-map-check`（`TerminalMap` 孤儿三档用例） |
 
 ## 评分卡
 

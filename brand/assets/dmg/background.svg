@@ -8,9 +8,13 @@
 		repository: the harness tiles below reference the old repository's
 		../../src/renderer/assets/agents/*.svg logos, which do not exist here,
 		so re-rendering it in place is not possible as-is.
+		Byte-for-byte equality is judged on the PNGs (background.png,
+		background@2x.png), not on this SVG: the PNGs are what the shipped DMG
+		uses and they match the old release exactly. This SVG differs from the
+		old one only in the wording of these comments.
 		The image sets the window FRAME size, so Finder's title bar covers the
 		bottom ~32pt: keep everything within the top 368pt. Geometry is coupled
-		to DMG_LAYOUT (see brand/assets/dmg/build-mac-dmg.mjs for the original
+		to DMG_LAYOUT (see brand/assets/dmg/build-mac-dmg.mjs.reference for the original
 		definition): the app icon is centred at (170, 184) and the Applications
 		link at (490, 184), both 128pt, with Finder's labels below them.
 

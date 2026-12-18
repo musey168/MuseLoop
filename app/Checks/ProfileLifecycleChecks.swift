@@ -36,6 +36,7 @@ enum ProfileLifecycleChecks {
             runner.skip("新建表单按 schema 渲染字段", serverDown)
             runner.skip("新建表单按字段标出错", serverDown)
             runner.skip("按 provider 与来源筛，结果与手工核对一致", serverDown)
+            runner.skip("内置 profile 不给删除入口（服务端只认本地 store）", serverDown)
         } else {
             runner.check("能克隆 profile") {
                 try checkClone(store: store, lifecycle: lifecycle, client: client)
@@ -58,10 +59,27 @@ enum ProfileLifecycleChecks {
             runner.check("按 provider 与来源筛，结果与手工核对一致") {
                 try checkFilters(lifecycle: lifecycle, client: client)
             }
-        }
-
-        runner.check("内置 profile 不给删除入口（服务端只认本地 store）") {
-            try checkBuiltinNotDeletable(lifecycle: lifecycle, client: client)
+            // 「有没有内置 profile」的判定上移到 run(_:)：
+            // 服务端列表里一个非本地 store 的 profile 都没有时，这条断言无法成立，
+            // 硬报 FAIL 是把环境差异误报成缺陷 —— 显式 skip 并写清原因。
+            do {
+                let profiles = try CAOAgentCatalogClient(client: client).fetchProfiles()
+                if let builtin = profiles.first(where: { $0.source != "local" }) {
+                    runner.check("内置 profile 不给删除入口（服务端只认本地 store）") {
+                        try checkBuiltinNotDeletable(builtin: builtin, lifecycle: lifecycle, client: client)
+                    }
+                } else {
+                    runner.skip(
+                        "内置 profile 不给删除入口（服务端只认本地 store）",
+                        "服务端列表里没有非本地 store 的 profile，这条无法在本机成立"
+                    )
+                }
+            } catch {
+                // 读列表本身出错是真问题，照常报失败。
+                runner.check("内置 profile 不给删除入口（服务端只认本地 store）") {
+                    throw error
+                }
+            }
         }
         runner.check("能从正文的占位符里提参数建议") {
             try checkParamSuggestions()
@@ -328,13 +346,10 @@ enum ProfileLifecycleChecks {
     ///
     /// 服务端只认本地 store：删内置的要回 404，界面据此不给入口。
     private static func checkBuiltinNotDeletable(
+        builtin: CAOAgentProfile,
         lifecycle: CAOProfileLifecycleClient,
         client: CAOClient
     ) throws {
-        let profiles = try CAOAgentCatalogClient(client: client).fetchProfiles()
-        guard let builtin = profiles.first(where: { $0.source != "local" }) else {
-            throw CheckFailure("列表里没有非本地 store 的 profile，没法验这条")
-        }
         do {
             try lifecycle.deleteProfile(name: builtin.name)
             throw CheckFailure("删内置的 profile " + builtin.name + " 却成功了")

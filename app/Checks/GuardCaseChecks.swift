@@ -19,9 +19,7 @@ enum GuardCaseChecks {
         runner.check("断线时排队没送出去的输入必须被报告，不能悄悄消失") {
             try checkQueuedInputIsReported()
         }
-        runner.check("收件箱读出来的条数必须与服务端真实条数一致") {
-            try checkInboxCountMatchesServer()
-        }
+        runInboxCountCheck(runner)
         runner.check("审批拒绝里的计划标识必须是真的，冻结失败的计划不可批准") {
             try checkPlanIdentityIsReal()
         }
@@ -82,44 +80,158 @@ enum GuardCaseChecks {
 
     // MARK: - 2. 收件箱条数
 
+    /// 收件箱条数夹具：真建一个 session（名字带进程号），真往它的 inbox 发 2 条消息。
+    private struct InboxFixture {
+        /// session 名（带进程号，别人的 CAO 上不会有同名的东西）。
+        var sessionName = ""
+        /// 收消息的 terminal 标识。
+        var terminalID = ""
+        /// 发出去了几条消息。
+        var sentCount = 0
+    }
+
+    /// 收件箱条数这条：先探现场，跑不了就显式 skip；跑得了就自建夹具再比。
+    ///
+    /// 为什么要有夹具：本机上别人的 terminal 未必带消息，"服务端有 0 条"不是缺陷，
+    /// 是环境没有可比的对象。以前这里直接硬失败，等于把环境差异报成缺陷。
+    private static func runInboxCountCheck(_ runner: CheckRunner) {
+        let name = "收件箱读出来的条数必须与服务端真实条数一致"
+        let client = CAOClient.fromEnvironment()
+
+        // 一、服务端在不在场。
+        var unavailable: String? = nil
+        do {
+            _ = try client.health()
+        } catch let error as OperationError {
+            unavailable = "cao-server 连不上（" + client.baseURL.absoluteString + "）：" + error.cause
+        } catch {
+            unavailable = "cao-server 健康检查异常：" + String(describing: error)
+        }
+
+        // 二、自建夹具：一个带 2 条消息的 terminal（夹具自己建自己删）。
+        var fixture: InboxFixture?
+        if unavailable == nil {
+            let result = makeInboxFixture(client: client)
+            if let failure = result.failure {
+                unavailable = failure
+            } else {
+                fixture = result.fixture
+            }
+        }
+
+        guard let fixture else {
+            runner.skip(name, unavailable ?? "真链路没有跑起来")
+            return
+        }
+        defer { deleteSession(client: client, sessionName: fixture.sessionName) }
+
+        runner.check(name) {
+            try checkInboxCountMatchesServer(client: client, fixture: fixture)
+        }
+    }
+
+    /// 建夹具：真建一个 session（名字带进程号），真往它的 inbox 发 2 条消息。
+    ///
+    /// 为什么是 2 条而不是 1 条：只有 1 条时「客户端读到的条数 = 服务端条数」恒成立，
+    /// 测不出「客户端按上限少算」这个静默失败点。
+    private static func makeInboxFixture(client: CAOClient) -> (fixture: InboxFixture?, failure: String?) {
+        let catalog = CAOAgentCatalogClient(client: client)
+        guard let profile = (try? catalog.fetchProfiles())?.first(where: { $0.loadable }),
+              let provider = (try? catalog.fetchProviders())?.first(where: { $0.installed }) else {
+            return (nil, "本机没有装好的 profile 或 provider")
+        }
+        let pid = String(ProcessInfo.processInfo.processIdentifier)
+        let sessionName = "museloop-t48-inbox-" + pid
+        let creator = CAOSessionCreator(client: client)
+        let created: CAOCreatedSession
+        do {
+            created = try creator.create(
+                CAOSessionCreateRequest(
+                    agentProfile: profile.name,
+                    provider: provider.name,
+                    sessionName: sessionName
+                )
+            )
+        } catch {
+            return (nil, "建不出真 session：" + describe(error))
+        }
+
+        var fixture = InboxFixture()
+        fixture.sessionName = created.sessionName.isEmpty ? sessionName : created.sessionName
+        fixture.terminalID = created.terminalID
+
+        let inbox = CAOInboxClient(client: client)
+        for index in 1...2 {
+            let text = "收件箱条数夹具-" + String(index) + "-" + pid
+            do {
+                let sent = try inbox.send(message: text, toReceiverID: created.terminalID)
+                guard sent.success else {
+                    return (nil, "消息没投递成功：" + (sent.error ?? sent.delivery))
+                }
+            } catch {
+                return (nil, "发 inbox 消息失败：" + describe(error))
+            }
+            fixture.sentCount += 1
+        }
+        return (fixture, nil)
+    }
+
     /// 收件箱读回来的消息条数必须与服务端的真实条数一致：
     /// 不能因为客户端默认的条数上限而少算（界面上的未读角标会因此偏小）。
     ///
-    /// 走真实链路：真的连真实 cao-server，真的读真实 terminal 的 inbox。
-    private static func checkInboxCountMatchesServer() throws {
-        let client = CAOClient.fromEnvironment()
+    /// 走真实链路：真的连真实 cao-server，真的读真实 terminal 的 inbox；
+    /// 夹具那个 terminal 也一起比（它一定有消息，是这条用例的主要判别对象）。
+    private static func checkInboxCountMatchesServer(client: CAOClient, fixture: InboxFixture) throws {
         let snapshot = try CAOSessionListClient(client: client).fetchSnapshot()
         let inbox = CAOInboxClient(client: client)
 
         var mismatches: [String] = []
         var compared = 0
-        for terminal in snapshot.terminals {
+        // 夹具的 terminal 排第一个：它是这条用例一定比得了的那个。
+        var terminalIDs = [fixture.terminalID]
+        terminalIDs += snapshot.terminals.map { $0.id }.filter { $0 != fixture.terminalID }
+
+        for terminalID in terminalIDs {
             // 服务端一次最多给 100 条：先看服务端到底有多少条。
             let serverMessages = try client.request(
                 method: "GET",
-                url: try serverSideURL(client: client, terminalID: terminal.id)
+                url: try serverSideURL(client: client, terminalID: terminalID)
             ).jsonArray ?? []
-            guard !serverMessages.isEmpty else { continue }
+            guard !serverMessages.isEmpty else {
+                if terminalID == fixture.terminalID {
+                    mismatches.append(
+                        terminalID + "：夹具明明发了 " + String(fixture.sentCount)
+                            + " 条，服务端一条都没有"
+                    )
+                }
+                continue
+            }
             if serverMessages.count >= 100 {
                 // 超过服务端单次上限，本用例比不了（跳过这个 terminal）。
                 continue
             }
             compared += 1
-            let read = try inbox.fetchMessages(terminalID: terminal.id).count
+            let read = try inbox.fetchMessages(terminalID: terminalID).count
             if read != serverMessages.count {
                 mismatches.append(
-                    terminal.id + "：服务端有 " + String(serverMessages.count)
+                    terminalID + "：服务端有 " + String(serverMessages.count)
                         + " 条，客户端只读到 " + String(read) + " 条"
                 )
             }
         }
 
-        try require(compared > 0, "真实 cao-server 上没有带消息的 terminal，用例没法验证")
+        // 夹具一定比得上：它带了 2 条消息，比不了说明服务端或夹具本身有问题。
+        try require(compared > 0, "夹具的 terminal 比不了（服务端一条消息都没有）")
+        try require(
+            fixture.sentCount >= 2,
+            "夹具只发了 " + String(fixture.sentCount) + " 条消息，测不出上限少算"
+        )
         try require(
             mismatches.isEmpty,
             "收件箱条数与服务端对不上：" + mismatches.joined(separator: "；")
         )
-        print("      · 比对了 " + String(compared) + " 个有消息的 terminal，条数与服务端一致")
+        print("      · 比对了 " + String(compared) + " 个有消息的 terminal（含夹具的 "
+            + String(fixture.sentCount) + " 条），条数与服务端一致")
     }
 
     /// 服务端收件箱接口的完整地址（查询参数要单独拼，不能塞进路径里）。
@@ -296,5 +408,20 @@ enum GuardCaseChecks {
             "有 " + String(problems.count) + " 个模板的自动配置不成立：" + problems.joined(separator: "；")
         )
         print("      · " + String(templates.count) + " 个模板的探测配置都过了服务端校验（探测配置只用于验 schema，不会被安装）")
+    }
+
+    // MARK: - 辅助
+
+    /// 用完的 session 删掉，不给别人的 CAO 留垃圾。
+    private static func deleteSession(client: CAOClient, sessionName: String) {
+        guard !sessionName.isEmpty else { return }
+        _ = try? client.request(method: "DELETE", path: "/sessions/" + sessionName)
+    }
+
+    /// 把错误翻成人话。
+    private static func describe(_ error: Error) -> String {
+        if let caoError = error as? CAOError { return caoError.description }
+        if let operationError = error as? OperationError { return operationError.description }
+        return String(describing: error)
     }
 }

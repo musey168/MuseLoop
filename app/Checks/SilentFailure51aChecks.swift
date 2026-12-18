@@ -43,8 +43,25 @@ enum SilentFailure51aChecks {
             runner.check("服务端真实模板的自动配置里没有假账号，也没有静默挑不出值") {
                 try checkLiveTemplatesHaveNoFakeAccount(client: client)
             }
-            runner.check("装出来的 profile 原文里不许留着假账号") {
-                try checkInstalledProfileHasNoFakeAccount(client: client)
+            // 「选模板」这一步上移到 run(_:)：这条断言的前提是
+            // 「服务端存在带账号类字段的模板」，前提不成立时它无法被证伪，
+            // 硬报 FAIL 是把环境差异误报成缺陷 —— 显式 SKIP 并写清原因。
+            do {
+                if let target = try selectTargetTemplate(client: client) {
+                    runner.check("装出来的 profile 原文里不许留着假账号") {
+                        try checkInstalledProfileHasNoFakeAccount(client: client, target: target)
+                    }
+                } else {
+                    runner.skip(
+                        "装出来的 profile 原文里不许留着假账号",
+                        "服务端没有带账号类字段的模板，这条断言在本机无法成立"
+                    )
+                }
+            } catch {
+                // 读服务端模板本身出错是真问题，照常报失败。
+                runner.check("装出来的 profile 原文里不许留着假账号") {
+                    throw error
+                }
             }
         }
     }
@@ -190,26 +207,15 @@ enum SilentFailure51aChecks {
     /// 端到端：真装一个模板，把装进去的原文读回来，里面不许留着假账号。
     ///
     /// 走真实链路：真的读模板、真的渲染、真的装进 CAO、真的读回文件，完了真删。
-    private static func checkInstalledProfileHasNoFakeAccount(client: CAOClient) throws {
+    ///
+    /// 模板是调用方（run(_:)）挑好的：只有带账号类字段的模板才带得出假账号。
+    private static func checkInstalledProfileHasNoFakeAccount(
+        client: CAOClient,
+        target: TargetTemplate
+    ) throws {
         let store = CAOProfileStoreClient(client: client)
-        let templates = try store.fetchTemplates()
-
-        // 挑一个带账号类字段的模板：只有它才带得出假账号。
-        var targetTemplate = ""
-        var targetConfig: [String: Any] = [:]
-        for template in templates {
-            let schema = try store.fetchTemplateSchema(template: template.name)
-            guard let config = CAOProfileConfigFiller.probeConfig(for: schema) else { continue }
-            let hasAccountBound = config.contains { _, value in
-                !CAOProfileConfigFiller.isSemanticallySafe(String(describing: value))
-            }
-            if hasAccountBound {
-                targetTemplate = template.name
-                targetConfig = config
-                break
-            }
-        }
-        try require(!targetTemplate.isEmpty, "服务端没有带账号类字段的模板，这条没法验")
+        let targetTemplate = target.name
+        let targetConfig = target.config
 
         // 把探测配置里的账号换成醒目的号（999999999999）：
         // 这样能分清「账号是从我们自动填的配置值来的」还是「模板正文自己写的」。
@@ -257,6 +263,34 @@ enum SilentFailure51aChecks {
         )
         print("      · 装了 " + targetTemplate + " 并读回原文（" + String(readBack.count) + " 字符，"
             + readFrom.joined(separator: "、") + "），里面没有假账号")
+    }
+
+    /// 一个带账号类字段的模板：模板名 + 它的探测配置。
+    struct TargetTemplate {
+        /// 模板名。
+        var name = ""
+        /// 探测配置（值里可能有带假账号的地址与 ARN，只用来验 schema，不会被安装）。
+        var config: [String: Any] = [:]
+    }
+
+    /// 挑一个带账号类字段的模板：只有它才带得出假账号。
+    ///
+    /// 一个都挑不出来时返回 nil —— 那是「前提不成立」（服务端没有这类模板），
+    /// 不是缺陷；调用方据此显式 skip。
+    private static func selectTargetTemplate(client: CAOClient) throws -> TargetTemplate? {
+        let store = CAOProfileStoreClient(client: client)
+        let templates = try store.fetchTemplates()
+        for template in templates {
+            let schema = try store.fetchTemplateSchema(template: template.name)
+            guard let config = CAOProfileConfigFiller.probeConfig(for: schema) else { continue }
+            let hasAccountBound = config.contains { _, value in
+                !CAOProfileConfigFiller.isSemanticallySafe(String(describing: value))
+            }
+            if hasAccountBound {
+                return TargetTemplate(name: template.name, config: config)
+            }
+        }
+        return nil
     }
 
     /// 断言用的醒目账号：它只出现在「我们自动填的配置值」带来的地方。

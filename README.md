@@ -22,6 +22,7 @@ MuseLoop 的 macOS 桌面应用。原生 SwiftUI 界面，后端用 CAO 编排�
 | `docs/adr/` | 架构决策记录 |
 | `docs/logging-spec.md` | 日志规范：请求 ID、错误日志四件套、排查手册 |
 | `docs/reference/` | CAO 2.5.5 复刻基准与界面文件对照清单 |
+| `docs/release/dmg.md` | DMG 安装包：构建、布局校验与产物溯源 |
 | `docs/agents/` | 工程技能约定：issue、triage 标签、领域文档 |
 | `GLOSSARY.md` | 术语表 |
 

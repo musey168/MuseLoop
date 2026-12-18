@@ -2,7 +2,7 @@
 // 校验 DMG 的安装窗口布局（图标坐标、窗口尺寸、背景图、卷图标）。
 //
 // 移植自旧版 MuseLoop（musey168/MuseLoop-old 的 frontend/scripts/build-mac-dmg.mjs，
-// 源文件同时收录在 brand/assets/dmg/build-mac-dmg.mjs）：校验逻辑与旧版逐条一致，
+// 源文件同时收录在 brand/assets/dmg/build-mac-dmg.mjs.reference）：校验逻辑与旧版逐条一致，
 // 只去掉了旧版构建路径里对 electron-builder / app-builder-lib 的依赖，
 // 这里只依赖 Node 内置模块，不引入任何 npm 包。
 //

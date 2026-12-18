@@ -2,7 +2,8 @@
 # 产出「拖到 Applications」的 DMG 安装包。
 #
 # 布局与背景完全照搬旧版 MuseLoop（musey168/MuseLoop-old 的
-# frontend/scripts/build-mac-dmg.mjs，源文件收录在 brand/assets/dmg/build-mac-dmg.mjs）：
+# frontend/scripts/build-mac-dmg.mjs，源文件收录在
+# brand/assets/dmg/build-mac-dmg.mjs.reference）：
 #   窗口 660x400、图标 128px、图标文字 12px
 #   MuseLoop.app 在 (170,184)、Applications 在 (490,184)
 #   背景图 brand/assets/dmg/background.png（1x）+ background@2x.png（1320x800）
@@ -27,7 +28,7 @@ DMGBUILD_BIN="$VENV_DIR/bin/dmgbuild"
 APP_PATH="${1:-${MUSELOOP_APP_PATH:-$REPO_ROOT/.build/package/MuseLoop.app}}"
 OUT_DIR="${MUSELOOP_DMG_DIR:-$REPO_ROOT/.build/package}"
 
-# 旧版 DMG_LAYOUT（与 brand/assets/dmg/build-mac-dmg.mjs 一致）
+# 旧版 DMG_LAYOUT（与 brand/assets/dmg/build-mac-dmg.mjs.reference 一致）
 WINDOW_W=660
 WINDOW_H=400
 ICON_SIZE=128
