@@ -170,6 +170,7 @@ public final class DaemonSupervisor {
             detail: detail,
             requestID: requestID,
             managedByLaunchAgent: launchAgents.isLoaded(label: spec.launchAgentLabel),
+            isInstalled: FileManager.default.isExecutableFile(atPath: spec.executablePath),
             checkedAt: Date()
         )
     }

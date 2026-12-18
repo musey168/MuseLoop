@@ -49,6 +49,11 @@ public struct DaemonState: Equatable, Sendable {
     public let requestID: RequestID
     /// 是否由 LaunchAgent 托管（由本 App 拉起过）。
     public let managedByLaunchAgent: Bool
+    /// 这台机器上到底装没装这个 daemon。
+    ///
+    /// C 端产品不能假设用户的机器跟自己一样（用户 2026-12-18）：找不到可执行文件就是「没装」，
+    /// 必须和「装了但没跑」分开说，界面才能给对下一步（装 / 启动）。
+    public let isInstalled: Bool
     public let checkedAt: Date
 
     public init(
@@ -58,6 +63,7 @@ public struct DaemonState: Equatable, Sendable {
         detail: String,
         requestID: RequestID,
         managedByLaunchAgent: Bool,
+        isInstalled: Bool = true,
         checkedAt: Date
     ) {
         self.id = id
@@ -66,6 +72,7 @@ public struct DaemonState: Equatable, Sendable {
         self.detail = detail
         self.requestID = requestID
         self.managedByLaunchAgent = managedByLaunchAgent
+        self.isInstalled = isInstalled
         self.checkedAt = checkedAt
     }
 }

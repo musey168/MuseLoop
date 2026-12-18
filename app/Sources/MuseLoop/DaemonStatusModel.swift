@@ -24,7 +24,9 @@ final class DaemonStatusModel: ObservableObject {
         DaemonAlert.message(for: states)
     }
 
-    /// App 启动时调用：先把没跑的 daemon 拉起来，再开始定时探活。
+    /// App 启动时调用：没跑就拉起（自带运行时，全新用户开机即用），已经在跑的不动。
+    ///
+    /// C 端产品不能假设用户机器上装过 CAO / herdr-core（用户 2026-12-18）。
     func bootstrap() {
         if states.isEmpty {
             states = supervisor.ensureRunning()

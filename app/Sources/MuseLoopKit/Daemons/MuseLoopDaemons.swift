@@ -43,19 +43,21 @@ public enum MuseLoopDaemons {
         herdrCorePath: String? = nil,
         launchAgentLabelPrefix: String = "com.musey.museloop"
     ) -> [DaemonSpec] {
-        // cao-server 自带优先：打包脚本会把可执行文件放进 App 的 Resources/bin。
+        // cao-server：App 自带的优先（别人机器上可能根本没装），本机安装兜底。
         let caoPath = caoServerPath
             ?? ProcessInfo.processInfo.environment["MUSELOOP_CAO_SERVER_PATH"]
             ?? DaemonBinaryLocator.locate("cao-server", bundledDirectory: bundledDirectory)
-            ?? "/usr/local/bin/cao-server"
+            ?? DaemonBinaryLocator.locate("cao-server")
+            ?? ""
         // hc 反过来用安装位置的：herdr-core 启动时要用到它旁边的 App 包资源，
         // 光把可执行文件拷进 App 里起不来，所以装好的那一份优先，自带那份只作兜底。
         let hcPath = herdrCorePath
             ?? ProcessInfo.processInfo.environment["MUSELOOP_HC_PATH"]
-            ?? DaemonBinaryLocator.locate("hc")
-            ?? DaemonBinaryLocator.locate("herdr-core")
             ?? DaemonBinaryLocator.locate("hc", bundledDirectory: bundledDirectory)
-            ?? "/usr/local/bin/hc"
+            ?? DaemonBinaryLocator.locate("hc")
+            ?? DaemonBinaryLocator.locate("herdr-core", bundledDirectory: bundledDirectory)
+            ?? DaemonBinaryLocator.locate("herdr-core")
+            ?? ""
 
         var specs: [DaemonSpec] = []
         specs.append(

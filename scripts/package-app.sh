@@ -52,25 +52,12 @@ else
   exit 1
 fi
 
-# App 自带两个 daemon 的可执行文件：App 拉起 daemon 时优先用自带这一份，
-# 找不到才回落到 PATH 上的安装位置。
-echo "==> 带上 daemon 可执行文件"
-DAEMON_BIN="$APP/Contents/Resources/bin"
-mkdir -p "$DAEMON_BIN"
-copy_daemon() {
-  local name="$1"
-  local src
-  src="$(command -v "$name" 2>/dev/null || true)"
-  if [ -n "$src" ] && [ -x "$src" ]; then
-    cp -L "$src" "$DAEMON_BIN/$name"
-    chmod +x "$DAEMON_BIN/$name"
-    echo "    $name <- $src"
-  else
-    echo "    警告：本机找不到 $name，App 会回落到 PATH 上的安装位置"
-  fi
-}
-copy_daemon cao-server
-copy_daemon hc
+# 自带后端运行时：C 端产品不能假设用户机器上装过 CAO / herdr-core
+# （用户 2026-12-18：别人下载这个 App 也要能直接用，删掉本机的 herdr 与 CAO 也能跑起来）。
+# 具体怎么带（cao-server 是 uv 工具环境 156MB，herdr-core 13MB）见任务说明：
+#   /Users/csb/Desktop/museloop-tasks/race2/TASK-BUNDLE-RUNTIME.md
+echo "==> 自带后端运行时"
+"$ROOT/scripts/bundle-runtime.sh" --app "$APP"
 
 echo "==> 用品牌素材生成应用图标"
 ICONSET="$OUTPUT_DIR/AppIcon.iconset"
