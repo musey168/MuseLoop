@@ -12,7 +12,11 @@ let package = Package(
     ],
     dependencies: [
         // 终端渲染：SwiftTerm 1.99.6（票 #7 实测选定，参照快照绑定此版本）。
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.99.6")
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.99.6"),
+        // 自动更新：Sparkle 2.11.0（MIT，见 docs/adr/0006-sparkle-auto-update.md）。
+        // 2.11.0 以二进制 target 分发，打包脚本把 Sparkle.framework 塞进 App 的
+        // Contents/Frameworks，见 scripts/package-app.sh。
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0")
     ],
     targets: [
         // 纯逻辑层：品牌配色、素材读取、应用元信息。放在库 target 里，
@@ -31,7 +35,8 @@ let package = Package(
             name: "MuseLoop",
             dependencies: [
                 "MuseLoopKit",
-                .product(name: "SwiftTerm", package: "SwiftTerm")
+                .product(name: "SwiftTerm", package: "SwiftTerm"),
+                .product(name: "Sparkle", package: "Sparkle")
             ]
         ),
         // 检查跑在自带的轻量 runner 上：本机只有 Command Line Tools，

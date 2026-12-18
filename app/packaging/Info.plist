@@ -30,5 +30,12 @@
 	<string>NSApplication</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
+	<!-- 自动更新（票 #82）：Sparkle 2 的 EdDSA 公钥。私钥不在仓库里，
+	     见 docs/release/dmg.md 与 scripts/sparkle-keygen.swift。 -->
+	<key>SUPublicEDKey</key>
+	<string>ntWGAFY+fcvZrR/bZGlHESFCwjJ3IM40wJ2ga2fU29k=</string>
+	<!-- 要求 appcast 必须带 EdDSA 签名：没签名的更新清单一律不认（Sparkle 2）。 -->
+	<key>SURequireSignedFeed</key>
+	<true/>
 </dict>
 </plist>

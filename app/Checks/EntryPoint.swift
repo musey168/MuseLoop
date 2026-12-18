@@ -99,6 +99,11 @@ struct MuseLoopChecksMain {
             TerminalRenderChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--packaging") {
+            // 只跑打包检查：签名、溯源、自动更新框架、窗口能不能开出来。
+            AppPackagingChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--dependencies") {
             // 只跑依赖清单检查。
             DependencyInventoryChecks.run(runner)

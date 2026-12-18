@@ -69,6 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - 生命周期
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 自动更新（票 #82）：Sparkle 控制器必须在主线程、App 启动完成后建。
+        AppUpdater.shared.start()
         installStatusItem()
         installNotifications()
         startStatusRefresh()
@@ -153,6 +155,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         detail.isEnabled = false
         menu.addItem(detail)
 
+        // 自动更新（票 #82）：点一下就走 Sparkle 的标准流程。
+        let update = NSMenuItem(title: "检查更新…", action: #selector(checkForUpdatesAction), keyEquivalent: "")
+        update.target = self
+        menu.addItem(update)
+
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "退出 MuseLoop", action: #selector(quitAction), keyEquivalent: "q")
         quit.target = self
@@ -164,6 +171,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openMainWindowAction() {
         Logger.shared.log(.info, "app.menubar.open", "菜单栏点开主窗口", fields: ["subject": "museloop-app"])
         openMainWindow?()
+    }
+
+    /// 菜单栏点了「检查更新」。
+    @objc private func checkForUpdatesAction() {
+        Logger.shared.log(
+            .info,
+            "app.menubar.check_updates",
+            "菜单栏点检查更新",
+            fields: ["subject": "museloop-app"]
+        )
+        // Sparkle 的控制器是主线程对象，这里保证在主线程上调。
+        MainActor.assumeIsolated {
+            AppUpdater.shared.checkForUpdates()
+        }
     }
 
     /// 菜单栏点了「退出」。

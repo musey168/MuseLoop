@@ -15,6 +15,17 @@ struct MuseLoopApp: App {
     private let layout = WindowLayoutController()
 
     init() {
+        // 版本与溯源（票 #82）：--version 打出这个包来自哪个 commit、什么时候打的。
+        if CommandLine.arguments.contains("--version") {
+            print(AppMetadata.current().versionText)
+            exit(0)
+        }
+        // 自动更新自检（票 #82）：更新源、公钥、框架是否都在。
+        if CommandLine.arguments.contains("--updater-check") {
+            let report = MainActor.assumeIsolated { AppUpdater.shared.statusReport() }
+            print(SelfCheckReport.updaterJSON(report))
+            exit(0)
+        }
         // 崩溃兜底自检（票 #52 B7）：先准备（崩溃日志指到临时目录、装上处理器），再跑。
         if CommandLine.arguments.contains("--crash-guard-check") {
             CrashGuardSelfCheck.prepare()
@@ -854,6 +865,15 @@ extension SelfCheckReport {
 
 /// 自检信息：只报真实读到的值，不写死。
 enum SelfCheckReport {
+    /// 自动更新通道的自检信息（票 #82）：只报真实读到的值。
+    static func updaterJSON(_ report: [String: Any]) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]),
+              let text = String(data: data, encoding: .utf8) else {
+            return "{}"
+        }
+        return text
+    }
+
     static func json() -> String {
         let metadata = AppMetadata.current()
         let palette = (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
@@ -865,6 +885,10 @@ enum SelfCheckReport {
             "bundleIdentifier": metadata.bundleIdentifier,
             "shortVersion": metadata.shortVersion,
             "minimumSystemVersion": metadata.minimumSystemVersion,
+            // 构建溯源（票 #82）：自检里就能看出这个包来自哪个 commit。
+            "gitCommit": metadata.gitCommit,
+            "gitDirty": metadata.gitDirty,
+            "buildTime": metadata.buildTime,
             "brandColors": colors
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]),

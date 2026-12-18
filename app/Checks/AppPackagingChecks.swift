@@ -108,6 +108,44 @@ enum AppPackagingChecks {
             try requireEqual(colors["museloop-blue"] ?? "", "#3659DD", "自检里的品牌色")
         }
 
+        runner.check("产物可溯源：Info.plist 里有 commit 与构建时间，--version 与之一致") {
+            let plist = appBundle.appendingPathComponent("Contents/Info.plist")
+            let values = try Shell.plistValues(plist)
+            let commit = values["MUSELOOPGitCommit"] as? String ?? ""
+            let buildTime = values["MUSELOOPBuildTime"] as? String ?? ""
+            try require(
+                commit.range(of: #"^[0-9a-f]{40}$"#, options: .regularExpression) != nil,
+                "Info.plist 里的 commit 不是 40 位十六进制：" + commit
+            )
+            try require(!buildTime.isEmpty, "Info.plist 里没有构建时间（MUSELOOPBuildTime）")
+            // App 自己报出来的溯源信息必须跟 Info.plist 一致。
+            let binary = appBundle.appendingPathComponent("Contents/MacOS/MuseLoop")
+            let version = try Shell.run(binary.path, arguments: ["--version"], workingDirectory: root)
+            try require(version.exitCode == 0, "--version 退出码 " + String(version.exitCode) + "：" + version.stderr)
+            try require(version.stdout.contains(commit), "--version 里没有 commit " + commit + "：" + version.stdout)
+            try require(version.stdout.contains(buildTime), "--version 里没有构建时间 " + buildTime + "：" + version.stdout)
+        }
+
+        runner.check("自动更新：Sparkle.framework 已嵌入，App 自检能报出更新通道状态") {
+            let framework = appBundle.appendingPathComponent("Contents/Frameworks/Sparkle.framework/Versions/Current/Sparkle")
+            try require(
+                FileManager.default.fileExists(atPath: framework.path),
+                "App 里没有 Sparkle.framework（打包脚本没复制进去？）"
+            )
+            let binary = appBundle.appendingPathComponent("Contents/MacOS/MuseLoop")
+            let report = try Shell.run(binary.path, arguments: ["--updater-check"], workingDirectory: root)
+            try require(report.exitCode == 0, "--updater-check 退出码 " + String(report.exitCode) + "：" + report.stderr)
+            let json = try Shell.jsonObject(report.stdout)
+            try require(
+                (json["frameworkEmbedded"] as? Bool ?? false) == true,
+                "App 自检说 Sparkle.framework 没嵌进去：" + report.stdout
+            )
+            try require(
+                (json["hasPublicKey"] as? Bool ?? false) == true,
+                "Info.plist 里没有 SUPublicEDKey，Sparkle 2 会拒绝更新：" + report.stdout
+            )
+        }
+
         // 同机并行跑多个 worktree 的检查时，各家打的 .app 用同一个 bundle id，
         // macOS 会把后启动的那个当成重复实例，窗口就不会开出来（实测 windowCount=0）。
         // 窗口自检前把这份打包产物换成一次性 bundle id 并重签，避开这层冲突。
