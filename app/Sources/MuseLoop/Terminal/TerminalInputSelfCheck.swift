@@ -7,10 +7,18 @@ import MuseLoopKit
 ///
 /// 跑的是界面上真正那条路：
 /// - TerminalDetailModel（界面的数据源）连真实的 cao-server 终端 WebSocket；
-/// - 用模型发输入与尺寸，看真 agent 有没有收到；
+/// - 用模型发输入与尺寸，看输入有没有真的送到服务端、真的写进 PTY；
 /// - 用 TerminalSurface.Coordinator（界面的键盘/尺寸委托）验证按键与尺寸真的被递上来。
 ///
-/// 从 worker 终端起 App 进程接不到窗口服务，所以这里不用窗口：用真连接 + 真回显做证据。
+/// 票 #53 改了断言方式：以前这里等 agent 打出 "Working(" 之类的干活标记才算过，
+/// 于是红不红取决于 agent 那一刻有没有吐字。现在改成：
+/// 1. **先等终端就绪**（OSC 7501 状态上报，或首个输出字节）——不需要 agent 干活；
+/// 2. 再发输入，断言「输入送达」（连接管家数出帧真的送出去了）+「状态变化」
+///    （服务端屏幕上出现了我们打的字，说明字节真的写进了 PTY 并被终端渲染）；
+/// 3. 不断言 agent 的具体输出内容。
+///
+/// 从 worker 终端起 App 进程接不到窗口服务，所以这里不用窗口：
+/// 用真连接 + 真送达 + 真屏幕做证据。
 enum TerminalInputSelfCheck {
     /// 自检结果。
     struct Outcome {
@@ -39,12 +47,16 @@ enum TerminalInputSelfCheck {
         defer { deleteSession(sessionName: session.sessionName) }
 
         // 2. 界面上那个数据源连真终端。
-        let model = TerminalDetailModel(terminalID: session.terminalID)
+        //    连接管家自己拿着：要它的「已送达帧数」当送达证据（票 #53）。
+        let coordinator = TerminalStreamCoordinator(terminalID: session.terminalID)
+        let model = TerminalDetailModel(terminalID: session.terminalID, coordinator: coordinator)
         model.start()
-        let connectDeadline = Date().addingTimeInterval(20)
+        var bytes = [UInt8]()
+        let connectDeadline = Date().addingTimeInterval(30)
         var modelState = "connecting"
         while Date() < connectDeadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            bytes.append(contentsOf: model.output.drain())
             if case .streaming = model.state {
                 modelState = "streaming"
                 break
@@ -54,52 +66,88 @@ enum TerminalInputSelfCheck {
             }
         }
         payload["modelState"] = modelState
-
-        // 3. 用模型发尺寸与输入（界面上点终端、按键、输入框，走的都是这两条路）。
-        model.sendResize(rows: 40, cols: 120)
-        model.sendText(probe)
-
-        // 4. 收真回显：等 agent 干活（出现干活标记就收工）。
-        var bytes = [UInt8]()
-        let collectDeadline = Date().addingTimeInterval(60)
-        var markers: [String] = []
-        while Date() < collectDeadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-            bytes.append(contentsOf: model.output.drain())
-            let plain = Self.stripANSI(bytes)
-            markers = Self.agentMarkers(in: plain)
-            if !markers.isEmpty {
-                break
-            }
+        guard modelState == "streaming" else {
+            payload["stage"] = "connect"
+            payload["error"] = "终端连不上"
+            return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
         }
-        model.stop()
 
-        // 5. 服务端上的真实尺寸（真 herdr-core）。
-        let serverSize = readServerSize(terminalID: session.terminalID)
+        // 3. 等终端就绪（票 #53）：等 OSC 7501 状态上报，或等首个输出字节。
+        //    不等 agent 干活，就绪与 agent 的输出时机无关。
+        let ready = TerminalSelfCheckSupport.waitForReady(
+            coordinator: coordinator,
+            accumulated: { bytes },
+            timeout: 120
+        )
+        payload["readySignal"] = ready.signal
+        payload["readySeconds"] = String(format: "%.1f", ready.seconds)
+        payload["readyStates"] = ready.states
+        guard !ready.signal.isEmpty else {
+            payload["stage"] = "ready"
+            payload["error"] = "终端一直不报状态，也没有输出"
+            return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
+        }
 
-        // 6. 界面那一层的委托：按键与尺寸真的被递上来吗。
+        // 4. 界面那一层的委托：按键与尺寸真的被递上来吗。
         let wiring = checkSurfaceWiring()
 
-        let asciiEchoed = Self.contains(bytes: bytes, text: "MUSELOOP_APP_PROBE")
-        let chineseSeen = Self.contains(bytes: bytes, text: "中") && Self.contains(bytes: bytes, text: "文")
-        let noReplacement = !Self.contains(bytes: bytes, text: "\u{FFFD}")
+        // 5. 发尺寸（界面上拖窗口走的就是这条路）。
+        model.sendResize(rows: 40, cols: 120)
+        let sizeOK = TerminalSelfCheckSupport.waitUntil(timeout: 20) {
+            TerminalSelfCheckSupport.serverSize(terminalID: session.terminalID)?.cols == 120
+                && TerminalSelfCheckSupport.serverSize(terminalID: session.terminalID)?.rows == 40
+        }
+        let serverSize = TerminalSelfCheckSupport.serverSize(terminalID: session.terminalID)
 
-        payload["bytes"] = bytes.count
-        payload["asciiEchoed"] = asciiEchoed
-        payload["chineseSeen"] = chineseSeen
-        payload["noReplacementChar"] = noReplacement
-        payload["agentMarkers"] = markers
+        // 6. 发输入（只发文字，不补回车：不需要 agent 干活，也不依赖它的输出）。
+        let deliveredBefore = coordinator.deliveredFrameCount
+        let bytesBefore = coordinator.receivedByteCount
+        model.sendInput(bytes: Array(probe.utf8))
+
+        //    输入送达：连接管家数出这一帧真的送出去了（线上的证据）。
+        let inputDelivered = TerminalSelfCheckSupport.waitUntil(timeout: 20) {
+            coordinator.deliveredFrameCount > deliveredBefore
+        }
+
+        //    状态变化：终端对这次输入有反应（画面又变了）。
+        let screenChanged = TerminalSelfCheckSupport.waitUntil(timeout: 30) {
+            coordinator.receivedByteCount > bytesBefore
+        }
+        bytes.append(contentsOf: model.output.drain())
+        model.stop()
+
+        // 7. 服务端真实屏幕：证明字节真的写进了 PTY，并且被终端渲染出来了。
+        //    终端渲染有延迟，所以这里轮询一小会儿，不是读一次就下结论。
+        var screen = ""
+        _ = TerminalSelfCheckSupport.waitUntil(timeout: 30) {
+            screen = TerminalSelfCheckSupport.serverScreen(terminalID: session.terminalID)
+            return screen.contains("MUSELOOP_APP_PROBE")
+        }
+        let screenHasProbe = TerminalSelfCheckSupport.contains(screen, "MUSELOOP_APP_PROBE")
+        let screenHasChinese = TerminalSelfCheckSupport.contains(screen, "中")
+            && TerminalSelfCheckSupport.contains(screen, "文")
+        let noReplacement = !screen.contains("\u{FFFD}")
+
+        payload["inputDelivered"] = inputDelivered
+        payload["deliveredFrames"] = coordinator.deliveredFrameCount
+        payload["screenChanged"] = screenChanged
+        payload["streamBytes"] = coordinator.receivedByteCount
+        payload["screenHasProbe"] = screenHasProbe
+        payload["screenHasChinese"] = screenHasChinese
+        payload["screenNoReplacement"] = noReplacement
         payload["sentInputCount"] = model.sentInputCount
         payload["sentSize"] = model.sentSize?.displayText ?? ""
         payload["serverSize"] = serverSize.map { String($0.cols) + "x" + String($0.rows) } ?? ""
+        payload["serverAgentState"] = TerminalSelfCheckSupport.serverAgentState(terminalID: session.terminalID)
         payload["wiringInput"] = wiring.inputOK
         payload["wiringSize"] = wiring.sizeOK
         payload["plainTail"] = String(Self.stripANSI(bytes).suffix(400))
 
-        let ok = asciiEchoed
-            && chineseSeen
+        let ok = inputDelivered
+            && screenHasProbe
+            && screenHasChinese
             && noReplacement
-            && !markers.isEmpty
+            && sizeOK
             && model.sentInputCount > 0
             && model.sentSize == TerminalSize(rows: 40, cols: 120)
             && serverSize?.cols == 120
@@ -187,19 +235,6 @@ enum TerminalInputSelfCheck {
         }
     }
 
-    /// 读服务端上这个 terminal 的真实尺寸（真 herdr-core 的 terminal.list）。
-    private static func readServerSize(terminalID: String) -> (cols: Int, rows: Int)? {
-        let client = HCClient.fromEnvironment()
-        defer { client.close() }
-        guard let terminals = try? client.terminalList(),
-              let terminal = terminals.first(where: { $0.labels["cao.terminal_id"] == terminalID }),
-              let cols = terminal.cols,
-              let rows = terminal.rows else {
-            return nil
-        }
-        return (cols, rows)
-    }
-
     // MARK: - 界面那一层
 
     /// 界面上的委托：按键与尺寸变化有没有真的递上来。
@@ -216,7 +251,7 @@ enum TerminalInputSelfCheck {
         var received: [UInt8] = []
         var receivedSize: (rows: Int, cols: Int)?
         coordinator.onInput = { received = $0 }
-        coordinator.onSizeChange = { rows, cols in receivedSize = (rows, cols) }
+        coordinator.onSizeChange = { rows, cols in receivedSize = (rows: rows, cols: cols) }
 
         let keys = Array("中A".utf8)
         coordinator.send(source: view, data: keys[...])
@@ -228,24 +263,6 @@ enum TerminalInputSelfCheck {
     }
 
     // MARK: - 字节工具
-
-    /// agent 干活时在画面上留下的标记。
-    private static func agentMarkers(in plain: String) -> [String] {
-        let candidates = ["esc to interrupt", "Working(", "Worked for"]
-        return candidates.filter { plain.contains($0) }
-    }
-
-    /// 判断一段字节里有没有这个字符串的 UTF-8 编码。
-    private static func contains(bytes: [UInt8], text: String) -> Bool {
-        let needle = Array(text.utf8)
-        guard !needle.isEmpty, bytes.count >= needle.count else { return false }
-        for start in 0...(bytes.count - needle.count) {
-            if Array(bytes[start..<(start + needle.count)]) == needle {
-                return true
-            }
-        }
-        return false
-    }
 
     /// 去掉 ANSI 转义序列，只留人看的文字。
     private static func stripANSI(_ bytes: [UInt8]) -> String {
@@ -267,4 +284,3 @@ enum TerminalInputSelfCheck {
         return output
     }
 }
-
