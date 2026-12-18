@@ -76,26 +76,44 @@ struct ProfileListView: View {
             Text("删掉 profile " + name + "？")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text("这一下会移除本地 store 里的这份文档：界面上找不回来，也不能再编辑它。已经在跑的 agent 不受影响。")
+            Text("这一下会移除本地 store 里的这份文档：界面上找不回来，也不能再编辑它，已经跑的 agent 不受影响。不可撤销。")
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
                 .fixedSize(horizontal: false, vertical: true)
             if actionsModel.isCheckingReferences {
-                Text("正在查哪些 workflow 用着它…")
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
-            } else if actionsModel.referencedWorkflows.isEmpty {
-                Text("没有 workflow 用着它。")
+                Text("正在查哪些 workflow 与 flow 用着它…")
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
-                Text("这些 workflow 的步骤用着它，删掉之后它们会跑不起来：")
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .brandBlue))
-                Text(actionsModel.referencedWorkflows.joined(separator: "、"))
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundColor(palette.color(for: .ink))
+                if actionsModel.referencedWorkflows.isEmpty && actionsModel.referencedFlows.isEmpty {
+                    Text("没有 workflow 或 flow 用着它。")
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                }
+                if !actionsModel.referencedWorkflows.isEmpty {
+                    Text("这些 workflow 的步骤用着它，删掉之后它们会跑不起来：")
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .brandBlue))
+                    Text(actionsModel.referencedWorkflows.joined(separator: "、"))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(palette.color(for: .ink))
+                }
+                if !actionsModel.referencedFlows.isEmpty {
+                    Text("这些 flow 的定时任务用着它，删掉之后它们会跑不起来：")
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .brandBlue))
+                    Text(actionsModel.referencedFlows.joined(separator: "、"))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(palette.color(for: .ink))
+                }
             }
+            // CAO 的 ConfirmModal 口径：键入 profile 名才放行删除。
+            Text("键入 " + name + " 以确认删除：")
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+            TextField("输入 profile 名", text: $actionsModel.deleteConfirmationInput)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12, design: .monospaced))
             if let error = actionsModel.errorMessage {
                 Text(error)
                     .font(.system(size: 11))
@@ -112,7 +130,11 @@ struct ProfileListView: View {
                     actionsModel.confirmDelete(name: name)
                 }
                 .font(.system(size: 12, weight: .semibold))
-                .disabled(actionsModel.busyAction == "delete" || actionsModel.isCheckingReferences)
+                .disabled(
+                    actionsModel.busyAction == "delete"
+                        || actionsModel.isCheckingReferences
+                        || !actionsModel.canConfirmDelete(name: name)
+                )
             }
         }
         .padding(12)

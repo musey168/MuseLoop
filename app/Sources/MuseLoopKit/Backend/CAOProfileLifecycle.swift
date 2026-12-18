@@ -82,19 +82,69 @@ public struct CAOProfileLifecycleClient {
     /// 服务端要求 frontmatter 的 name 与请求的 name 一致，所以这里按名字改写一遍。
     public func importProfile(from fileURL: URL) throws -> CAOProfileWriteResult {
         let content = try readProfileFile(fileURL)
-        let name = importName(for: content, fileURL: fileURL)
+        try validateImportFile(fileURL, content: content)
+        guard let name = importName(for: content, fileURL: fileURL) else {
+            throw OperationError(
+                location: "导入 profile " + fileURL.lastPathComponent,
+                usage: "profile 名只能用字母、数字、下划线与短横线，最长 64 个字符",
+                nextStep: "把文件里的 frontmatter name 改成合规的名字，或把文件改成合规的文件名再导入",
+                cause: "文件里的 name 与文件名都不是合法的 profile 名：" + fileURL.lastPathComponent
+            )
+        }
         let document = CAOProfileDocument.rewritingName(content, to: name)
         return try createProfile(name: name, content: document)
     }
 
+    /// 导入前的客户端预检（对齐 CAO Web UI 的 profileFileProblem）。
+    ///
+    /// CAO 那边挑文件时就挡住三件事：不是 .md、文件名（去掉后缀）不合
+    /// [A-Za-z0-9_-]{1,64}、文件超过 256 KiB。在服务端回 400 之前先说清，
+    /// 人不用等服务端才知道自己挑错了文件。
+    ///
+    /// 名字这条按 MuseLoop 的实际口径来：导入时 profile 名取 frontmatter 的 name
+    /// （没有才用文件名），所以校验的是**最终要用的那个名字**。
+    public static let importFileMaxBytes = 262_144
+
+    /// 预检：没问题就返回 nil，有问题就返回一句人话原因。
+    public func validateImportFile(_ fileURL: URL, content: String) throws {
+        if fileURL.pathExtension.lowercased() != "md" {
+            throw OperationError(
+                location: "导入 profile " + fileURL.lastPathComponent,
+                usage: "导入的要是 .md 文件",
+                nextStep: "挑一个 .md 文件再导入",
+                cause: "选中的不是 .md 文件：" + fileURL.lastPathComponent
+            )
+        }
+        let size = content.utf8.count
+        if size > Self.importFileMaxBytes {
+            throw OperationError(
+                location: "导入 profile " + fileURL.lastPathComponent,
+                usage: "profile 文档最大 256 KiB（服务端也是这个上限）",
+                nextStep: "换一个更小的 .md 文件，或者把正文拆成几份分别导入",
+                cause: "文件有 " + String(size) + " 字节，超过 256 KiB（" + String(Self.importFileMaxBytes) + " 字节）"
+            )
+        }
+        guard let name = importName(for: content, fileURL: fileURL) else {
+            throw OperationError(
+                location: "导入 profile " + fileURL.lastPathComponent,
+                usage: "profile 名只能用字母、数字、下划线与短横线，最长 64 个字符",
+                nextStep: "把文件里的 frontmatter name 改成合规的名字，或把文件改成合规的文件名再导入",
+                cause: "文件里的 name 与文件名都不是合法的 profile 名：" + fileURL.lastPathComponent
+            )
+        }
+    }
+
     /// 导入用的 profile 名：frontmatter 里的 name 优先，其次文件名。
-    public func importName(for content: String, fileURL: URL) -> String {
+    ///
+    /// 两处都没有合规的名字时返回 nil（预检会把这个说成人话），
+    /// 不用一个占位名糊过去 —— 那样建出来的 profile 名字与文件对不上。
+    public func importName(for content: String, fileURL: URL) -> String? {
         if let declared = CAOProfileDocument.frontmatterName(content),
            CAOProfileDocument.isValidName(declared) {
             return declared
         }
         let stem = fileURL.deletingPathExtension().lastPathComponent
-        return CAOProfileDocument.isValidName(stem) ? stem : "imported-profile"
+        return CAOProfileDocument.isValidName(stem) ? stem : nil
     }
 
     /// 读一个 .md 文件（导入用）。
@@ -172,14 +222,48 @@ public struct CAOProfileLifecycleClient {
     ///
     /// 走的是 GET /workflows 与 GET /workflows/{name}：spec 的 steps 里每一项的
     /// agent 字段就是它用的 profile 名。删之前先看这份清单，删完界面才提示得到。
+    ///
+    /// N+1 次 HTTP：GET /workflows 只给索引（名字、步数、描述），不给每一步的
+    /// agent 字段，所以每个 workflow 还要再读一次 spec。
+    /// 这些 GET 并发发出（DispatchQueue.concurrentPerform），串行的话 N 个 workflow
+    /// 要等 N 个往返；并发之后墙钟时间约等于最慢的那一次。
     public func workflowsReferencing(profileName: String) throws -> [String] {
         let list = try client.get("/workflows").jsonArray ?? []
+        let names: [String] = list.compactMap { row in
+            guard let name = row["name"] as? String, !name.isEmpty else { return nil }
+            return name
+        }
+        guard !names.isEmpty else { return [] }
+
+        let client = self.client
+        let lock = NSLock()
+        var hits: [String] = []
+        DispatchQueue.concurrentPerform(iterations: names.count) { index in
+            let name = names[index]
+            guard let spec = try? client.get("/workflows/" + name).jsonObject else { return }
+            let steps = spec["steps"] as? [[String: Any]] ?? []
+            if steps.contains(where: { ($0["agent"] as? String) == profileName }) {
+                lock.lock()
+                hits.append(name)
+                lock.unlock()
+            }
+        }
+        return hits.sorted()
+    }
+
+    /// 哪些 flow 的 agent_profile 用着这个 profile。
+    ///
+    /// flow 也有 agent_profile（CAO 的 Flow 模型，见 services/flow_service.py）：
+    /// 定时任务跑起来时用的是这个 profile。删掉被 flow 用着的 profile，
+    /// 那些 flow 会跑不起来，所以删除确认里要把 flow 也列出来。
+    ///
+    /// 一次 GET /flows 就够（flow 列表带 agent_profile），没有 N+1。
+    public func flowsReferencing(profileName: String) throws -> [String] {
+        let list = try client.get("/flows").jsonArray ?? []
         var hits: [String] = []
         for row in list {
             guard let name = row["name"] as? String, !name.isEmpty else { continue }
-            guard let spec = try? client.get("/workflows/" + name).jsonObject else { continue }
-            let steps = spec["steps"] as? [[String: Any]] ?? []
-            if steps.contains(where: { ($0["agent"] as? String) == profileName }) {
+            if (row["agent_profile"] as? String) == profileName {
                 hits.append(name)
             }
         }

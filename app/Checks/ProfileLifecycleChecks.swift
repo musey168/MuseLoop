@@ -66,6 +66,15 @@ enum ProfileLifecycleChecks {
         runner.check("能从正文的占位符里提参数建议") {
             try checkParamSuggestions()
         }
+        runner.check("CRLF 文档克隆时 name 也改得掉") {
+            try checkCRLFRewrite()
+        }
+        runner.check("导入前先过客户端预检") {
+            try checkImportPrecheck(lifecycle: lifecycle, client: client)
+        }
+        runner.check("删除前查引用会把 flow 也算上") {
+            try checkFlowReference(lifecycle: lifecycle, client: client)
+        }
     }
 
     // MARK: - 验收标准对应检查
@@ -359,6 +368,134 @@ enum ProfileLifecycleChecks {
         )
         try require(!again.names.contains("table_name"), "已有的参数不该再提一次")
         print("      · 提了 " + result.names.joined(separator: "、") + "，跳过了 " + String(result.skippedSecrets) + " 个像密钥的")
+    }
+
+    /// CRLF 文档克隆时 name 也要改得掉。
+    ///
+    /// CAO 的 Web UI 用 /^---\r?\n([\s\S]*?)\r?\n---/ 定位 frontmatter；
+    /// 之前按 .newlines 切，CRLF 的第一行会带 \r，定位不到 frontmatter，
+    /// name 原样返回，服务端回 400（看得见但体验差）。
+    private static func checkCRLFRewrite() throws {
+        let crlf = "---\r\nname: source-name\r\ndescription: CRLF 夹具\r\n---\r\n\r\n正文\r\n"
+        try requireEqual(
+            CAOProfileDocument.frontmatterName(crlf) ?? "",
+            "source-name",
+            "CRLF 文档里读到的 frontmatter name"
+        )
+        let rewritten = CAOProfileDocument.rewritingName(crlf, to: "renamed")
+        try requireEqual(
+            CAOProfileDocument.frontmatterName(rewritten) ?? "",
+            "renamed",
+            "改写后 CRLF 文档的 frontmatter name"
+        )
+        // 行尾要保持 CRLF，不能被改成一堆空行。
+        try require(rewritten.contains("\r\n"), "改写后 CRLF 文档的行尾没了")
+        try require(!rewritten.contains("\n\n\n"), "改写后凭空多出空行：" + rewritten.debugDescription)
+        try require(rewritten.contains("正文"), "改写后正文没了")
+        print("      · CRLF 文档的 name 读得到也改得掉，行尾保持 CRLF")
+    }
+
+    /// 导入前的客户端预检：不合规的文件要在发请求之前就拦下。
+    private static func checkImportPrecheck(
+        lifecycle: CAOProfileLifecycleClient,
+        client: CAOClient
+    ) throws {
+        let directory = URL(fileURLWithPath: NSTemporaryDirectory())
+
+        // 不是 .md：拦下。
+        let notMarkdown = directory.appendingPathComponent("museloop-t52-import.txt")
+        defer { try? FileManager.default.removeItem(at: notMarkdown) }
+        try document(name: "whatever").write(to: notMarkdown, atomically: true, encoding: .utf8)
+        try require(
+            importRejected(lifecycle: lifecycle, url: notMarkdown),
+            "不是 .md 的文件没有被预检拦下"
+        )
+
+        // 文件名不合规：frontmatter 里也没有合规的 name 时拦下。
+        let badName = directory.appendingPathComponent("museloop t52 bad name.md")
+        defer { try? FileManager.default.removeItem(at: badName) }
+        try "---\ndescription: 没有 name\n---\n\n正文\n"
+            .write(to: badName, atomically: true, encoding: .utf8)
+        try require(
+            importRejected(lifecycle: lifecycle, url: badName),
+            "名字不合规的文件没有被预检拦下"
+        )
+
+        // 合规的：预检放行（真正建 profile 的那步在 importProfile 里）。
+        let good = directory.appendingPathComponent("museloop-t52-import-ok.md")
+        defer { try? FileManager.default.removeItem(at: good) }
+        try document(name: "museloop-t52-import-ok").write(to: good, atomically: true, encoding: .utf8)
+        try require(
+            !importRejected(lifecycle: lifecycle, url: good),
+            "合规的文件被预检误拦了"
+        )
+        print("      · 非 .md、名字不合规的都被预检拦下，合规的放行")
+    }
+
+    /// 导入这一步有没有被预检拦下（拦下就是抛错）。
+    private static func importRejected(
+        lifecycle: CAOProfileLifecycleClient,
+        url: URL
+    ) -> Bool {
+        do {
+            _ = try lifecycle.importProfile(from: url)
+            return false
+        } catch {
+            return true
+        }
+    }
+
+    /// 删除前查引用时，flow 也要算上。
+    ///
+    /// 真建一个 flow 用着临时 profile，确认引用清单里能看到它；
+    /// 完了把 flow 与它的定义文件都收掉。
+    private static func checkFlowReference(
+        lifecycle: CAOProfileLifecycleClient,
+        client: CAOClient
+    ) throws {
+        let name = temporaryName("flowref")
+        let flowName = temporaryName("flowref-flow")
+        let flowClient = CAOFlowListClient(client: client)
+        defer {
+            _ = try? flowClient.deleteFlow(name: flowName)
+            removeFlowDefinitionFile(name: flowName)
+        }
+
+        // 先建一个 profile（flow 要指着一个真实存在的 profile 名才有意义）。
+        let store = CAOProfileStoreClient(client: client)
+        _ = try store.createProfile(name: name, content: document(name: name))
+        defer { cleanup(names: [name], client: client) }
+
+        // 建一个用着它的 flow。
+        _ = try? flowClient.createFlow(
+            name: flowName,
+            schedule: "0 3 * * *",
+            agentProfile: name,
+            provider: "codex",
+            promptTemplate: "Reply with exactly: PASS"
+        )
+        removeFlowDefinitionFile(name: flowName)
+
+        let hits = try lifecycle.flowsReferencing(profileName: name)
+        try require(
+            hits.contains(flowName),
+            "flow " + flowName + " 用着 profile " + name + "，但引用清单里没有它：" + hits.joined(separator: "、")
+        )
+
+        // 别的 profile 不该被算进来。
+        let otherHits = try lifecycle.flowsReferencing(profileName: temporaryName("other"))
+        try require(otherHits.isEmpty, "不存在的 profile 也报出了引用：" + otherHits.joined(separator: "、"))
+        print("      · flow " + flowName + " 用着 profile " + name + "，引用清单里查到了")
+    }
+
+    /// 删掉 flow 的定义文件（CAO 的 DELETE 只删数据库登记，文件留在磁盘上）。
+    private static func removeFlowDefinitionFile(name: String) {
+        let home = ProcessInfo.processInfo.environment["CAO_HOME_DIR"]
+            .flatMap { $0.isEmpty ? nil : $0 }
+            ?? (NSHomeDirectory() + "/.aws/cli-agent-orchestrator")
+        let path = home + "/flows/" + name + ".flow.md"
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        try? FileManager.default.removeItem(atPath: path)
     }
 
     // MARK: - 真实依赖的操作

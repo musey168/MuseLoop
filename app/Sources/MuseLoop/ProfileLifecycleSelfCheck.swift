@@ -86,8 +86,14 @@ enum ProfileLifecycleSelfCheck {
             payload["delete"] = [
                 "name": deleted,
                 "referencingWorkflows": actions.referencedWorkflows,
+                "referencingFlows": actions.referencedFlows,
                 "pendingBeforeConfirm": actions.pendingDeleteName ?? ""
             ]
+            // CAO 的口径：键入 profile 名才放行删除。
+            actions.deleteConfirmationInput = "wrong-name"
+            payload["deleteBlockedByWrongInput"] = !actions.canConfirmDelete(name: deleted)
+            actions.deleteConfirmationInput = deleted
+            payload["deleteAllowedByRightInput"] = actions.canConfirmDelete(name: deleted)
             actions.confirmDelete(name: deleted)
             wait(timeout: 20) { actions.busyAction == "delete" }
             payload["delete"] = [

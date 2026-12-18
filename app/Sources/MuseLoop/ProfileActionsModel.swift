@@ -18,6 +18,10 @@ final class ProfileActionsModel: ObservableObject {
     @Published private(set) var pendingDeleteName: String?
     /// 引用着待删 profile 的 workflow 名。
     @Published private(set) var referencedWorkflows: [String] = []
+    /// 引用着待删 profile 的 flow 名（flow 的 agent_profile 也用这个 profile）。
+    @Published private(set) var referencedFlows: [String] = []
+    /// 删除确认框里人键入的名字（CAO 的 ConfirmModal 要求键对名字才放行）。
+    @Published var deleteConfirmationInput: String = ""
     /// 正在查引用。
     @Published private(set) var isCheckingReferences = false
 
@@ -37,6 +41,8 @@ final class ProfileActionsModel: ObservableObject {
         errorMessage = nil
         pendingDeleteName = nil
         referencedWorkflows = []
+        referencedFlows = []
+        deleteConfirmationInput = ""
     }
 
     /// 克隆：把一个 profile 复制成新名字的新 profile。
@@ -162,16 +168,20 @@ final class ProfileActionsModel: ObservableObject {
         }
         pendingDeleteName = name
         referencedWorkflows = []
+        referencedFlows = []
+        deleteConfirmationInput = ""
         isCheckingReferences = true
         message = nil
         errorMessage = nil
         let lifecycle = self.lifecycle
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let hits = (try? lifecycle.workflowsReferencing(profileName: name)) ?? []
+            let workflowHits = (try? lifecycle.workflowsReferencing(profileName: name)) ?? []
+            let flowHits = (try? lifecycle.flowsReferencing(profileName: name)) ?? []
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isCheckingReferences = false
-                self.referencedWorkflows = hits
+                self.referencedWorkflows = workflowHits
+                self.referencedFlows = flowHits
             }
         }
     }
@@ -180,6 +190,16 @@ final class ProfileActionsModel: ObservableObject {
     func cancelDelete() {
         pendingDeleteName = nil
         referencedWorkflows = []
+        referencedFlows = []
+        deleteConfirmationInput = ""
+    }
+
+    /// 删除确认框里键入的名字对上了吗（CAO 的 ConfirmModal 的口径）。
+    ///
+    /// CAO 的删除 profile 确认框要求键入 profile 名才让点「Delete」；
+    /// MuseLoop 照这个口径：键对了才放行。
+    func canConfirmDelete(name: String) -> Bool {
+        deleteConfirmationInput == name
     }
 
     /// 删除的第二步：真删。
@@ -196,6 +216,8 @@ final class ProfileActionsModel: ObservableObject {
                     self.busyAction = ""
                     self.pendingDeleteName = nil
                     self.referencedWorkflows = []
+                    self.referencedFlows = []
+                    self.deleteConfirmationInput = ""
                     self.message = "已删除 " + name
                     self.onChanged?()
                     Logger.shared.log(
