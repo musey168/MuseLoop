@@ -32,6 +32,9 @@ struct ProfileListView: View {
             ProfileTemplateInstallView(model: installModel, palette: palette) { _ in
                 // 装完刷新同一份列表，不另起一套。
                 model.refresh()
+            } onSiteInstalled: { _ in
+                // 站点一键装完也刷新同一份列表（弹窗留着，可以连着点几个）。
+                model.refresh()
             }
         }
         .sheet(isPresented: $isCreating) {

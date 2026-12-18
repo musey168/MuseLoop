@@ -249,6 +249,16 @@ struct MuseLoopChecksMain {
             PromptPresetChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--health-card") {
+            // 只跑系统页 health 面板的检查（票 #52 B1）。
+            HealthCardChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--ui-presets") {
+            // 只跑站点只读预设的检查（票 #52 B12）。
+            UIPresetsChecks.run(runner)
+            exit(runner.report())
+        }
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。
@@ -337,6 +347,10 @@ struct MuseLoopChecksMain {
         TerminalPerfChecks.run(runner)
         // 票 #38：提示词预设的检查（真 App 状态文件、真预设存取）。
         PromptPresetChecks.run(runner)
+        // 票 #52 B1：系统页 health 面板的检查（真 cao-server、真没人听的端口）。
+        HealthCardChecks.run(runner)
+        // 票 #52 B12：站点只读预设的检查（真 ui-presets.json、真 cao-server）。
+        UIPresetsChecks.run(runner)
         // 票 #15：分屏工作区的检查（真 session、真终端、真画面）。
         SplitWorkspaceChecks.run(runner)
         // 票 #16：输出查看器的检查（真 cao-server、真终端、真 herdr-core）。

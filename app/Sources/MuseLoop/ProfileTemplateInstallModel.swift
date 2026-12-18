@@ -41,13 +41,33 @@ final class ProfileTemplateInstallModel: ObservableObject {
     /// 装出来的 profile 一跑就会真去连 AWS。装之前要把这类值换成看得见的占位说明。
     /// 人自己敲的值不动——那是用户自己的账号与资源。
     @Published private(set) var autoFilledFields: Set<String> = []
+    /// 站点提供的一键安装项（票 #52 B12）：只读，来源是 ui-presets.json。
+    @Published private(set) var siteInstalls: [CAOUIInstallPreset] = []
+    /// 正在读站点安装项。
+    @Published private(set) var isLoadingSiteInstalls = false
+    /// 站点一键安装的结果说明（成功或失败都写在这里）。
+    @Published private(set) var siteInstallMessage: String?
+    /// 待确认的站点安装。
+    ///
+    /// 站点一键安装是**写操作**（会往 CAO 的本地 profile store 里写文件，
+    /// source 还可能是一个 https 地址），所以先记下要装什么，
+    /// 用户确认之后才真的发请求。
+    @Published private(set) var pendingSiteInstall: CAOUIInstallPreset?
     /// 装成功后的回调：界面据此收起弹窗并刷新列表。
     var onInstalled: ((CAOProfileInstallResult) -> Void)?
+    /// 站点一键装成功后的回调：外面据此刷新列表（弹窗不收起来）。
+    var onSiteInstalled: ((CAOProfileInstallResult) -> Void)?
 
     private let store: CAOProfileStoreClient
+    /// 站点安装项的来源。
+    private let presetsClient: CAOUIPresetsClient
 
-    init(store: CAOProfileStoreClient = CAOProfileStoreClient()) {
+    init(
+        store: CAOProfileStoreClient = CAOProfileStoreClient(),
+        presetsClient: CAOUIPresetsClient = CAOUIPresetsClient()
+    ) {
         self.store = store
+        self.presetsClient = presetsClient
     }
 
     /// 必填但还没填的配置字段名。
@@ -86,10 +106,13 @@ final class ProfileTemplateInstallModel: ObservableObject {
         fieldReasons = [:]
         unresolvedFieldNames = []
         autoFilledFields = []
+        siteInstallMessage = nil
+        pendingSiteInstall = nil
     }
 
     /// 读模板清单。
     func loadTemplates() {
+        loadSiteInstalls()
         isBusy = true
         errorMessage = nil
         let store = self.store
@@ -107,6 +130,93 @@ final class ProfileTemplateInstallModel: ObservableObject {
             } catch {
                 DispatchQueue.main.async {
                     self?.apply(error: error)
+                }
+            }
+        }
+    }
+
+    /// 读站点提供的一键安装项。
+    ///
+    /// 读不到就当没有（不报错、不拦界面）：这个文件平时就不在服务端。
+    func loadSiteInstalls() {
+        isLoadingSiteInstalls = true
+        let client = self.presetsClient
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let installs = client.fetch().installs
+            DispatchQueue.main.async {
+                self?.siteInstalls = installs
+                self?.isLoadingSiteInstalls = false
+            }
+        }
+    }
+
+    /// 请求装一个站点预设：只记下要装什么，不发请求。
+    ///
+    /// 界面在确认框里按下「确认安装」之后才调 confirmSiteInstall()。
+    func requestSiteInstall(_ preset: CAOUIInstallPreset) {
+        pendingSiteInstall = preset
+    }
+
+    /// 取消这次安装。
+    func cancelSiteInstall() {
+        pendingSiteInstall = nil
+    }
+
+    /// 确认之后真的装。
+    func confirmSiteInstall() {
+        guard let preset = pendingSiteInstall else { return }
+        pendingSiteInstall = nil
+        installSitePreset(preset)
+    }
+
+    /// 按站点给的名字或 https:// URL 装一个 profile。
+    ///
+    /// 这一条不带文档，走 CAO 的「按名字或 URL 取」分支；
+    /// 装不装得成由服务端说了算，失败时把服务端给的原因原样摆出来。
+    ///
+    /// 这是执行口：界面上的路径是 requestSiteInstall → 用户确认 → confirmSiteInstall。
+    func installSitePreset(_ preset: CAOUIInstallPreset) {
+        isBusy = true
+        siteInstallMessage = nil
+        let store = self.store
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let result = try store.installProfile(source: preset.source, provider: preset.provider)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isBusy = false
+                    if result.success {
+                        self.siteInstallMessage = "装好了：" + (result.message.isEmpty ? preset.label : result.message)
+                        self.onSiteInstalled?(result)
+                        Logger.shared.log(
+                            .info,
+                            "profile.site.installed",
+                            "按站点预设装了 profile " + preset.source,
+                            fields: [
+                                "subject": "cao-server",
+                                "source": preset.source,
+                                "provider": result.provider ?? ""
+                            ]
+                        )
+                    } else {
+                        self.siteInstallMessage = "没装成：" + (result.message.isEmpty ? "服务端没说清楚为什么" : result.message)
+                    }
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isBusy = false
+                    self.siteInstallMessage = "没装成：" + ProfileListModel.describe(error)
+                    Logger.shared.log(
+                        .error,
+                        "profile.site.failed",
+                        "按站点预设装 profile 失败",
+                        fields: [
+                            "subject": "cao-server",
+                            "source": preset.source,
+                            "cause": self.siteInstallMessage ?? ""
+                        ]
+                    )
                 }
             }
         }

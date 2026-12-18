@@ -10,17 +10,21 @@ struct ProfileTemplateInstallView: View {
     private let palette: BrandPalette
     /// 装成功后的回调：外层据此刷新列表。
     var onInstalled: (CAOProfileInstallResult) -> Void = { _ in }
+    /// 站点一键装成功后的回调：外层据此刷新列表（弹窗不收）。
+    var onSiteInstalled: (CAOProfileInstallResult) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
 
     init(
         model: ProfileTemplateInstallModel,
         palette: BrandPalette? = nil,
-        onInstalled: @escaping (CAOProfileInstallResult) -> Void = { _ in }
+        onInstalled: @escaping (CAOProfileInstallResult) -> Void = { _ in },
+        onSiteInstalled: @escaping (CAOProfileInstallResult) -> Void = { _ in }
     ) {
         self.model = model
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
         self.onInstalled = onInstalled
+        self.onSiteInstalled = onSiteInstalled
     }
 
     var body: some View {
@@ -28,6 +32,8 @@ struct ProfileTemplateInstallView: View {
             Text("从模板安装 profile")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
+
+            siteInstallRow
 
             pickerRow(title: "模板") {
                 Picker("", selection: Binding(
@@ -149,7 +155,102 @@ struct ProfileTemplateInstallView: View {
                 onInstalled(result)
                 dismiss()
             }
+            // 站点一键装成功只刷新列表，弹窗留着（可以连着点几个）。
+            model.onSiteInstalled = { result in
+                onSiteInstalled(result)
+            }
             model.loadTemplates()
+        }
+    }
+
+    /// 站点提供的一键安装：一排 chip。
+    ///
+    /// chip 来自部署方给的 ui-presets.json，界面不能改它们；
+    /// 但**点 chip 是写操作**（会往 CAO 的本地 profile store 里写文件），
+    /// 所以点下去先出确认框，不标「只读」——这一栏会改机器上的东西。
+    @ViewBuilder
+    private var siteInstallRow: some View {
+        if !model.siteInstalls.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("站点一键安装")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(palette.color(for: .brandBlue))
+                    Text("部署方提供")
+                        .font(.system(size: 10))
+                        .foregroundColor(palette.color(for: .muted))
+                }
+                Text("点 chip 会真的装（写 CAO 的本地 profile store），装之前会再确认一次。")
+                    .font(.system(size: 10))
+                    .foregroundColor(palette.color(for: .muted))
+                HStack(spacing: 6) {
+                    ForEach(model.siteInstalls) { preset in
+                        Button {
+                            // 写操作：先记下要装什么，等用户确认。
+                            model.requestSiteInstall(preset)
+                        } label: {
+                            Text(preset.label)
+                                .font(.system(size: 11))
+                        }
+                        .buttonStyle(.plain)
+                        .help(preset.source)
+                        .disabled(model.isBusy)
+                    }
+                }
+                if let pending = model.pendingSiteInstall {
+                    siteInstallConfirmBox(pending)
+                }
+                if let message = model.siteInstallMessage {
+                    Text(message)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .ink))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    /// 站点一键安装的确认框：装的是什么、从哪装、后果是什么，都写清。
+    private func siteInstallConfirmBox(_ preset: CAOUIInstallPreset) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("确认安装 profile（写操作）")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(palette.color(for: .ink))
+            confirmRow("装的是什么", preset.label)
+            confirmRow("从哪装", preset.source)
+            confirmRow("provider", preset.provider ?? "按 profile 自己的 frontmatter")
+            Text("装上以后会往 CAO 的本地 profile store 里写文件；同名文件会被覆盖。")
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .ink))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button("确认安装") {
+                    model.confirmSiteInstall()
+                }
+                .font(.system(size: 12, weight: .semibold))
+                Button("取消") {
+                    model.cancelSiteInstall()
+                }
+                .font(.system(size: 12))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(palette.color(for: .white))
+    }
+
+    /// 确认框里的一行「标签: 值」。
+    private func confirmRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(label)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(palette.color(for: .ink))
+                .frame(width: 90, alignment: .leading)
+            Text(value)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(palette.color(for: .muted))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

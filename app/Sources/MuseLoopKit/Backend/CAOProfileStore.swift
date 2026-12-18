@@ -321,6 +321,30 @@ public struct CAOProfileStoreClient {
         return parsed
     }
 
+    /// POST /agents/profiles/install：按名字或 https:// URL 装一个内置 profile。
+    ///
+    /// 与上面的 installProfile(name:content:) 是两条不同的路：
+    /// 这一条**不带 content**，所以服务端走「按名字或 URL 取」的分支，
+    /// 能装站点预设里给的 https:// 地址；带 content 的那条会被服务端的
+    /// 名字校验挡掉 URL 形态的 source。
+    public func installProfile(source: String, provider: String? = nil) throws -> CAOProfileInstallResult {
+        let path = "/agents/profiles/install"
+        var payload: [String: Any] = ["source": source]
+        if let provider, !provider.isEmpty {
+            payload["provider"] = provider
+        }
+        let result = try client.post(path, json: payload)
+        guard let object = result.jsonObject, let parsed = CAOProfileInstallResult(json: object) else {
+            throw OperationError(
+                location: "CAO 安装 profile POST " + client.url(for: path).absoluteString,
+                usage: "安装接口返回 {success, message, agent_name}",
+                nextStep: "按回执里的失败原因核对 profile 名或 https 地址，修正后重试",
+                cause: "响应正文不是安装结果：" + String(result.text.prefix(200))
+            )
+        }
+        return parsed
+    }
+
     /// POST /agents/profiles：新建一个 profile（文档自己给）。
     public func createProfile(name: String, content: String) throws -> CAOProfileWriteResult {
         let path = "/agents/profiles"
