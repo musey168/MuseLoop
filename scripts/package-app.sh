@@ -52,25 +52,9 @@ else
   exit 1
 fi
 
-# App 自带两个 daemon 的可执行文件：App 拉起 daemon 时优先用自带这一份，
-# 找不到才回落到 PATH 上的安装位置。
-echo "==> 带上 daemon 可执行文件"
-DAEMON_BIN="$APP/Contents/Resources/bin"
-mkdir -p "$DAEMON_BIN"
-copy_daemon() {
-  local name="$1"
-  local src
-  src="$(command -v "$name" 2>/dev/null || true)"
-  if [ -n "$src" ] && [ -x "$src" ]; then
-    cp -L "$src" "$DAEMON_BIN/$name"
-    chmod +x "$DAEMON_BIN/$name"
-    echo "    $name <- $src"
-  else
-    echo "    警告：本机找不到 $name，App 会回落到 PATH 上的安装位置"
-  fi
-}
-copy_daemon cao-server
-copy_daemon hc
+# 后端运行时整个打进 App：Python + CAO（含 Web 界面）+ herdr-core + 许可证。
+# C 端产品不假设用户机器上装过这些，也不回落到 PATH（用户 2026-12-18）。
+"$ROOT/scripts/bundle-runtime.sh" "$APP"
 
 echo "==> 用品牌素材生成应用图标"
 ICONSET="$OUTPUT_DIR/AppIcon.iconset"

@@ -1,13 +1,17 @@
 import SwiftUI
 import WebKit
 import AppKit
+import MuseLoopKit
 
 /// CAO Web 界面的宿主：WKWebView 连本机正在跑的 cao-server（它自己把 Web 界面服务在 /）。
 ///
-/// 做的事只有三件：
-/// 1. 载入 http://127.0.0.1:9889/（端口与地址从环境变量取，默认本机）
-/// 2. 注入一段 CSS：把 CAO 自己的顶栏页签藏起来（导航改由原生左侧栏负责）
-/// 3. 把原生侧栏选中的页签，用 JS 点进 Web 里；并把 Web 里当前选中的页签回传原生
+/// 界面层的品牌化与本地化都在这里注入（WKUserScript），不改上游任何文件：
+/// 1. 载入 App 自带后端的地址
+/// 2. 藏掉 CAO 自己的顶栏页签条（导航改由原生左侧栏负责）
+/// 3. 品牌：标题与页头换成 MuseLoop
+/// 4. 主题：浅色时注入 MuseLoop 亮色主题层，深色用 CAO 自己的深色
+/// 5. 语言：中文注入字典层，英文用 CAO 原生英文
+/// 6. 把原生侧栏选中的页签点进 Web，并把 Web 当前页签回传原生
 struct CaoWebView: NSViewRepresentable {
     /// 原生侧栏当前选中的页签序号（0 起）。
     @Binding var selectedIndex: Int
@@ -21,13 +25,16 @@ struct CaoWebView: NSViewRepresentable {
     @Binding var loadError: String?
     /// Web 界面有没有真的载入完成（外壳用它做超时兜底）。
     @Binding var hasLoaded: Bool
+    /// 界面语言：中文（注入字典层）或英文（CAO 原生）。
+    var language: AppLanguage
+    /// 浅色主题（注入 MuseLoop 亮色层）；false 用 CAO 原生深色。
+    var prefersLight: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> WKWebView {
         let controller = WKUserContentController()
-        controller.addUserScript(Self.hideTabBarScript)
-        controller.addUserScript(Self.reportSelectionScript)
+        Self.installScripts(into: controller, language: language, prefersLight: prefersLight)
         controller.add(context.coordinator, name: "museloop")
 
         let config = WKWebViewConfiguration()
@@ -39,12 +46,24 @@ struct CaoWebView: NSViewRepresentable {
         web.allowsBackForwardNavigationGestures = false
         web.setValue(false, forKey: "drawsBackground")
         context.coordinator.web = web
+        context.coordinator.lastLanguage = language
+        context.coordinator.lastPrefersLight = prefersLight
         web.load(URLRequest(url: baseURL))
         return web
     }
 
     func updateNSView(_ web: WKWebView, context: Context) {
         context.coordinator.parent = self
+        // 语言或主题变了：换掉注入脚本后整页重载（脚本是载入时注入的）。
+        if context.coordinator.lastLanguage != language || context.coordinator.lastPrefersLight != prefersLight {
+            context.coordinator.lastLanguage = language
+            context.coordinator.lastPrefersLight = prefersLight
+            let controller = web.configuration.userContentController
+            controller.removeAllUserScripts()
+            Self.installScripts(into: controller, language: language, prefersLight: prefersLight)
+            web.load(URLRequest(url: baseURL))
+            return
+        }
         if context.coordinator.lastReloadToken != reloadToken {
             context.coordinator.lastReloadToken = reloadToken
             web.load(URLRequest(url: baseURL))
@@ -57,8 +76,9 @@ struct CaoWebView: NSViewRepresentable {
         }
     }
 
-    /// CAO 的页签在 DOM 里是英文键名，界面正文是中文；侧栏跟界面一致用中文。
-    static func chineseLabel(for raw: String) -> String {
+    /// 侧栏标签：中文时把 CAO 的英文页签名换成中文，英文时原样。
+    static func label(for raw: String, language: AppLanguage) -> String {
+        guard language == .zhHans else { return raw }
         let map: [String: String] = [
             "Home": "首页",
             "Profiles": "配置档案",
@@ -78,6 +98,8 @@ struct CaoWebView: NSViewRepresentable {
         weak var web: WKWebView?
         var lastSelectedIndex: Int = -1
         var lastReloadToken: Int = 0
+        var lastLanguage: AppLanguage?
+        var lastPrefersLight: Bool?
 
         init(_ parent: CaoWebView) { self.parent = parent }
 
@@ -85,7 +107,7 @@ struct CaoWebView: NSViewRepresentable {
             guard message.name == "museloop" else { return }
             guard let body = message.body as? [String: Any] else { return }
             if let labels = body["labels"] as? [String], !labels.isEmpty {
-                let localized = labels.map { CaoWebView.chineseLabel(for: $0) }
+                let localized = labels.map { CaoWebView.label(for: $0, language: parent.language) }
                 if localized != parent.tabLabels {
                     parent.tabLabels = localized
                 }
@@ -154,6 +176,68 @@ struct CaoWebView: NSViewRepresentable {
           style.id = 'museloop-injected';
           style.textContent = \(css.jsQuoted);
           (document.head || document.documentElement).appendChild(style);
+        })();
+        """
+        return WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+    }()
+
+    /// 按当前语言与主题装上全部注入脚本。
+    static func installScripts(into controller: WKUserContentController, language: AppLanguage, prefersLight: Bool) {
+        controller.addUserScript(hideTabBarScript)
+        controller.addUserScript(brandScript)
+        if prefersLight, let css = overlay(named: "museloop-light", ext: "css") {
+            controller.addUserScript(styleScript(css: css, id: "museloop-theme"))
+        }
+        if language == .zhHans, let js = overlay(named: "museloop-i18n", ext: "js") {
+            controller.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
+        controller.addUserScript(reportSelectionScript)
+    }
+
+    /// 读随 App 打包的覆盖层资源（主题层、本地化字典）。
+    static func overlay(named name: String, ext: String) -> String? {
+        let bundle = MuseLoopResources.bundle
+        let url = bundle.url(forResource: name, withExtension: ext, subdirectory: "WebOverlay")
+            ?? bundle.url(forResource: name, withExtension: ext, subdirectory: "Resources/WebOverlay")
+            ?? bundle.url(forResource: name, withExtension: ext)
+        guard let url else { return nil }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+
+    /// 把一段 CSS 作为 <style> 注入。
+    static func styleScript(css: String, id: String) -> WKUserScript {
+        let js = """
+        (function () {
+          var style = document.getElementById('\(id)');
+          if (!style) {
+            style = document.createElement('style');
+            style.id = '\(id)';
+            (document.head || document.documentElement).appendChild(style);
+          }
+          style.textContent = \(css.jsQuoted);
+        })();
+        """
+        return WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+    }
+
+    /// 品牌层：页面标题与页头里的上游产品名换成 MuseLoop。只改人类看得见的文字。
+    static let brandScript: WKUserScript = {
+        let js = """
+        (function () {
+          var BRAND = 'MuseLoop';
+          var UPSTREAM = 'CLI Agent Orchestrator';
+          function apply() {
+            if (document.title !== BRAND) { document.title = BRAND; }
+            var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            var node;
+            while ((node = walker.nextNode())) {
+              if (node.nodeValue && node.nodeValue.indexOf(UPSTREAM) !== -1) {
+                node.nodeValue = node.nodeValue.split(UPSTREAM).join(BRAND);
+              }
+            }
+          }
+          apply();
+          new MutationObserver(apply).observe(document.body, { childList: true, subtree: true });
         })();
         """
         return WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true)

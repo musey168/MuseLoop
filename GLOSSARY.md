@@ -1,6 +1,6 @@
 # MuseLoop 桌面 App
 
-MuseLoop 的 macOS 桌面应用：用原生界面驱动 CAO 编排多智能体，用 herdr-core 保活终端。本文件只定义这个项目专有的词。
+MuseLoop 的 macOS 桌面应用：把 CAO 的全部页面与功能、herdr-core 的全部能力装进一个双击就能用的产品。本文件只定义这个项目专有的词。
 
 ## 角色与会话
 
@@ -21,7 +21,7 @@ _Avoid_: 窗口、pane、tab
 _Avoid_: 会话（单独写「会话」时必须写全称）
 
 **hc session**：
-herdr-core 的终端命名空间。CAO 的终端落在名为 `cao` 的 **hc session** 里，与日常用的 `default` 分开。
+herdr-core 的终端命名空间。App 自带后端用的是名为 `museloop` 的 **hc session**，与用户自己的 `default` 分开。
 _Avoid_: session、herdr 会话
 
 **回执**：
@@ -76,29 +76,25 @@ _Avoid_: 主机、服务器、节点
 
 ## 运行与界面
 
-**daemon**：
-本项目的常驻后台进程，只有两个：`cao-server` 与 herdr-core，都由 LaunchAgent 管理。
-_Avoid_: 服务、后端进程
+**自带运行时**：
+随 App 打包的后端：可重定位的 CPython + 上游发布包 `cli-agent-orchestrator`（含它的 Web 界面）+ `Herdr Core.app` + 启动器 + 许可证。App 只用这一份，不探测、不复用、不回落用户机器上已装的东西。
+_Avoid_: 内置后端、daemon、LaunchAgent
 
-**原生状态**：
-herdr-core 给出的 agent 状态事实事件。CAO 直接采用它，不解析屏幕内容。
-_Avoid_: 状态检测、idle 检测
+**启动器**：
+`Contents/Resources/bin/` 里那几个脚本。路径全部从自己所在位置算出来，不写死任何一台机器；`cao-server` 那份还带看门狗，App 没了就把自己和 core 一起收掉。
+_Avoid_: wrapper、shell 脚本
 
-**系统页**：
-App 里承载 CAO 命令行独有能力（Web 界面没有对应面板）的原生页面，靠起 `cao` 子进程并解析文本输出实现。
-_Avoid_: 设置页、杂项页
+**数据目录**：
+App 自己的 `~/Library/Application Support/MuseLoop/`（`CAO_HOME_DIR` 与 herdr 的 `XDG_*` 都指这里）。不读用户机器上 CAO / herdr-core 的既有数据。
+_Avoid_: CAO_HOME、配置目录
 
-**App 状态**：
-App 自己的界面偏好，例如窗口布局和最近会话。编排状态不在这里，它属于 CAO。
-_Avoid_: 本地缓存
+**覆盖层**：
+用 `WKUserScript` 注入到 CAO 界面上的表层定制：藏顶栏页签、品牌、亮色主题、中文字典。只改人类看得见的部分，上游代码一个字节都不改。
+_Avoid_: 补丁、魔改、主题包
 
-**提示词预设**：
-存进 App 状态的一段常用任务原文，一键填进任务输入框，不自动发送。
-_Avoid_: 模板、快捷指令、宏
-
-**复刻基准**：
-第一版界面结构与交互的对照版本，钉在 CAO Web UI 2.5.5。
-_Avoid_: 参考项目、上游
+**原生外壳**：
+App 自己画的那一层：左侧导航、品牌区、语言切换、启动态与失败态。
+_Avoid_: 壳、容器
 
 **品牌素材包**：
 MuseLoop 的应用图标、logo、吉祥物、托盘图标的源文件与产物，放在 `brand/`。

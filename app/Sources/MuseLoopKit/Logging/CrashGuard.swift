@@ -112,8 +112,6 @@ public final class CrashGuard: ObservableObject {
         let detail: String
         if let operationError = error as? OperationError {
             detail = operationError.description
-        } else if let caoError = error as? CAOError {
-            detail = caoError.description
         } else {
             detail = String(describing: error)
         }

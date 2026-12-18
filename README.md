@@ -1,68 +1,54 @@
-# MuseLoop 桌面 App
+# MuseLoop
 
-MuseLoop 的 macOS 桌面应用。原生 SwiftUI 界面，后端用 CAO 编排多智能体、herdr-core 保活终端。
+一个 macOS 桌面 App：把 CAO（多智能体编排）的全部页面与功能、以及 herdr-core（终端保活）的全部能力装进一个双击就能用的产品里。
 
-## 状态
-
-应用骨架已搭起来：SwiftPM 包、品牌配色与图标接入、ad-hoc 签名打包。界面目前只有空壳，后续按复刻清单逐块替换。决策见 `docs/adr/`，术语见 `GLOSSARY.md`。
-
-## 分支
-
-| 分支 | 用途 |
-| --- | --- |
-| `dev` | 开发分支，默认分支 |
-| `stable` | 稳定发布分支，发版时在此打 tag |
-
-## 目录
-
-| 路径 | 内容 |
-| --- | --- |
-| `app/` | SwiftPM 包：App 源码、检查 runner、Info.plist 模板 |
-| `brand/` | MuseLoop 品牌素材包：图标、logo、吉祥物、托盘图标 |
-| `docs/adr/` | 架构决策记录 |
-| `docs/logging-spec.md` | 日志规范：请求 ID、错误日志四件套、排查手册 |
-| `docs/reference/` | CAO 2.5.5 复刻基准与界面文件对照清单 |
-| `docs/agents/` | 工程技能约定：issue、triage 标签、领域文档 |
-| `GLOSSARY.md` | 术语表 |
-
-## 复刻基准
-
-第一版界面在结构与交互上 1:1 复刻 CAO Web UI 2.5.5，视觉与文案用 MuseLoop 品牌。见 `docs/reference/`。
-
-## 开发命令
-
-本机只有 Command Line Tools，没有 XCTest 框架，检查跑在仓库自带的轻量 runner 上（`app/Checks/`）。
-
-| 命令 | 作用 |
-| --- | --- |
-| `swift run --package-path app --scratch-path .build MuseLoopChecks` | 跑全部检查 |
-| `scripts/lint-boundaries.sh` | 模块边界 lint：查循环依赖与越层依赖 |
-| `scripts/baseline.sh` | 行为基线：连真实的 cao-server 与 hc 跑冒烟 |
-| `scripts/pre-push.sh` | 推送前护栏：lint + 基线，全绿才放行 |
-| `scripts/install-hooks.sh` | 把 pre-push 钩子装到本仓库（core.hooksPath） |
-| `scripts/package-app.sh` | 打包出 ad-hoc 签名的 `.build/package/MuseLoop.app` |
-| `scripts/sync-brand-assets.sh` | 把品牌素材包同步进 App 资源 |
-
-## 开发护栏
-
-模块边界 lint 跑在独立工具包 `tools/boundary-lint/`：循环依赖本身会让 app 包编译失败，
-lint 必须能在编译失败时照样报出循环，所以它不依赖 app 包。越层规则写在 `module-boundaries.json`。
-
-行为基线连真实的 `cao-server` 与 `hc`：健康检查、profile、会话、CAO terminal 与 hc terminal 的对应关系、
-hc 在线状态、hc 执行真实命令。真实依赖不在场时该条按 `@requires-live` 显式跳过，不做假兜底。
-
-pre-push 钩子在 `scripts/git-hooks/pre-push`，装一次即可：
-
-```bash
-scripts/install-hooks.sh
-```
+**C 端产品**：后端运行时随 App 打包。别人下载安装后不需要装 Python、uv、tmux、CAO 或 herdr-core，App 自己把后端拉起来、自己管端口与数据目录、退出时自己收干净。
 
 ## 运行前提
 
-- macOS 13.4 及以上
-- codex CLI 已安装并登录；App 自带 `cao-server` 与 `hc`
-- `cao-server` 与 herdr-core 由 LaunchAgent 常驻，关窗口不影响 worker
+- macOS 13.4 及以上（目前只带 Apple Silicon 运行时）
+- 一个 AI 命令行（codex / claude / kiro 等）—— 它绑的是用户自己的账号与授权，App 不能替他装；需要跑 agent 时 App 会给引导
+- 不需要：已安装的 CAO、herdr-core、tmux、uv、Homebrew
+
+## 结构
+
+| 路径 | 内容 |
+| --- | --- |
+| `app/Sources/MuseLoop/` | App：原生外壳（左侧导航 + 品牌区）、WKWebView 宿主、自带后端的启动与生命周期 |
+| `app/Sources/MuseLoopKit/` | 品牌色与素材读取、应用元信息、崩溃兜底与日志、界面覆盖层资源（主题层 / 中文字典层） |
+| `brand/` | 品牌素材包：图标、logo、吉祥物、托盘图标（唯一事实来源） |
+| `scripts/` | 打包、自带运行时、验收脚本 |
+| `docs/adr/` | 架构决策记录（当前方向见 0006） |
+| `docs/DESIGN.md` | 人类可见层的规范：外壳、覆盖层、品牌 |
+| `docs/dependencies.md` | 依赖与许可证盘点 |
+| `GLOSSARY.md` | 术语表 |
+
+## 命令
+
+| 命令 | 作用 |
+| --- | --- |
+| `scripts/package-app.sh` | 打包 `.build/package/MuseLoop.app`：构建 + 自带后端运行时 + 图标 + 签名 + 校验 |
+| `scripts/bundle-runtime.sh [APP]` | 只重打自带运行时（默认从上游发布包装一份干净的 CAO） |
+| `scripts/verify-app.sh [APP]` | 校验打包产物：plist、图标、签名、自带运行时、启动器里没有写死的机器路径 |
+| `scripts/verify-bundled-runtime.sh [APP]` | 隔离验收：PATH 只有系统目录、临时 HOME 与数据目录，只用自带运行时把后端拉起来，并断言用户原有的 9889 与 herdr-core 没被动过 |
+| `scripts/sync-brand-assets.sh` | 把品牌素材同步进 App 资源 |
+| `scripts/make-dmg.sh` | 打 DMG |
+
+无界面验收入口（打包产物里）：
+
+```bash
+MuseLoop.app/Contents/MacOS/MuseLoop --runtime-selfcheck
+```
+
+它真拉起自带后端、探活、打印 JSON（`status: ready` + `baseURL` + `healthOK`），退出码 0 = 起来了。
+
+## 自己带的运行时里有什么
+
+- 可重定位的 CPython 3.14 + 上游发布包 `cli-agent-orchestrator`（含它的 Web 界面）
+- `Herdr Core.app`（终端后端，CAO 用 `herdr-app` 后端经 RPC 驱动它）
+- 启动器：`cao-server`（带看门狗：App 没了就把自己和 core 一起收掉）、`cao`、`cao-mcp-server`、`cao-ops-mcp-server`、`hc`、`herdr-core`
+- 许可证：`Contents/Resources/Licenses/`
 
 ## 许可
 
-Apache-2.0
+本仓库 Apache-2.0。随包带的上游组件各自保留许可证，见 `docs/dependencies.md`。
