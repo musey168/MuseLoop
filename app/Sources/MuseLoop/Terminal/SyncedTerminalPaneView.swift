@@ -79,7 +79,7 @@ struct SyncedTerminalPaneView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Text("步骤终端")
+            Text(L10n.s("Step terminal"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let stepID = decision.stepID {
@@ -100,9 +100,9 @@ struct SyncedTerminalPaneView: View {
     private var content: some View {
         switch decision {
         case .noSelection:
-            placeholder("选一条事件，这里显示它那一步的终端。")
+            placeholder(L10n.s("Pick an event to see the terminal of its step here."))
         case .runLevelEvent:
-            placeholder("这条事件属于这次运行本身，没有对应的步骤终端。")
+            placeholder(L10n.s("This event belongs to the run itself and has no matching step terminal."))
         case .stepTerminal(let stepID, _):
             stepTerminalSection(stepID: stepID)
         case .offsetWindow(_, let start, let length):
@@ -128,14 +128,14 @@ struct SyncedTerminalPaneView: View {
     /// 单独拎成一个方法：ViewBuilder 里塞太多层，类型检查器会超时。
     private func stepTerminalSection(stepID: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: "显示的是步骤 " + stepID + " 现在的终端，不是事件发生那一刻的。")
+            Text(verbatim: L10n.s("Shows step ") + stepID + L10n.s(" is the current terminal, not the one at the moment the event happened."))
                 .font(.system(size: 10))
                 .foregroundColor(palette.color(for: .muted))
                 .fixedSize(horizontal: false, vertical: true)
             if let terminal {
                 StepTerminalView(model: terminal, palette: palette)
             } else {
-                placeholder("还在等这一步的运行详情（运行详情读到后这里会自动接上）。")
+                placeholder(L10n.s("Still waiting for the run details of this step (this fills in as soon as they are read)."))
             }
         }
     }
@@ -143,7 +143,7 @@ struct SyncedTerminalPaneView: View {
     /// 事件带了那一刻的字节窗口：显示那一段输出。
     private func offsetWindowSection(start: Int, length: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: "显示的是事件发生那一刻的输出（字节 " + String(start) + "–" + String(start + length) + "）。")
+            Text(verbatim: L10n.s("Shows the output at the moment the event happened (bytes ") + String(start) + "–" + String(start + length) + L10n.s("). "))
                 .font(.system(size: 10))
                 .foregroundColor(palette.color(for: .muted))
                 .fixedSize(horizontal: false, vertical: true)
@@ -155,11 +155,11 @@ struct SyncedTerminalPaneView: View {
     @ViewBuilder
     private var offsetBody: some View {
         if offsetModel.isLoading {
-            placeholder("正在读那段字节窗口…")
+            placeholder(L10n.s("Reading that byte window…"))
         } else if let message = offsetModel.errorMessage {
             placeholder(message)
         } else if offsetModel.text.isEmpty {
-            placeholder("这一段没有输出。")
+            placeholder(L10n.s("This section has no output."))
         } else {
             ScrollView {
                 Text(verbatim: offsetModel.text)

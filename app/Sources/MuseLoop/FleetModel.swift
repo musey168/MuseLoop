@@ -98,7 +98,7 @@ final class FleetModel: ObservableObject {
         Logger.shared.log(
             .info,
             "fleet.refreshed",
-            "读到 fleet 概况与 worker 列表",
+            L10n.s("Read the fleet overview and worker list"),
             fields: [
                 "subject": "cao-server",
                 "live": String(snapshot.status.live),
@@ -128,7 +128,7 @@ final class FleetModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "fleet.failed",
-                "读取 fleet 概况失败：" + message,
+                L10n.s("Failed to read the fleet overview: ") + message,
                 fields: ["subject": "cao-server"]
             )
         }

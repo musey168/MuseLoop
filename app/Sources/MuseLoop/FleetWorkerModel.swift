@@ -66,7 +66,7 @@ final class FleetWorkerModel: ObservableObject {
         self.run {
             let workers = try operations.listWorkers()
             return Outcome(
-                message: "读到 " + String(workers.count) + " 个 worker",
+                message: L10n.s("Read  #2") + workers.count.formatted(.number) + L10n.s(" workers"),
                 detail: nil,
                 workers: workers
             )
@@ -77,13 +77,13 @@ final class FleetWorkerModel: ObservableObject {
     func loadWorkerStatus() {
         let workerID = self.workerID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !workerID.isEmpty else {
-            self.lastFailure = "要先填 worker ID"
+            self.lastFailure = L10n.s("Enter a worker ID first")
             return
         }
         let operations = self.operations
         self.run {
             let result = try operations.workerStatus(workerID: workerID)
-            return Outcome(message: "读到 worker 状态", detail: result.stdout, fleetStatus: nil)
+            return Outcome(message: L10n.s("Read the worker status"), detail: result.stdout, fleetStatus: nil)
         }
     }
 
@@ -91,13 +91,13 @@ final class FleetWorkerModel: ObservableObject {
     func loadWorkerSessions() {
         let workerID = self.workerID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !workerID.isEmpty else {
-            self.lastFailure = "要先填 worker ID"
+            self.lastFailure = L10n.s("Enter a worker ID first")
             return
         }
         let operations = self.operations
         self.run {
             let result = try operations.workerSessions(workerID: workerID)
-            return Outcome(message: "读到 worker 里的 session", detail: result.stdout, fleetStatus: nil)
+            return Outcome(message: L10n.s("Read the session inside the worker"), detail: result.stdout, fleetStatus: nil)
         }
     }
 
@@ -105,13 +105,13 @@ final class FleetWorkerModel: ObservableObject {
     func loadWorkerLogs() {
         let workerID = self.workerID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !workerID.isEmpty else {
-            self.lastFailure = "要先填 worker ID"
+            self.lastFailure = L10n.s("Enter a worker ID first")
             return
         }
         let operations = self.operations
         self.run {
             let result = try operations.workerLogs(workerID: workerID)
-            return Outcome(message: "读到 worker 日志", detail: result.stdout, fleetStatus: nil)
+            return Outcome(message: L10n.s("Read the worker log"), detail: result.stdout, fleetStatus: nil)
         }
     }
 
@@ -121,7 +121,7 @@ final class FleetWorkerModel: ObservableObject {
     func sendMessage() {
         let workerID = self.workerID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !workerID.isEmpty else {
-            self.lastFailure = "要先填 worker ID"
+            self.lastFailure = L10n.s("Enter a worker ID first")
             return
         }
         let message = self.message
@@ -136,7 +136,7 @@ final class FleetWorkerModel: ObservableObject {
     func requestReleaseWorker() {
         let workerID = self.workerID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !workerID.isEmpty else {
-            self.lastFailure = "要先填 worker ID"
+            self.lastFailure = L10n.s("Enter a worker ID first")
             return
         }
         self.pendingOperation = PendingOperation(
@@ -231,14 +231,14 @@ final class FleetWorkerModel: ObservableObject {
         Logger.shared.log(
             .error,
             "systempage.fleet.failed",
-            "系统页 fleet 操作失败：" + Self.describe(error),
+            L10n.s("The fleet action on the system page failed: ") + Self.describe(error),
             fields: ["subject": "cao-cli"]
         )
     }
 
     nonisolated private static func message(of result: CAOCLIResult) -> String {
         let text = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? "完成" : text
+        return text.isEmpty ? L10n.s("Done") : text
     }
 
     nonisolated static func describe(_ error: Error) -> String {

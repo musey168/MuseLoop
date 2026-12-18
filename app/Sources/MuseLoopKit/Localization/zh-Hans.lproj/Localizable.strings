@@ -1,0 +1,1974 @@
+/* 由 scripts/sync-lproj-strings.py 从 Localizable.xcstrings 生成，别手改。 */
+
+/*   */
+" " = " 个";
+/*   Compare  */
+"  Compare " = "　对比 ";
+/*  (cannot be recovered) */
+" (cannot be recovered)" = "（不可恢复）";
+/*  (empty) */
+" (empty)" = "（不填）";
+/*  (it cannot be assembled yet — see the highlighted fields below) */
+" (it cannot be assembled yet — see the highlighted fields below)" = "（还拼不出来，看下面标红的字段）";
+/*  (none) */
+" (none)" = "（没有）";
+/*  (not installed) */
+" (not installed)" = "（未安装）";
+/*  (not readable right now) */
+" (not readable right now)" = "（现在读不到）";
+/*  (pending cleanup) */
+" (pending cleanup)" = "（待清理）";
+/*  (recorded) */
+" (recorded)" = "（已记录）";
+/*  (required) */
+" (required)" = "（必填）";
+/*  (template  */
+" (template " = "（模板 ";
+/*  (the running step finishes first, then the run becomes cancelled) */
+" (the running step finishes first, then the run becomes cancelled)" = "（正在跑的那一步会先跑完，再落成已取消）";
+/*  (the scheduled job was stopped too) */
+" (the scheduled job was stopped too)" = "（定时任务也停了）";
+/*  (total  */
+" (total " = " 个（总 ";
+/*  (what this role is responsible for). They are separate fields in CAO. */
+" (what this role is responsible for). They are separate fields in CAO." = "（这个角色负责什么活）。两者在 CAO 里是分开的字段。";
+/*  / total  */
+" / total " = " / 共 ";
+/*  Markdown notes into the vault “ */
+" Markdown notes into the vault “" = " 个 Markdown 笔记到 vault「";
+/*  agent directories */
+" agent directories" = " 的 agent 目录";
+/*  also stops its scheduled jobs; the definition file stays on disk and can be restored by hand if needed */
+" also stops its scheduled jobs; the definition file stays on disk and can be restored by hand if needed" = " 会停掉它的定时任务；定义文件还在磁盘上，需要的话可以手工改回来";
+/*  and  */
+" and " = " 与 ";
+/*  bytes */
+" bytes" = " 字节";
+/*  bytes) */
+" bytes)" = " 字节）";
+/*  cannot be used:  */
+" cannot be used: " = " 用不了：";
+/*  characters */
+" characters" = " 字符";
+/*  characters, cannot be saved */
+" characters, cannot be saved" = " 个字符，保存不了";
+/*  deleted, cleanup did not finish */
+" deleted, cleanup did not finish" = " 已删除，残留收尾未完成";
+/*  description */
+" description" = " 的描述";
+/*  events,  */
+" events, " = " 个事件，";
+/*  events:  */
+" events: " = " 个事件：";
+/*  flows */
+" flows" = " 个 flow";
+/*  frames */
+" frames" = " 帧";
+/*  gaps */
+" gaps" = " 个缺口";
+/*  has  */
+" has " = "有 ";
+/*  input arguments */
+" input arguments" = " 的入参";
+/*  input declaration, you can fill it in yourself:  */
+" input declaration, you can fill it in yourself: " = " 的输入声明，可以自己填：";
+/*  is the current terminal, not the one at the moment the event happened. */
+" is the current terminal, not the one at the moment the event happened." = " 现在的终端，不是事件发生那一刻的。";
+/*  items */
+" items" = " 条";
+/*  lines) */
+" lines)" = " 行）";
+/*  live workers */
+" live workers" = " 个活着的 worker";
+/*  ms */
+" ms" = " 毫秒";
+/*  pane */
+" pane" = " 格";
+/*  pane is empty */
+" pane is empty" = " 格是空的";
+/*  pane · focus # */
+" pane · focus #" = " 格 · 焦点第 ";
+/*  pending cleanup */
+" pending cleanup" = " 个待清理";
+/*  problems */
+" problems" = " 处问题";
+/*  profiles have no provider yet; in the provider filter they count as “follows the terminal”. */
+" profiles have no provider yet; in the provider filter they count as “follows the terminal”." = " 个 profile 的 provider 没读到，provider 筛选里它们算作「跟着终端走」。";
+/*  relations point at memories outside the list, so they are not drawn on the graph. */
+" relations point at memories outside the list, so they are not drawn on the graph." = " 条关系指向列表外的记忆，没有画在图上。";
+/*  renamed to  */
+" renamed to " = " 改名为 ";
+/*  running terminals use the skills it provides:  */
+" running terminals use the skills it provides: " = " 个还在跑的 terminal 用到它提供的技能：";
+/*  s */
+" s" = " 秒";
+/*  seconds later) */
+" seconds later)" = " 秒后）";
+/*  steps) */
+" steps)" = " 步）";
+/*  terminal mappings do not match */
+" terminal mappings do not match" = " 处终端映射对不上";
+/*  terminals */
+" terminals" = " 个 terminal";
+/*  the main window never appeared on screen */
+" the main window never appeared on screen" = " 秒里主窗口没有出现在屏幕上";
+/*  times */
+" times" = " 次";
+/*  times,  */
+" times, " = " 次，";
+/*  to confirm the deletion:  */
+" to confirm the deletion: " = " 以确认删除：";
+/*  to make your own copy: the name in the frontmatter is changed to the new name. */
+" to make your own copy: the name in the frontmatter is changed to the new name." = " 复制成一份自己的：frontmatter 里的 name 会改成新名字。";
+/*  was not deleted */
+" was not deleted" = " 没有被删掉";
+/*  workers */
+" workers" = " 个 worker";
+/*  |  */
+" | " = "｜";
+/*  · relation  */
+" · relation " = " · 关系 ";
+/*  · required */
+" · required" = " · 必填";
+/*  → compare  */
+" → compare " = " → 对比 ";
+/* %@ could not be started again: %@ */
+"%@ could not be started again: %@" = "%@ 重新拉起失败：%@";
+/* %@ was started again */
+"%@ was started again" = "%@ 已重新拉起";
+/* ( */
+"(" = "（";
+/* ) */
+")" = " 次）";
+/* ) #2 */
+") #2" = "）";
+/* ) to  */
+") to " = "）到 ";
+/* ), and below you still see the last read. */
+"), and below you still see the last read." = "），下面还是上一次读到的。";
+/* ).  */
+"). " = "）。";
+/* ). Once deleted it cannot be found again — the server keeps no backup. */
+"). Once deleted it cannot be found again — the server keeps no backup." = "）。删掉就找不回来了，服务端不做备份。";
+/* ). The deletion cannot be undone. */
+"). The deletion cannot be undone." = "）。删除不可恢复。";
+/* ,  */
+", " = "、";
+/* ,  #2 */
+",  #2" = "，";
+/* , current state  */
+", current state " = "，当前状态 ";
+/* , not redacted */
+", not redacted" = "，未脱敏";
+/* , read  */
+", read " = "，读了 ";
+/* , redacted according to the server redact parameters */
+", redacted according to the server redact parameters" = "，已按服务端 redact 参数脱敏";
+/* , site read-only  */
+", site read-only " = "，站点只读 ";
+/* , step  */
+", step " = "，步骤 ";
+/* , terminal  */
+", terminal " = "，terminal ";
+/* , with a difference of  */
+", with a difference of " = " 个，有差别 ";
+/* 1× */
+"1×" = "1 倍";
+/* 2× */
+"2×" = "2 倍";
+/* 4× */
+"4×" = "4 倍";
+/* :  */
+": " = "：";
+/* : baseline  */
+": baseline " = "：基线 ";
+/* : the first message was not sent */
+": the first message was not sent" = "：第一条消息没送出去";
+/* : the first message was not sent ( */
+": the first message was not sent (" = "：第一条消息没送出去（";
+/* : the first message was sent */
+": the first message was sent" = "：第一条消息已送出";
+/* ;  */
+"; " = "；";
+/* ; keepalive is on */
+"; keepalive is on" = "；已开保活";
+/* <<put your own  */
+"<<put your own " = "<<这里要填你自己的 ";
+/* ? */
+"?" = "？";
+/* A flow name is at most 64 characters (the CAO rule is 1 to 64) */
+"A flow name is at most 64 characters (the CAO rule is 1 to 64)" = "flow 名最长 64 个字符（CAO 的规则是 1 到 64 个）";
+/* Absolute directory path */
+"Absolute directory path" = "目录绝对路径";
+/* Active terminal */
+"Active terminal" = "活跃 terminal";
+/* Add a parameter */
+"Add a parameter" = "加一个参数";
+/* Add a step */
+"Add a step" = "加一个步骤";
+/* Add an input */
+"Add an input" = "加一个输入";
+/* Add an input row */
+"Add an input row" = "加一行输入";
+/* Add machine */
+"Add machine" = "添加 machine";
+/* Added machine  */
+"Added machine " = "已把 machine ";
+/* Added machine  #2 */
+"Added machine  #2" = "已添加 machine ";
+/* Advanced fields ( */
+"Advanced fields (" = "高级字段（";
+/* After installing press Re-check — MuseLoop continues from there. */
+"After installing press Re-check — MuseLoop continues from there." = "装完点「重新检测」，MuseLoop 会接着往下走。";
+/* After signing in press Re-check — MuseLoop then goes straight to the main interface. */
+"After signing in press Re-check — MuseLoop then goes straight to the main interface." = "登录成功后点「重新检测」，MuseLoop 会直接进主界面。";
+/* Agent directories */
+"Agent directories" = "agent 目录";
+/* Agent directory disabled state */
+"Agent directory disabled state" = "agent 目录停用状态";
+/* All */
+"All" = "全部";
+/* All providers */
+"All providers" = "全部 provider";
+/* All scopes */
+"All scopes" = "全部作用域";
+/* All sessions */
+"All sessions" = "全部 session";
+/* All sources */
+"All sources" = "全部来源";
+/* All types */
+"All types" = "全部类型";
+/* Allowed values */
+"Allowed values" = "允许取值";
+/* Allowed values (comma-separated) */
+"Allowed values (comma-separated)" = "允许取值（逗号分隔）";
+/* Allowed values:  */
+"Allowed values: " = "允许取值：";
+/* Answer */
+"Answer" = "回答";
+/* App launch: stays in the menu bar, closing the window does not quit it */
+"App launch: stays in the menu bar, closing the window does not quit it" = "App 启动：菜单栏常驻，关窗口不退出";
+/* App quit: terminals belong to CAO and herdr-core, the app does not kill them */
+"App quit: terminals belong to CAO and herdr-core, the app does not kill them" = "App 退出：terminal 交给 CAO 与 herdr-core，App 不杀";
+/* Approval record ( */
+"Approval record (" = "审批记录（";
+/* Approve and run */
+"Approve and run" = "批准并运行";
+/* Archive */
+"Archive" = "存档";
+/* Artifacts */
+"Artifacts" = "产物";
+/* Auto configuration does not invent values for you — it needs your real ones */
+"Auto configuration does not invent values for you — it needs your real ones" = "自动配置不替你编，要你自己的真实值";
+/* Auto configuration does not invent values for you — it needs your real ones:  */
+"Auto configuration does not invent values for you — it needs your real ones: " = "自动配置不替你编，要你自己的真实值：";
+/* Back to the first event */
+"Back to the first event" = "回到第一个事件";
+/* Baseline */
+"Baseline" = "基线";
+/* Baseline  */
+"Baseline " = "基线 ";
+/* Body text (system prompt) */
+"Body text (system prompt)" = "正文（系统提示词）";
+/* Both runs have the same every step */
+"Both runs have the same every step" = "两次运行的每一步都一样";
+/* Built-in profiles cannot be deleted (the server only knows the local store). Clone it to make your own copy. */
+"Built-in profiles cannot be deleted (the server only knows the local store). Clone it to make your own copy." = "内置的 profile 不能删（服务端只认本地 store）。想改它就克隆成自己的副本。";
+/* By the profile's own frontmatter */
+"By the profile's own frontmatter" = "按 profile 自己的 frontmatter";
+/* CAO command-line only capability: the server has no matching API, so this runs a cao subprocess and the output is plain text. */
+"CAO command-line only capability: the server has no matching API, so this runs a cao subprocess and the output is plain text." = "CAO 命令行独有能力：服务端没有对应接口，这里起 cao 子进程跑，输出是纯文本。";
+/* CAO does not accept this name: only letters, digits, underscores and hyphens are allowed, up to 64 characters. */
+"CAO does not accept this name: only letters, digits, underscores and hyphens are allowed, up to 64 characters." = "这个名字 CAO 不认：只能用字母、数字、下划线与短横线，最长 64 个字符。";
+/* CAO has no other run to compare with */
+"CAO has no other run to compare with" = "CAO 上还没有别的运行可以对比";
+/* CAO has no terminal at all — create a session first */
+"CAO has no terminal at all — create a session first" = "CAO 上一个 terminal 都没有，先建一个 session";
+/* CAO has no terminal at all, so no task can be sent */
+"CAO has no terminal at all, so no task can be sent" = "CAO 上一个 terminal 都没有，没法发任务";
+/* CAO loads skills from these directories. The global skill directory is fixed by the server and is read-only. */
+"CAO loads skills from these directories. The global skill directory is fixed by the server and is read-only." = "CAO 从这些目录里加载技能。全局技能目录由服务端固定，只能看不能改。";
+/* CAO says it did not really run this (executed=false):  */
+"CAO says it did not really run this (executed=false): " = "CAO 说这次没真跑（executed=false）：";
+/* CAO scans agent profiles in these directories. A disabled directory is only skipped, never deleted. */
+"CAO scans agent profiles in these directories. A disabled directory is only skipped, never deleted." = "CAO 在这些目录里扫描 agent profile。停用的目录只是跳过扫描，不会被删掉。";
+/* CAO session and terminal */
+"CAO session and terminal" = "CAO session 与 terminal";
+/* CAO session created */
+"CAO session created" = "新建 CAO session 成功";
+/* CAO session name */
+"CAO session name" = "CAO session 名";
+/* CAO terminal UI */
+"CAO terminal UI" = "CAO 终端界面";
+/* CAO terminal UI (cao tui) */
+"CAO terminal UI (cao tui)" = "CAO 终端界面（cao tui）";
+/* CAO terminal to herdr-core terminal mapping is complete */
+"CAO terminal to herdr-core terminal mapping is complete" = "CAO terminal 与 herdr-core terminal 映射完成";
+/* CAO text log */
+"CAO text log" = "CAO 文字记录";
+/* CAO version */
+"CAO version" = "CAO 版本";
+/* CAO's memory data directory is decided by the CAO home directory (it cannot be changed at runtime); what you change here is the memory store directory and the memory switch. */
+"CAO's memory data directory is decided by the CAO home directory (it cannot be changed at runtime); what you change here is the memory store directory and the memory switch." = "CAO 的记忆数据目录由 CAO 主目录决定（运行时改不了）；这里改的是记忆库目录与记忆开关。";
+/* Cancel */
+"Cancel" = "取消";
+/* Cancel run */
+"Cancel run" = "取消运行";
+/* Cancel this run? */
+"Cancel this run?" = "取消这次运行？";
+/* Cancellation requested  */
+"Cancellation requested " = "已请求取消 ";
+/* Cancelled run  */
+"Cancelled run " = "取消运行 ";
+/* Cannot be installed */
+"Cannot be installed" = "装不上";
+/* Cannot connect:  */
+"Cannot connect: " = "连不上：";
+/* Cannot delete  */
+"Cannot delete " = "删不掉 ";
+/* Cannot read  */
+"Cannot read " = "读不到 ";
+/* Cannot read CAO's flow list */
+"Cannot read CAO's flow list" = "读不到 CAO 的 flow 列表";
+/* Cannot read CAO's memory */
+"Cannot read CAO's memory" = "读不到 CAO 的记忆";
+/* Cannot read CAO's plugin list */
+"Cannot read CAO's plugin list" = "读不到 CAO 的插件列表";
+/* Cannot read CAO's profile list */
+"Cannot read CAO's profile list" = "读不到 CAO 的 profile 列表";
+/* Cannot read CAO's session list */
+"Cannot read CAO's session list" = "读不到 CAO 的 session 列表";
+/* Cannot read CAO's workflow list */
+"Cannot read CAO's workflow list" = "读不到 CAO 的 workflow 列表";
+/* Cannot read the event timeline */
+"Cannot read the event timeline" = "读不到事件时间线";
+/* Cannot read the fleet */
+"Cannot read the fleet" = "读不到 fleet";
+/* Cannot read the health of cao-server */
+"Cannot read the health of cao-server" = "读不到 cao-server 的健康状态";
+/* Cannot read the inbox:  */
+"Cannot read the inbox: " = "读不到收件箱：";
+/* Cannot read the machine list */
+"Cannot read the machine list" = "读不到 machine 列表";
+/* Cannot read the run details */
+"Cannot read the run details" = "读不到运行详情";
+/* Cannot read the server schema — falling back to the minimal form */
+"Cannot read the server schema — falling back to the minimal form" = "读不到服务端 schema，退回最小表单";
+/* Cannot read the spec of this workflow */
+"Cannot read the spec of this workflow" = "读不到这个 workflow 的 spec";
+/* Cannot read the spec of this workflow — the call type on the graph is unknown:  */
+"Cannot read the spec of this workflow — the call type on the graph is unknown: " = "读不到这个 workflow 的 spec，图上的调用类型是未知的：";
+/* Cannot read the template list */
+"Cannot read the template list" = "读不到模板清单";
+/* Change agent description */
+"Change agent description" = "改 agent 描述";
+/* Change agent description  */
+"Change agent description " = "改 agent 描述 ";
+/* Change description */
+"Change description" = "改描述";
+/* Change the directories where CAO discovers agents, memory and skills. CAO works with the new configuration right after saving. */
+"Change the directories where CAO discovers agents, memory and skills. CAO works with the new configuration right after saving." = "改 CAO 发现 agent、记忆与技能的目录。保存后 CAO 立刻按新配置工作。";
+/* Change the number of split panes */
+"Change the number of split panes" = "切换分屏格数";
+/* Changed  */
+"Changed " = "已改 ";
+/* Changing the parameters here rewrites the params block in the original text; the bytes outside the block stay untouched. */
+"Changing the parameters here rewrites the params block in the original text; the bytes outside the block stay untouched." = "改这里的参数会改写原文里的 params 块，块外的字节不动。";
+/* Checking which workflows and flows use it… */
+"Checking which workflows and flows use it…" = "正在查哪些 workflow 与 flow 用着它…";
+/* Clear filter */
+"Clear filter" = "清掉筛选";
+/* Click a node to read that memory's body text. Drag the canvas to pan, and use the zoom buttons to change the view. */
+"Click a node to read that memory's body text. Drag the canvas to pan, and use the zoom buttons to change the view." = "点一个节点看那条记忆的正文。拖动画布可以平移，用放大/缩小按钮调视图。";
+/* Click an event to see its step terminal */
+"Click an event to see its step terminal" = "点一条事件看它的步骤终端";
+/* Clicking a chip really installs it (it writes to CAO's local profile store) and asks for confirmation first. */
+"Clicking a chip really installs it (it writes to CAO's local profile store) and asks for confirmation first." = "点 chip 会真的装（写 CAO 的本地 profile store），装之前会再确认一次。";
+/* Clone */
+"Clone" = "克隆";
+/* Clone profile */
+"Clone profile" = "克隆 profile";
+/* Cloned profile  */
+"Cloned profile " = "克隆了 profile ";
+/* Cloned:  */
+"Cloned: " = "克隆好了：";
+/* Cloning… */
+"Cloning…" = "正在克隆…";
+/* Close */
+"Close" = "关闭";
+/* Collapse advanced fields */
+"Collapse advanced fields" = "收起高级字段";
+/* Collapse create */
+"Collapse create" = "收起新建";
+/* Comma-separated */
+"Comma-separated" = "逗号分隔";
+/* Command */
+"Command" = "命令";
+/* Compare */
+"Compare" = "对比";
+/* Compare runs */
+"Compare runs" = "运行对比";
+/* Comparing… */
+"Comparing…" = "正在对比…";
+/* Comparison finished: baseline  */
+"Comparison finished: baseline " = "对比完成：基线 ";
+/* Comparison target */
+"Comparison target" = "对比对象";
+/* Components */
+"Components" = "组件";
+/* Configuration */
+"Configuration" = "配置";
+/* Configuration key, for example logging.level */
+"Configuration key, for example logging.level" = "配置键，例如 logging.level";
+/* Confirm */
+"Confirm" = "确定";
+/* Confirm Delete */
+"Confirm Delete" = "确认删除";
+/* Confirm and run */
+"Confirm and run" = "确认执行";
+/* Confirm install */
+"Confirm install" = "确认安装";
+/* Confirm profile installation (a write) */
+"Confirm profile installation (a write)" = "确认安装 profile（写操作）";
+/* Confirm the dangerous operation ( */
+"Confirm the dangerous operation (" = "确认危险操作（";
+/* Connect */
+"Connect" = "连接";
+/* Connected machine  */
+"Connected machine " = "已连接 machine ";
+/* Connecting to the terminal live stream… */
+"Connecting to the terminal live stream…" = "正在连终端的实时流…";
+/* Connecting… */
+"Connecting…" = "正在连接…";
+/* Copied */
+"Copied" = "已复制";
+/* Copy */
+"Copy" = "复制";
+/* Could not be created */
+"Could not be created" = "建不出来";
+/* Could not start:  */
+"Could not start: " = "起不起来：";
+/* Crash log */
+"Crash log" = "崩溃日志";
+/* Create */
+"Create" = "创建";
+/* Create #2 */
+"Create #2" = "建";
+/* Created flow  */
+"Created flow " = "已新建 flow ";
+/* Created profile  */
+"Created profile " = "新建了 profile ";
+/* Created session  */
+"Created session " = "建好了：session ";
+/* Created workflow  */
+"Created workflow " = "已新建 workflow ";
+/* Created:  */
+"Created: " = "建好了：";
+/* Creating… */
+"Creating…" = "创建中…";
+/* Creating… #2 */
+"Creating… #2" = "正在建…";
+/* Creation failed */
+"Creation failed" = "没建成";
+/* Current  */
+"Current " = "当前 ";
+/* Custom cron */
+"Custom cron" = "自定义 cron";
+/* Database path */
+"Database path" = "数据库路径";
+/* Decision point */
+"Decision point" = "决策点";
+/* Declarative */
+"Declarative" = "声明式";
+/* Default value */
+"Default value" = "默认值";
+/* Default value:  */
+"Default value: " = "默认值：";
+/* Delete */
+"Delete" = "删掉";
+/* Delete #2 */
+"Delete #2" = "删除";
+/* Delete flow */
+"Delete flow" = "删除 flow";
+/* Delete its data directory as well */
+"Delete its data directory as well" = "连它的数据目录一起删";
+/* Delete memory */
+"Delete memory" = "删除 memory";
+/* Delete plugin */
+"Delete plugin" = "删除插件";
+/* Delete run */
+"Delete run" = "删除运行";
+/* Delete script */
+"Delete script" = "删除脚本";
+/* Delete session */
+"Delete session" = "删除 session";
+/* Delete session “ */
+"Delete session “" = "删除 session「";
+/* Delete this memory (it cannot be recovered; you are asked to confirm first, and this server route needs the admin scope cao:admin) */
+"Delete this memory (it cannot be recovered; you are asked to confirm first, and this server route needs the admin scope cao:admin)" = "删除这条记忆（不可恢复，会先让你确认；服务端这条路由要管理员权限 cao:admin）";
+/* Delete this memory? */
+"Delete this memory?" = "删除这条记忆？";
+/* Delete workflow */
+"Delete workflow" = "删除 workflow";
+/* Deleted  */
+"Deleted " = "删掉 ";
+/* Deleted  #2 */
+"Deleted  #2" = "删除 ";
+/* Deleted  #3 */
+"Deleted  #3" = "已删除 ";
+/* Deleted a prompt preset */
+"Deleted a prompt preset" = "删掉了一条提示词预设";
+/* Deleted flow  */
+"Deleted flow " = "已删除 flow ";
+/* Deleted memory  */
+"Deleted memory " = "已删除记忆 ";
+/* Deleted plugin  */
+"Deleted plugin " = "删除插件 ";
+/* Deleted plugin  #2 */
+"Deleted plugin  #2" = "已删除插件 ";
+/* Deleted profile  */
+"Deleted profile " = "删掉 profile ";
+/* Deleted profile  #2 */
+"Deleted profile  #2" = "删除了 profile ";
+/* Deleted run  */
+"Deleted run " = "已删除运行 ";
+/* Deleted session  */
+"Deleted session " = "删除 session ";
+/* Deleted workflow  */
+"Deleted workflow " = "已删除 workflow ";
+/* Delete… */
+"Delete…" = "删除…";
+/* Deleting… */
+"Deleting…" = "删除中…";
+/* Deleting… #2 */
+"Deleting… #2" = "正在删…";
+/* Delivered */
+"Delivered" = "已送达";
+/* Delivered to the conductor (terminal  */
+"Delivered to the conductor (terminal " = "已送达 conductor（terminal ";
+/* Delivery failed ( */
+"Delivery failed (" = "投递没有成功（";
+/* Describe what this flow should make the agent do */
+"Describe what this flow should make the agent do" = "写一句这个 flow 要让 agent 做什么";
+/* Description */
+"Description" = "说明";
+/* Details */
+"Details" = "细节";
+/* Details #2 */
+"Details #2" = "详情";
+/* Detect the codex CLI installation and sign-in state */
+"Detect the codex CLI installation and sign-in state" = "检测 codex CLI 安装与登录状态";
+/* Detecting the codex CLI: codex --version */
+"Detecting the codex CLI: codex --version" = "检测 codex CLI：codex --version";
+/* Detecting the codex CLI… */
+"Detecting the codex CLI…" = "正在检测 codex CLI…";
+/* Detecting the codex sign-in state: codex login status */
+"Detecting the codex sign-in state: codex login status" = "检测 codex 登录状态：codex login status";
+/* Diagnostics bundle */
+"Diagnostics bundle" = "诊断包";
+/* Diagnostics bundle exported:  */
+"Diagnostics bundle exported: " = "诊断包已导出：";
+/* Disable */
+"Disable" = "停用";
+/* Disabled  */
+"Disabled " = "已停用 ";
+/* Disconnected */
+"Disconnected" = "已断开";
+/* Disconnected:  */
+"Disconnected: " = "已断开：";
+/* Dispatch */
+"Dispatch" = "派活";
+/* Does not start */
+"Does not start" = "起不来";
+/* Done */
+"Done" = "完成";
+/* Draw the CAO memory relation graph */
+"Draw the CAO memory relation graph" = "画出 CAO memory 关系图";
+/* Drive CAO multi-agent orchestration from the native interface */
+"Drive CAO multi-agent orchestration from the native interface" = "用原生界面驱动 CAO 编排多智能体";
+/* Edit */
+"Edit" = "编辑";
+/* Edit profile */
+"Edit profile" = "编辑 profile";
+/* Edit workflow  */
+"Edit workflow " = "编辑 workflow ";
+/* Editing regenerates the whole file and loses the fields below, so it opens read-only:  */
+"Editing regenerates the whole file and loses the fields below, so it opens read-only: " = "编辑会重新生成整份文件，下面这些字段会丢掉，所以只读打开：";
+/* Empty = current directory */
+"Empty = current directory" = "空 = 当前目录";
+/* Empty keeps the CAO default */
+"Empty keeps the CAO default" = "留空沿用 CAO 默认";
+/* Empty lets CAO generate it */
+"Empty lets CAO generate it" = "留空由 CAO 生成";
+/* Empty means no memory store */
+"Empty means no memory store" = "留空表示不用记忆库";
+/* Empty means this machine */
+"Empty means this machine" = "留空就是本机";
+/* Empty uses the default model of the profile or provider */
+"Empty uses the default model of the profile or provider" = "留空就用 profile 或 provider 的默认模型";
+/* Empty uses the server default */
+"Empty uses the server default" = "留空用服务端默认";
+/* Enable */
+"Enable" = "启用";
+/* Enabled  */
+"Enabled " = "已启用 ";
+/* End record */
+"End record" = "结束记录";
+/* Ended  */
+"Ended " = "结束 ";
+/* Enter a profile name */
+"Enter a profile name" = "填一个 profile 名";
+/* Enter a worker ID first */
+"Enter a worker ID first" = "要先填 worker ID";
+/* Enter the profile name */
+"Enter the profile name" = "输入 profile 名";
+/* Enter the terminal ID first */
+"Enter the terminal ID first" = "要先填 terminal ID";
+/* Environment variables */
+"Environment variables" = "环境变量";
+/* Error */
+"Error" = "错误";
+/* Error output */
+"Error output" = "错误输出";
+/* Event  */
+"Event " = "事件 ";
+/* Event stream */
+"Event stream" = "事件流";
+/* Event timeline */
+"Event timeline" = "事件时间线";
+/* Event timeline updated:  */
+"Event timeline updated: " = "事件时间线更新：";
+/* Exceeded  */
+"Exceeded " = "超了 ";
+/* Execution and files */
+"Execution and files" = "执行与文件";
+/* Exit after running the self-check */
+"Exit after running the self-check" = "跑自检后退出";
+/* Exit code  */
+"Exit code " = "退出码 ";
+/* Exit code 0 means signed in, 1 means not signed in; any other exit code is treated as an error */
+"Exit code 0 means signed in, 1 means not signed in; any other exit code is treated as an error" = "退出码 0 表示已登录、1 表示未登录，其它退出码一律当异常处理";
+/* Exited (exit code  */
+"Exited (exit code " = "已退出（退出码 ";
+/* Export */
+"Export" = "导出";
+/* Export diagnostics bundle */
+"Export diagnostics bundle" = "导出诊断包";
+/* Export memory */
+"Export memory" = "导出 memory";
+/* Export memory archive */
+"Export memory archive" = "导出 memory 归档";
+/* Export relation graph to the Obsidian vault */
+"Export relation graph to the Obsidian vault" = "导出关系图到 Obsidian vault";
+/* Export to Obsidian */
+"Export to Obsidian" = "导出到 Obsidian";
+/* Export to Obsidian ( */
+"Export to Obsidian (" = "导出到 Obsidian（";
+/* Exported  */
+"Exported " = "已导出 ";
+/* Exported profile  */
+"Exported profile " = "导出了 profile ";
+/* Exported to  */
+"Exported to " = "已导出到 ";
+/* Exporting… */
+"Exporting…" = "导出中…";
+/* Exporting… #2 */
+"Exporting… #2" = "正在导出…";
+/* Extra agent directories */
+"Extra agent directories" = "额外 agent 目录";
+/* Extra directories */
+"Extra directories" = "额外目录";
+/* Extra skill directories */
+"Extra skill directories" = "额外技能目录";
+/* Failed */
+"Failed" = "失败";
+/* Failed to clone the profile:  */
+"Failed to clone the profile: " = "克隆 profile 失败：";
+/* Failed to create the CAO session:  */
+"Failed to create the CAO session: " = "新建 CAO session 失败：";
+/* Failed to create the profile:  */
+"Failed to create the profile: " = "新建 profile 失败：";
+/* Failed to delete the profile:  */
+"Failed to delete the profile: " = "删除 profile 失败：";
+/* Failed to export the diagnostics bundle:  */
+"Failed to export the diagnostics bundle: " = "导出诊断包失败：";
+/* Failed to export the profile:  */
+"Failed to export the profile: " = "导出 profile 失败：";
+/* Failed to export the relation graph to the Obsidian vault:  */
+"Failed to export the relation graph to the Obsidian vault: " = "导出关系图到 Obsidian vault 失败：";
+/* Failed to read CAO memory relations:  */
+"Failed to read CAO memory relations: " = "读 CAO memory 关系失败：";
+/* Failed to read relations:  */
+"Failed to read relations: " = "关系读取失败：";
+/* Failed to read the CAO flow list:  */
+"Failed to read the CAO flow list: " = "读取 CAO flow 列表失败：";
+/* Failed to read the CAO list — the menu bar keeps the previous value:  */
+"Failed to read the CAO list — the menu bar keeps the previous value: " = "读 CAO 列表失败，菜单栏状态保持上一次的值：";
+/* Failed to read the CAO memory list:  */
+"Failed to read the CAO memory list: " = "读取 CAO memory 列表失败：";
+/* Failed to read the CAO plugin list:  */
+"Failed to read the CAO plugin list: " = "读取 CAO 插件列表失败：";
+/* Failed to read the CAO profile list:  */
+"Failed to read the CAO profile list: " = "读取 CAO profile 列表失败：";
+/* Failed to read the CAO session list:  */
+"Failed to read the CAO session list: " = "读取 CAO session 列表失败：";
+/* Failed to read the CAO workflow list:  */
+"Failed to read the CAO workflow list: " = "读取 CAO workflow 列表失败：";
+/* Failed to read the event timeline:  */
+"Failed to read the event timeline: " = "读事件时间线失败：";
+/* Failed to read the fleet overview:  */
+"Failed to read the fleet overview: " = "读取 fleet 概况失败：";
+/* Failed to read the hc template list:  */
+"Failed to read the hc template list: " = "读 hc 模板清单失败：";
+/* Failed to read the inbox:  */
+"Failed to read the inbox: " = "读收件箱失败：";
+/* Failed to read the machine list:  */
+"Failed to read the machine list: " = "读 machine 列表失败：";
+/* Failed to read the profile schema:  */
+"Failed to read the profile schema: " = "读 profile schema 失败：";
+/* Failed to read the profile source text:  */
+"Failed to read the profile source text: " = "读 profile 原文失败：";
+/* Failed to read the run details:  */
+"Failed to read the run details: " = "读取运行详情失败：";
+/* Failed to read the terminal list:  */
+"Failed to read the terminal list: " = "读 terminal 列表失败：";
+/* Failed to save the profile:  */
+"Failed to save the profile: " = "保存 profile 失败：";
+/* Failed:  */
+"Failed: " = "失败：";
+/* Failure envelope */
+"Failure envelope" = "失败信封";
+/* Failure reason */
+"Failure reason" = "失败原因";
+/* Fields come from the server schema */
+"Fields come from the server schema" = "字段来自服务端 schema";
+/* File */
+"File" = "文件";
+/* File content ( */
+"File content (" = "文件内容（";
+/* Fill in the CAO session name before specifying a session */
+"Fill in the CAO session name before specifying a session" = "指定 session 时要先填 CAO session 名";
+/* Filter */
+"Filter" = "筛选";
+/* Filtered  */
+"Filtered " = "筛出 ";
+/* Filtering happens on the client: the list is fetched once and switching filters does not ask the server again */
+"Filtering happens on the client: the list is fetched once and switching filters does not ask the server again" = "筛选在前端做：列表取全一次，切筛选不再问服务端";
+/* Final state  */
+"Final state " = "最终状态 ";
+/* Finished */
+"Finished" = "已结束";
+/* Fix the highlighted fields before saving. */
+"Fix the highlighted fields before saving." = "先改掉标红的字段再保存。";
+/* Fix the highlighted fields before validating. */
+"Fix the highlighted fields before validating." = "先改掉标红的字段再校验。";
+/* Fleet overview and workers */
+"Fleet overview and workers" = "fleet 概况与 worker";
+/* Fleet status */
+"Fleet status" = "fleet 状态";
+/* Flow chart */
+"Flow chart" = "流程图";
+/* Flow names accept only A-Z, a-z, 0-9, _ and - (the CAO rule is ^[A-Za-z0-9_-]{1,64}$) */
+"Flow names accept only A-Z, a-z, 0-9, _ and - (the CAO rule is ^[A-Za-z0-9_-]{1,64}$)" = "flow 名只认 A-Z a-z 0-9 _ -（CAO 的规则是 ^[A-Za-z0-9_-]{1,64}$）";
+/* Follow the latest */
+"Follow the latest" = "跟随最新";
+/* Follow the running step */
+"Follow the running step" = "跟随运行中的步骤";
+/* Following */
+"Following" = "跟随中";
+/* Follows the terminal */
+"Follows the terminal" = "跟着终端走";
+/* Found in CAO memory */
+"Found in CAO memory" = "搜到 CAO memory";
+/* Gap */
+"Gap" = "缺口";
+/* Gap  */
+"Gap " = "缺口 ";
+/* Give the cloned profile a new name. */
+"Give the cloned profile a new name." = "给克隆出来的新 profile 起个名字。";
+/* Give the flow a name first */
+"Give the flow a name first" = "先给 flow 起个名字";
+/* Global skill directory */
+"Global skill directory" = "全局技能目录";
+/* Got it */
+"Got it" = "知道了";
+/* Handed the terminal input to the connection (queued while the connection is not ready) */
+"Handed the terminal input to the connection (queued while the connection is not ready)" = "已把终端输入交给连接（连接没就绪时先排队）";
+/* Handoff */
+"Handoff" = "交接";
+/* Health */
+"Health" = "健康";
+/* Idle  */
+"Idle " = "静置 ";
+/* Import */
+"Import" = "导入";
+/* Imported profile  */
+"Imported profile " = "导入的 profile ";
+/* Imported:  */
+"Imported: " = "导入好了：";
+/* Inbox */
+"Inbox" = "收件箱";
+/* Include settled leases */
+"Include settled leases" = "包含已结算的租约";
+/* Info */
+"Info" = "信息";
+/* Initialize */
+"Initialize" = "初始化";
+/* Input ( */
+"Input (" = "输入（";
+/* Input arguments covered by this approval:  */
+"Input arguments covered by this approval: " = "这次批准覆盖的入参：";
+/* Input name */
+"Input name" = "输入名";
+/* Install failed */
+"Install failed" = "没装成";
+/* Install failed:  */
+"Install failed: " = "没装成：";
+/* Install from template */
+"Install from template" = "从模板安装";
+/* Install into CAO */
+"Install into CAO" = "装进 CAO";
+/* Install profile from template */
+"Install profile from template" = "从模板安装 profile";
+/* Install the codex CLI first */
+"Install the codex CLI first" = "先安装 codex CLI";
+/* Installed profile from template  */
+"Installed profile from template " = "从模板装了 profile ";
+/* Installed profile from the site preset  */
+"Installed profile from the site preset " = "按站点预设装了 profile ";
+/* Installed:  */
+"Installed: " = "装好了：";
+/* Installing the profile from the site preset failed */
+"Installing the profile from the site preset failed" = "按站点预设装 profile 失败";
+/* Installing writes files into CAO's local profile store; files with the same name are overwritten. */
+"Installing writes files into CAO's local profile store; files with the same name are overwritten." = "装上以后会往 CAO 的本地 profile store 里写文件；同名文件会被覆盖。";
+/* Installing… */
+"Installing…" = "正在装…";
+/* Instructions for this profile */
+"Instructions for this profile" = "给这个 profile 的指令";
+/* Interrupted */
+"Interrupted" = "中断";
+/* Invalid profile name: only letters, digits, underscores and hyphens are allowed, up to 64 characters */
+"Invalid profile name: only letters, digits, underscores and hyphens are allowed, up to 64 characters" = "profile 名不合规：只能用字母、数字、下划线与短横线，最长 64 个字符";
+/* JSON object */
+"JSON object" = "JSON 对象";
+/* Jump to the last event */
+"Jump to the last event" = "跳到最后一个事件";
+/* Keepalive */
+"Keepalive" = "保活";
+/* Kind:  */
+"Kind: " = "种类：";
+/* Last run  */
+"Last run " = "上次运行 ";
+/* Latest */
+"Latest" = "最新";
+/* Launch decision */
+"Launch decision" = "启动决定";
+/* Lease status distribution: the server gave no status at all */
+"Lease status distribution: the server gave no status at all" = "租约状态分布：服务端没有给出任何状态";
+/* Length */
+"Length" = "长度";
+/* Level  */
+"Level " = "层级 ";
+/* List */
+"List" = "列表";
+/* List not loaded yet */
+"List not loaded yet" = "还没读列表";
+/* Live output */
+"Live output" = "实时输出中";
+/* Live preview (the text that goes into the CAO document) */
+"Live preview (the text that goes into the CAO document)" = "实时预览（要写进 CAO 的文档）";
+/* Loading… */
+"Loading…" = "正在读…";
+/* Local  */
+"Local " = "本地 ";
+/* Local preset */
+"Local preset" = "本地预设";
+/* Log */
+"Log" = "日志";
+/* Long-term memory */
+"Long-term memory" = "长期记忆";
+/* Mark all as read */
+"Mark all as read" = "全部标为已读";
+/* Mark one inbox message as read */
+"Mark one inbox message as read" = "把一条收件箱消息标成已读";
+/* Master memory switch */
+"Master memory switch" = "记忆总开关";
+/* May be empty */
+"May be empty" = "可留空";
+/* Memory */
+"Memory" = "记忆";
+/* Memory ( */
+"Memory (" = "记忆（";
+/* Memory data directory */
+"Memory data directory" = "记忆数据目录";
+/* Memory directory */
+"Memory directory" = "记忆目录";
+/* Memory relation graph */
+"Memory relation graph" = "记忆关系图";
+/* Memory store directory */
+"Memory store directory" = "记忆库目录";
+/* Memory switch */
+"Memory switch" = "记忆开关";
+/* Message sent to the worker */
+"Message sent to the worker" = "发给 worker 的消息";
+/* Model */
+"Model" = "模型";
+/* Move down */
+"Move down" = "下移";
+/* Move up */
+"Move up" = "上移";
+/* MuseLoop crashed */
+"MuseLoop crashed" = "MuseLoop 崩了";
+/* MuseLoop drives workers through the codex CLI; without it no orchestration session can be started. */
+"MuseLoop drives workers through the codex CLI; without it no orchestration session can be started." = "MuseLoop 靠 codex CLI 驱动 worker，没有它就没法开编排会话。";
+/* MuseLoop started */
+"MuseLoop started" = "MuseLoop 启动";
+/* Name */
+"Name" = "名字";
+/* Never mind */
+"Never mind" = "算了";
+/* New */
+"New" = "新建";
+/* New CAO session */
+"New CAO session" = "新建 CAO session";
+/* New flow */
+"New flow" = "新建 flow";
+/* New name */
+"New name" = "新名字";
+/* New profile */
+"New profile" = "新建 profile";
+/* New profile name */
+"New profile name" = "新 profile 名";
+/* New session */
+"New session" = "新建 session";
+/* New text */
+"New text" = "换上的新文";
+/* New workflow */
+"New workflow" = "新建 workflow";
+/* Next event */
+"Next event" = "下一个事件";
+/* Next run  */
+"Next run " = "下次运行 ";
+/* Next step */
+"Next step" = "下一步";
+/* No CAO session yet */
+"No CAO session yet" = "还没有 CAO session";
+/* No command has been run yet. */
+"No command has been run yet." = "还没跑过命令。";
+/* No file path was provided. */
+"No file path was provided." = "没有填文件路径。";
+/* No flow matches the filter */
+"No flow matches the filter" = "没有符合筛选条件的 flow";
+/* No flow yet */
+"No flow yet" = "还没有 flow";
+/* No local preset yet */
+"No local preset yet" = "还没有本地预设";
+/* No machine yet */
+"No machine yet" = "还没有 machine";
+/* No memory was found */
+"No memory was found" = "没搜到记忆";
+/* No memory yet */
+"No memory yet" = "还没有记忆";
+/* No message yet. The worker's receipts arrive here through the inbox. */
+"No message yet. The worker's receipts arrive here through the inbox." = "还没有消息。worker 的回执经 inbox 送到这里。";
+/* No original text to replace was given. */
+"No original text to replace was given." = "没有填要替换的原文。";
+/* No plugin installed yet */
+"No plugin installed yet" = "还没有装插件";
+/* No preset yet. Write the task text, then press Save as preset. */
+"No preset yet. Write the task text, then press Save as preset." = "还没有预设。写好任务文字后点「存为预设」。";
+/* No profile is available */
+"No profile is available" = "没有可用 profile";
+/* No profile matches the filter. */
+"No profile matches the filter." = "没有符合筛选条件的 profile。";
+/* No profile or provider was read */
+"No profile or provider was read" = "没有读到 profile 或 provider";
+/* No profile yet */
+"No profile yet" = "还没有 profile";
+/* No provider is installed on this machine */
+"No provider is installed on this machine" = "本机没有装好的 provider";
+/* No run record yet */
+"No run record yet" = "还没有运行记录";
+/* No running terminal uses the skills it provides. */
+"No running terminal uses the skills it provides." = "没有还在跑的 terminal 用到它提供的技能。";
+/* No step appears before this moment */
+"No step appears before this moment" = "还没有步骤出现在这一刻之前";
+/* No template yet */
+"No template yet" = "还没有模板";
+/* No terminal yet */
+"No terminal yet" = "还没有 terminal";
+/* No validation result. */
+"No validation result." = "没有校验结果。";
+/* No workflow opened yet */
+"No workflow opened yet" = "还没有打开 workflow";
+/* No workflow or flow uses it. */
+"No workflow or flow uses it." = "没有 workflow 或 flow 用着它。";
+/* No workflow yet */
+"No workflow yet" = "还没有 workflow";
+/* Node  */
+"Node " = "节点 ";
+/* None */
+"None" = "无";
+/* None #2 */
+"None #2" = "没有";
+/* Not connected */
+"Not connected" = "未连接";
+/* Not matched with hc */
+"Not matched with hc" = "未对上 hc";
+/* Not probed yet. Press Re-probe to read cao-server's /health once. */
+"Not probed yet. Press Re-probe to read cao-server's /health once." = "还没探过。点「重新探测」读一次 cao-server 的 /health。";
+/* Not projected:  */
+"Not projected: " = "没投影出去：";
+/* Not read yet */
+"Not read yet" = "还没读";
+/* Not set */
+"Not set" = "不设";
+/* Not started yet */
+"Not started yet" = "还没开始";
+/* Not validated yet */
+"Not validated yet" = "还没校验";
+/* Notification clicked, returned to CAO session  */
+"Notification clicked, returned to CAO session " = "点了通知，回到 CAO session ";
+/* Number */
+"Number" = "数字";
+/* Offset  */
+"Offset " = "偏移 ";
+/* One-click site install */
+"One-click site install" = "站点一键安装";
+/* One-line description */
+"One-line description" = "一句话说明";
+/* Only letters, digits, underscores and hyphens are allowed, up to 64 characters */
+"Only letters, digits, underscores and hyphens are allowed, up to 64 characters" = "只能用字母、数字、下划线与短横线，最长 64 个字符";
+/* Open a terminal in the current pane */
+"Open a terminal in the current pane" = "在当前格打开 terminal";
+/* Open and drive CAO's own terminal UI in the built-in terminal; leaving it returns to the main interface. */
+"Open and drive CAO's own terminal UI in the built-in terminal; leaving it returns to the main interface." = "在内置终端里打开并操作 CAO 自带的终端界面，退出后回到主界面。";
+/* Open in a split pane */
+"Open in a split pane" = "分屏打开";
+/* Open in the current pane */
+"Open in the current pane" = "在当前格打开";
+/* Open terminal */
+"Open terminal" = "打开 terminal";
+/* Open terminal in a split pane */
+"Open terminal in a split pane" = "分屏打开 terminal";
+/* Open the log directory */
+"Open the log directory" = "打开日志目录";
+/* Open the main window */
+"Open the main window" = "打开主窗口";
+/* Open workflow */
+"Open workflow" = "打开 workflow";
+/* Opened CAO session from the menu bar  */
+"Opened CAO session from the menu bar " = "菜单栏打开 CAO session ";
+/* Opened terminal from the notification  */
+"Opened terminal from the notification " = "从通知打开了 terminal ";
+/* Opened the main window from the menu bar */
+"Opened the main window from the menu bar" = "菜单栏点开主窗口";
+/* Operate it directly with the keyboard on screen; press q to leave the terminal UI and return to the app. */
+"Operate it directly with the keyboard on screen; press q to leave the terminal UI and return to the app." = "在画面里直接按键操作；按 q 退出终端界面，回到 App 主界面。";
+/* Operation failed */
+"Operation failed" = "操作失败";
+/* Operations */
+"Operations" = "运维";
+/* Orchestrator →  */
+"Orchestrator → " = "编排器 → ";
+/* Original document (this is what gets stored back into CAO) */
+"Original document (this is what gets stored back into CAO)" = "原始文档（要存回 CAO 的就是它）";
+/* Original file text (read-only) */
+"Original file text (read-only)" = "文件原文（只读）";
+/* Other model name (optional) */
+"Other model name (optional)" = "其他模型名（可留空）";
+/* Output */
+"Output" = "输出";
+/* Output reference difference */
+"Output reference difference" = "输出引用差异";
+/* Overview */
+"Overview" = "概况";
+/* Parameter name */
+"Parameter name" = "参数名";
+/* Parameter name:  */
+"Parameter name: " = "参数名：";
+/* Parameter value */
+"Parameter value" = "参数值";
+/* Parameters */
+"Parameters" = "参数";
+/* Parameters (the values workflow steps of this profile have to fill in) */
+"Parameters (the values workflow steps of this profile have to fill in)" = "参数（用这个 profile 的 workflow 步骤要填的值）";
+/* Parsed shape:  */
+"Parsed shape: " = "解析形态：";
+/* Path */
+"Path" = "路径";
+/* Pause */
+"Pause" = "暂停";
+/* Peer hc session */
+"Peer hc session" = "对端 hc session";
+/* Pending delivery */
+"Pending delivery" = "待投递";
+/* Pick a profile */
+"Pick a profile" = "选一个 profile";
+/* Pick a run to compare first */
+"Pick a run to compare first" = "先选一次要对比的运行";
+/* Pick a run… */
+"Pick a run…" = "选一次运行…";
+/* Pick a template first */
+"Pick a template first" = "先选一个模板";
+/* Pick a terminal from the menu above, then open it in a split pane to see both side by side. */
+"Pick a terminal from the menu above, then open it in a split pane to see both side by side." = "从上面的菜单里选一个 terminal，分屏打开就能同屏看两个。";
+/* Pick an event to see the terminal of its step here. */
+"Pick an event to see the terminal of its step here." = "选一条事件，这里显示它那一步的终端。";
+/* Plan identifier:  */
+"Plan identifier: " = "计划标识：";
+/* Play */
+"Play" = "播放";
+/* Plugin  */
+"Plugin " = "插件 ";
+/* Plugin directory or repository URL */
+"Plugin directory or repository URL" = "插件目录或仓库地址";
+/* Plugins */
+"Plugins" = "插件";
+/* Preset */
+"Preset" = "预设";
+/* Preset name */
+"Preset name" = "预设名字";
+/* Previous event */
+"Previous event" = "上一个事件";
+/* Probing cao-server… */
+"Probing cao-server…" = "正在探 cao-server…";
+/* Probing… */
+"Probing…" = "探测中…";
+/* Profile name */
+"Profile name" = "profile 名";
+/* Prompt */
+"Prompt" = "提示词";
+/* Protected key settings (terminal backend, agents directory, memory settings, skills directory) have no write entry. */
+"Protected key settings (terminal backend, agents directory, memory settings, skills directory) have no write entry." = "受保护的关键配置（终端后端、agents 目录、memory 设置、skills 目录）不给写入口。";
+/* Provided by the deployer */
+"Provided by the deployer" = "部署方提供";
+/* Provider initialization timed out */
+"Provider initialization timed out" = "provider 初始化超时";
+/* Provides no skills */
+"Provides no skills" = "不提供技能";
+/* Put a <name>.md in ~/.config/herdr-core/templates, put command and description in the frontmatter, and write its first message in the body. */
+"Put a <name>.md in ~/.config/herdr-core/templates, put command and description in the frontmatter, and write its first message in the body." = "在 ~/.config/herdr-core/templates 里放一个 <名字>.md，frontmatter 写 command 与 description，正文写给它的第一条消息。";
+/* Queued  */
+"Queued " = "排队 ";
+/* Quit MuseLoop */
+"Quit MuseLoop" = "退出 MuseLoop";
+/* Ran  */
+"Ran " = "已跑 ";
+/* Ran now  */
+"Ran now " = "已立即运行 ";
+/* Re-check */
+"Re-check" = "重新检测";
+/* Re-probe */
+"Re-probe" = "重新探测";
+/* Read */
+"Read" = "已读";
+/* Read  */
+"Read " = "已读 ";
+/* Read  #2 */
+"Read  #2" = "读到 ";
+/* Read #2 */
+"Read #2" = "已读到";
+/* Read #3 */
+"Read #3" = "读取";
+/* Read again */
+"Read again" = "重新读";
+/* Read artifacts */
+"Read artifacts" = "读产物";
+/* Read range */
+"Read range" = "读取范围";
+/* Read the CAO flow list */
+"Read the CAO flow list" = "读到 CAO flow 列表";
+/* Read the CAO memory list */
+"Read the CAO memory list" = "读到 CAO memory 列表";
+/* Read the CAO profile list */
+"Read the CAO profile list" = "读到 CAO profile 列表";
+/* Read the CAO session and terminal list */
+"Read the CAO session and terminal list" = "读到 CAO session 与 terminal 列表";
+/* Read the CAO workflow and run list */
+"Read the CAO workflow and run list" = "读到 CAO workflow 与运行列表";
+/* Read the configuration item */
+"Read the configuration item" = "读到配置项";
+/* Read the environment variable */
+"Read the environment variable" = "读到环境变量";
+/* Read the fleet overview and worker list */
+"Read the fleet overview and worker list" = "读到 fleet 概况与 worker 列表";
+/* Read the hc template list */
+"Read the hc template list" = "读到 hc 模板清单";
+/* Read the inbox message */
+"Read the inbox message" = "读到收件箱消息";
+/* Read the launch decision */
+"Read the launch decision" = "读到启动决定";
+/* Read the list of installed CAO plugins */
+"Read the list of installed CAO plugins" = "读到 CAO 已装插件列表";
+/* Read the machine list */
+"Read the machine list" = "读到 machine 列表";
+/* Read the orchestration info */
+"Read the orchestration info" = "读到编排信息";
+/* Read the run details  */
+"Read the run details " = "读到运行详情 ";
+/* Read the run result */
+"Read the run result" = "读运行结果";
+/* Read the session inside the worker */
+"Read the session inside the worker" = "读到 worker 里的 session";
+/* Read the terminal output */
+"Read the terminal output" = "读到了 terminal 的输出";
+/* Read the worker log */
+"Read the worker log" = "读到 worker 日志";
+/* Read the worker status */
+"Read the worker status" = "读到 worker 状态";
+/* Read-only */
+"Read-only" = "只读";
+/* Read-only polling */
+"Read-only polling" = "只读轮询";
+/* Reading CAO's flow list… */
+"Reading CAO's flow list…" = "正在读 CAO 的 flow 列表…";
+/* Reading CAO's memory relations and computing the layout… */
+"Reading CAO's memory relations and computing the layout…" = "正在读 CAO 的记忆关系并算布局…";
+/* Reading CAO's memory… */
+"Reading CAO's memory…" = "正在读 CAO 的记忆…";
+/* Reading CAO's plugin list… */
+"Reading CAO's plugin list…" = "正在读 CAO 的插件列表…";
+/* Reading CAO's profiles… */
+"Reading CAO's profiles…" = "正在读 CAO 的 profile…";
+/* Reading CAO's sessions and terminals… */
+"Reading CAO's sessions and terminals…" = "正在读 CAO 的 session 与 terminal…";
+/* Reading CAO's workflows and runs… */
+"Reading CAO's workflows and runs…" = "正在读 CAO 的 workflow 与运行…";
+/* Reading that byte window… */
+"Reading that byte window…" = "正在读那段字节窗口…";
+/* Reading the body text… */
+"Reading the body text…" = "正在读正文…";
+/* Reading the event timeline… */
+"Reading the event timeline…" = "正在读事件时间线…";
+/* Reading the fleet overview and worker list… */
+"Reading the fleet overview and worker list…" = "正在读 fleet 概况与 worker 列表…";
+/* Reading the inbox… */
+"Reading the inbox…" = "正在读收件箱…";
+/* Reading the machine list… */
+"Reading the machine list…" = "正在读 machine 列表…";
+/* Reading the missing provider details… */
+"Reading the missing provider details…" = "正在补读 provider…";
+/* Reading the parameters… */
+"Reading the parameters…" = "正在读参数…";
+/* Reading the run details… */
+"Reading the run details…" = "正在读运行详情…";
+/* Reading the schema… */
+"Reading the schema…" = "正在读 schema…";
+/* Reading the spec… */
+"Reading the spec…" = "正在读 spec…";
+/* Reading the templates… */
+"Reading the templates…" = "正在读模板…";
+/* Reading the terminal list… */
+"Reading the terminal list…" = "正在读 terminal 列表…";
+/* Receipt */
+"Receipt" = "回执";
+/* Recent */
+"Recent" = "最近";
+/* Recent sessions */
+"Recent sessions" = "最近会话";
+/* Reconnecting (attempt  */
+"Reconnecting (attempt " = "重连中（第 ";
+/* Redacted */
+"Redacted" = "脱敏";
+/* Refresh */
+"Refresh" = "刷新";
+/* Refresh status */
+"Refresh status" = "刷新状态";
+/* Reject */
+"Reject" = "拒绝";
+/* Reject plan */
+"Reject plan" = "拒绝计划";
+/* Rejected plan  */
+"Rejected plan " = "已拒绝计划 ";
+/* Relation graph */
+"Relation graph" = "关系图";
+/* Release */
+"Release" = "释放";
+/* Release all workers */
+"Release all workers" = "释放全部 worker";
+/* Reminder */
+"Reminder" = "提醒";
+/* Reminder:  */
+"Reminder: " = "提醒：";
+/* Remove */
+"Remove" = "删";
+/* Remove #2 */
+"Remove #2" = "移除";
+/* Removed machine  */
+"Removed machine " = "已移除 machine ";
+/* Rename */
+"Rename" = "重命名";
+/* Rendered  */
+"Rendered " = "已渲染 ";
+/* Reopen the last terminal and bring the screen back */
+"Reopen the last terminal and bring the screen back" = "把上次的 terminal 打开，画面看回来";
+/* Replace */
+"Replace" = "替换";
+/* Replaced text */
+"Replaced text" = "替换的原文";
+/* Replay */
+"Replay" = "回放";
+/* Replay position */
+"Replay position" = "回放位置";
+/* Report  */
+"Report " = "报告 ";
+/* Required */
+"Required" = "必填";
+/* Required fields are still empty:  */
+"Required fields are still empty: " = "还有必填字段没填：";
+/* Required, still empty */
+"Required, still empty" = "必填，还没填";
+/* Reset the view */
+"Reset the view" = "重置视图";
+/* Responsibility description */
+"Responsibility description" = "职责说明";
+/* Restore the previous window layout */
+"Restore the previous window layout" = "恢复上次的窗口布局";
+/* Resume run */
+"Resume run" = "恢复运行";
+/* Resumed run  */
+"Resumed run " = "恢复运行 ";
+/* Retry */
+"Retry" = "重试";
+/* Retry count */
+"Retry count" = "重试次数";
+/* Returned to CAO session from the notification  */
+"Returned to CAO session from the notification " = "从通知回到 CAO session ";
+/* Review screen:  */
+"Review screen: " = "回看画面：";
+/* Run */
+"Run" = "执行";
+/* Run #2 */
+"Run #2" = "运行";
+/* Run ( */
+"Run (" = "运行（";
+/* Run Now */
+"Run Now" = "立即运行";
+/* Run codex --version in the terminal to read the error, fix the installation, then press Re-check */
+"Run codex --version in the terminal to read the error, fix the installation, then press Re-check" = "在终端跑 codex --version 看报错，按提示修好安装后再点重新检测";
+/* Run codex login status in the terminal to read the raw output, follow the instructions, then press Re-check. */
+"Run codex login status in the terminal to read the raw output, follow the instructions, then press Re-check." = "在终端里跑 codex login status 看原始输出，按提示处理后再重新检测。";
+/* Run codex login status in the terminal to read the raw output, then press Re-check */
+"Run codex login status in the terminal to read the raw output, then press Re-check" = "在终端跑 codex login status 看原始输出，再点重新检测";
+/* Run command */
+"Run command" = "执行命令";
+/* Run details */
+"Run details" = "运行详情";
+/* Run result */
+"Run result" = "运行结果";
+/* Run the command below in the terminal to sign in. MuseLoop neither reads nor writes any key files — you have to sign in yourself. */
+"Run the command below in the terminal to sign in. MuseLoop neither reads nor writes any key files — you have to sign in yourself." = "在终端跑下面的命令完成登录。MuseLoop 不读也不写任何密钥文件，登录只能由你自己做。";
+/* Run with these inputs */
+"Run with these inputs" = "带这些入参运行";
+/* Running */
+"Running" = "运行中";
+/* Running the cao subprocess… */
+"Running the cao subprocess…" = "正在跑 cao 子进程…";
+/* Running with inputs… */
+"Running with inputs…" = "带输入运行…";
+/* Running — operate it directly with the keyboard */
+"Running — operate it directly with the keyboard" = "运行中，直接按键操作";
+/* Running… */
+"Running…" = "正在跑…";
+/* Running… #2 */
+"Running… #2" = "跑着…";
+/* Running… #3 */
+"Running… #3" = "运行中…";
+/* SSH target */
+"SSH target" = "ssh 目标";
+/* Save */
+"Save" = "保存";
+/* Save agent directories */
+"Save agent directories" = "保存 agent 目录";
+/* Save as preset */
+"Save as preset" = "存为预设";
+/* Save conflict:  */
+"Save conflict: " = "保存冲突：";
+/* Save skill directories */
+"Save skill directories" = "保存技能目录";
+/* Save the memory directory */
+"Save the memory directory" = "保存记忆目录";
+/* Save the memory switch */
+"Save the memory switch" = "保存记忆开关";
+/* Save workflow */
+"Save workflow" = "保存 workflow";
+/* Saved  */
+"Saved " = "已保存 ";
+/* Saved (already effective in CAO) */
+"Saved (already effective in CAO)" = "已保存（CAO 已生效）";
+/* Saved profile  */
+"Saved profile " = "保存了 profile ";
+/* Saved workflow */
+"Saved workflow" = "已保存 workflow";
+/* Saved workflow  */
+"Saved workflow " = "已保存 workflow ";
+/* Saving… */
+"Saving…" = "保存中…";
+/* Saving… #2 */
+"Saving… #2" = "正在存…";
+/* Schedule */
+"Schedule" = "时间表";
+/* Scope */
+"Scope" = "范围";
+/* Scope content */
+"Scope content" = "范围内容";
+/* Screen */
+"Screen" = "屏幕";
+/* Screen from */
+"Screen from" = "画面来自";
+/* Script */
+"Script" = "脚本";
+/* Search */
+"Search" = "搜索";
+/* Search again with another keyword. Search filters by name, with the same scope as the CAO memory list. */
+"Search again with another keyword. Search filters by name, with the same scope as the CAO memory list." = "换个关键词再搜一次。搜索按键名过滤，口径与 CAO 的记忆列表一致。";
+/* Search keyword */
+"Search keyword" = "搜关键词";
+/* Search results ( */
+"Search results (" = "搜索结果（";
+/* Send */
+"Send" = "发送";
+/* Send a task to the conductor */
+"Send a task to the conductor" = "给 conductor 发任务";
+/* Send failed:  */
+"Send failed: " = "发送失败：";
+/* Send message */
+"Send message" = "发消息";
+/* Send to terminal */
+"Send to terminal" = "发给哪个 terminal";
+/* Sending… */
+"Sending…" = "发送中…";
+/* Sent ( */
+"Sent (" = "已发出（";
+/* Sent the terminal size to the server (it is resent automatically after a reconnect) */
+"Sent the terminal size to the server (it is resent automatically after a reconnect)" = "已把终端尺寸发给服务端（重连后会自动补发）";
+/* Server conclusion:  */
+"Server conclusion: " = "服务端结论：";
+/* Server default (no provider given) */
+"Server default (no provider given)" = "服务端默认（不传 provider）";
+/* Server health */
+"Server health" = "服务端健康";
+/* Server range read: offset  */
+"Server range read: offset " = "服务端范围读取：偏移 ";
+/* Service */
+"Service" = "服务";
+/* Session */
+"Session" = "会话";
+/* Session name (optional) */
+"Session name (optional)" = "session 名（可留空）";
+/* Settings */
+"Settings" = "设置";
+/* Short-lived */
+"Short-lived" = "短命";
+/* Show  */
+"Show " = "显示 ";
+/* Shows step  */
+"Shows step " = "显示的是步骤 ";
+/* Shows the output at the moment the event happened (bytes  */
+"Shows the output at the moment the event happened (bytes " = "显示的是事件发生那一刻的输出（字节 ";
+/* Shut down */
+"Shut down" = "关停";
+/* Shut down, initialize and update are dangerous operations: read the warning first, they only run after you confirm. */
+"Shut down, initialize and update are dangerous operations: read the warning first, they only run after you confirm." = "关停、初始化、更新都是危险操作：点下去先看警告，确认后才真的跑。";
+/* Shutdown scope */
+"Shutdown scope" = "关停范围";
+/* Signal  */
+"Signal " = "信号 ";
+/* Site read-only preset */
+"Site read-only preset" = "站点只读预设";
+/* Skill directories */
+"Skill directories" = "技能目录";
+/* Skill:  */
+"Skill: " = "技能：";
+/* Some parameters are wrong; fix the highlighted ones before creating */
+"Some parameters are wrong; fix the highlighted ones before creating" = "参数里有错，先改掉标红的那些再建";
+/* Some values the server read cannot be expressed here and can only be changed in the original text */
+"Some values the server read cannot be expressed here and can only be changed in the original text" = "服务端读到的参数里有些值这里表达不了，只能在原文里改";
+/* Source */
+"Source" = "来源";
+/* Source:  */
+"Source: " = "来源：";
+/* Specify session */
+"Specify session" = "指定 session";
+/* Speed */
+"Speed" = "倍速";
+/* Split view */
+"Split view" = "分屏";
+/* Split workspace */
+"Split workspace" = "分屏工作区";
+/* Start */
+"Start" = "启动";
+/* Start again */
+"Start again" = "重新拉起";
+/* Start offset */
+"Start offset" = "起始偏移";
+/* Started  */
+"Started " = "启动 ";
+/* Started  #2 */
+"Started  #2" = "开始 ";
+/* Started run  */
+"Started run " = "已启动运行 ";
+/* Started terminal  */
+"Started terminal " = "起了 terminal ";
+/* Starting… */
+"Starting…" = "启动中…";
+/* Starting… #2 */
+"Starting… #2" = "正在启动…";
+/* Status */
+"Status" = "状态";
+/* Status  */
+"Status " = "状态 ";
+/* Step */
+"Step" = "步骤";
+/* Step  */
+"Step " = "步骤 ";
+/* Step  #2 */
+"Step  #2" = "第 ";
+/* Step ( */
+"Step (" = "步骤（";
+/* Step identifier */
+"Step identifier" = "步骤标识";
+/* Step terminal */
+"Step terminal" = "步骤终端";
+/* Step terminal status:  */
+"Step terminal status: " = "步骤终端状态：";
+/* Steps that differ  */
+"Steps that differ " = "有差别的步骤 ";
+/* Still empty:  */
+"Still empty: " = "还没填：";
+/* Still reading the schema — fill this in once it is done. */
+"Still reading the schema — fill this in once it is done." = "还在读 schema，等它读完再填。";
+/* Still waiting for the run details of this step (this fills in as soon as they are read). */
+"Still waiting for the run details of this step (this fills in as soon as they are read)." = "还在等这一步的运行详情（运行详情读到后这里会自动接上）。";
+/* Stopped */
+"Stopped" = "已停止";
+/* Stored a prompt preset */
+"Stored a prompt preset" = "存了一条提示词预设";
+/* Strip control codes */
+"Strip control codes" = "去掉控制码";
+/* System */
+"System" = "系统页";
+/* System notification permission granted */
+"System notification permission granted" = "系统通知权限已拿到";
+/* System notification permission was not granted, so notifications only go to the log */
+"System notification permission was not granted, so notifications only go to the log" = "系统通知权限没拿到，通知只会记进日志";
+/* System prompt */
+"System prompt" = "系统提示词";
+/* Task */
+"Task" = "任务";
+/* Task content */
+"Task content" = "任务内容";
+/* Template */
+"Template" = "模板";
+/* Template installation failed:  */
+"Template installation failed: " = "模板安装失败：";
+/* Templates live in ~/.config/herdr-core/templates */
+"Templates live in ~/.config/herdr-core/templates" = "模板在 ~/.config/herdr-core/templates";
+/* Terminal */
+"Terminal" = "终端";
+/* Terminal backend */
+"Terminal backend" = "终端后端";
+/* Terminal output */
+"Terminal output" = "终端输出";
+/* Terminals started by this run */
+"Terminals started by this run" = "这次起过的 terminal";
+/* Terminals that will disappear:  */
+"Terminals that will disappear: " = "会没了的 terminal：";
+/* The body text uses these placeholders — should they become parameters? */
+"The body text uses these placeholders — should they become parameters?" = "正文里用到这些占位符，要不要加成参数？";
+/* The broker address is unknown */
+"The broker address is unknown" = "broker 地址未知";
+/* The cao-server is up but has no profile at all. Install one from a template, or create one directly. */
+"The cao-server is up but has no profile at all. Install one from a template, or create one directly." = "cao-server 起来了，但一个 profile 都没有。从模板装一个，或直接新建一个。";
+/* The cao-server is up but has no session at all. Create a session, then press Refresh. */
+"The cao-server is up but has no session at all. Create a session, then press Refresh." = "cao-server 起来了，但一个 session 都没有。建一个 session 后点刷新。";
+/* The cao-server is up but it has no flow at all. Create a flow, then press Refresh. */
+"The cao-server is up but it has no flow at all. Create a flow, then press Refresh." = "cao-server 起来了，但它一个 flow 都没有。建一个 flow 后点刷新。";
+/* The cao-server is up but no memory matches the current filter. Clear the filter, or let an agent record one. */
+"The cao-server is up but no memory matches the current filter. Clear the filter, or let an agent record one." = "cao-server 起来了，但当前过滤条件下没有记忆。先清掉过滤条件，或让 agent 记一条。";
+/* The cao-server is up but no plugin is installed. */
+"The cao-server is up but no plugin is installed." = "cao-server 起来了，但一个插件都没装。";
+/* The cao-server is up but the index has no workflow at all. Install a workflow, then press Refresh. */
+"The cao-server is up but the index has no workflow at all. Install a workflow, then press Refresh." = "cao-server 起来了，但索引里一个 workflow 都没有。装一个 workflow 后点刷新。";
+/* The codex CLI must be runnable from PATH; the app only reads its exit code and never touches its config files */
+"The codex CLI must be runnable from PATH; the app only reads its exit code and never touches its config files" = "codex CLI 要能在 PATH 里直接跑起来，App 只读它的退出码，不碰它的配置文件";
+/* The codex executable was not found — entering the installation guide */
+"The codex executable was not found — entering the installation guide" = "没有找到 codex 可执行文件，进入安装引导";
+/* The command failed:  */
+"The command failed: " = "命令跑失败：";
+/* The command finished: exit code  */
+"The command finished: exit code " = "命令跑完：退出码 ";
+/* The command line detects the codex installation and sign-in state */
+"The command line detects the codex installation and sign-in state" = "命令行检测 codex 安装与登录状态";
+/* The command on the system page cannot run:  */
+"The command on the system page cannot run: " = "系统页命令跑不起来：";
+/* The command on the system page failed:  */
+"The command on the system page failed: " = "系统页命令失败：";
+/* The connection dropped and is reconnecting automatically. What you type meanwhile is queued and sent once it is back. */
+"The connection dropped and is reconnecting automatically. What you type meanwhile is queued and sent once it is back." = "断线了，正在自动重连。这期间打的字会排队，连上以后补发。";
+/* The connection dropped and is reconnecting. */
+"The connection dropped and is reconnecting." = "断线了，正在重连。";
+/* The current list mixes several scopes. Pick one scope above, then export to Obsidian. */
+"The current list mixes several scopes. Pick one scope above, then export to Obsidian." = "当前列表里混了多个作用域，先在上面选一个作用域，再导出到 Obsidian。";
+/* The current process is not the packaged app, so the system notification wiring is skipped (notifications are still logged) */
+"The current process is not the packaged app, so the system notification wiring is skipped (notifications are still logged)" = "当前进程不是打包过的 App，系统通知接线跳过（通知仍然记日志）";
+/* The default is fine */
+"The default is fine" = "默认即可";
+/* The document cannot be assembled:  */
+"The document cannot be assembled: " = "文档拼不出来：";
+/* The file operation failed:  */
+"The file operation failed: " = "文件操作失败：";
+/* The fleet action on the system page failed:  */
+"The fleet action on the system page failed: " = "系统页 fleet 操作失败：";
+/* The fleet has no live worker. Tick “include settled leases” to see workers that already finished. */
+"The fleet has no live worker. Tick “include settled leases” to see workers that already finished." = "fleet 里没有活着的 worker。勾上「包含已结算的租约」能看到已经结束的 worker。";
+/* The fleet has no worker at all (settled leases included). */
+"The fleet has no worker at all (settled leases included)." = "fleet 里一个 worker 都没有（连已结算的租约也算上了）。";
+/* The fleet has not been read yet */
+"The fleet has not been read yet" = "还没读 fleet";
+/* The global stop state is active. */
+"The global stop state is active." = "当前处于全局停手状态。";
+/* The graph is not drawn yet */
+"The graph is not drawn yet" = "还没画图";
+/* The graph shows the current draft: it follows your step edits right away and matches the server spec after saving. */
+"The graph shows the current draft: it follows your step edits right away and matches the server spec after saving." = "图上画的是当前草稿：改了步骤这里立刻跟着变，保存后与服务端的 spec 一致。";
+/* The graph shows the steps already in the file (read-only). */
+"The graph shows the steps already in the file (read-only)." = "图上画的是文件里已经有的步骤（只读）。";
+/* The health panel probe failed */
+"The health panel probe failed" = "health 面板探活失败";
+/* The herdr-core terminal list was not read, so it has no hc address yet */
+"The herdr-core terminal list was not read, so it has no hc address yet" = "没读到 herdr-core 的 terminal 列表，列表里暂时没有 hc 地址";
+/* The imported profile failed:  */
+"The imported profile failed: " = "导入的 profile 失败：";
+/* The index has no workflow */
+"The index has no workflow" = "索引里没有 workflow";
+/* The input arguments changed, so the pending plan is void — run it again */
+"The input arguments changed, so the pending plan is void — run it again" = "入参改了，刚才待批的计划作废了，请重新运行一次";
+/* The last position is not visible on the current screen, so it is not restored */
+"The last position is not visible on the current screen, so it is not restored" = "上次的位置在当前屏幕上看不见，不恢复";
+/* The last refresh did not succeed ( */
+"The last refresh did not succeed (" = "上次刷新没成功（";
+/* The live stream cannot be reached, so the screen is polled read-only. */
+"The live stream cannot be reached, so the screen is polled read-only." = "实时流连不上，正在只读轮询屏幕。";
+/* The live stream is connected but the frames have not arrived yet. */
+"The live stream is connected but the frames have not arrived yet." = "实时流已连上，画面还没到。";
+/* The machine action failed:  */
+"The machine action failed: " = "machine 动作失败：";
+/* The memory has not been read yet */
+"The memory has not been read yet" = "还没读记忆";
+/* The minimal form only has name and description; once the schema is back, all fields are shown here. */
+"The minimal form only has name and description; once the schema is back, all fields are shown here." = "最小表单只有名字与说明；schema 恢复后这里会显示全部字段。";
+/* The name used when installing into CAO */
+"The name used when installing into CAO" = "装进 CAO 时用的名字";
+/* The notification was clicked but it is unclear which CAO session to return to */
+"The notification was clicked but it is unclear which CAO session to return to" = "点了通知，但看不出该回哪个 CAO session";
+/* The operations action on the system page failed:  */
+"The operations action on the system page failed: " = "系统页运维操作失败：";
+/* The parameter block itself is wrong; fix it using the validation result below */
+"The parameter block itself is wrong; fix it using the validation result below" = "参数块本身有错，先按下面的校验结果改";
+/* The prompt preset was filled into the task input */
+"The prompt preset was filled into the task input" = "把提示词预设填进了任务输入框";
+/* The read failed:  */
+"The read failed: " = "读失败：";
+/* The relation graph cannot be drawn */
+"The relation graph cannot be drawn" = "画不出关系图";
+/* The run comparison failed:  */
+"The run comparison failed: " = "运行对比失败：";
+/* The run details have not been read yet */
+"The run details have not been read yet" = "还没读运行详情";
+/* The run failed */
+"The run failed" = "运行失败";
+/* The run finished */
+"The run finished" = "运行已完成";
+/* The run state is unknown */
+"The run state is unknown" = "运行状态未知";
+/* The run was cancelled */
+"The run was cancelled" = "运行已取消";
+/* The save did not succeed:  */
+"The save did not succeed: " = "没保存成功：";
+/* The schedule must be a five-part cron expression (for example 0 9 * * *) */
+"The schedule must be a five-part cron expression (for example 0 9 * * *)" = "时间表要是五段 cron（例如 0 9 * * *）";
+/* The scheduled jobs of these flows use it, so they will stop working after the deletion:  */
+"The scheduled jobs of these flows use it, so they will stop working after the deletion: " = "这些 flow 的定时任务用着它，删掉之后它们会跑不起来：";
+/* The server did not accept the cancellation request */
+"The server did not accept the cancellation request" = "服务端没有接受取消请求";
+/* The server did not explain why */
+"The server did not explain why" = "服务端没说清楚为什么";
+/* The server did not explain why the install failed */
+"The server did not explain why the install failed" = "服务端没说清楚为什么没装成";
+/* The server gave no name for this workflow, so the spec cannot be read. */
+"The server gave no name for this workflow, so the spec cannot be read." = "服务端没有给这个 workflow 的名字，读不到 spec。";
+/* The server has no log file for this terminal, so the slice is taken locally from the output that was read:  */
+"The server has no log file for this terminal, so the slice is taken locally from the output that was read: " = "服务端没有这段 terminal 的日志文件，改为在读到的输出里本地切片：";
+/* The server recorded no failure reason for this step */
+"The server recorded no failure reason for this step" = "服务端没有记录这一步的失败原因";
+/* The server returned no component list. */
+"The server returned no component list." = "服务端没有返回组件清单。";
+/* The server states that events were lost here, not that nothing happened */
+"The server states that events were lost here, not that nothing happened" = "服务端声明：这里有事件丢了，不是没发生";
+/* The server's GET /memory/export takes a redact parameter: when it is on, sensitive content is replaced with [REDACTED:…]; when it is off, topics with sensitive content are not exported at all */
+"The server's GET /memory/export takes a redact parameter: when it is on, sensitive content is replaced with [REDACTED:…]; when it is off, topics with sensitive content are not exported at all" = "服务端 GET /memory/export 收 redact 参数：开着时敏感内容被换成 [REDACTED:…]；关着时带敏感内容的话题整个不导出";
+/* The shell orchestration action on the system page failed:  */
+"The shell orchestration action on the system page failed: " = "系统页 shell 编排操作失败：";
+/* The site read-only preset was filled into the task input */
+"The site read-only preset was filled into the task input" = "把站点只读预设填进了任务输入框";
+/* The spec has not been read yet, so the call type on the graph is unknown for now. */
+"The spec has not been read yet, so the call type on the graph is unknown for now." = "还没读到 spec，图上的调用类型暂时是未知的。";
+/* The step finished without leaving a screen. */
+"The step finished without leaving a screen." = "步骤已结束，没有留下画面。";
+/* The step is running but the terminal is not up yet. */
+"The step is running but the terminal is not up yet." = "步骤在跑，终端还没建起来。";
+/* The step that is running finishes first; only then does the run become cancelled. That step cannot be undone. */
+"The step that is running finishes first; only then does the run become cancelled. That step cannot be undone." = "正在跑的那一步会先跑完，运行才落成已取消。这一步不能撤销。";
+/* The steps of these workflows use it, so they will stop working after the deletion:  */
+"The steps of these workflows use it, so they will stop working after the deletion: " = "这些 workflow 的步骤用着它，删掉之后它们会跑不起来：";
+/* The task did not reach the conductor. Try another target, or check whether cao-server is healthy. */
+"The task did not reach the conductor. Try another target, or check whether cao-server is healthy." = "任务没有送达 conductor。可以换个目标再试，或先看 cao-server 是否正常。";
+/* The templates have not been read yet */
+"The templates have not been read yet" = "还没读模板";
+/* The text and the return key are sent in two frames with 2 seconds in between (measured constraint: a single combined frame is not submitted) */
+"The text and the return key are sent in two frames with 2 seconds in between (measured constraint: a single combined frame is not submitted)" = "文字与回车分两帧送，中间等 2 秒（实测约束，合成一帧 agent 不提交）";
+/* The validation failed — fix the errors highlighted below before saving. */
+"The validation failed — fix the errors highlighted below before saving." = "校验没过，先改掉下面标红的错再存。";
+/* The validation failed — fix the highlighted fields before saving. */
+"The validation failed — fix the highlighted fields before saving." = "校验没过，先改掉标红的字段再存。";
+/* The window lifecycle probe finished */
+"The window lifecycle probe finished" = "窗口生命周期探针跑完";
+/* The window self-check finished */
+"The window self-check finished" = "窗口自检完成";
+/* The write action on the system page failed:  */
+"The write action on the system page failed: " = "系统页写操作失败：";
+/* There is no command to run. */
+"There is no command to run." = "没有命令可跑。";
+/* There is no delivered message. */
+"There is no delivered message." = "没有已送达的消息。";
+/* There is no failed delivery. */
+"There is no failed delivery." = "没有投递失败的消息。";
+/* There is no memory in the current list. Record one on the list page, or clear the filter. */
+"There is no memory in the current list. Record one on the list page, or clear the filter." = "当前列表里没有记忆。先在列表页记一条，或清掉过滤条件。";
+/* There is no memory to draw */
+"There is no memory to draw" = "没有可画的记忆";
+/* There is no pending message. */
+"There is no pending message." = "没有待投递的消息。";
+/* There is no terminal under this session right now. */
+"There is no terminal under this session right now." = "这个 session 下现在没有 terminal。";
+/* There is no terminal under this session yet */
+"There is no terminal under this session yet" = "这个 session 下还没有 terminal";
+/* There is no unread message. */
+"There is no unread message." = "没有未读的消息。";
+/* Think again */
+"Think again" = "再想想";
+/* This event belongs to the run itself and has no matching step terminal. */
+"This event belongs to the run itself and has no matching step terminal." = "这条事件属于这次运行本身，没有对应的步骤终端。";
+/* This is a note about this agent instance (what it is doing now), not the responsibility description of the profile */
+"This is a note about this agent instance (what it is doing now), not the responsibility description of the profile" = "这是这个 agent 实例的一句说明（现在在干什么），不是 profile 的职责说明";
+/* This is what will be written after saving */
+"This is what will be written after saving" = "保存后会写成这样";
+/* This moment */
+"This moment" = "这一刻";
+/* This plan needs human approval before it can run:  */
+"This plan needs human approval before it can run: " = "这个计划要人批准才能运行：";
+/* This profile declares no parameters. */
+"This profile declares no parameters." = "这个 profile 不声明参数。";
+/* This profile declares no parameters. #2 */
+"This profile declares no parameters. #2" = "这个 profile 没有声明参数。";
+/* This removes the document from the local store: it cannot be found in the interface or edited any more, and running agents are not affected. It cannot be undone. */
+"This removes the document from the local store: it cannot be found in the interface or edited any more, and running agents are not affected. It cannot be undone." = "这一下会移除本地 store 里的这份文档：界面上找不回来，也不能再编辑它，已经跑的 agent 不受影响。不可撤销。";
+/* This run has no artifacts to view */
+"This run has no artifacts to view" = "这次运行没有可查看的产物";
+/* This run has no event record yet */
+"This run has no event record yet" = "这次运行还没有事件记录";
+/* This run has no step record (a script run drives its own steps) */
+"This run has no step record (a script run drives its own steps)" = "这次运行没有步骤记录（脚本型运行由脚本自己驱动步骤）";
+/* This run has not finished yet — the result comes afterwards. */
+"This run has not finished yet — the result comes afterwards." = "这次运行还没结束，结束后才有结果。";
+/* This section has no output. */
+"This section has no output." = "这一段没有输出。";
+/* This server route requires the admin scope (cao:admin); without it the server answers 403. */
+"This server route requires the admin scope (cao:admin); without it the server answers 403." = "服务端这条路由要管理员权限（cao:admin），权限不够会回 403。";
+/* This step has not started yet. */
+"This step has not started yet." = "这一步还没开始。";
+/* This workflow cannot be edited */
+"This workflow cannot be edited" = "这个 workflow 编辑器改不了";
+/* This workflow declares no inputs; add a row below for a temporary parameter. */
+"This workflow declares no inputs; add a row below for a temporary parameter." = "这个 workflow 没有声明输入；要临时加参数就在下面加一行。";
+/* This workflow has no steps yet */
+"This workflow has no steps yet" = "这个 workflow 还没有步骤";
+/* This workflow was changed after you opened it. Reload it before saving. */
+"This workflow was changed after you opened it. Reload it before saving." = "这个 workflow 在你打开之后被改过。重新载入后再保存。";
+/* Timed out */
+"Timed out" = "超时";
+/* Timeout in seconds (optional) */
+"Timeout in seconds (optional)" = "超时秒数（可选）";
+/* Took  */
+"Took " = "用时 ";
+/* Took  #2 */
+"Took  #2" = "耗时 ";
+/* Tried  */
+"Tried " = "尝试 ";
+/* Try again */
+"Try again" = "换一次";
+/* Turn  */
+"Turn " = "把 ";
+/* Turn off */
+"Turn off" = "关掉";
+/* Type  */
+"Type " = "键入 ";
+/* Type here; press Return to send it to the agent */
+"Type here; press Return to send it to the agent" = "在这里打字，回车送进 agent";
+/* Unknown */
+"Unknown" = "未知";
+/* Unknown profile */
+"Unknown profile" = "未知 profile";
+/* Unknown provider */
+"Unknown provider" = "未知 provider";
+/* Unknown source */
+"Unknown source" = "来源未知";
+/* Unread */
+"Unread" = "未读";
+/* Unread  */
+"Unread " = "未读 ";
+/* Update */
+"Update" = "更新";
+/* Updated  */
+"Updated " = "已改好 ";
+/* Updated  #2 */
+"Updated  #2" = "更新于 ";
+/* Use the provider default */
+"Use the provider default" = "用 provider 默认";
+/* Validate */
+"Validate" = "校验";
+/* Validate plugin */
+"Validate plugin" = "校验插件";
+/* Validate plugin source */
+"Validate plugin source" = "校验插件来源";
+/* Validate plugin source:  */
+"Validate plugin source: " = "校验插件来源：";
+/* Validate workflow */
+"Validate workflow" = "校验 workflow";
+/* Validating… */
+"Validating…" = "校验中…";
+/* Validating… #2 */
+"Validating… #2" = "正在校验…";
+/* Validation failed:  */
+"Validation failed: " = "校验不通过：";
+/* Validation passed:  */
+"Validation passed: " = "校验通过：";
+/* Value */
+"Value" = "值";
+/* Variable name */
+"Variable name" = "变量名";
+/* Vault name */
+"Vault name" = "vault 名";
+/* View  */
+"View " = "查看 ";
+/* View output */
+"View output" = "查看输出";
+/* View the rendering result */
+"View the rendering result" = "看渲染结果";
+/* Waiting for the conductor to dispatch work… */
+"Waiting for the conductor to dispatch work…" = "正在等 conductor 派活…";
+/* Waiting for the terminal */
+"Waiting for the terminal" = "等终端";
+/* What happened */
+"What happened" = "发生了什么";
+/* What is being installed */
+"What is being installed" = "装的是什么";
+/* What this flow makes the agent do */
+"What this flow makes the agent do" = "这个 flow 让 agent 做什么";
+/* What this machine calls it */
+"What this machine calls it" = "本机怎么称呼它";
+/* What this profile is for */
+"What this profile is for" = "这个 profile 干什么";
+/* What this run asks it to do */
+"What this run asks it to do" = "这次要它做的事";
+/* What will be deleted is “ */
+"What will be deleted is “" = "要删的是「";
+/* Where it is installed from */
+"Where it is installed from" = "从哪装";
+/* Which part */
+"Which part" = "哪一块";
+/* Which part to look at */
+"Which part to look at" = "看哪一块";
+/* Worker list */
+"Worker list" = "worker 列表";
+/* Workers dispatched by the conductor */
+"Workers dispatched by the conductor" = "conductor 派出来的 worker";
+/* Workflow name */
+"Workflow name" = "workflow 名";
+/* Workflow self-learning */
+"Workflow self-learning" = "workflow 自学习";
+/* Workflows and runs */
+"Workflows and runs" = "workflow 与运行";
+/* Working directory */
+"Working directory" = "工作目录";
+/* Working directory (may be empty) */
+"Working directory (may be empty)" = "工作目录（可留空）";
+/* Working directory (optional) */
+"Working directory (optional)" = "工作目录（可选）";
+/* Working… */
+"Working…" = "处理中…";
+/* Write */
+"Write" = "写入";
+/* Write a message… */
+"Write a message…" = "写一条消息…";
+/* Wrote  */
+"Wrote " = "已写 ";
+/* Zoom in */
+"Zoom in" = "放大";
+/* Zoom out */
+"Zoom out" = "缩小";
+/* \n(CAO says this part was truncated) */
+"\\n(CAO says this part was truncated)" = "\\n（CAO 说这段被截断了）";
+/* codex %@ is not signed in, entering the sign-in guide */
+"codex %@ is not signed in, entering the sign-in guide" = "codex %@ 未登录，进入登录引导";
+/* codex %@ is signed in (%@), entering the main interface */
+"codex %@ is signed in (%@), entering the main interface" = "codex %@ 已登录（%@），进入主界面";
+/* codex is in an abnormal state */
+"codex is in an abnormal state" = "codex 状态不正常";
+/* codex is not signed in yet */
+"codex is not signed in yet" = "codex 还没登录";
+/* codex is unavailable, so the sign-in state cannot be queried */
+"codex is unavailable, so the sign-in state cannot be queried" = "codex 不可用，无法查询登录状态";
+/* e.g. daily-review */
+"e.g. daily-review" = "例如 daily-review";
+/* e.g. read-only review of app/Sources */
+"e.g. read-only review of app/Sources" = "例如：只读地审一遍 app/Sources";
+/* e.g. reviewer */
+"e.g. reviewer" = "例如 reviewer";
+/* flow (scheduled job) */
+"flow (scheduled job)" = "flow（定时流程）";
+/* hc template */
+"hc template" = "hc 模板";
+/* herdr-core is up but it does not know any other machine yet. Fill one in above to add it. */
+"herdr-core is up but it does not know any other machine yet. Fill one in above to add it." = "herdr-core 起来了，但没记住任何别的机器。上面填一台就能加进来。";
+/* herdr-core screen review */
+"herdr-core screen review" = "herdr-core 屏幕回看";
+/* l10n.empty.2 */
+"l10n.empty.2" = " 步";
+/* machine (optional) */
+"machine (optional)" = "machine（可选）";
+/* must satisfy  */
+"must satisfy " = "要符合 ";
+/* profile:  */
+"profile: " = "profile：";
+/* total  */
+"total " = "共 ";
+/* value (required */
+"value (required" = "值（必填";
+/* via command (optional, replaces ssh) */
+"via command (optional, replaces ssh)" = "via 命令（可选，替代 ssh）";
+/* vps or can@10.0.0.7 */
+"vps or can@10.0.0.7" = "vps 或 can@10.0.0.7";
+/* workflow ( */
+"workflow (" = "workflow（";
+/* “ */
+"“" = "「";
+/* ” */
+"”" = "」";
+/* ” ( */
+"” (" = "」（";
+/* ” has an invalid value:  */
+"” has an invalid value: " = "」填的值不对：";

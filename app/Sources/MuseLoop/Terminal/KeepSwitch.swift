@@ -17,7 +17,7 @@ struct KeepSwitch: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Toggle("保活", isOn: Binding(
+            Toggle(L10n.s("Keepalive"), isOn: Binding(
                 get: { model.isOn },
                 set: { model.setKeep($0) }
             ))

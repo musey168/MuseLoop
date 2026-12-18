@@ -96,7 +96,7 @@ enum StartupProbe {
         }
         let visibleWindows = NSApp.windows.filter { $0.isVisible }.count
         if windowVisibleTime == nil {
-            notes.append("静置 " + String(format: "%.1f", idleSeconds) + " 秒里主窗口没有出现在屏幕上")
+            notes.append(L10n.s("Idle ") + String(format: "%.1f", idleSeconds) + L10n.s(" the main window never appeared on screen"))
         }
         print("MUSELOOP_STARTUP_PROBE_JSON:" + json())
         exit(0)

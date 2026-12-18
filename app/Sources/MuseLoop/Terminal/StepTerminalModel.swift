@@ -84,14 +84,14 @@ final class StepTerminalModel: ObservableObject {
     /// 状态的中文说法（界面上直接显示）。
     var statusText: String {
         switch status {
-        case .idle: return "还没开始"
-        case .waitingForTerminal: return "等终端"
-        case .connecting: return "正在连接…"
-        case .live: return "实时输出中"
-        case .reconnecting(let attempt): return "重连中（第 " + String(attempt) + " 次）"
-        case .watching: return "只读轮询"
-        case .ended: return "已结束"
-        case .failed(let reason): return "已断开：" + reason
+        case .idle: return L10n.s("Not started yet")
+        case .waitingForTerminal: return L10n.s("Waiting for the terminal")
+        case .connecting: return L10n.s("Connecting…")
+        case .live: return L10n.s("Live output")
+        case .reconnecting(let attempt): return L10n.s("Reconnecting (attempt ") + String(attempt) + L10n.s(")")
+        case .watching: return L10n.s("Read-only polling")
+        case .ended: return L10n.s("Finished")
+        case .failed(let reason): return L10n.s("Disconnected: ") + reason
         }
     }
 
@@ -228,7 +228,7 @@ final class StepTerminalModel: ObservableObject {
         switch screenOutcome {
         case .screen(let screen):
             recordText = screen.text
-            recordLabel = "屏幕"
+            recordLabel = L10n.s("Screen")
             if status == .watching || status == .waitingForTerminal {
                 setStatus(.watching)
             }
@@ -259,7 +259,7 @@ final class StepTerminalModel: ObservableObject {
                 guard let self else { return }
                 if let transcript {
                     self.recordText = transcript.text
-                    self.recordLabel = "存档"
+                    self.recordLabel = L10n.s("Archive")
                 }
                 self.setStatus(.ended)
             }
@@ -273,7 +273,7 @@ final class StepTerminalModel: ObservableObject {
         Logger.shared.log(
             .debug,
             "workflow.step.terminal.status",
-            "步骤终端状态：" + statusText,
+            L10n.s("Step terminal status: ") + statusText,
             fields: [
                 "subject": "cao-server",
                 "run_id": runID,

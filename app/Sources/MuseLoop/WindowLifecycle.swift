@@ -59,7 +59,7 @@ final class WindowLayoutController {
             Logger.shared.log(
                 .info,
                 "app.window.restore_skipped",
-                "上次的位置在当前屏幕上看不见，不恢复",
+                L10n.s("The last position is not visible on the current screen, so it is not restored"),
                 fields: ["subject": "museloop-app"]
             )
             return
@@ -69,7 +69,7 @@ final class WindowLayoutController {
         Logger.shared.log(
             .info,
             "app.window.restored",
-            "恢复上次的窗口布局",
+            L10n.s("Restore the previous window layout"),
             fields: [
                 "subject": "museloop-app",
                 "width": String(Int(frame.width)),

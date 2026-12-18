@@ -27,7 +27,7 @@ struct StepTerminalView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Text("终端")
+            Text(L10n.s("Terminal"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let terminalID = model.terminalID, !terminalID.isEmpty {
@@ -40,7 +40,7 @@ struct StepTerminalView: View {
                 .foregroundColor(palette.color(for: statusColor))
             Spacer()
             if model.hasLiveBytes {
-                Text(String(model.byteCount) + " 字节")
+                Text(model.byteCount.formatted(.number) + L10n.s(" bytes"))
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -87,7 +87,7 @@ struct StepTerminalView: View {
         // 有实时画面时，把结束的记录也摆出来（服务端存的最后那段输出）。
         if model.hasLiveBytes, let text = model.recordText, !text.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                Text("结束记录")
+                Text(L10n.s("End record"))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(palette.color(for: .muted))
                 ScrollView {
@@ -105,14 +105,14 @@ struct StepTerminalView: View {
     /// 没有画面时说明白在等什么。
     private var placeholder: String {
         switch model.status {
-        case .idle: return "这一步还没开始。"
-        case .waitingForTerminal: return "步骤在跑，终端还没建起来。"
-        case .connecting: return "正在连终端的实时流…"
-        case .live: return "实时流已连上，画面还没到。"
-        case .reconnecting: return "断线了，正在重连。"
-        case .watching: return "实时流连不上，正在只读轮询屏幕。"
-        case .ended: return "步骤已结束，没有留下画面。"
-        case .failed(let reason): return "连不上：" + reason
+        case .idle: return L10n.s("This step has not started yet.")
+        case .waitingForTerminal: return L10n.s("The step is running but the terminal is not up yet.")
+        case .connecting: return L10n.s("Connecting to the terminal live stream…")
+        case .live: return L10n.s("The live stream is connected but the frames have not arrived yet.")
+        case .reconnecting: return L10n.s("The connection dropped and is reconnecting.")
+        case .watching: return L10n.s("The live stream cannot be reached, so the screen is polled read-only.")
+        case .ended: return L10n.s("The step finished without leaving a screen.")
+        case .failed(let reason): return L10n.s("Cannot connect: ") + reason
         }
     }
 }

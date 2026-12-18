@@ -186,12 +186,12 @@ final class ProfileTemplateInstallModel: ObservableObject {
                     guard let self else { return }
                     self.isBusy = false
                     if result.success {
-                        self.siteInstallMessage = "装好了：" + (result.message.isEmpty ? preset.label : result.message)
+                        self.siteInstallMessage = L10n.s("Installed: ") + (result.message.isEmpty ? preset.label : result.message)
                         self.onSiteInstalled?(result)
                         Logger.shared.log(
                             .info,
                             "profile.site.installed",
-                            "按站点预设装了 profile " + preset.source,
+                            L10n.s("Installed profile from the site preset ") + preset.source,
                             fields: [
                                 "subject": "cao-server",
                                 "source": preset.source,
@@ -199,18 +199,18 @@ final class ProfileTemplateInstallModel: ObservableObject {
                             ]
                         )
                     } else {
-                        self.siteInstallMessage = "没装成：" + (result.message.isEmpty ? "服务端没说清楚为什么" : result.message)
+                        self.siteInstallMessage = L10n.s("Install failed: ") + (result.message.isEmpty ? L10n.s("The server did not explain why") : result.message)
                     }
                 }
             } catch {
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.isBusy = false
-                    self.siteInstallMessage = "没装成：" + ProfileListModel.describe(error)
+                    self.siteInstallMessage = L10n.s("Install failed: ") + ProfileListModel.describe(error)
                     Logger.shared.log(
                         .error,
                         "profile.site.failed",
-                        "按站点预设装 profile 失败",
+                        L10n.s("Installing the profile from the site preset failed"),
                         fields: [
                             "subject": "cao-server",
                             "source": preset.source,
@@ -251,7 +251,7 @@ final class ProfileTemplateInstallModel: ObservableObject {
                     var reasons: [String: String] = [:]
                     var names: [String] = []
                     for field in plan.unresolvedFields {
-                        reasons[field.field] = field.reason ?? "自动配置不替你编，要你自己的真实值"
+                        reasons[field.field] = field.reason ?? L10n.s("Auto configuration does not invent values for you — it needs your real ones")
                         names.append(field.field)
                     }
                     self.fieldReasons = reasons
@@ -321,14 +321,14 @@ final class ProfileTemplateInstallModel: ObservableObject {
         guard let content = previewContent else { return }
         let name = profileName.trimmingCharacters(in: .whitespaces)
         guard CAOProfileDocument.isValidName(name) else {
-            errorMessage = "profile 名不合规：只能用字母、数字、下划线与短横线，最长 64 个字符"
+            errorMessage = L10n.s("Invalid profile name: only letters, digits, underscores and hyphens are allowed, up to 64 characters")
             return
         }
         // 票 #51 第 1 条：必填字段没填就不许装。
         // 装一个缺字段的 profile 出来是半截文档，跑起来才出错（静默）。
         let missing = self.missingRequiredFields
         if !missing.isEmpty {
-            errorMessage = "还有必填字段没填：" + missing.joined(separator: "、")
+            errorMessage = L10n.s("Required fields are still empty: ") + missing.joined(separator: L10n.s(", "))
             return
         }
         isBusy = true
@@ -352,7 +352,7 @@ final class ProfileTemplateInstallModel: ObservableObject {
                         Logger.shared.log(
                             .info,
                             "profile.template.installed",
-                            "从模板装了 profile " + name,
+                            L10n.s("Installed profile from template ") + name,
                             fields: [
                                 "subject": "cao-server",
                                 "profile": name,
@@ -360,7 +360,7 @@ final class ProfileTemplateInstallModel: ObservableObject {
                             ]
                         )
                     } else {
-                        self.errorMessage = result.message.isEmpty ? "服务端没说清楚为什么没装成" : result.message
+                        self.errorMessage = result.message.isEmpty ? L10n.s("The server did not explain why the install failed") : result.message
                     }
                 }
             } catch {
@@ -378,7 +378,7 @@ final class ProfileTemplateInstallModel: ObservableObject {
         Logger.shared.log(
             .error,
             "profile.template.failed",
-            "模板安装失败：" + (self.errorMessage ?? ""),
+            L10n.s("Template installation failed: ") + (self.errorMessage ?? ""),
             fields: ["subject": "cao-server", "template": self.selectedTemplateName]
         )
     }
@@ -395,7 +395,7 @@ final class ProfileTemplateInstallModel: ObservableObject {
             guard !CAOProfileConfigFiller.isSemanticallySafe(raw) else { continue }
             result = result.replacingOccurrences(
                 of: raw,
-                with: "<<这里要填你自己的 " + field + ">>"
+                with: L10n.s("<<put your own ") + field + ">>"
             )
         }
         return result

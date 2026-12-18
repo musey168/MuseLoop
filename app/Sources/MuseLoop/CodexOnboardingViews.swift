@@ -83,7 +83,7 @@ struct CheckingView: View {
         VStack(spacing: 16) {
             ProgressView()
                 .controlSize(.large)
-            Text("正在检测 codex CLI…")
+            Text(L10n.s("Detecting the codex CLI…"))
                 .font(.system(size: 14))
                 .foregroundColor(palette.color(for: .muted))
         }
@@ -105,17 +105,17 @@ struct CodexInstallGuideView: View {
     var body: some View {
         GuideScaffold(
             palette: palette,
-            title: "先安装 codex CLI",
-            subtitle: "MuseLoop 靠 codex CLI 驱动 worker，没有它就没法开编排会话。"
+            title: L10n.s("Install the codex CLI first"),
+            subtitle: L10n.s("MuseLoop drives workers through the codex CLI; without it no orchestration session can be started.")
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(installCommands, id: \.self) { command in
                     CommandRow(palette: palette, command: command)
                 }
-                Text("装完点「重新检测」，MuseLoop 会接着往下走。")
+                Text(L10n.s("After installing press Re-check — MuseLoop continues from there."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
-                PrimaryButton(palette: palette, title: "重新检测", action: onRetry)
+                PrimaryButton(palette: palette, title: L10n.s("Re-check"), action: onRetry)
             }
         }
     }
@@ -134,17 +134,17 @@ struct CodexLoginGuideView: View {
     var body: some View {
         GuideScaffold(
             palette: palette,
-            title: "codex 还没登录",
-            subtitle: "在终端跑下面的命令完成登录。MuseLoop 不读也不写任何密钥文件，登录只能由你自己做。"
+            title: L10n.s("codex is not signed in yet"),
+            subtitle: L10n.s("Run the command below in the terminal to sign in. MuseLoop neither reads nor writes any key files — you have to sign in yourself.")
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(loginCommands, id: \.self) { command in
                     CommandRow(palette: palette, command: command)
                 }
-                Text("登录成功后点「重新检测」，MuseLoop 会直接进主界面。")
+                Text(L10n.s("After signing in press Re-check — MuseLoop then goes straight to the main interface."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
-                PrimaryButton(palette: palette, title: "重新检测", action: onRetry)
+                PrimaryButton(palette: palette, title: L10n.s("Re-check"), action: onRetry)
             }
         }
     }
@@ -159,15 +159,15 @@ struct CodexTroubleshootView: View {
     var body: some View {
         GuideScaffold(
             palette: palette,
-            title: "codex 状态不正常",
+            title: L10n.s("codex is in an abnormal state"),
             subtitle: status.summary
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("在终端里跑 codex login status 看原始输出，按提示处理后再重新检测。")
+                Text(L10n.s("Run codex login status in the terminal to read the raw output, follow the instructions, then press Re-check."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
                 CommandRow(palette: palette, command: "codex login status")
-                PrimaryButton(palette: palette, title: "重新检测", action: onRetry)
+                PrimaryButton(palette: palette, title: L10n.s("Re-check"), action: onRetry)
             }
         }
     }
@@ -218,7 +218,7 @@ struct CommandRow: View {
                 .foregroundColor(palette.color(for: .ink))
                 .textSelection(.enabled)
             Spacer(minLength: 0)
-            Button(copied ? "已复制" : "复制") {
+            Button(copied ? L10n.s("Copied") : L10n.s("Copy")) {
                 let pasteboard = NSPasteboard.general
                 pasteboard.clearContents()
                 pasteboard.setString(command, forType: .string)

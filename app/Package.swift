@@ -3,6 +3,8 @@ import PackageDescription
 
 let package = Package(
     name: "MuseLoop",
+    // 票 #81：本地化资源的默认语言。目录的 key 是英文原文，默认语言就是 en。
+    defaultLocalization: "en",
     platforms: [
         .macOS("13.4")
     ],
@@ -23,7 +25,10 @@ let package = Package(
                 .product(name: "SwiftTerm", package: "SwiftTerm")
             ],
             resources: [
-                .copy("Resources")
+                .copy("Resources"),
+                // 票 #81：Apple 的 String Catalog（.xcstrings）。process 才会把它编成
+                // 各语言的 .lproj/Localizable.strings，copy 只是原样打包。
+                .process("Localization")
             ]
         ),
         // App 本体：SwiftUI 界面。

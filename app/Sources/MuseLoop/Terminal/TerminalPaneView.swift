@@ -90,7 +90,7 @@ struct TerminalPaneView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             if let onClose {
-                Button("关掉", action: onClose)
+                Button(L10n.s("Turn off"), action: onClose)
                     .buttonStyle(.plain)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
@@ -99,22 +99,22 @@ struct TerminalPaneView: View {
     }
 
     private var statusText: String {
-        guard let session else { return "未连接" }
+        guard let session else { return L10n.s("Not connected") }
         switch session.state {
-        case .connecting: return "正在连接…"
-        case .streaming: return "实时输出中"
-        case .reconnecting(let attempt, _): return "重连中（第 " + String(attempt) + " 次）"
-        case .failed: return "已断开"
+        case .connecting: return L10n.s("Connecting…")
+        case .streaming: return L10n.s("Live output")
+        case .reconnecting(let attempt, _): return L10n.s("Reconnecting (attempt ") + String(attempt) + L10n.s(")")
+        case .failed: return L10n.s("Disconnected")
         }
     }
 
     private var inputBar: some View {
         HStack(spacing: 6) {
-            TextField("在这里打字，回车送进 agent", text: $draft)
+            TextField(L10n.s("Type here; press Return to send it to the agent"), text: $draft)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11, design: .monospaced))
                 .onSubmit(send)
-            Button("发送", action: send)
+            Button(L10n.s("Send"), action: send)
                 .font(.system(size: 11, weight: .semibold))
                 .disabled(draft.isEmpty || session == nil)
         }

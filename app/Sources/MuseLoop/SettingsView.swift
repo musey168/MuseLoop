@@ -37,10 +37,10 @@ struct SettingsView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("设置")
+            Text(L10n.s("Settings"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text("改 CAO 发现 agent、记忆与技能的目录。保存后 CAO 立刻按新配置工作。")
+            Text(L10n.s("Change the directories where CAO discovers agents, memory and skills. CAO works with the new configuration right after saving."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
         }
@@ -64,15 +64,14 @@ struct SettingsView: View {
     // MARK: - agent 目录
 
     private var agentSection: some View {
-        section("agent 目录", "CAO 在这些目录里扫描 agent profile。停用的目录只是跳过扫描，不会被删掉。") {
+        section(L10n.s("Agent directories"), L10n.s("CAO scans agent profiles in these directories. A disabled directory is only skipped, never deleted.")) {
             ForEach(model.providers, id: \.self) { provider in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(provider)
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundColor(palette.color(for: .ink))
                         .frame(width: 110, alignment: .leading)
-                    TextField(
-                        "目录绝对路径",
+                    TextField(L10n.s("Absolute directory path"),
                         text: Binding(
                             get: { model.providerDirInputs[provider] ?? "" },
                             set: { model.providerDirInputs[provider] = $0 }
@@ -80,8 +79,7 @@ struct SettingsView: View {
                     )
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11, design: .monospaced))
-                    Toggle(
-                        "停用",
+                    Toggle(L10n.s("Disable"),
                         isOn: Binding(
                             // 停用状态跟着「已保存的目录」走：输入框里还没保存的改动不算数。
                             get: { model.agentDirs.isDisabled(model.agentDirs.directory(for: provider)) },
@@ -94,7 +92,7 @@ struct SettingsView: View {
             }
 
             dirList(
-                title: "额外目录",
+                title: L10n.s("Extra directories"),
                 dirs: model.agentDirs.extraDirs,
                 input: $model.agentExtraDirInput,
                 placeholder: "/path/to/agent-profiles",
@@ -103,25 +101,25 @@ struct SettingsView: View {
                 onRemove: { model.removeAgentExtraDir($0) }
             )
 
-            saveButton("保存 agent 目录") { model.saveAgentDirs() }
+            saveButton(L10n.s("Save agent directories")) { model.saveAgentDirs() }
         }
     }
 
     // MARK: - 记忆目录
 
     private var memorySection: some View {
-        section("记忆目录", "CAO 的记忆数据目录由 CAO 主目录决定（运行时改不了）；这里改的是记忆库目录与记忆开关。") {
+        section(L10n.s("Memory directory"), L10n.s("CAO's memory data directory is decided by the CAO home directory (it cannot be changed at runtime); what you change here is the memory store directory and the memory switch.")) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("记忆库目录")
+                Text(L10n.s("Memory store directory"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                     .frame(width: 110, alignment: .leading)
-                TextField("留空表示不用记忆库", text: $model.vaultRootInput)
+                TextField(L10n.s("Empty means no memory store"), text: $model.vaultRootInput)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11, design: .monospaced))
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("记忆数据目录")
+                Text(L10n.s("Memory data directory"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                     .frame(width: 110, alignment: .leading)
@@ -130,13 +128,13 @@ struct SettingsView: View {
                     .foregroundColor(palette.color(for: .muted))
                     .textSelection(.enabled)
             }
-            Toggle("记忆总开关", isOn: $model.memoryEnabledInput)
+            Toggle(L10n.s("Master memory switch"), isOn: $model.memoryEnabledInput)
                 .font(.system(size: 11))
-            Toggle("workflow 自学习", isOn: $model.learningEnabledInput)
+            Toggle(L10n.s("Workflow self-learning"), isOn: $model.learningEnabledInput)
                 .font(.system(size: 11))
             HStack(spacing: 8) {
-                saveButton("保存记忆目录") { model.saveMemoryDirectory() }
-                saveButton("保存记忆开关") { model.saveMemorySwitches() }
+                saveButton(L10n.s("Save the memory directory")) { model.saveMemoryDirectory() }
+                saveButton(L10n.s("Save the memory switch")) { model.saveMemorySwitches() }
             }
         }
     }
@@ -144,9 +142,9 @@ struct SettingsView: View {
     // MARK: - 技能目录
 
     private var skillSection: some View {
-        section("技能目录", "CAO 从这些目录里加载技能。全局技能目录由服务端固定，只能看不能改。") {
+        section(L10n.s("Skill directories"), L10n.s("CAO loads skills from these directories. The global skill directory is fixed by the server and is read-only.")) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("全局技能目录")
+                Text(L10n.s("Global skill directory"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                     .frame(width: 110, alignment: .leading)
@@ -156,13 +154,13 @@ struct SettingsView: View {
                     .textSelection(.enabled)
             }
             dirList(
-                title: "额外目录",
+                title: L10n.s("Extra directories"),
                 dirs: model.skillDirs.extraDirs,
                 input: $model.skillExtraDirInput,
                 placeholder: "/path/to/skills",
                 onRemove: { model.removeSkillExtraDir($0) }
             )
-            saveButton("保存技能目录") { model.saveSkillDirs() }
+            saveButton(L10n.s("Save skill directories")) { model.saveSkillDirs() }
         }
     }
 
@@ -203,7 +201,7 @@ struct SettingsView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .muted))
             if dirs.isEmpty {
-                Text("（没有）")
+                Text(L10n.s(" (none)"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -215,8 +213,7 @@ struct SettingsView: View {
                         .textSelection(.enabled)
                     Spacer()
                     if let disabledDirs, let onToggleDisabled {
-                        Toggle(
-                            "停用",
+                        Toggle(L10n.s("Disable"),
                             isOn: Binding(
                                 get: { disabledDirs.contains(dir) },
                                 set: { _ in onToggleDisabled(dir) }
@@ -225,7 +222,7 @@ struct SettingsView: View {
                         .labelsHidden()
                         .toggleStyle(.checkbox)
                     }
-                    Button("移除") { onRemove(dir) }
+                    Button(L10n.s("Remove #2")) { onRemove(dir) }
                         .font(.system(size: 11))
                 }
             }
@@ -238,7 +235,7 @@ struct SettingsView: View {
     /// 保存按钮。
     private func saveButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(model.isSaving ? "保存中…" : title)
+            Text(model.isSaving ? L10n.s("Saving…") : title)
                 .font(.system(size: 11))
         }
         .disabled(model.isSaving)

@@ -46,11 +46,11 @@ struct TerminalDetailView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") { model.retry() }
+                Button(L10n.s("Retry")) { model.retry() }
                     .font(.system(size: 12, weight: .semibold))
             }
             if case .reconnecting = model.state {
-                Text("断线了，正在自动重连。这期间打的字会排队，连上以后补发。")
+                Text(L10n.s("The connection dropped and is reconnecting automatically. What you type meanwhile is queued and sent once it is back."))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                     .fixedSize(horizontal: false, vertical: true)
@@ -89,7 +89,7 @@ struct TerminalDetailView: View {
                 .foregroundColor(palette.color(for: .muted))
             // 画面从哪儿来的：回看（hc 屏幕 / CAO 文字记录）还是实时流。
             if let restoredFrom = model.restoredFrom, !restoredFrom.isEmpty, restoredFrom != "none" {
-                Text("画面来自" + Self.sourceLabel(restoredFrom))
+                Text(L10n.s("Screen from") + Self.sourceLabel(restoredFrom))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -97,9 +97,9 @@ struct TerminalDetailView: View {
             // 保活：让这个 terminal 在丢失之后原地恢复（herdr-core 的 keep）。
             KeepSwitch(target: .caoTerminalID(terminal.id), palette: palette)
             // 输出查看器（票 #16）：看原始输出与指定范围的历史。
-            Button("查看输出") { showsOutputViewer = true }
+            Button(L10n.s("View output")) { showsOutputViewer = true }
                 .font(.system(size: 11, weight: .semibold))
-            Text(String(output.totalBytes) + " 字节")
+            Text(output.totalBytes.formatted(.number) + L10n.s(" bytes"))
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
         }
@@ -107,20 +107,20 @@ struct TerminalDetailView: View {
 
     private var statusText: String {
         switch model.state {
-        case .connecting: return "正在连接…"
-        case .streaming: return "实时输出中"
+        case .connecting: return L10n.s("Connecting…")
+        case .streaming: return L10n.s("Live output")
         case .reconnecting(let attempt, let delay):
-            return "重连中（第 " + String(attempt) + " 次，"
-                + String(format: "%.1f", delay) + " 秒后）"
-        case .failed: return "已断开"
+            return L10n.s("Reconnecting (attempt ") + String(attempt) + L10n.s(" times, ")
+                + String(format: "%.1f", delay) + L10n.s(" seconds later)")
+        case .failed: return L10n.s("Disconnected")
         }
     }
 
     /// 回看来源的中文说法。
     static func sourceLabel(_ source: String) -> String {
         switch source {
-        case "hc-screen": return "herdr-core 屏幕回看"
-        case "cao-transcript": return "CAO 文字记录"
+        case "hc-screen": return L10n.s("herdr-core screen review")
+        case "cao-transcript": return L10n.s("CAO text log")
         default: return source
         }
     }
@@ -128,11 +128,11 @@ struct TerminalDetailView: View {
     /// 输入栏：既能打字直接送进 agent，也能点终端画面用键盘敲。
     private var inputBar: some View {
         HStack(spacing: 8) {
-            TextField("在这里打字，回车送进 agent", text: $draft)
+            TextField(L10n.s("Type here; press Return to send it to the agent"), text: $draft)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12, design: .monospaced))
                 .onSubmit(sendDraft)
-            Button("发送", action: sendDraft)
+            Button(L10n.s("Send"), action: sendDraft)
                 .font(.system(size: 12, weight: .semibold))
                 .disabled(draft.isEmpty)
             if let size = model.sentSize {
@@ -141,7 +141,7 @@ struct TerminalDetailView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             if model.queuedInputCount > 0 {
-                Text("排队 " + String(model.queuedInputCount) + " 帧")
+                Text(L10n.s("Queued ") + String(model.queuedInputCount) + L10n.s(" frames"))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(palette.color(for: .muted))
             }

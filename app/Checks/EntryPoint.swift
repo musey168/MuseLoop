@@ -104,6 +104,11 @@ struct MuseLoopChecksMain {
             DependencyInventoryChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--localization") {
+            // 只跑本地化检查（票 #81）：视图层不许有硬编码中文，目录要完整。
+            LocalizationChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--cli-layer") {
             // 只跑命令行子进程层与系统页框架的检查。
             CLIChecks.run(runner)
@@ -342,6 +347,8 @@ struct MuseLoopChecksMain {
         ExecFileChecks.run(runner)
         // 票 #44 的终端映射检查也是真实行为检查，一并保留。
         TerminalMapChecks.run(runner)
+        // 票 #81：本地化检查（视图层不许有硬编码中文，String Catalog 要完整）。
+        LocalizationChecks.run(runner)
         // 票 #51 第 2、4、5、6 条：静默失败专项（非法 UTF-8 提示、孤儿终端、HTTP 并发、帧的记账）。
         SilentFailure51bChecks.run(runner)
         // 票 #47 的模板与 keep 检查也是真实行为检查，一并保留。

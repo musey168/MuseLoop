@@ -34,15 +34,15 @@ struct SystemPageView: View {
 
         var title: String {
             switch self {
-            case .commands: return "命令"
-            case .info: return "信息"
-            case .health: return "健康"
-            case .operations: return "运维"
+            case .commands: return L10n.s("Command")
+            case .info: return L10n.s("Info")
+            case .health: return L10n.s("Health")
+            case .operations: return L10n.s("Operations")
             case .fleet: return "fleet"
             case .orchestration: return "shell"
-            case .environment: return "环境变量"
-            case .configuration: return "配置"
-            case .decisions: return "启动决定"
+            case .environment: return L10n.s("Environment variables")
+            case .configuration: return L10n.s("Configuration")
+            case .decisions: return L10n.s("Launch decision")
             }
         }
     }
@@ -120,10 +120,10 @@ struct SystemPageView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("系统页")
+            Text(L10n.s("System"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text("CAO 命令行独有能力：服务端没有对应接口，这里起 cao 子进程跑，输出是纯文本。")
+            Text(L10n.s("CAO command-line only capability: the server has no matching API, so this runs a cao subprocess and the output is plain text."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
         }
@@ -170,7 +170,7 @@ struct SystemPageView: View {
                         .foregroundColor(palette.color(for: .muted))
                 }
                 Spacer()
-                Button(model.state == .running ? "跑着…" : "运行") {
+                Button(model.state == .running ? L10n.s("Running… #2") : L10n.s("Run #2")) {
                     model.runSelected()
                 }
                 .font(.system(size: 12))
@@ -180,13 +180,13 @@ struct SystemPageView: View {
             if let message = model.state.failureMessage {
                 failureBox(message)
             } else if model.state == .running {
-                Text("正在跑 cao 子进程…")
+                Text(L10n.s("Running the cao subprocess…"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else if let parsed = model.parsed {
                 outputBody(parsed)
             } else {
-                Text("还没跑过命令。")
+                Text(L10n.s("No command has been run yet."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -199,13 +199,13 @@ struct SystemPageView: View {
         VStack(alignment: .leading, spacing: 6) {
             if let result = model.result {
                 HStack(spacing: 10) {
-                    Text("退出码 " + String(result.exitCode))
+                    Text(L10n.s("Exit code ") + String(result.exitCode))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(palette.color(for: result.succeeded ? .brandBlue : .ink))
                     Text(String(format: "%.0f ms", result.duration * 1000))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
-                    Text("解析形态：" + parsed.format.rawValue)
+                    Text(L10n.s("Parsed shape: ") + parsed.format.rawValue)
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
@@ -249,15 +249,15 @@ struct SystemPageView: View {
     private var environmentPane: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                TextField("变量名", text: $settingsModel.environmentKey)
+                TextField(L10n.s("Variable name"), text: $settingsModel.environmentKey)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 200)
-                TextField("值", text: $settingsModel.environmentValue)
+                TextField(L10n.s("Value"), text: $settingsModel.environmentValue)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 220)
-                Button("写入") { settingsModel.setEnvironmentVariable() }
-                Button("刷新") { settingsModel.refreshEnvironment() }
-                if settingsModel.isBusy { Text("跑着…").font(.system(size: 11)) }
+                Button(L10n.s("Write")) { settingsModel.setEnvironmentVariable() }
+                Button(L10n.s("Refresh")) { settingsModel.refreshEnvironment() }
+                if settingsModel.isBusy { Text(L10n.s("Running… #2")).font(.system(size: 11)) }
             }
             settingsResultBar
             VStack(alignment: .leading, spacing: 2) {
@@ -271,7 +271,7 @@ struct SystemPageView: View {
                             .foregroundColor(palette.color(for: .muted))
                             .textSelection(.enabled)
                         Spacer()
-                        Button("删除") { settingsModel.unsetEnvironmentVariable(key: item.key) }
+                        Button(L10n.s("Delete #2")) { settingsModel.unsetEnvironmentVariable(key: item.key) }
                             .font(.system(size: 11))
                     }
                 }
@@ -285,17 +285,17 @@ struct SystemPageView: View {
     private var configurationPane: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                TextField("配置键，例如 logging.level", text: $settingsModel.configurationKey)
+                TextField(L10n.s("Configuration key, for example logging.level"), text: $settingsModel.configurationKey)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 240)
-                TextField("值", text: $settingsModel.configurationValue)
+                TextField(L10n.s("Value"), text: $settingsModel.configurationValue)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 200)
-                Button("写入") { settingsModel.setConfiguration() }
-                Button("刷新") { settingsModel.refreshConfiguration() }
-                if settingsModel.isBusy { Text("跑着…").font(.system(size: 11)) }
+                Button(L10n.s("Write")) { settingsModel.setConfiguration() }
+                Button(L10n.s("Refresh")) { settingsModel.refreshConfiguration() }
+                if settingsModel.isBusy { Text(L10n.s("Running… #2")).font(.system(size: 11)) }
             }
-            Text("受保护的关键配置（终端后端、agents 目录、memory 设置、skills 目录）不给写入口。")
+            Text(L10n.s("Protected key settings (terminal backend, agents directory, memory settings, skills directory) have no write entry."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             settingsResultBar
@@ -321,21 +321,21 @@ struct SystemPageView: View {
     private var decisionsPane: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Picker("决策点", selection: $settingsModel.decisionPoint) {
+                Picker(L10n.s("Decision point"), selection: $settingsModel.decisionPoint) {
                     ForEach(CAODecisionOperations.points, id: \.self) { point in
                         Text(point).tag(point)
                     }
                 }
                 .frame(width: 180)
-                Picker("状态", selection: $settingsModel.decisionState) {
+                Picker(L10n.s("Status"), selection: $settingsModel.decisionState) {
                     ForEach(CAODecisionOperations.states, id: \.self) { state in
                         Text(state).tag(state)
                     }
                 }
                 .frame(width: 140)
-                Button("写入") { settingsModel.applyDecision() }
-                Button("刷新") { settingsModel.refreshDecisions() }
-                if settingsModel.isBusy { Text("跑着…").font(.system(size: 11)) }
+                Button(L10n.s("Write")) { settingsModel.applyDecision() }
+                Button(L10n.s("Refresh")) { settingsModel.refreshDecisions() }
+                if settingsModel.isBusy { Text(L10n.s("Running… #2")).font(.system(size: 11)) }
             }
             settingsResultBar
             VStack(alignment: .leading, spacing: 2) {
@@ -355,7 +355,7 @@ struct SystemPageView: View {
                     }
                 }
                 if let halted = settingsModel.decisionStatus?.halted, halted {
-                    Text("当前处于全局停手状态。")
+                    Text(L10n.s("The global stop state is active."))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .ink))
                 }
@@ -383,7 +383,7 @@ struct SystemPageView: View {
     /// 失败盒：退出码与 stderr 原文都在，不隐藏。
     private func failureBox(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("操作失败")
+            Text(L10n.s("Operation failed"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Text(message)

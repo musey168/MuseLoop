@@ -20,8 +20,8 @@ final class SystemOpsModel: ObservableObject {
 
         var title: String {
             switch self {
-            case .all: return "全部 session"
-            case .session: return "指定 session"
+            case .all: return L10n.s("All sessions")
+            case .session: return L10n.s("Specify session")
             }
         }
     }
@@ -72,7 +72,7 @@ final class SystemOpsModel: ObservableObject {
         let operations = self.operations
         self.run {
             let info = try operations.info()
-            return (message: "读到编排信息", failure: nil, info: info)
+            return (message: L10n.s("Read the orchestration info"), failure: nil, info: info)
         }
     }
 
@@ -87,7 +87,7 @@ final class SystemOpsModel: ObservableObject {
         case .session:
             let name = self.shutdownSessionName.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else {
-                self.lastFailure = "指定 session 时要先填 CAO session 名"
+                self.lastFailure = L10n.s("Fill in the CAO session name before specifying a session")
                 return
             }
             scope = .session(name)
@@ -170,7 +170,7 @@ final class SystemOpsModel: ObservableObject {
         Logger.shared.log(
             .error,
             "systempage.ops.failed",
-            "系统页运维操作失败：" + Self.describe(error),
+            L10n.s("The operations action on the system page failed: ") + Self.describe(error),
             fields: ["subject": "cao-cli"]
         )
     }
@@ -178,7 +178,7 @@ final class SystemOpsModel: ObservableObject {
     /// 命令成功后给用户看的一句话：命令原文优先，空了就说「完成」。
     nonisolated private static func message(of result: CAOCLIResult) -> String {
         let text = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? "完成" : text
+        return text.isEmpty ? L10n.s("Done") : text
     }
 
     /// 把错误翻成人话。

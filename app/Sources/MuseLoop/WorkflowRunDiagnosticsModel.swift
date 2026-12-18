@@ -55,7 +55,7 @@ final class WorkflowRunDiagnosticsModel: ObservableObject {
     func exportWithSavePanel() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = CAODiagnosticsExporter.fileName(runID: runID)
-        panel.title = "导出诊断包"
+        panel.title = L10n.s("Export diagnostics bundle")
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -70,7 +70,7 @@ final class WorkflowRunDiagnosticsModel: ObservableObject {
         Logger.shared.log(
             .info,
             "workflow.diagnostics.exported",
-            "诊断包已导出：" + exported.path,
+            L10n.s("Diagnostics bundle exported: ") + exported.path,
             fields: ["subject": "cao-server", "run_id": self.runID, "path": exported.path]
         )
     }
@@ -82,7 +82,7 @@ final class WorkflowRunDiagnosticsModel: ObservableObject {
         Logger.shared.log(
             .error,
             "workflow.diagnostics.failed",
-            "导出诊断包失败：" + (self.errorMessage ?? ""),
+            L10n.s("Failed to export the diagnostics bundle: ") + (self.errorMessage ?? ""),
             fields: ["subject": "cao-server", "run_id": self.runID]
         )
     }

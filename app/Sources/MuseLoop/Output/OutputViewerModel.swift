@@ -129,8 +129,8 @@ final class OutputViewerModel: ObservableObject {
                 if !range.data.isEmpty {
                     await MainActor.run {
                         self?.rangeText = range.data
-                        self?.rangeSource = "服务端范围读取：偏移 " + String(range.offset)
-                            + "，读了 " + String(range.byteCount) + " 字节"
+                        self?.rangeSource = L10n.s("Server range read: offset ") + String(range.offset)
+                            + L10n.s(", read ") + range.byteCount.formatted(.number) + L10n.s(" bytes")
                     }
                     return
                 }
@@ -138,8 +138,8 @@ final class OutputViewerModel: ObservableObject {
                 let sliced = OutputDisplay.slice(from: localText, offset: offset, length: length)
                 await MainActor.run {
                     self?.rangeText = sliced
-                    self?.rangeSource = "服务端没有这段 terminal 的日志文件，改为在读到的输出里本地切片："
-                        + "偏移 " + String(offset) + "，" + String(sliced.utf8.count) + " 字节"
+                    self?.rangeSource = L10n.s("The server has no log file for this terminal, so the slice is taken locally from the output that was read: ")
+                        + L10n.s("Offset ") + offset.formatted(.number) + L10n.s(",  #2") + sliced.utf8.count.formatted(.number) + L10n.s(" bytes")
                 }
             } catch {
                 let text = Self.describe(error)
@@ -171,7 +171,7 @@ final class OutputViewerModel: ObservableObject {
         logger.log(
             .info,
             "output.viewer.loaded",
-            "读到了 terminal 的输出",
+            L10n.s("Read the terminal output"),
             fields: [
                 "subject": terminalID,
                 "mode": payload.mode,

@@ -40,18 +40,18 @@ struct MuseLoopApp: App {
         // 启动就记一条：发生了什么、影响谁、从哪查，都在这一条里。
         let launch = Logger.shared.beginRequest(
             "app.launch",
-            "MuseLoop 启动",
+            L10n.s("MuseLoop started"),
             fields: ["subject": "museloop-app", "pid": String(ProcessInfo.processInfo.processIdentifier)]
         )
         if CommandLine.arguments.contains("--self-check") {
-            launch.log(.info, "app.self_check", "跑自检后退出", fields: ["subject": "museloop-app"])
+            launch.log(.info, "app.self_check", L10n.s("Exit after running the self-check"), fields: ["subject": "museloop-app"])
             print(SelfCheckReport.json())
             exit(0)
         }
         if CommandLine.arguments.contains("--codex-status") {
             // 命令行跑一次真实检测并打印 JSON，供打包后的 App 自检与验收使用。
             let status = CodexDetector().detect()
-            launch.log(.info, "codex.detect.cli", "命令行检测 codex 安装与登录状态", fields: ["subject": "codex"])
+            launch.log(.info, "codex.detect.cli", L10n.s("The command line detects the codex installation and sign-in state"), fields: ["subject": "codex"])
             print(SelfCheckReport.codexJSON(status))
             exit(0)
         }
@@ -61,7 +61,7 @@ struct MuseLoopApp: App {
                 launch.log(
                     .info,
                     "app.window_check",
-                    "窗口自检完成",
+                    L10n.s("The window self-check finished"),
                     fields: [
                         "subject": "museloop-app",
                         "title": summary.succeeded ? MainWindow.title : "wrong"
@@ -595,10 +595,10 @@ enum NewSessionSelfCheck {
             let profiles = try catalog.fetchProfiles()
             let providers = try catalog.fetchProviders()
             guard let profile = profiles.first(where: { $0.loadable }) ?? profiles.first else {
-                return failure("没有可用 profile")
+                return failure(L10n.s("No profile is available"))
             }
             guard let provider = providers.first(where: { $0.installed }) else {
-                return failure("本机没有装好的 provider")
+                return failure(L10n.s("No provider is installed on this machine"))
             }
             let detail = try catalog.fetchProfileDetail(name: profile.name)
             let options = try catalog.fetchModelOptions(profileName: profile.name)
@@ -640,7 +640,7 @@ enum NewSessionSelfCheck {
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         }
         guard !model.profiles.isEmpty, !model.providers.isEmpty else {
-            return failure(model.errorMessage ?? "没有读到 profile 或 provider")
+            return failure(model.errorMessage ?? L10n.s("No profile or provider was read"))
         }
         model.create()
         let createDeadline = Date().addingTimeInterval(600)
@@ -648,7 +648,7 @@ enum NewSessionSelfCheck {
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
         guard let created = model.createdSession else {
-            return failure(model.errorMessage ?? "没建成")
+            return failure(model.errorMessage ?? L10n.s("Creation failed"))
         }
         // 收尾：真实删掉。
         let client = CAOClient.fromEnvironment()

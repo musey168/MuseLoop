@@ -43,7 +43,7 @@ struct MachineListView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Spacer()
-            Button("刷新") {
+            Button(L10n.s("Refresh")) {
                 model.refresh()
             }
             .font(.system(size: 12))
@@ -55,16 +55,16 @@ struct MachineListView: View {
     private var addForm: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                field("ssh 目标", text: $target, placeholder: "vps 或 can@10.0.0.7")
-                field("名字", text: $name, placeholder: "本机怎么称呼它")
-                field("对端 hc session", text: $session, placeholder: "默认即可")
+                field(L10n.s("SSH target"), text: $target, placeholder: L10n.s("vps or can@10.0.0.7"))
+                field(L10n.s("Name"), text: $name, placeholder: L10n.s("What this machine calls it"))
+                field(L10n.s("Peer hc session"), text: $session, placeholder: L10n.s("The default is fine"))
             }
             HStack(spacing: 6) {
-                field("via 命令（可选，替代 ssh）", text: $via, placeholder: "sh -c")
-                Toggle("短命", isOn: $isTemporary)
+                field(L10n.s("via command (optional, replaces ssh)"), text: $via, placeholder: "sh -c")
+                Toggle(L10n.s("Short-lived"), isOn: $isTemporary)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
-                Button("添加 machine") {
+                Button(L10n.s("Add machine")) {
                     model.add(
                         target: target.trimmingCharacters(in: .whitespacesAndNewlines),
                         name: name.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -113,32 +113,32 @@ struct MachineListView: View {
     private var content: some View {
         switch model.state {
         case .idle:
-            Text("还没读列表")
+            Text(L10n.s("List not loaded yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读 machine 列表…")
+            Text(L10n.s("Reading the machine list…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
-                Text("还没有 machine")
+                Text(L10n.s("No machine yet"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("herdr-core 起来了，但没记住任何别的机器。上面填一台就能加进来。")
+                Text(L10n.s("herdr-core is up but it does not know any other machine yet. Fill one in above to add it."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到 machine 列表")
+                Text(L10n.s("Cannot read the machine list"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -159,7 +159,7 @@ struct MachineListView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 if machine.temporary {
-                    Text("短命")
+                    Text(L10n.s("Short-lived"))
                         .font(.system(size: 10))
                         .foregroundColor(palette.color(for: .muted))
                         .padding(.horizontal, 4)
@@ -171,18 +171,18 @@ struct MachineListView: View {
                         .foregroundColor(palette.color(for: .muted))
                 }
                 Spacer()
-                Button("连接") {
+                Button(L10n.s("Connect")) {
                     model.connect(name: machine.name)
                 }
                 .font(.system(size: 11))
                 .disabled(model.busyAction != nil)
-                Button("重命名") {
+                Button(L10n.s("Rename")) {
                     renamingMachine = machine.name
                     renameText = machine.name
                 }
                 .font(.system(size: 11))
                 .disabled(model.busyAction != nil)
-                Button("移除") {
+                Button(L10n.s("Remove #2")) {
                     model.remove(name: machine.name)
                 }
                 .font(.system(size: 11))
@@ -203,10 +203,10 @@ struct MachineListView: View {
     /// 重命名就地编辑：名字改完点确定就生效。
     private func renameEditor(machine: HCMachine) -> some View {
         HStack(spacing: 6) {
-            TextField("新名字", text: $renameText)
+            TextField(L10n.s("New name"), text: $renameText)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11))
-            Button("确定") {
+            Button(L10n.s("Confirm")) {
                 let newName = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
                 renamingMachine = nil
                 if !newName.isEmpty, newName != machine.name {
@@ -215,7 +215,7 @@ struct MachineListView: View {
             }
             .font(.system(size: 11))
             .disabled(model.busyAction != nil || renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            Button("取消") {
+            Button(L10n.s("Cancel")) {
                 renamingMachine = nil
             }
             .font(.system(size: 11))

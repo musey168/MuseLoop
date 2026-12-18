@@ -59,7 +59,7 @@ final class HealthPanelModel: ObservableObject {
                     Logger.shared.log(
                         .warn,
                         "health_panel.failed",
-                        "health 面板探活失败",
+                        L10n.s("The health panel probe failed"),
                         fields: [
                             "subject": "cao-server",
                             "cause": message

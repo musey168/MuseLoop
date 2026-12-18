@@ -153,12 +153,12 @@ final class MemoryPanelModel: ObservableObject {
                 try result.data.write(to: url, options: .atomic)
                 DispatchQueue.main.async {
                     self?.isExporting = false
-                    self?.actionMessage = "已导出 " + result.filename + "（" + String(result.data.count) + " 字节"
-                        + (shouldRedact ? "，已按服务端 redact 参数脱敏" : "，未脱敏") + "）到 " + url.path
+                    self?.actionMessage = L10n.s("Exported ") + result.filename + L10n.s("(") + result.data.count.formatted(.number) + L10n.s(" bytes")
+                        + (shouldRedact ? L10n.s(", redacted according to the server redact parameters") : L10n.s(", not redacted")) + L10n.s(") to ") + url.path
                     Logger.shared.log(
                         .info,
                         "memory.export.done",
-                        "导出 memory 归档",
+                        L10n.s("Export memory archive"),
                         fields: [
                             "subject": "cao-server",
                             "scope": result.scope,
@@ -171,7 +171,7 @@ final class MemoryPanelModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.isExporting = false
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "导出 memory", error: error)
+                    self?.logFailure(action: L10n.s("Export memory"), error: error)
                 }
             }
         }
@@ -211,11 +211,11 @@ final class MemoryPanelModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.isDeleting = false
                     self?.removeEntry(key: key, scope: scope, scopeID: scopeID)
-                    self?.actionMessage = "已删除记忆 " + key + "（" + scope + "）。删除不可恢复。"
+                    self?.actionMessage = L10n.s("Deleted memory ") + key + L10n.s("(") + scope + L10n.s("). The deletion cannot be undone.")
                     Logger.shared.log(
                         .info,
                         "memory.delete.done",
-                        "删除 memory",
+                        L10n.s("Delete memory"),
                         fields: [
                             "subject": "cao-server",
                             "key": key,
@@ -227,8 +227,8 @@ final class MemoryPanelModel: ObservableObject {
             } catch {
                 DispatchQueue.main.async {
                     self?.isDeleting = false
-                    self?.actionErrorMessage = "删不掉 " + key + "：" + Self.describe(error)
-                    self?.logFailure(action: "删除 memory", error: error)
+                    self?.actionErrorMessage = L10n.s("Cannot delete ") + key + L10n.s(": ") + Self.describe(error)
+                    self?.logFailure(action: L10n.s("Delete memory"), error: error)
                 }
             }
         }
@@ -271,7 +271,7 @@ final class MemoryPanelModel: ObservableObject {
         Logger.shared.log(
             .info,
             "memory.list.refreshed",
-            "读到 CAO memory 列表",
+            L10n.s("Read the CAO memory list"),
             fields: [
                 "subject": "cao-server",
                 "count": String(entries.count)
@@ -288,7 +288,7 @@ final class MemoryPanelModel: ObservableObject {
         Logger.shared.log(
             .info,
             "memory.search.done",
-            "搜到 CAO memory",
+            L10n.s("Found in CAO memory"),
             fields: [
                 "subject": "cao-server",
                 "query": searchText.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -318,7 +318,7 @@ final class MemoryPanelModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "memory.list.failed",
-                "读取 CAO memory 列表失败：" + message,
+                L10n.s("Failed to read the CAO memory list: ") + message,
                 fields: ["subject": "cao-server"]
             )
         }
@@ -330,7 +330,7 @@ final class MemoryPanelModel: ObservableObject {
         Logger.shared.log(
             .error,
             "memory.action.failed",
-            action + "失败：" + message,
+            action + L10n.s("Failed: ") + message,
             fields: ["subject": "cao-server", "action": action]
         )
     }

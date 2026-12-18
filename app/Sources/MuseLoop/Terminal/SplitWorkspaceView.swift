@@ -27,7 +27,7 @@ struct SplitWorkspaceView: View {
     /// 工具栏：格数切换 + 打开 terminal。
     private var toolbar: some View {
         HStack(spacing: 8) {
-            Text("分屏工作区")
+            Text(L10n.s("Split workspace"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             ForEach(PaneCount.allCases, id: \.self) { count in
@@ -41,7 +41,7 @@ struct SplitWorkspaceView: View {
             Divider()
             terminalMenu
             Spacer()
-            Text("当前 " + String(model.layout.count.rawValue) + " 格 · 焦点第 " + String(model.layout.focused + 1) + " 格")
+            Text(L10n.s("Current ") + String(model.layout.count.rawValue) + L10n.s(" pane · focus #") + String(model.layout.focused + 1) + L10n.s(" pane"))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
         }
@@ -51,16 +51,16 @@ struct SplitWorkspaceView: View {
     private var terminalMenu: some View {
         Menu {
             if model.terminals.isEmpty {
-                Text("还没有 terminal")
+                Text(L10n.s("No terminal yet"))
             }
             ForEach(model.terminals) { terminal in
                 Menu(terminal.agentProfile + " · " + String(terminal.id.prefix(8))) {
-                    Button("分屏打开") { model.open(terminal, split: true) }
-                    Button("在当前格打开") { model.open(terminal, split: false) }
+                    Button(L10n.s("Open in a split pane")) { model.open(terminal, split: true) }
+                    Button(L10n.s("Open in the current pane")) { model.open(terminal, split: false) }
                 }
             }
         } label: {
-            Text("打开 terminal")
+            Text(L10n.s("Open terminal"))
                 .font(.system(size: 12))
         }
     }
@@ -113,10 +113,10 @@ struct SplitWorkspaceView: View {
     /// 空格子：说清楚这里是空的，并告诉用户怎么放 terminal 进来。
     private func emptyPane(index: Int) -> some View {
         VStack(spacing: 6) {
-            Text("第 " + String(index + 1) + " 格是空的")
+            Text(L10n.s("Step  #2") + String(index + 1) + L10n.s(" pane is empty"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text("从上面的菜单里选一个 terminal，分屏打开就能同屏看两个。")
+            Text(L10n.s("Pick a terminal from the menu above, then open it in a split pane to see both side by side."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
                 .fixedSize(horizontal: false, vertical: true)

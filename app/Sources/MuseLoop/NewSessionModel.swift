@@ -156,7 +156,7 @@ final class NewSessionModel: ObservableObject {
         Logger.shared.log(
             .info,
             "session.create.done",
-            "新建 CAO session 成功",
+            L10n.s("CAO session created"),
             fields: [
                 "subject": "cao-server",
                 "session": created.sessionName,
@@ -189,7 +189,7 @@ final class NewSessionModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "session.create.failed",
-                "新建 CAO session 失败：" + message,
+                L10n.s("Failed to create the CAO session: ") + message,
                 fields: ["subject": "cao-server"]
             )
         }

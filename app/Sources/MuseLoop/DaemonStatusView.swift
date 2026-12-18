@@ -22,7 +22,7 @@ struct DaemonStatusView: View {
                     .foregroundColor(palette.color(for: .ink))
                 Spacer()
                 if model.isWorking {
-                    Text("处理中…")
+                    Text(L10n.s("Working…"))
                         .font(.system(size: 12))
                         .foregroundColor(palette.color(for: .muted))
                 }
@@ -48,12 +48,12 @@ struct DaemonStatusView: View {
                     Text(state.displayName)
                         .font(.system(size: 13, design: .monospaced))
                         .foregroundColor(palette.color(for: .ink))
-                    Text(state.status == .healthy ? "运行中" : "已停止")
+                    Text(state.status == .healthy ? L10n.s("Running") : L10n.s("Stopped"))
                         .font(.system(size: 12, weight: state.status == .healthy ? .regular : .semibold))
                         .foregroundColor(palette.color(for: state.status == .healthy ? .muted : .ink))
                     Spacer()
                     if state.status != .healthy {
-                        Button("重新拉起") {
+                        Button(L10n.s("Start again")) {
                             model.restart(state.id)
                         }
                         .font(.system(size: 12))

@@ -149,7 +149,7 @@ final class SessionListModel: ObservableObject {
         Logger.shared.log(
             .info,
             "session.list.refreshed",
-            "读到 CAO session 与 terminal 列表",
+            L10n.s("Read the CAO session and terminal list"),
             fields: [
                 "subject": "cao-server",
                 "sessions": String(snapshot.sessions.count),
@@ -160,7 +160,7 @@ final class SessionListModel: ObservableObject {
             Logger.shared.log(
                 .info,
                 "terminal.map.refreshed",
-                "CAO terminal 与 herdr-core terminal 映射完成",
+                L10n.s("CAO terminal to herdr-core terminal mapping is complete"),
                 fields: [
                     "subject": "terminal-map",
                     "terminals": String(map.terminals.count),
@@ -208,7 +208,7 @@ final class SessionListModel: ObservableObject {
     /// 读到终端映射（票 #44）。
     private func apply(map: TerminalMapResult?) {
         self.map = map
-        self.mapErrorMessage = map == nil ? "没读到 herdr-core 的 terminal 列表，列表里暂时没有 hc 地址" : nil
+        self.mapErrorMessage = map == nil ? L10n.s("The herdr-core terminal list was not read, so it has no hc address yet") : nil
     }
 
     /// 读失败：保留上一次的内容，错误单独呈现。
@@ -232,7 +232,7 @@ final class SessionListModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "session.list.failed",
-                "读取 CAO session 列表失败：" + message,
+                L10n.s("Failed to read the CAO session list: ") + message,
                 fields: ["subject": "cao-server"]
             )
         }
@@ -271,7 +271,7 @@ final class SessionListModel: ObservableObject {
                         Logger.shared.log(
                             .warn,
                             "session.delete.deferred",
-                            "session " + name + " 已删除，残留收尾未完成",
+                            "session " + name + L10n.s(" deleted, cleanup did not finish"),
                             fields: [
                                 "subject": "cao-server",
                                 "session": name,
@@ -285,7 +285,7 @@ final class SessionListModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.deletingSessionName = nil
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "删除 session " + name, error: error)
+                    self?.logFailure(action: L10n.s("Deleted session ") + name, error: error)
                 }
             }
         }
@@ -303,12 +303,12 @@ final class SessionListModel: ObservableObject {
                 let saved = try client.updateDescription(terminalID: terminalID, description: description)
                 DispatchQueue.main.async {
                     self?.applyDescription(saved, terminalID: terminalID)
-                    self?.actionMessage = "已改好 " + String(terminalID.prefix(8)) + " 的描述"
+                    self?.actionMessage = L10n.s("Updated ") + String(terminalID.prefix(8)) + L10n.s(" description")
                 }
             } catch {
                 DispatchQueue.main.async {
                     self?.descriptionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "改 agent 描述 " + terminalID, error: error)
+                    self?.logFailure(action: L10n.s("Change agent description ") + terminalID, error: error)
                 }
             }
         }
@@ -358,7 +358,7 @@ final class SessionListModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "session.action.failed",
-                action + "失败：" + Self.describe(error),
+                action + L10n.s("Failed: ") + Self.describe(error),
                 fields: ["subject": "cao-server", "action": action]
             )
         }

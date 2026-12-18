@@ -46,11 +46,11 @@ struct ToolboxView: View {
     private var commandPanel: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("执行命令")
+                Text(L10n.s("Run command"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Spacer()
-                Button("执行") {
+                Button(L10n.s("Run")) {
                     model.runCommand(
                         commandLine: commandLine,
                         workingDirectory: workingDirectory.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -61,14 +61,14 @@ struct ToolboxView: View {
                 .font(.system(size: 12))
                 .disabled(model.isRunningCommand || commandLine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            field("命令", text: $commandLine, placeholder: "ls -la /tmp")
+            field(L10n.s("Command"), text: $commandLine, placeholder: "ls -la /tmp")
             HStack(spacing: 6) {
-                field("工作目录（可选）", text: $workingDirectory, placeholder: "/tmp")
-                field("machine（可选）", text: $machine, placeholder: "留空就是本机")
-                field("超时秒数（可选）", text: $timeoutText, placeholder: "60")
+                field(L10n.s("Working directory (optional)"), text: $workingDirectory, placeholder: "/tmp")
+                field(L10n.s("machine (optional)"), text: $machine, placeholder: L10n.s("Empty means this machine"))
+                field(L10n.s("Timeout in seconds (optional)"), text: $timeoutText, placeholder: "60")
             }
             if model.isRunningCommand {
-                Text("正在跑…")
+                Text(L10n.s("Running…"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -88,10 +88,10 @@ struct ToolboxView: View {
         if let result = model.lastResult {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text("退出码 " + ToolboxModel.exitCodeText(result))
+                    Text(L10n.s("Exit code ") + ToolboxModel.exitCodeText(result))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
-                    Text(String(result.durationMilliseconds) + " 毫秒")
+                    Text(result.durationMilliseconds.formatted(.number) + L10n.s(" ms"))
                         .font(.system(size: 10))
                         .foregroundColor(palette.color(for: .muted))
                     Spacer()
@@ -110,10 +110,10 @@ struct ToolboxView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !model.displayedOutput.isEmpty {
-                    outputBlock("输出", model.displayedOutput)
+                    outputBlock(L10n.s("Output"), model.displayedOutput)
                 }
                 if !model.displayedErrorOutput.isEmpty {
-                    outputBlock("错误输出", model.displayedErrorOutput)
+                    outputBlock(L10n.s("Error output"), model.displayedErrorOutput)
                 }
             }
             .padding(8)
@@ -142,16 +142,16 @@ struct ToolboxView: View {
     private var filePanel: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("文件")
+                Text(L10n.s("File"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Spacer()
-                Button("读取") {
+                Button(L10n.s("Read #3")) {
                     model.readFile(path: filePath.trimmingCharacters(in: .whitespacesAndNewlines))
                 }
                 .font(.system(size: 12))
                 .disabled(model.isWorkingWithFile || filePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button("保存") {
+                Button(L10n.s("Save")) {
                     model.writeFile(
                         path: filePath.trimmingCharacters(in: .whitespacesAndNewlines),
                         content: editedContent
@@ -159,7 +159,7 @@ struct ToolboxView: View {
                 }
                 .font(.system(size: 12))
                 .disabled(model.isWorkingWithFile || filePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button("替换") {
+                Button(L10n.s("Replace")) {
                     model.editFile(
                         path: filePath.trimmingCharacters(in: .whitespacesAndNewlines),
                         old: editOld,
@@ -169,12 +169,12 @@ struct ToolboxView: View {
                 .font(.system(size: 12))
                 .disabled(model.isWorkingWithFile || filePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            field("路径", text: $filePath, placeholder: "/tmp/notes.txt")
+            field(L10n.s("Path"), text: $filePath, placeholder: "/tmp/notes.txt")
             HStack(spacing: 6) {
-                field("替换的原文", text: $editOld, placeholder: "old")
-                field("换上的新文", text: $editNew, placeholder: "new")
+                field(L10n.s("Replaced text"), text: $editOld, placeholder: "old")
+                field(L10n.s("New text"), text: $editNew, placeholder: "new")
             }
-            Text("文件内容（" + String(model.fileLineCount) + " 行）")
+            Text(L10n.s("File content (") + String(model.fileLineCount) + L10n.s(" lines)"))
                 .font(.system(size: 10))
                 .foregroundColor(palette.color(for: .muted))
             TextEditor(text: $editedContent)

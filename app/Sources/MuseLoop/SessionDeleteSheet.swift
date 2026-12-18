@@ -38,7 +38,7 @@ struct SessionDeleteSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("删除 session「" + plan.sessionName + "」")
+            Text(L10n.s("Delete session “") + plan.sessionName + L10n.s("”"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
 
@@ -48,11 +48,11 @@ struct SessionDeleteSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if plan.terminals.isEmpty {
-                Text("这个 session 下现在没有 terminal。")
+                Text(L10n.s("There is no terminal under this session right now."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
             } else {
-                Text("会没了的 terminal：")
+                Text(L10n.s("Terminals that will disappear: "))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 ScrollView {
@@ -74,11 +74,11 @@ struct SessionDeleteSheet: View {
 
             HStack(spacing: 8) {
                 Spacer()
-                Button("取消") {
+                Button(L10n.s("Cancel")) {
                     onCancel()
                 }
                 .font(.system(size: 12))
-                Button(isDeleting ? "删除中…" : "确认删除") {
+                Button(isDeleting ? L10n.s("Deleting…") : L10n.s("Confirm Delete")) {
                     onConfirm()
                 }
                 .font(.system(size: 12, weight: .semibold))

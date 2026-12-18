@@ -23,9 +23,9 @@ final class SystemSettingsModel: ObservableObject {
         /// 分区上的中文名。
         var title: String {
             switch self {
-            case .environment: return "环境变量"
-            case .configuration: return "配置"
-            case .decisions: return "启动决定"
+            case .environment: return L10n.s("Environment variables")
+            case .configuration: return L10n.s("Configuration")
+            case .decisions: return L10n.s("Launch decision")
             }
         }
     }
@@ -89,7 +89,7 @@ final class SystemSettingsModel: ObservableObject {
     func refreshEnvironment() {
         let settings = self.settings
         self.run {
-            .environment(items: try settings.listEnvironmentVariables(), message: "读到环境变量")
+            .environment(items: try settings.listEnvironmentVariables(), message: L10n.s("Read the environment variable"))
         }
     }
 
@@ -97,7 +97,7 @@ final class SystemSettingsModel: ObservableObject {
     func refreshConfiguration() {
         let settings = self.settings
         self.run {
-            .configuration(items: try settings.listConfiguration(), message: "读到配置项")
+            .configuration(items: try settings.listConfiguration(), message: L10n.s("Read the configuration item"))
         }
     }
 
@@ -105,7 +105,7 @@ final class SystemSettingsModel: ObservableObject {
     func refreshDecisions() {
         let decisions = self.decisions
         self.run {
-            .decisions(status: try decisions.status(), message: "读到启动决定")
+            .decisions(status: try decisions.status(), message: L10n.s("Read the launch decision"))
         }
     }
 
@@ -212,7 +212,7 @@ final class SystemSettingsModel: ObservableObject {
         Logger.shared.log(
             .error,
             "systempage.settings.failed",
-            "系统页写操作失败：" + Self.describe(error),
+            L10n.s("The write action on the system page failed: ") + Self.describe(error),
             fields: ["subject": "cao-cli"]
         )
     }
@@ -220,7 +220,7 @@ final class SystemSettingsModel: ObservableObject {
     /// 命令成功后给用户看的一句话：命令原文优先，空了就说「完成」。
     nonisolated private static func message(of result: CAOCLIResult) -> String {
         let text = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? "完成" : text
+        return text.isEmpty ? L10n.s("Done") : text
     }
 
     /// 把错误翻成人话。

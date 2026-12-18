@@ -76,45 +76,45 @@ struct ProfileListView: View {
     /// 删除的二次确认：写清后果，并列出引用着它的 workflow。
     private func deleteConfirmation(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("删掉 profile " + name + "？")
+            Text(L10n.s("Deleted profile ") + name + L10n.s("?"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text("这一下会移除本地 store 里的这份文档：界面上找不回来，也不能再编辑它，已经跑的 agent 不受影响。不可撤销。")
+            Text(L10n.s("This removes the document from the local store: it cannot be found in the interface or edited any more, and running agents are not affected. It cannot be undone."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
                 .fixedSize(horizontal: false, vertical: true)
             if actionsModel.isCheckingReferences {
-                Text("正在查哪些 workflow 与 flow 用着它…")
+                Text(L10n.s("Checking which workflows and flows use it…"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
                 if actionsModel.referencedWorkflows.isEmpty && actionsModel.referencedFlows.isEmpty {
-                    Text("没有 workflow 或 flow 用着它。")
+                    Text(L10n.s("No workflow or flow uses it."))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
                 if !actionsModel.referencedWorkflows.isEmpty {
-                    Text("这些 workflow 的步骤用着它，删掉之后它们会跑不起来：")
+                    Text(L10n.s("The steps of these workflows use it, so they will stop working after the deletion: "))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .brandBlue))
-                    Text(actionsModel.referencedWorkflows.joined(separator: "、"))
+                    Text(actionsModel.referencedWorkflows.joined(separator: L10n.s(", ")))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(palette.color(for: .ink))
                 }
                 if !actionsModel.referencedFlows.isEmpty {
-                    Text("这些 flow 的定时任务用着它，删掉之后它们会跑不起来：")
+                    Text(L10n.s("The scheduled jobs of these flows use it, so they will stop working after the deletion: "))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .brandBlue))
-                    Text(actionsModel.referencedFlows.joined(separator: "、"))
+                    Text(actionsModel.referencedFlows.joined(separator: L10n.s(", ")))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(palette.color(for: .ink))
                 }
             }
             // CAO 的 ConfirmModal 口径：键入 profile 名才放行删除。
-            Text("键入 " + name + " 以确认删除：")
+            Text(L10n.s("Type ") + name + L10n.s(" to confirm the deletion: "))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
-            TextField("输入 profile 名", text: $actionsModel.deleteConfirmationInput)
+            TextField(L10n.s("Enter the profile name"), text: $actionsModel.deleteConfirmationInput)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12, design: .monospaced))
             if let error = actionsModel.errorMessage {
@@ -124,12 +124,12 @@ struct ProfileListView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Button("算了") {
+                Button(L10n.s("Never mind")) {
                     actionsModel.cancelDelete()
                 }
                 .font(.system(size: 12))
                 Spacer()
-                Button(actionsModel.busyAction == "delete" ? "正在删…" : "确认删除") {
+                Button(actionsModel.busyAction == "delete" ? L10n.s("Deleting… #2") : L10n.s("Confirm Delete")) {
                     actionsModel.confirmDelete(name: name)
                 }
                 .font(.system(size: 12, weight: .semibold))
@@ -153,7 +153,7 @@ struct ProfileListView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let lastUpdated = model.lastUpdated {
-                Text("更新于 " + SessionListView.timeText(lastUpdated))
+                Text(L10n.s("Updated  #2") + SessionListView.timeText(lastUpdated))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -169,21 +169,21 @@ struct ProfileListView: View {
                     .foregroundColor(palette.color(for: .brandBlue))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button("从模板安装") {
+            Button(L10n.s("Install from template")) {
                 installModel.reset()
                 isInstalling = true
             }
             .font(.system(size: 12))
-            Button("导入") {
+            Button(L10n.s("Import")) {
                 presentImportPanel()
             }
             .font(.system(size: 12))
-            Button("新建 profile") {
+            Button(L10n.s("New profile")) {
                 createModel.reset()
                 isCreating = true
             }
             .font(.system(size: 12))
-            Button("刷新") {
+            Button(L10n.s("Refresh")) {
                 model.refresh()
             }
             .font(.system(size: 12))
@@ -194,30 +194,30 @@ struct ProfileListView: View {
     /// 过滤条：按 provider、按来源。筛选在前端做，不再问服务端。
     private var filterBar: some View {
         HStack(spacing: 8) {
-            Text("筛选")
+            Text(L10n.s("Filter"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .muted))
             Picker("provider", selection: $model.providerFilter) {
-                Text("全部 provider").tag("")
+                Text(L10n.s("All providers")).tag("")
                 ForEach(model.availableProviders, id: \.self) { provider in
                     Text(ProfileListModel.providerDisplayName(provider)).tag(provider)
                 }
             }
             .labelsHidden()
             .frame(width: 180)
-            Picker("来源", selection: $model.sourceFilter) {
-                Text("全部来源").tag("")
+            Picker(L10n.s("Source"), selection: $model.sourceFilter) {
+                Text(L10n.s("All sources")).tag("")
                 ForEach(model.availableSources, id: \.self) { source in
                     Text(source).tag(source)
                 }
             }
             .labelsHidden()
             .frame(width: 140)
-            Text("筛选在前端做：列表取全一次，切筛选不再问服务端")
+            Text(L10n.s("Filtering happens on the client: the list is fetched once and switching filters does not ask the server again"))
                 .font(.system(size: 10))
                 .foregroundColor(palette.color(for: .muted))
             if model.isLoadingProviders {
-                Text("正在补读 provider…")
+                Text(L10n.s("Reading the missing provider details…"))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -227,7 +227,7 @@ struct ProfileListView: View {
                     .foregroundColor(palette.color(for: .brandBlue))
             }
             Spacer()
-            Text("显示 " + String(model.filteredProfiles.count) + " / " + String(model.profiles.count))
+            Text(L10n.s("Show ") + String(model.filteredProfiles.count) + " / " + String(model.profiles.count))
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
         }
@@ -237,32 +237,32 @@ struct ProfileListView: View {
     private var content: some View {
         switch model.state {
         case .idle:
-            Text("还没读列表")
+            Text(L10n.s("List not loaded yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读 CAO 的 profile…")
+            Text(L10n.s("Reading CAO's profiles…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
-                Text("还没有 profile")
+                Text(L10n.s("No profile yet"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("cao-server 起来了，但一个 profile 都没有。从模板装一个，或直接新建一个。")
+                Text(L10n.s("The cao-server is up but has no profile at all. Install one from a template, or create one directly."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到 CAO 的 profile 列表")
+                Text(L10n.s("Cannot read CAO's profile list"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -270,13 +270,13 @@ struct ProfileListView: View {
         case .loaded:
             VStack(alignment: .leading, spacing: 10) {
                 if model.filteredProfiles.isEmpty {
-                    Text("没有符合筛选条件的 profile。")
+                    Text(L10n.s("No profile matches the filter."))
                         .font(.system(size: 12))
                         .foregroundColor(palette.color(for: .muted))
                 }
                 ForEach(model.groupedProfiles, id: \.source) { group in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("来源：" + group.source)
+                        Text(L10n.s("Source: ") + group.source)
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(palette.color(for: .muted))
                         ForEach(group.profiles) { profile in
@@ -293,7 +293,7 @@ struct ProfileListView: View {
             Text(profile.name)
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundColor(palette.color(for: .ink))
-            Text(profile.source.isEmpty ? "来源未知" : profile.source)
+            Text(profile.source.isEmpty ? L10n.s("Unknown source") : profile.source)
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             Text(ProfileListModel.providerDisplayName(model.providerByName[profile.name] ?? ""))
@@ -305,7 +305,7 @@ struct ProfileListView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             if !profile.loadable {
-                Text("装不上")
+                Text(L10n.s("Cannot be installed"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
@@ -317,23 +317,23 @@ struct ProfileListView: View {
             }
             Spacer()
             if profile.source == "local" {
-                Button("编辑") {
+                Button(L10n.s("Edit")) {
                     editingProfile = profile
                 }
                 .font(.system(size: 11))
             }
-            Button("克隆") {
+            Button(L10n.s("Clone")) {
                 cloneName = profile.name + "-copy"
                 cloningProfile = profile
             }
             .font(.system(size: 11))
-            Button("导出") {
+            Button(L10n.s("Export")) {
                 presentExportPanel(for: profile)
             }
             .font(.system(size: 11))
             if profile.source == "local" {
                 // 内置的 profile 服务端不认删除，所以不给入口；这里只给本地 store 的。
-                Button("删除") {
+                Button(L10n.s("Delete #2")) {
                     actionsModel.requestDelete(name: profile.name, isLocal: true)
                 }
                 .font(.system(size: 11))
@@ -346,18 +346,18 @@ struct ProfileListView: View {
     /// 克隆弹窗：起个新名字就复制一份。
     private func cloneSheet(_ profile: CAOAgentProfile) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("克隆 profile")
+            Text(L10n.s("Clone profile"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text("把 " + profile.name + " 复制成一份自己的：frontmatter 里的 name 会改成新名字。")
+            Text(L10n.s("Turn ") + profile.name + L10n.s(" to make your own copy: the name in the frontmatter is changed to the new name."))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
                 .fixedSize(horizontal: false, vertical: true)
-            TextField("新 profile 名", text: $cloneName)
+            TextField(L10n.s("New profile name"), text: $cloneName)
                 .textFieldStyle(.roundedBorder)
             if !cloneName.trimmingCharacters(in: .whitespaces).isEmpty
                 && !CAOProfileDocument.isValidName(cloneName.trimmingCharacters(in: .whitespaces)) {
-                Text("这个名字 CAO 不认：只能用字母、数字、下划线与短横线，最长 64 个字符。")
+                Text(L10n.s("CAO does not accept this name: only letters, digits, underscores and hyphens are allowed, up to 64 characters."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -368,12 +368,12 @@ struct ProfileListView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Button("取消") {
+                Button(L10n.s("Cancel")) {
                     cloningProfile = nil
                 }
                 .font(.system(size: 12))
                 Spacer()
-                Button(actionsModel.busyAction == "clone" ? "正在克隆…" : "克隆") {
+                Button(actionsModel.busyAction == "clone" ? L10n.s("Cloning…") : L10n.s("Clone")) {
                     let source = profile.name
                     let target = cloneName.trimmingCharacters(in: .whitespaces)
                     cloningProfile = nil

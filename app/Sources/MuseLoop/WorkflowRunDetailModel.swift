@@ -161,7 +161,7 @@ final class WorkflowRunDetailModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.isLoadingResult = false
                     self?.resultErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "读运行结果", error: error)
+                    self?.logFailure(action: L10n.s("Read the run result"), error: error)
                 }
             }
         }
@@ -183,8 +183,8 @@ final class WorkflowRunDetailModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.isActing = false
                     self?.actionMessage = outcome.accepted
-                        ? "已请求取消 " + runID + "（正在跑的那一步会先跑完，再落成已取消）"
-                        : "服务端没有接受取消请求"
+                        ? L10n.s("Cancellation requested ") + runID + L10n.s(" (the running step finishes first, then the run becomes cancelled)")
+                        : L10n.s("The server did not accept the cancellation request")
                     self?.resultLoadedForState = nil
                     self?.refresh()
                 }
@@ -192,7 +192,7 @@ final class WorkflowRunDetailModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.isActing = false
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "取消运行 " + runID, error: error)
+                    self?.logFailure(action: L10n.s("Cancelled run ") + runID, error: error)
                 }
             }
         }
@@ -232,7 +232,7 @@ final class WorkflowRunDetailModel: ObservableObject {
                     // 需要人工批准计划时，把要批准的 plan_id 与下一步说清楚。
                     self?.actionErrorMessage = CAOWorkflowResumeApproval.message(for: error)
                         ?? Self.describe(error)
-                    self?.logFailure(action: "恢复运行 " + runID, error: error)
+                    self?.logFailure(action: L10n.s("Resumed run ") + runID, error: error)
                 }
             }
         }
@@ -247,10 +247,10 @@ final class WorkflowRunDetailModel: ObservableObject {
     /// 图下面要写明的说明（读不到 spec 时告诉人调用类型是未知的）。
     var flowNote: String? {
         if specErrorMessage != nil {
-            return "读不到这个 workflow 的 spec，图上的调用类型是未知的：" + (specErrorMessage ?? "")
+            return L10n.s("Cannot read the spec of this workflow — the call type on the graph is unknown: ") + (specErrorMessage ?? "")
         }
         if spec == nil {
-            return "还没读到 spec，图上的调用类型暂时是未知的。"
+            return L10n.s("The spec has not been read yet, so the call type on the graph is unknown for now.")
         }
         return nil
     }
@@ -346,7 +346,7 @@ final class WorkflowRunDetailModel: ObservableObject {
         Logger.shared.log(
             .info,
             "workflow.detail.refreshed",
-            "读到运行详情 " + detail.runID + "（" + detail.stateDisplayName + "）",
+            L10n.s("Read the run details ") + detail.runID + L10n.s("(") + detail.stateDisplayName + L10n.s(") #2"),
             fields: [
                 "subject": "cao-server",
                 "run_id": detail.runID,
@@ -363,7 +363,7 @@ final class WorkflowRunDetailModel: ObservableObject {
     private func loadSpecIfNeeded(workflowName: String) {
         let name = workflowName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
-            specErrorMessage = "服务端没有给这个 workflow 的名字，读不到 spec。"
+            specErrorMessage = L10n.s("The server gave no name for this workflow, so the spec cannot be read.")
             return
         }
         guard loadedSpecName != name else { return }
@@ -413,7 +413,7 @@ final class WorkflowRunDetailModel: ObservableObject {
         Logger.shared.log(
             .error,
             "workflow.detail.failed",
-            "读取运行详情失败：" + message,
+            L10n.s("Failed to read the run details: ") + message,
             fields: ["subject": "cao-server", "run_id": self.runID]
         )
     }
@@ -441,7 +441,7 @@ final class WorkflowRunDetailModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "workflow.detail.action.failed",
-                action + "失败：" + Self.describe(error),
+                action + L10n.s("Failed: ") + Self.describe(error),
                 fields: ["subject": "cao-server", "run_id": self.runID]
             )
         }

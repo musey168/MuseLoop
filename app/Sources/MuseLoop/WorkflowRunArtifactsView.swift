@@ -16,10 +16,10 @@ struct RunArtifactsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text("产物")
+                Text(L10n.s("Artifacts"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Button(model.artifacts.isEmpty ? "读产物" : "刷新") {
+                Button(model.artifacts.isEmpty ? L10n.s("Read artifacts") : L10n.s("Refresh")) {
                     model.load()
                 }
                 .font(.system(size: 11))
@@ -35,7 +35,7 @@ struct RunArtifactsSection: View {
             }
 
             if model.artifacts.isEmpty && !model.isLoading {
-                Text("这次运行没有可查看的产物")
+                Text(L10n.s("This run has no artifacts to view"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -43,12 +43,12 @@ struct RunArtifactsSection: View {
             if !model.artifacts.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(model.artifacts) { artifact in
-                        Button("查看 " + artifact.input) {
+                        Button(L10n.s("View ") + artifact.input) {
                             model.open(input: artifact.input)
                         }
                         .font(.system(size: 11))
                         .disabled(!artifact.available)
-                        .help(artifact.available ? artifact.path : artifact.path + "（现在读不到）")
+                        .help(artifact.available ? artifact.path : artifact.path + L10n.s(" (not readable right now)"))
                     }
                 }
             }
@@ -62,7 +62,7 @@ struct RunArtifactsSection: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Spacer()
-                        Button("关闭") {
+                        Button(L10n.s("Close")) {
                             model.close()
                         }
                         .font(.system(size: 10))
@@ -96,10 +96,10 @@ struct RunDiagnosticsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text("诊断包")
+                Text(L10n.s("Diagnostics bundle"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Button(model.isExporting ? "正在导出…" : "导出诊断包") {
+                Button(model.isExporting ? L10n.s("Exporting… #2") : L10n.s("Export diagnostics bundle")) {
                     model.exportWithSavePanel()
                 }
                 .font(.system(size: 11))
@@ -107,7 +107,7 @@ struct RunDiagnosticsSection: View {
                 Spacer()
             }
             if let path = model.exportedPath {
-                Text("已导出到 " + path)
+                Text(L10n.s("Exported to ") + path)
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(palette.color(for: .muted))
                     .textSelection(.enabled)

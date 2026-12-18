@@ -17,17 +17,17 @@ struct RunCompareSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text("运行对比")
+                Text(L10n.s("Compare runs"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 if model.comparison != nil {
-                    Button("换一次") {
+                    Button(L10n.s("Try again")) {
                         model.compare()
                     }
                     .font(.system(size: 11))
                     .disabled(model.isLoading)
                 } else {
-                    Button("对比") {
+                    Button(L10n.s("Compare")) {
                         model.compare()
                     }
                     .font(.system(size: 11))
@@ -37,12 +37,12 @@ struct RunCompareSection: View {
             }
 
             if model.candidates.isEmpty {
-                Text("CAO 上还没有别的运行可以对比")
+                Text(L10n.s("CAO has no other run to compare with"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
-                Picker("对比对象", selection: $model.selectedRunID) {
-                    Text("选一次运行…").tag("")
+                Picker(L10n.s("Comparison target"), selection: $model.selectedRunID) {
+                    Text(L10n.s("Pick a run…")).tag("")
                     ForEach(model.candidates) { run in
                         Text(label(for: run)).tag(run.runID)
                     }
@@ -53,7 +53,7 @@ struct RunCompareSection: View {
             }
 
             if model.isLoading {
-                Text("正在对比…")
+                Text(L10n.s("Comparing…"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -78,12 +78,12 @@ struct RunCompareSection: View {
     /// 一句话结论：两次运行有没有差别。
     private func summary(_ comparison: CAORunComparison) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("基线 " + comparison.baselineRunID + "　对比 " + comparison.compareRunID)
+            Text(L10n.s("Baseline ") + comparison.baselineRunID + L10n.s("  Compare ") + comparison.compareRunID)
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
             Text(comparison.isIdentical
-                 ? "两次运行的每一步都一样"
-                 : "有差别的步骤 " + String(comparison.differentSteps.count) + " 个（总 " + String(comparison.steps.count) + " 步）")
+                 ? L10n.s("Both runs have the same every step")
+                 : L10n.s("Steps that differ ") + String(comparison.differentSteps.count) + L10n.s(" (total ") + String(comparison.steps.count) + L10n.s(" steps)"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
         }
@@ -93,10 +93,10 @@ struct RunCompareSection: View {
     private func table(_ comparison: CAORunComparison) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Text("步骤").frame(width: 110, alignment: .leading)
-                Text("状态").frame(width: 90, alignment: .leading)
-                Text("基线").frame(maxWidth: .infinity, alignment: .leading)
-                Text("对比").frame(maxWidth: .infinity, alignment: .leading)
+                Text(L10n.s("Step")).frame(width: 110, alignment: .leading)
+                Text(L10n.s("Status")).frame(width: 90, alignment: .leading)
+                Text(L10n.s("Baseline")).frame(maxWidth: .infinity, alignment: .leading)
+                Text(L10n.s("Compare")).frame(maxWidth: .infinity, alignment: .leading)
             }
             .font(.system(size: 10, weight: .semibold))
             .foregroundColor(palette.color(for: .muted))
@@ -109,11 +109,11 @@ struct RunCompareSection: View {
                         .frame(width: 90, alignment: .leading)
                         .font(.system(size: 10))
                         .foregroundColor(palette.color(for: step.isDifferent ? .ink : .muted))
-                    Text(step.baseline?.summary ?? "没有")
+                    Text(step.baseline?.summary ?? L10n.s("None #2"))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .font(.system(size: 10))
                         .foregroundColor(palette.color(for: .muted))
-                    Text(step.compare?.summary ?? "没有")
+                    Text(step.compare?.summary ?? L10n.s("None #2"))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .font(.system(size: 10))
                         .foregroundColor(palette.color(for: .muted))
@@ -126,11 +126,11 @@ struct RunCompareSection: View {
     /// 输出引用层面的差异（CAO 只比引用，不比正文）。
     private func outputDiffSection(_ comparison: CAORunComparison) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("输出引用差异")
+            Text(L10n.s("Output reference difference"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             ForEach(comparison.outputDiffs) { diff in
-                Text(diff.stepID + "：基线 " + describe(diff.baselineRefs) + " → 对比 " + describe(diff.compareRefs))
+                Text(diff.stepID + L10n.s(": baseline ") + describe(diff.baselineRefs) + L10n.s(" → compare ") + describe(diff.compareRefs))
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -138,7 +138,7 @@ struct RunCompareSection: View {
     }
 
     private func describe(_ refs: [String]) -> String {
-        refs.isEmpty ? "无" : refs.joined(separator: "、")
+        refs.isEmpty ? L10n.s("None") : refs.joined(separator: L10n.s(", "))
     }
 
     private func label(for run: CAOWorkflowRun) -> String {

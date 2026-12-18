@@ -44,33 +44,33 @@ struct MemoryGraphView: View {
     /// 标题栏：节点数、边数、重置视图。
     private var header: some View {
         HStack(spacing: 8) {
-            Text("记忆关系图")
+            Text(L10n.s("Memory relation graph"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if model.nodes.count > 0 {
-                Text("节点 " + String(model.nodes.count)
-                     + " · 关系 " + String(model.edges.count))
+                Text(L10n.s("Node ") + String(model.nodes.count)
+                     + L10n.s(" · relation ") + String(model.edges.count))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
-            Button("缩小") {
+            Button(L10n.s("Zoom out")) {
                 zoom = max(zoom / 1.25, 0.4)
             }
             .font(.system(size: 12))
             .disabled(model.nodes.isEmpty)
-            Button("放大") {
+            Button(L10n.s("Zoom in")) {
                 zoom = min(zoom * 1.25, 4)
             }
             .font(.system(size: 12))
             .disabled(model.nodes.isEmpty)
-            Button("重置视图") {
+            Button(L10n.s("Reset the view")) {
                 offset = .zero
                 zoom = 1
             }
             .font(.system(size: 12))
             .disabled(model.nodes.isEmpty)
-            TextField("vault 名", text: $vaultName)
+            TextField(L10n.s("Vault name"), text: $vaultName)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11))
                 .frame(width: 150)
@@ -93,12 +93,12 @@ struct MemoryGraphView: View {
     /// LocalizedStringKey 与 String 两个重载之间反复试，复杂一点就超时。
     static func exportButtonTitle(scopeName: String, isExporting: Bool) -> String {
         if isExporting {
-            return "导出中…"
+            return L10n.s("Exporting…")
         }
         if scopeName.isEmpty {
-            return "导出到 Obsidian"
+            return L10n.s("Export to Obsidian")
         }
-        return "导出到 Obsidian（" + scopeName + "）"
+        return L10n.s("Export to Obsidian (") + scopeName + L10n.s(") #2")
     }
 
     /// 导出结果或失败原因：失败时必须看得到原因。
@@ -134,26 +134,26 @@ struct MemoryGraphView: View {
     private var content: some View {
         switch model.state {
         case .idle:
-            Text("还没画图")
+            Text(L10n.s("The graph is not drawn yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读 CAO 的记忆关系并算布局…")
+            Text(L10n.s("Reading CAO's memory relations and computing the layout…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
-                Text("没有可画的记忆")
+                Text(L10n.s("There is no memory to draw"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("当前列表里没有记忆。先在列表页记一条，或清掉过滤条件。")
+                Text(L10n.s("There is no memory in the current list. Record one on the list page, or clear the filter."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("画不出关系图")
+                Text(L10n.s("The relation graph cannot be drawn"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
@@ -230,25 +230,25 @@ struct MemoryGraphView: View {
                         .foregroundColor(palette.color(for: .muted))
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text("正在读正文…")
+                    Text(L10n.s("Reading the body text…"))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
             } else {
-                Text("点一个节点看那条记忆的正文。拖动画布可以平移，用放大/缩小按钮调视图。")
+                Text(L10n.s("Click a node to read that memory's body text. Drag the canvas to pan, and use the zoom buttons to change the view."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
             }
             if model.droppedEdgeCount > 0 {
-                Text("有 " + String(model.droppedEdgeCount)
-                     + " 条关系指向列表外的记忆，没有画在图上。")
+                Text(L10n.s(" has ") + String(model.droppedEdgeCount)
+                     + L10n.s(" relations point at memories outside the list, so they are not drawn on the graph."))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(model.scopeErrors, id: \.self) { message in
-                Text("关系读取失败：" + message)
+                Text(L10n.s("Failed to read relations: ") + message)
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)

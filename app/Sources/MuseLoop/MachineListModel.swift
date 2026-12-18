@@ -92,7 +92,7 @@ final class MachineListModel: ObservableObject {
         )
         perform(action: "add") { [client] in
             let machine = try client.machineAdd(request)
-            return "已添加 machine " + machine.name + "（" + machine.host + "）"
+            return L10n.s("Added machine  #2") + machine.name + L10n.s("(") + machine.host + L10n.s(") #2")
         }
     }
 
@@ -100,8 +100,8 @@ final class MachineListModel: ObservableObject {
     func connect(name: String) {
         perform(action: "connect:" + name) { [client] in
             let machine = try client.machineConnect(name)
-            let state = machine.state.isEmpty ? "未知" : machine.state
-            return "已连接 machine " + machine.name + "，当前状态 " + state
+            let state = machine.state.isEmpty ? L10n.s("Unknown") : machine.state
+            return L10n.s("Connected machine ") + machine.name + L10n.s(", current state ") + state
         }
     }
 
@@ -109,7 +109,7 @@ final class MachineListModel: ObservableObject {
     func rename(name: String, newName: String) {
         perform(action: "rename:" + name) { [client] in
             let machine = try client.machineRename(name, newName: newName)
-            return "已把 machine " + name + " 改名为 " + machine.name
+            return L10n.s("Added machine ") + name + L10n.s(" renamed to ") + machine.name
         }
     }
 
@@ -117,7 +117,7 @@ final class MachineListModel: ObservableObject {
     func remove(name: String) {
         perform(action: "remove:" + name) { [client] in
             let removed = try client.machineRemove(name)
-            return "已移除 machine " + removed
+            return L10n.s("Removed machine ") + removed
         }
     }
 
@@ -159,7 +159,7 @@ final class MachineListModel: ObservableObject {
         Logger.shared.log(
             .info,
             "machine.list.refreshed",
-            "读到 machine 列表",
+            L10n.s("Read the machine list"),
             fields: ["subject": "herdr-core", "machines": String(machines.count)]
         )
     }
@@ -180,7 +180,7 @@ final class MachineListModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "machine.list.failed",
-                "读 machine 列表失败：" + message,
+                L10n.s("Failed to read the machine list: ") + message,
                 fields: ["subject": "herdr-core"]
             )
         }
@@ -192,7 +192,7 @@ final class MachineListModel: ObservableObject {
         Logger.shared.log(
             .error,
             "machine.action.failed",
-            "machine 动作失败：" + action + "：" + message,
+            L10n.s("The machine action failed: ") + action + L10n.s(": ") + message,
             fields: ["subject": "herdr-core", "action": action]
         )
     }

@@ -121,7 +121,7 @@ final class SettingsModel: ObservableObject {
         var providerDirs: [String: String] = [:]
         for provider in self.providers {
             let path = (self.providerDirInputs[provider] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let validation = CAOSettingsClient.validateDirectory(path, label: provider + " 的 agent 目录")
+            let validation = CAOSettingsClient.validateDirectory(path, label: provider + L10n.s(" agent directories"))
             guard validation.isValid else {
                 self.showError(validation.message)
                 return
@@ -131,7 +131,7 @@ final class SettingsModel: ObservableObject {
         var extraDirs = self.agentDirs.extraDirs
         let candidate = self.agentExtraDirInput.trimmingCharacters(in: .whitespacesAndNewlines)
         if !candidate.isEmpty {
-            let validation = CAOSettingsClient.validateDirectory(candidate, label: "额外 agent 目录")
+            let validation = CAOSettingsClient.validateDirectory(candidate, label: L10n.s("Extra agent directories"))
             guard validation.isValid else {
                 self.showError(validation.message)
                 return
@@ -140,7 +140,7 @@ final class SettingsModel: ObservableObject {
                 extraDirs.append(candidate)
             }
         }
-        self.perform("agent 目录") { [weak self] in
+        self.perform(L10n.s("Agent directories")) { [weak self] in
             guard let self else { return }
             let updated = try self.settings.updateAgentDirs(
                 providerDirs: providerDirs,
@@ -161,7 +161,7 @@ final class SettingsModel: ObservableObject {
         } else {
             disabled.append(directory)
         }
-        self.perform("agent 目录停用状态") { [weak self] in
+        self.perform(L10n.s("Agent directory disabled state")) { [weak self] in
             guard let self else { return }
             let updated = try self.settings.updateAgentDirs(disabledDirs: disabled)
             self.agentDirs = updated
@@ -174,7 +174,7 @@ final class SettingsModel: ObservableObject {
         let extraDirs = self.agentDirs.extraDirs.filter { $0 != directory }
         // 删掉额外目录时，它对应的停用记录也要一起清掉（与 CAO 的行为一致）。
         let disabled = self.agentDirs.disabledDirs.filter { $0 != directory }
-        self.perform("额外 agent 目录") { [weak self] in
+        self.perform(L10n.s("Extra agent directories")) { [weak self] in
             guard let self else { return }
             let updated = try self.settings.updateAgentDirs(extraDirs: extraDirs, disabledDirs: disabled)
             self.agentDirs = updated
@@ -189,7 +189,7 @@ final class SettingsModel: ObservableObject {
         var extraDirs = self.skillDirs.extraDirs
         let candidate = self.skillExtraDirInput.trimmingCharacters(in: .whitespacesAndNewlines)
         if !candidate.isEmpty {
-            let validation = CAOSettingsClient.validateDirectory(candidate, label: "额外技能目录")
+            let validation = CAOSettingsClient.validateDirectory(candidate, label: L10n.s("Extra skill directories"))
             guard validation.isValid else {
                 self.showError(validation.message)
                 return
@@ -198,7 +198,7 @@ final class SettingsModel: ObservableObject {
                 extraDirs.append(candidate)
             }
         }
-        self.perform("技能目录") { [weak self] in
+        self.perform(L10n.s("Skill directories")) { [weak self] in
             guard let self else { return }
             let updated = try self.settings.updateSkillDirs(extraDirs: extraDirs)
             self.skillDirs = updated
@@ -209,7 +209,7 @@ final class SettingsModel: ObservableObject {
     /// 删掉一个额外技能目录。
     func removeSkillExtraDir(_ directory: String) {
         let extraDirs = self.skillDirs.extraDirs.filter { $0 != directory }
-        self.perform("额外技能目录") { [weak self] in
+        self.perform(L10n.s("Extra skill directories")) { [weak self] in
             guard let self else { return }
             let updated = try self.settings.updateSkillDirs(extraDirs: extraDirs)
             self.skillDirs = updated
@@ -232,7 +232,7 @@ final class SettingsModel: ObservableObject {
                 return
             }
         }
-        self.perform("记忆目录") { [weak self] in
+        self.perform(L10n.s("Memory directory")) { [weak self] in
             guard let self else { return }
             let updated = try self.settings.updateMemoryDirectory(
                 vaultRoot: candidate,
@@ -245,7 +245,7 @@ final class SettingsModel: ObservableObject {
 
     /// 保存记忆开关（总开关与自学习开关）。
     func saveMemorySwitches() {
-        self.perform("记忆开关") { [weak self] in
+        self.perform(L10n.s("Memory switch")) { [weak self] in
             guard let self else { return }
             let updated = try self.settings.updateMemory(
                 enabled: self.memoryEnabledInput,
@@ -268,12 +268,12 @@ final class SettingsModel: ObservableObject {
                 try body()
                 DispatchQueue.main.async {
                     self?.isSaving = false
-                    self?.showSuccess(label + "已保存（CAO 已生效）")
+                    self?.showSuccess(label + L10n.s("Saved (already effective in CAO)"))
                 }
             } catch {
                 DispatchQueue.main.async {
                     self?.isSaving = false
-                    self?.showError(label + "没保存成功：" + CAODirectorySettingsError.describe(error))
+                    self?.showError(label + L10n.s("The save did not succeed: ") + CAODirectorySettingsError.describe(error))
                 }
             }
         }

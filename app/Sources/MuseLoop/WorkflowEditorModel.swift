@@ -89,7 +89,7 @@ final class WorkflowEditorModel: ObservableObject {
             } catch {
                 DispatchQueue.main.async {
                     self?.state = .failed(Self.describe(error))
-                    self?.logFailure(action: "打开 workflow", error: error)
+                    self?.logFailure(action: L10n.s("Open workflow"), error: error)
                 }
             }
         }
@@ -191,7 +191,7 @@ final class WorkflowEditorModel: ObservableObject {
         fieldErrors = draft.validationErrors()
         guard fieldErrors.isEmpty else {
             validation = nil
-            actionErrorMessage = "先改掉标红的字段再校验。"
+            actionErrorMessage = L10n.s("Fix the highlighted fields before validating.")
             return
         }
         isValidating = true
@@ -206,14 +206,14 @@ final class WorkflowEditorModel: ObservableObject {
                     self?.isValidating = false
                     self?.validation = result
                     self?.actionMessage = result.isPass
-                        ? "校验通过：" + result.statusDisplayName
-                        : "校验不通过：" + String(result.errors.count) + " 处问题"
+                        ? L10n.s("Validation passed: ") + result.statusDisplayName
+                        : L10n.s("Validation failed: ") + String(result.errors.count) + L10n.s(" problems")
                 }
             } catch {
                 DispatchQueue.main.async {
                     self?.isValidating = false
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "校验 workflow", error: error)
+                    self?.logFailure(action: L10n.s("Validate workflow"), error: error)
                 }
             }
         }
@@ -229,7 +229,7 @@ final class WorkflowEditorModel: ObservableObject {
         guard isEditable, !isSaving else { return }
         fieldErrors = draft.validationErrors()
         guard fieldErrors.isEmpty else {
-            actionErrorMessage = "先改掉标红的字段再保存。"
+            actionErrorMessage = L10n.s("Fix the highlighted fields before saving.")
             return
         }
         isSaving = true
@@ -260,12 +260,12 @@ final class WorkflowEditorModel: ObservableObject {
                     self?.isNew = false
                     self?.contentHash = result.contentHash
                     self?.actionMessage = creating
-                        ? "已新建 workflow " + result.name
-                        : "已保存 workflow " + result.name
+                        ? L10n.s("Created workflow ") + result.name
+                        : L10n.s("Saved workflow ") + result.name
                     Logger.shared.log(
                         .info,
                         "workflow.editor.saved",
-                        self?.actionMessage ?? "已保存 workflow",
+                        self?.actionMessage ?? L10n.s("Saved workflow"),
                         fields: [
                             "subject": "cao-server",
                             "workflow": result.name,
@@ -277,7 +277,7 @@ final class WorkflowEditorModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.isSaving = false
                     self?.actionErrorMessage = Self.describeSave(error)
-                    self?.logFailure(action: "保存 workflow", error: error)
+                    self?.logFailure(action: L10n.s("Save workflow"), error: error)
                 }
             }
         }
@@ -290,9 +290,9 @@ final class WorkflowEditorModel: ObservableObject {
         if let caoError = error as? CAOError {
             if caoError.statusCode == 409 {
                 if caoError.detail.contains("changed on disk") {
-                    return "这个 workflow 在你打开之后被改过。重新载入后再保存。"
+                    return L10n.s("This workflow was changed after you opened it. Reload it before saving.")
                 }
-                return caoError.detail.isEmpty ? "保存冲突：" + caoError.description : caoError.detail
+                return caoError.detail.isEmpty ? L10n.s("Save conflict: ") + caoError.description : caoError.detail
             }
             return caoError.description
         }
@@ -314,7 +314,7 @@ final class WorkflowEditorModel: ObservableObject {
         Logger.shared.log(
             .error,
             "workflow.editor.failed",
-            action + "失败：" + Self.describe(error),
+            action + L10n.s("Failed: ") + Self.describe(error),
             fields: ["subject": "cao-server", "action": action]
         )
     }

@@ -101,7 +101,7 @@ final class SystemPageModel: ObservableObject {
                 Logger.shared.log(
                     .error,
                     "systempage.command.failed",
-                    "系统页命令失败：" + command.displayCommand,
+                    L10n.s("The command on the system page failed: ") + command.displayCommand,
                     fields: [
                         "subject": "cao-cli",
                         "command": command.displayCommand,
@@ -119,7 +119,7 @@ final class SystemPageModel: ObservableObject {
                 Logger.shared.log(
                     .error,
                     "systempage.command.failed",
-                    "系统页命令跑不起来：" + message,
+                    L10n.s("The command on the system page cannot run: ") + message,
                     fields: ["subject": "cao-cli"]
                 )
             }

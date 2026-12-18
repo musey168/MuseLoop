@@ -148,7 +148,7 @@ final class TerminalDetailModel: ObservableObject {
         logger.log(
             .debug,
             "terminal.input.sent",
-            "已把终端输入交给连接（连接没就绪时先排队）",
+            L10n.s("Handed the terminal input to the connection (queued while the connection is not ready)"),
             fields: [
                 "subject": terminalID,
                 "bytes": String(bytes.count),
@@ -179,7 +179,7 @@ final class TerminalDetailModel: ObservableObject {
         logger.log(
             .debug,
             "terminal.resize.sent",
-            "已把终端尺寸发给服务端（重连后会自动补发）",
+            L10n.s("Sent the terminal size to the server (it is resent automatically after a reconnect)"),
             fields: ["subject": terminalID, "rows": String(rows), "cols": String(cols)]
         )
     }
@@ -219,7 +219,7 @@ final class TerminalDetailModel: ObservableObject {
                 Logger.shared.log(
                     .info,
                     "terminal.snapshot.restored",
-                    "回看画面：" + snapshot.source,
+                    L10n.s("Review screen: ") + snapshot.source,
                     fields: ["subject": "museloop-app", "terminal": String(terminalID.prefix(8))]
                 )
             }

@@ -38,7 +38,7 @@ struct SessionAgentDescriptionSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("改 agent 描述")
+            Text(L10n.s("Change agent description"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
 
@@ -49,18 +49,18 @@ struct SessionAgentDescriptionSheet: View {
                 Text(String(terminal.id.prefix(8)))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(palette.color(for: .muted))
-                Text("profile：" + terminal.agentProfile)
+                Text(L10n.s("profile: ") + terminal.agentProfile)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
 
-            Text("这是这个 agent 实例的一句说明（现在在干什么），不是 profile 的职责说明"
-                + "（这个角色负责什么活）。两者在 CAO 里是分开的字段。")
+            Text(L10n.s("This is a note about this agent instance (what it is doing now), not the responsibility description of the profile")
+                + L10n.s(" (what this role is responsible for). They are separate fields in CAO."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
                 .fixedSize(horizontal: false, vertical: true)
 
-            TextField("一句话说明", text: $draft, axis: .vertical)
+            TextField(L10n.s("One-line description"), text: $draft, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...3)
                 .focused($isEditing)
@@ -72,7 +72,7 @@ struct SessionAgentDescriptionSheet: View {
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                 if overLimit {
-                    Text("超了 " + String(CAOAgentDescription.maxLength) + " 个字符，保存不了")
+                    Text(L10n.s("Exceeded ") + String(CAOAgentDescription.maxLength) + L10n.s(" characters, cannot be saved"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
                 }
@@ -88,11 +88,11 @@ struct SessionAgentDescriptionSheet: View {
 
             HStack(spacing: 8) {
                 Spacer()
-                Button("取消") {
+                Button(L10n.s("Cancel")) {
                     onCancel()
                 }
                 .font(.system(size: 12))
-                Button("保存") {
+                Button(L10n.s("Save")) {
                     save()
                 }
                 .font(.system(size: 12, weight: .semibold))

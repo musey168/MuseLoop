@@ -47,17 +47,17 @@ struct WorkflowPlaybackView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("回放")
+            Text(L10n.s("Replay"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text("事件 " + String(model.eventCount))
+            Text(L10n.s("Event ") + String(model.eventCount))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
-            Text("缺口 " + String(model.playback.gaps.count))
+            Text(L10n.s("Gap ") + String(model.playback.gaps.count))
                 .font(.system(size: 11, weight: model.playback.gaps.count > 0 ? .semibold : .regular))
                 .foregroundColor(palette.color(for: model.playback.gaps.count > 0 ? .ink : .muted))
             if model.isFollowing {
-                Text("跟随最新")
+                Text(L10n.s("Follow the latest"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
@@ -75,33 +75,33 @@ struct WorkflowPlaybackView: View {
 
     private var transport: some View {
         HStack(spacing: 6) {
-            transportButton("⏮", label: "回到第一个事件") {
+            transportButton("⏮", label: L10n.s("Back to the first event")) {
                 model.goToStart()
             }
-            transportButton("◀", label: "上一个事件") {
+            transportButton("◀", label: L10n.s("Previous event")) {
                 model.jump(by: -1)
             }
-            transportButton(model.isPlaying ? "⏸" : "▶", label: model.isPlaying ? "暂停" : "播放") {
+            transportButton(model.isPlaying ? "⏸" : "▶", label: model.isPlaying ? L10n.s("Pause") : L10n.s("Play")) {
                 model.togglePlaying()
             }
-            transportButton("▶", label: "下一个事件") {
+            transportButton("▶", label: L10n.s("Next event")) {
                 model.jump(by: 1)
             }
-            transportButton("⏭", label: "跳到最后一个事件") {
+            transportButton("⏭", label: L10n.s("Jump to the last event")) {
                 model.goToEnd()
             }
-            Picker("倍速", selection: Binding(
+            Picker(L10n.s("Speed"), selection: Binding(
                 get: { model.speed },
                 set: { model.setSpeed($0) }
             )) {
-                Text("1 倍").tag(1)
-                Text("2 倍").tag(2)
-                Text("4 倍").tag(4)
+                Text(L10n.s("1×")).tag(1)
+                Text(L10n.s("2×")).tag(2)
+                Text(L10n.s("4×")).tag(4)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .frame(width: 130)
-            Button("最新") {
+            Button(L10n.s("Latest")) {
                 model.goToLatest()
             }
             .font(.system(size: 12))
@@ -143,7 +143,7 @@ struct WorkflowPlaybackView: View {
         let state = model.currentState
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text("这一刻")
+                Text(L10n.s("This moment"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(runStateText(state.runState))
@@ -152,7 +152,7 @@ struct WorkflowPlaybackView: View {
                 Spacer()
             }
             if state.stepOrder.isEmpty {
-                Text("还没有步骤出现在这一刻之前")
+                Text(L10n.s("No step appears before this moment"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
@@ -161,7 +161,7 @@ struct WorkflowPlaybackView: View {
                         Text(stepID)
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundColor(palette.color(for: .ink))
-                        Text(state.stepState(stepID)?.displayName ?? "未知")
+                        Text(state.stepState(stepID)?.displayName ?? L10n.s("Unknown"))
                             .font(.system(size: 11))
                             .foregroundColor(palette.color(for: .muted))
                         Spacer()
@@ -175,12 +175,12 @@ struct WorkflowPlaybackView: View {
 
     /// 运行整体状态的中文说法。服务端还没说过时就说「还不知道」。
     private func runStateText(_ state: String?) -> String {
-        guard let state, !state.isEmpty else { return "运行状态未知" }
+        guard let state, !state.isEmpty else { return L10n.s("The run state is unknown") }
         switch state.lowercased() {
-        case "running": return "运行中"
-        case "completed": return "运行已完成"
-        case "failed": return "运行失败"
-        case "cancelled": return "运行已取消"
+        case "running": return L10n.s("Running")
+        case "completed": return L10n.s("The run finished")
+        case "failed": return L10n.s("The run failed")
+        case "cancelled": return L10n.s("The run was cancelled")
         default: return state
         }
     }
@@ -247,13 +247,13 @@ struct WorkflowPlaybackView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("第 " + String(index + 1) + " 个事件：" + model.playback.label(atIndex: index))
+        .accessibilityLabel(L10n.s("Step  #2") + String(index + 1) + L10n.s(" events: ") + model.playback.label(atIndex: index))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
     private func trailingGapRow(_ gap: CAOWorkflowEventGap) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Text("缺口")
+            Text(L10n.s("Gap"))
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
                 .frame(width: 32, alignment: .trailing)
@@ -342,7 +342,7 @@ struct WorkflowScrubBar: View {
             .frame(height: 20)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("回放位置")
+        .accessibilityLabel(L10n.s("Replay position"))
         .accessibilityValue(positionText)
         .accessibilityAdjustableAction { direction in
             guard eventCount > 0 else { return }

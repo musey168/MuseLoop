@@ -41,7 +41,7 @@ struct OutputViewerView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("终端输出")
+            Text(L10n.s("Terminal output"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Text(String(model.terminalID.prefix(8)))
@@ -55,17 +55,17 @@ struct OutputViewerView: View {
             .labelsHidden()
             .pickerStyle(.segmented)
             .frame(width: 180)
-            Toggle("去掉控制码", isOn: $model.stripsANSI)
+            Toggle(L10n.s("Strip control codes"), isOn: $model.stripsANSI)
                 .font(.system(size: 11))
                 .toggleStyle(.checkbox)
             Spacer()
-            Button("刷新", action: { model.load() })
+            Button(L10n.s("Refresh"), action: { model.load() })
                 .font(.system(size: 12, weight: .semibold))
                 .disabled(isLoading)
-            Button("复制", action: { model.copyToPasteboard() })
+            Button(L10n.s("Copy"), action: { model.copyToPasteboard() })
                 .font(.system(size: 12, weight: .semibold))
                 .disabled(model.rawText.isEmpty)
-            Button("关闭", action: onClose)
+            Button(L10n.s("Close"), action: onClose)
                 .font(.system(size: 12, weight: .semibold))
         }
     }
@@ -74,18 +74,18 @@ struct OutputViewerView: View {
 
     private var rangeBar: some View {
         HStack(spacing: 8) {
-            Text("范围")
+            Text(L10n.s("Scope"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .muted))
-            TextField("起始偏移", value: $model.rangeOffset, format: .number)
+            TextField(L10n.s("Start offset"), value: $model.rangeOffset, format: .number)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11, design: .monospaced))
                 .frame(width: 100)
-            TextField("长度", value: $model.rangeLength, format: .number)
+            TextField(L10n.s("Length"), value: $model.rangeLength, format: .number)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11, design: .monospaced))
                 .frame(width: 100)
-            Button("读取范围", action: { model.loadRange() })
+            Button(L10n.s("Read range"), action: { model.loadRange() })
                 .font(.system(size: 12, weight: .semibold))
             if !model.rangeSource.isEmpty {
                 Text(model.rangeSource)
@@ -108,7 +108,7 @@ struct OutputViewerView: View {
     private var outputArea: some View {
         if !model.rangeText.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text("范围内容")
+                Text(L10n.s("Scope content"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .muted))
                 OutputTextView(
@@ -143,10 +143,10 @@ struct OutputViewerView: View {
 
     private var statusText: String {
         switch model.state {
-        case .idle: return "还没读"
-        case .loading: return "正在读…"
-        case .loaded: return "已读到"
-        case .failed(let reason): return "读失败：" + reason
+        case .idle: return L10n.s("Not read yet")
+        case .loading: return L10n.s("Loading…")
+        case .loaded: return L10n.s("Read #2")
+        case .failed(let reason): return L10n.s("The read failed: ") + reason
         }
     }
 

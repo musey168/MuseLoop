@@ -170,8 +170,8 @@ final class WorkflowEventTimelineModel: ObservableObject {
         Logger.shared.log(
             .info,
             "workflow.timeline.refreshed",
-            "事件时间线更新：" + String(timeline.events.count) + " 个事件，"
-                + String(timeline.gaps.count) + " 个缺口",
+            L10n.s("Event timeline updated: ") + String(timeline.events.count) + L10n.s(" events, ")
+                + String(timeline.gaps.count) + L10n.s(" gaps"),
             fields: [
                 "subject": "cao-server",
                 "run_id": runID,
@@ -190,7 +190,7 @@ final class WorkflowEventTimelineModel: ObservableObject {
         Logger.shared.log(
             .error,
             "workflow.timeline.failed",
-            "读事件时间线失败：" + message,
+            L10n.s("Failed to read the event timeline: ") + message,
             fields: ["subject": "cao-server", "run_id": runID]
         )
     }

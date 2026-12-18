@@ -40,35 +40,35 @@ final class CodexOnboardingModel: ObservableObject {
     private func log(_ status: CodexStatus) {
         let context = Logger.shared.beginRequest(
             "codex.detect",
-            "检测 codex CLI 安装与登录状态",
+            L10n.s("Detect the codex CLI installation and sign-in state"),
             fields: ["subject": "codex"]
         )
         switch status.install {
         case .notInstalled:
-            context.log(.warn, "codex.detect.missing", "没有找到 codex 可执行文件，进入安装引导")
+            context.log(.warn, "codex.detect.missing", L10n.s("The codex executable was not found — entering the installation guide"))
         case .unusable(let detail):
             context.failure(
                 OperationError(
-                    location: "检测 codex CLI：codex --version",
-                    usage: "codex CLI 要能在 PATH 里直接跑起来，App 只读它的退出码，不碰它的配置文件",
-                    nextStep: "在终端跑 codex --version 看报错，按提示修好安装后再点重新检测",
+                    location: L10n.s("Detecting the codex CLI: codex --version"),
+                    usage: L10n.s("The codex CLI must be runnable from PATH; the app only reads its exit code and never touches its config files"),
+                    nextStep: L10n.s("Run codex --version in the terminal to read the error, fix the installation, then press Re-check"),
                     cause: detail
                 )
             )
         case .installed(_, let version):
             switch status.login {
             case .loggedIn(let method):
-                context.log(.info, "codex.detect.done", "codex \(version) 已登录（\(method.rawValue)），进入主界面")
+                context.log(.info, "codex.detect.done", L10n.f("codex %@ is signed in (%@), entering the main interface", version, method.rawValue))
             case .notLoggedIn:
-                context.log(.warn, "codex.detect.logged_out", "codex \(version) 未登录，进入登录引导")
+                context.log(.warn, "codex.detect.logged_out", L10n.f("codex %@ is not signed in, entering the sign-in guide", version))
             case .notInstalled:
-                context.log(.warn, "codex.detect.missing", "codex 不可用，无法查询登录状态")
+                context.log(.warn, "codex.detect.missing", L10n.s("codex is unavailable, so the sign-in state cannot be queried"))
             case .failed(let detail):
                 context.failure(
                     OperationError(
-                        location: "检测 codex 登录状态：codex login status",
-                        usage: "退出码 0 表示已登录、1 表示未登录，其它退出码一律当异常处理",
-                        nextStep: "在终端跑 codex login status 看原始输出，再点重新检测",
+                        location: L10n.s("Detecting the codex sign-in state: codex login status"),
+                        usage: L10n.s("Exit code 0 means signed in, 1 means not signed in; any other exit code is treated as an error"),
+                        nextStep: L10n.s("Run codex login status in the terminal to read the raw output, then press Re-check"),
                         cause: detail
                     )
                 )

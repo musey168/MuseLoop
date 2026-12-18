@@ -58,16 +58,16 @@ struct ProfileCreateView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("新建 profile")
+            Text(L10n.s("New profile"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Spacer()
             if model.isLoadingSchema {
-                Text("正在读 schema…")
+                Text(L10n.s("Reading the schema…"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else if model.schema != nil {
-                Text("字段来自服务端 schema")
+                Text(L10n.s("Fields come from the server schema"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -77,14 +77,14 @@ struct ProfileCreateView: View {
     /// schema 读不到时的说明：说清为什么退回最小表单。
     private func schemaFallback(reason: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("读不到服务端 schema，退回最小表单")
+            Text(L10n.s("Cannot read the server schema — falling back to the minimal form"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Text(reason)
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
                 .fixedSize(horizontal: false, vertical: true)
-            Text("最小表单只有名字与说明；schema 恢复后这里会显示全部字段。")
+            Text(L10n.s("The minimal form only has name and description; once the schema is back, all fields are shown here."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
         }
@@ -111,14 +111,14 @@ struct ProfileCreateView: View {
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundColor(palette.color(for: .ink))
                 if field.required {
-                    Text("必填")
+                    Text(L10n.s("Required"))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundColor(palette.color(for: .brandBlue))
                 }
                 Spacer()
                 if field.hasChoices {
                     Picker("", selection: valueBinding(field)) {
-                        Text("（不填）").tag("")
+                        Text(L10n.s(" (empty)")).tag("")
                         ForEach(field.enumValues, id: \.self) { value in
                             Text(value).tag(value)
                         }
@@ -130,16 +130,16 @@ struct ProfileCreateView: View {
                         .labelsHidden()
                         .toggleStyle(.checkbox)
                 } else if field.isArray {
-                    TextField("逗号分隔", text: valueBinding(field))
+                    TextField(L10n.s("Comma-separated"), text: valueBinding(field))
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 220)
                 } else if field.isObject {
-                    TextField("JSON 对象", text: valueBinding(field), axis: .vertical)
+                    TextField(L10n.s("JSON object"), text: valueBinding(field), axis: .vertical)
                         .textFieldStyle(.roundedBorder)
                         .lineLimit(2...4)
                         .frame(width: 220)
                 } else if field.isNumeric {
-                    TextField("数字", text: valueBinding(field))
+                    TextField(L10n.s("Number"), text: valueBinding(field))
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 120)
                 } else {
@@ -154,7 +154,7 @@ struct ProfileCreateView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             if let problem = model.fieldErrors[field.name] {
-                Text(field.name + "：" + problem)
+                Text(field.name + L10n.s(": ") + problem)
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .brandBlue))
                     .fixedSize(horizontal: false, vertical: true)
@@ -164,9 +164,9 @@ struct ProfileCreateView: View {
 
     /// 输入框的提示语。
     private func hint(for field: CAOProfileSchemaField) -> String {
-        if field.required { return "必填" }
-        if let pattern = field.pattern { return "要符合 " + pattern }
-        return "可留空"
+        if field.required { return L10n.s("Required") }
+        if let pattern = field.pattern { return L10n.s("must satisfy ") + pattern }
+        return L10n.s("May be empty")
     }
 
     /// 字段值的绑定。
@@ -190,22 +190,22 @@ struct ProfileCreateView: View {
     private var paramsSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("参数（用这个 profile 的 workflow 步骤要填的值）")
+                Text(L10n.s("Parameters (the values workflow steps of this profile have to fill in)"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Spacer()
-                Button("加一个参数") {
+                Button(L10n.s("Add a parameter")) {
                     model.params.append(CAOProfileParamRow())
                 }
                 .font(.system(size: 11))
             }
             if model.params.isEmpty {
-                Text("这个 profile 不声明参数。")
+                Text(L10n.s("This profile declares no parameters."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             if !model.paramSuggestions.names.isEmpty {
-                Text("正文里用到这些占位符，要不要加成参数？")
+                Text(L10n.s("The body text uses these placeholders — should they become parameters?"))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
                 HStack(spacing: 6) {
@@ -228,7 +228,7 @@ struct ProfileCreateView: View {
         let errors = CAOProfileParams.rowErrors(model.params)[index]
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                TextField("参数名", text: $model.params[index].name)
+                TextField(L10n.s("Parameter name"), text: $model.params[index].name)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 130)
                 Picker("", selection: $model.params[index].type) {
@@ -238,35 +238,35 @@ struct ProfileCreateView: View {
                 }
                 .labelsHidden()
                 .frame(width: 80)
-                Toggle("必填", isOn: $model.params[index].required)
+                Toggle(L10n.s("Required"), isOn: $model.params[index].required)
                     .labelsHidden()
                     .toggleStyle(.checkbox)
-                TextField("默认值", text: $model.params[index].defaultValue)
+                TextField(L10n.s("Default value"), text: $model.params[index].defaultValue)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 95)
-                TextField("允许取值（逗号分隔）", text: $model.params[index].allowedText)
+                TextField(L10n.s("Allowed values (comma-separated)"), text: $model.params[index].allowedText)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 150)
-                TextField("说明", text: $model.params[index].description)
+                TextField(L10n.s("Description"), text: $model.params[index].description)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 130)
-                Button("删") {
+                Button(L10n.s("Remove")) {
                     model.params.remove(at: index)
                 }
                 .font(.system(size: 11))
             }
             if let problem = errors.name {
-                Text("参数名：" + problem)
+                Text(L10n.s("Parameter name: ") + problem)
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
             if let problem = errors.defaultValue {
-                Text("默认值：" + problem)
+                Text(L10n.s("Default value: ") + problem)
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
             if let problem = errors.allowed {
-                Text("允许取值：" + problem)
+                Text(L10n.s("Allowed values: ") + problem)
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
@@ -279,10 +279,10 @@ struct ProfileCreateView: View {
 
     private var bodySection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("正文（系统提示词）")
+            Text(L10n.s("Body text (system prompt)"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            TextField("系统提示词", text: $model.body, axis: .vertical)
+            TextField(L10n.s("System prompt"), text: $model.body, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(3...8)
         }
@@ -290,7 +290,7 @@ struct ProfileCreateView: View {
 
     private var advancedSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button(model.isAdvancedExpanded ? "收起高级字段" : "高级字段（" + String(model.advancedSchemaFields.count) + "）") {
+            Button(model.isAdvancedExpanded ? L10n.s("Collapse advanced fields") : L10n.s("Advanced fields (") + String(model.advancedSchemaFields.count) + L10n.s(") #2")) {
                 model.isAdvancedExpanded.toggle()
             }
             .font(.system(size: 12, weight: .semibold))
@@ -306,11 +306,11 @@ struct ProfileCreateView: View {
 
     private var previewSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("实时预览（要写进 CAO 的文档）")
+            Text(L10n.s("Live preview (the text that goes into the CAO document)"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .muted))
             ScrollView {
-                Text(model.document ?? "（还拼不出来，看下面标红的字段）")
+                Text(model.document ?? L10n.s(" (it cannot be assembled yet — see the highlighted fields below)"))
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(palette.color(for: .ink))
                     .textSelection(.enabled)
@@ -324,13 +324,13 @@ struct ProfileCreateView: View {
     private var findingsSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             if model.findings.isEmpty {
-                Text("没有校验结果。")
+                Text(L10n.s("No validation result."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             ForEach(model.findings) { finding in
                 HStack(alignment: .top, spacing: 6) {
-                    Text(finding.isError ? "错误" : "提醒")
+                    Text(finding.isError ? L10n.s("Error") : L10n.s("Reminder"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(palette.color(for: .brandBlue))
                     if let path = finding.path, !path.isEmpty {
@@ -356,17 +356,17 @@ struct ProfileCreateView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let created = model.createdName {
-                Text("建好了：" + created)
+                Text(L10n.s("Created: ") + created)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
             HStack {
-                Button("取消") {
+                Button(L10n.s("Cancel")) {
                     dismiss()
                 }
                 .font(.system(size: 12))
                 Spacer()
-                Button(model.isCreating ? "正在建…" : "建") {
+                Button(model.isCreating ? L10n.s("Creating… #2") : L10n.s("Create #2")) {
                     model.create()
                 }
                 .font(.system(size: 12, weight: .semibold))

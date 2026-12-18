@@ -33,7 +33,7 @@ struct WorkflowFlowView: View {
         VStack(alignment: .leading, spacing: 6) {
             header
             if graph.stepNodes.isEmpty {
-                Text("这个 workflow 还没有步骤")
+                Text(L10n.s("This workflow has no steps yet"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
@@ -51,10 +51,10 @@ struct WorkflowFlowView: View {
     /// 标题栏：图上有什么。
     private var header: some View {
         HStack(spacing: 8) {
-            Text("流程图")
+            Text(L10n.s("Flow chart"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text("编排器 → " + String(graph.stepNodes.count) + " 步")
+            Text(L10n.f("Orchestrator → %d steps", graph.stepNodes.count))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             Spacer()

@@ -78,7 +78,7 @@ final class ProfileEditorModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "profile.editor.load.failed",
-                        "读 profile 原文失败：" + (self.errorMessage ?? ""),
+                        L10n.s("Failed to read the profile source text: ") + (self.errorMessage ?? ""),
                         fields: ["subject": "cao-server", "profile": name]
                     )
                 }
@@ -146,7 +146,7 @@ final class ProfileEditorModel: ObservableObject {
                         guard let self else { return }
                         self.isSaving = false
                         self.findings = check.messages
-                        self.errorMessage = "校验没过，先改掉下面标红的错再存。"
+                        self.errorMessage = L10n.s("The validation failed — fix the errors highlighted below before saving.")
                     }
                     return
                 }
@@ -156,11 +156,11 @@ final class ProfileEditorModel: ObservableObject {
                     self.isSaving = false
                     self.findings = check.messages
                     self.warnings = result.warnings
-                    self.savedMessage = "已保存 " + result.name
+                    self.savedMessage = L10n.s("Saved ") + result.name
                     Logger.shared.log(
                         .info,
                         "profile.editor.saved",
-                        "保存了 profile " + result.name,
+                        L10n.s("Saved profile ") + result.name,
                         fields: [
                             "subject": "cao-server",
                             "profile": result.name,
@@ -179,7 +179,7 @@ final class ProfileEditorModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "profile.editor.save.failed",
-                        "保存 profile 失败：" + (self.errorMessage ?? ""),
+                        L10n.s("Failed to save the profile: ") + (self.errorMessage ?? ""),
                         fields: ["subject": "cao-server", "profile": name]
                     )
                 }
@@ -253,10 +253,10 @@ final class ProfileEditorModel: ObservableObject {
                 rows = merge(current: rows, fresh: fresh)
                 paramsMode = .editable
             } else {
-                paramsMode = .textOnly("服务端读到的参数里有些值这里表达不了，只能在原文里改")
+                paramsMode = .textOnly(L10n.s("Some values the server read cannot be expressed here and can only be changed in the original text"))
             }
         } else if paramErrors {
-            paramsMode = .textOnly("参数块本身有错，先按下面的校验结果改")
+            paramsMode = .textOnly(L10n.s("The parameter block itself is wrong; fix it using the validation result below"))
         } else {
             rows = []
             paramsMode = .editable

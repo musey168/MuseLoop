@@ -122,7 +122,7 @@ final class TaskDeliveryModel: ObservableObject {
         Logger.shared.log(
             .info,
             "prompt_preset.insert",
-            "把提示词预设填进了任务输入框",
+            L10n.s("The prompt preset was filled into the task input"),
             fields: ["subject": "prompt-preset", "chars": String(preset.text.count)]
         )
     }
@@ -135,7 +135,7 @@ final class TaskDeliveryModel: ObservableObject {
         Logger.shared.log(
             .info,
             "prompt_preset.insert_site",
-            "把站点只读预设填进了任务输入框",
+            L10n.s("The site read-only preset was filled into the task input"),
             fields: ["subject": "prompt-preset-site", "chars": String(preset.text.count)]
         )
     }
@@ -154,7 +154,7 @@ final class TaskDeliveryModel: ObservableObject {
         Logger.shared.log(
             .info,
             "prompt_preset.saved",
-            "存了一条提示词预设",
+            L10n.s("Stored a prompt preset"),
             fields: ["subject": "prompt-preset", "count": String(presets.count)]
         )
         return preset
@@ -167,7 +167,7 @@ final class TaskDeliveryModel: ObservableObject {
         Logger.shared.log(
             .info,
             "prompt_preset.deleted",
-            "删掉了一条提示词预设",
+            L10n.s("Deleted a prompt preset"),
             fields: ["subject": "prompt-preset", "count": String(presets.count)]
         )
     }
@@ -236,7 +236,7 @@ final class TaskDeliveryModel: ObservableObject {
             Logger.shared.log(
                 .warn,
                 "task.delivery.no_terminal",
-                "CAO 上一个 terminal 都没有，没法发任务"
+                L10n.s("CAO has no terminal at all, so no task can be sent")
             )
             return
         }
@@ -252,7 +252,7 @@ final class TaskDeliveryModel: ObservableObject {
         Logger.shared.log(
             .error,
             "task.delivery.list_failed",
-            "读 terminal 列表失败：" + String(describing: error),
+            L10n.s("Failed to read the terminal list: ") + String(describing: error),
             fields: ["subject": "cao-server"]
         )
     }

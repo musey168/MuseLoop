@@ -85,7 +85,7 @@ final class ProfileCreateModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "profile.create.schema.failed",
-                        "读 profile schema 失败：" + (self.schemaErrorMessage ?? ""),
+                        L10n.s("Failed to read the profile schema: ") + (self.schemaErrorMessage ?? ""),
                         fields: ["subject": "cao-server"]
                     )
                 }
@@ -135,8 +135,8 @@ final class ProfileCreateModel: ObservableObject {
     var effectiveFields: [CAOProfileSchemaField] {
         if let schema { return schema.fields }
         return [
-            CAOProfileSchemaField(name: "name", type: "string", description: "profile 名", required: true),
-            CAOProfileSchemaField(name: "description", type: "string", description: "一句话说明")
+            CAOProfileSchemaField(name: "name", type: "string", description: L10n.s("Profile name"), required: true),
+            CAOProfileSchemaField(name: "description", type: "string", description: L10n.s("One-line description"))
         ]
     }
 
@@ -244,26 +244,26 @@ final class ProfileCreateModel: ObservableObject {
     /// 通过了才真的写。写的是本地 store。
     func create() {
         guard !isLoadingSchema else {
-            errorMessage = "还在读 schema，等它读完再填。"
+            errorMessage = L10n.s("Still reading the schema — fill this in once it is done.")
             return
         }
         let trimmedName = name.trimmingCharacters(in: .whitespaces)
         guard CAOProfileDocument.isValidName(trimmedName) else {
-            fieldErrors = ["name": "只能用字母、数字、下划线与短横线，最长 64 个字符"]
-            errorMessage = "profile 名不合规：只能用字母、数字、下划线与短横线，最长 64 个字符"
+            fieldErrors = ["name": L10n.s("Only letters, digits, underscores and hyphens are allowed, up to 64 characters")]
+            errorMessage = L10n.s("Invalid profile name: only letters, digits, underscores and hyphens are allowed, up to 64 characters")
             return
         }
         guard missingRequiredFields.isEmpty else {
             var errors = fieldErrors
             for field in missingRequiredFields {
-                errors[field] = "必填，还没填"
+                errors[field] = L10n.s("Required, still empty")
             }
             fieldErrors = errors
-            errorMessage = "还有必填字段没填：" + missingRequiredFields.joined(separator: "、")
+            errorMessage = L10n.s("Required fields are still empty: ") + missingRequiredFields.joined(separator: L10n.s(", "))
             return
         }
         guard CAOProfileParams.hasErrors(params) == false else {
-            errorMessage = "参数里有错，先改掉标红的那些再建"
+            errorMessage = L10n.s("Some parameters are wrong; fix the highlighted ones before creating")
             return
         }
         let content: String
@@ -271,10 +271,10 @@ final class ProfileCreateModel: ObservableObject {
             content = try buildDocument()
         } catch let fieldError as CAOProfileFrontmatter.FieldError {
             fieldErrors = [fieldError.field: fieldError.reason]
-            errorMessage = "「" + fieldError.field + "」填的值不对：" + fieldError.reason
+            errorMessage = L10n.s("“") + fieldError.field + L10n.s("” has an invalid value: ") + fieldError.reason
             return
         } catch {
-            errorMessage = "文档拼不出来：" + ProfileListModel.describe(error)
+            errorMessage = L10n.s("The document cannot be assembled: ") + ProfileListModel.describe(error)
             return
         }
 
@@ -295,7 +295,7 @@ final class ProfileCreateModel: ObservableObject {
                         self.isValidating = false
                         self.findings = check.messages
                         self.fieldErrors = Self.errorsByField(check.messages)
-                        self.errorMessage = "校验没过，先改掉标红的字段再存。"
+                        self.errorMessage = L10n.s("The validation failed — fix the highlighted fields before saving.")
                     }
                     return
                 }
@@ -310,7 +310,7 @@ final class ProfileCreateModel: ObservableObject {
                     Logger.shared.log(
                         .info,
                         "profile.created",
-                        "新建了 profile " + result.name,
+                        L10n.s("Created profile ") + result.name,
                         fields: [
                             "subject": "cao-server",
                             "profile": result.name,
@@ -335,7 +335,7 @@ final class ProfileCreateModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "profile.create.failed",
-                        "新建 profile 失败：" + message,
+                        L10n.s("Failed to create the profile: ") + message,
                         fields: ["subject": "cao-server"]
                     )
                 }

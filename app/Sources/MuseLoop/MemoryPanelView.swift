@@ -58,7 +58,7 @@ struct MemoryPanelView: View {
         // LocalizedStringKey 与 String 两个重载之间反复试，复杂一点直接超时
         // （2026-12-18 实测：unable to type-check this expression in reasonable time）。
         .confirmationDialog(
-            "删除这条记忆？",
+            L10n.s("Delete this memory?"),
             isPresented: deletionDialogBinding,
             presenting: model.pendingDeletion
         ) { entry in
@@ -70,7 +70,7 @@ struct MemoryPanelView: View {
             Button(role: .cancel) {
                 model.cancelDeletion()
             } label: {
-                Text("取消")
+                Text(L10n.s("Cancel"))
             }
         } message: { entry in
             Text(verbatim: Self.deletionNotice(entry))
@@ -94,7 +94,7 @@ struct MemoryPanelView: View {
 
     /// 确认框上那个危险按钮的标题：写清删的是哪一条、能不能恢复。
     static func deletionButtonTitle(_ entry: CAOMemorySummary) -> String {
-        return "删除 " + entry.key + "（不可恢复）"
+        return L10n.s("Deleted  #2") + entry.key + L10n.s(" (cannot be recovered)")
     }
 
     /// 确认框里的话：删的是哪一条（键 + 作用域）、删掉能不能恢复。
@@ -106,32 +106,32 @@ struct MemoryPanelView: View {
         if let scopeID = entry.scopeID, !scopeID.isEmpty {
             scope += " / " + scopeID
         }
-        return "要删的是「" + entry.key + "」（" + scope + "）。删掉就找不回来了，服务端不做备份。"
-            + "服务端这条路由要管理员权限（cao:admin），权限不够会回 403。"
+        return L10n.s("What will be deleted is “") + entry.key + L10n.s("” (") + scope + L10n.s("). Once deleted it cannot be found again — the server keeps no backup.")
+            + L10n.s("This server route requires the admin scope (cao:admin); without it the server answers 403.")
     }
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("长期记忆")
+            Text(L10n.s("Long-term memory"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let lastUpdated = model.lastUpdated {
-                Text("更新于 " + Self.timeText(lastUpdated))
+                Text(L10n.s("Updated  #2") + Self.timeText(lastUpdated))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
-            TextField("搜关键词", text: $model.searchText)
+            TextField(L10n.s("Search keyword"), text: $model.searchText)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12))
                 .frame(width: 180)
                 .onSubmit { model.search() }
-            Button("搜索") {
+            Button(L10n.s("Search")) {
                 model.search()
             }
             .font(.system(size: 12))
             .disabled(model.isLoading)
-            Button("刷新") {
+            Button(L10n.s("Refresh")) {
                 model.refresh()
             }
             .font(.system(size: 12))
@@ -168,7 +168,7 @@ struct MemoryPanelView: View {
     /// 导出到 Obsidian 时服务端按同一个作用域投影（不另设一套作用域选择）。
     private var scopeFilterPicker: some View {
         Picker("", selection: $model.scopeFilter) {
-            Text("全部作用域").tag("")
+            Text(L10n.s("All scopes")).tag("")
             ForEach(model.availableScopes, id: \.self) { scope in
                 Text(scope).tag(scope)
             }
@@ -180,7 +180,7 @@ struct MemoryPanelView: View {
     /// 类型过滤。
     private var typeFilterPicker: some View {
         Picker("", selection: $model.typeFilter) {
-            Text("全部类型").tag("")
+            Text(L10n.s("All types")).tag("")
             ForEach(Self.memoryTypes, id: \.self) { type in
                 Text(type).tag(type)
             }
@@ -202,11 +202,11 @@ struct MemoryPanelView: View {
                 .frame(width: 190)
             }
             // redact 是服务端真支持的参数（GET /memory/export?redact=true）。
-            Toggle("脱敏", isOn: $model.redactEnabled)
+            Toggle(L10n.s("Redacted"), isOn: $model.redactEnabled)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 11))
-                .help("服务端 GET /memory/export 收 redact 参数：开着时敏感内容被换成 [REDACTED:…]；关着时带敏感内容的话题整个不导出")
-            Button(model.isExporting ? "导出中…" : "导出") {
+                .help(L10n.s("The server's GET /memory/export takes a redact parameter: when it is on, sensitive content is replaced with [REDACTED:…]; when it is off, topics with sensitive content are not exported at all"))
+            Button(model.isExporting ? L10n.s("Exporting…") : L10n.s("Export")) {
                 presentExportPanel()
             }
             .font(.system(size: 12))
@@ -257,35 +257,35 @@ struct MemoryPanelView: View {
     private var listContent: some View {
         switch model.state {
         case .idle:
-            Text("还没读记忆")
+            Text(L10n.s("The memory has not been read yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读 CAO 的记忆…")
+            Text(L10n.s("Reading CAO's memory…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
-                Text(model.isSearchMode ? "没搜到记忆" : "还没有记忆")
+                Text(model.isSearchMode ? L10n.s("No memory was found") : L10n.s("No memory yet"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(model.isSearchMode
-                     ? "换个关键词再搜一次。搜索按键名过滤，口径与 CAO 的记忆列表一致。"
-                     : "cao-server 起来了，但当前过滤条件下没有记忆。先清掉过滤条件，或让 agent 记一条。")
+                     ? L10n.s("Search again with another keyword. Search filters by name, with the same scope as the CAO memory list.")
+                     : L10n.s("The cao-server is up but no memory matches the current filter. Clear the filter, or let an agent record one."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到 CAO 的记忆")
+                Text(L10n.s("Cannot read CAO's memory"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -293,14 +293,14 @@ struct MemoryPanelView: View {
         case .loaded:
             VStack(alignment: .leading, spacing: 6) {
                 if model.isSearchMode {
-                    Text("搜索结果（" + String(model.searchHits.count) + "）")
+                    Text(L10n.s("Search results (") + String(model.searchHits.count) + L10n.s(") #2"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
                     ForEach(model.searchHits) { hit in
                         searchRow(hit)
                     }
                 } else {
-                    Text("记忆（" + String(model.entries.count) + "）")
+                    Text(L10n.s("Memory (") + String(model.entries.count) + L10n.s(") #2"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
                     ForEach(model.entries) { entry in
@@ -366,13 +366,13 @@ struct MemoryPanelView: View {
     /// 每一行末尾的删除按钮：点了只是「选中要删的那一条」，
     /// 真正删除要走二次确认（不可恢复的操作不一步到位）。
     private func deleteButton(_ entry: CAOMemorySummary) -> some View {
-        Button("删除") {
+        Button(L10n.s("Delete #2")) {
             model.requestDeletion(of: entry)
         }
         .font(.system(size: 11))
         .buttonStyle(.borderless)
         .disabled(model.isDeleting)
-        .help("删除这条记忆（不可恢复，会先让你确认；服务端这条路由要管理员权限 cao:admin）")
+        .help(L10n.s("Delete this memory (it cannot be recovered; you are asked to confirm first, and this server route needs the admin scope cao:admin)"))
     }
 
     /// 导出：先选保存位置，再让模型去下载并写盘。
@@ -403,9 +403,8 @@ struct MemoryPanelView: View {
 
     /// 时间只显示到分秒。
     static func timeText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: date)
+        // 时间按系统区域格式化，不写死 HH:mm:ss。
+        date.formatted(date: .omitted, time: .standard)
     }
 
     /// CAO 给的是 ISO-8601 原文，这里截到分钟显示。
@@ -427,8 +426,8 @@ enum MemoryViewMode: String, CaseIterable, Identifiable {
     /// 标签上的中文名。
     var title: String {
         switch self {
-        case .list: return "列表"
-        case .graph: return "关系图"
+        case .list: return L10n.s("List")
+        case .graph: return L10n.s("Relation graph")
         }
     }
 }

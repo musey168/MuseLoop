@@ -173,7 +173,7 @@ final class MemoryGraphModel: ObservableObject {
     /// 导出被挡住的原因（作用域说不准时）。能导出就是 nil。
     var exportBlockedReason: String? {
         guard exportScope == nil, !nodes.isEmpty else { return nil }
-        return "当前列表里混了多个作用域，先在上面选一个作用域，再导出到 Obsidian。"
+        return L10n.s("The current list mixes several scopes. Pick one scope above, then export to Obsidian.")
     }
 
     /// 导出作用域的显示名（界面上说清楚导的是哪个作用域）。
@@ -206,12 +206,12 @@ final class MemoryGraphModel: ObservableObject {
                     let directory = result.writtenFiles.first.map { path -> String in
                         (path as NSString).deletingLastPathComponent
                     } ?? ""
-                    self?.exportMessage = "已导出 " + String(count) + " 个 Markdown 笔记到 vault「"
-                        + result.dest + "」" + (directory.isEmpty ? "" : "：" + directory)
+                    self?.exportMessage = L10n.s("Exported ") + String(count) + L10n.s(" Markdown notes into the vault “")
+                        + result.dest + L10n.s("”") + (directory.isEmpty ? "" : L10n.s(": ") + directory)
                     Logger.shared.log(
                         .info,
                         "memory.graph.exported",
-                        "导出关系图到 Obsidian vault",
+                        L10n.s("Export relation graph to the Obsidian vault"),
                         fields: [
                             "subject": "cao-server",
                             "sink": result.sink,
@@ -227,7 +227,7 @@ final class MemoryGraphModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "memory.graph.export.failed",
-                        "导出关系图到 Obsidian vault 失败：" + CAOMemoryGraphExportClient.describe(error),
+                        L10n.s("Failed to export the relation graph to the Obsidian vault: ") + CAOMemoryGraphExportClient.describe(error),
                         fields: ["subject": "cao-server"]
                     )
                 }
@@ -253,7 +253,7 @@ final class MemoryGraphModel: ObservableObject {
         Logger.shared.log(
             .info,
             "memory.graph.ready",
-            "画出 CAO memory 关系图",
+            L10n.s("Draw the CAO memory relation graph"),
             fields: [
                 "subject": "cao-server",
                 "nodes": String(graph.nodes.count),
@@ -270,7 +270,7 @@ final class MemoryGraphModel: ObservableObject {
         Logger.shared.log(
             .error,
             "memory.graph.failed",
-            "读 CAO memory 关系失败：" + (errorMessage ?? ""),
+            L10n.s("Failed to read CAO memory relations: ") + (errorMessage ?? ""),
             fields: ["subject": "cao-server"]
         )
     }

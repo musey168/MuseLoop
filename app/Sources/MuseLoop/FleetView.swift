@@ -29,19 +29,19 @@ struct FleetView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("fleet 概况与 worker")
+            Text(L10n.s("Fleet overview and workers"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let lastUpdated = model.lastUpdated {
-                Text("更新于 " + Self.timeText(lastUpdated))
+                Text(L10n.s("Updated  #2") + Self.timeText(lastUpdated))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
-            Toggle("包含已结算的租约", isOn: $model.includeSettled)
+            Toggle(L10n.s("Include settled leases"), isOn: $model.includeSettled)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 11))
-            Button("刷新") {
+            Button(L10n.s("Refresh")) {
                 model.refresh()
             }
             .font(.system(size: 12))
@@ -53,23 +53,23 @@ struct FleetView: View {
     private var content: some View {
         switch model.state {
         case .idle:
-            Text("还没读 fleet")
+            Text(L10n.s("The fleet has not been read yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读 fleet 概况与 worker 列表…")
+            Text(L10n.s("Reading the fleet overview and worker list…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到 fleet")
+                Text(L10n.s("Cannot read the fleet"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -86,31 +86,31 @@ struct FleetView: View {
     private func overviewSection(status: CAOFleetStatus) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text("概况")
+                Text(L10n.s("Overview"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text(status.broker.isEmpty ? "broker 地址未知" : status.broker)
+                Text(status.broker.isEmpty ? L10n.s("The broker address is unknown") : status.broker)
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(palette.color(for: .muted))
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             HStack(spacing: 6) {
-                Text(String(status.live) + " 个活着的 worker")
+                Text(String(status.live) + L10n.s(" live workers"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text(String(status.cleanupPending) + " 个待清理")
+                Text(String(status.cleanupPending) + L10n.s(" pending cleanup"))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
             }
             if status.states.isEmpty {
-                Text("租约状态分布：服务端没有给出任何状态")
+                Text(L10n.s("Lease status distribution: the server gave no status at all"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
                 // 状态分布按个数从多到少排，个数多的在前。
                 ForEach(status.states.sorted(by: { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }), id: \.key) { entry in
-                    Text(entry.key + "：" + String(entry.value))
+                    Text(entry.key + L10n.s(": ") + String(entry.value))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(palette.color(for: .muted))
                 }
@@ -121,14 +121,14 @@ struct FleetView: View {
     /// worker 列表：一个 worker 一行。
     private func workerSection(workers: [CAOFleetWorker], includeSettled: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("worker 列表")
+            Text(L10n.s("Worker list"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if workers.isEmpty {
                 // fleet 真的存在但没有 worker：这是明确的一态，不是空白。
                 Text(includeSettled
-                     ? "fleet 里一个 worker 都没有（连已结算的租约也算上了）。"
-                     : "fleet 里没有活着的 worker。勾上「包含已结算的租约」能看到已经结束的 worker。")
+                     ? L10n.s("The fleet has no worker at all (settled leases included).")
+                     : L10n.s("The fleet has no live worker. Tick “include settled leases” to see workers that already finished."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
@@ -144,13 +144,13 @@ struct FleetView: View {
             Text(worker.workerID)
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundColor(palette.color(for: .ink))
-            Text(worker.cleanupPending ? worker.state + "（待清理）" : worker.state)
+            Text(worker.cleanupPending ? worker.state + L10n.s(" (pending cleanup)") : worker.state)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .muted))
-            Text(worker.agentProfile ?? "未知 profile")
+            Text(worker.agentProfile ?? L10n.s("Unknown profile"))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
-            Text(worker.provider ?? "未知 provider")
+            Text(worker.provider ?? L10n.s("Unknown provider"))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             if !worker.ageText.isEmpty {
@@ -170,8 +170,7 @@ struct FleetView: View {
 
     /// 时间只显示到分秒，够看出「刚刚还在动」。
     static func timeText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: date)
+        // 时间按系统区域格式化，不写死 HH:mm:ss。
+        date.formatted(date: .omitted, time: .standard)
     }
 }

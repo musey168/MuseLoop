@@ -89,7 +89,7 @@ final class TemplatesModel: ObservableObject {
     /// 按选中的模板起一个 terminal。
     func start() {
         guard let template = selectedTemplate else {
-            startErrorMessage = "先选一个模板"
+            startErrorMessage = L10n.s("Pick a template first")
             return
         }
         let task = self.task
@@ -143,7 +143,7 @@ final class TemplatesModel: ObservableObject {
         Logger.shared.log(
             .info,
             "template.list.refreshed",
-            "读到 hc 模板清单",
+            L10n.s("Read the hc template list"),
             fields: ["subject": "herdr-core", "templates": String(templates.count)]
         )
     }
@@ -156,28 +156,28 @@ final class TemplatesModel: ObservableObject {
         Logger.shared.log(
             .error,
             "template.list.failed",
-            "读 hc 模板清单失败：" + message,
+            L10n.s("Failed to read the hc template list: ") + message,
             fields: ["subject": "herdr-core"]
         )
     }
 
     /// 起好之后的说明：第一条消息送出去没有，是这页最该让人看到的事。
     static func describeStart(_ terminal: HCTerminal) -> String {
-        var text = "起了 terminal " + terminal.address
+        var text = L10n.s("Started terminal ") + terminal.address
         if let template = terminal.template {
-            text += "（模板 " + template + "）"
+            text += L10n.s(" (template ") + template + L10n.s(") #2")
         }
         if let sent = terminal.firstMessageSent {
             if sent {
-                text += "：第一条消息已送出"
+                text += L10n.s(": the first message was sent")
             } else if let reason = terminal.firstMessageReason, !reason.isEmpty {
-                text += "：第一条消息没送出去（" + reason + "）"
+                text += L10n.s(": the first message was not sent (") + reason + L10n.s(") #2")
             } else {
-                text += "：第一条消息没送出去"
+                text += L10n.s(": the first message was not sent")
             }
         }
         if terminal.keep {
-            text += "；已开保活"
+            text += L10n.s("; keepalive is on")
         }
         return text
     }

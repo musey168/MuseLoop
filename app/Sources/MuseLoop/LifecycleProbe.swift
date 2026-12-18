@@ -108,7 +108,7 @@ enum LifecycleProbe {
         Logger.shared.log(
             .info,
             "app.lifecycle.probe",
-            "窗口生命周期探针跑完",
+            L10n.s("The window lifecycle probe finished"),
             fields: ["subject": "museloop-app"]
         )
         print(Self.jsonText(payload))

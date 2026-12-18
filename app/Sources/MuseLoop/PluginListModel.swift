@@ -101,7 +101,7 @@ final class PluginListModel: ObservableObject {
                     Logger.shared.log(
                         .info,
                         "plugin.validate.done",
-                        "校验插件来源：" + report.summaryText,
+                        L10n.s("Validate plugin source: ") + report.summaryText,
                         fields: [
                             "subject": "cao-server",
                             "loadable": report.loadable ? "true" : "false",
@@ -113,7 +113,7 @@ final class PluginListModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.isValidating = false
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "校验插件", error: error)
+                    self?.logFailure(action: L10n.s("Validate plugin"), error: error)
                 }
             }
         }
@@ -149,15 +149,15 @@ final class PluginListModel: ObservableObject {
                     self?.pendingDeleteName = nil
                     self?.purgeData = false
                     self?.actionMessage = outcome.removed
-                        ? "已删除插件 " + outcome.name
-                        : "插件 " + outcome.name + " 没有被删掉"
+                        ? L10n.s("Deleted plugin  #2") + outcome.name
+                        : L10n.s("Plugin ") + outcome.name + L10n.s(" was not deleted")
                     self?.refresh()
                 }
             } catch {
                 DispatchQueue.main.async {
                     self?.deletingName = nil
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "删除插件", error: error)
+                    self?.logFailure(action: L10n.s("Delete plugin"), error: error)
                 }
             }
         }
@@ -172,7 +172,7 @@ final class PluginListModel: ObservableObject {
         Logger.shared.log(
             .info,
             "plugin.list.refreshed",
-            "读到 CAO 已装插件列表",
+            L10n.s("Read the list of installed CAO plugins"),
             fields: [
                 "subject": "cao-server",
                 "plugins": String(listing.plugins.count)
@@ -201,7 +201,7 @@ final class PluginListModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "plugin.list.failed",
-                "读取 CAO 插件列表失败：" + message,
+                L10n.s("Failed to read the CAO plugin list: ") + message,
                 fields: ["subject": "cao-server"]
             )
         }
@@ -212,7 +212,7 @@ final class PluginListModel: ObservableObject {
         Logger.shared.log(
             .error,
             "plugin.action.failed",
-            action + "失败：" + Self.describe(error),
+            action + L10n.s("Failed: ") + Self.describe(error),
             fields: ["subject": "cao-server", "action": action]
         )
     }

@@ -48,7 +48,7 @@ struct CAOTUIView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("CAO 终端界面")
+            Text(L10n.s("CAO terminal UI"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Text("cao tui")
@@ -63,7 +63,7 @@ struct CAOTUIView: View {
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(palette.color(for: .muted))
             }
-            Text(String(model.output.totalBytes) + " 字节")
+            Text(model.output.totalBytes.formatted(.number) + L10n.s(" bytes"))
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
         }
@@ -71,21 +71,21 @@ struct CAOTUIView: View {
 
     private var statusText: String {
         switch model.state {
-        case .starting: return "正在启动…"
-        case .running: return "运行中，直接按键操作"
-        case .exited(let code): return "已退出（退出码 " + String(code) + "）"
-        case .failed: return "起不来"
+        case .starting: return L10n.s("Starting… #2")
+        case .running: return L10n.s("Running — operate it directly with the keyboard")
+        case .exited(let code): return L10n.s("Exited (exit code ") + String(code) + L10n.s(") #2")
+        case .failed: return L10n.s("Does not start")
         }
     }
 
     private var footer: some View {
         HStack(spacing: 8) {
-            Text("在画面里直接按键操作；按 q 退出终端界面，回到 App 主界面。")
+            Text(L10n.s("Operate it directly with the keyboard on screen; press q to leave the terminal UI and return to the app."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             Spacer()
             if case .exited(let code) = model.state {
-                Text("退出码 " + String(code))
+                Text(L10n.s("Exit code ") + String(code))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -128,11 +128,11 @@ struct CAOTUIEntryView: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button("CAO 终端界面（cao tui）") {
+            Button(L10n.s("CAO terminal UI (cao tui)")) {
                 isShowing = true
             }
             .font(.system(size: 12, weight: .semibold))
-            Text("在内置终端里打开并操作 CAO 自带的终端界面，退出后回到主界面。")
+            Text(L10n.s("Open and drive CAO's own terminal UI in the built-in terminal; leaving it returns to the main interface."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             Spacer()

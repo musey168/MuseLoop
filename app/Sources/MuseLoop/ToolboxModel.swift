@@ -62,7 +62,7 @@ final class ToolboxModel: ObservableObject {
     ) {
         let line = commandLine.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !line.isEmpty else {
-            execErrorMessage = "没有命令可跑。"
+            execErrorMessage = L10n.s("There is no command to run.")
             return
         }
         guard !isRunningCommand else { return }
@@ -88,7 +88,7 @@ final class ToolboxModel: ObservableObject {
                     Logger.shared.log(
                         .info,
                         "exec.finished",
-                        "命令跑完：退出码 " + Self.exitCodeText(result),
+                        L10n.s("The command finished: exit code ") + Self.exitCodeText(result),
                         fields: [
                             "subject": "herdr-core",
                             "exit_code": Self.exitCodeText(result),
@@ -105,7 +105,7 @@ final class ToolboxModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "exec.failed",
-                        "命令跑失败：" + text,
+                        L10n.s("The command failed: ") + text,
                         fields: ["subject": "herdr-core"]
                     )
                 }
@@ -137,13 +137,13 @@ final class ToolboxModel: ObservableObject {
     func readFile(path: String) {
         let clean = path.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else {
-            fileErrorMessage = "没有填文件路径。"
+            fileErrorMessage = L10n.s("No file path was provided.")
             return
         }
         performFile(action: "read") { [client] in
             let result = try client.fileRead(path: clean)
             return FileAction(
-                message: "已读 " + clean + "（" + String(result.lineCount) + " 行）",
+                message: L10n.s("Read ") + clean + L10n.s("(") + String(result.lineCount) + L10n.s(" lines)"),
                 content: result.text,
                 lineCount: result.lineCount
             )
@@ -154,12 +154,12 @@ final class ToolboxModel: ObservableObject {
     func writeFile(path: String, content: String) {
         let clean = path.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else {
-            fileErrorMessage = "没有填文件路径。"
+            fileErrorMessage = L10n.s("No file path was provided.")
             return
         }
         performFile(action: "write") { [client] in
             let result = try client.fileWrite(path: clean, content: content)
-            return FileAction(message: "已写 " + result.path + "（" + String(result.bytes) + " 字节）")
+            return FileAction(message: L10n.s("Wrote ") + result.path + L10n.s("(") + result.bytes.formatted(.number) + L10n.s(" bytes)"))
         }
     }
 
@@ -167,16 +167,16 @@ final class ToolboxModel: ObservableObject {
     func editFile(path: String, old: String, new: String) {
         let clean = path.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else {
-            fileErrorMessage = "没有填文件路径。"
+            fileErrorMessage = L10n.s("No file path was provided.")
             return
         }
         guard !old.isEmpty else {
-            fileErrorMessage = "没有填要替换的原文。"
+            fileErrorMessage = L10n.s("No original text to replace was given.")
             return
         }
         performFile(action: "edit") { [client] in
             let result = try client.fileEdit(path: clean, edits: [HCFileEdit(old: old, new: new)])
-            return FileAction(message: "已改 " + result.path + "（" + String(result.bytes) + " 字节）")
+            return FileAction(message: L10n.s("Changed ") + result.path + L10n.s("(") + result.bytes.formatted(.number) + L10n.s(" bytes)"))
         }
     }
 
@@ -221,7 +221,7 @@ final class ToolboxModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "file." + action + ".failed",
-                        "文件操作失败：" + text,
+                        L10n.s("The file operation failed: ") + text,
                         fields: ["subject": "herdr-core", "action": action]
                     )
                 }
@@ -237,10 +237,10 @@ final class ToolboxModel: ObservableObject {
 
     /// 退出码的显示文本。
     static func exitCodeText(_ result: HCExecResult) -> String {
-        if result.timedOut { return "超时" }
+        if result.timedOut { return L10n.s("Timed out") }
         if let code = result.exitCode { return String(code) }
-        if let signal = result.signal { return "信号 " + String(signal) }
-        return "未知"
+        if let signal = result.signal { return L10n.s("Signal ") + String(signal) }
+        return L10n.s("Unknown")
     }
 
     /// 把错误翻成人话。

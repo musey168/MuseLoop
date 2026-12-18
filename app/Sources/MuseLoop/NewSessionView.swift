@@ -20,7 +20,7 @@ struct NewSessionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("新建 CAO session")
+            Text(L10n.s("New CAO session"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
 
@@ -36,39 +36,39 @@ struct NewSessionView: View {
             pickerRow(title: "Provider") {
                 Picker("", selection: $model.selectedProvider) {
                     ForEach(model.providers) { provider in
-                        Text(provider.name + (provider.installed ? "" : "（未安装）")).tag(provider.name)
+                        Text(provider.name + (provider.installed ? "" : L10n.s(" (not installed)"))).tag(provider.name)
                     }
                 }
                 .labelsHidden()
             }
 
-            pickerRow(title: "模型") {
+            pickerRow(title: L10n.s("Model")) {
                 Picker("", selection: $model.selectedModel) {
                     ForEach(model.modelOptions, id: \.self) { option in
-                        Text(option.isEmpty ? "用 provider 默认" : option).tag(option)
+                        Text(option.isEmpty ? L10n.s("Use the provider default") : option).tag(option)
                     }
                 }
                 .labelsHidden()
             }
 
-            fieldRow(title: "其他模型名（可留空）") {
-                TextField("留空就用 profile 或 provider 的默认模型", text: $model.customModel)
+            fieldRow(title: L10n.s("Other model name (optional)")) {
+                TextField(L10n.s("Empty uses the default model of the profile or provider"), text: $model.customModel)
                     .textFieldStyle(.roundedBorder)
             }
 
-            fieldRow(title: "session 名（可留空）") {
-                TextField("留空由 CAO 生成", text: $model.sessionName)
+            fieldRow(title: L10n.s("Session name (optional)")) {
+                TextField(L10n.s("Empty lets CAO generate it"), text: $model.sessionName)
                     .textFieldStyle(.roundedBorder)
             }
 
-            fieldRow(title: "工作目录（可留空）") {
-                TextField("留空沿用 CAO 默认", text: $model.workingDirectory)
+            fieldRow(title: L10n.s("Working directory (may be empty)")) {
+                TextField(L10n.s("Empty keeps the CAO default"), text: $model.workingDirectory)
                     .textFieldStyle(.roundedBorder)
             }
 
             if let error = model.errorMessage {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("建不出来")
+                    Text(L10n.s("Could not be created"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
                     Text(error)
@@ -79,7 +79,7 @@ struct NewSessionView: View {
             }
 
             if let created = model.createdSession {
-                Text("建好了：session " + created.sessionName + "，terminal " + String(created.terminalID.prefix(8)))
+                Text(L10n.s("Created session ") + created.sessionName + L10n.s(", terminal ") + String(created.terminalID.prefix(8)))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
@@ -87,13 +87,13 @@ struct NewSessionView: View {
             Spacer()
 
             HStack {
-                Button("取消") {
+                Button(L10n.s("Cancel")) {
                     model.reset()
                     dismiss()
                 }
                 .font(.system(size: 12))
                 Spacer()
-                Button(model.isCreating ? "正在建…" : "建") {
+                Button(model.isCreating ? L10n.s("Creating… #2") : L10n.s("Create #2")) {
                     model.create()
                 }
                 .font(.system(size: 12, weight: .semibold))

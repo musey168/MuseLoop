@@ -61,7 +61,7 @@ final class WorkflowRunCompareModel: ObservableObject {
     func compare() {
         let target = selectedRunID
         guard !target.isEmpty else {
-            errorMessage = "先选一次要对比的运行"
+            errorMessage = L10n.s("Pick a run to compare first")
             return
         }
         isLoading = true
@@ -90,9 +90,9 @@ final class WorkflowRunCompareModel: ObservableObject {
         Logger.shared.log(
             .info,
             "workflow.compare.done",
-            "对比完成：基线 " + comparison.baselineRunID + " 与 " + comparison.compareRunID
-                + "，步骤 " + String(comparison.steps.count) + " 个，有差别 "
-                + String(comparison.differentSteps.count) + " 个",
+            L10n.s("Comparison finished: baseline ") + comparison.baselineRunID + L10n.s(" and ") + comparison.compareRunID
+                + L10n.s(", step ") + String(comparison.steps.count) + L10n.s(", with a difference of ")
+                + String(comparison.differentSteps.count) + L10n.s(" "),
             fields: [
                 "subject": "cao-server",
                 "run_id": comparison.baselineRunID,
@@ -110,7 +110,7 @@ final class WorkflowRunCompareModel: ObservableObject {
         Logger.shared.log(
             .error,
             "workflow.compare.failed",
-            "运行对比失败：" + (self.errorMessage ?? ""),
+            L10n.s("The run comparison failed: ") + (self.errorMessage ?? ""),
             fields: ["subject": "cao-server", "run_id": self.runID]
         )
     }

@@ -29,13 +29,13 @@ struct ProfileTemplateInstallView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("从模板安装 profile")
+            Text(L10n.s("Install profile from template"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
 
             siteInstallRow
 
-            pickerRow(title: "模板") {
+            pickerRow(title: L10n.s("Template")) {
                 Picker("", selection: Binding(
                     get: { model.selectedTemplateName },
                     set: { model.selectTemplate($0) }
@@ -50,7 +50,7 @@ struct ProfileTemplateInstallView: View {
             if let schema = model.schema {
                 ForEach(schema.fields) { field in
                     VStack(alignment: .leading, spacing: 2) {
-                        fieldRow(title: field.name + (field.required ? "（必填）" : "")) {
+                        fieldRow(title: field.name + (field.required ? L10n.s(" (required)") : "")) {
                             TextField(
                                 field.description.isEmpty ? field.name : field.description,
                                 text: Binding(
@@ -63,7 +63,7 @@ struct ProfileTemplateInstallView: View {
                         // 票 #51 第 1 条：自动配置不替用户编的字段，
                         // 要把**为什么**摆出来（逐字段说明，不是一句笼统的话）。
                         if let reason = model.fieldReasons[field.name] {
-                            Text(field.name + "：" + reason)
+                            Text(field.name + L10n.s(": ") + reason)
                                 .font(.system(size: 11))
                                 .foregroundColor(palette.color(for: .muted))
                                 .fixedSize(horizontal: false, vertical: true)
@@ -71,31 +71,31 @@ struct ProfileTemplateInstallView: View {
                     }
                 }
                 if !model.missingRequiredFields.isEmpty {
-                    Text("还没填：" + model.missingRequiredFields.joined(separator: "、"))
+                    Text(L10n.s("Still empty: ") + model.missingRequiredFields.joined(separator: L10n.s(", ")))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
                 if !model.unresolvedFieldNames.isEmpty {
-                    Text("自动配置不替你编，要你自己的真实值：" + model.unresolvedFieldNames.joined(separator: "、"))
+                    Text(L10n.s("Auto configuration does not invent values for you — it needs your real ones: ") + model.unresolvedFieldNames.joined(separator: L10n.s(", ")))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
-            fieldRow(title: "profile 名") {
-                TextField("装进 CAO 时用的名字", text: $model.profileName)
+            fieldRow(title: L10n.s("Profile name")) {
+                TextField(L10n.s("The name used when installing into CAO"), text: $model.profileName)
                     .textFieldStyle(.roundedBorder)
             }
 
             HStack(spacing: 8) {
-                Button("看渲染结果") {
+                Button(L10n.s("View the rendering result")) {
                     model.preview()
                 }
                 .font(.system(size: 12))
                 .disabled(!model.canPreview)
                 if let preview = model.previewContent {
-                    Text("已渲染 " + String(preview.count) + " 字符")
+                    Text(L10n.s("Rendered ") + String(preview.count) + L10n.s(" characters"))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
@@ -115,7 +115,7 @@ struct ProfileTemplateInstallView: View {
 
             if let error = model.errorMessage {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("没装成")
+                    Text(L10n.s("Install failed"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
                     Text(error)
@@ -126,7 +126,7 @@ struct ProfileTemplateInstallView: View {
             }
 
             if let result = model.installResult {
-                Text("装好了：" + result.message)
+                Text(L10n.s("Installed: ") + result.message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
@@ -134,12 +134,12 @@ struct ProfileTemplateInstallView: View {
             Spacer()
 
             HStack {
-                Button("取消") {
+                Button(L10n.s("Cancel")) {
                     dismiss()
                 }
                 .font(.system(size: 12))
                 Spacer()
-                Button(model.isBusy ? "正在装…" : "装进 CAO") {
+                Button(model.isBusy ? L10n.s("Installing…") : L10n.s("Install into CAO")) {
                     model.install()
                 }
                 .font(.system(size: 12, weight: .semibold))
@@ -173,14 +173,14 @@ struct ProfileTemplateInstallView: View {
         if !model.siteInstalls.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text("站点一键安装")
+                    Text(L10n.s("One-click site install"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .brandBlue))
-                    Text("部署方提供")
+                    Text(L10n.s("Provided by the deployer"))
                         .font(.system(size: 10))
                         .foregroundColor(palette.color(for: .muted))
                 }
-                Text("点 chip 会真的装（写 CAO 的本地 profile store），装之前会再确认一次。")
+                Text(L10n.s("Clicking a chip really installs it (it writes to CAO's local profile store) and asks for confirmation first."))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
                 HStack(spacing: 6) {
@@ -213,22 +213,22 @@ struct ProfileTemplateInstallView: View {
     /// 站点一键安装的确认框：装的是什么、从哪装、后果是什么，都写清。
     private func siteInstallConfirmBox(_ preset: CAOUIInstallPreset) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("确认安装 profile（写操作）")
+            Text(L10n.s("Confirm profile installation (a write)"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            confirmRow("装的是什么", preset.label)
-            confirmRow("从哪装", preset.source)
-            confirmRow("provider", preset.provider ?? "按 profile 自己的 frontmatter")
-            Text("装上以后会往 CAO 的本地 profile store 里写文件；同名文件会被覆盖。")
+            confirmRow(L10n.s("What is being installed"), preset.label)
+            confirmRow(L10n.s("Where it is installed from"), preset.source)
+            confirmRow("provider", preset.provider ?? L10n.s("By the profile's own frontmatter"))
+            Text(L10n.s("Installing writes files into CAO's local profile store; files with the same name are overwritten."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .ink))
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                Button("确认安装") {
+                Button(L10n.s("Confirm install")) {
                     model.confirmSiteInstall()
                 }
                 .font(.system(size: 12, weight: .semibold))
-                Button("取消") {
+                Button(L10n.s("Cancel")) {
                     model.cancelSiteInstall()
                 }
                 .font(.system(size: 12))

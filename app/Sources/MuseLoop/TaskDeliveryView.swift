@@ -47,11 +47,11 @@ struct TaskDeliveryView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("给 conductor 发任务")
+            Text(L10n.s("Send a task to the conductor"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Spacer()
-            Button("关闭") {
+            Button(L10n.s("Close")) {
                 onClose?()
             }
             .font(.system(size: 12))
@@ -61,10 +61,10 @@ struct TaskDeliveryView: View {
     /// 目标选择：所有 terminal 都列出来（默认挑 conductor 那个，用户可以改）。
     private var targetPicker: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("发给哪个 terminal")
+            Text(L10n.s("Send to terminal"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Picker("发给哪个 terminal", selection: $model.selectedTerminalID) {
+            Picker(L10n.s("Send to terminal"), selection: $model.selectedTerminalID) {
                 ForEach(model.terminals) { terminal in
                     Text(label(for: terminal)).tag(terminal.id)
                 }
@@ -72,7 +72,7 @@ struct TaskDeliveryView: View {
             .labelsHidden()
             .disabled(model.terminals.isEmpty)
             if model.terminals.isEmpty {
-                Text(model.isLoading ? "正在读 terminal 列表…" : "CAO 上一个 terminal 都没有，先建一个 session")
+                Text(model.isLoading ? L10n.s("Reading the terminal list…") : L10n.s("CAO has no terminal at all — create a session first"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -82,7 +82,7 @@ struct TaskDeliveryView: View {
     /// 任务文字。
     private var taskEditor: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("任务")
+            Text(L10n.s("Task"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             presetBar
@@ -91,11 +91,11 @@ struct TaskDeliveryView: View {
                 .frame(height: 140)
                 .border(palette.color(for: .muted))
             HStack {
-                Text("文字与回车分两帧送，中间等 2 秒（实测约束，合成一帧 agent 不提交）")
+                Text(L10n.s("The text and the return key are sent in two frames with 2 seconds in between (measured constraint: a single combined frame is not submitted)"))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
                 Spacer()
-                Button(model.isSending ? "发送中…" : "发送") {
+                Button(model.isSending ? L10n.s("Sending…") : L10n.s("Send")) {
                     model.send()
                 }
                 .font(.system(size: 12, weight: .semibold))
@@ -113,11 +113,11 @@ struct TaskDeliveryView: View {
     /// 预设这一排按钮。
     private var presetBar: some View {
         HStack(spacing: 8) {
-            Button("预设") {
+            Button(L10n.s("Preset")) {
                 showPresets.toggle()
             }
             .font(.system(size: 12))
-            Button("存为预设") {
+            Button(L10n.s("Save as preset")) {
                 showSaveRow.toggle()
                 if showSaveRow {
                     newPresetLabel = ""
@@ -135,18 +135,18 @@ struct TaskDeliveryView: View {
 
     /// 预设条数：本地与站点只读分开说。
     private var presetCountText: String {
-        let local = model.presets.isEmpty ? "还没有本地预设" : "本地 " + String(model.presets.count) + " 条"
+        let local = model.presets.isEmpty ? L10n.s("No local preset yet") : L10n.s("Local ") + model.presets.count.formatted(.number) + L10n.s(" items")
         guard !model.sitePresets.isEmpty else { return local }
-        return local + "，站点只读 " + String(model.sitePresets.count) + " 条"
+        return local + L10n.s(", site read-only ") + model.sitePresets.count.formatted(.number) + L10n.s(" items")
     }
 
     /// 存新预设的一行：名字 + 保存 / 取消。
     private var savePresetRow: some View {
         HStack(spacing: 6) {
-            TextField("预设名字", text: $newPresetLabel)
+            TextField(L10n.s("Preset name"), text: $newPresetLabel)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12))
-            Button("保存") {
+            Button(L10n.s("Save")) {
                 if model.savePreset(label: newPresetLabel) != nil {
                     showSaveRow = false
                     newPresetLabel = ""
@@ -155,7 +155,7 @@ struct TaskDeliveryView: View {
             }
             .font(.system(size: 12, weight: .semibold))
             .disabled(newPresetLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            Button("取消") {
+            Button(L10n.s("Cancel")) {
                 showSaveRow = false
                 newPresetLabel = ""
             }
@@ -167,7 +167,7 @@ struct TaskDeliveryView: View {
     private var presetList: some View {
         VStack(alignment: .leading, spacing: 2) {
             if !model.sitePresets.isEmpty {
-                Text("站点只读预设")
+                Text(L10n.s("Site read-only preset"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .brandBlue))
                 ForEach(model.sitePresets) { preset in
@@ -179,18 +179,18 @@ struct TaskDeliveryView: View {
                         }
                         .buttonStyle(.plain)
                         .help(preset.text)
-                        Text("只读")
+                        Text(L10n.s("Read-only"))
                             .font(.system(size: 10))
                             .foregroundColor(palette.color(for: .muted))
                         Spacer()
                     }
                 }
             }
-            Text("本地预设")
+            Text(L10n.s("Local preset"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .muted))
             if model.presets.isEmpty {
-                Text("还没有预设。写好任务文字后点「存为预设」。")
+                Text(L10n.s("No preset yet. Write the task text, then press Save as preset."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
@@ -204,7 +204,7 @@ struct TaskDeliveryView: View {
                         .buttonStyle(.plain)
                         .help(preset.text)
                         Spacer()
-                        Button("删") {
+                        Button(L10n.s("Remove")) {
                             model.deletePreset(id: preset.id)
                         }
                         .font(.system(size: 11))
@@ -221,15 +221,15 @@ struct TaskDeliveryView: View {
         if let result = model.result {
             VStack(alignment: .leading, spacing: 4) {
                 if let reason = result.failureReason {
-                    Text("发送失败：" + reason)
+                    Text(L10n.s("Send failed: ") + reason)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
-                    Text("任务没有送达 conductor。可以换个目标再试，或先看 cao-server 是否正常。")
+                    Text(L10n.s("The task did not reach the conductor. Try another target, or check whether cao-server is healthy."))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text("已送达 conductor（terminal " + String(result.terminalID.prefix(8)) + "）")
+                    Text(L10n.s("Delivered to the conductor (terminal ") + String(result.terminalID.prefix(8)) + L10n.s(") #2"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
                     Text(result.submittedEvidence)
@@ -239,13 +239,13 @@ struct TaskDeliveryView: View {
             }
         }
         if model.isWatching {
-            Text("正在等 conductor 派活…")
+            Text(L10n.s("Waiting for the conductor to dispatch work…"))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
         }
         if !model.spawnedWorkers.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                Text("conductor 派出来的 worker")
+                Text(L10n.s("Workers dispatched by the conductor"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 ForEach(model.spawnedWorkers) { worker in

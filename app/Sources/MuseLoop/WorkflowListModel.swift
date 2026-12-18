@@ -154,7 +154,7 @@ final class WorkflowListModel: ObservableObject {
     func runWithInputs(workflowName: String) {
         let errors = CAOWorkflowInputForm.errors(in: inputRows)
         guard errors.isEmpty else {
-            inputFormError = errors.joined(separator: "；")
+            inputFormError = errors.joined(separator: L10n.s("; "))
             actionMessage = nil
             actionErrorMessage = inputFormError
             return
@@ -180,7 +180,7 @@ final class WorkflowListModel: ObservableObject {
                 DispatchQueue.main.async {
                     // 读不到声明就留一行空的：用户还能自己填名字与值。
                     self?.inputRows = []
-                    self?.inputFormError = "读不到 " + workflowName + " 的输入声明，可以自己填："
+                    self?.inputFormError = L10n.s("Cannot read ") + workflowName + L10n.s(" input declaration, you can fill it in yourself: ")
                         + Self.describe(error)
                 }
             }
@@ -228,7 +228,7 @@ final class WorkflowListModel: ObservableObject {
         let current = CAOWorkflowInputForm.payload(from: inputRows)
         guard !CAOWorkflowInputForm.inputsMatch(current, pending.inputs) else { return }
         pendingApproval = nil
-        actionMessage = "入参改了，刚才待批的计划作废了，请重新运行一次"
+        actionMessage = L10n.s("The input arguments changed, so the pending plan is void — run it again")
         actionErrorMessage = nil
     }
 
@@ -260,14 +260,14 @@ final class WorkflowListModel: ObservableObject {
                 try client.deleteRun(runID: runID)
                 DispatchQueue.main.async {
                     self?.deletingIdentifier = nil
-                    self?.actionMessage = "已删除运行 " + runID
+                    self?.actionMessage = L10n.s("Deleted run ") + runID
                     self?.refresh()
                 }
             } catch {
                 DispatchQueue.main.async {
                     self?.deletingIdentifier = nil
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "删除运行", error: error)
+                    self?.logFailure(action: L10n.s("Delete run"), error: error)
                 }
             }
         }
@@ -285,14 +285,14 @@ final class WorkflowListModel: ObservableObject {
                 try client.deleteWorkflow(name: name)
                 DispatchQueue.main.async {
                     self?.deletingIdentifier = nil
-                    self?.actionMessage = "已删除 workflow " + name
+                    self?.actionMessage = L10n.s("Deleted workflow ") + name
                     self?.refresh()
                 }
             } catch {
                 DispatchQueue.main.async {
                     self?.deletingIdentifier = nil
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "删除 workflow", error: error)
+                    self?.logFailure(action: L10n.s("Delete workflow"), error: error)
                 }
             }
         }
@@ -339,13 +339,13 @@ final class WorkflowListModel: ObservableObject {
                 )
                 DispatchQueue.main.async {
                     self?.pendingApproval = nil
-                    self?.actionMessage = "已拒绝计划 " + pending.planID + "（已记录）"
+                    self?.actionMessage = L10n.s("Rejected plan ") + pending.planID + L10n.s(" (recorded)")
                     self?.refreshApprovalDecisions()
                 }
             } catch {
                 DispatchQueue.main.async {
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "拒绝计划", error: error)
+                    self?.logFailure(action: L10n.s("Reject plan"), error: error)
                 }
             }
         }
@@ -372,7 +372,7 @@ final class WorkflowListModel: ObservableObject {
         case .started(let runID, let state):
             pendingApproval = nil
             lastStartedRunID = runID
-            actionMessage = "已启动运行 " + runID + "（" + state + "）"
+            actionMessage = L10n.s("Started run ") + runID + L10n.s("(") + state + L10n.s(") #2")
             refresh()
         case .approvalRequired(let refusal):
             pendingApproval = PendingWorkflowApproval(
@@ -381,7 +381,7 @@ final class WorkflowListModel: ObservableObject {
                 message: refusal.message,
                 inputs: inputs
             )
-            actionMessage = "这个计划要人批准才能运行：" + workflowName
+            actionMessage = L10n.s("This plan needs human approval before it can run: ") + workflowName
             actionErrorMessage = nil
         case .failed(let message):
             actionErrorMessage = message
@@ -397,7 +397,7 @@ final class WorkflowListModel: ObservableObject {
         Logger.shared.log(
             .info,
             "workflow.list.refreshed",
-            "读到 CAO workflow 与运行列表",
+            L10n.s("Read the CAO workflow and run list"),
             fields: [
                 "subject": "cao-server",
                 "workflows": String(snapshot.workflows.count),
@@ -427,7 +427,7 @@ final class WorkflowListModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "workflow.list.failed",
-                "读取 CAO workflow 列表失败：" + message,
+                L10n.s("Failed to read the CAO workflow list: ") + message,
                 fields: ["subject": "cao-server"]
             )
         }
@@ -439,7 +439,7 @@ final class WorkflowListModel: ObservableObject {
         Logger.shared.log(
             .error,
             "workflow.action.failed",
-            action + "失败：" + message,
+            action + L10n.s("Failed: ") + message,
             fields: ["subject": "cao-server", "action": action]
         )
     }

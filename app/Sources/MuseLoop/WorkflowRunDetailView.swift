@@ -35,10 +35,10 @@ struct WorkflowRunDetailView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
-            Picker("看哪一块", selection: $tab) {
-                Text("步骤").tag(RunDetailTab.steps)
-                Text("事件流").tag(RunDetailTab.timeline)
-                Text("回放").tag(RunDetailTab.playback)
+            Picker(L10n.s("Which part to look at"), selection: $tab) {
+                Text(L10n.s("Step")).tag(RunDetailTab.steps)
+                Text(L10n.s("Event stream")).tag(RunDetailTab.timeline)
+                Text(L10n.s("Replay")).tag(RunDetailTab.playback)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -55,20 +55,20 @@ struct WorkflowRunDetailView: View {
         .onDisappear {
             model.stop()
         }
-        .alert("取消这次运行？", isPresented: $isConfirmingCancel) {
-            Button("取消运行", role: .destructive) {
+        .alert(L10n.s("Cancel this run?"), isPresented: $isConfirmingCancel) {
+            Button(L10n.s("Cancel run"), role: .destructive) {
                 model.cancelRun()
             }
-            Button("再想想", role: .cancel) { }
+            Button(L10n.s("Think again"), role: .cancel) { }
         } message: {
-            Text("正在跑的那一步会先跑完，运行才落成已取消。这一步不能撤销。")
+            Text(L10n.s("The step that is running finishes first; only then does the run become cancelled. That step cannot be undone."))
         }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(model.detail?.workflowName ?? "运行详情")
+                Text(model.detail?.workflowName ?? L10n.s("Run details"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 if let detail = model.detail {
@@ -79,7 +79,7 @@ struct WorkflowRunDetailView: View {
                         .foregroundColor(palette.color(for: .muted))
                     // 进度：已结束的步数 / 总步数。
                     if let progress = detail.stepProgress.displayText {
-                        Text("步骤 " + progress)
+                        Text(L10n.s("Step ") + progress)
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(palette.color(for: .muted))
                     }
@@ -87,7 +87,7 @@ struct WorkflowRunDetailView: View {
                     elapsedText(detail)
                 }
                 Spacer()
-                Button("刷新") {
+                Button(L10n.s("Refresh")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -95,12 +95,12 @@ struct WorkflowRunDetailView: View {
             }
             if let detail = model.detail {
                 HStack(spacing: 10) {
-                    Text("层级 " + (detail.tier.isEmpty ? "未知" : detail.tier))
+                    Text(L10n.s("Level ") + (detail.tier.isEmpty ? L10n.s("Unknown") : detail.tier))
                     if !detail.startedAt.isEmpty {
-                        Text("开始 " + detail.startedAt)
+                        Text(L10n.s("Started  #2") + detail.startedAt)
                     }
                     if let finishedAt = detail.finishedAt, !finishedAt.isEmpty {
-                        Text("结束 " + finishedAt)
+                        Text(L10n.s("Ended ") + finishedAt)
                     }
                 }
                 .font(.system(size: 11))
@@ -108,21 +108,21 @@ struct WorkflowRunDetailView: View {
             }
             // B9：跟随开关 + 取消/恢复。
             HStack(spacing: 10) {
-                Toggle("跟随运行中的步骤", isOn: Binding(
+                Toggle(L10n.s("Follow the running step"), isOn: Binding(
                     get: { model.follow.isOn },
                     set: { model.setFollowRunningStep($0) }
                 ))
                 .toggleStyle(.switch)
                 .font(.system(size: 11))
                 if let detail = model.detail, detail.canCancel {
-                    Button(model.isActing ? "处理中…" : "取消运行") {
+                    Button(model.isActing ? L10n.s("Working…") : L10n.s("Cancel run")) {
                         isConfirmingCancel = true
                     }
                     .font(.system(size: 11))
                     .disabled(model.isActing)
                 }
                 if let detail = model.detail, detail.canResume {
-                    Button(model.isActing ? "处理中…" : "恢复运行") {
+                    Button(model.isActing ? L10n.s("Working…") : L10n.s("Resume run")) {
                         model.resumeRun()
                     }
                     .font(.system(size: 11))
@@ -148,12 +148,12 @@ struct WorkflowRunDetailView: View {
     @ViewBuilder
     private func elapsedText(_ detail: CAOWorkflowRunDetail) -> some View {
         if let seconds = detail.durationSeconds {
-            Text("用时 " + Self.durationText(seconds))
+            Text(L10n.s("Took ") + Self.durationText(seconds))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
         } else if let started = detail.startedAtDate {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
-                Text("已跑 " + Self.durationText(Date().timeIntervalSince(started)))
+                Text(L10n.s("Ran ") + Self.durationText(Date().timeIntervalSince(started)))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -206,23 +206,23 @@ struct WorkflowRunDetailView: View {
     private var stepContent: some View {
         switch model.state {
         case .idle:
-            Text("还没读运行详情")
+            Text(L10n.s("The run details have not been read yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读运行详情…")
+            Text(L10n.s("Reading the run details…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到运行详情")
+                Text(L10n.s("Cannot read the run details"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -263,16 +263,16 @@ struct WorkflowRunDetailView: View {
     private var resultSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text("运行结果")
+                Text(L10n.s("Run result"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 if model.isLoadingResult {
-                    Text("正在读…")
+                    Text(L10n.s("Loading…"))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
                 Spacer()
-                Button("重新读") {
+                Button(L10n.s("Read again")) {
                     model.loadResult(force: true)
                 }
                 .font(.system(size: 11))
@@ -284,18 +284,18 @@ struct WorkflowRunDetailView: View {
                     .foregroundColor(palette.color(for: .ink))
                     .fixedSize(horizontal: false, vertical: true)
             } else if let result = model.result {
-                Text("最终状态 " + result.stateDisplayName
-                    + (result.kind.map { "（" + $0 + "）" } ?? ""))
+                Text(L10n.s("Final state ") + result.stateDisplayName
+                    + (result.kind.map { L10n.s("(") + $0 + L10n.s(") #2") } ?? ""))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .ink))
                 if let finishedAt = result.finishedAt, !finishedAt.isEmpty {
-                    Text("结束 " + finishedAt)
+                    Text(L10n.s("Ended ") + finishedAt)
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
                 // 报告路径：用户在意的交付物，排最前。
                 ForEach(result.reportPaths, id: \.self) { path in
-                    Text("报告 " + path)
+                    Text(L10n.s("Report ") + path)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(palette.color(for: .ink))
                         .textSelection(.enabled)
@@ -309,11 +309,11 @@ struct WorkflowRunDetailView: View {
                 }
                 if let envelope = result.failureEnvelope {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("失败信封")
+                        Text(L10n.s("Failure envelope"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(palette.color(for: .ink))
                         if let kind = envelope.errorKindDisplayName {
-                            Text("种类：" + kind)
+                            Text(L10n.s("Kind: ") + kind)
                                 .font(.system(size: 10))
                                 .foregroundColor(palette.color(for: .muted))
                         }
@@ -343,7 +343,7 @@ struct WorkflowRunDetailView: View {
                     }
                 }
             } else {
-                Text("这次运行还没结束，结束后才有结果。")
+                Text(L10n.s("This run has not finished yet — the result comes afterwards."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -362,11 +362,11 @@ struct WorkflowRunDetailView: View {
     private func runFailureSection(detail: CAOWorkflowRunDetail) -> some View {
         if let reason = detail.runFailureReason, !reason.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text("失败原因")
+                Text(L10n.s("Failure reason"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 if let kind = detail.runFailureKindDisplayName {
-                    Text("种类：" + kind)
+                    Text(L10n.s("Kind: ") + kind)
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
@@ -381,11 +381,11 @@ struct WorkflowRunDetailView: View {
 
     private func stepSection(detail: CAOWorkflowRunDetail) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("步骤（" + String(detail.steps.count) + "）")
+            Text(L10n.s("Step (") + String(detail.steps.count) + L10n.s(") #2"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if detail.steps.isEmpty {
-                Text("这次运行没有步骤记录（脚本型运行由脚本自己驱动步骤）")
+                Text(L10n.s("This run has no step record (a script run drives its own steps)"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -408,7 +408,7 @@ struct WorkflowRunDetailView: View {
                     .foregroundColor(palette.color(for: .ink))
                 // 步骤状态也走同一个组件（票 #52 B6）。
                 StateCueView(cue: StateCueFactory.step(step), palette: palette)
-                Text("尝试 " + String(step.attempts) + " 次")
+                Text(L10n.s("Tried ") + String(step.attempts) + L10n.s(" times"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                 Spacer()
@@ -416,15 +416,15 @@ struct WorkflowRunDetailView: View {
             // 失败原因：CAO 给了原文就原文显示，没给就说明没给，不猜。
             if step.isFailed {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("失败原因")
+                    Text(L10n.s("Failure reason"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
                     if let kind = step.failureKindDisplayName {
-                        Text("种类：" + kind)
+                        Text(L10n.s("Kind: ") + kind)
                             .font(.system(size: 10))
                             .foregroundColor(palette.color(for: .muted))
                     }
-                    Text(step.failureReason ?? "服务端没有记录这一步的失败原因")
+                    Text(step.failureReason ?? L10n.s("The server recorded no failure reason for this step"))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(palette.color(for: .ink))
                         .textSelection(.enabled)
@@ -437,10 +437,10 @@ struct WorkflowRunDetailView: View {
             }
             // 步骤输出：完整显示，不截断。
             if !step.outputText.isEmpty {
-                outputBlock(title: "输出", text: step.outputText)
+                outputBlock(title: L10n.s("Output"), text: step.outputText)
             }
             if let result = step.result, !result.text.isEmpty {
-                outputBlock(title: "回答", text: result.text + (result.truncated ? "\n（CAO 说这段被截断了）" : ""))
+                outputBlock(title: L10n.s("Answer"), text: result.text + (result.truncated ? L10n.s("\\n(CAO says this part was truncated)") : ""))
             }
         }
         .padding(6)

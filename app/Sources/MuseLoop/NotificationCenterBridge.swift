@@ -30,7 +30,7 @@ final class NotificationCenterBridge: NSObject, UNUserNotificationCenterDelegate
             Logger.shared.log(
                 .info,
                 "app.notification.unavailable",
-                "当前进程不是打包过的 App，系统通知接线跳过（通知仍然记日志）",
+                L10n.s("The current process is not the packaged app, so the system notification wiring is skipped (notifications are still logged)"),
                 fields: ["subject": "museloop-app"]
             )
             return
@@ -44,7 +44,7 @@ final class NotificationCenterBridge: NSObject, UNUserNotificationCenterDelegate
                 Logger.shared.log(
                     .info,
                     "app.notification.authorized",
-                    granted ? "系统通知权限已拿到" : "系统通知权限没拿到，通知只会记进日志",
+                    granted ? L10n.s("System notification permission granted") : L10n.s("System notification permission was not granted, so notifications only go to the log"),
                     fields: [
                         "subject": "museloop-app",
                         "granted": granted ? "yes" : "no",
@@ -87,7 +87,7 @@ final class NotificationCenterBridge: NSObject, UNUserNotificationCenterDelegate
         Logger.shared.log(
             .info,
             "app.notification.clicked",
-            route == nil ? "点了通知，但看不出该回哪个 CAO session" : "点了通知，回到 CAO session " + (route?.sessionName ?? ""),
+            route == nil ? L10n.s("The notification was clicked but it is unclear which CAO session to return to") : L10n.s("Notification clicked, returned to CAO session ") + (route?.sessionName ?? ""),
             fields: [
                 "subject": "museloop-app",
                 "notification_id": identifier,

@@ -118,7 +118,7 @@ final class ShellOrchestrationModel: ObservableObject {
     func requestDelete() {
         let terminalID = self.terminalID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !terminalID.isEmpty else {
-            self.lastFailure = "要先填 terminal ID"
+            self.lastFailure = L10n.s("Enter the terminal ID first")
             return
         }
         self.pendingOperation = PendingOperation(
@@ -177,14 +177,14 @@ final class ShellOrchestrationModel: ObservableObject {
         Logger.shared.log(
             .error,
             "systempage.orchestration.failed",
-            "系统页 shell 编排操作失败：" + Self.describe(error),
+            L10n.s("The shell orchestration action on the system page failed: ") + Self.describe(error),
             fields: ["subject": "cao-cli"]
         )
     }
 
     nonisolated private static func message(of result: CAOCLIResult) -> String {
         let text = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? "完成" : text
+        return text.isEmpty ? L10n.s("Done") : text
     }
 
     nonisolated static func describe(_ error: Error) -> String {

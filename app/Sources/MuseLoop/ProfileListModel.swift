@@ -61,7 +61,7 @@ final class ProfileListModel: ObservableObject {
 
     /// 可选的来源（从列表里取，排序稳定）。
     var availableSources: [String] {
-        Array(Set(profiles.map { $0.source.isEmpty ? "未知" : $0.source })).sorted()
+        Array(Set(profiles.map { $0.source.isEmpty ? L10n.s("Unknown") : $0.source })).sorted()
     }
 
     /// 可选的 provider（从补读结果里取，排序稳定）。
@@ -71,7 +71,7 @@ final class ProfileListModel: ObservableObject {
 
     /// provider 的显示名：没写 provider 的说「跟着终端走」。
     static func providerDisplayName(_ provider: String) -> String {
-        provider.isEmpty ? "跟着终端走" : provider
+        provider.isEmpty ? L10n.s("Follows the terminal") : provider
     }
 
     /// 按来源分组：本地可写的排前面，其余按字母序。
@@ -79,7 +79,7 @@ final class ProfileListModel: ObservableObject {
     var groupedProfiles: [(source: String, profiles: [CAOAgentProfile])] {
         let order = ["local", "built-in", "custom"]
         let groups = Dictionary(grouping: filteredProfiles) { profile in
-            profile.source.isEmpty ? "未知" : profile.source
+            profile.source.isEmpty ? L10n.s("Unknown") : profile.source
         }
         let names = groups.keys.sorted { lhs, rhs in
             let left = order.firstIndex(of: lhs) ?? Int.max
@@ -120,7 +120,7 @@ final class ProfileListModel: ObservableObject {
         Logger.shared.log(
             .info,
             "profile.list.refreshed",
-            "读到 CAO profile 列表",
+            L10n.s("Read the CAO profile list"),
             fields: [
                 "subject": "cao-server",
                 "profiles": String(profiles.count)
@@ -149,7 +149,7 @@ final class ProfileListModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "profile.list.failed",
-                "读取 CAO profile 列表失败：" + message,
+                L10n.s("Failed to read the CAO profile list: ") + message,
                 fields: ["subject": "cao-server"]
             )
         }
@@ -189,8 +189,8 @@ final class ProfileListModel: ObservableObject {
                 }
                 self.providerByName = merged
                 if !index.failed.isEmpty {
-                    self.providerErrorMessage = "有 " + String(index.failed.count)
-                        + " 个 profile 的 provider 没读到，provider 筛选里它们算作「跟着终端走」。"
+                    self.providerErrorMessage = L10n.s(" has ") + String(index.failed.count)
+                        + L10n.s(" profiles have no provider yet; in the provider filter they count as “follows the terminal”.")
                 }
             }
         }

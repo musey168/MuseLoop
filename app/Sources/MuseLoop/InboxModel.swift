@@ -30,11 +30,11 @@ final class InboxModel: ObservableObject {
         /// 标签上的中文名。
         var title: String {
             switch self {
-            case .all: return "全部"
-            case .unread: return "未读"
-            case .pending: return "待投递"
-            case .delivered: return "已送达"
-            case .failed: return "失败"
+            case .all: return L10n.s("All")
+            case .unread: return L10n.s("Unread")
+            case .pending: return L10n.s("Pending delivery")
+            case .delivered: return L10n.s("Delivered")
+            case .failed: return L10n.s("Failed")
             }
         }
     }
@@ -118,7 +118,7 @@ final class InboxModel: ObservableObject {
         Logger.shared.log(
             .info,
             "inbox.refreshed",
-            "读到收件箱消息",
+            L10n.s("Read the inbox message"),
             fields: [
                 "subject": terminalID,
                 "messages": String(messages.count),
@@ -135,7 +135,7 @@ final class InboxModel: ObservableObject {
         Logger.shared.log(
             .error,
             "inbox.read_failed",
-            "读收件箱失败：" + message,
+            L10n.s("Failed to read the inbox: ") + message,
             fields: ["subject": terminalID]
         )
     }
@@ -160,7 +160,7 @@ final class InboxModel: ObservableObject {
         Logger.shared.log(
             .info,
             "inbox.message.read",
-            "把一条收件箱消息标成已读",
+            L10n.s("Mark one inbox message as read"),
             fields: ["subject": terminalID, "message": message.id]
         )
     }
@@ -219,7 +219,7 @@ final class InboxModel: ObservableObject {
                         self?.sendText = ""
                         self?.load()
                     } else {
-                        self?.sendErrorMessage = result.error ?? "投递没有成功（" + result.delivery + "）"
+                        self?.sendErrorMessage = result.error ?? L10n.s("Delivery failed (") + result.delivery + L10n.s(") #2")
                     }
                 }
             } catch {

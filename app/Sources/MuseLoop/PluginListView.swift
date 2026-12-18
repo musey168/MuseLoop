@@ -29,16 +29,16 @@ struct PluginListView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("插件")
+            Text(L10n.s("Plugins"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let lastUpdated = model.lastUpdated {
-                Text("更新于 " + Self.timeText(lastUpdated))
+                Text(L10n.s("Updated  #2") + Self.timeText(lastUpdated))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
-            Button("刷新") {
+            Button(L10n.s("Refresh")) {
                 model.refresh()
             }
             .font(.system(size: 12))
@@ -79,14 +79,14 @@ struct PluginListView: View {
     /// 校验一个插件来源：填目录或仓库地址，出一份结论。
     private var validateSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("校验插件来源")
+            Text(L10n.s("Validate plugin source"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             HStack(spacing: 6) {
-                TextField("插件目录或仓库地址", text: $model.sourceText)
+                TextField(L10n.s("Plugin directory or repository URL"), text: $model.sourceText)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11))
-                Button(model.isValidating ? "校验中…" : "校验") {
+                Button(model.isValidating ? L10n.s("Validating…") : L10n.s("Validate")) {
                     model.validate()
                 }
                 .font(.system(size: 11))
@@ -100,16 +100,16 @@ struct PluginListView: View {
 
     private func validationReport(_ report: CAOPluginValidationReport) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text((report.name ?? report.root) + "：" + report.summaryText)
+            Text((report.name ?? report.root) + L10n.s(": ") + report.summaryText)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if !report.skillNames.isEmpty {
-                Text("技能：" + report.skillNames.joined(separator: ", "))
+                Text(L10n.s("Skill: ") + report.skillNames.joined(separator: ", "))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             ForEach(report.findings) { finding in
-                Text(finding.severityDisplayName + "｜" + finding.message)
+                Text(finding.severityDisplayName + L10n.s(" | ") + finding.message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
@@ -121,32 +121,32 @@ struct PluginListView: View {
     private var content: some View {
         switch model.state {
         case .idle:
-            Text("还没读列表")
+            Text(L10n.s("List not loaded yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读 CAO 的插件列表…")
+            Text(L10n.s("Reading CAO's plugin list…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
-                Text("还没有装插件")
+                Text(L10n.s("No plugin installed yet"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("cao-server 起来了，但一个插件都没装。")
+                Text(L10n.s("The cao-server is up but no plugin is installed."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到 CAO 的插件列表")
+                Text(L10n.s("Cannot read CAO's plugin list"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -172,27 +172,27 @@ struct PluginListView: View {
                         .foregroundColor(palette.color(for: .muted))
                 }
                 Text(plugin.projectedSkillNames.isEmpty
-                    ? "不提供技能"
-                    : "技能：" + plugin.projectedSkillNames.joined(separator: ", "))
+                    ? L10n.s("Provides no skills")
+                    : L10n.s("Skill: ") + plugin.projectedSkillNames.joined(separator: ", "))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                 Spacer()
-                Button(model.deletingName == plugin.name ? "删除中…" : "删除…") {
+                Button(model.deletingName == plugin.name ? L10n.s("Deleting…") : L10n.s("Delete…")) {
                     model.requestDelete(name: plugin.name)
                 }
                 .font(.system(size: 11))
                 .disabled(model.deletingName != nil)
             }
-            Text(plugin.source.kindDisplayName + "：" + plugin.source.location)
+            Text(plugin.source.kindDisplayName + L10n.s(": ") + plugin.source.location)
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
             if !plugin.unprojectedSkillNames.isEmpty {
-                Text("没投影出去：" + plugin.unprojectedSkillNames.joined(separator: ", "))
+                Text(L10n.s("Not projected: ") + plugin.unprojectedSkillNames.joined(separator: ", "))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
             }
             ForEach(plugin.findings) { finding in
-                Text(finding.severityDisplayName + "｜" + finding.message)
+                Text(finding.severityDisplayName + L10n.s(" | ") + finding.message)
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
@@ -208,15 +208,15 @@ struct PluginListView: View {
     private var deleteConfirmation: some View {
         if let plugin = model.pendingDeletePlugin {
             VStack(alignment: .leading, spacing: 4) {
-                Text("删除插件 " + plugin.name + "？")
+                Text(L10n.s("Deleted plugin ") + plugin.name + L10n.s("?"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 if plugin.affectedSessions.isEmpty {
-                    Text("没有还在跑的 terminal 用到它提供的技能。")
+                    Text(L10n.s("No running terminal uses the skills it provides."))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 } else {
-                    Text(String(plugin.affectedSessions.count) + " 个还在跑的 terminal 用到它提供的技能：")
+                    Text(String(plugin.affectedSessions.count) + L10n.s(" running terminals use the skills it provides: "))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                     ForEach(plugin.affectedSessions) { session in
@@ -225,14 +225,14 @@ struct PluginListView: View {
                             .foregroundColor(palette.color(for: .muted))
                     }
                 }
-                Toggle("连它的数据目录一起删", isOn: $model.purgeData)
+                Toggle(L10n.s("Delete its data directory as well"), isOn: $model.purgeData)
                     .font(.system(size: 11))
                 HStack(spacing: 6) {
-                    Button("取消") {
+                    Button(L10n.s("Cancel")) {
                         model.cancelDelete()
                     }
                     .font(.system(size: 11))
-                    Button("确认删除") {
+                    Button(L10n.s("Confirm Delete")) {
                         model.confirmDelete()
                     }
                     .font(.system(size: 11))
@@ -247,9 +247,8 @@ struct PluginListView: View {
 
     /// 时间只显示到分秒。
     static func timeText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: date)
+        // 时间按系统区域格式化，不写死 HH:mm:ss。
+        date.formatted(date: .omitted, time: .standard)
     }
 
     /// 一个受影响 terminal 的一行文字。

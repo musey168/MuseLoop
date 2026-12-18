@@ -44,23 +44,23 @@ struct FlowCreateDraft: Equatable {
     var validationMessage: String? {
         let bareName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if bareName.isEmpty {
-            return "先给 flow 起个名字"
+            return L10n.s("Give the flow a name first")
         }
         // 名字的规则与服务端同一套（CAOFlowName）：只认 ASCII 字母数字与 _ -。
         if !bareName.unicodeScalars.allSatisfy({ CAOFlowName.allowedCharacters.contains($0) }) {
-            return "flow 名只认 A-Z a-z 0-9 _ -（CAO 的规则是 ^[A-Za-z0-9_-]{1,64}$）"
+            return L10n.s("Flow names accept only A-Z, a-z, 0-9, _ and - (the CAO rule is ^[A-Za-z0-9_-]{1,64}$)")
         }
         if bareName.count > CAOFlowName.maxLength {
-            return "flow 名最长 64 个字符（CAO 的规则是 1 到 64 个）"
+            return L10n.s("A flow name is at most 64 characters (the CAO rule is 1 to 64)")
         }
         if !CAOFlowSchedulePresets.isValidCronExpression(effectiveSchedule) {
-            return "时间表要是五段 cron（例如 0 9 * * *）"
+            return L10n.s("The schedule must be a five-part cron expression (for example 0 9 * * *)")
         }
         if agentProfile.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return "填一个 profile 名"
+            return L10n.s("Enter a profile name")
         }
         if promptTemplate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return "写一句这个 flow 要让 agent 做什么"
+            return L10n.s("Describe what this flow should make the agent do")
         }
         return nil
     }
@@ -257,7 +257,7 @@ final class FlowListModel: ObservableObject {
                 )
                 DispatchQueue.main.async {
                     self?.isCreating = false
-                    self?.actionMessage = "已新建 flow " + flow.name
+                    self?.actionMessage = L10n.s("Created flow ") + flow.name
                     self?.createDraft = FlowCreateDraft()
                     self?.refresh()
                 }
@@ -265,7 +265,7 @@ final class FlowListModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.isCreating = false
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "新建 flow", error: error)
+                    self?.logFailure(action: L10n.s("New flow"), error: error)
                 }
             }
         }
@@ -283,14 +283,14 @@ final class FlowListModel: ObservableObject {
                 try client.deleteFlow(name: flowName)
                 DispatchQueue.main.async {
                     self?.deletingFlowName = nil
-                    self?.actionMessage = "已删除 flow " + flowName + "（定时任务也停了）"
+                    self?.actionMessage = L10n.s("Deleted flow ") + flowName + L10n.s(" (the scheduled job was stopped too)")
                     self?.refresh()
                 }
             } catch {
                 DispatchQueue.main.async {
                     self?.deletingFlowName = nil
                     self?.actionErrorMessage = Self.describe(error)
-                    self?.logFailure(action: "删除 flow", error: error)
+                    self?.logFailure(action: L10n.s("Delete flow"), error: error)
                 }
             }
         }
@@ -298,17 +298,17 @@ final class FlowListModel: ObservableObject {
 
     /// 启用一个 flow。
     func enable(flowName: String) {
-        perform(flowName: flowName, action: "启用") { client in
+        perform(flowName: flowName, action: L10n.s("Enable")) { client in
             try client.enableFlow(name: flowName)
-            return "已启用 " + flowName
+            return L10n.s("Enabled ") + flowName
         }
     }
 
     /// 停用一个 flow。
     func disable(flowName: String) {
-        perform(flowName: flowName, action: "停用") { client in
+        perform(flowName: flowName, action: L10n.s("Disable")) { client in
             try client.disableFlow(name: flowName)
-            return "已停用 " + flowName
+            return L10n.s("Disabled ") + flowName
         }
     }
 
@@ -317,9 +317,9 @@ final class FlowListModel: ObservableObject {
     /// 这一步会真起一个 agent 流程（CAO 建一个 cao-flow-&lt;name&gt; 的 CAO session），
     /// 所以要等服务端把 provider 初始化完，可能要等几十秒。
     func runNow(flowName: String) {
-        perform(flowName: flowName, action: "立即运行") { client in
+        perform(flowName: flowName, action: L10n.s("Run Now")) { client in
             let executed = try client.runFlow(name: flowName)
-            return executed ? "已立即运行 " + flowName : "CAO 说这次没真跑（executed=false）：" + flowName
+            return executed ? L10n.s("Ran now ") + flowName : L10n.s("CAO says it did not really run this (executed=false): ") + flowName
         }
     }
 
@@ -339,7 +339,7 @@ final class FlowListModel: ObservableObject {
                 let message = try body(client)
                 DispatchQueue.main.async {
                     self?.actingFlowName = nil
-                    if action == "立即运行" {
+                    if action == L10n.s("Run Now") {
                         self?.lastRunFlowName = flowName
                     }
                     self?.actionMessage = message
@@ -364,7 +364,7 @@ final class FlowListModel: ObservableObject {
         Logger.shared.log(
             .info,
             "flow.list.refreshed",
-            "读到 CAO flow 列表",
+            L10n.s("Read the CAO flow list"),
             fields: [
                 "subject": "cao-server",
                 "flows": String(flows.count)
@@ -393,7 +393,7 @@ final class FlowListModel: ObservableObject {
             Logger.shared.log(
                 .error,
                 "flow.list.failed",
-                "读取 CAO flow 列表失败：" + message,
+                L10n.s("Failed to read the CAO flow list: ") + message,
                 fields: ["subject": "cao-server"]
             )
         }
@@ -404,7 +404,7 @@ final class FlowListModel: ObservableObject {
         Logger.shared.log(
             .error,
             "flow.action.failed",
-            action + "失败：" + Self.describe(error),
+            action + L10n.s("Failed: ") + Self.describe(error),
             fields: ["subject": "cao-server", "action": action]
         )
     }

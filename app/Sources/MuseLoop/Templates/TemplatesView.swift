@@ -28,14 +28,14 @@ struct TemplatesView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("hc 模板")
+            Text(L10n.s("hc template"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text("模板在 ~/.config/herdr-core/templates")
+            Text(L10n.s("Templates live in ~/.config/herdr-core/templates"))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             Spacer()
-            Button("刷新") {
+            Button(L10n.s("Refresh")) {
                 model.refresh()
             }
             .font(.system(size: 12))
@@ -47,33 +47,33 @@ struct TemplatesView: View {
     private var content: some View {
         switch model.state {
         case .idle:
-            Text("还没读模板")
+            Text(L10n.s("The templates have not been read yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读模板…")
+            Text(L10n.s("Reading the templates…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
-                Text("还没有模板")
+                Text(L10n.s("No template yet"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("在 ~/.config/herdr-core/templates 里放一个 <名字>.md，frontmatter 写 command 与 description，正文写给它的第一条消息。")
+                Text(L10n.s("Put a <name>.md in ~/.config/herdr-core/templates, put command and description in the frontmatter, and write its first message in the body."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到模板清单")
+                Text(L10n.s("Cannot read the template list"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -81,7 +81,7 @@ struct TemplatesView: View {
         case .loaded:
             VStack(alignment: .leading, spacing: 10) {
                 if let warning = model.errorMessage {
-                    Text("上次刷新没成功（" + warning + "），下面还是上一次读到的。")
+                    Text(L10n.s("The last refresh did not succeed (") + warning + L10n.s("), and below you still see the last read."))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                         .fixedSize(horizontal: false, vertical: true)
@@ -123,7 +123,7 @@ struct TemplatesView: View {
                 }
                 .buttonStyle(.plain)
                 if let error = template.error, !error.isEmpty {
-                    Text(template.name + " 用不了：" + error)
+                    Text(template.name + L10n.s(" cannot be used: ") + error)
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                         .padding(.leading, 8)
@@ -136,26 +136,26 @@ struct TemplatesView: View {
     private var launcher: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("这次要它做的事")
+                Text(L10n.s("What this run asks it to do"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                TextField("例如：只读地审一遍 app/Sources", text: $model.task)
+                TextField(L10n.s("e.g. read-only review of app/Sources"), text: $model.task)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12))
-                Toggle("保活", isOn: $model.keepOnLaunch)
+                Toggle(L10n.s("Keepalive"), isOn: $model.keepOnLaunch)
                     .toggleStyle(.checkbox)
                     .font(.system(size: 11))
-                Button("启动") {
+                Button(L10n.s("Start")) {
                     model.start()
                 }
                 .font(.system(size: 12))
                 .disabled(model.selectedTemplate == nil)
             }
             HStack(spacing: 6) {
-                Text("工作目录")
+                Text(L10n.s("Working directory"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                TextField("空 = 当前目录", text: $model.workingDirectory)
+                TextField(L10n.s("Empty = current directory"), text: $model.workingDirectory)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12))
             }
@@ -166,7 +166,7 @@ struct TemplatesView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let message = model.startErrorMessage {
-                Text("起不起来：" + message)
+                Text(L10n.s("Could not start: ") + message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
@@ -180,10 +180,10 @@ struct TemplatesView: View {
         if !model.startedTerminals.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text("这次起过的 terminal")
+                    Text(L10n.s("Terminals started by this run"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
-                    Button("刷新状态") {
+                    Button(L10n.s("Refresh status")) {
                         model.refreshStarted()
                     }
                     .font(.system(size: 11))

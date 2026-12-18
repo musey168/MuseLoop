@@ -45,19 +45,19 @@ struct WelcomeView: View {
         /// 标签上的中文名。
         var title: String {
             switch self {
-            case .sessions: return "会话"
+            case .sessions: return L10n.s("Session")
             case .workflows: return "workflow"
-            case .templates: return "模板"
-            case .system: return "系统页"
+            case .templates: return L10n.s("Template")
+            case .system: return L10n.s("System")
             case .machines: return "machine"
             case .profiles: return "Profile"
-            case .plugins: return "插件"
-            case .settings: return "设置"
-            case .memory: return "记忆"
+            case .plugins: return L10n.s("Plugins")
+            case .settings: return L10n.s("Settings")
+            case .memory: return L10n.s("Memory")
             case .fleet: return "fleet"
             case .flows: return "flow"
-            case .toolbox: return "执行与文件"
-            case .workspace: return "分屏"
+            case .toolbox: return L10n.s("Execution and files")
+            case .workspace: return L10n.s("Split view")
             }
         }
     }
@@ -111,7 +111,7 @@ struct WelcomeView: View {
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
 
-            Text("用原生界面驱动 CAO 编排多智能体")
+            Text(L10n.s("Drive CAO multi-agent orchestration from the native interface"))
                 .font(.system(size: 14))
                 .foregroundColor(palette.color(for: .muted))
 
@@ -331,7 +331,7 @@ struct WelcomeView: View {
         Logger.shared.log(
             .info,
             "app.notification.terminal_opened",
-            "从通知打开了 terminal " + String(terminal.id.prefix(8)),
+            L10n.s("Opened terminal from the notification ") + String(terminal.id.prefix(8)),
             fields: ["subject": "museloop-app", "terminal": String(terminal.id.prefix(8))]
         )
     }
@@ -348,7 +348,7 @@ struct WelcomeView: View {
         Logger.shared.log(
             .info,
             "app.recent_terminal.restored",
-            "把上次的 terminal 打开，画面看回来",
+            L10n.s("Reopen the last terminal and bring the screen back"),
             fields: ["subject": "museloop-app", "terminal": String(ref.id.prefix(8))]
         )
     }

@@ -42,25 +42,25 @@ struct WorkflowEventTimelineView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("事件时间线")
+            Text(L10n.s("Event timeline"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text("事件 " + String(model.eventCount))
+            Text(L10n.s("Event ") + String(model.eventCount))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
-            Text("缺口 " + String(model.gapCount))
+            Text(L10n.s("Gap ") + String(model.gapCount))
                 .font(.system(size: 11, weight: model.gapCount > 0 ? .semibold : .regular))
                 .foregroundColor(palette.color(for: model.gapCount > 0 ? .ink : .muted))
             if model.isFollowing {
-                Text("跟随中")
+                Text(L10n.s("Following"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
-            Text("点一条事件看它的步骤终端")
+            Text(L10n.s("Click an event to see its step terminal"))
                 .font(.system(size: 10))
                 .foregroundColor(palette.color(for: .muted))
             Spacer()
-            Button("刷新") {
+            Button(L10n.s("Refresh")) {
                 model.refresh()
             }
             .font(.system(size: 12))
@@ -72,20 +72,20 @@ struct WorkflowEventTimelineView: View {
     private var content: some View {
         if let message = model.errorMessage {
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到事件时间线")
+                Text(L10n.s("Cannot read the event timeline"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
             }
         } else if model.entries.isEmpty {
-            Text(model.isLoading ? "正在读事件时间线…" : "这次运行还没有事件记录")
+            Text(model.isLoading ? L10n.s("Reading the event timeline…") : L10n.s("This run has no event record yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         } else {
@@ -124,7 +124,7 @@ struct WorkflowEventTimelineView: View {
                             .foregroundColor(palette.color(for: .muted))
                     }
                     if let attempt = event.attempt {
-                        Text("第 " + String(attempt) + " 次")
+                        Text(L10n.s("Step  #2") + String(attempt) + L10n.s(" times"))
                             .font(.system(size: 10))
                             .foregroundColor(palette.color(for: .muted))
                     }
@@ -134,12 +134,12 @@ struct WorkflowEventTimelineView: View {
                         .foregroundColor(palette.color(for: .muted))
                 }
                 if let state = event.state, !state.isEmpty {
-                    Text("状态 " + state)
+                    Text(L10n.s("Status ") + state)
                         .font(.system(size: 10))
                         .foregroundColor(palette.color(for: .muted))
                 }
                 if let elapsed = event.elapsedText {
-                    Text("耗时 " + elapsed)
+                    Text(L10n.s("Took  #2") + elapsed)
                         .font(.system(size: 10))
                         .foregroundColor(palette.color(for: .muted))
                 }
@@ -163,7 +163,7 @@ struct WorkflowEventTimelineView: View {
     /// 服务端声明的缺口：单独一条标记，写清楚缺了什么。
     private func gapRow(_ gap: CAOWorkflowEventGap) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Text("缺口")
+            Text(L10n.s("Gap"))
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
                 .frame(width: 28, alignment: .trailing)
@@ -173,7 +173,7 @@ struct WorkflowEventTimelineView: View {
                     .foregroundColor(palette.color(for: .ink))
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("服务端声明：这里有事件丢了，不是没发生")
+                Text(L10n.s("The server states that events were lost here, not that nothing happened"))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
             }

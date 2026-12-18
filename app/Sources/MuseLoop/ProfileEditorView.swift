@@ -50,7 +50,7 @@ struct ProfileEditorView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("编辑 profile")
+            Text(L10n.s("Edit profile"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Text(model.profileName)
@@ -58,7 +58,7 @@ struct ProfileEditorView: View {
                 .foregroundColor(palette.color(for: .ink))
             Spacer()
             if model.isValidating {
-                Text("正在校验…")
+                Text(L10n.s("Validating… #2"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -69,10 +69,10 @@ struct ProfileEditorView: View {
 
     private var descriptionSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("职责说明")
+            Text(L10n.s("Responsibility description"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            TextField("这个 profile 干什么", text: $model.description, axis: .vertical)
+            TextField(L10n.s("What this profile is for"), text: $model.description, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...4)
                 .onChange(of: model.description) { _ in
@@ -86,11 +86,11 @@ struct ProfileEditorView: View {
     private var paramsSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("参数")
+                Text(L10n.s("Parameters"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Spacer()
-                Button("加一个参数") {
+                Button(L10n.s("Add a parameter")) {
                     model.rows.append(CAOProfileParamRow())
                 }
                 .font(.system(size: 11))
@@ -99,15 +99,15 @@ struct ProfileEditorView: View {
 
             switch model.paramsMode {
             case .reading:
-                Text("正在读参数…")
+                Text(L10n.s("Reading the parameters…"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             case .editable:
-                Text("改这里的参数会改写原文里的 params 块，块外的字节不动。")
+                Text(L10n.s("Changing the parameters here rewrites the params block in the original text; the bytes outside the block stay untouched."))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
                 if model.rows.isEmpty {
-                    Text("这个 profile 没有声明参数。")
+                    Text(L10n.s("This profile declares no parameters. #2"))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
@@ -131,7 +131,7 @@ struct ProfileEditorView: View {
         let errors = CAOProfileParams.rowErrors(model.rows)[index]
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                TextField("参数名", text: $model.rows[index].name)
+                TextField(L10n.s("Parameter name"), text: $model.rows[index].name)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 130)
                 Picker("", selection: $model.rows[index].type) {
@@ -141,27 +141,27 @@ struct ProfileEditorView: View {
                 }
                 .labelsHidden()
                 .frame(width: 80)
-                Toggle("必填", isOn: $model.rows[index].required)
+                Toggle(L10n.s("Required"), isOn: $model.rows[index].required)
                     .labelsHidden()
                     .toggleStyle(.checkbox)
-                TextField("默认值", text: $model.rows[index].defaultValue)
+                TextField(L10n.s("Default value"), text: $model.rows[index].defaultValue)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 95)
-                TextField("允许取值（逗号分隔）", text: $model.rows[index].allowedText)
+                TextField(L10n.s("Allowed values (comma-separated)"), text: $model.rows[index].allowedText)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 150)
-                TextField("说明", text: $model.rows[index].description)
+                TextField(L10n.s("Description"), text: $model.rows[index].description)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 130)
-                Button("删") {
+                Button(L10n.s("Remove")) {
                     model.rows.remove(at: index)
                 }
                 .font(.system(size: 11))
             }
-            rowError(errors.name, label: "参数名")
-            rowError(errors.defaultValue, label: "默认值")
-            rowError(errors.allowed, label: "允许取值")
-            rowError(errors.description, label: "说明")
+            rowError(errors.name, label: L10n.s("Parameter name"))
+            rowError(errors.defaultValue, label: L10n.s("Default value"))
+            rowError(errors.allowed, label: L10n.s("Allowed values"))
+            rowError(errors.description, label: L10n.s("Description"))
         }
         .padding(6)
         .background(palette.color(for: .white))
@@ -171,7 +171,7 @@ struct ProfileEditorView: View {
     @ViewBuilder
     private func rowError(_ message: String?, label: String) -> some View {
         if let message {
-            Text(label + "：" + message)
+            Text(label + L10n.s(": ") + message)
                 .font(.system(size: 10))
                 .foregroundColor(palette.color(for: .brandBlue))
         }
@@ -181,7 +181,7 @@ struct ProfileEditorView: View {
 
     private var documentSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("原始文档（要存回 CAO 的就是它）")
+            Text(L10n.s("Original document (this is what gets stored back into CAO)"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             TextEditor(text: textBinding)
@@ -212,17 +212,17 @@ struct ProfileEditorView: View {
 
     private var findingsSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("校验")
+            Text(L10n.s("Validate"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if model.findings.isEmpty {
-                Text("没有校验结果。")
+                Text(L10n.s("No validation result."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             ForEach(model.findings) { finding in
                 HStack(alignment: .top, spacing: 6) {
-                    Text(finding.isError ? "错误" : "提醒")
+                    Text(finding.isError ? L10n.s("Error") : L10n.s("Reminder"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(palette.color(for: .brandBlue))
                     if let path = finding.path, !path.isEmpty {
@@ -237,7 +237,7 @@ struct ProfileEditorView: View {
                 }
             }
             ForEach(model.warnings, id: \.self) { warning in
-                Text("提醒：" + warning)
+                Text(L10n.s("Reminder: ") + warning)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -260,12 +260,12 @@ struct ProfileEditorView: View {
                     .foregroundColor(palette.color(for: .brandBlue))
             }
             HStack {
-                Button("取消") {
+                Button(L10n.s("Cancel")) {
                     dismiss()
                 }
                 .font(.system(size: 12))
                 Spacer()
-                Button(model.isSaving ? "正在存…" : "保存") {
+                Button(model.isSaving ? L10n.s("Saving… #2") : L10n.s("Save")) {
                     model.save()
                 }
                 .font(.system(size: 12, weight: .semibold))

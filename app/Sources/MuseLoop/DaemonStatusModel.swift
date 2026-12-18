@@ -45,8 +45,8 @@ final class DaemonStatusModel: ObservableObject {
         let result = supervisor.restart(spec)
         states = supervisor.refresh()
         lastActionMessage = result.status == .healthy
-            ? "\(result.displayName) 已重新拉起"
-            : "\(result.displayName) 重新拉起失败：\(result.detail)"
+            ? L10n.f("%@ was started again", result.displayName)
+            : L10n.f("%@ could not be started again: %@", result.displayName, result.detail)
     }
 
     /// 停止定时探活（App 退出时调用）。

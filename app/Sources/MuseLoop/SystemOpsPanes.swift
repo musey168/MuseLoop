@@ -14,16 +14,16 @@ struct SystemInfoPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Button("刷新") { model.refreshInfo() }
-                if model.isBusy { Text("跑着…").font(.system(size: 11)) }
+                Button(L10n.s("Refresh")) { model.refreshInfo() }
+                if model.isBusy { Text(L10n.s("Running… #2")).font(.system(size: 11)) }
             }
             resultBar
             if let info = model.info {
                 VStack(alignment: .leading, spacing: 2) {
-                    infoRow("数据库路径", info.databasePath)
+                    infoRow(L10n.s("Database path"), info.databasePath)
                     infoRow("CAO session", info.sessionID)
-                    infoRow("活跃 terminal", info.activeTerminals.map { String($0) })
-                    infoRow("CAO 版本", info.version)
+                    infoRow(L10n.s("Active terminal"), info.activeTerminals.map { String($0) })
+                    infoRow(L10n.s("CAO version"), info.version)
                 }
                 Text(info.raw)
                     .font(.system(size: 11, design: .monospaced))
@@ -77,21 +77,21 @@ struct SystemOperationsPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Picker("关停范围", selection: $model.shutdownTarget) {
+                Picker(L10n.s("Shutdown scope"), selection: $model.shutdownTarget) {
                     ForEach(SystemOpsModel.ShutdownTarget.allCases) { item in
                         Text(item.title).tag(item)
                     }
                 }
                 .frame(width: 160)
-                TextField("CAO session 名", text: $model.shutdownSessionName)
+                TextField(L10n.s("CAO session name"), text: $model.shutdownSessionName)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 200)
-                Button("关停") { model.requestShutdown() }
-                Button("初始化") { model.requestInitialize() }
-                Button("更新") { model.requestUpdate() }
-                if model.isBusy { Text("跑着…").font(.system(size: 11)) }
+                Button(L10n.s("Shut down")) { model.requestShutdown() }
+                Button(L10n.s("Initialize")) { model.requestInitialize() }
+                Button(L10n.s("Update")) { model.requestUpdate() }
+                if model.isBusy { Text(L10n.s("Running… #2")).font(.system(size: 11)) }
             }
-            Text("关停、初始化、更新都是危险操作：点下去先看警告，确认后才真的跑。")
+            Text(L10n.s("Shut down, initialize and update are dangerous operations: read the warning first, they only run after you confirm."))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             if let failure = model.lastFailure {
@@ -129,10 +129,10 @@ struct SystemFleetPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Button("fleet 状态") { model.refreshFleetStatus() }
-                Button("worker 列表") { model.refreshWorkers() }
-                Button("释放全部 worker") { model.requestShutdownFleet() }
-                if model.isBusy { Text("跑着…").font(.system(size: 11)) }
+                Button(L10n.s("Fleet status")) { model.refreshFleetStatus() }
+                Button(L10n.s("Worker list")) { model.refreshWorkers() }
+                Button(L10n.s("Release all workers")) { model.requestShutdownFleet() }
+                if model.isBusy { Text(L10n.s("Running… #2")).font(.system(size: 11)) }
             }
             if let failure = model.lastFailure {
                 failureBox(failure, palette: palette)
@@ -173,16 +173,16 @@ struct SystemFleetPane: View {
                 TextField("worker ID", text: $model.workerID)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 180)
-                Button("状态") { model.loadWorkerStatus() }
+                Button(L10n.s("Status")) { model.loadWorkerStatus() }
                 Button("session") { model.loadWorkerSessions() }
-                Button("日志") { model.loadWorkerLogs() }
-                Button("释放") { model.requestReleaseWorker() }
+                Button(L10n.s("Log")) { model.loadWorkerLogs() }
+                Button(L10n.s("Release")) { model.requestReleaseWorker() }
             }
             HStack(spacing: 8) {
-                TextField("发给 worker 的消息", text: $model.message)
+                TextField(L10n.s("Message sent to the worker"), text: $model.message)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 320)
-                Button("发送") { model.sendMessage() }
+                Button(L10n.s("Send")) { model.sendMessage() }
             }
             if !model.detail.isEmpty {
                 Text(model.detail)
@@ -219,25 +219,25 @@ struct SystemOrchestrationPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                TextField("profile 名", text: $model.profile)
+                TextField(L10n.s("Profile name"), text: $model.profile)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 160)
-                TextField("任务内容", text: $model.message)
+                TextField(L10n.s("Task content"), text: $model.message)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 320)
-                Button("派活") { model.assign() }
-                Button("交接") { model.handoff() }
-                if model.isBusy { Text("跑着…").font(.system(size: 11)) }
+                Button(L10n.s("Dispatch")) { model.assign() }
+                Button(L10n.s("Handoff")) { model.handoff() }
+                if model.isBusy { Text(L10n.s("Running… #2")).font(.system(size: 11)) }
             }
             HStack(spacing: 8) {
                 TextField("terminal ID", text: $model.terminalID)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 160)
-                Button("发消息") { model.sendMessage() }
-                Button("状态") { model.loadStatus() }
-                Button("回执") { model.loadResult() }
-                Button("中断") { model.cancel() }
-                Button("删掉") { model.requestDelete() }
+                Button(L10n.s("Send message")) { model.sendMessage() }
+                Button(L10n.s("Status")) { model.loadStatus() }
+                Button(L10n.s("Receipt")) { model.loadResult() }
+                Button(L10n.s("Interrupted")) { model.cancel() }
+                Button(L10n.s("Delete")) { model.requestDelete() }
             }
             if let failure = model.lastFailure {
                 failureBox(failure, palette: palette)
@@ -283,7 +283,7 @@ struct SystemConfirmationBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("确认危险操作（" + plan.risk.title + "）")
+            Text(L10n.s("Confirm the dangerous operation (") + plan.risk.title + L10n.s(") #2"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Text(plan.displayCommand)
@@ -297,8 +297,8 @@ struct SystemConfirmationBox: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
-                Button("确认执行", action: self.confirm)
-                Button("取消", action: self.cancel)
+                Button(L10n.s("Confirm and run"), action: self.confirm)
+                Button(L10n.s("Cancel"), action: self.cancel)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -310,7 +310,7 @@ struct SystemConfirmationBox: View {
 /// 失败盒：退出码与 stderr 原文都在，不隐藏。
 func failureBox(_ message: String, palette: BrandPalette) -> some View {
     VStack(alignment: .leading, spacing: 4) {
-        Text("操作失败")
+        Text(L10n.s("Operation failed"))
             .font(.system(size: 12, weight: .semibold))
             .foregroundColor(palette.color(for: .ink))
         Text(message)

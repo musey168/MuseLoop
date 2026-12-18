@@ -53,21 +53,21 @@ struct CrashNoticeView: View {
                     .foregroundColor(palette.color(for: .ink))
                     // 图标是形状提示，朗读通道另有整句。
                     .accessibilityHidden(true)
-                Text("MuseLoop 崩了")
+                Text(L10n.s("MuseLoop crashed"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
             }
-            field("发生了什么", notice.summary)
-            field("细节", notice.detail)
-            field("下一步", notice.nextStep)
-            field("哪一块", notice.context)
-            field("崩溃日志", notice.logPath)
+            field(L10n.s("What happened"), notice.summary)
+            field(L10n.s("Details"), notice.detail)
+            field(L10n.s("Next step"), notice.nextStep)
+            field(L10n.s("Which part"), notice.context)
+            field(L10n.s("Crash log"), notice.logPath)
             HStack(spacing: 8) {
-                Button("打开日志目录") {
+                Button(L10n.s("Open the log directory")) {
                     openLogDirectory()
                 }
                 .font(.system(size: 12))
-                Button("知道了") {
+                Button(L10n.s("Got it")) {
                     onDismiss()
                 }
                 .font(.system(size: 12))

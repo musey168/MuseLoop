@@ -20,7 +20,7 @@ struct HealthPanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("服务端健康")
+                Text(L10n.s("Server health"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 if let health = model.state.health, !health.version.isEmpty {
@@ -29,7 +29,7 @@ struct HealthPanelView: View {
                         .foregroundColor(palette.color(for: .muted))
                 }
                 Spacer()
-                Button(model.state == .loading ? "探测中…" : "重新探测") {
+                Button(model.state == .loading ? L10n.s("Probing…") : L10n.s("Re-probe")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -41,11 +41,11 @@ struct HealthPanelView: View {
             } else if let health = model.state.health {
                 healthPane(health)
             } else if model.state == .loading {
-                Text("正在探 cao-server…")
+                Text(L10n.s("Probing cao-server…"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
-                Text("还没探过。点「重新探测」读一次 cao-server 的 /health。")
+                Text(L10n.s("Not probed yet. Press Re-probe to read cao-server's /health once."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -57,18 +57,18 @@ struct HealthPanelView: View {
     private func healthPane(_ health: CAOHealth) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if !health.terminalBackend.isEmpty {
-                infoRow("终端后端", health.terminalBackend)
+                infoRow(L10n.s("Terminal backend"), health.terminalBackend)
             }
             if !health.service.isEmpty {
-                infoRow("服务", health.service)
+                infoRow(L10n.s("Service"), health.service)
             }
-            infoRow("provider 初始化超时", String(health.providerInitTimeout) + " 秒")
+            infoRow(L10n.s("Provider initialization timed out"), String(health.providerInitTimeout) + L10n.s(" s"))
             if health.components.isEmpty {
-                Text("服务端没有返回组件清单。")
+                Text(L10n.s("The server returned no component list."))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
-                Text("组件")
+                Text(L10n.s("Components"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 VStack(alignment: .leading, spacing: 2) {
@@ -90,7 +90,7 @@ struct HealthPanelView: View {
     /// 探失败：原因与下一步都在，不空白。
     private func failurePane(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("读不到 cao-server 的健康状态")
+            Text(L10n.s("Cannot read the health of cao-server"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Text(message)

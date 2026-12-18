@@ -42,19 +42,19 @@ struct InboxView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("收件箱")
+            Text(L10n.s("Inbox"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Text("terminal " + String(model.terminalID.prefix(8)))
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
             if model.unreadCount > 0 {
-                Text("未读 " + String(model.unreadCount))
+                Text(L10n.s("Unread ") + String(model.unreadCount))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
             Spacer()
-            Button("关闭") {
+            Button(L10n.s("Close")) {
                 onClose?()
             }
             .font(.system(size: 12))
@@ -84,7 +84,7 @@ struct InboxView: View {
             }
             Spacer()
             if model.unreadCount > 0 {
-                Button("全部标为已读") {
+                Button(L10n.s("Mark all as read")) {
                     model.markAllRead()
                 }
                 .font(.system(size: 11))
@@ -97,15 +97,15 @@ struct InboxView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 if model.isLoading && model.messages.isEmpty {
-                    Text("正在读收件箱…")
+                    Text(L10n.s("Reading the inbox…"))
                         .font(.system(size: 12))
                         .foregroundColor(palette.color(for: .muted))
                 } else if let message = model.errorMessage {
-                    Text("读不到收件箱：" + message)
+                    Text(L10n.s("Cannot read the inbox: ") + message)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("重试") {
+                    Button(L10n.s("Retry")) {
                         model.load()
                     }
                     .font(.system(size: 12))
@@ -129,15 +129,15 @@ struct InboxView: View {
     private var emptyText: String {
         switch model.filter {
         case .all:
-            return "还没有消息。worker 的回执经 inbox 送到这里。"
+            return L10n.s("No message yet. The worker's receipts arrive here through the inbox.")
         case .unread:
-            return "没有未读的消息。"
+            return L10n.s("There is no unread message.")
         case .pending:
-            return "没有待投递的消息。"
+            return L10n.s("There is no pending message.")
         case .delivered:
-            return "没有已送达的消息。"
+            return L10n.s("There is no delivered message.")
         case .failed:
-            return "没有投递失败的消息。"
+            return L10n.s("There is no failed delivery.")
         }
     }
 
@@ -152,7 +152,7 @@ struct InboxView: View {
                 Text(message.status.displayName)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(statusColor(message.status))
-                Text(isRead ? "已读" : "未读")
+                Text(isRead ? L10n.s("Read") : L10n.s("Unread"))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(isRead ? palette.color(for: .muted) : palette.color(for: .brandBlue))
                 Spacer()
@@ -200,23 +200,23 @@ struct InboxView: View {
     private var sendArea: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                TextField("写一条消息…", text: $model.sendText)
+                TextField(L10n.s("Write a message…"), text: $model.sendText)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12))
                     .onSubmit { model.send() }
-                Button(model.isSending ? "发送中…" : "发送") {
+                Button(model.isSending ? L10n.s("Sending…") : L10n.s("Send")) {
                     model.send()
                 }
                 .font(.system(size: 12, weight: .semibold))
                 .disabled(!model.canSend)
             }
             if let result = model.sendResult, result.success {
-                Text("已发出（" + result.delivery + "）")
+                Text(L10n.s("Sent (") + result.delivery + L10n.s(") #2"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             if let message = model.sendErrorMessage {
-                Text("发送失败：" + message)
+                Text(L10n.s("Send failed: ") + message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .ink))
                     .fixedSize(horizontal: false, vertical: true)
@@ -224,15 +224,11 @@ struct InboxView: View {
         }
     }
 
-    /// 相对时间：几秒前、几分钟前、几小时前、几天前。
+    /// 相对时间：按系统区域走 RelativeDateTimeFormatter（几秒前 / 几分钟前 …）。
     static func relativeText(_ date: Date, now: Date = Date()) -> String {
-        let seconds = Int(now.timeIntervalSince(date))
-        if seconds < 60 { return String(seconds) + " 秒前" }
-        let minutes = seconds / 60
-        if minutes < 60 { return String(minutes) + " 分钟前" }
-        let hours = minutes / 60
-        if hours < 24 { return String(hours) + " 小时前" }
-        return String(hours / 24) + " 天前"
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        return formatter.localizedString(for: date, relativeTo: now)
     }
 }
 

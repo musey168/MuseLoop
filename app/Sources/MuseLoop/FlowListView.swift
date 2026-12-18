@@ -38,22 +38,22 @@ struct FlowListView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("flow（定时流程）")
+            Text(L10n.s("flow (scheduled job)"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let lastUpdated = model.lastUpdated {
-                Text("更新于 " + Self.timeText(lastUpdated))
+                Text(L10n.s("Updated  #2") + Self.timeText(lastUpdated))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
-            Button(showCreatePanel ? "收起新建" : "新建") {
+            Button(showCreatePanel ? L10n.s("Collapse create") : L10n.s("New")) {
                 // 打开新建表单前先把 profile 与 provider 清单读一遍（下拉里的选项）。
                 model.refreshCatalog()
                 showCreatePanel.toggle()
             }
             .font(.system(size: 12))
-            Button("刷新") {
+            Button(L10n.s("Refresh")) {
                 model.refresh()
             }
             .font(.system(size: 12))
@@ -66,18 +66,18 @@ struct FlowListView: View {
     /// 过滤在前端做：flow 列表一次就全取回来了，不给服务端加参数。
     private var filterBar: some View {
         HStack(spacing: 8) {
-            Text("筛选")
+            Text(L10n.s("Filter"))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             Picker("provider", selection: $model.providerFilter) {
-                Text("全部 provider").tag("")
+                Text(L10n.s("All providers")).tag("")
                 ForEach(model.availableProviders, id: \.self) { provider in
                     Text(provider).tag(provider)
                 }
             }
             .font(.system(size: 11))
             .frame(width: 150)
-            Picker("来源", selection: $model.sourceFilter) {
+            Picker(L10n.s("Source"), selection: $model.sourceFilter) {
                 ForEach(CAOFlowSourceFilter.allCases, id: \.self) { source in
                     Text(source.displayName).tag(source)
                 }
@@ -85,10 +85,10 @@ struct FlowListView: View {
             .font(.system(size: 11))
             .frame(width: 140)
             if model.filter.isActive {
-                Text("筛出 " + String(model.filteredFlows.count) + " / " + String(model.flows.count))
+                Text(L10n.s("Filtered ") + String(model.filteredFlows.count) + " / " + String(model.flows.count))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
-                Button("清掉筛选") {
+                Button(L10n.s("Clear filter")) {
                     model.providerFilter = ""
                     model.sourceFilter = .all
                 }
@@ -103,21 +103,21 @@ struct FlowListView: View {
     private var createPanel: some View {
         if showCreatePanel {
             VStack(alignment: .leading, spacing: 6) {
-                Text("新建 flow")
+                Text(L10n.s("New flow"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                field("名字") {
-                    TextField("例如 daily-review", text: $model.createDraft.name)
+                field(L10n.s("Name")) {
+                    TextField(L10n.s("e.g. daily-review"), text: $model.createDraft.name)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 11))
                 }
-                field("时间表") {
+                field(L10n.s("Schedule")) {
                     HStack(spacing: 6) {
-                        Picker("时间表", selection: $model.createDraft.selectedPresetCron) {
+                        Picker(L10n.s("Schedule"), selection: $model.createDraft.selectedPresetCron) {
                             ForEach(CAOFlowSchedulePresets.all) { preset in
                                 Text(preset.label).tag(preset.cron)
                             }
-                            Text("自定义 cron").tag(FlowCreateView.customCronTag)
+                            Text(L10n.s("Custom cron")).tag(FlowCreateView.customCronTag)
                         }
                         .font(.system(size: 11))
                         .frame(width: 150)
@@ -141,12 +141,12 @@ struct FlowListView: View {
                 }
                 field("profile") {
                     if model.profileOptions.isEmpty {
-                        TextField("例如 reviewer", text: $model.createDraft.agentProfile)
+                        TextField(L10n.s("e.g. reviewer"), text: $model.createDraft.agentProfile)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 11))
                     } else {
                         Picker("profile", selection: $model.createDraft.agentProfile) {
-                            Text("选一个 profile").tag("")
+                            Text(L10n.s("Pick a profile")).tag("")
                             ForEach(model.profileOptions, id: \.self) { profile in
                                 Text(profile).tag(profile)
                             }
@@ -158,12 +158,12 @@ struct FlowListView: View {
                 field("provider") {
                     HStack(spacing: 6) {
                         if model.providerOptions.isEmpty {
-                            TextField("留空用服务端默认", text: $model.createDraft.provider)
+                            TextField(L10n.s("Empty uses the server default"), text: $model.createDraft.provider)
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(size: 11))
                         } else {
                             Picker("provider", selection: $model.createDraft.provider) {
-                                Text("服务端默认（不传 provider）").tag("")
+                                Text(L10n.s("Server default (no provider given)")).tag("")
                                 // 未安装的 provider 也列出来（标「（未安装）」），
                                 // 与 CAO Web UI 的做法一致：那里的 CustomSelect 也是把
                                 // 所有 provider 都列出来，未安装的标一个「Not installed」
@@ -174,7 +174,7 @@ struct FlowListView: View {
                                     Text(
                                         model.installedProviderOptions.contains(provider)
                                             ? provider
-                                            : provider + "（未安装）"
+                                            : provider + L10n.s(" (not installed)")
                                     )
                                     .tag(provider)
                                 }
@@ -188,8 +188,8 @@ struct FlowListView: View {
                         }
                     }
                 }
-                field("提示词") {
-                    TextField("这个 flow 让 agent 做什么", text: $model.createDraft.promptTemplate)
+                field(L10n.s("Prompt")) {
+                    TextField(L10n.s("What this flow makes the agent do"), text: $model.createDraft.promptTemplate)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 11))
                 }
@@ -199,12 +199,12 @@ struct FlowListView: View {
                         .foregroundColor(palette.color(for: .ink))
                 }
                 HStack(spacing: 6) {
-                    Button(model.isCreating ? "创建中…" : "创建") {
+                    Button(model.isCreating ? L10n.s("Creating…") : L10n.s("Create")) {
                         model.createFlow()
                     }
                     .font(.system(size: 12))
                     .disabled(model.isCreating)
-                    Button("取消") {
+                    Button(L10n.s("Cancel")) {
                         model.createDraft = FlowCreateDraft()
                         showCreatePanel = false
                     }
@@ -246,32 +246,32 @@ struct FlowListView: View {
     private var content: some View {
         switch model.state {
         case .idle:
-            Text("还没读列表")
+            Text(L10n.s("List not loaded yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读 CAO 的 flow 列表…")
+            Text(L10n.s("Reading CAO's flow list…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
-                Text("还没有 flow")
+                Text(L10n.s("No flow yet"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("cao-server 起来了，但它一个 flow 都没有。建一个 flow 后点刷新。")
+                Text(L10n.s("The cao-server is up but it has no flow at all. Create a flow, then press Refresh."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到 CAO 的 flow 列表")
+                Text(L10n.s("Cannot read CAO's flow list"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -279,12 +279,12 @@ struct FlowListView: View {
         case .loaded(let flows):
             VStack(alignment: .leading, spacing: 6) {
                 Text(model.filter.isActive
-                     ? "筛出 " + String(model.filteredFlows.count) + " / 共 " + String(flows.count) + " 个 flow"
-                     : "共 " + String(flows.count) + " 个 flow")
+                     ? L10n.s("Filtered ") + String(model.filteredFlows.count) + L10n.s(" / total ") + String(flows.count) + L10n.s(" flows")
+                     : L10n.s("total ") + String(flows.count) + L10n.s(" flows"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 if model.filteredFlows.isEmpty {
-                    Text("没有符合筛选条件的 flow")
+                    Text(L10n.s("No flow matches the filter"))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
@@ -316,10 +316,10 @@ struct FlowListView: View {
                 deleteButton(flow)
             }
             HStack(spacing: 6) {
-                Text("上次运行 " + (flow.lastRun ?? "—"))
+                Text(L10n.s("Last run ") + (flow.lastRun ?? "—"))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
-                Text("下次运行 " + (flow.nextRun ?? "—"))
+                Text(L10n.s("Next run ") + (flow.nextRun ?? "—"))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -330,7 +330,7 @@ struct FlowListView: View {
     /// 启用与停用：同一个按钮，按当前状态切换。
     private func toggleButton(_ flow: CAOFlow) -> some View {
         let isBusy = model.actingFlowName == flow.name
-        return Button(flow.enabled ? "停用" : "启用") {
+        return Button(flow.enabled ? L10n.s("Disable") : L10n.s("Enable")) {
             if flow.enabled {
                 model.disable(flowName: flow.name)
             } else {
@@ -344,7 +344,7 @@ struct FlowListView: View {
     /// 立即运行：会真起一个 agent 流程，所以按钮上写清楚。
     private func runButton(_ flow: CAOFlow) -> some View {
         let isBusy = model.actingFlowName == flow.name
-        return Button(isBusy ? "运行中…" : "立即运行") {
+        return Button(isBusy ? L10n.s("Running… #3") : L10n.s("Run Now")) {
             model.runNow(flowName: flow.name)
         }
         .font(.system(size: 11))
@@ -358,7 +358,7 @@ struct FlowListView: View {
     private func deleteButton(_ flow: CAOFlow) -> some View {
         let isDeleting = model.deletingFlowName == flow.name
         return VStack(alignment: .trailing, spacing: 2) {
-            Button(pendingDelete == flow.name ? "确认删除" : "删除…") {
+            Button(pendingDelete == flow.name ? L10n.s("Confirm Delete") : L10n.s("Delete…")) {
                 if pendingDelete == flow.name {
                     pendingDelete = nil
                     model.deleteFlow(flowName: flow.name)
@@ -369,7 +369,7 @@ struct FlowListView: View {
             .font(.system(size: 11))
             .disabled(isDeleting)
             if pendingDelete == flow.name {
-                Text("删掉 " + flow.name + " 会停掉它的定时任务；定义文件还在磁盘上，需要的话可以手工改回来")
+                Text(L10n.s("Deleted ") + flow.name + L10n.s(" also stops its scheduled jobs; the definition file stays on disk and can be restored by hand if needed"))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .ink))
                     .fixedSize(horizontal: false, vertical: true)
@@ -379,8 +379,7 @@ struct FlowListView: View {
 
     /// 时间只显示到分秒。
     static func timeText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: date)
+        // 时间按系统区域格式化，不写死 HH:mm:ss。
+        date.formatted(date: .omitted, time: .standard)
     }
 }

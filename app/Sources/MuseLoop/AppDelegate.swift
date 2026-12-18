@@ -75,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Logger.shared.log(
             .info,
             "app.launch",
-            "App 启动：菜单栏常驻，关窗口不退出",
+            L10n.s("App launch: stays in the menu bar, closing the window does not quit it"),
             fields: [
                 "subject": "museloop-app",
                 "status_item": AppLifecyclePolicy.keepsStatusItem ? "on" : "off"
@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Logger.shared.log(
             .info,
             "app.terminate",
-            "App 退出：terminal 交给 CAO 与 herdr-core，App 不杀",
+            L10n.s("App quit: terminals belong to CAO and herdr-core, the app does not kill them"),
             fields: ["subject": "museloop-app", "kills_terminals": "no"]
         )
     }
@@ -122,21 +122,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
 
-        let open = NSMenuItem(title: "打开主窗口", action: #selector(openMainWindowAction), keyEquivalent: "")
+        let open = NSMenuItem(title: L10n.s("Open the main window"), action: #selector(openMainWindowAction), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
 
-        let recent = NSMenuItem(title: "最近会话", action: nil, keyEquivalent: "")
+        let recent = NSMenuItem(title: L10n.s("Recent sessions"), action: nil, keyEquivalent: "")
         let recentMenu = NSMenu()
         let recentName = recentSessionName
         if sessions.isEmpty {
-            let empty = NSMenuItem(title: "还没有 CAO session", action: nil, keyEquivalent: "")
+            let empty = NSMenuItem(title: L10n.s("No CAO session yet"), action: nil, keyEquivalent: "")
             empty.isEnabled = false
             recentMenu.addItem(empty)
         } else {
             for session in sessions.prefix(8) {
                 let item = NSMenuItem(
-                    title: session.name + "（" + session.status + "）",
+                    title: session.name + L10n.s("(") + session.status + L10n.s(") #2"),
                     action: #selector(openSessionAction(_:)),
                     keyEquivalent: ""
                 )
@@ -154,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(detail)
 
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "退出 MuseLoop", action: #selector(quitAction), keyEquivalent: "q")
+        let quit = NSMenuItem(title: L10n.s("Quit MuseLoop"), action: #selector(quitAction), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
         return menu
@@ -162,7 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 菜单栏点了「打开主窗口」。
     @objc private func openMainWindowAction() {
-        Logger.shared.log(.info, "app.menubar.open", "菜单栏点开主窗口", fields: ["subject": "museloop-app"])
+        Logger.shared.log(.info, "app.menubar.open", L10n.s("Opened the main window from the menu bar"), fields: ["subject": "museloop-app"])
         openMainWindow?()
     }
 
@@ -177,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Logger.shared.log(
             .info,
             "app.menubar.open_session",
-            "菜单栏打开 CAO session " + name,
+            L10n.s("Opened CAO session from the menu bar ") + name,
             fields: ["subject": "cao-server", "session": name]
         )
         openSession?(name)
@@ -201,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Logger.shared.log(
             .info,
             "app.notification.open_session",
-            "从通知回到 CAO session " + sessionName,
+            L10n.s("Returned to CAO session from the notification ") + sessionName,
             fields: [
                 "subject": "museloop-app",
                 "session": sessionName,
@@ -265,7 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     Logger.shared.log(
                         .warn,
                         "app.menubar.status_failed",
-                        "读 CAO 列表失败，菜单栏状态保持上一次的值：" + String(describing: error),
+                        L10n.s("Failed to read the CAO list — the menu bar keeps the previous value: ") + String(describing: error),
                         fields: ["subject": "cao-server"]
                     )
                 }

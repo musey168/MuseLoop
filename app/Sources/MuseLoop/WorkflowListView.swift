@@ -46,22 +46,22 @@ struct WorkflowListView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("workflow 与运行")
+            Text(L10n.s("Workflows and runs"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let lastUpdated = model.lastUpdated {
-                Text("更新于 " + Self.timeText(lastUpdated))
+                Text(L10n.s("Updated  #2") + Self.timeText(lastUpdated))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
             if let onCreateWorkflow {
-                Button("新建") {
+                Button(L10n.s("New")) {
                     onCreateWorkflow()
                 }
                 .font(.system(size: 12))
             }
-            Button("刷新") {
+            Button(L10n.s("Refresh")) {
                 model.refresh()
             }
             .font(.system(size: 12))
@@ -91,10 +91,10 @@ struct WorkflowListView: View {
     private var approvalPanel: some View {
         if let pending = model.pendingApproval {
             VStack(alignment: .leading, spacing: 4) {
-                Text("这个计划要人批准才能运行：" + pending.workflowName)
+                Text(L10n.s("This plan needs human approval before it can run: ") + pending.workflowName)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("计划标识：" + pending.planID)
+                Text(L10n.s("Plan identifier: ") + pending.planID)
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(palette.color(for: .muted))
                     .textSelection(.enabled)
@@ -103,18 +103,18 @@ struct WorkflowListView: View {
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
                 if !pending.inputs.isEmpty {
-                    Text("这次批准覆盖的入参：" + CAOWorkflowInputForm.summary(of: pending.inputs))
+                    Text(L10n.s("Input arguments covered by this approval: ") + CAOWorkflowInputForm.summary(of: pending.inputs))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(palette.color(for: .muted))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 6) {
-                    Button(model.runningWorkflowName != nil ? "处理中…" : "批准并运行") {
+                    Button(model.runningWorkflowName != nil ? L10n.s("Working…") : L10n.s("Approve and run")) {
                         model.approvePendingApproval()
                     }
                     .font(.system(size: 11))
                     .disabled(model.runningWorkflowName != nil)
-                    Button("拒绝") {
+                    Button(L10n.s("Reject")) {
                         model.rejectPendingApproval()
                     }
                     .font(.system(size: 11))
@@ -129,7 +129,7 @@ struct WorkflowListView: View {
     private var approvalDecisionSection: some View {
         if !model.approvalDecisions.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text("审批记录（" + String(model.approvalDecisions.count) + "）")
+                Text(L10n.s("Approval record (") + String(model.approvalDecisions.count) + L10n.s(") #2"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 ForEach(Array(model.approvalDecisions.reversed().prefix(5))) { decision in
@@ -160,17 +160,17 @@ struct WorkflowListView: View {
         if let workflowName = model.formWorkflowName {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text("启动 " + workflowName + " 的入参")
+                    Text(L10n.s("Started ") + workflowName + L10n.s(" input arguments"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .ink))
                     Spacer()
-                    Button("关闭") {
+                    Button(L10n.s("Close")) {
                         model.closeInputForm()
                     }
                     .font(.system(size: 11))
                 }
                 if model.inputRows.isEmpty {
-                    Text("这个 workflow 没有声明输入；要临时加参数就在下面加一行。")
+                    Text(L10n.s("This workflow declares no inputs; add a row below for a temporary parameter."))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
@@ -178,11 +178,11 @@ struct WorkflowListView: View {
                     inputRow(row)
                 }
                 HStack(spacing: 6) {
-                    Button("加一行输入") {
+                    Button(L10n.s("Add an input row")) {
                         model.addInputRow()
                     }
                     .font(.system(size: 11))
-                    Button(model.runningWorkflowName != nil ? "启动中…" : "带这些入参运行") {
+                    Button(model.runningWorkflowName != nil ? L10n.s("Starting…") : L10n.s("Run with these inputs")) {
                         model.runWithInputs(workflowName: workflowName)
                     }
                     .font(.system(size: 11))
@@ -202,7 +202,7 @@ struct WorkflowListView: View {
     /// 一行输入：名字、值、类型说明、删掉这一行。
     private func inputRow(_ row: CAOWorkflowInputRow) -> some View {
         HStack(spacing: 6) {
-            TextField("输入名", text: Binding(
+            TextField(L10n.s("Input name"), text: Binding(
                 get: { row.key },
                 set: { model.updateInputRow(id: row.id, key: $0) }
             ))
@@ -210,7 +210,7 @@ struct WorkflowListView: View {
             .font(.system(size: 11, design: .monospaced))
             .frame(width: 110)
             TextField(
-                row.required ? "值（必填" + (row.type.isEmpty ? "" : "，" + row.typeDisplayName) + "）" : "值",
+                row.required ? L10n.s("value (required") + (row.type.isEmpty ? "" : L10n.s(",  #2") + row.typeDisplayName) + L10n.s(") #2") : L10n.s("Value"),
                 text: Binding(
                     get: { row.value },
                     set: { model.updateInputRow(id: row.id, value: $0) }
@@ -218,10 +218,10 @@ struct WorkflowListView: View {
             )
             .textFieldStyle(.roundedBorder)
             .font(.system(size: 11))
-            Text(row.required ? row.typeDisplayName + " · 必填" : row.typeDisplayName)
+            Text(row.required ? row.typeDisplayName + L10n.s(" · required") : row.typeDisplayName)
                 .font(.system(size: 10))
                 .foregroundColor(palette.color(for: .muted))
-            Button("删") {
+            Button(L10n.s("Remove")) {
                 model.removeInputRow(id: row.id)
             }
             .font(.system(size: 10))
@@ -231,32 +231,32 @@ struct WorkflowListView: View {
     private var content: some View {
         switch model.state {
         case .idle:
-            Text("还没读列表")
+            Text(L10n.s("List not loaded yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读 CAO 的 workflow 与运行…")
+            Text(L10n.s("Reading CAO's workflows and runs…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
-                Text("还没有 workflow")
+                Text(L10n.s("No workflow yet"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("cao-server 起来了，但索引里一个 workflow 都没有。装一个 workflow 后点刷新。")
+                Text(L10n.s("The cao-server is up but the index has no workflow at all. Install a workflow, then press Refresh."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到 CAO 的 workflow 列表")
+                Text(L10n.s("Cannot read CAO's workflow list"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -271,11 +271,11 @@ struct WorkflowListView: View {
 
     private func workflowSection(snapshot: CAOWorkflowSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("workflow（" + String(snapshot.workflows.count) + "）")
+            Text(L10n.s("workflow (") + String(snapshot.workflows.count) + L10n.s(") #2"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if snapshot.workflows.isEmpty {
-                Text("索引里没有 workflow")
+                Text(L10n.s("The index has no workflow"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -290,11 +290,11 @@ struct WorkflowListView: View {
             Text(workflow.name)
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundColor(palette.color(for: .ink))
-            Text(workflow.isScript ? "脚本" : "声明式")
+            Text(workflow.isScript ? L10n.s("Script") : L10n.s("Declarative"))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             if let steps = workflow.stepCount {
-                Text(String(steps) + " 步")
+                Text(L10n.f("%d steps", steps))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -306,25 +306,25 @@ struct WorkflowListView: View {
             }
             Spacer()
             if let onEditWorkflow {
-                Button("编辑") {
+                Button(L10n.s("Edit")) {
                     onEditWorkflow(workflow.name)
                 }
                 .font(.system(size: 11))
             }
-            Button(model.runningWorkflowName == workflow.name ? "启动中…" : "运行") {
+            Button(model.runningWorkflowName == workflow.name ? L10n.s("Starting…") : L10n.s("Run #2")) {
                 model.run(workflowName: workflow.name)
             }
             .font(.system(size: 11))
             .disabled(model.runningWorkflowName != nil)
-            Button("带输入运行…") {
+            Button(L10n.s("Running with inputs…")) {
                 model.openInputForm(workflowName: workflow.name)
             }
             .font(.system(size: 11))
             .disabled(model.runningWorkflowName != nil)
             deleteButton(
                 identifier: workflow.name,
-                label: "删除脚本",
-                confirmLabel: "确认删除",
+                label: L10n.s("Delete script"),
+                confirmLabel: L10n.s("Confirm Delete"),
                 isDeleting: model.deletingIdentifier == workflow.name
             ) {
                 model.deleteWorkflow(name: workflow.name)
@@ -334,11 +334,11 @@ struct WorkflowListView: View {
 
     private func runSection(snapshot: CAOWorkflowSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("运行（" + String(snapshot.runs.count) + "）")
+            Text(L10n.s("Run (") + String(snapshot.runs.count) + L10n.s(") #2"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if snapshot.runs.isEmpty {
-                Text("还没有运行记录")
+                Text(L10n.s("No run record yet"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -364,14 +364,14 @@ struct WorkflowListView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
-            Button("详情") {
+            Button(L10n.s("Details #2")) {
                 onOpenRun?(run)
             }
             .font(.system(size: 11))
             deleteButton(
                 identifier: run.runID,
-                label: "删除运行",
-                confirmLabel: "确认删除",
+                label: L10n.s("Delete run"),
+                confirmLabel: L10n.s("Confirm Delete"),
                 isDeleting: model.deletingIdentifier == run.runID
             ) {
                 model.deleteRun(runID: run.runID)
@@ -401,8 +401,7 @@ struct WorkflowListView: View {
 
     /// 时间只显示到分秒。
     static func timeText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: date)
+        // 时间按系统区域格式化，不写死 HH:mm:ss。
+        date.formatted(date: .omitted, time: .standard)
     }
 }

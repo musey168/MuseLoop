@@ -52,7 +52,7 @@ final class SplitWorkspaceModel: ObservableObject {
         logger.log(
             .info,
             "workspace.terminal.opened",
-            split ? "分屏打开 terminal" : "在当前格打开 terminal",
+            split ? L10n.s("Open terminal in a split pane") : L10n.s("Open a terminal in the current pane"),
             fields: ["subject": "museloop-app", "terminal": String(terminal.id.prefix(8)), "paneCount": String(layout.count.rawValue)]
         )
     }
@@ -63,7 +63,7 @@ final class SplitWorkspaceModel: ObservableObject {
         logger.log(
             .info,
             "workspace.layout.changed",
-            "切换分屏格数",
+            L10n.s("Change the number of split panes"),
             fields: ["subject": "museloop-app", "paneCount": String(layout.count.rawValue)]
         )
     }

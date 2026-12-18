@@ -32,22 +32,22 @@ struct WorkflowEditorView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text(model.isNew ? "新建 workflow" : "编辑 workflow " + model.workflowName)
+            Text(model.isNew ? L10n.s("New workflow") : L10n.s("Edit workflow ") + model.workflowName)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             Spacer()
-            Button(model.isValidating ? "校验中…" : "校验") {
+            Button(model.isValidating ? L10n.s("Validating…") : L10n.s("Validate")) {
                 model.validate()
             }
             .font(.system(size: 12))
             .disabled(!model.isEditable || model.isValidating)
-            Button(model.isSaving ? "保存中…" : "保存") {
+            Button(model.isSaving ? L10n.s("Saving…") : L10n.s("Save")) {
                 model.save()
             }
             .font(.system(size: 12))
             .disabled(!model.isEditable || model.isSaving)
             if let onClose {
-                Button("关闭") {
+                Button(L10n.s("Close")) {
                     onClose()
                 }
                 .font(.system(size: 12))
@@ -75,16 +75,16 @@ struct WorkflowEditorView: View {
     private var content: some View {
         switch model.state {
         case .idle:
-            Text("还没有打开 workflow")
+            Text(L10n.s("No workflow opened yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读 spec…")
+            Text(L10n.s("Reading the spec…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到这个 workflow 的 spec")
+                Text(L10n.s("Cannot read the spec of this workflow"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
@@ -94,10 +94,10 @@ struct WorkflowEditorView: View {
             }
         case .blocked(let blocking):
             VStack(alignment: .leading, spacing: 6) {
-                Text("这个 workflow 编辑器改不了")
+                Text(L10n.s("This workflow cannot be edited"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("编辑会重新生成整份文件，下面这些字段会丢掉，所以只读打开：")
+                Text(L10n.s("Editing regenerates the whole file and loses the fields below, so it opens read-only: "))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                 ForEach(blocking, id: \.self) { item in
@@ -105,12 +105,12 @@ struct WorkflowEditorView: View {
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(palette.color(for: .muted))
                 }
-                flowSection(graph: specGraph, note: "图上画的是文件里已经有的步骤（只读）。")
+                flowSection(graph: specGraph, note: L10n.s("The graph shows the steps already in the file (read-only)."))
                 specPreview(readOnly: true)
             }
         case .ready:
             VStack(alignment: .leading, spacing: 10) {
-                flowSection(graph: draftGraph, note: "图上画的是当前草稿：改了步骤这里立刻跟着变，保存后与服务端的 spec 一致。")
+                flowSection(graph: draftGraph, note: L10n.s("The graph shows the current draft: it follows your step edits right away and matches the server spec after saving."))
                 form
                 specPreview(readOnly: false)
             }
@@ -142,10 +142,10 @@ struct WorkflowEditorView: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text("名字")
+                Text(L10n.s("Name"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
-                TextField("workflow 名", text: draftText(\.name))
+                TextField(L10n.s("Workflow name"), text: draftText(\.name))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12, design: .monospaced))
                     .disabled(!model.isNew)
@@ -156,10 +156,10 @@ struct WorkflowEditorView: View {
                 }
             }
             HStack(spacing: 6) {
-                Text("说明")
+                Text(L10n.s("Description"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
-                TextField("一句话说明", text: draftText(\.description))
+                TextField(L10n.s("One-line description"), text: draftText(\.description))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12))
             }
@@ -172,12 +172,12 @@ struct WorkflowEditorView: View {
     /// 输入声明。
     private var inputSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("输入（" + String(model.draft.inputs.count) + "）")
+            Text(L10n.s("Input (") + String(model.draft.inputs.count) + L10n.s(") #2"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             ForEach(Array(model.draft.inputs.enumerated()), id: \.offset) { index, _ in
                 HStack(spacing: 6) {
-                    TextField("输入名", text: inputText(index, \.name))
+                    TextField(L10n.s("Input name"), text: inputText(index, \.name))
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 11, design: .monospaced))
                     Picker("", selection: inputText(index, \.type)) {
@@ -187,14 +187,14 @@ struct WorkflowEditorView: View {
                     }
                     .labelsHidden()
                     .frame(width: 90)
-                    Toggle("必填", isOn: inputBool(index, \.required))
+                    Toggle(L10n.s("Required"), isOn: inputBool(index, \.required))
                         .toggleStyle(.checkbox)
                         .font(.system(size: 11))
-                    TextField("默认值", text: inputOptionalText(index, \.defaultValue))
+                    TextField(L10n.s("Default value"), text: inputOptionalText(index, \.defaultValue))
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 11, design: .monospaced))
                         .frame(width: 90)
-                    Button("删除") {
+                    Button(L10n.s("Delete #2")) {
                         model.removeInput(at: index)
                     }
                     .font(.system(size: 11))
@@ -206,7 +206,7 @@ struct WorkflowEditorView: View {
                         .foregroundColor(palette.color(for: .ink))
                 }
             }
-            Button("加一个输入") {
+            Button(L10n.s("Add an input")) {
                 model.addInput()
             }
             .font(.system(size: 11))
@@ -216,7 +216,7 @@ struct WorkflowEditorView: View {
     /// 步骤卡片。
     private var stepSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("步骤（" + String(model.draft.steps.count) + "）")
+            Text(L10n.s("Step (") + String(model.draft.steps.count) + L10n.s(") #2"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let message = model.fieldErrors["steps"] {
@@ -227,7 +227,7 @@ struct WorkflowEditorView: View {
             ForEach(Array(model.draft.steps.enumerated()), id: \.offset) { index, _ in
                 stepCard(index: index)
             }
-            Button("加一个步骤") {
+            Button(L10n.s("Add a step")) {
                 model.addStep()
             }
             .font(.system(size: 11))
@@ -238,22 +238,22 @@ struct WorkflowEditorView: View {
         let at = "steps." + String(index)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text("第 " + String(index + 1) + " 步")
+                Text(L10n.f("Step %d", index + 1))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .muted))
-                TextField("步骤标识", text: stepText(index, \.id))
+                TextField(L10n.s("Step identifier"), text: stepText(index, \.id))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11, design: .monospaced))
                     .frame(width: 130)
-                Button("上移") {
+                Button(L10n.s("Move up")) {
                     model.moveStep(at: index, offset: -1)
                 }
                 .font(.system(size: 11))
-                Button("下移") {
+                Button(L10n.s("Move down")) {
                     model.moveStep(at: index, offset: 1)
                 }
                 .font(.system(size: 11))
-                Button("删除") {
+                Button(L10n.s("Delete #2")) {
                     model.removeStep(at: index)
                 }
                 .font(.system(size: 11))
@@ -274,12 +274,12 @@ struct WorkflowEditorView: View {
                 }
                 .labelsHidden()
                 .frame(width: 120)
-                TextField("重试次数", text: stepText(index, \.retries))
+                TextField(L10n.s("Retry count"), text: stepText(index, \.retries))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11, design: .monospaced))
                     .frame(width: 70)
                 Picker("", selection: stepText(index, \.onFailure)) {
-                    Text("不设").tag("")
+                    Text(L10n.s("Not set")).tag("")
                     ForEach(WorkflowDraft.onFailureTypes, id: \.self) { value in
                         Text(value).tag(value)
                     }
@@ -287,7 +287,7 @@ struct WorkflowEditorView: View {
                 .labelsHidden()
                 .frame(width: 100)
             }
-            TextField("给这个 profile 的指令", text: stepText(index, \.prompt), axis: .vertical)
+            TextField(L10n.s("Instructions for this profile"), text: stepText(index, \.prompt), axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11))
                 .lineLimit(2...5)
@@ -309,15 +309,15 @@ struct WorkflowEditorView: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(model.draft.steps[index].params.enumerated()), id: \.offset) { paramIndex, _ in
                 HStack(spacing: 6) {
-                    TextField("参数名", text: paramText(index: index, paramIndex: paramIndex, keyPath: \.key))
+                    TextField(L10n.s("Parameter name"), text: paramText(index: index, paramIndex: paramIndex, keyPath: \.key))
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 11, design: .monospaced))
                         .frame(width: 140)
-                    TextField("参数值", text: paramText(index: index, paramIndex: paramIndex, keyPath: \.value))
+                    TextField(L10n.s("Parameter value"), text: paramText(index: index, paramIndex: paramIndex, keyPath: \.value))
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 11, design: .monospaced))
                         .frame(width: 200)
-                    Button("删除") {
+                    Button(L10n.s("Delete #2")) {
                         model.updateStep(index) { $0.params.remove(at: paramIndex) }
                     }
                     .font(.system(size: 11))
@@ -329,7 +329,7 @@ struct WorkflowEditorView: View {
                         .foregroundColor(palette.color(for: .ink))
                 }
             }
-            Button("加一个参数") {
+            Button(L10n.s("Add a parameter")) {
                 model.updateStep(index) { $0.params.append(WorkflowDraftParam()) }
             }
             .font(.system(size: 11))
@@ -339,11 +339,11 @@ struct WorkflowEditorView: View {
     /// 校验结果：本地错与服务端结论都在这里。
     private var validationSection: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("校验")
+            Text(L10n.s("Validate"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let validation = model.validation {
-                Text("服务端结论：" + validation.statusDisplayName)
+                Text(L10n.s("Server conclusion: ") + validation.statusDisplayName)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 ForEach(validation.errors, id: \.self) { message in
@@ -359,7 +359,7 @@ struct WorkflowEditorView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                Text("还没校验")
+                Text(L10n.s("Not validated yet"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -372,7 +372,7 @@ struct WorkflowEditorView: View {
             Text("spec")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text(readOnly ? "文件原文（只读）" : "保存后会写成这样")
+            Text(readOnly ? L10n.s("Original file text (read-only)") : L10n.s("This is what will be written after saving"))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             ScrollView {

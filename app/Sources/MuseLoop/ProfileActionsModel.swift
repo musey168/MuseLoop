@@ -49,7 +49,7 @@ final class ProfileActionsModel: ObservableObject {
     func clone(sourceName: String, newName: String) {
         let trimmed = newName.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else {
-            errorMessage = "给克隆出来的新 profile 起个名字。"
+            errorMessage = L10n.s("Give the cloned profile a new name.")
             return
         }
         busyAction = "clone"
@@ -62,11 +62,11 @@ final class ProfileActionsModel: ObservableObject {
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.busyAction = ""
-                    self.message = "克隆好了：" + result.name
+                    self.message = L10n.s("Cloned: ") + result.name
                     Logger.shared.log(
                         .info,
                         "profile.cloned",
-                        "克隆了 profile " + sourceName + " → " + result.name,
+                        L10n.s("Cloned profile ") + sourceName + " → " + result.name,
                         fields: ["subject": "cao-server", "profile": result.name]
                     )
                 }
@@ -78,7 +78,7 @@ final class ProfileActionsModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "profile.clone.failed",
-                        "克隆 profile 失败：" + (self.errorMessage ?? ""),
+                        L10n.s("Failed to clone the profile: ") + (self.errorMessage ?? ""),
                         fields: ["subject": "cao-server", "profile": sourceName]
                     )
                 }
@@ -98,11 +98,11 @@ final class ProfileActionsModel: ObservableObject {
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.busyAction = ""
-                    self.message = "已导出到 " + written.path
+                    self.message = L10n.s("Exported to ") + written.path
                     Logger.shared.log(
                         .info,
                         "profile.exported",
-                        "导出了 profile " + name,
+                        L10n.s("Exported profile ") + name,
                         fields: ["subject": "cao-server", "profile": name, "path": written.path]
                     )
                 }
@@ -114,7 +114,7 @@ final class ProfileActionsModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "profile.export.failed",
-                        "导出 profile 失败：" + (self.errorMessage ?? ""),
+                        L10n.s("Failed to export the profile: ") + (self.errorMessage ?? ""),
                         fields: ["subject": "cao-server", "profile": name]
                     )
                 }
@@ -134,11 +134,11 @@ final class ProfileActionsModel: ObservableObject {
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.busyAction = ""
-                    self.message = "导入好了：" + result.name
+                    self.message = L10n.s("Imported: ") + result.name
                     Logger.shared.log(
                         .info,
                         "profile.imported",
-                        "导入的 profile " + result.name,
+                        L10n.s("Imported profile ") + result.name,
                         fields: ["subject": "cao-server", "profile": result.name]
                     )
                 }
@@ -150,7 +150,7 @@ final class ProfileActionsModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "profile.import.failed",
-                        "导入的 profile 失败：" + (self.errorMessage ?? ""),
+                        L10n.s("The imported profile failed: ") + (self.errorMessage ?? ""),
                         fields: ["subject": "cao-server"]
                     )
                 }
@@ -163,7 +163,7 @@ final class ProfileActionsModel: ObservableObject {
     /// 只认本地 store 里的 profile：内置的给的是「克隆成自己的副本」，服务端也只认本地 store。
     func requestDelete(name: String, isLocal: Bool) {
         guard isLocal else {
-            errorMessage = "内置的 profile 不能删（服务端只认本地 store）。想改它就克隆成自己的副本。"
+            errorMessage = L10n.s("Built-in profiles cannot be deleted (the server only knows the local store). Clone it to make your own copy.")
             return
         }
         pendingDeleteName = name
@@ -218,12 +218,12 @@ final class ProfileActionsModel: ObservableObject {
                     self.referencedWorkflows = []
                     self.referencedFlows = []
                     self.deleteConfirmationInput = ""
-                    self.message = "已删除 " + name
+                    self.message = L10n.s("Deleted  #3") + name
                     self.onChanged?()
                     Logger.shared.log(
                         .info,
                         "profile.deleted",
-                        "删除了 profile " + name,
+                        L10n.s("Deleted profile  #2") + name,
                         fields: ["subject": "cao-server", "profile": name]
                     )
                 }
@@ -235,7 +235,7 @@ final class ProfileActionsModel: ObservableObject {
                     Logger.shared.log(
                         .error,
                         "profile.delete.failed",
-                        "删除 profile 失败：" + (self.errorMessage ?? ""),
+                        L10n.s("Failed to delete the profile: ") + (self.errorMessage ?? ""),
                         fields: ["subject": "cao-server", "profile": name]
                     )
                 }

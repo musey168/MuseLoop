@@ -117,26 +117,26 @@ struct SessionListView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("CAO session 与 terminal")
+            Text(L10n.s("CAO session and terminal"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let lastUpdated = model.lastUpdated {
-                Text("更新于 " + Self.timeText(lastUpdated))
+                Text(L10n.s("Updated  #2") + Self.timeText(lastUpdated))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
-            Button("给 conductor 发任务") {
+            Button(L10n.s("Send a task to the conductor")) {
                 // 打开前清掉上一次的结果，别把上次的提示当成这次的。
                 taskDeliveryModel.reset()
                 isSendingTask = true
             }
             .font(.system(size: 12))
-            Button("新建 session") {
+            Button(L10n.s("New session")) {
                 isCreatingSession = true
             }
             .font(.system(size: 12))
-            Button("刷新") {
+            Button(L10n.s("Refresh")) {
                 model.refresh()
             }
             .font(.system(size: 12))
@@ -164,32 +164,32 @@ struct SessionListView: View {
     private var content: some View {
         switch model.state {
         case .idle:
-            Text("还没读列表")
+            Text(L10n.s("List not loaded yet"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .loading:
-            Text("正在读 CAO 的 session 与 terminal…")
+            Text(L10n.s("Reading CAO's sessions and terminals…"))
                 .font(.system(size: 12))
                 .foregroundColor(palette.color(for: .muted))
         case .empty:
             VStack(alignment: .leading, spacing: 4) {
-                Text("还没有 CAO session")
+                Text(L10n.s("No CAO session yet"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text("cao-server 起来了，但一个 session 都没有。建一个 session 后点刷新。")
+                Text(L10n.s("The cao-server is up but has no session at all. Create a session, then press Refresh."))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
-                Text("读不到 CAO 的 session 列表")
+                Text(L10n.s("Cannot read CAO's session list"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 Text(message)
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("重试") {
+                Button(L10n.s("Retry")) {
                     model.refresh()
                 }
                 .font(.system(size: 12))
@@ -225,25 +225,25 @@ struct SessionListView: View {
                 }
                 // session 自己的状态也走三通道（票 #52 B6）：CAO 给什么就显示什么，不猜。
                 StateCueView(cue: StateCueFactory.session(session.status), palette: palette)
-                Text(String(terminals.count) + " 个 terminal")
+                Text(String(terminals.count) + L10n.s(" terminals"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                 // 最近打开过的 session 标出来：重开 App 时一眼看得到。
                 if recentSessionName == session.name {
-                    Text("最近")
+                    Text(L10n.s("Recent"))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundColor(palette.color(for: .brandBlue))
                 }
                 Spacer()
                 // B8：删除 session。点了先弹确认框，不直接删。
-                Button(model.deletingSessionName == session.name ? "删除中…" : "删除 session") {
+                Button(model.deletingSessionName == session.name ? L10n.s("Deleting…") : L10n.s("Delete session")) {
                     deleteTarget = session
                 }
                 .font(.system(size: 11))
                 .disabled(model.deletingSessionName != nil)
             }
             if terminals.isEmpty {
-                Text("这个 session 下还没有 terminal")
+                Text(L10n.s("There is no terminal under this session yet"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             } else {
@@ -269,7 +269,7 @@ struct SessionListView: View {
             }
             Spacer()
             // B8：改这个 agent 实例的描述（不是 profile 的职责说明）。
-            Button("改描述") {
+            Button(L10n.s("Change description")) {
                 descriptionTarget = terminal.caoTerminal
             }
             .font(.system(size: 11))
@@ -284,7 +284,7 @@ struct SessionListView: View {
             inboxTarget = InboxTarget(id: terminal.caoTerminalID)
         } label: {
             HStack(spacing: 4) {
-                Text("收件箱")
+                Text(L10n.s("Inbox"))
                     .font(.system(size: 11))
                 if !badge.isEmpty {
                     Text(badge)
@@ -310,7 +310,7 @@ struct SessionListView: View {
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
             // 对上的 hc 地址：同一个 terminal 只有一个地址，界面上不重复出现。
-            Text(terminal.hcAddress ?? "未对上 hc")
+            Text(terminal.hcAddress ?? L10n.s("Not matched with hc"))
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
             // 状态三通道（票 #52 B6）：图标 + 文案 + 朗读短语，共用组件。
@@ -333,7 +333,7 @@ struct SessionListView: View {
         let anomalies = model.mapAnomalies
         if !anomalies.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                Text("有 " + String(anomalies.count) + " 处终端映射对不上")
+                Text(L10n.s(" has ") + String(anomalies.count) + L10n.s(" terminal mappings do not match"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 ForEach(Array(anomalies.prefix(3).enumerated()), id: \.offset) { _, anomaly in
@@ -353,9 +353,8 @@ struct SessionListView: View {
 
     /// 时间只显示到分秒，够看出「刚刚还在动」。
     static func timeText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: date)
+        // 时间按系统区域格式化，不写死 HH:mm:ss。
+        date.formatted(date: .omitted, time: .standard)
     }
 }
 
