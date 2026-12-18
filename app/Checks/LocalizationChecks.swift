@@ -124,14 +124,23 @@ enum LocalizationChecks {
             try require(!preferred.isEmpty, "按系统语言没能选出语言（bundle=" + bundle.localizations.joined(separator: ", ") + "）")
             let sampleKey = "Cancel"
             let sampleValue = L10n.s(sampleKey)
-            print("      · 当前进程解析到的语言：" + preferred.joined(separator: ", ")
+            print("      · 当前进程解析到的语言：" + L10n.language
                   + "；样本值 = " + sampleValue)
+            // 系统语言（中文系统 zh-Hans，英文系统 en）与 App 自己的语言覆盖都要能落到目录里的语言。
             let wantsChinese = Locale.preferredLanguages.contains { $0.hasPrefix("zh") }
             if wantsChinese {
                 try require(preferred.contains("zh-Hans"), "中文系统选到了 " + preferred.joined(separator: ", "))
             } else {
                 try require(preferred.contains("en"), "英文系统选到了 " + preferred.joined(separator: ", "))
             }
+            // 运行时取到的值必须与目录里这个语言的译文一致。
+            guard let entry = catalog[sampleKey] else {
+                throw CheckFailure("目录里没有样本 key：" + sampleKey)
+            }
+            let catalogLanguage = L10n.language == "en" ? "en-US" : L10n.language
+            let expected = entry.localizations?[catalogLanguage]?.stringUnit?.value ?? ""
+            try require(!expected.isEmpty, "目录里没有 " + L10n.language + " 译文")
+            try requireEqual(sampleValue, expected, "运行时取到的值与目录里 " + catalogLanguage + " 的译文")
         }
     }
 
