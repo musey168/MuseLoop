@@ -159,6 +159,13 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--silent-failure-51a-check") {
+            // 无界面跑一遍票 #51 静默失败专项的第 1、3 条：
+            // 自动配置不许填假账号；cao env list 的解析不许把提示行当变量。
+            let summary = SilentFailure51aSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--profile-edit-check") {
             // 无界面跑一遍 profile 编辑：真读原文、改职责说明与参数、校验、存回去、再读回来。
             let summary = ProfileEditSelfCheck.run()

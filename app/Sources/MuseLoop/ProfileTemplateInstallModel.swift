@@ -27,6 +27,20 @@ final class ProfileTemplateInstallModel: ObservableObject {
     @Published private(set) var errorMessage: String?
     /// 装成功后的回执。
     @Published private(set) var installResult: CAOProfileInstallResult?
+    /// 自动配置挑不出值的字段：字段名 → 人话原因。
+    ///
+    /// 票 #51 第 1 条：以前这些字段要么被填上「格式对但语义错」的假值
+    /// （例如带假账号的 AWS 队列地址），要么悄悄留空。
+    /// 现在挑不出语义安全的值就不给值，并把**原因**摆到界面上（逐字段）。
+    @Published private(set) var fieldReasons: [String: String] = [:]
+    /// 自动配置挑不出值的字段名（有先后顺序）。
+    @Published private(set) var unresolvedFieldNames: [String] = []
+    /// 值是「自动填的」而不是人敲的字段。
+    ///
+    /// 票 #51 第 1 条：自动填进去的值要是指向真实云账号的（例如 AWS 队列地址），
+    /// 装出来的 profile 一跑就会真去连 AWS。装之前要把这类值换成看得见的占位说明。
+    /// 人自己敲的值不动——那是用户自己的账号与资源。
+    @Published private(set) var autoFilledFields: Set<String> = []
     /// 装成功后的回调：界面据此收起弹窗并刷新列表。
     var onInstalled: ((CAOProfileInstallResult) -> Void)?
 
@@ -50,8 +64,12 @@ final class ProfileTemplateInstallModel: ObservableObject {
     }
 
     /// 现在能不能装。
+    ///
+    /// 票 #51 第 1 条：必填字段没填就不许装——
+    /// 装一个缺字段的 profile，出来的文档是半截的，跑起来才出错（静默）。
     var canInstall: Bool {
         (previewContent?.isEmpty == false)
+            && missingRequiredFields.isEmpty
             && CAOProfileDocument.isValidName(profileName.trimmingCharacters(in: .whitespaces))
             && !isBusy
     }
@@ -65,6 +83,9 @@ final class ProfileTemplateInstallModel: ObservableObject {
         profileName = ""
         errorMessage = nil
         installResult = nil
+        fieldReasons = [:]
+        unresolvedFieldNames = []
+        autoFilledFields = []
     }
 
     /// 读模板清单。
@@ -107,13 +128,26 @@ final class ProfileTemplateInstallModel: ObservableObject {
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.schema = schema
+                    // 票 #51 第 1 条：只填模板自己声明的值（枚举、默认值），
+                    // 而且默认值要过安全关——指向具体云账号的默认值不填。
+                    // 挑不出语义安全的值就留空，并说明原因，不许悄悄充数。
+                    let plan = CAOProfileConfigFiller.plan(for: schema)
                     var seeded: [String: String] = [:]
-                    for field in schema.fields {
-                        if let value = field.defaultValue {
-                            seeded[field.name] = value
-                        }
+                    for planned in plan.fields {
+                        guard planned.source == .defaultValue, let value = planned.value else { continue }
+                        seeded[planned.field] = Self.text(for: value)
                     }
+                    // 逐字段给原因：界面上要看得见「为什么这个字段是空的」。
+                    var reasons: [String: String] = [:]
+                    var names: [String] = []
+                    for field in plan.unresolvedFields {
+                        reasons[field.field] = field.reason ?? "自动配置不替你编，要你自己的真实值"
+                        names.append(field.field)
+                    }
+                    self.fieldReasons = reasons
+                    self.unresolvedFieldNames = names
                     self.configValues = seeded
+                    self.autoFilledFields = Set(seeded.keys)
                     self.isBusy = false
                 }
             } catch {
@@ -127,6 +161,19 @@ final class ProfileTemplateInstallModel: ObservableObject {
     /// 改一个配置值。
     func setValue(_ field: String, to value: String) {
         configValues[field] = value
+        // 人敲的值不再算「自动填的」。
+        autoFilledFields.remove(field)
+        previewContent = nil
+    }
+
+    /// 自动填一批配置值（自检与自动检查用）。
+    ///
+    /// 与人敲的值分开记：自动填的、又是账号类字段的值，装之前会被换成占位说明。
+    func fillAutomatically(with values: [String: String]) {
+        for (field, value) in values {
+            configValues[field] = value
+            autoFilledFields.insert(field)
+        }
         previewContent = nil
     }
 
@@ -167,12 +214,22 @@ final class ProfileTemplateInstallModel: ObservableObject {
             errorMessage = "profile 名不合规：只能用字母、数字、下划线与短横线，最长 64 个字符"
             return
         }
+        // 票 #51 第 1 条：必填字段没填就不许装。
+        // 装一个缺字段的 profile 出来是半截文档，跑起来才出错（静默）。
+        let missing = self.missingRequiredFields
+        if !missing.isEmpty {
+            errorMessage = "还有必填字段没填：" + missing.joined(separator: "、")
+            return
+        }
         isBusy = true
         errorMessage = nil
         let store = self.store
         // 模板渲染出来的 frontmatter 带的是模板自己的名字，
         // CAO 要求它与要安装的名字一致，所以这里改写 frontmatter 里的 name。
-        let document = CAOProfileDocument.rewritingName(content, to: name)
+        let document = CAOProfileDocument.rewritingName(
+            self.neutralizingAutoFilledValues(in: content),
+            to: name
+        )
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             do {
                 let result = try store.installProfile(name: name, content: document)
@@ -216,6 +273,24 @@ final class ProfileTemplateInstallModel: ObservableObject {
         )
     }
 
+    /// 把「自动填的、指向真实云账号」的值换成看得见的占位说明。
+    ///
+    /// 只动自动填的值：用户自己敲的队列地址、账号不能动。
+    /// 判据是值本身安不安全（带真实主机名或 12 位账号数字就算不安全），
+    /// 不是「字段有没有被挑不出来」——模板的枚举值里带账号时同样要中和。
+    private func neutralizingAutoFilledValues(in document: String) -> String {
+        var result = document
+        for field in self.autoFilledFields {
+            guard let raw = self.configValues[field], !raw.isEmpty else { continue }
+            guard !CAOProfileConfigFiller.isSemanticallySafe(raw) else { continue }
+            result = result.replacingOccurrences(
+                of: raw,
+                with: "<<这里要填你自己的 " + field + ">>"
+            )
+        }
+        return result
+    }
+
     /// 按字段类型把文本转成 JSON 值，提交给模板预览接口。
     private func configPayload() -> [String: Any] {
         var payload: [String: Any] = [:]
@@ -239,5 +314,21 @@ final class ProfileTemplateInstallModel: ObservableObject {
             }
         }
         return payload
+    }
+
+    /// 把 JSON 值转成能回填到输入框的文本。
+    private static func text(for value: Any) -> String {
+        switch value {
+        case let text as String:
+            return text
+        case let flag as Bool:
+            return flag ? "true" : "false"
+        case let number as Int:
+            return String(number)
+        case let number as Double:
+            return String(number)
+        default:
+            return String(describing: value)
+        }
     }
 }

@@ -64,6 +64,11 @@ struct MuseLoopChecksMain {
             GuardCaseChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--silent-failure-51a") {
+            // 只跑票 #51 静默失败专项的第 1、3 条（自动配置不许填假账号；env list 解析不许把提示行当变量）。
+            SilentFailure51aChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-map") {
             // 只跑终端映射的检查（票 #44）。
             TerminalMapChecks.run(runner)
@@ -335,6 +340,8 @@ struct MuseLoopChecksMain {
         CAOTUIChecks.run(runner)
         // 票 #48：拦事故用例（五个最容易悄悄算错的角落）。
         GuardCaseChecks.run(runner)
+        // 票 #51 第 1、3 条：自动配置不许填假账号；env list 解析不许把提示行当变量。
+        SilentFailure51aChecks.run(runner)
         exit(runner.report())
     }
 
