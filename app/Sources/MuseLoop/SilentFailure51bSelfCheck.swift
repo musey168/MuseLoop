@@ -179,13 +179,13 @@ enum SilentFailure51bSelfCheck {
         if let home {
             labels[HCTerminalLabels.home] = home
         }
-        HCTerminal(
+        return HCTerminal(
             address: address,
             name: HCTerminalLabels.terminalNamePrefix + identifier,
             state: "live",
             agentState: agentState,
             cwd: "/tmp",
-           labels: labels,
+            labels: labels,
             argv: [],
             pid: nil
         )
@@ -197,7 +197,7 @@ enum SilentFailure51bSelfCheck {
         session: String,
         window: String
     ) -> CAOTerminalSummary {
-        CAOTerminalSummary(
+        return CAOTerminalSummary(
             id: id,
             sessionName: session,
             windowName: window,
