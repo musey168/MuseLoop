@@ -27,6 +27,30 @@ final class CheckRunner {
         }
     }
 
+    /// 跑一条异步检查：给带 await 的检查用（例如协调器这类异步接口）。
+    /// 失败时同样记录原因但不中断。
+    func checkAsync(_ name: String, _ body: @escaping () async throws -> Void) {
+        let semaphore = DispatchSemaphore(value: 0)
+        let result = ResultBox()
+        Task {
+            do {
+                try await body()
+                result.succeed()
+            } catch {
+                result.fail("\(error)")
+            }
+            semaphore.signal()
+        }
+        semaphore.wait()
+        if let message = result.message {
+            failures.append("\(name)：\(message)")
+            print("FAIL  \(name)：\(message)")
+        } else {
+            passed += 1
+            print("PASS  \(name)")
+        }
+    }
+
     /// 跳过一条检查：跑不了真实依赖的用例显式 skip，不当失败。
     func skip(_ name: String, _ reason: String) {
         skipped.append(name)
@@ -45,6 +69,30 @@ final class CheckRunner {
             print("  - \(failure)")
         }
         return 1
+    }
+}
+
+/// 跨线程传递异步检查的结果。
+final class ResultBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var failure: String?
+
+    var message: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return failure
+    }
+
+    func succeed() {
+        lock.lock()
+        defer { lock.unlock() }
+        failure = nil
+    }
+
+    func fail(_ message: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        failure = message
     }
 }
 

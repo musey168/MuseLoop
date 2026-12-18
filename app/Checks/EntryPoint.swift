@@ -29,6 +29,11 @@ struct MuseLoopChecksMain {
             TerminalReconnectChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--readiness") {
+            // 只跑就绪度领域模型与协调器的检查（票 #70）。
+            ReadinessModelChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--split-workspace") {
             // 只跑分屏工作区的检查（票 #15）。
             SplitWorkspaceChecks.run(runner)
