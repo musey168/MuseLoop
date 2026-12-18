@@ -173,7 +173,7 @@ public final class RaceWorkbenchModel: ObservableObject {
         }
     }
 
-    /// 读一次真实数据。
+    /// 读一次真实数据（同步版：离屏渲染与自检用，占着主线程转 RunLoop 等结果）。
     public func refresh() {
         isLoading = true
         sessionModel.refresh()
@@ -182,6 +182,27 @@ public final class RaceWorkbenchModel: ObservableObject {
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
             waited += 1
         }
+        applySnapshot()
+    }
+
+    /// 读一次真实数据（异步版：真窗口里用）。
+    ///
+    /// 真窗口里不能用同步版：同步版占着主线程转 RunLoop，而 SessionListModel 内部
+    /// 用的是 Swift 并发的 Task，主 actor 被占住时它起不来，于是永远等不到快照。
+    /// 这里改成让出主 actor 的轮询。
+    public func refreshAsync() async {
+        isLoading = true
+        sessionModel.refresh()
+        var waited = 0
+        while sessionModel.snapshot == nil && sessionModel.errorMessage == nil && waited < 60 {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            waited += 1
+        }
+        applySnapshot()
+    }
+
+    /// 把 SessionListModel 的结果落到本模型上，并补齐「等了你多久」、收件箱与计划。
+    private func applySnapshot() {
         sessions = sessionModel.snapshot?.sessions ?? []
         terminals = sessionModel.snapshot?.terminals ?? []
         errorMessage = sessionModel.errorMessage

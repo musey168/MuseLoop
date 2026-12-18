@@ -351,11 +351,15 @@ struct RaceAttentionView: View {
     @ObservedObject var model: RaceWorkbenchModel
     let theme: RaceTheme
     var scrolls: Bool = true
+    /// 外壳已经提供标题与工具条时传 false，避免重复。
+    var showsToolbar: Bool = true
 
     var body: some View {
         VStack(spacing: 0) {
-            toolbar
-            Divider().overlay(theme.border)
+            if showsToolbar {
+                toolbar
+                Divider().overlay(theme.border)
+            }
             RaceScroll(scrolls: scrolls) {
                 VStack(alignment: .leading, spacing: RaceTheme.Space.s5) {
                     attentionBlock
@@ -1010,17 +1014,25 @@ struct RaceNavigationShell: View {
 /// 真窗口的根视图：赛马 v2 的外壳（Apple 侧栏工作台）。
 struct RaceRootView: View {
     @StateObject private var model = RaceWorkbenchModel()
-    @State private var theme = RaceTheme(
-        themeID: "orchestrate",
-        mode: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
-    )
+    @State private var theme: RaceTheme = {
+        // 验收时可以用 MUSELOOP_APPEARANCE=dark|light 固定外观；不设就跟随系统。
+        let forced = ProcessInfo.processInfo.environment["MUSELOOP_APPEARANCE"]
+        let system = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let mode: RaceThemeMode = forced == "dark" ? .dark : (forced == "light" ? .light : (system ? .dark : .light))
+        return RaceTheme(themeID: "orchestrate", mode: mode)
+    }()
 
     public init() {}
 
     public var body: some View {
-        RaceNavigationShell(model: model, theme: theme)
+        RaceFiveTabShell(model: model, theme: theme)
             .task {
-                model.refresh()
+                // 控制台要看实时状态：启动先读一次，之后每 5 秒自动重读。
+                // 手动「刷新」按钮仍然在工具栏里。
+                while !Task.isCancelled {
+                    await model.refreshAsync()
+                    try? await Task.sleep(nanoseconds: 5_000_000_000)
+                }
             }
     }
 }
