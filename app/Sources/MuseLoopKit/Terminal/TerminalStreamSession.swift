@@ -235,13 +235,6 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
         return .queued
     }
 
-    /// 握手是不是已经完成（帧能直接上线，不用排队）。
-    public var isOpen: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return opened && !closed
-    }
-
     /// 排队中、还没送出去的帧数（握手完成前发出去的帧会先落在这里）。
     public var pendingFrameCount: Int {
         lock.lock()
