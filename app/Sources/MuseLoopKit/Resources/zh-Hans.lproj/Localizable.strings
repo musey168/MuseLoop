@@ -143,7 +143,9 @@
 /* ) */
 ")" = " 次）";
 /* ) #2 */
-") #2" = "）";
+") #2" = ")";
+/* ) #3 */
+") #3" = "）";
 /* ) to  */
 ") to " = "）到 ";
 /* ), and below you still see the last read. */
@@ -320,6 +322,8 @@
 "Cancel this run?" = "取消这次运行？";
 /* Cancellation requested  */
 "Cancellation requested " = "已请求取消 ";
+/* Cancelled */
+"Cancelled" = "已取消";
 /* Cancelled run  */
 "Cancelled run " = "取消运行 ";
 /* Cannot be installed */
@@ -416,6 +420,8 @@
 "Comparison finished: baseline " = "对比完成：基线 ";
 /* Comparison target */
 "Comparison target" = "对比对象";
+/* Completed */
+"Completed" = "已完成";
 /* Components */
 "Components" = "组件";
 /* Configuration */
@@ -570,6 +576,10 @@
 "Diagnostics bundle" = "诊断包";
 /* Diagnostics bundle exported:  */
 "Diagnostics bundle exported: " = "诊断包已导出：";
+/* Did not run */
+"Did not run" = "没有执行";
+/* Did not succeed */
+"Did not succeed" = "没有成功";
 /* Disable */
 "Disable" = "停用";
 /* Disabled  */
@@ -642,6 +652,8 @@
 "Event timeline updated: " = "事件时间线更新：";
 /* Exceeded  */
 "Exceeded " = "超了 ";
+/* Executing */
+"Executing" = "正在执行";
 /* Execution and files */
 "Execution and files" = "执行与文件";
 /* Exit after running the self-check */
@@ -759,7 +771,7 @@
 /* Final state  */
 "Final state " = "最终状态 ";
 /* Finished */
-"Finished" = "已结束";
+"Finished" = "已经做完";
 /* Fix the highlighted fields before saving. */
 "Fix the highlighted fields before saving." = "先改掉标红的字段再保存。";
 /* Fix the highlighted fields before validating. */
@@ -800,6 +812,8 @@
 "Handoff" = "交接";
 /* Health */
 "Health" = "健康";
+/* Idle */
+"Idle" = "空闲";
 /* Idle  */
 "Idle " = "静置 ";
 /* Import */
@@ -996,6 +1010,8 @@
 "No running terminal uses the skills it provides." = "没有还在跑的 terminal 用到它提供的技能。";
 /* No step appears before this moment */
 "No step appears before this moment" = "还没有步骤出现在这一刻之前";
+/* No task */
+"No task" = "没有任务";
 /* No template yet */
 "No template yet" = "还没有模板";
 /* No terminal yet */
@@ -1152,6 +1168,8 @@
 "Provides no skills" = "不提供技能";
 /* Put a <name>.md in ~/.config/herdr-core/templates, put command and description in the frontmatter, and write its first message in the body. */
 "Put a <name>.md in ~/.config/herdr-core/templates, put command and description in the frontmatter, and write its first message in the body." = "在 ~/.config/herdr-core/templates 里放一个 <名字>.md，frontmatter 写 command 与 description，正文写给它的第一条消息。";
+/* Queued */
+"Queued" = "排队中";
 /* Queued  */
 "Queued " = "排队 ";
 /* Quit MuseLoop */
@@ -1365,7 +1383,7 @@
 /* Run with these inputs */
 "Run with these inputs" = "带这些入参运行";
 /* Running */
-"Running" = "运行中";
+"Running" = "在跑";
 /* Running the cao subprocess… */
 "Running the cao subprocess…" = "正在跑 cao 子进程…";
 /* Running with inputs… */
@@ -1484,6 +1502,8 @@
 "Skill directories" = "技能目录";
 /* Skill:  */
 "Skill: " = "技能：";
+/* Skipped */
+"Skipped" = "已跳过";
 /* Some parameters are wrong; fix the highlighted ones before creating */
 "Some parameters are wrong; fix the highlighted ones before creating" = "参数里有错，先改掉标红的那些再建";
 /* Some values the server read cannot be expressed here and can only be changed in the original text */
@@ -1522,6 +1542,8 @@
 "Status" = "状态";
 /* Status  */
 "Status " = "状态 ";
+/* Status:  */
+"Status: " = "状态：";
 /* Step */
 "Step" = "步骤";
 /* Step  */
@@ -1548,6 +1570,10 @@
 "Still waiting for the run details of this step (this fills in as soon as they are read)." = "还在等这一步的运行详情（运行详情读到后这里会自动接上）。";
 /* Stopped */
 "Stopped" = "已停止";
+/* Stopped #2 */
+"Stopped #2" = "已经停下";
+/* Stopped by someone */
+"Stopped by someone" = "被人停掉";
 /* Stored a prompt preset */
 "Stored a prompt preset" = "存了一条提示词预设";
 /* Strip control codes */
@@ -1834,6 +1860,8 @@
 "Unread" = "未读";
 /* Unread  */
 "Unread " = "未读 ";
+/* Unrecognized state */
+"Unrecognized state" = "认不出是什么状态";
 /* Update */
 "Update" = "更新";
 /* Updated  */
@@ -1872,8 +1900,12 @@
 "View output" = "查看输出";
 /* View the rendering result */
 "View the rendering result" = "看渲染结果";
+/* Waiting */
+"Waiting" = "等待中";
 /* Waiting for the conductor to dispatch work… */
 "Waiting for the conductor to dispatch work…" = "正在等 conductor 派活…";
+/* Waiting for the next step */
+"Waiting for the next step" = "等着下一步";
 /* Waiting for the terminal */
 "Waiting for the terminal" = "等终端";
 /* What happened */

@@ -24,13 +24,18 @@ enum LocalizationChecks {
     static let catalogURL = RepositoryLayout.appPackageRoot
         .appendingPathComponent("Sources/MuseLoopKit/Localization/Localizable.xcstrings")
 
-    /// 视图层源码目录。
+    /// 视图层源码目录（静态检查的硬编码中文规则只看这里）。
     static let sourcesURL = RepositoryLayout.appPackageRoot
         .appendingPathComponent("Sources/MuseLoop")
+
+    /// 逻辑层源码目录（目录完整性要算上这里的 L10n 调用）。
+    static let kitSourcesURL = RepositoryLayout.appPackageRoot
+        .appendingPathComponent("Sources/MuseLoopKit")
 
     static func run(_ runner: CheckRunner) {
         let allowlist = loadAllowlist()
         let sources = swiftFiles(in: sourcesURL)
+        let allSources = sources + swiftFiles(in: kitSourcesURL)
 
         runner.check("视图层没有硬编码中文字面量") {
             let violations = scanForHardcodedChinese(sources: sources, allowlist: allowlist)
@@ -46,7 +51,7 @@ enum LocalizationChecks {
         let catalog = loadCatalog()
 
         runner.check("代码里用到的 key 都在 String Catalog 里") {
-            let used = collectKeyUsage(sources: sources).keys
+            let used = collectKeyUsage(sources: allSources).keys
             var missing: [String] = []
             for key in used.sorted() {
                 guard let entry = catalog[key] else {
@@ -77,7 +82,7 @@ enum LocalizationChecks {
         }
 
         runner.check("en-US 译文里没有中文残留，也没有裸占位符") {
-            let usage = collectKeyUsage(sources: sources)
+            let usage = collectKeyUsage(sources: allSources)
             var chinese: [String] = []
             var placeholder: [String] = []
             for key in catalog.keys.sorted() {
@@ -117,6 +122,10 @@ enum LocalizationChecks {
             let bundle = MuseLoopResources.bundle
             let preferred = Bundle.preferredLocalizations(from: bundle.localizations, forPreferences: Locale.preferredLanguages)
             try require(!preferred.isEmpty, "按系统语言没能选出语言（bundle=" + bundle.localizations.joined(separator: ", ") + "）")
+            let sampleKey = "Cancel"
+            let sampleValue = L10n.s(sampleKey)
+            print("      · 当前进程解析到的语言：" + preferred.joined(separator: ", ")
+                  + "；样本值 = " + sampleValue)
             let wantsChinese = Locale.preferredLanguages.contains { $0.hasPrefix("zh") }
             if wantsChinese {
                 try require(preferred.contains("zh-Hans"), "中文系统选到了 " + preferred.joined(separator: ", "))

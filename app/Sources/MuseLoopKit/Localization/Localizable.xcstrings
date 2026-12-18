@@ -1220,6 +1220,23 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
+            "value": ")"
+          }
+        }
+      }
+    },
+    ") #3": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ")"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
             "value": "）"
           }
         }
@@ -2721,6 +2738,23 @@
         }
       }
     },
+    "Cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消"
+          }
+        }
+      }
+    },
     "Cancelled run ": {
       "extractionState": "manual",
       "localizations": {
@@ -3533,6 +3567,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "对比对象"
+          }
+        }
+      }
+    },
+    "Completed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
           }
         }
       }
@@ -4846,6 +4897,40 @@
         }
       }
     },
+    "Did not run": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Did not run"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有执行"
+          }
+        }
+      }
+    },
+    "Did not succeed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Did not succeed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有成功"
+          }
+        }
+      }
+    },
     "Disable": {
       "extractionState": "manual",
       "localizations": {
@@ -5454,6 +5539,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "超了 "
+          }
+        }
+      }
+    },
+    "Executing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在执行"
           }
         }
       }
@@ -6456,7 +6558,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已结束"
+            "value": "已经做完"
           }
         }
       }
@@ -6797,6 +6899,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "健康"
+          }
+        }
+      }
+    },
+    "Idle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空闲"
           }
         }
       }
@@ -8467,6 +8586,23 @@
         }
       }
     },
+    "No task": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有任务"
+          }
+        }
+      }
+    },
     "No template yet": {
       "extractionState": "manual",
       "localizations": {
@@ -9789,6 +9925,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 ~/.config/herdr-core/templates 里放一个 <名字>.md，frontmatter 写 command 与 description，正文写给它的第一条消息。"
+          }
+        }
+      }
+    },
+    "Queued": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排队中"
           }
         }
       }
@@ -11607,7 +11760,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "运行中"
+            "value": "在跑"
           }
         }
       }
@@ -12615,6 +12768,23 @@
         }
       }
     },
+    "Skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过"
+          }
+        }
+      }
+    },
     "Some parameters are wrong; fix the highlighted ones before creating": {
       "extractionState": "manual",
       "localizations": {
@@ -12938,6 +13108,23 @@
         }
       }
     },
+    "Status: ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态："
+          }
+        }
+      }
+    },
     "Step": {
       "extractionState": "manual",
       "localizations": {
@@ -13155,6 +13342,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "已停止"
+          }
+        }
+      }
+    },
+    "Stopped #2": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经停下"
+          }
+        }
+      }
+    },
+    "Stopped by someone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped by someone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "被人停掉"
           }
         }
       }
@@ -15590,6 +15811,23 @@
         }
       }
     },
+    "Unrecognized state": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unrecognized state"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "认不出是什么状态"
+          }
+        }
+      }
+    },
     "Update": {
       "extractionState": "manual",
       "localizations": {
@@ -15913,6 +16151,23 @@
         }
       }
     },
+    "Waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待中"
+          }
+        }
+      }
+    },
     "Waiting for the conductor to dispatch work…": {
       "extractionState": "manual",
       "localizations": {
@@ -15926,6 +16181,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在等 conductor 派活…"
+          }
+        }
+      }
+    },
+    "Waiting for the next step": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for the next step"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等着下一步"
           }
         }
       }

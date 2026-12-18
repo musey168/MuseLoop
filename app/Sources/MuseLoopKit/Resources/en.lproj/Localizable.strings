@@ -144,6 +144,8 @@
 ")" = ")";
 /* ) #2 */
 ") #2" = ")";
+/* ) #3 */
+") #3" = ")";
 /* ) to  */
 ") to " = ") to ";
 /* ), and below you still see the last read. */
@@ -320,6 +322,8 @@
 "Cancel this run?" = "Cancel this run?";
 /* Cancellation requested  */
 "Cancellation requested " = "Cancellation requested ";
+/* Cancelled */
+"Cancelled" = "Cancelled";
 /* Cancelled run  */
 "Cancelled run " = "Cancelled run ";
 /* Cannot be installed */
@@ -416,6 +420,8 @@
 "Comparison finished: baseline " = "Comparison finished: baseline ";
 /* Comparison target */
 "Comparison target" = "Comparison target";
+/* Completed */
+"Completed" = "Completed";
 /* Components */
 "Components" = "Components";
 /* Configuration */
@@ -570,6 +576,10 @@
 "Diagnostics bundle" = "Diagnostics bundle";
 /* Diagnostics bundle exported:  */
 "Diagnostics bundle exported: " = "Diagnostics bundle exported: ";
+/* Did not run */
+"Did not run" = "Did not run";
+/* Did not succeed */
+"Did not succeed" = "Did not succeed";
 /* Disable */
 "Disable" = "Disable";
 /* Disabled  */
@@ -642,6 +652,8 @@
 "Event timeline updated: " = "Event timeline updated: ";
 /* Exceeded  */
 "Exceeded " = "Exceeded ";
+/* Executing */
+"Executing" = "Executing";
 /* Execution and files */
 "Execution and files" = "Execution and files";
 /* Exit after running the self-check */
@@ -800,6 +812,8 @@
 "Handoff" = "Handoff";
 /* Health */
 "Health" = "Health";
+/* Idle */
+"Idle" = "Idle";
 /* Idle  */
 "Idle " = "Idle ";
 /* Import */
@@ -996,6 +1010,8 @@
 "No running terminal uses the skills it provides." = "No running terminal uses the skills it provides.";
 /* No step appears before this moment */
 "No step appears before this moment" = "No step appears before this moment";
+/* No task */
+"No task" = "No task";
 /* No template yet */
 "No template yet" = "No template yet";
 /* No terminal yet */
@@ -1152,6 +1168,8 @@
 "Provides no skills" = "Provides no skills";
 /* Put a <name>.md in ~/.config/herdr-core/templates, put command and description in the frontmatter, and write its first message in the body. */
 "Put a <name>.md in ~/.config/herdr-core/templates, put command and description in the frontmatter, and write its first message in the body." = "Put a <name>.md in ~/.config/herdr-core/templates, put command and description in the frontmatter, and write its first message in the body.";
+/* Queued */
+"Queued" = "Queued";
 /* Queued  */
 "Queued " = "Queued ";
 /* Quit MuseLoop */
@@ -1484,6 +1502,8 @@
 "Skill directories" = "Skill directories";
 /* Skill:  */
 "Skill: " = "Skill: ";
+/* Skipped */
+"Skipped" = "Skipped";
 /* Some parameters are wrong; fix the highlighted ones before creating */
 "Some parameters are wrong; fix the highlighted ones before creating" = "Some parameters are wrong; fix the highlighted ones before creating";
 /* Some values the server read cannot be expressed here and can only be changed in the original text */
@@ -1522,6 +1542,8 @@
 "Status" = "Status";
 /* Status  */
 "Status " = "Status ";
+/* Status:  */
+"Status: " = "Status: ";
 /* Step */
 "Step" = "Step";
 /* Step  */
@@ -1548,6 +1570,10 @@
 "Still waiting for the run details of this step (this fills in as soon as they are read)." = "Still waiting for the run details of this step (this fills in as soon as they are read).";
 /* Stopped */
 "Stopped" = "Stopped";
+/* Stopped #2 */
+"Stopped #2" = "Stopped";
+/* Stopped by someone */
+"Stopped by someone" = "Stopped by someone";
 /* Stored a prompt preset */
 "Stored a prompt preset" = "Stored a prompt preset";
 /* Strip control codes */
@@ -1834,6 +1860,8 @@
 "Unread" = "Unread";
 /* Unread  */
 "Unread " = "Unread ";
+/* Unrecognized state */
+"Unrecognized state" = "Unrecognized state";
 /* Update */
 "Update" = "Update";
 /* Updated  */
@@ -1872,8 +1900,12 @@
 "View output" = "View output";
 /* View the rendering result */
 "View the rendering result" = "View the rendering result";
+/* Waiting */
+"Waiting" = "Waiting";
 /* Waiting for the conductor to dispatch work… */
 "Waiting for the conductor to dispatch work…" = "Waiting for the conductor to dispatch work…";
+/* Waiting for the next step */
+"Waiting for the next step" = "Waiting for the next step";
 /* Waiting for the terminal */
 "Waiting for the terminal" = "Waiting for the terminal";
 /* What happened */

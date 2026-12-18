@@ -97,32 +97,32 @@ public enum StateCueKind: String, CaseIterable, Sendable {
     /// 一句话解释：朗读短语里的补充说明，说清这个状态到底意味着什么。
     public var explanation: String {
         switch self {
-        case .pending: return "还没开始"
-        case .running: return "正在执行"
-        case .waiting: return "等着下一步"
-        case .completed: return "已经做完"
-        case .failed: return "没有成功"
-        case .cancelled: return "被人停掉"
-        case .skipped: return "没有执行"
-        case .idle: return "没有任务"
-        case .stopped: return "已经停下"
-        case .unknown: return "认不出是什么状态"
+        case .pending: return L10n.s("Not started yet")
+        case .running: return L10n.s("Executing")
+        case .waiting: return L10n.s("Waiting for the next step")
+        case .completed: return L10n.s("Finished")
+        case .failed: return L10n.s("Did not succeed")
+        case .cancelled: return L10n.s("Stopped by someone")
+        case .skipped: return L10n.s("Did not run")
+        case .idle: return L10n.s("No task")
+        case .stopped: return L10n.s("Stopped #2")
+        case .unknown: return L10n.s("Unrecognized state")
         }
     }
 
     /// 基准文案。各领域有自己的说法时用自己的，没有时用它。
     public var canonicalLabel: String {
         switch self {
-        case .pending: return "排队中"
-        case .running: return "在跑"
-        case .waiting: return "等待中"
-        case .completed: return "已完成"
-        case .failed: return "失败"
-        case .cancelled: return "已取消"
-        case .skipped: return "已跳过"
-        case .idle: return "空闲"
-        case .stopped: return "已停止"
-        case .unknown: return "未知"
+        case .pending: return L10n.s("Queued")
+        case .running: return L10n.s("Running")
+        case .waiting: return L10n.s("Waiting")
+        case .completed: return L10n.s("Completed")
+        case .failed: return L10n.s("Failed")
+        case .cancelled: return L10n.s("Cancelled")
+        case .skipped: return L10n.s("Skipped")
+        case .idle: return L10n.s("Idle")
+        case .stopped: return L10n.s("Stopped")
+        case .unknown: return L10n.s("Unknown")
         }
     }
 
@@ -140,27 +140,27 @@ public enum StateCueKind: String, CaseIterable, Sendable {
 public enum StateCueFactory {
     /// 会话列表里的 terminal 状态。
     public static func terminal(_ status: CAOTerminalStatus) -> StateCue {
-        cue(kind: terminalKind(status), domain: "终端", label: status.displayName)
+        cue(kind: terminalKind(status), domain: L10n.s("Terminal"), label: status.displayName)
     }
 
     /// 会话列表里的 session 状态（CAO 给的是原始字符串，按原文显示，不猜）。
     public static func session(_ status: String) -> StateCue {
-        cue(kind: sessionKind(status), domain: "会话", label: status)
+        cue(kind: sessionKind(status), domain: L10n.s("Session"), label: status)
     }
 
     /// workflow 列表里的运行状态。
     public static func run(_ run: CAOWorkflowRun) -> StateCue {
-        cue(kind: runKind(run.state), domain: "运行", label: run.stateDisplayName)
+        cue(kind: runKind(run.state), domain: L10n.s("Run #2"), label: run.stateDisplayName)
     }
 
     /// 运行详情页里的运行整体状态。
     public static func run(_ detail: CAOWorkflowRunDetail) -> StateCue {
-        cue(kind: runKind(detail.state), domain: "运行", label: detail.stateDisplayName)
+        cue(kind: runKind(detail.state), domain: L10n.s("Run #2"), label: detail.stateDisplayName)
     }
 
     /// 运行详情页里的步骤状态。
     public static func step(_ step: CAOWorkflowStepDetail) -> StateCue {
-        cue(kind: stepKind(step.state), domain: "步骤", label: step.stateDisplayName)
+        cue(kind: stepKind(step.state), domain: L10n.s("Step"), label: step.stateDisplayName)
     }
 
     /// 造一条三通道语义。文案与朗读短语按领域拼。
@@ -170,7 +170,7 @@ public enum StateCueFactory {
             kind: kind,
             icon: kind.icon,
             label: text,
-            accessibilityPhrase: domain + "状态：" + text + "（" + kind.explanation + "）",
+            accessibilityPhrase: domain + L10n.s("Status: ") + text + L10n.s("(") + kind.explanation + L10n.s(") #3"),
             glyph: kind.glyph
         )
     }
