@@ -69,7 +69,15 @@ struct RaceFiveTabShell: View {
     @State private var showsNewSession = false
     @StateObject private var newSessionModel = NewSessionModel()
     @State private var inspectorTab: RaceInspectorView.RaceInspectorTab = .overview
-    @State private var assetSegment: AssetSegment = .profiles
+    // 验收截图用：MUSELOOP_START_ASSET_SEGMENT=profiles|plugins|memory 直接落在那一段。
+    @State private var assetSegment: AssetSegment = {
+        let raw = ProcessInfo.processInfo.environment["MUSELOOP_START_ASSET_SEGMENT"] ?? ""
+        switch raw {
+        case "plugins": return .plugins
+        case "memory": return .memory
+        default: return .profiles
+        }
+    }()
     @State private var orchestrateSegment: OrchestrateSegment = .workflows
 
     @StateObject private var workflowModel = WorkflowListModel()

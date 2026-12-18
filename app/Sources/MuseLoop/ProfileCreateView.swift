@@ -13,6 +13,10 @@ struct ProfileCreateView: View {
     var onCreated: (String) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    /// 面板主题（与外壳同源）。
+    private var theme: RaceTheme { RacePanelTokens.race(mode: scheme == .dark ? .dark : .light) }
 
     init(
         model: ProfileCreateModel,
@@ -25,7 +29,13 @@ struct ProfileCreateView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        RacePanelChrome {
+            content
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: RaceTheme.Space.s3) {
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -44,9 +54,9 @@ struct ProfileCreateView: View {
             }
             footer
         }
-        .padding(14)
+        .padding(RaceTheme.Space.s4)
         .frame(width: 640, height: 620)
-        .background(palette.color(for: .canvas))
+        .background(theme.background)
         .onAppear {
             model.onCreated = { name in
                 onCreated(name)
@@ -59,17 +69,17 @@ struct ProfileCreateView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text("新建 profile")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.title)
+                .foregroundColor(theme.foreground)
             Spacer()
             if model.isLoadingSchema {
                 Text("正在读 schema…")
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.mutedForeground)
             } else if model.schema != nil {
                 Text("字段来自服务端 schema")
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.mutedForeground)
             }
         }
     }
@@ -78,18 +88,18 @@ struct ProfileCreateView: View {
     private func schemaFallback(reason: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("读不到服务端 schema，退回最小表单")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
+                .foregroundColor(theme.foreground)
             Text(reason)
-                .font(.system(size: 11))
-                .foregroundColor(palette.color(for: .muted))
+                .font(RaceTheme.TypeScale.caption)
+                .foregroundColor(theme.mutedForeground)
                 .fixedSize(horizontal: false, vertical: true)
             Text("最小表单只有名字与说明；schema 恢复后这里会显示全部字段。")
-                .font(.system(size: 11))
-                .foregroundColor(palette.color(for: .muted))
+                .font(RaceTheme.TypeScale.caption)
+                .foregroundColor(theme.mutedForeground)
         }
         .padding(6)
-        .background(palette.color(for: .white))
+        .background(theme.card)
     }
 
     // MARK: - 一级字段
@@ -108,12 +118,12 @@ struct ProfileCreateView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(field.name)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundColor(palette.color(for: .ink))
+                    .font(RaceTheme.TypeScale.monoSm)
+                    .foregroundColor(theme.foreground)
                 if field.required {
                     Text("必填")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(palette.color(for: .brandBlue))
+                        .font(RaceTheme.TypeScale.micro.weight(.semibold))
+                        .foregroundColor(theme.failure)
                 }
                 Spacer()
                 if field.hasChoices {
@@ -150,13 +160,13 @@ struct ProfileCreateView: View {
             }
             if !field.description.isEmpty {
                 Text(field.description)
-                    .font(.system(size: 10))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.micro)
+                    .foregroundColor(theme.mutedForeground)
             }
             if let problem = model.fieldErrors[field.name] {
                 Text(field.name + "：" + problem)
-                    .font(.system(size: 10))
-                    .foregroundColor(palette.color(for: .brandBlue))
+                    .font(RaceTheme.TypeScale.micro)
+                    .foregroundColor(theme.failure)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -191,29 +201,29 @@ struct ProfileCreateView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("参数（用这个 profile 的 workflow 步骤要填的值）")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(palette.color(for: .ink))
+                    .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
+                    .foregroundColor(theme.foreground)
                 Spacer()
                 Button("加一个参数") {
                     model.params.append(CAOProfileParamRow())
                 }
-                .font(.system(size: 11))
+                .font(RaceTheme.TypeScale.caption)
             }
             if model.params.isEmpty {
                 Text("这个 profile 不声明参数。")
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.mutedForeground)
             }
             if !model.paramSuggestions.names.isEmpty {
                 Text("正文里用到这些占位符，要不要加成参数？")
-                    .font(.system(size: 10))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.micro)
+                    .foregroundColor(theme.mutedForeground)
                 HStack(spacing: 6) {
                     ForEach(model.paramSuggestions.names, id: \.self) { name in
                         Button("+" + name) {
                             model.addSuggestedParam(name)
                         }
-                        .font(.system(size: 10))
+                        .font(RaceTheme.TypeScale.micro)
                     }
                 }
             }
@@ -253,26 +263,26 @@ struct ProfileCreateView: View {
                 Button("删") {
                     model.params.remove(at: index)
                 }
-                .font(.system(size: 11))
+                .font(RaceTheme.TypeScale.caption)
             }
             if let problem = errors.name {
                 Text("参数名：" + problem)
-                    .font(.system(size: 10))
-                    .foregroundColor(palette.color(for: .brandBlue))
+                    .font(RaceTheme.TypeScale.micro)
+                    .foregroundColor(theme.failure)
             }
             if let problem = errors.defaultValue {
                 Text("默认值：" + problem)
-                    .font(.system(size: 10))
-                    .foregroundColor(palette.color(for: .brandBlue))
+                    .font(RaceTheme.TypeScale.micro)
+                    .foregroundColor(theme.failure)
             }
             if let problem = errors.allowed {
                 Text("允许取值：" + problem)
-                    .font(.system(size: 10))
-                    .foregroundColor(palette.color(for: .brandBlue))
+                    .font(RaceTheme.TypeScale.micro)
+                    .foregroundColor(theme.failure)
             }
         }
         .padding(6)
-        .background(palette.color(for: .white))
+        .background(theme.card)
     }
 
     // MARK: - 正文与高级区
@@ -280,8 +290,8 @@ struct ProfileCreateView: View {
     private var bodySection: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("正文（系统提示词）")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
+                .foregroundColor(theme.foreground)
             TextField("系统提示词", text: $model.body, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(3...8)
@@ -293,7 +303,7 @@ struct ProfileCreateView: View {
             Button(model.isAdvancedExpanded ? "收起高级字段" : "高级字段（" + String(model.advancedSchemaFields.count) + "）") {
                 model.isAdvancedExpanded.toggle()
             }
-            .font(.system(size: 12, weight: .semibold))
+            .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
             if model.isAdvancedExpanded {
                 ForEach(model.advancedSchemaFields) { field in
                     schemaField(field)
@@ -307,17 +317,17 @@ struct ProfileCreateView: View {
     private var previewSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("实时预览（要写进 CAO 的文档）")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(palette.color(for: .muted))
+                .font(RaceTheme.TypeScale.caption.weight(.semibold))
+                .foregroundColor(theme.mutedForeground)
             ScrollView {
                 Text(model.document ?? "（还拼不出来，看下面标红的字段）")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundColor(palette.color(for: .ink))
+                    .font(RaceTheme.TypeScale.monoSm)
+                    .foregroundColor(theme.foreground)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(height: 130)
-            .background(palette.color(for: .white))
+            .background(theme.card)
         }
     }
 
@@ -325,22 +335,22 @@ struct ProfileCreateView: View {
         VStack(alignment: .leading, spacing: 4) {
             if model.findings.isEmpty {
                 Text("没有校验结果。")
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.mutedForeground)
             }
             ForEach(model.findings) { finding in
                 HStack(alignment: .top, spacing: 6) {
                     Text(finding.isError ? "错误" : "提醒")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(palette.color(for: .brandBlue))
+                        .font(RaceTheme.TypeScale.caption.weight(.semibold))
+                        .foregroundColor(theme.failure)
                     if let path = finding.path, !path.isEmpty {
                         Text(path)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundColor(palette.color(for: .ink))
+                            .font(RaceTheme.TypeScale.monoSm)
+                            .foregroundColor(theme.foreground)
                     }
                     Text(finding.message)
-                        .font(.system(size: 11))
-                        .foregroundColor(palette.color(for: .muted))
+                        .font(RaceTheme.TypeScale.caption)
+                        .foregroundColor(theme.mutedForeground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -351,25 +361,21 @@ struct ProfileCreateView: View {
         VStack(alignment: .leading, spacing: 4) {
             if let error = model.errorMessage {
                 Text(error)
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .brandBlue))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.failure)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let created = model.createdName {
                 Text("建好了：" + created)
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .brandBlue))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.review)
             }
-            HStack {
-                Button("取消") {
-                    dismiss()
-                }
-                .font(.system(size: 12))
-                Spacer()
-                Button(model.isCreating ? "正在建…" : "建") {
+            HStack(spacing: RaceTheme.Space.s2) {
+                Spacer(minLength: 0)
+                MuseLoopKit.SecondaryButton("取消") { dismiss() }
+                MuseLoopKit.PrimaryButton(model.isCreating ? "正在建…" : "建这个 Profile", icon: "plus") {
                     model.create()
                 }
-                .font(.system(size: 12, weight: .semibold))
                 .disabled(!model.canCreate)
             }
         }

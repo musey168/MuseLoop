@@ -14,6 +14,10 @@ struct ProfileTemplateInstallView: View {
     var onSiteInstalled: (CAOProfileInstallResult) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    /// 面板主题（与外壳同源）。
+    private var theme: RaceTheme { RacePanelTokens.race(mode: scheme == .dark ? .dark : .light) }
 
     init(
         model: ProfileTemplateInstallModel,
@@ -30,8 +34,8 @@ struct ProfileTemplateInstallView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("从模板安装 profile")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.title)
+                .foregroundColor(theme.foreground)
 
             siteInstallRow
 
@@ -64,21 +68,21 @@ struct ProfileTemplateInstallView: View {
                         // 要把**为什么**摆出来（逐字段说明，不是一句笼统的话）。
                         if let reason = model.fieldReasons[field.name] {
                             Text(field.name + "：" + reason)
-                                .font(.system(size: 11))
-                                .foregroundColor(palette.color(for: .muted))
+                                .font(RaceTheme.TypeScale.caption)
+                                .foregroundColor(theme.mutedForeground)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
                 if !model.missingRequiredFields.isEmpty {
                     Text("还没填：" + model.missingRequiredFields.joined(separator: "、"))
-                        .font(.system(size: 11))
-                        .foregroundColor(palette.color(for: .muted))
+                        .font(RaceTheme.TypeScale.caption)
+                        .foregroundColor(theme.mutedForeground)
                 }
                 if !model.unresolvedFieldNames.isEmpty {
                     Text("自动配置不替你编，要你自己的真实值：" + model.unresolvedFieldNames.joined(separator: "、"))
-                        .font(.system(size: 11))
-                        .foregroundColor(palette.color(for: .muted))
+                        .font(RaceTheme.TypeScale.caption)
+                        .foregroundColor(theme.mutedForeground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -92,43 +96,43 @@ struct ProfileTemplateInstallView: View {
                 Button("看渲染结果") {
                     model.preview()
                 }
-                .font(.system(size: 12))
+                .font(RaceTheme.TypeScale.bodySm)
                 .disabled(!model.canPreview)
                 if let preview = model.previewContent {
                     Text("已渲染 " + String(preview.count) + " 字符")
-                        .font(.system(size: 11))
-                        .foregroundColor(palette.color(for: .muted))
+                        .font(RaceTheme.TypeScale.caption)
+                        .foregroundColor(theme.mutedForeground)
                 }
             }
 
             if let preview = model.previewContent {
                 ScrollView {
                     Text(preview)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundColor(palette.color(for: .ink))
+                        .font(RaceTheme.TypeScale.monoSm)
+                        .foregroundColor(theme.foreground)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(height: 150)
-                .background(palette.color(for: .white))
+                .background(theme.card)
             }
 
             if let error = model.errorMessage {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("没装成")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(palette.color(for: .ink))
+                        .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
+                        .foregroundColor(theme.foreground)
                     Text(error)
-                        .font(.system(size: 11))
-                        .foregroundColor(palette.color(for: .muted))
+                        .font(RaceTheme.TypeScale.caption)
+                        .foregroundColor(theme.mutedForeground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
             if let result = model.installResult {
                 Text("装好了：" + result.message)
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .brandBlue))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.failure)
             }
 
             Spacer()
@@ -137,18 +141,18 @@ struct ProfileTemplateInstallView: View {
                 Button("取消") {
                     dismiss()
                 }
-                .font(.system(size: 12))
+                .font(RaceTheme.TypeScale.bodySm)
                 Spacer()
                 Button(model.isBusy ? "正在装…" : "装进 CAO") {
                     model.install()
                 }
-                .font(.system(size: 12, weight: .semibold))
+                .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
                 .disabled(!model.canInstall)
             }
         }
         .padding(14)
         .frame(width: 520)
-        .background(palette.color(for: .canvas))
+        .background(theme.background)
         .onAppear {
             // 装成功由模型回调：这时才收起弹窗并通知外层刷新列表。
             model.onInstalled = { result in
@@ -174,15 +178,15 @@ struct ProfileTemplateInstallView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text("站点一键安装")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(palette.color(for: .brandBlue))
+                        .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
+                        .foregroundColor(theme.failure)
                     Text("部署方提供")
-                        .font(.system(size: 10))
-                        .foregroundColor(palette.color(for: .muted))
+                        .font(RaceTheme.TypeScale.micro)
+                        .foregroundColor(theme.mutedForeground)
                 }
                 Text("点 chip 会真的装（写 CAO 的本地 profile store），装之前会再确认一次。")
-                    .font(.system(size: 10))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.micro)
+                    .foregroundColor(theme.mutedForeground)
                 HStack(spacing: 6) {
                     ForEach(model.siteInstalls) { preset in
                         Button {
@@ -190,7 +194,7 @@ struct ProfileTemplateInstallView: View {
                             model.requestSiteInstall(preset)
                         } label: {
                             Text(preset.label)
-                                .font(.system(size: 11))
+                                .font(RaceTheme.TypeScale.caption)
                         }
                         .buttonStyle(.plain)
                         .help(preset.source)
@@ -202,8 +206,8 @@ struct ProfileTemplateInstallView: View {
                 }
                 if let message = model.siteInstallMessage {
                     Text(message)
-                        .font(.system(size: 11))
-                        .foregroundColor(palette.color(for: .ink))
+                        .font(RaceTheme.TypeScale.caption)
+                        .foregroundColor(theme.foreground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -214,41 +218,41 @@ struct ProfileTemplateInstallView: View {
     private func siteInstallConfirmBox(_ preset: CAOUIInstallPreset) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("确认安装 profile（写操作）")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
+                .foregroundColor(theme.foreground)
             confirmRow("装的是什么", preset.label)
             confirmRow("从哪装", preset.source)
             confirmRow("provider", preset.provider ?? "按 profile 自己的 frontmatter")
             Text("装上以后会往 CAO 的本地 profile store 里写文件；同名文件会被覆盖。")
-                .font(.system(size: 11))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.caption)
+                .foregroundColor(theme.foreground)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Button("确认安装") {
                     model.confirmSiteInstall()
                 }
-                .font(.system(size: 12, weight: .semibold))
+                .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
                 Button("取消") {
                     model.cancelSiteInstall()
                 }
-                .font(.system(size: 12))
+                .font(RaceTheme.TypeScale.bodySm)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(palette.color(for: .white))
+        .background(theme.card)
     }
 
     /// 确认框里的一行「标签: 值」。
     private func confirmRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text(label)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.caption.weight(.semibold))
+                .foregroundColor(theme.foreground)
                 .frame(width: 90, alignment: .leading)
             Text(value)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundColor(palette.color(for: .muted))
+                .font(RaceTheme.TypeScale.monoSm)
+                .foregroundColor(theme.mutedForeground)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -258,8 +262,8 @@ struct ProfileTemplateInstallView: View {
     private func pickerRow<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 12))
-                .foregroundColor(palette.color(for: .muted))
+                .font(RaceTheme.TypeScale.bodySm)
+                .foregroundColor(theme.mutedForeground)
                 .frame(width: 130, alignment: .leading)
             content()
         }
@@ -269,8 +273,8 @@ struct ProfileTemplateInstallView: View {
     private func fieldRow<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 12))
-                .foregroundColor(palette.color(for: .muted))
+                .font(RaceTheme.TypeScale.bodySm)
+                .foregroundColor(theme.mutedForeground)
                 .frame(width: 130, alignment: .leading)
             content()
         }

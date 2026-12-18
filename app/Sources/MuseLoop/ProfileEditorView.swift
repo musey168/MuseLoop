@@ -12,6 +12,10 @@ struct ProfileEditorView: View {
     var onSaved: (String) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    /// 面板主题（与外壳同源）。
+    private var theme: RaceTheme { RacePanelTokens.race(mode: scheme == .dark ? .dark : .light) }
 
     init(
         model: ProfileEditorModel,
@@ -38,7 +42,7 @@ struct ProfileEditorView: View {
         }
         .padding(14)
         .frame(width: 720, height: 640)
-        .background(palette.color(for: .canvas))
+        .background(theme.background)
         .onAppear {
             model.onSaved = { name in
                 onSaved(name)
@@ -51,16 +55,16 @@ struct ProfileEditorView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text("编辑 profile")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.title)
+                .foregroundColor(theme.foreground)
             Text(model.profileName)
-                .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.mono)
+                .foregroundColor(theme.foreground)
             Spacer()
             if model.isValidating {
                 Text("正在校验…")
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.mutedForeground)
             }
         }
     }
@@ -70,8 +74,8 @@ struct ProfileEditorView: View {
     private var descriptionSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("职责说明")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
+                .foregroundColor(theme.foreground)
             TextField("这个 profile 干什么", text: $model.description, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(1...4)
@@ -87,29 +91,29 @@ struct ProfileEditorView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("参数")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(palette.color(for: .ink))
+                    .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
+                    .foregroundColor(theme.foreground)
                 Spacer()
                 Button("加一个参数") {
                     model.rows.append(CAOProfileParamRow())
                 }
-                .font(.system(size: 11))
+                .font(RaceTheme.TypeScale.caption)
                 .disabled(model.paramsMode != .editable)
             }
 
             switch model.paramsMode {
             case .reading:
                 Text("正在读参数…")
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.mutedForeground)
             case .editable:
                 Text("改这里的参数会改写原文里的 params 块，块外的字节不动。")
-                    .font(.system(size: 10))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.micro)
+                    .foregroundColor(theme.mutedForeground)
                 if model.rows.isEmpty {
                     Text("这个 profile 没有声明参数。")
-                        .font(.system(size: 11))
-                        .foregroundColor(palette.color(for: .muted))
+                        .font(RaceTheme.TypeScale.caption)
+                        .foregroundColor(theme.mutedForeground)
                 }
                 ForEach(Array(model.rows.indices), id: \.self) { index in
                     paramRow(index)
@@ -120,8 +124,8 @@ struct ProfileEditorView: View {
                 }
             case .textOnly(let reason):
                 Text(reason)
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .brandBlue))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.failure)
             }
         }
     }
@@ -156,7 +160,7 @@ struct ProfileEditorView: View {
                 Button("删") {
                     model.rows.remove(at: index)
                 }
-                .font(.system(size: 11))
+                .font(RaceTheme.TypeScale.caption)
             }
             rowError(errors.name, label: "参数名")
             rowError(errors.defaultValue, label: "默认值")
@@ -164,7 +168,7 @@ struct ProfileEditorView: View {
             rowError(errors.description, label: "说明")
         }
         .padding(6)
-        .background(palette.color(for: .white))
+        .background(theme.card)
     }
 
     /// 一行字段的错误说明。
@@ -172,8 +176,8 @@ struct ProfileEditorView: View {
     private func rowError(_ message: String?, label: String) -> some View {
         if let message {
             Text(label + "：" + message)
-                .font(.system(size: 10))
-                .foregroundColor(palette.color(for: .brandBlue))
+                .font(RaceTheme.TypeScale.micro)
+                .foregroundColor(theme.failure)
         }
     }
 
@@ -182,18 +186,18 @@ struct ProfileEditorView: View {
     private var documentSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("原始文档（要存回 CAO 的就是它）")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
+                .foregroundColor(theme.foreground)
             TextEditor(text: textBinding)
-                .font(.system(size: 10, design: .monospaced))
+                .font(RaceTheme.TypeScale.monoSm)
                 .frame(height: 200)
-                .background(palette.color(for: .white))
+                .background(theme.card)
                 .overlay(
                     RoundedRectangle(cornerRadius: 4)
                         .stroke(
                             model.hasBlockingErrors
-                                ? palette.color(for: .brandBlue)
-                                : palette.color(for: .muted),
+                                ? theme.failure
+                                : theme.mutedForeground,
                             lineWidth: model.hasBlockingErrors ? 2 : 1
                         )
                 )
@@ -213,33 +217,33 @@ struct ProfileEditorView: View {
     private var findingsSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("校验")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(palette.color(for: .ink))
+                .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
+                .foregroundColor(theme.foreground)
             if model.findings.isEmpty {
                 Text("没有校验结果。")
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.mutedForeground)
             }
             ForEach(model.findings) { finding in
                 HStack(alignment: .top, spacing: 6) {
                     Text(finding.isError ? "错误" : "提醒")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(palette.color(for: .brandBlue))
+                        .font(RaceTheme.TypeScale.caption.weight(.semibold))
+                        .foregroundColor(theme.failure)
                     if let path = finding.path, !path.isEmpty {
                         Text(path)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundColor(palette.color(for: .ink))
+                            .font(RaceTheme.TypeScale.monoSm)
+                            .foregroundColor(theme.foreground)
                     }
                     Text(finding.message)
-                        .font(.system(size: 11))
-                        .foregroundColor(palette.color(for: .muted))
+                        .font(RaceTheme.TypeScale.caption)
+                        .foregroundColor(theme.mutedForeground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             ForEach(model.warnings, id: \.self) { warning in
                 Text("提醒：" + warning)
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.mutedForeground)
             }
         }
     }
@@ -250,25 +254,25 @@ struct ProfileEditorView: View {
         VStack(alignment: .leading, spacing: 4) {
             if let error = model.errorMessage {
                 Text(error)
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .brandBlue))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.failure)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let saved = model.savedMessage {
                 Text(saved)
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .brandBlue))
+                    .font(RaceTheme.TypeScale.caption)
+                    .foregroundColor(theme.failure)
             }
             HStack {
                 Button("取消") {
                     dismiss()
                 }
-                .font(.system(size: 12))
+                .font(RaceTheme.TypeScale.bodySm)
                 Spacer()
                 Button(model.isSaving ? "正在存…" : "保存") {
                     model.save()
                 }
-                .font(.system(size: 12, weight: .semibold))
+                .font(RaceTheme.TypeScale.bodySm.weight(.semibold))
                 .disabled(!model.canSave)
             }
         }
