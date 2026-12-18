@@ -14,6 +14,11 @@ struct MuseLoopChecksMain {
             CAOClientChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--known-pitfalls") {
+            // 只跑票 #80 的已知坑固化检查（行为检查 + 静态扫描）。
+            KnownPitfallChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-view") {
             // 只跑终端实时画面的检查。
             TerminalViewChecks.run(runner)
@@ -412,6 +417,8 @@ struct MuseLoopChecksMain {
         StateCueChecks.run(runner)
         // 票 #52 B7：App 级崩溃兜底与崩溃日志落盘的检查。
         CrashGuardChecks.run(runner)
+        // 票 #80：把这一路修过的 15 个已知坑固化成永久检查（行为检查 + 静态扫描）。
+        KnownPitfallChecks.run(runner)
         exit(runner.report())
     }
 

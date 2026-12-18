@@ -136,12 +136,15 @@ enum MemoryGraphChecks {
         runner.check("大数据量下布局不卡") {
             let nodeCount = 2000
             let edgeCount = 4000
+            // 夹具的 scope 与 origin 也要带本次运行的唯一后缀：
+            // 并行跑检查时它们共用一个 scope 会互相删对方的记忆。
+            let scopeID = "museloop-check-" + String(UUID().uuidString.prefix(8))
             let nodes = (0..<nodeCount).map { index in
                 CAOMemoryGraphNode(
                     id: "museloop-check-memory-node-" + String(index),
                     label: String(index),
                     scope: "project",
-                    scopeID: "museloop-check",
+                    scopeID: scopeID,
                     memoryType: "project"
                 )
             }
@@ -150,7 +153,7 @@ enum MemoryGraphChecks {
                     source: "museloop-check-memory-node-" + String(index % nodeCount),
                     target: "museloop-check-memory-node-" + String((index * 7 + 3) % nodeCount),
                     type: "relates_to",
-                    origin: "museloop-check",
+                    origin: scopeID,
                     isStale: false
                 )
             }

@@ -90,7 +90,9 @@ enum MemoryChecks {
             try require(global.data.count > 0, "导出的全局归档是空的")
             try require(isGzip(global.data), "导出的归档不是 gzip 文件")
             let globalPath = FileManager.default.temporaryDirectory
-                .appendingPathComponent("museloop-check-memory-global.tar.gz")
+                .appendingPathComponent(
+                    "museloop-check-memory-global-" + String(UUID().uuidString.prefix(8)) + ".tar.gz"
+                )
             try global.data.write(to: globalPath, options: .atomic)
             let globalEntries = try tarListing(path: globalPath.path)
             try require(!globalEntries.isEmpty, "导出的全局归档里一个条目都没有")
@@ -101,7 +103,9 @@ enum MemoryChecks {
                 try require(project.data.count > 0, "导出的项目归档是空的")
                 try require(isGzip(project.data), "导出的项目归档不是 gzip 文件")
                 let projectPath = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("museloop-check-memory-project.tar.gz")
+                    .appendingPathComponent(
+                    "museloop-check-memory-project-" + String(UUID().uuidString.prefix(8)) + ".tar.gz"
+                )
                 try project.data.write(to: projectPath, options: .atomic)
                 let projectEntries = try tarListing(path: projectPath.path)
                 try require(!projectEntries.isEmpty, "导出的项目归档里一个条目都没有")

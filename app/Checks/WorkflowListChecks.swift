@@ -211,7 +211,7 @@ enum WorkflowListChecks {
 
         // 验收标准 5：失败时给出原因。
         runner.check("失败时给出原因") {
-            let missing = "museloop-ticket27-not-exist"
+            let missing = "museloop-ticket27-not-exist-" + String(UUID().uuidString.prefix(8))
             do {
                 _ = try workflowClient.submitRun(workflowName: missing)
                 throw CheckFailure("跑一个不存在的 workflow 却成功了")

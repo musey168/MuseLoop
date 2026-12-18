@@ -44,7 +44,8 @@ magick /tmp/bk-cut-a.png /tmp/bk-alpha-2.png -compose CopyOpacity -composite \
 
 # 2. The embedded image: the same cutout, quantised so the base64 stays small.
 magick mascot-cutout.png -colors 256 -dither FloydSteinberg PNG8:/tmp/bk-embed-cutout.png
-CUTOUT=$(base64 -i /tmp/bk-embed-cutout.png | tr -d '\n')
+base64 -i /tmp/bk-embed-cutout.png > /tmp/bk-embed-cutout.b64
+CUTOUT=$(tr -d '\n' < /tmp/bk-embed-cutout.b64)
 CW=$(magick identify -format "%w" mascot-cutout.png)
 CH=$(magick identify -format "%h" mascot-cutout.png)
 
@@ -60,7 +61,8 @@ mkdir -p assets/icons assets/logos assets/social
 # The app icon and the favicon come from the user-supplied photo, not from the
 # dinosaur master: the mascot keeps serving the avatar, the logos and the
 # social card.
-PHOTO=$(base64 -i app-icon-source.jpg | tr -d '\n')
+base64 -i app-icon-source.jpg > /tmp/bk-photo.b64
+PHOTO=$(tr -d '\n' < /tmp/bk-photo.b64)
 PHOTO_W=$(magick identify -format "%w" app-icon-source.jpg)
 PHOTO_H=$(magick identify -format "%h" app-icon-source.jpg)
 

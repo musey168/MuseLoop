@@ -107,7 +107,10 @@ enum MemorySelfCheck {
         }
         let result = try client.export(scope: first.scope, scopeID: first.scopeID)
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("museloop-memory-selfcheck-" + result.scope + ".tar.gz")
+            .appendingPathComponent(
+                "museloop-memory-selfcheck-" + result.scope + "-"
+                    + String(UUID().uuidString.prefix(8)) + ".tar.gz"
+            )
         try result.data.write(to: url, options: .atomic)
         let listed = try tarListing(path: url.path)
         return (url.path, result.data.count, listed)
