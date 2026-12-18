@@ -36,8 +36,11 @@ struct MuseLoopApp: App {
             // AppKit 的视图要在主线程上建，所以先把应用对象准备好（不显示窗口）。
             let application = NSApplication.shared
             application.setActivationPolicy(.prohibited)
+            // --foundation-only：只出共享组件图鉴（票 #56 的交付图），不出应用各页截图。
+            let foundationOnly = CommandLine.arguments.contains("--foundation-only")
             let summary = ScreenShots.run(
-                outputDirectory: URL(fileURLWithPath: outputPath)
+                outputDirectory: URL(fileURLWithPath: outputPath),
+                includeAppScreens: !foundationOnly
             )
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)

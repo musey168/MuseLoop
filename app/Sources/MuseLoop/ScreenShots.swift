@@ -47,7 +47,7 @@ enum ScreenShots {
     // MARK: - 入口
 
     /// 渲染全部界面，把 PNG 写进输出目录，再写一份 index.md。
-    static func run(outputDirectory: URL) -> Summary {
+    static func run(outputDirectory: URL, includeAppScreens: Bool = true) -> Summary {
         let fm = FileManager.default
         do {
             try fm.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
@@ -56,7 +56,7 @@ enum ScreenShots {
         }
 
         let palette = (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
-        let shots = buildShots(palette: palette)
+        let shots = includeAppScreens ? buildShots(palette: palette) : []
         var rendered: [[String: Any]] = []
         var failures: [[String: Any]] = []
 
@@ -80,7 +80,38 @@ enum ScreenShots {
             }
         }
 
-        let index = indexMarkdown(shots: shots, rendered: rendered, failures: failures)
+        // 共享组件图鉴（票 #56）：15 个组件 × 深浅两套。
+        let gallery = FoundationGallery.shots()
+        var galleryRendered: [[String: Any]] = []
+        for shot in gallery {
+            let url = outputDirectory.appendingPathComponent(shot.fileName + ".png")
+            do {
+                let size = try render(shot.view, to: url)
+                let modeName = shot.mode == .dark ? "dark" : "light"
+                galleryRendered.append([
+                    "file": shot.fileName + ".png",
+                    "title": shot.title,
+                    "component": shot.componentName,
+                    "mode": modeName,
+                    "pixels": size.width.description + "x" + size.height.description,
+                    "bytes": size.bytes
+                ])
+                print("渲染 " + shot.fileName + ".png — " + shot.title + " — "
+                    + size.width.description + "x" + size.height.description + " 像素，"
+                    + size.bytes.description + " 字节")
+            } catch {
+                failures.append(["file": shot.fileName + ".png", "error": describe(error)])
+                print("渲染失败 " + shot.fileName + ".png：" + describe(error))
+            }
+        }
+
+        let index = indexMarkdown(
+            shots: shots,
+            rendered: rendered,
+            failures: failures,
+            gallery: galleryRendered,
+            galleryTotal: gallery.count
+        )
         let indexURL = outputDirectory.appendingPathComponent("index.md")
         do {
             try index.write(to: indexURL, atomically: true, encoding: .utf8)
@@ -96,9 +127,14 @@ enum ScreenShots {
             "renderedCount": rendered.count,
             "failedCount": failures.count,
             "screens": rendered,
+            "galleryCount": galleryRendered.count,
+            "galleryTotal": gallery.count,
+            "gallery": galleryRendered,
             "failures": failures
         ]
-        return Summary(json: jsonText(payload), succeeded: failures.isEmpty && !rendered.isEmpty)
+        let appScreensOK = shots.isEmpty || !rendered.isEmpty
+        let galleryOK = galleryRendered.count == gallery.count
+        return Summary(json: jsonText(payload), succeeded: failures.isEmpty && appScreensOK && galleryOK)
     }
 
     // MARK: - 渲染
@@ -584,10 +620,12 @@ enum ScreenShots {
     private static func indexMarkdown(
         shots: [Shot],
         rendered: [[String: Any]],
-        failures: [[String: Any]]
+        failures: [[String: Any]],
+        gallery: [[String: Any]],
+        galleryTotal: Int
     ) -> String {
         var lines: [String] = []
-        lines.append("# MuseLoop 现状图（改动之前）")
+        lines.append("# MuseLoop 离屏截图")
         lines.append("")
         lines.append("渲染方式：App 自检开关 `--render-screens`，SwiftUI `ImageRenderer` 离屏渲染，")
         lines.append("固定 1440×900 点、2 倍像素（2880×1800 像素）。")
@@ -603,6 +641,21 @@ enum ScreenShots {
             let ok = rendered.contains { ($0["file"] as? String) == file }
             let state = ok ? shot.state : "渲染失败"
             lines.append("| `" + file + "` | " + shot.title + " | " + shot.dataNote + " | " + state + " |")
+        }
+        lines.append("")
+        lines.append("## 共享组件图鉴（票 #56）")
+        lines.append("")
+        lines.append("15 个共享组件 × 深浅两套 = " + galleryTotal.description + " 张。")
+        lines.append("配色来自旧 MuseLoop 主题系统（Orchestrate 主题）的派生 token，组件本身不写死颜色。")
+        lines.append("")
+        lines.append("| 文件 | 组件 | 明暗 | 界面 | 像素 |")
+        lines.append("| --- | --- | --- | --- | --- |")
+        for row in gallery {
+            lines.append("| `" + String(describing: row["file"] ?? "") + "` | "
+                + String(describing: row["component"] ?? "") + " | "
+                + String(describing: row["mode"] ?? "") + " | "
+                + String(describing: row["title"] ?? "") + " | "
+                + String(describing: row["pixels"] ?? "") + " |")
         }
         lines.append("")
         let empty = shots.filter { $0.state == "空态" }.map { $0.title }
