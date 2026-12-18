@@ -371,7 +371,7 @@ struct RaceAttentionView: View {
                                 ?? "cao-server 上还没有 session。等 agent 跑起来，这里会自己出现。",
                             theme: theme,
                             actionTitle: "重试连接",
-                            action: { model.refresh() }
+                            action: { Task { await model.refreshAsync() } }
                         )
                     } else {
                         ForEach(model.groups, id: \.title) { group in
@@ -1019,13 +1019,16 @@ struct RaceRootView: View {
         let forced = ProcessInfo.processInfo.environment["MUSELOOP_APPEARANCE"]
         let system = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let mode: RaceThemeMode = forced == "dark" ? .dark : (forced == "light" ? .light : (system ? .dark : .light))
+        // 系统控件（分段控件、列表、文本框）看的是 AppKit 的 appearance，不看 SwiftUI 的
+        // colorScheme 环境。不把 App 的 appearance 一起切过去，暗色下分段控件会是白条。
+        NSApp.appearance = NSAppearance(named: mode == .dark ? .darkAqua : .aqua)
         return RaceTheme(themeID: "orchestrate", mode: mode)
     }()
 
     public init() {}
 
     public var body: some View {
-        RaceFiveTabShell(model: model, theme: theme)
+        RaceMinimalShell(model: model, theme: theme)
             .task {
                 // 控制台要看实时状态：启动先读一次，之后每 5 秒自动重读。
                 // 手动「刷新」按钮仍然在工具栏里。

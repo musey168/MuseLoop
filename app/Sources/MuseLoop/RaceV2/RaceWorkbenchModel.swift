@@ -149,6 +149,9 @@ public final class RaceWorkbenchModel: ObservableObject {
         }
     }
 
+    /// 界面上显示的 cao-server 地址（真实 client 的地址，不写死端口）。
+    public var serverAddress: String { client.baseURL.absoluteString }
+
     /// 需要用户处理的条数（等你 + 待你看 + 失败）。
     public var attentionCount: Int {
         items.filter { $0.state.needsAttention }.count

@@ -46,6 +46,8 @@ public struct RaceTheme: Equatable, Sendable {
     public let primaryForeground: Color
     /// 1px 细线边框。
     public let border: Color
+    /// 浮层压暗（命令面板背后的遮罩）。
+    public let scrim: Color
 
     // —— 状态色（第 2.4 节 + 赛马状态词表）——
     /// 等你处理（蓝）。
@@ -120,10 +122,16 @@ public struct RaceTheme: Equatable, Sendable {
         primary = accent
         primaryForeground = Color(hex: RaceColorMath.onFill(source.accent))
         border = Color(hex: source.text).opacity(mode == .dark ? 0.09 : 0.11)
+        // 遮罩：暗色模式压得更黑一点才看得出浮层，亮色模式压浅一点不刺眼。
+        scrim = Color.black.opacity(mode == .dark ? 0.55 : 0.25)
 
         // 状态色：取调色板的语义色相（语义色只用于状态点与状态文案）。
         needsYou = Color(hex: source.blue)
-        review = Color(hex: source.green)
+        // 「待你看」这类状态文案是正文级文字：亮色下原绿只有 3.30:1，
+        // 达不到 4.5:1，这里按调色板规则把绿色朝黑压 15%（得到 #0F823A，4.91:1）。
+        review = Color(hex: mode == .dark
+                       ? source.green
+                       : RaceColorMath.mix(source.green, "#000000", 0.15))
         failure = Color(hex: source.red)
         running = Color(hex: source.orange)
         backgrounded = Color(hex: source.purple)
