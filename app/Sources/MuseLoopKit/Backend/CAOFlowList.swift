@@ -300,7 +300,7 @@ public struct CAOFlowListClient {
                 location: "CAO flow 操作",
                 usage: "flow 名只含 ASCII 字母、数字、下划线与短横线",
                 nextStep: "换一个名字再试",
-                cause: "flow 名里有 CAO 不认的字符（CAO 只认 A-Z a-z 0-9 _ -）：" + bare
+                cause: "flow 名里有 CAO 不认的字符（CAO 只认 ASCII：A-Z a-z 0-9 _ -）：" + bare
             )
         }
         guard bare.count <= 64 else {
