@@ -206,6 +206,29 @@ public enum CAOProfileConfigFiller {
         return pattern.firstMatch(in: text, options: [], range: range) != nil
     }
 
+    /// 文本里的 12 位账号数字（可能有多个，按出现顺序）。
+    ///
+    /// 中和时要用：模板正文常把配置值里的账号**再拼一次**
+    /// （例如 IAM 那段写 `queue_url.split('/')[3]`），
+    /// 只替换整个配置值，派生出来的账号会漏掉。
+    public static func accountIdentifiers(in text: String) -> [String] {
+        guard let pattern = self.accountIdentifierPattern else { return [] }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        var found: [String] = []
+        var cursor = range.location
+        while cursor < range.length {
+            let searchRange = NSRange(location: cursor, length: range.length - cursor)
+            guard let match = pattern.firstMatch(
+                in: text,
+                options: [],
+                range: searchRange
+            ) else { break }
+            found.append((text as NSString).substring(with: match.range))
+            cursor = match.range.location + match.range.length
+        }
+        return found
+    }
+
     /// 给一个模板的 schema 配出一组值（只给语义安全的值）。
     ///
     /// - Returns: 字段名到值的映射；挑不出必填字段的值时返回 nil。
@@ -390,10 +413,16 @@ public enum CAOProfileConfigFiller {
             let text = String(describing: probe)
             guard !text.isEmpty else { continue }
             guard !self.isSemanticallySafe(text) else { continue }
+            // 先换掉整个值。
             result = result.replacingOccurrences(
                 of: text,
                 with: "<<这里要填你自己的 " + field + ">>"
             )
+            // 再换掉它里面的账号数字：模板正文会把配置值里的账号**再拼一次**
+            // （例如 IAM 那段用 queue_url 里的账号段），只换整值会漏掉这些派生写法。
+            for account in self.accountIdentifiers(in: text) {
+                result = result.replacingOccurrences(of: account, with: "<<你的账号>>")
+            }
         }
         return result
     }

@@ -211,12 +211,21 @@ enum SilentFailure51aChecks {
         }
         try require(!targetTemplate.isEmpty, "服务端没有带账号类字段的模板，这条没法验")
 
-        let content = try store.previewTemplate(template: targetTemplate, config: targetConfig)
+        // 把探测配置里的账号换成醒目的号（999999999999）：
+        // 这样能分清「账号是从我们自动填的配置值来的」还是「模板正文自己写的」。
+        // 断言只针对前者——模板正文里自带的示例账号不是我们填的。
+        let distinctiveConfig = Self.distinctiveAccountConfig(targetConfig)
+        let content = try store.previewTemplate(template: targetTemplate, config: distinctiveConfig)
+        // 前提：原始渲染里确实出现了那个醒目账号，否则下面的断言等于没验。
+        try require(
+            content.contains(Self.distinctiveAccount),
+            "原始渲染里没有出现测试账号 " + Self.distinctiveAccount + "，这条断言等于没验（模板可能没把账号渲染进正文）"
+        )
         let name = "museloop-t51a-" + String(UUID().uuidString.prefix(8).lowercased())
         let document = CAOProfileDocument.rewritingName(
             CAOProfileConfigFiller.neutralizingAccountBoundValues(
                 in: content,
-                probeConfig: targetConfig
+                probeConfig: distinctiveConfig
             ),
             to: name
         )
@@ -242,15 +251,36 @@ enum SilentFailure51aChecks {
         }
         try require(!readBack.isEmpty, "装完读不回 profile 原文（agentFile/contextFile 都没读到）")
         try require(
-            !readBack.contains("123456789012"),
-            "装进去的 profile 原文里还留着假账号 123456789012"
-        )
-        try require(
-            !readBack.contains("amazonaws.com/123456789012"),
-            "装进去的 profile 原文里还留着带账号的地址 amazonaws.com/123456789012"
+            !readBack.contains(Self.distinctiveAccount),
+            "装进去的 profile 原文里还留着自动配置带来的账号 " + Self.distinctiveAccount
+                + "（模板正文把它又拼了一次，例如 IAM 那段按账号段拼 ARN）"
         )
         print("      · 装了 " + targetTemplate + " 并读回原文（" + String(readBack.count) + " 字符，"
             + readFrom.joined(separator: "、") + "），里面没有假账号")
+    }
+
+    /// 断言用的醒目账号：它只出现在「我们自动填的配置值」带来的地方。
+    private static let distinctiveAccount = "999999999999"
+
+    /// 把探测配置里那些「不安全值」里的账号换成醒目账号。
+    ///
+    /// 值本身的形状不变（12 位数字，pattern 照样匹配），只是账号换了——
+    /// 这样读回原文时就能分清账号是从配置值来的，还是模板正文自带的。
+    private static func distinctiveAccountConfig(_ config: [String: Any]) -> [String: Any] {
+        var result: [String: Any] = [:]
+        for (field, value) in config {
+            let text = String(describing: value)
+            guard !CAOProfileConfigFiller.isSemanticallySafe(text) else {
+                result[field] = value
+                continue
+            }
+            var replaced = text
+            for account in CAOProfileConfigFiller.accountIdentifiers(in: text) {
+                replaced = replaced.replacingOccurrences(of: account, with: Self.distinctiveAccount)
+            }
+            result[field] = replaced
+        }
+        return result
     }
 
     // MARK: - 第 3 条：环境变量列表解析
