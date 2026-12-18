@@ -28,6 +28,20 @@ struct MuseLoopApp: App {
             CrashGuardSelfCheck.triggerRealCrash()
         }
         // 状态三通道自检（票 #52 B6）：图标 + 文案 + 朗读短语，真的画出来看看。
+        // 离屏截图（票 ui/offscreen-shots）：把现在的界面渲染成 PNG 存到指定目录。
+        // 只加这个入口，不改任何界面行为、布局与配色。
+        if let screenIndex = CommandLine.arguments.firstIndex(of: "--render-screens"),
+           screenIndex + 1 < CommandLine.arguments.count {
+            let outputPath = CommandLine.arguments[screenIndex + 1]
+            // AppKit 的视图要在主线程上建，所以先把应用对象准备好（不显示窗口）。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let summary = ScreenShots.run(
+                outputDirectory: URL(fileURLWithPath: outputPath)
+            )
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--state-cue-check") {
             let summary = StateCueSelfCheck.run()
             print(summary.json)
