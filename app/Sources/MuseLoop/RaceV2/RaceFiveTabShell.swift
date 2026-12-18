@@ -70,7 +70,6 @@ struct RaceFiveTabShell: View {
     @StateObject private var newSessionModel = NewSessionModel()
     @State private var inspectorTab: RaceInspectorView.RaceInspectorTab = .overview
     @State private var assetSegment: AssetSegment = .profiles
-    @State private var orchestrateSegment: OrchestrateSegment = .workflows
 
     @StateObject private var workflowModel = WorkflowListModel()
     @StateObject private var flowModel = FlowListModel()
@@ -181,31 +180,14 @@ struct RaceFiveTabShell: View {
         }
     }
 
+    /// 编排页：工作流与 Flow 两个面板（RaceOrchestratePanel 里自己分段）。
     @ViewBuilder
     private var orchestrateContent: some View {
-        VStack(spacing: 0) {
-            Picker("", selection: $orchestrateSegment) {
-                ForEach(OrchestrateSegment.allCases) { segment in
-                    Text(segment.rawValue).tag(segment)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-
-            Divider().overlay(theme.border)
-
-            switch orchestrateSegment {
-            case .workflows:
-                WorkflowListView(model: workflowModel)
-                    .task { workflowModel.refresh() }
-            case .flows:
-                FlowListView(model: flowModel)
-                    .task { flowModel.refresh() }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        RaceOrchestratePanel(
+            workflowModel: workflowModel,
+            flowModel: flowModel,
+            theme: theme
+        )
     }
 
     @ViewBuilder
