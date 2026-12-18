@@ -22,6 +22,8 @@ struct WorkflowRunDetailView: View {
     @StateObject private var timelineModel: WorkflowEventTimelineModel
     /// 回放与拖动条的数据源（票 #31：数据源就是上面那条事件时间线）。
     @StateObject private var playbackModel: WorkflowPlaybackModel
+    /// B9：取消运行要二次确认（停任务不能一点就停）。
+    @State private var isConfirmingCancel = false
 
     init(model: WorkflowRunDetailModel, palette: BrandPalette? = nil) {
         self.model = model
@@ -53,6 +55,14 @@ struct WorkflowRunDetailView: View {
         .onDisappear {
             model.stop()
         }
+        .alert("取消这次运行？", isPresented: $isConfirmingCancel) {
+            Button("取消运行", role: .destructive) {
+                model.cancelRun()
+            }
+            Button("再想想", role: .cancel) { }
+        } message: {
+            Text("正在跑的那一步会先跑完，运行才落成已取消。这一步不能撤销。")
+        }
     }
 
     private var header: some View {
@@ -68,6 +78,14 @@ struct WorkflowRunDetailView: View {
                     Text(detail.runID)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(palette.color(for: .muted))
+                    // 进度：已结束的步数 / 总步数。
+                    if let progress = detail.stepProgress.displayText {
+                        Text("步骤 " + progress)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(palette.color(for: .muted))
+                    }
+                    // 时长：还在跑就每秒跳。
+                    elapsedText(detail)
                 }
                 Spacer()
                 Button("刷新") {
@@ -89,7 +107,70 @@ struct WorkflowRunDetailView: View {
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             }
+            // B9：跟随开关 + 取消/恢复。
+            HStack(spacing: 10) {
+                Toggle("跟随运行中的步骤", isOn: Binding(
+                    get: { model.follow.isOn },
+                    set: { model.setFollowRunningStep($0) }
+                ))
+                .toggleStyle(.switch)
+                .font(.system(size: 11))
+                if let detail = model.detail, detail.canCancel {
+                    Button(model.isActing ? "处理中…" : "取消运行") {
+                        isConfirmingCancel = true
+                    }
+                    .font(.system(size: 11))
+                    .disabled(model.isActing)
+                }
+                if let detail = model.detail, detail.canResume {
+                    Button(model.isActing ? "处理中…" : "恢复运行") {
+                        model.resumeRun()
+                    }
+                    .font(.system(size: 11))
+                    .disabled(model.isActing)
+                }
+                Spacer()
+            }
+            if let message = model.actionMessage, !message.isEmpty {
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .ink))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let message = model.actionErrorMessage, !message.isEmpty {
+                Text(message)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
+    }
+
+    /// 运行时长：跑完了显示固定时长，还在跑就每秒跳一次。
+    @ViewBuilder
+    private func elapsedText(_ detail: CAOWorkflowRunDetail) -> some View {
+        if let seconds = detail.durationSeconds {
+            Text("用时 " + Self.durationText(seconds))
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+        } else if let started = detail.startedAtDate {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                Text("已跑 " + Self.durationText(Date().timeIntervalSince(started)))
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+            }
+        }
+    }
+
+    /// 时长文字（分:秒，超过一小时带小时）。
+    static func durationText(_ seconds: TimeInterval) -> String {
+        let total = Int(max(0, seconds.rounded()))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, secs)
+        }
+        return String(format: "%d:%02d", minutes, secs)
     }
 
     @ViewBuilder
@@ -132,18 +213,126 @@ struct WorkflowRunDetailView: View {
                 .font(.system(size: 12))
             }
         case .loaded(let detail):
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    runFailureSection(detail: detail)
-                    stepSection(detail: detail)
-                    // 票 #32：运行对比、产物与诊断包导出。
-                    RunCompareSection(model: model.compareModel, palette: palette)
-                    RunArtifactsSection(model: model.artifactsModel, palette: palette)
-                    RunDiagnosticsSection(model: model.diagnosticsModel, palette: palette)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        runFailureSection(detail: detail)
+                        // B9：运行结果面板（终态才有）。
+                        resultSection
+                        stepSection(detail: detail)
+                        // 票 #32：运行对比、产物与诊断包导出。
+                        RunCompareSection(model: model.compareModel, palette: palette)
+                        RunArtifactsSection(model: model.artifactsModel, palette: palette)
+                        RunDiagnosticsSection(model: model.diagnosticsModel, palette: palette)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // 跟随运行中的步骤：选中项变了就滚过去。
+                .onChange(of: model.follow.selectedStepID) { newValue in
+                    guard let newValue, model.follow.isOn else { return }
+                    withAnimation {
+                        proxy.scrollTo(newValue, anchor: .center)
+                    }
+                }
             }
         }
+    }
+
+    /// B9：运行结果面板。
+    ///
+    /// 读的是 GET /workflows/runs/{run_id}/result —— 跑完留在 journal 里的那一份，
+    /// 跟「还在变的运行详情」不是一回事：运行没结束时这里就是空的。
+    @ViewBuilder
+    private var resultSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text("运行结果")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                if model.isLoadingResult {
+                    Text("正在读…")
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                }
+                Spacer()
+                Button("重新读") {
+                    model.loadResult(force: true)
+                }
+                .font(.system(size: 11))
+                .disabled(model.isLoadingResult)
+            }
+            if let message = model.resultErrorMessage {
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .ink))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let result = model.result {
+                Text("最终状态 " + result.stateDisplayName
+                    + (result.kind.map { "（" + $0 + "）" } ?? ""))
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .ink))
+                if let finishedAt = result.finishedAt, !finishedAt.isEmpty {
+                    Text("结束 " + finishedAt)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                }
+                // 报告路径：用户在意的交付物，排最前。
+                ForEach(result.reportPaths, id: \.self) { path in
+                    Text("报告 " + path)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(palette.color(for: .ink))
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(result.warnings, id: \.self) { warning in
+                    Text(warning)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .ink))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let envelope = result.failureEnvelope {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("失败信封")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(palette.color(for: .ink))
+                        if let kind = envelope.errorKindDisplayName {
+                            Text("种类：" + kind)
+                                .font(.system(size: 10))
+                                .foregroundColor(palette.color(for: .muted))
+                        }
+                        if let message = envelope.message, !message.isEmpty {
+                            Text(message)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundColor(palette.color(for: .ink))
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                if !result.steps.isEmpty {
+                    ForEach(result.steps) { step in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(step.id + " · " + step.stateDisplayName)
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundColor(palette.color(for: .ink))
+                            if let output = step.output, !output.isEmpty {
+                                Text(output)
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .foregroundColor(palette.color(for: .muted))
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text("这次运行还没结束，结束后才有结果。")
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.color(for: .muted))
+            }
+        }
+        .padding(6)
+        .background(palette.color(for: .white))
     }
 
     /// 运行整体失败的原因（脚本型运行抛异常时，CAO 把调用栈放在这里）。
@@ -180,6 +369,11 @@ struct WorkflowRunDetailView: View {
             }
             ForEach(detail.steps) { step in
                 stepView(step)
+                    .id(step.id)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        model.selectStep(id: step.id)
+                    }
             }
         }
     }
@@ -230,6 +424,15 @@ struct WorkflowRunDetailView: View {
         }
         .padding(6)
         .background(palette.color(for: .white))
+        .overlay(
+            Rectangle()
+                .stroke(
+                    model.follow.selectedStepID == step.id
+                        ? palette.color(for: .brandBlue)
+                        : Color.clear,
+                    lineWidth: 1
+                )
+        )
     }
 
     private func outputBlock(title: String, text: String) -> some View {
