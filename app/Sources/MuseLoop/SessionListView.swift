@@ -21,6 +21,10 @@ struct SessionListView: View {
     @State private var isSendingTask = false
     // 票 #20 的收件箱：看某个 terminal 的 inbox（worker 的回执在这里）。
     @State private var inboxTarget: InboxTarget?
+    // B8：删除 session 的二次确认（会连 terminal 一起没了，要先看清后果）。
+    @State private var deleteTarget: CAOSessionSummary?
+    // B8：改单个 agent 的描述。
+    @State private var descriptionTarget: CAOTerminalSummary?
     private let palette: BrandPalette
 
     init(
@@ -40,6 +44,7 @@ struct SessionListView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
+            actionNote
             content
         }
         .padding(12)
@@ -57,6 +62,46 @@ struct SessionListView: View {
                 inboxTarget = nil
                 model.refreshInboxUnread(force: true)
             }
+        }
+        .sheet(item: $deleteTarget) { session in
+            SessionDeleteSheet(
+                plan: SessionDeletePlan(
+                    sessionName: session.name,
+                    terminals: model.displayTerminals(inSession: session.name).map { $0.caoTerminal }
+                ),
+                isDeleting: model.deletingSessionName == session.name,
+                errorMessage: model.actionErrorMessage,
+                onConfirm: {
+                    model.deleteSession(name: session.name)
+                },
+                onCancel: {
+                    // 关掉确认框：删没删成，看 model.actionMessage / actionErrorMessage。
+                    deleteTarget = nil
+                },
+                palette: palette
+            )
+        }
+        .sheet(item: $descriptionTarget) { terminal in
+            SessionAgentDescriptionSheet(
+                terminal: terminal,
+                errorMessage: model.descriptionErrorMessage,
+                onSave: { text in
+                    model.updateDescription(terminalID: terminal.id, description: text)
+                    descriptionTarget = nil
+                },
+                onCancel: {
+                    descriptionTarget = nil
+                },
+                palette: palette
+            )
+        }
+        // 删成功了就把确认框关掉；删失败时留在框里，让原因看得见。
+        .onChange(of: model.deletingSessionName) { newValue in
+            guard newValue == nil,
+                  deleteTarget != nil,
+                  model.actionErrorMessage == nil,
+                  model.actionMessage != nil else { return }
+            deleteTarget = nil
         }
         .sheet(isPresented: $isSendingTask) {
             TaskDeliveryView(model: taskDeliveryModel) {
@@ -96,6 +141,22 @@ struct SessionListView: View {
             }
             .font(.system(size: 12))
             .disabled(model.isLoading)
+        }
+    }
+
+    /// 动作的结果说明：删完、删失败、改完描述都要看得见（不许静默）。
+    @ViewBuilder
+    private var actionNote: some View {
+        if let message = model.actionMessage, !message.isEmpty {
+            Text(message)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .ink))
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let message = model.actionErrorMessage, !message.isEmpty {
+            Text(message)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(palette.color(for: .ink))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -174,6 +235,13 @@ struct SessionListView: View {
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundColor(palette.color(for: .brandBlue))
                 }
+                Spacer()
+                // B8：删除 session。点了先弹确认框，不直接删。
+                Button(model.deletingSessionName == session.name ? "删除中…" : "删除 session") {
+                    deleteTarget = session
+                }
+                .font(.system(size: 11))
+                .disabled(model.deletingSessionName != nil)
             }
             if terminals.isEmpty {
                 Text("这个 session 下还没有 terminal")
@@ -201,6 +269,11 @@ struct SessionListView: View {
                 terminalRowContent(terminal)
             }
             Spacer()
+            // B8：改这个 agent 实例的描述（不是 profile 的职责说明）。
+            Button("改描述") {
+                descriptionTarget = terminal.caoTerminal
+            }
+            .font(.system(size: 11))
             inboxButton(terminal)
         }
     }

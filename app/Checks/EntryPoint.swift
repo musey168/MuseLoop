@@ -114,6 +114,11 @@ struct MuseLoopChecksMain {
             SessionListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--session-delete") {
+            // 只跑删除 CAO session 与改单个 agent 描述的检查（B8）。
+            SessionDeleteChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--profile-list") {
             // 只跑 profile 列表、模板安装与新建的检查（票 #23）。
             ProfileChecks.run(runner)
@@ -167,6 +172,11 @@ struct MuseLoopChecksMain {
         if arguments.contains("--run-detail") {
             // 只跑运行详情（步骤状态、输出、失败原因）的检查。
             WorkflowRunDetailChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--run-control") {
+            // 只跑运行结果面板、取消与恢复的检查（B9）。
+            WorkflowRunControlChecks.run(runner)
             exit(runner.report())
         }
         if arguments.contains("--step-terminal") {
@@ -232,6 +242,8 @@ struct MuseLoopChecksMain {
         GuardrailChecks.run(runner)
         CAOClientChecks.run(runner)
         SessionListChecks.run(runner)
+        // B8 的删除 session 与改 agent 描述检查也是真实行为检查，一并保留。
+        SessionDeleteChecks.run(runner)
         // 票 #18 的新建 session 检查也要保留。
         // 票 #27 的 workflow 列表、启动运行与删除检查也要保留。
         NewSessionChecks.run(runner)
@@ -242,6 +254,8 @@ struct MuseLoopChecksMain {
         PlanApprovalChecks.run(runner)
         // 票 #28 的运行详情检查也要保留。
         WorkflowRunDetailChecks.run(runner)
+        // B9 的运行结果面板、取消与恢复检查也是真实行为检查，一并保留。
+        WorkflowRunControlChecks.run(runner)
         // 票 #32 的运行对比、诊断包导出与产物检查也要保留。
         WorkflowCompareDiagnosticsChecks.run(runner)
         // 票 #29 的步骤终端检查也要保留。

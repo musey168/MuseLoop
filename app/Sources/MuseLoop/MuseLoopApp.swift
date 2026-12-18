@@ -376,6 +376,24 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--session-delete-check") {
+            // 真跑一遍界面上的「删除 session」与「改 agent 描述」数据源（B8）：
+            // 真建夹具 session、真改描述读回、真删，收尾不留垃圾。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let summary = SessionDeleteSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--run-control-check") {
+            // 真跑一遍界面上的运行结果面板数据源（B9）：
+            // 读最近一次跑完的运行，打印结果、进度、时长与跟随状态。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let summary = WorkflowRunControlSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--step-terminal-check") {
             // 真跑界面上的步骤终端数据源：连实时流、收画面、记录状态变化（票 #29）。
             let runID = CommandLine.arguments.last(where: { $0.hasPrefix("run-") })

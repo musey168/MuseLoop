@@ -20,6 +20,26 @@ final class WorkflowRunDetailModel: ObservableObject {
     /// 最近一次成功读完的时间。
     @Published private(set) var lastUpdated: Date?
 
+    // MARK: - B9：结果面板、取消/恢复、跟随运行中的步骤、进度与时长
+
+    /// 运行结果面板的数据（终态才有）。
+    @Published private(set) var result: CAOWorkflowRunResult?
+    /// 读结果失败的说明（人话）。
+    @Published private(set) var resultErrorMessage: String?
+    /// 正在读结果。
+    @Published private(set) var isLoadingResult = false
+    /// 取消/恢复的动作在飞（在飞时按钮禁用，不让连点）。
+    @Published private(set) var isActing = false
+    /// 动作的结果说明（人话）。
+    @Published private(set) var actionMessage: String?
+    /// 动作失败的说明（人话）。
+    @Published private(set) var actionErrorMessage: String?
+    /// 「跟随运行中的步骤」的状态（开关 + 当前选中的步骤）。
+    ///
+    /// 规则本身在 MuseLoopKit 的 RunStepFollow 里（纯逻辑，可直接检查），
+    /// 这里只负责把结果发到界面上。
+    @Published private(set) var follow: RunStepFollow = RunStepFollow()
+
     /// 运行对比的数据源（票 #32）：挑一次别的运行，按步骤对齐看差异。
     let compareModel: WorkflowRunCompareModel
     /// 产物的数据源（票 #32）：列出这次运行产出的报告文件并查看正文。
@@ -28,6 +48,12 @@ final class WorkflowRunDetailModel: ObservableObject {
     let diagnosticsModel: WorkflowRunDiagnosticsModel
 
     private let detailClient: CAOWorkflowRunDetailClient
+    /// 读运行结果的数据源（GET /workflows/runs/{id}/result）。
+    private let resultClient: CAOWorkflowRunResultClient
+    /// 取消/恢复运行的数据源。
+    private let controlClient: CAOWorkflowRunControlClient
+    /// 已经读过结果的那次运行状态（变了才重读，避免每 3 秒刷一次）。
+    private var resultLoadedForState: String?
     private var timer: Timer?
     /// 每一步的终端（票 #29）：按步骤标识存，界面按这个取。
     private var stepTerminals: [String: StepTerminalModel] = [:]
@@ -37,6 +63,8 @@ final class WorkflowRunDetailModel: ObservableObject {
     init(
         runID: String,
         detailClient: CAOWorkflowRunDetailClient = CAOWorkflowRunDetailClient(),
+        resultClient: CAOWorkflowRunResultClient = CAOWorkflowRunResultClient(),
+        controlClient: CAOWorkflowRunControlClient = CAOWorkflowRunControlClient(),
         refreshInterval: TimeInterval = 3,
         compareModel: WorkflowRunCompareModel? = nil,
         artifactsModel: WorkflowRunArtifactsModel? = nil,
@@ -44,6 +72,8 @@ final class WorkflowRunDetailModel: ObservableObject {
     ) {
         self.runID = runID
         self.detailClient = detailClient
+        self.resultClient = resultClient
+        self.controlClient = controlClient
         self.refreshInterval = refreshInterval
         self.compareModel = compareModel ?? WorkflowRunCompareModel(runID: runID)
         self.artifactsModel = artifactsModel ?? WorkflowRunArtifactsModel(runID: runID)
@@ -67,6 +97,126 @@ final class WorkflowRunDetailModel: ObservableObject {
     /// 失败的步骤。
     var failedSteps: [CAOWorkflowStepDetail] {
         detail?.failedSteps ?? []
+    }
+
+    /// 步骤进度（已结束 / 总数）。
+    var stepProgress: CAOWorkflowStepProgress {
+        detail?.stepProgress ?? CAOWorkflowStepProgress(states: [])
+    }
+
+    /// 正在跑的那一步的标识。没有在跑的步骤时是 nil。
+    var runningStepID: String? {
+        detail?.steps.first(where: { $0.isRunning })?.id
+    }
+
+    /// 选中某一步。手动选了就关掉「跟随运行中的步骤」（跟 CAO Web UI 一个口径）。
+    func selectStep(id: String) {
+        var next = follow
+        next.select(stepID: id)
+        follow = next
+    }
+
+    /// 开关「跟随运行中的步骤」。打开时立刻跟到正在跑的那一步。
+    func setFollowRunningStep(_ on: Bool) {
+        var next = follow
+        next.set(on: on, runningStepID: runningStepID)
+        follow = next
+    }
+
+    /// 读一次运行结果（终态才有意义）。
+    ///
+    /// - Parameter force: true 时不管之前读没读过都重读（取消/恢复之后要重读）。
+    func loadResult(force: Bool = false) {
+        guard !isLoadingResult else { return }
+        if !force, let result, resultLoadedForState == result.state {
+            return
+        }
+        isLoadingResult = true
+        resultErrorMessage = nil
+        let client = resultClient
+        let runID = self.runID
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let value = try client.fetchResult(runID: runID)
+                DispatchQueue.main.async {
+                    self?.isLoadingResult = false
+                    self?.result = value
+                    self?.resultLoadedForState = value.state
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.isLoadingResult = false
+                    self?.resultErrorMessage = Self.describe(error)
+                    self?.logFailure(action: "读运行结果", error: error)
+                }
+            }
+        }
+    }
+
+    /// 取消这次运行。
+    ///
+    /// 服务端是**协作式**取消：正在跑的那一步会跑到自然结束，运行才落成 cancelled。
+    func cancelRun() {
+        guard !isActing else { return }
+        isActing = true
+        actionMessage = nil
+        actionErrorMessage = nil
+        let client = controlClient
+        let runID = self.runID
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let outcome = try client.cancel(runID: runID)
+                DispatchQueue.main.async {
+                    self?.isActing = false
+                    self?.actionMessage = outcome.accepted
+                        ? "已请求取消 " + runID + "（正在跑的那一步会先跑完，再落成已取消）"
+                        : "服务端没有接受取消请求"
+                    self?.resultLoadedForState = nil
+                    self?.refresh()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.isActing = false
+                    self?.actionErrorMessage = Self.describe(error)
+                    self?.logFailure(action: "取消运行 " + runID, error: error)
+                }
+            }
+        }
+    }
+
+    /// 恢复这次运行。
+    ///
+    /// 语义要点（服务端语义，不是猜的）：
+    /// - 脚本型运行会**从头重跑**（跑完的步骤不跳过）；
+    /// - YAML 型运行从最后一个完成的步骤之后继续；
+    /// - 计划没批准时服务端回 403，界面要把要批准的 plan_id 说清楚。
+    func resumeRun() {
+        guard !isActing else { return }
+        isActing = true
+        actionMessage = nil
+        actionErrorMessage = nil
+        let client = controlClient
+        let runID = self.runID
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let outcome = try client.resume(runID: runID)
+                DispatchQueue.main.async {
+                    self?.isActing = false
+                    self?.actionMessage = "已请求恢复 " + runID
+                        + (outcome.state.map { "（状态 " + $0 + "）" } ?? "")
+                    self?.resultLoadedForState = nil
+                    self?.refresh()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.isActing = false
+                    // 需要人工批准计划时，把要批准的 plan_id 与下一步说清楚。
+                    self?.actionErrorMessage = CAOWorkflowResumeApproval.message(for: error)
+                        ?? Self.describe(error)
+                    self?.logFailure(action: "恢复运行 " + runID, error: error)
+                }
+            }
+        }
     }
 
     /// 进入界面时调用：先读一次，然后在运行期间定时刷新。
@@ -116,6 +266,14 @@ final class WorkflowRunDetailModel: ObservableObject {
         self.errorMessage = nil
         self.isLoading = false
         self.lastUpdated = Date()
+        // 跟随运行中的步骤：开着时选中项跟着正在跑的那一步走。
+        var nextFollow = follow
+        nextFollow.apply(steps: detail.steps)
+        follow = nextFollow
+        // 终态才有结果面板：状态变了才重读一次，不每 3 秒刷一次结果。
+        if detail.isTerminal, resultLoadedForState != detail.state {
+            loadResult(force: resultLoadedForState == nil)
+        }
         Logger.shared.log(
             .info,
             "workflow.detail.refreshed",
@@ -156,6 +314,35 @@ final class WorkflowRunDetailModel: ObservableObject {
             "读取运行详情失败：" + message,
             fields: ["subject": "cao-server", "run_id": self.runID]
         )
+    }
+
+    /// 记一次失败。错误走既有日志通道。
+    private func logFailure(action: String, error: Error) {
+        if let operationError = error as? OperationError {
+            Logger.shared.failure(
+                operationError,
+                event: "workflow.detail.action.failed",
+                fields: ["subject": "cao-server", "run_id": self.runID, "action": action]
+            )
+        } else if let caoError = error as? CAOError {
+            Logger.shared.failure(
+                caoError.operationError,
+                event: "workflow.detail.action.failed",
+                fields: [
+                    "subject": "cao-server",
+                    "run_id": self.runID,
+                    "action": action,
+                    "status_code": String(caoError.statusCode ?? -1)
+                ]
+            )
+        } else {
+            Logger.shared.log(
+                .error,
+                "workflow.detail.action.failed",
+                action + "失败：" + Self.describe(error),
+                fields: ["subject": "cao-server", "run_id": self.runID]
+            )
+        }
     }
 
     /// 把错误翻成人话。

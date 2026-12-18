@@ -275,6 +275,49 @@ public struct CAOWorkflowRunDetail: Equatable, Sendable {
         steps.first { $0.id == id }
     }
 
+    /// 运行是不是已经进了终态（不会再变）。
+    public var isTerminal: Bool {
+        switch state.lowercased() {
+        case "completed", "failed", "cancelled": return true
+        default: return false
+        }
+    }
+
+    /// 能不能取消。终态的运行不能再取消。
+    public var canCancel: Bool {
+        !isTerminal
+    }
+
+    /// 能不能恢复。跑砸了（失败）或被取消的运行可以尝试恢复。
+    public var canResume: Bool {
+        switch state.lowercased() {
+        case "failed", "cancelled": return true
+        default: return false
+        }
+    }
+
+    /// 开始时间（解析成 Date）。服务端给的不是 ISO-8601 时是 nil。
+    public var startedAtDate: Date? {
+        ISO8601DateFormatter().date(from: startedAt)
+    }
+
+    /// 结束时间（解析成 Date）。没结束或格式不对时是 nil。
+    public var finishedAtDate: Date? {
+        guard let finishedAt, !finishedAt.isEmpty else { return nil }
+        return ISO8601DateFormatter().date(from: finishedAt)
+    }
+
+    /// 已经跑了多少秒。还在跑时是 nil（界面用当前时间自己算）。
+    public var durationSeconds: TimeInterval? {
+        guard let started = startedAtDate, let finished = finishedAtDate else { return nil }
+        return finished.timeIntervalSince(started)
+    }
+
+    /// 步骤进度（已结束 / 总数）。
+    public var stepProgress: CAOWorkflowStepProgress {
+        CAOWorkflowStepProgress(states: steps.map { $0.state })
+    }
+
     /// 运行是不是失败了。
     public var isFailed: Bool {
         state.lowercased() == "failed" || runFailureReason != nil
