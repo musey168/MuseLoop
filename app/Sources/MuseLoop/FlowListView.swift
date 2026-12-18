@@ -164,6 +164,12 @@ struct FlowListView: View {
                         } else {
                             Picker("provider", selection: $model.createDraft.provider) {
                                 Text("服务端默认（不传 provider）").tag("")
+                                // 未安装的 provider 也列出来（标「（未安装）」），
+                                // 与 CAO Web UI 的做法一致：那里的 CustomSelect 也是把
+                                // 所有 provider 都列出来，未安装的标一个「Not installed」
+                                // 的副标题。区别只在 CAO 把未安装的那几个置成 disabled
+                                // （点不动），MuseLoop 的 Picker 没法逐项置灰，所以保留可选
+                                // ——选了它建出来的 flow 跑起来时会因为 provider 没装而失败。
                                 ForEach(model.providerOptions, id: \.self) { provider in
                                     Text(
                                         model.installedProviderOptions.contains(provider)

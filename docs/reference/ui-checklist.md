@@ -55,7 +55,9 @@
   - 说明：CAO Web UI 里释放 worker 与关停 fleet 也是 CLI 动作，MuseLoop 在系统页做（`app/Sources/MuseLoop/SystemOpsPanes.swift` 的 `SystemFleetPane`）
 - [ ] `components/FlowsPanel.tsx` — 部分复刻
   - 实现位置：`app/Sources/MuseLoop/FlowListView.swift`、`app/Sources/MuseLoop/FlowListModel.swift`（列表、启用、停用、立即运行、新建、删除、cron 预设下拉、按 provider 与来源过滤）
-  - 说明：新建表单的 provider 留空时**不传这个键**（CAO 的请求模型只在字段缺失时才用自己的默认，空串回 422），默认选第一个装好的 provider；删除前有二次确认，确认文案写清「定时任务会停掉，定义文件还在磁盘上」
+  - 说明：新建表单的 provider 留空时**不传这个键**（服务端只有字段**缺失**时才用自己的默认 provider，显式传值走的是校验不是默认值），默认选第一个装好的 provider；删除前有二次确认，确认文案写清「定时任务会停掉，定义文件还在磁盘上」
+  - 说明（与 CAO 的有意差异）：provider 下拉把**未安装的也列出来**并标「（未安装）」；CAO Web UI 的 CustomSelect 同样列出全部 provider（未安装的带「Not installed」副标题），区别是 CAO 把未安装的置成 disabled，MuseLoop 的 SwiftUI Picker 没法逐项置灰，所以保留可选
+  - 说明：flow 名按 CAO 的 `^[A-Za-z0-9_-]{1,64}$` 校验（**只认 ASCII**），客户端与服务端用同一套规则，避免客户端放行、服务端才拒
   - 缺：展开的详情面板（定义文件路径与提示词正文）
 - [ ] `components/HealthCard.tsx` — 未复刻
   - 现状：没有任何界面读 `GET /health`。传输层有 `app/Sources/MuseLoopKit/Backend/CAOHealth.swift`，界面没有接。

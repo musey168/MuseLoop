@@ -154,6 +154,18 @@ enum WorkflowInputFormSelfCheck {
         payload["pendingPlanID"] = pending.planID
         payload["pendingInputs"] = CAOWorkflowInputForm.summary(of: pending.inputs)
 
+        // 反向对照：入参没改，待批的计划就还作数（不能清掉）。
+        //
+        // 这一条是给「入参没改就不清计划」兜底的：如果 inputsMatch 哪天退化成恒假
+        // （永远说不匹配），上面的「改了入参就作废」照样会通过，但计划会在人没动
+        // 入参时也被清掉 —— 只有这条反向对照能把它露出来。
+        model.updateInputRow(id: scriptRow.id, value: tokenValue)
+        wait(until: { model.actionMessage != nil || model.pendingApproval == nil }, timeout: 10)
+        payload["pendingKeptWhenInputUnchanged"] = model.pendingApproval != nil
+        guard model.pendingApproval != nil else {
+            return failure("入参没改，待批的计划却被清掉了：" + (model.actionMessage ?? "无说明"))
+        }
+
         // 改了入参：那个待批的计划必须作废（批了也是批旧入参）。
         model.updateInputRow(id: scriptRow.id, value: tokenValue + "-CHANGED")
         wait(until: { model.pendingApproval == nil }, timeout: 20)

@@ -46,11 +46,11 @@ struct FlowCreateDraft: Equatable {
         if bareName.isEmpty {
             return "先给 flow 起个名字"
         }
-        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-"))
-        if !bareName.unicodeScalars.allSatisfy({ allowed.contains($0) }) {
-            return "flow 名只认字母、数字、下划线与短横线"
+        // 名字的规则与服务端同一套（CAOFlowName）：只认 ASCII 字母数字与 _ -。
+        if !bareName.unicodeScalars.allSatisfy({ CAOFlowName.allowedCharacters.contains($0) }) {
+            return "flow 名只认 A-Z a-z 0-9 _ -（CAO 的规则是 ^[A-Za-z0-9_-]{1,64}$）"
         }
-        if bareName.count > 64 {
+        if bareName.count > CAOFlowName.maxLength {
             return "flow 名最长 64 个字符（CAO 的规则是 1 到 64 个）"
         }
         if !CAOFlowSchedulePresets.isValidCronExpression(effectiveSchedule) {

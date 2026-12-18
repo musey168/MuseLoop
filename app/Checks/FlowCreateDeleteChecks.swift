@@ -39,6 +39,7 @@ enum FlowCreateDeleteChecks {
         runner.skip("删除 flow 会停掉定时任务", serverDown)
         runner.skip("provider 留空时按 CAO 的做法不传这个键", serverDown)
         runner.skip("flow 名按 CAO 的规则校验长度", serverDown)
+        runner.skip("flow 名按 CAO 的规则只认 ASCII", serverDown)
         runner.skip("过滤不破坏现有列表", serverDown)
     }
 
@@ -220,6 +221,47 @@ enum FlowCreateDeleteChecks {
             let flows = try flowClient.fetchFlows()
             try require(
                 !flows.contains { $0.name == tooLong },
+                "被拦下的名字却留在了列表里"
+            )
+        }
+
+        // 验收标准 3.7：flow 名按 CAO 的规则只认 ASCII。
+        //
+        // CAO 的规则是 ^[A-Za-z0-9_-]{1,64}$ —— 只认 ASCII。客户端之前用
+        // CharacterSet.alphanumerics（把中文、café 的 é、数学字母都算成「字母数字」），
+        // 那些名字过了客户端那道关，服务端却按 ASCII 规则拒掉（POST /flows 回 404），
+        // 而且服务端先写 <name>.flow.md 再登记，拒绝时那个定义文件会留在磁盘上。
+        runner.check("flow 名按 CAO 的规则只认 ASCII") {
+            // 纯规则：ASCII 之外的一律不认。
+            try require(CAOFlowName.isValid("my-flow_1"), "ASCII 的名字被判成不合法")
+            try require(!CAOFlowName.isValid("测试flow"), "中文名被判成合法")
+            try require(!CAOFlowName.isValid("café"), "带重音字母的名字被判成合法")
+            try require(!CAOFlowName.isValid("flow name"), "带空格的名字被判成合法")
+            try require(!CAOFlowName.isValid(String(repeating: "a", count: 65)), "65 个字符被判成合法")
+
+            // 真走一次创建：客户端就该拦下（与服务端同一套规则），
+            // 不至于等服务端回 404 才发现 —— 服务端拒绝时定义文件已经落在磁盘上了。
+            let unicodeName = fixtureName("unicode") + "名"
+            do {
+                _ = try flowClient.createFlow(
+                    name: unicodeName,
+                    schedule: "0 * * * *",
+                    agentProfile: "reviewer",
+                    provider: "codex",
+                    promptTemplate: "Reply with exactly: PASS"
+                )
+                throw CheckFailure("非 ASCII 的 flow 名却建成了：" + unicodeName)
+            } catch let error as OperationError {
+                try require(
+                    error.cause.contains("ASCII"),
+                    "非 ASCII 名的失败原因没说要 ASCII：" + error.cause
+                )
+                print("      · 非 ASCII 的 flow 名在客户端就被拦下：" + error.cause)
+            }
+            // 失败的请求不该留下夹具。
+            let flows = try flowClient.fetchFlows()
+            try require(
+                !flows.contains { $0.name == unicodeName },
                 "被拦下的名字却留在了列表里"
             )
         }

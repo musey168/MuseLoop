@@ -1,5 +1,32 @@
 import Foundation
 
+/// flow 名的合法形状（与服务端同一套规则）。
+///
+/// CAO 的 flow_service.add_flow 用 `^[A-Za-z0-9_-]{1,64}$` 校验名字：
+/// **只认 ASCII** 的字母、数字、下划线与短横线，最长 64 个。
+/// 客户端与服务端用同一个判断，免得客户端放行、服务端才拒
+/// （服务端先写定义文件再登记，拒绝时那个文件会留在磁盘上）。
+public enum CAOFlowName {
+    /// 名字里允许的字符集：A-Z a-z 0-9 _ -
+    public static let allowedCharacters: CharacterSet = {
+        var set = CharacterSet()
+        set.insert(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
+        return set
+    }()
+
+    /// 名字最长多少个字符。
+    public static let maxLength = 64
+
+    /// 名字合不合法。
+    ///
+    /// 长度按 Swift 的 count 数（名字只含 ASCII，一个字符就是一个码点，
+    /// 与服务端按码点计的结果一致）。
+    public static func isValid(_ name: String) -> Bool {
+        guard !name.isEmpty, name.count <= maxLength else { return false }
+        return name.unicodeScalars.allSatisfy { allowedCharacters.contains($0) }
+    }
+}
+
 /// 一个 flow（按时间表自动触发的 agent 流程），对应 CAO 后端的 Flow 模型。
 ///
 /// 一个 flow 有这些事实：叫什么、按什么时间表跑、用哪个 profile 与 provider、
@@ -161,9 +188,17 @@ public struct CAOFlowListClient {
     ///
     /// CAO 会写一个 `<name>.flow.md` 定义文件并登记到数据库。
     ///
-    /// provider 留空时**不传这个键**：CAO 的请求模型只在字段缺失时才用自己的默认值
-    /// （空串会被判非法，回 422）。CAO Web UI 也是这么做的：下拉里选了第一个装好的
-    /// provider 就带上，没选就整个键不传。
+    /// provider 留空时**不传这个键**，理由是「服务端只在字段缺失时才用自己的默认值」
+    /// （CreateFlowRequest.provider 的默认值 kiro_cli 只在键缺失时生效；显式传一个值
+    /// 走的是校验，不是默认值）。把「不传这个键」当成拿到服务端的默认 provider 的
+    /// 唯一办法，两种情况下都不会错：
+    /// - 传空串在 CAO 2.5.5 上会被 CreateFlowRequest 的 validate_not_empty 拒掉
+    ///   （HTTP 422，detail: provider must not be empty），请求根本到不了 add_flow；
+    /// - 就算某一版没有这条非空校验，add_flow 读 frontmatter 时用的是
+    ///   `metadata.get("provider", DEFAULT_PROVIDER)` —— 键存在但值是空串时取到的
+    ///   仍是空串，会原样落库成一个 provider 为空的 flow（那个键缺失才给默认值）。
+    /// CAO Web UI 也是这么做的：下拉里选了第一个装好的 provider 就带上，没选就整个键不传
+    /// （web/src/components/FlowsPanel.tsx 的 `provider: provider || undefined`）。
     public func createFlow(
         name: String,
         schedule: String,
@@ -247,8 +282,16 @@ public struct CAOFlowListClient {
 
     /// 校验 flow 名。CAO 只认字母、数字、下划线与短横线（名字会变成文件名）。
     ///
-    /// 长度也对齐 CAO：flow_service.add_flow 的规则是 `^[A-Za-z0-9_-]{1,64}$`，
-    /// 超过 64 个字符 CAO 自己也会拒（名字进 frontmatter 与数据库列）。
+    /// 字符集与长度都对齐 CAO：flow_service.add_flow 的规则是
+    /// `^[A-Za-z0-9_-]{1,64}$` —— **只认 ASCII**（不是「Unicode 里的字母数字」）。
+    /// 之前客户端用的是 CharacterSet.alphanumerics，它把中文、café 的 é、数学字母
+    /// 都算成「字母数字」，这些名字过了客户端那道关，服务端却按 ASCII 规则拒掉
+    /// （POST /flows 回 404，detail: Invalid flow name ...），而且服务端是先写
+    /// `<name>.flow.md` 再登记，失败时那个定义文件会留在磁盘上。
+    /// 改成与服务端同一套规则（逐个 ASCII 码点比），客户端与服务端就不会有分歧。
+    ///
+    /// 长度也是同一个数：名字只含 ASCII，一个字符就是一个码点，
+    /// Swift 的 count（字素簇）与服务端按码点计的结果完全一致，没有差 1 的边界。
     private func validatedName(_ name: String) throws -> String {
         let bare = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !bare.isEmpty else {
@@ -259,13 +302,13 @@ public struct CAOFlowListClient {
                 cause: "没有选中 flow"
             )
         }
-        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-"))
+        let allowed = CAOFlowName.allowedCharacters
         guard bare.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
             throw OperationError(
                 location: "CAO flow 操作",
-                usage: "flow 名只含字母、数字、下划线与短横线",
+                usage: "flow 名只含 ASCII 字母、数字、下划线与短横线",
                 nextStep: "换一个名字再试",
-                cause: "flow 名里有不认识的字符：" + bare
+                cause: "flow 名里有 CAO 不认的字符（CAO 只认 A-Z a-z 0-9 _ -）：" + bare
             )
         }
         guard bare.count <= 64 else {
