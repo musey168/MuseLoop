@@ -1,15 +1,20 @@
 #!/bin/bash
 # 产出「拖到 Applications」的 DMG 安装包。
 #
+# 布局与背景完全照搬旧版 MuseLoop（musey168/MuseLoop-old 的
+# frontend/scripts/build-mac-dmg.mjs，源文件收录在 brand/assets/dmg/build-mac-dmg.mjs）：
+#   窗口 660x400、图标 128px、图标文字 12px
+#   MuseLoop.app 在 (170,184)、Applications 在 (490,184)
+#   背景图 brand/assets/dmg/background.png（1x）+ background@2x.png（1320x800）
+# 做法同样是直接写 .DS_Store，不依赖 Finder / AppleScript / GUI 会话。
+#
 # 用法：
 #   scripts/make-dmg.sh [MuseLoop.app 的路径]
 #
 # 环境变量：
-#   MUSELOOP_APP_PATH   待打包的 .app（默认 .build/package/MuseLoop.app）
-#   MUSELOOP_DMG_DIR    DMG 输出目录（默认 .build/package）
-#   MUSELOOP_NO_BOOTSTRAP=1  不自动安装 dmgbuild（缺了就退回朴素 DMG）
-#
-# 不修改 scripts/package-app.sh 的既有行为；本脚本只是额外产物。
+#   MUSELOOP_APP_PATH      待打包的 .app（默认 .build/package/MuseLoop.app）
+#   MUSELOOP_DMG_DIR       DMG 输出目录（默认 .build/package）
+#   MUSELOOP_NO_BOOTSTRAP=1 不自动安装 dmgbuild（缺了就退回朴素 DMG）
 
 set -euo pipefail
 
@@ -21,11 +26,31 @@ DMGBUILD_BIN="$VENV_DIR/bin/dmgbuild"
 APP_PATH="${1:-${MUSELOOP_APP_PATH:-$REPO_ROOT/.build/package/MuseLoop.app}}"
 OUT_DIR="${MUSELOOP_DMG_DIR:-$REPO_ROOT/.build/package}"
 
+# 旧版 DMG_LAYOUT（与 brand/assets/dmg/build-mac-dmg.mjs 一致）
+WINDOW_W=660
+WINDOW_H=400
+ICON_SIZE=128
+ICON_TEXT_SIZE=12
+APP_X=170
+APP_Y=184
+APPLICATIONS_X=490
+APPLICATIONS_Y=184
+
+BACKGROUND_1X="$REPO_ROOT/brand/assets/dmg/background.png"
+BACKGROUND_2X="$REPO_ROOT/brand/assets/dmg/background@2x.png"
+ICON_SRC_DIR="$REPO_ROOT/brand/assets/icons"
+
 if [[ ! -d "$APP_PATH" ]]; then
   echo "错误：找不到 App：$APP_PATH" >&2
   echo "先用 scripts/package-app.sh 打包，或用 MUSELOOP_APP_PATH 指定已有 .app" >&2
   exit 1
 fi
+for f in "$BACKGROUND_1X" "$BACKGROUND_2X"; do
+  if [[ ! -f "$f" ]]; then
+    echo "错误：缺少背景素材：$f" >&2
+    exit 1
+  fi
+done
 
 # 版本号：优先读 app/packaging/Info.plist，读不到就读 App 自带的 Info.plist
 VERSION=""
@@ -41,15 +66,12 @@ mkdir -p "$OUT_DIR" "$TOOLS_DIR/bin"
 DMG_PATH="$OUT_DIR/MuseLoop-$VERSION.dmg"
 WORK_DIR="$(mktemp -d "$TOOLS_DIR/dmg-work.XXXXXX")"
 STAGE_DIR="$WORK_DIR/stage"
-BACKGROUND="$WORK_DIR/background.png"
-WINDOW_W=660
-WINDOW_H=400
 
 echo "==> App：$APP_PATH"
 echo "==> 版本：$VERSION"
 echo "==> 输出：$DMG_PATH"
 
-# ---------- 1. 生成窗口背景图 ----------
+# ---------- 0. 工具 ----------
 ensure_dmgbuild() {
   [[ -x "$DMGBUILD_BIN" ]] && return 0
   [[ "${MUSELOOP_NO_BOOTSTRAP:-0}" == "1" ]] && return 1
@@ -66,34 +88,49 @@ ensure_dmgbuild() {
   [[ -x "$DMGBUILD_BIN" ]]
 }
 
-make_background() {
-  if [[ ! -x "$TOOLS_DIR/bin/make-dmg-background" ]]; then
-    echo "==> 编译背景图生成器（swiftc，不走 SwiftPM）"
-    swiftc "$REPO_ROOT/scripts/make-dmg-background.swift" -o "$TOOLS_DIR/bin/make-dmg-background"
-  fi
-  "$TOOLS_DIR/bin/make-dmg-background" "$BACKGROUND" "$WINDOW_W" "$WINDOW_H" 2
+# 卷图标 .VolumeIcon.icns：用品牌 App 图标现做一个 icns（旧版用的是同一张应用图标）
+make_volume_icon() {
+  local iconset="$WORK_DIR/VolumeIcon.iconset"
+  local icns="$WORK_DIR/VolumeIcon.icns"
+  mkdir -p "$iconset"
+  cp "$ICON_SRC_DIR/museloop-app-icon-16.png"   "$iconset/icon_16x16.png"
+  cp "$ICON_SRC_DIR/museloop-app-icon-32.png"   "$iconset/icon_16x16@2x.png"
+  cp "$ICON_SRC_DIR/museloop-app-icon-32.png"   "$iconset/icon_32x32.png"
+  cp "$ICON_SRC_DIR/museloop-app-icon-64.png"   "$iconset/icon_32x32@2x.png"
+  cp "$ICON_SRC_DIR/museloop-app-icon-128.png"  "$iconset/icon_128x128.png"
+  cp "$ICON_SRC_DIR/museloop-app-icon-256.png"  "$iconset/icon_128x128@2x.png"
+  cp "$ICON_SRC_DIR/museloop-app-icon-256.png"  "$iconset/icon_256x256.png"
+  cp "$ICON_SRC_DIR/museloop-app-icon-512.png"  "$iconset/icon_256x256@2x.png"
+  cp "$ICON_SRC_DIR/museloop-app-icon-512.png"  "$iconset/icon_512x512.png"
+  cp "$ICON_SRC_DIR/museloop-app-icon-1024.png" "$iconset/icon_512x512@2x.png"
+  iconutil -c icns "$iconset" -o "$icns"
+  echo "$icns"
 }
 
-# ---------- 2. 打包 ----------
+# ---------- 1. 打包 ----------
 build_with_dmgbuild() {
+  local volume_icon="$1"
   local settings="$WORK_DIR/settings.json"
   cat > "$settings" <<JSON
 {
   "title": "MuseLoop",
   "format": "UDZO",
   "filesystem": "HFS+",
-  "icon-size": 96,
-  "background": "$BACKGROUND",
+  "icon": "$volume_icon",
+  "icon-size": $ICON_SIZE,
+  "text-size": $ICON_TEXT_SIZE,
+  "background": "$BACKGROUND_1X",
   "window": {
     "position": { "x": 100, "y": 100 },
     "size": { "width": $WINDOW_W, "height": $WINDOW_H }
   },
   "contents": [
-    { "path": "$APP_PATH", "x": 170, "y": 210, "type": "file" },
-    { "path": "/Applications", "x": 490, "y": 210, "type": "link", "name": "Applications" }
+    { "path": "$APP_PATH", "x": $APP_X, "y": $APP_Y, "type": "file" },
+    { "path": "/Applications", "x": $APPLICATIONS_X, "y": $APPLICATIONS_Y, "type": "link", "name": "Applications" }
   ]
 }
 JSON
+  # dmgbuild 会把同目录的 background@2x.png 合并成一张 HiDPI TIFF（与旧版 electron-builder 同一机制）
   "$DMGBUILD_BIN" -s "$settings" "MuseLoop" "$DMG_PATH"
 }
 
@@ -105,12 +142,12 @@ build_plain() {
   hdiutil create -volname "MuseLoop" -srcfolder "$STAGE_DIR" -ov -format UDZO "$DMG_PATH"
 }
 
-if ensure_dmgbuild && command -v swiftc >/dev/null 2>&1; then
-  make_background
-  build_with_dmgbuild
+if ensure_dmgbuild; then
+  VOLUME_ICON="$(make_volume_icon)"
+  build_with_dmgbuild "$VOLUME_ICON"
   LAYOUT_MODE="dmgbuild"
 else
-  echo "警告：未找到 $DMGBUILD_BIN 或 swiftc，走朴素 DMG" >&2
+  echo "警告：未找到 ${DMGBUILD_BIN}，走朴素 DMG" >&2
   build_plain
   LAYOUT_MODE="plain"
 fi
@@ -118,7 +155,7 @@ fi
 echo "==> 布局模式：$LAYOUT_MODE"
 ls -lh "$DMG_PATH"
 
-# ---------- 3. 校验 ----------
+# ---------- 2. 校验 ----------
 VERIFY_MOUNT="$(mktemp -d /tmp/museloop-dmg-verify.XXXXXX)"
 cleanup() {
   hdiutil detach "$VERIFY_MOUNT" -quiet >/dev/null 2>&1 || true
@@ -136,9 +173,14 @@ test -L "$VERIFY_MOUNT/Applications" && readlink "$VERIFY_MOUNT/Applications"
 echo "==> codesign 校验"
 codesign --verify --strict --deep "$VERIFY_MOUNT/MuseLoop.app" && echo "codesign OK"
 if [[ "$LAYOUT_MODE" == "dmgbuild" ]]; then
-  echo "==> 背景图与 .DS_Store"
+  echo "==> 卷内背景图"
   ls -la "$VERIFY_MOUNT"
   test -e "$VERIFY_MOUNT/.DS_Store" && echo ".DS_Store 存在"
 fi
 hdiutil detach "$VERIFY_MOUNT" -quiet
+
+if [[ "$LAYOUT_MODE" == "dmgbuild" ]]; then
+  echo "==> 布局校验（旧版 checkMacDmgLayout 移植版）"
+  node "$REPO_ROOT/scripts/check-dmg-layout.mjs" "$DMG_PATH"
+fi
 echo "==> 全部校验通过"
