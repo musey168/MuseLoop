@@ -138,6 +138,10 @@ final class TerminalDetailModel: ObservableObject {
         // （连接管家那边已经写过 terminal.input.lossy 日志了，这里不重复写。）
         if let notice = TerminalInputNotice.notice(for: conversion) {
             inputNotice = notice
+        } else {
+            // 这一段是好的输入：把上一条「字节没原样送到」的提示撤掉
+            // （提示只对最近一次有问题的输入有效，不该一直挂着）。
+            inputNotice = nil
         }
         sentInputCount += 1
         queuedInputCount = coordinator.queuedFrameCount

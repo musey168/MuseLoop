@@ -86,6 +86,10 @@ public enum TerminalMapAnomalyKind: String, Sendable {
     case conflictingHCTerminal = "conflicting_hc_terminal"
     /// hc 里有 terminal，CAO 里却没有对应记录。
     case orphanHCTerminal = "orphan_hc_terminal"
+    /// hc 里有 terminal，但认不出它属于谁（没有 cao.session 标签，或拿不到本 CAO 的 cao.home）。
+    /// 这类**不算孤儿**：同一个 herdr-core 上别的 cao-server 的 terminal 也长这样，
+    /// 认不出来的时候当成孤儿就是误报。
+    case unknownOriginHCTerminal = "unknown_origin_hc_terminal"
     /// 对上了，但标签之间互相矛盾（session / 窗口 / 终端名对不上）。
     case labelMismatch = "label_mismatch"
 }
@@ -269,26 +273,66 @@ public enum TerminalMap {
 
         // CAO 已经删掉 session，但 hc 里的 terminal 还活着：报成孤儿（票 #51 第 4 条）。
         //
-        // 别的 cao-server 也往同一个 herdr-core 上建 terminal：那些不是我们的孤儿。
-        // 靠 cao.home 标签区分（CAO 建端时写的是自己 home 的哈希前 16 位）：
-        // 我们自己的 session 还在时，就拿它们的 cao.home 当作「我们这台」。
+        // 但「是我们的 terminal」这件事必须先确认，否则就是误报：
+        // 同一个 herdr-core 上别的 cao-server 建的 terminal 也带着 cao.managed=1，
+        // 它们不在本 CAO 的 session 名单里。区分靠 cao.home 标签
+        // （CAO 建端时写的是自己 home 的哈希前 16 位）。
+        //
+        // 三种归属分开处理：
+        // 1. cao.home 与我们这台一致 → 确定是我们的：CAO 那边 session 没了 → 孤儿；
+        // 2. cao.home 与我们这台不同 → 确定是别的 cao-server 的 → 不是我们的孤儿，不管；
+        // 3. 认不出来（这个 terminal 没有 cao.home，或本 CAO 当前没有在范围内的
+        //    terminal、拿不到自己的 cao.home）→ 归属不明，只标出来，不当成孤儿。
+        //    （本 CAO 一个活着的 session 都没有时 ourHome 是 nil，这一档必须走，
+        //    否则会把别的 cao-server 的 terminal 误报成我们的孤儿。）
         let ourHome = scopeTerminals
+            .filter { isLive($0) }
             .compactMap { $0.labels[HCTerminalLabels.home] }
             .first { !$0.isEmpty }
+            ?? scopeTerminals
+                .compactMap { $0.labels[HCTerminalLabels.home] }
+                .first { !$0.isEmpty }
         for terminal in staleSessionTerminals {
             guard isLive(terminal) else { continue }
             let home = terminal.labels[HCTerminalLabels.home] ?? ""
-            if let ourHome, !home.isEmpty, home != ourHome {
-                // 另一个 cao-server 建的 terminal：不是我们的孤儿，不管。
-                continue
-            }
             let session = terminal.labels[HCTerminalLabels.session] ?? ""
             let caoID = terminal.labels[HCTerminalLabels.terminalID] ?? ""
-            let sessionText = session.isEmpty ? "（没写 session 标签）" : session
+
+            // 没有 cao.session 标签：认不出它属于哪个 session，
+            // 更不能说「session 被删了」—— 单独归类成来源不明。
+            guard !session.isEmpty else {
+                anomalies.append(TerminalMapAnomaly(
+                    kind: .unknownOriginHCTerminal,
+                    message: "hc 的 terminal " + terminal.address
+                        + " 没有 cao.session 标签，认不出它属于哪个 session：来源不明，不当成孤儿",
+                    caoTerminalID: caoID.isEmpty ? nil : caoID,
+                    hcAddress: terminal.address
+                ))
+                continue
+            }
+
+            if let ourHome, !home.isEmpty {
+                guard home == ourHome else {
+                    // 另一个 cao-server 建的 terminal：不是我们的孤儿，不管。
+                    continue
+                }
+                anomalies.append(TerminalMapAnomaly(
+                    kind: .orphanHCTerminal,
+                    message: "hc 的 terminal " + terminal.address + " 属于 CAO 的 session「"
+                        + session + "」，但 CAO 里已经没有这个 session 了：session 被删了，终端还活着",
+                    caoTerminalID: caoID.isEmpty ? nil : caoID,
+                    hcAddress: terminal.address
+                ))
+                continue
+            }
+
+            // 归属不明：既没有 cao.home，也拿不到本 CAO 的 cao.home。
+            // 只标出来，不当成孤儿（否则会把别的 cao-server 的 terminal 误报成孤儿）。
             anomalies.append(TerminalMapAnomaly(
-                kind: .orphanHCTerminal,
+                kind: .unknownOriginHCTerminal,
                 message: "hc 的 terminal " + terminal.address + " 属于 CAO 的 session「"
-                    + sessionText + "」，但 CAO 里已经没有这个 session 了：session 被删了，终端还活着",
+                    + session + "」，但这个 session 不在本 CAO 的名单里，"
+                    + "而本 CAO 认不出自己的 cao.home：来源不明，不当成孤儿",
                 caoTerminalID: caoID.isEmpty ? nil : caoID,
                 hcAddress: terminal.address
             ))

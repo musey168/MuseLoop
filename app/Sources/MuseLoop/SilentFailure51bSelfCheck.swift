@@ -41,8 +41,14 @@ enum SilentFailure51bSelfCheck {
             succeeded = false
             payload["lossyError"] = "非法 UTF-8 的输入没有在界面上产生任何提示"
         }
-        // 正常输入不该弹提示。
-        // （用一个干净的数据源：提示是留在界面上的提醒，不会自己消失。）
+        // 下一次正常输入：上一条「字节没原样送到」的提示要撤掉（提示只对最近一次有效）。
+        model.sendInput(bytes: Array("中文".utf8))
+        payload["noticeClearedAfterGoodInput"] = model.inputNotice == nil
+        if model.inputNotice != nil {
+            succeeded = false
+            payload["noticeClearError"] = "下一次正常输入之后，旧的提示还挂着"
+        }
+        // 干净的数据源上，正常输入一开始就不该有提示。
         let cleanCoordinator = TerminalStreamCoordinator(terminalID: "00000001", client: client)
         let cleanModel = TerminalDetailModel(terminalID: "00000001", coordinator: cleanCoordinator)
         cleanModel.sendInput(bytes: Array("中文".utf8))
@@ -55,10 +61,14 @@ enum SilentFailure51bSelfCheck {
         coordinator.stop()
 
         // 2. 第 4 条：CAO 已删 session，hc 终端还活着 → 孤儿。
+        // （要带 cao.home：认得出是本 CAO 的 terminal 才算孤儿。）
         let mapping = TerminalMap.build(
-            caoTerminals: [],
+            caoTerminals: [
+                caoTerminal("aaaaaaaa", session: "s1", window: "w1")
+            ],
             hcTerminals: [
-                hcTerminal("t17", identifier: "aaaaaaaa", session: "s-gone", window: "w1", agentState: "working")
+                hcTerminal("t17", identifier: "aaaaaaaa", session: "s1", window: "w1", agentState: "idle", home: "home-ours"),
+                hcTerminal("t99", identifier: "bbbbbbbb", session: "s-gone", window: "w9", agentState: "working", home: "home-ours")
             ],
             scopeSessions: ["s1"]
         )
@@ -68,6 +78,23 @@ enum SilentFailure51bSelfCheck {
         if orphans.isEmpty {
             succeeded = false
             payload["orphanError"] = "CAO 已删 session 底下还活着的 hc terminal 没有被报成孤儿"
+        }
+
+        // 本 CAO 认不出自己的 cao.home 时，别把别的 cao-server 的 terminal 当成孤儿。
+        let foreign = TerminalMap.build(
+            caoTerminals: [],
+            hcTerminals: [
+                hcTerminal("t97", identifier: "dddddddd", session: "s-other", window: "w7", agentState: "working", home: "home-other")
+            ],
+            scopeSessions: ["s1"]
+        )
+        let foreignOrphans = foreign.anomalies.filter { $0.kind == .orphanHCTerminal }
+        payload["foreignOrphanCount"] = foreignOrphans.count
+        payload["unknownOriginCount"] = foreign.anomalies.filter { $0.kind == .unknownOriginHCTerminal }.count
+        if !foreignOrphans.isEmpty {
+            succeeded = false
+            payload["foreignOrphanError"] = "别的 cao-server 的 terminal 被误报成孤儿了："
+                + foreignOrphans.map { $0.message }.joined(separator: "；")
         }
 
         // 3. 第 5 条：并发请求的结果必须可靠。
@@ -112,7 +139,7 @@ enum SilentFailure51bSelfCheck {
         let session = TerminalStreamSession(
             request: URLRequest(url: URL(string: "ws://127.0.0.1:9/terminals/00000000")!)
         )
-        let outcome = session.sendReportingOutcome("排队里的输入")
+        let outcome = session.send(frame: "排队里的输入")
         payload["queuedOutcome"] = String(describing: outcome)
         payload["pendingFrameCount"] = session.pendingFrameCount
         if outcome != .queued {
@@ -140,22 +167,48 @@ enum SilentFailure51bSelfCheck {
         identifier: String,
         session: String,
         window: String,
-        agentState: String
+        agentState: String,
+        home: String? = nil
     ) -> HCTerminal {
+        var labels: [String: String] = [
+            HCTerminalLabels.managed: HCTerminalLabels.managedValue,
+            HCTerminalLabels.terminalID: identifier,
+            HCTerminalLabels.session: session,
+            HCTerminalLabels.window: window
+        ]
+        if let home {
+            labels[HCTerminalLabels.home] = home
+        }
         HCTerminal(
             address: address,
             name: HCTerminalLabels.terminalNamePrefix + identifier,
             state: "live",
             agentState: agentState,
             cwd: "/tmp",
-            labels: [
-                HCTerminalLabels.managed: HCTerminalLabels.managedValue,
-                HCTerminalLabels.terminalID: identifier,
-                HCTerminalLabels.session: session,
-                HCTerminalLabels.window: window
-            ],
+           labels: labels,
             argv: [],
             pid: nil
+        )
+    }
+
+    /// 造一条 CAO 的 terminal 记录。
+    private static func caoTerminal(
+        _ id: String,
+        session: String,
+        window: String
+    ) -> CAOTerminalSummary {
+        CAOTerminalSummary(
+            id: id,
+            sessionName: session,
+            windowName: window,
+            provider: "codex",
+            agentProfile: "developer",
+            description: nil,
+            model: nil,
+            workingDirectory: "/tmp",
+            lastActive: nil,
+            pendingInboxCount: 0,
+            status: .idle
         )
     }
 

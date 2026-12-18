@@ -175,7 +175,7 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
     ///
     /// 握手完成前调用也没关系：帧会排队，握手完成后按顺序补发。
     @discardableResult
-    public func sendInput(_ text: String) -> Bool {
+    public func sendInput(_ text: String) -> FrameOutcome {
         send(frame: TerminalControlFrame.input(text))
     }
 
@@ -200,24 +200,18 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
 
     /// 改服务端 PTY 的尺寸（协议帧 type=resize）。
     @discardableResult
-    public func sendResize(rows: Int, cols: Int) -> Bool {
+    public func sendResize(rows: Int, cols: Int) -> FrameOutcome {
         send(frame: TerminalControlFrame.resize(rows: rows, cols: cols))
-    }
-
-    /// 排队并发送一帧。
-    ///
-    /// - Returns: false 表示连接已经关了，这帧没发出去（调用方要自己兜住，别静默丢）。
-    @discardableResult
-    public func send(frame: String) -> Bool {
-        sendReportingOutcome(frame) != .rejected
     }
 
     /// 排队并发送一帧，并说清这一帧到底送出去没有。
     ///
-    /// 上层要记账（「送出多少帧」）时必须看这个返回值，不要看 `send(frame:)`：
-    /// 后者的 true 包含「只是排队」这种情况。
+    /// 以前这里返回 true/false，true 里混着「只是排队」这种情况，
+    /// 上层拿它记账就会把排队算成送到了（票 #51 第 6 条）。
+    /// 现在是三态：.delivered 才是真的送上线；.queued 是还在排队；
+    /// .rejected 是连接关了、这帧没送出去（调用方要自己兜住，别静默丢）。
     @discardableResult
-    public func sendReportingOutcome(_ frame: String) -> FrameOutcome {
+    public func send(frame: String) -> FrameOutcome {
         lock.lock()
         if closed {
             lock.unlock()

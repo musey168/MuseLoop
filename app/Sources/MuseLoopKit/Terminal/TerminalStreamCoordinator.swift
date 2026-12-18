@@ -373,7 +373,7 @@ public final class TerminalStreamCoordinator: @unchecked Sendable {
         // 补发断线期间排队的输入：按原顺序，每帧只发一次。
         framesLoop: for frame in frames {
             // 票 #51 第 6 条：只有「真的送上线」的那一帧才计入 deliveredFrames。
-            switch session.sendReportingOutcome(frame) {
+            switch session.send(frame: frame) {
             case .delivered:
                 lock.lock()
                 deliveredFrames += 1
@@ -542,7 +542,7 @@ public final class TerminalStreamCoordinator: @unchecked Sendable {
             // 这里必须先看 isOpen：握手还没完成时 session.send 会把帧排进 pendingFrames
             // 并返回 true —— 那是「排队」，不是「送到了」，以前就是这么被算错的。
             // 握手没完成的帧交给下面的 outbox，等连上以后统一补发并在那里记账。
-            if current.sendReportingOutcome(frame) == .delivered {
+            if current.send(frame: frame) == .delivered {
                 lock.lock()
                 deliveredFrames += 1
                 lock.unlock()

@@ -72,17 +72,20 @@ enum SilentFailure51bChecks {
 
     /// CAO 把 session 删了，hc 里的 terminal 还活着：这种终端以前被 scope 过滤
     /// 直接丢掉，谁都不知道它还在跑。现在必须报成孤儿。
+    ///
+    /// 但「是我们的 terminal」这件事要先确认：同一个 herdr-core 上别的 cao-server
+    /// 建的 terminal 也带 cao.managed=1，认错了就是误报。
     private static func checkDeletedSessionTerminalIsOrphan() throws {
-        // CAO 里只有 s1 这个 session；hc 里 t99 属于已经删掉的 s-gone，而且活着。
-        let result = TerminalMap.build(
+        // 形态一：本 CAO 的 terminal（cao.home 一致）挂在已经删掉的 session 下 → 孤儿。
+        let orphan = TerminalMap.build(
             caoTerminals: [caoTerminal("aaaaaaaa", session: "s1", window: "w1")],
             hcTerminals: [
-                hcTerminal("t17", identifier: "aaaaaaaa", session: "s1", window: "w1", agentState: "idle"),
-                hcTerminal("t99", identifier: "bbbbbbbb", session: "s-gone", window: "w9", agentState: "working")
+                hcTerminal("t17", identifier: "aaaaaaaa", session: "s1", window: "w1", agentState: "idle", home: "home-ours"),
+                hcTerminal("t99", identifier: "bbbbbbbb", session: "s-gone", window: "w9", agentState: "working", home: "home-ours")
             ],
             scopeSessions: ["s1"]
         )
-        let orphans = result.anomalies.filter { $0.kind == .orphanHCTerminal }
+        let orphans = orphan.anomalies.filter { $0.kind == .orphanHCTerminal }
         try require(
             !orphans.isEmpty,
             "CAO 已经删掉的 session 底下还活着的 hc terminal 没有被报成孤儿"
@@ -96,20 +99,27 @@ enum SilentFailure51bChecks {
             "孤儿提示里没写清是哪个 session 没的：" + orphans.map { $0.message }.joined(separator: "；")
         )
 
-        // 反向确认一：已经结束（不活着）的 terminal 不算问题。
-        let finished = TerminalMap.build(
+        // 形态二：本 CAO 拿不到自己的 cao.home（没有在范围内的 terminal）时，
+        // 别的 cao-server 的 terminal 不能被当成我们的孤儿 → 归类成来源不明。
+        let ownerUnknown = TerminalMap.build(
             caoTerminals: [],
             hcTerminals: [
-                hcTerminal("t98", identifier: "cccccccc", session: "s-gone", window: "w8", agentState: "done", live: false)
+                hcTerminal("t97", identifier: "dddddddd", session: "s-other", window: "w7", agentState: "working", home: "home-other")
             ],
             scopeSessions: ["s1"]
         )
         try require(
-            finished.anomalies.filter { $0.kind == .orphanHCTerminal }.isEmpty,
-            "已经结束的 terminal 被报成孤儿了（这种不算问题）"
+            ownerUnknown.anomalies.filter { $0.kind == .orphanHCTerminal }.isEmpty,
+            "本 CAO 认不出自己的 cao.home 时，别的 cao-server 的 terminal 被误报成孤儿了："
+                + ownerUnknown.anomalies.map { $0.message }.joined(separator: "；")
+        )
+        let unknownOrigins = ownerUnknown.anomalies.filter { $0.kind == .unknownOriginHCTerminal }
+        try require(
+            unknownOrigins.contains { $0.hcAddress == "t97" },
+            "归属不明的 terminal 没被标成来源不明：" + ownerUnknown.anomalies.map { $0.message }.joined(separator: "；")
         )
 
-        // 反向确认二：别的 cao-server 建的 terminal 不是我们的孤儿。
+        // 形态三：ourHome 已知，但这个 terminal 的 cao.home 不同 → 确定是别的 cao-server 的。
         let otherServer = TerminalMap.build(
             caoTerminals: [caoTerminal("aaaaaaaa", session: "s1", window: "w1")],
             hcTerminals: [
@@ -124,8 +134,48 @@ enum SilentFailure51bChecks {
                 + otherServer.anomalies.map { $0.message }.joined(separator: "；")
         )
 
-        print("      · CAO 删掉 session 后还活着的 hc terminal（t99）被报成了孤儿；结束的与别家的不算")
+        // 形态四：没有 cao.session 标签 → 归类成来源不明，不能说「session 被删了」。
+        let noSessionLabel = TerminalMap.build(
+            caoTerminals: [caoTerminal("aaaaaaaa", session: "s1", window: "w1")],
+            hcTerminals: [
+                hcTerminal("t17", identifier: "aaaaaaaa", session: "s1", window: "w1", agentState: "idle", home: "home-ours"),
+                hcTerminal("t96", identifier: "eeeeeeee", session: nil, window: "w6", agentState: "working", home: "home-ours")
+            ],
+            scopeSessions: ["s1"]
+        )
+        try require(
+            noSessionLabel.anomalies.filter { $0.kind == .orphanHCTerminal }.isEmpty,
+            "没有 cao.session 标签的 terminal 被报成孤儿了："
+                + noSessionLabel.anomalies.map { $0.message }.joined(separator: "；")
+        )
+        let noSessionUnknown = noSessionLabel.anomalies.filter { $0.kind == .unknownOriginHCTerminal }
+        try require(
+            noSessionUnknown.contains { $0.hcAddress == "t96" },
+            "没有 cao.session 标签的 terminal 没被归类成来源不明："
+                + noSessionLabel.anomalies.map { $0.message }.joined(separator: "；")
+        )
+        try require(
+            !noSessionUnknown.contains { $0.message.contains("session 被删了") },
+            "没有 cao.session 标签的 terminal 被说成「session 被删了」："
+                + noSessionUnknown.map { $0.message }.joined(separator: "；")
+        )
+
+        // 形态五：已经结束（不活着）的 terminal 不算问题。
+        let finished = TerminalMap.build(
+            caoTerminals: [],
+            hcTerminals: [
+                hcTerminal("t98", identifier: "cccccccc", session: "s-gone", window: "w8", agentState: "done", live: false)
+            ],
+            scopeSessions: ["s1"]
+        )
+        try require(
+            finished.anomalies.filter { $0.kind == .orphanHCTerminal }.isEmpty,
+            "已经结束的 terminal 被报成孤儿了（这种不算问题）"
+        )
+
+        print("      · session 被删的自家 terminal 报成孤儿；归属不明与别家 cao-server 的不算孤儿")
     }
+
 
     // MARK: - 第 5 条：HTTP 出口的并发
 
@@ -190,7 +240,7 @@ enum SilentFailure51bChecks {
         )
 
         try require(!session.isOpen, "连不上的终端会话居然报「已连接」")
-        let outcome = session.sendReportingOutcome("排队里的输入")
+        let outcome = session.send(frame: "排队里的输入")
         try requireEqual(outcome, .queued, "握手没完成时这一帧的结果")
         try requireEqual(session.pendingFrameCount, 1, "排队中的帧数")
 
@@ -243,7 +293,7 @@ enum SilentFailure51bChecks {
     private static func hcTerminal(
         _ address: String,
         identifier: String,
-        session: String,
+        session: String?,
         window: String,
         agentState: String = "idle",
         name: String? = nil,
@@ -253,9 +303,12 @@ enum SilentFailure51bChecks {
         var labels: [String: String] = [
             HCTerminalLabels.managed: HCTerminalLabels.managedValue,
             HCTerminalLabels.terminalID: identifier,
-            HCTerminalLabels.session: session,
             HCTerminalLabels.window: window
         ]
+        // session 传 nil 就是「这个 terminal 没有 cao.session 标签」。
+        if let session {
+            labels[HCTerminalLabels.session] = session
+        }
         if let home {
             labels[HCTerminalLabels.home] = home
         }
