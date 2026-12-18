@@ -59,6 +59,11 @@ struct MuseLoopChecksMain {
             ExecFileChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--design-foundation") {
+            // 只跑设计底座（票 #56）的检查：主题系统、共享组件、离屏渲染。
+            DesignFoundationChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--guard-cases") {
             // 只跑拦事故用例与静默失败专项的检查（票 #48）。
             GuardCaseChecks.run(runner)
@@ -294,6 +299,8 @@ struct MuseLoopChecksMain {
             UIPresetsChecks.run(runner)
             exit(runner.report())
         }
+        // 票 #56：设计底座（主题系统 + 共享组件 + 离屏渲染入口）。
+        DesignFoundationChecks.run(runner)
         BrandPaletteChecks.run(runner)
         AppPackagingChecks.run(runner)
         // 票 #3 的 daemon 检查与票 #5 的日志检查都要保留：两边都是真实行为检查。

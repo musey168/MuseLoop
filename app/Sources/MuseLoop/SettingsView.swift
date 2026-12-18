@@ -21,6 +21,7 @@ struct SettingsView: View {
                 if let message = model.message {
                     messageBanner(message)
                 }
+                appearanceSection
                 agentSection
                 memorySection
                 skillSection
@@ -59,6 +60,13 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
         .background(palette.color(for: .white))
+    }
+
+    // MARK: - 外观
+
+    /// 明暗偏好与命名主题（票 #56 的设计底座）。
+    private var appearanceSection: some View {
+        AppearanceSection()
     }
 
     // MARK: - agent 目录

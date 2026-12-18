@@ -20,10 +20,12 @@ final class CheckRunner {
             try body()
             passed += 1
             print("PASS  \(name)")
+            fflush(stdout)
         } catch {
             let message = "\(error)"
             failures.append("\(name)：\(message)")
             print("FAIL  \(name)：\(message)")
+            fflush(stdout)
         }
     }
 
@@ -31,6 +33,7 @@ final class CheckRunner {
     func skip(_ name: String, _ reason: String) {
         skipped.append(name)
         print("SKIP  \(name)：\(reason)")
+        fflush(stdout)
     }
 
     /// 汇总结果并返回进程退出码。
