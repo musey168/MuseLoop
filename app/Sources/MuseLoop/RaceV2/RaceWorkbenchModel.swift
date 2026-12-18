@@ -128,6 +128,18 @@ public final class RaceWorkbenchModel: ObservableObject {
     /// 计划读取失败说明。
     @Published public private(set) var planErrorMessage: String?
 
+    /// 状态条与侧栏底部显示的服务器地址（真实 baseURL，不是写死的）。
+    public var serverLabel: String {
+        let url = client.baseURL
+        if let host = url.host {
+            if let port = url.port {
+                return host + ":" + String(port)
+            }
+            return host
+        }
+        return url.absoluteString
+    }
+
     /// 界面上显示的行（terminal 一行）。
     public var items: [RaceWorkItem] {
         terminals.map { terminal in
@@ -148,9 +160,6 @@ public final class RaceWorkbenchModel: ObservableObject {
             )
         }
     }
-
-    /// 界面上显示的 cao-server 地址（真实 client 的地址，不写死端口）。
-    public var serverAddress: String { client.baseURL.absoluteString }
 
     /// 需要用户处理的条数（等你 + 待你看 + 失败）。
     public var attentionCount: Int {

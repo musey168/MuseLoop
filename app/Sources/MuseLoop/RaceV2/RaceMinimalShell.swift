@@ -129,6 +129,8 @@ struct RaceMinimalShell: View {
     }()
     @State private var showsNewSession = false
     @State private var showsPalette = ProcessInfo.processInfo.environment["MUSELOOP_START_PALETTE"] == "1"
+    /// 窗口窄到放不下三栏时收成两栏（侧栏 + 内容），检视器收起。
+    @State private var isNarrow = false
     @StateObject private var newSessionModel = NewSessionModel()
     @State private var inspectorTab: RaceInspectorView.RaceInspectorTab = {
         // 验收开关：MUSELOOP_START_INSPECTOR=overview|receipt|approval。
@@ -152,18 +154,12 @@ struct RaceMinimalShell: View {
     }
 
     public var body: some View {
-        NavigationSplitView {
-            sidebar
-        } content: {
-            content
-                .navigationTitle(tab.rawValue)
-                .navigationSubtitle(tab.duty)
-                .toolbar { toolbarContent }
-        } detail: {
-            RaceInspectorView(model: model, theme: theme, tab: $inspectorTab)
-                .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
-        }
-        .environment(\.colorScheme, theme.mode == .dark ? .dark : .light)
+        shellContent
+            .navigationTitle(tab.rawValue)
+            .navigationSubtitle(tab.duty)
+            .background { widthWatcher }
+            .background { shortcutButtons }
+            .environment(\.colorScheme, theme.mode == .dark ? .dark : .light)
         .overlay {
             if showsPalette {
                 RaceCommandPaletteOverlay(
@@ -184,6 +180,82 @@ struct RaceMinimalShell: View {
             }
             .frame(minWidth: 520, minHeight: 360)
         }
+    }
+
+    /// 宽窗口三栏、窄窗口两栏（拆成两个独立表达式，避免类型检查超时）。
+    @ViewBuilder
+    private var shellContent: some View {
+        if isNarrow {
+            narrowShell
+        } else {
+            wideShell
+        }
+    }
+
+    /// 窄窗口：侧栏 + 内容，检视器收起。
+    private var narrowShell: some View {
+        NavigationSplitView {
+            sidebar
+        } detail: {
+            contentColumn
+        }
+    }
+
+    /// 宽窗口：侧栏 + 内容 + 检视器。
+    private var wideShell: some View {
+        NavigationSplitView {
+            sidebar
+        } content: {
+            contentColumn
+        } detail: {
+            inspectorColumn
+        }
+    }
+
+    /// 内容列：当前页签的内容 + 工具条。
+    private var contentColumn: some View {
+        content
+            .toolbar { toolbarContent }
+    }
+
+    /// 检视器列：概览 / 回执 / 审批。
+    private var inspectorColumn: some View {
+        RaceInspectorView(model: model, theme: theme, tab: $inspectorTab)
+            .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
+    }
+
+    /// 监听窗口宽度：< 1200 就收成两栏。
+    private var widthWatcher: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear { applyWidth(proxy.size.width) }
+                .onChange(of: proxy.size.width) { width in applyWidth(width) }
+        }
+    }
+
+    /// 宽度变化时决定收不收检视器。
+    private func applyWidth(_ width: CGFloat) {
+        let narrow = width < 1200
+        if isNarrow != narrow {
+            isNarrow = narrow
+        }
+    }
+
+    /// 键盘可达：⌘1…⌘3 切页签，⌘K 命令面板，⌘N 新建会话，⌘R 刷新。
+    private var shortcutButtons: some View {
+        Group {
+            ForEach(Array(RaceMinimalTab.allCases.enumerated()), id: \.element.id) { index, item in
+                Button("") { tab = item }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+            }
+            Button("") { showsNewSession = true }
+                .keyboardShortcut("n", modifiers: .command)
+            Button("") { Task { await model.refreshAsync() } }
+                .keyboardShortcut("r", modifiers: .command)
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     // MARK: 侧栏
@@ -216,8 +288,8 @@ struct RaceMinimalShell: View {
                     .fill(model.errorMessage == nil ? theme.review : theme.failure)
                     .frame(width: 6, height: 6)
                 Text(model.errorMessage == nil
-                     ? "session " + String(model.sessions.count) + " · terminal " + String(model.terminals.count)
-                     : "连不上 cao-server")
+                     ? model.serverLabel + " · session " + String(model.sessions.count)
+                     : "连不上 " + model.serverLabel)
                     .font(RaceTheme.TypeScale.caption)
                     .foregroundColor(model.errorMessage == nil ? theme.mutedForeground : theme.failure)
                 Spacer(minLength: 0)
@@ -288,7 +360,8 @@ struct RaceMinimalShell: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// 会话列表：加载中 / 失败 / 有数据，三种状态各有设计。
+    /// 会话列表：加载中自己画；空态与错误态交给 RaceAttentionView
+    /// （那里已经接上旧 MuseLoop 吉祥物，错误态标题是「连不上 cao-server」）。
     @ViewBuilder
     private var sessionsContent: some View {
         if model.isLoading && model.terminals.isEmpty {
@@ -296,16 +369,7 @@ struct RaceMinimalShell: View {
                 theme: theme,
                 symbol: "arrow.triangle.2.circlepath",
                 title: "正在读 cao-server",
-                detail: "从 " + model.serverAddress + " 读 session 与 terminal。"
-            )
-        } else if model.errorMessage != nil && model.terminals.isEmpty {
-            RaceStateBlock(
-                theme: theme,
-                symbol: "exclamationmark.triangle",
-                title: "读不到 cao-server",
-                detail: (model.errorMessage ?? "") + "\n\n下一步：确认 cao-server 在跑，然后点「重新连接」。",
-                actionTitle: "重新连接",
-                action: { Task { await model.refreshAsync() } }
+                detail: "从 " + model.serverLabel + " 读 session 与 terminal。"
             )
         } else {
             RaceAttentionView(model: model, theme: theme, showsToolbar: false)

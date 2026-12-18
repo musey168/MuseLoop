@@ -586,18 +586,10 @@ struct MuseLoopApp: App {
                         // 拿到真正的 NSWindow，才能记位置与恢复位置。
                         WindowAccessor { window in
                             layout.attach(to: window)
-                            // 验收开关：MUSELOOP_WINDOW_SIZE=宽x高 固定窗口尺寸（窄窗口截图用）。
-                            if let raw = ProcessInfo.processInfo.environment["MUSELOOP_WINDOW_SIZE"],
-                               !raw.isEmpty {
-                                let parts = raw.split(separator: "x").compactMap { Double($0) }
-                                if parts.count == 2, parts[0] > 0, parts[1] > 0 {
-                                    var frame = window.frame
-                                    frame.size = NSSize(width: parts[0], height: parts[1])
-                                    window.setFrame(frame, display: true)
-                                }
-                            } else if layout.restoredFrame == nil {
-                                // 没有存过窗口尺寸：给一个能同时放下「侧栏 + 内容 + 检视器」三栏的
-                                // 默认尺寸。系统默认宽度放不下三栏，SwiftUI 会把侧栏收起来。
+                            // 没有存过窗口尺寸：给一个能同时放下「侧栏 + 内容 + 检视器」三栏的
+                            // 默认尺寸。系统默认宽度放不下三栏，SwiftUI 会把侧栏收起来。
+                            // （MUSELOOP_WINDOW_SIZE 由 WindowLifecycle 处理。）
+                            if layout.restoredFrame == nil {
                                 var frame = window.frame
                                 frame.size = NSSize(width: 1400, height: 860)
                                 window.setFrame(frame, display: true)
