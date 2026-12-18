@@ -16,11 +16,16 @@ final class SplitWorkspaceModel: ObservableObject {
     @Published private(set) var layout: SplitLayout = .empty
     /// 可打开的 terminal 清单（来自会话列表）。
     @Published private(set) var terminals: [CAOTerminalSummary] = []
+    /// 每格当前的输入提示（票 #51 第 2 条：字节没原样送到时的提醒）。
+    /// 键是 terminal 标识，值是要显示的那句话。
+    @Published private(set) var inputNotices: [String: String] = [:]
 
     /// 画面宿主池：切换布局时画面不销毁，历史内容留着。
     let pool = TerminalHostPool()
     /// 每个 terminal 的连接与字节缓冲。
     private var sessions: [String: TerminalDetailModel] = [:]
+    /// 订阅各连接的输入提示（提示变了要能立刻显示出来）。
+    private var cancellables: Set<AnyCancellable> = []
     private let logger: Logger
 
     init(logger: Logger = .shared) {
@@ -95,6 +100,15 @@ final class SplitWorkspaceModel: ObservableObject {
         if let existing = sessions[terminal.id] { return existing }
         let model = TerminalDetailModel(terminalID: terminal.id)
         sessions[terminal.id] = model
+        // 票 #51 第 2 条：这一格的输入有字节没原样送到时，要把提示显示出来。
+        // 数据源是各连接自己的模型，这里订阅一下它的提示变化（否则格子不会刷新）。
+        model.$inputNotice
+            .sink { [weak self] notice in
+                Task { @MainActor [weak self] in
+                    self?.inputNotices[terminal.id] = notice
+                }
+            }
+            .store(in: &cancellables)
         let host = pool.host(for: terminal.id)
         // 字节来源：连接收到的字节交给画面宿主，宿主喂进终端视图。
         host.pendingBytes = { [weak model] in

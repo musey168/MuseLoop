@@ -74,6 +74,11 @@ struct MuseLoopChecksMain {
             TerminalMapChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--silent-failure-51b") {
+            // 只跑票 #51 静默失败专项的第 2、4、5、6 条。
+            SilentFailure51bChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--terminal-perf") {
             // 只跑终端流性能基线（票 #17）。
             TerminalPerfChecks.run(runner)
@@ -288,6 +293,8 @@ struct MuseLoopChecksMain {
         ExecFileChecks.run(runner)
         // 票 #44 的终端映射检查也是真实行为检查，一并保留。
         TerminalMapChecks.run(runner)
+        // 票 #51 第 2、4、5、6 条：静默失败专项（非法 UTF-8 提示、孤儿终端、HTTP 并发、帧的记账）。
+        SilentFailure51bChecks.run(runner)
         // 票 #47 的模板与 keep 检查也是真实行为检查，一并保留。
         TemplatesKeepChecks.run(runner)
         CodexLoginChecks.run(runner)
