@@ -305,6 +305,22 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--health-card-check") {
+            // 无界面跑一遍系统页的 health 面板（票 #52 B1）：真探 cao-server，再探一个没人听的端口。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = HealthCardSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--ui-presets-check") {
+            // 无界面跑一遍站点只读预设（票 #52 B12）：真读 ui-presets.json、真填输入框、真发起安装。
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let outcome = UIPresetsSelfCheck.run()
+            print(outcome.json)
+            exit(outcome.passed ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--workflow-list-check") {
             // 无界面读一遍 workflow 与运行：打印真实状态后退出。
             do {

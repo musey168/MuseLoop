@@ -31,20 +31,29 @@ final class TaskDeliveryModel: ObservableObject {
     @Published private(set) var isWatching = false
     /// 提示词预设（票 #38）：常用的任务原文，一键填进任务输入框。
     @Published private(set) var presets: [PromptPreset] = []
+    /// 站点只读预设（票 #52 B12）：部署方在 ui-presets.json 里给的提示词。
+    /// 与本地预设并列显示，只读：不能改也不能删。
+    @Published private(set) var sitePresets: [CAOUIPromptPreset] = []
+    /// 正在读站点只读预设。
+    @Published private(set) var isLoadingSitePresets = false
 
     private let listClient: CAOSessionListClient
     private let delivery: CAOTaskDelivery
     /// 预设存在 App 状态里（不进 CAO）。
     private let presetStore: PromptPresetStore
+    /// 站点只读预设的来源。
+    private let presetsClient: CAOUIPresetsClient
 
     init(
         listClient: CAOSessionListClient = CAOSessionListClient(),
         delivery: CAOTaskDelivery = CAOTaskDelivery(),
-        presetStore: PromptPresetStore = PromptPresetStore()
+        presetStore: PromptPresetStore = PromptPresetStore(),
+        presetsClient: CAOUIPresetsClient = CAOUIPresetsClient()
     ) {
         self.listClient = listClient
         self.delivery = delivery
         self.presetStore = presetStore
+        self.presetsClient = presetsClient
     }
 
     /// 能不能发：有目标、有文字、不在发送中。
@@ -86,6 +95,23 @@ final class TaskDeliveryModel: ObservableObject {
     /// 读一遍预设（App 状态）。
     func loadPresets() {
         presets = presetStore.load()
+        loadSitePresets()
+    }
+
+    /// 读一遍站点只读预设。
+    ///
+    /// 读不到就当没有（不报错、不拦界面）：这个文件平时就不在服务端。
+    /// 在后台线程读，界面不会被网络卡住。
+    func loadSitePresets() {
+        isLoadingSitePresets = true
+        let client = self.presetsClient
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let presets = client.fetch().prompts
+            DispatchQueue.main.async {
+                self?.sitePresets = presets
+                self?.isLoadingSitePresets = false
+            }
+        }
     }
 
     /// 把一条预设填进任务输入框。
@@ -98,6 +124,19 @@ final class TaskDeliveryModel: ObservableObject {
             "prompt_preset.insert",
             "把提示词预设填进了任务输入框",
             fields: ["subject": "prompt-preset", "chars": String(preset.text.count)]
+        )
+    }
+
+    /// 把一条站点只读预设填进任务输入框。
+    ///
+    /// 内容和本地预设一样原样填入：多行、引号、中文都不改写。
+    func insertSitePreset(_ preset: CAOUIPromptPreset) {
+        taskText = preset.text
+        Logger.shared.log(
+            .info,
+            "prompt_preset.insert_site",
+            "把站点只读预设填进了任务输入框",
+            fields: ["subject": "prompt-preset-site", "chars": String(preset.text.count)]
         )
     }
 

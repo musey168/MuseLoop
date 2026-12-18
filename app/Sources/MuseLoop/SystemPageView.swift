@@ -4,7 +4,7 @@ import MuseLoopKit
 /// 系统页：承载 CAO 命令行独有能力的那一页。
 ///
 /// 这些能力在 cao-server 里没有 HTTP 路由，只能起 cao 子进程跑。
-/// 页面分八块：只读命令、信息、运维、fleet、shell 编排、环境变量、配置、本地启动决定。
+/// 页面分九块：只读命令、信息、健康、运维、fleet、shell 编排、环境变量、配置、本地启动决定。
 /// 能写的都真落盘；失败时退出码与 stderr 原文都摆在台面上；
 /// 危险操作（关停、初始化、更新、释放 worker、删 terminal）先要用户确认。
 @MainActor
@@ -15,6 +15,8 @@ struct SystemPageView: View {
         case commands
         /// 编排信息。
         case info
+        /// 只读 health 面板（票 #52 B1）。
+        case health
         /// 关停、初始化、更新。
         case operations
         /// fleet 里的 worker。
@@ -34,6 +36,7 @@ struct SystemPageView: View {
             switch self {
             case .commands: return "命令"
             case .info: return "信息"
+            case .health: return "健康"
             case .operations: return "运维"
             case .fleet: return "fleet"
             case .orchestration: return "shell"
@@ -49,6 +52,8 @@ struct SystemPageView: View {
     @ObservedObject var opsModel: SystemOpsModel
     @ObservedObject var fleetModel: FleetWorkerModel
     @ObservedObject var orchestrationModel: ShellOrchestrationModel
+    /// 只读 health 面板的数据源。
+    @ObservedObject var healthModel: HealthPanelModel
     @State private var tab: Tab = .commands
     private let palette: BrandPalette
 
@@ -58,6 +63,7 @@ struct SystemPageView: View {
         opsModel: SystemOpsModel? = nil,
         fleetModel: FleetWorkerModel? = nil,
         orchestrationModel: ShellOrchestrationModel? = nil,
+        healthModel: HealthPanelModel? = nil,
         palette: BrandPalette? = nil
     ) {
         self.model = model
@@ -65,6 +71,7 @@ struct SystemPageView: View {
         self.opsModel = opsModel ?? SystemOpsModel()
         self.fleetModel = fleetModel ?? FleetWorkerModel()
         self.orchestrationModel = orchestrationModel ?? ShellOrchestrationModel()
+        self.healthModel = healthModel ?? HealthPanelModel()
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
@@ -87,6 +94,12 @@ struct SystemPageView: View {
                 }
             case .info:
                 SystemInfoPane(model: opsModel, palette: palette)
+            case .health:
+                HealthPanelView(model: healthModel, palette: palette)
+                    .onAppear {
+                        // 进这一页先探一次：面板不能空着等人点。
+                        healthModel.refresh()
+                    }
             case .operations:
                 SystemOperationsPane(model: opsModel, palette: palette)
             case .fleet:

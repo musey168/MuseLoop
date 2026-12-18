@@ -10,17 +10,21 @@ struct ProfileTemplateInstallView: View {
     private let palette: BrandPalette
     /// 装成功后的回调：外层据此刷新列表。
     var onInstalled: (CAOProfileInstallResult) -> Void = { _ in }
+    /// 站点一键装成功后的回调：外层据此刷新列表（弹窗不收）。
+    var onSiteInstalled: (CAOProfileInstallResult) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
 
     init(
         model: ProfileTemplateInstallModel,
         palette: BrandPalette? = nil,
-        onInstalled: @escaping (CAOProfileInstallResult) -> Void = { _ in }
+        onInstalled: @escaping (CAOProfileInstallResult) -> Void = { _ in },
+        onSiteInstalled: @escaping (CAOProfileInstallResult) -> Void = { _ in }
     ) {
         self.model = model
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
         self.onInstalled = onInstalled
+        self.onSiteInstalled = onSiteInstalled
     }
 
     var body: some View {
@@ -28,6 +32,8 @@ struct ProfileTemplateInstallView: View {
             Text("从模板安装 profile")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
+
+            siteInstallRow
 
             pickerRow(title: "模板") {
                 Picker("", selection: Binding(
@@ -133,7 +139,50 @@ struct ProfileTemplateInstallView: View {
                 onInstalled(result)
                 dismiss()
             }
+            // 站点一键装成功只刷新列表，弹窗留着（可以连着点几个）。
+            model.onSiteInstalled = { result in
+                onSiteInstalled(result)
+            }
             model.loadTemplates()
+        }
+    }
+
+    /// 站点提供的一键安装：一排 chip，点一下就装。
+    ///
+    /// 这一栏是只读的：chip 来自部署方给的 ui-presets.json，
+    /// 界面只能点它，不能改它；服务端没有这个文件时整栏都不出现。
+    @ViewBuilder
+    private var siteInstallRow: some View {
+        if !model.siteInstalls.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("站点一键安装")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(palette.color(for: .brandBlue))
+                    Text("只读")
+                        .font(.system(size: 10))
+                        .foregroundColor(palette.color(for: .muted))
+                }
+                HStack(spacing: 6) {
+                    ForEach(model.siteInstalls) { preset in
+                        Button {
+                            model.installSitePreset(preset)
+                        } label: {
+                            Text(preset.label)
+                                .font(.system(size: 11))
+                        }
+                        .buttonStyle(.plain)
+                        .help(preset.source)
+                        .disabled(model.isBusy)
+                    }
+                }
+                if let message = model.siteInstallMessage {
+                    Text(message)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .ink))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 
