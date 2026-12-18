@@ -209,6 +209,16 @@ struct MuseLoopChecksMain {
             AppLifecycleChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--state-cue") {
+            // 只跑状态三通道的检查（票 #52 B6）。
+            StateCueChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--crash-guard") {
+            // 只跑 App 级崩溃兜底的检查（票 #52 B7）。
+            CrashGuardChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--inbox") {
             // 只跑收件箱与回执的检查（票 #20）。
             InboxChecks.run(runner)
@@ -314,6 +324,10 @@ struct MuseLoopChecksMain {
         CAOTUIChecks.run(runner)
         // 票 #48：拦事故用例（五个最容易悄悄算错的角落）。
         GuardCaseChecks.run(runner)
+        // 票 #52 B6：状态语义三通道（图标 + 文案 + 朗读短语）的检查。
+        StateCueChecks.run(runner)
+        // 票 #52 B7：App 级崩溃兜底与崩溃日志落盘的检查。
+        CrashGuardChecks.run(runner)
         exit(runner.report())
     }
 

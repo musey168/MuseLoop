@@ -15,6 +15,26 @@ struct MuseLoopApp: App {
     private let layout = WindowLayoutController()
 
     init() {
+        // 崩溃兜底自检（票 #52 B7）：先准备（崩溃日志指到临时目录、装上处理器），再跑。
+        if CommandLine.arguments.contains("--crash-guard-check") {
+            CrashGuardSelfCheck.prepare()
+            let summary = CrashGuardSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--crash-guard-crash-child") {
+            // 子进程：装上处理器后故意真崩一次，证明进程不会静默退出。
+            CrashGuard.shared.install()
+            CrashGuardSelfCheck.triggerRealCrash()
+        }
+        // 状态三通道自检（票 #52 B6）：图标 + 文案 + 朗读短语，真的画出来看看。
+        if CommandLine.arguments.contains("--state-cue-check") {
+            let summary = StateCueSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        // 崩溃兜底：装上信号与未捕获异常的处理器（真崩了不会一声不响地没了）。
+        CrashGuard.shared.install()
         // 启动探针（票 #8）：开着就开跑，报启动耗时与常驻内存。
         StartupProbe.startIfEnabled()
         // 启动就记一条：发生了什么、影响谁、从哪查，都在这一条里。
@@ -442,23 +462,26 @@ struct MuseLoopApp: App {
         // 用 Window（单窗口场景）而不是 WindowGroup：菜单栏的「打开主窗口」
         // 要开回同一个窗口，不是新开一个。
         Window("MuseLoop", id: "main") {
-            RootView(daemonModel: daemonModel, appDelegate: appDelegate)
-                .background(
-                    // 拿到真正的 NSWindow，才能记位置与恢复位置。
-                    WindowAccessor { window in
-                        layout.attach(to: window)
+            // App 级崩溃兜底（票 #52 B7）：出了事，整窗换成提示页，写清发生了什么与下一步。
+            CrashBoundaryView {
+                RootView(daemonModel: daemonModel, appDelegate: appDelegate)
+                    .background(
+                        // 拿到真正的 NSWindow，才能记位置与恢复位置。
+                        WindowAccessor { window in
+                            layout.attach(to: window)
+                        }
+                    )
+                    .task {
+                        // 探针模式：真跑一遍「开窗 → 关窗 → 看 App 与 terminal 还在不在」。
+                        if LifecycleProbe.isEnabled {
+                            try? await Task.sleep(nanoseconds: 1_500_000_000)
+                            let window = MainWindow.find()
+                                ?? NSApp.windows.first(where: { $0.isVisible })
+                                ?? NSApp.windows.first
+                            LifecycleProbe.run(window: window, layout: layout, delegate: appDelegate)
+                        }
                     }
-                )
-                .task {
-                    // 探针模式：真跑一遍「开窗 → 关窗 → 看 App 与 terminal 还在不在」。
-                    if LifecycleProbe.isEnabled {
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
-                        let window = MainWindow.find()
-                            ?? NSApp.windows.first(where: { $0.isVisible })
-                            ?? NSApp.windows.first
-                        LifecycleProbe.run(window: window, layout: layout, delegate: appDelegate)
-                    }
-                }
+            }
         }
         .windowResizability(.contentMinSize)
         .commands {

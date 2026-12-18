@@ -162,9 +162,8 @@ struct SessionListView: View {
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
                         .foregroundColor(palette.color(for: .ink))
                 }
-                Text(session.status)
-                    .font(.system(size: 11))
-                    .foregroundColor(palette.color(for: .muted))
+                // session 自己的状态也走三通道（票 #52 B6）：CAO 给什么就显示什么，不猜。
+                StateCueView(cue: StateCueFactory.session(session.status), palette: palette)
                 Text(String(terminals.count) + " 个 terminal")
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
@@ -241,9 +240,8 @@ struct SessionListView: View {
             Text(terminal.hcAddress ?? "未对上 hc")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
-            Text(terminal.status.displayName)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(palette.color(for: terminal.status.isActive ? .brandBlue : .muted))
+            // 状态三通道（票 #52 B6）：图标 + 文案 + 朗读短语，共用组件。
+            StateCueView(cue: StateCueFactory.terminal(terminal.status), palette: palette)
             Text(terminal.provider)
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
