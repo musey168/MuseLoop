@@ -587,7 +587,7 @@ struct RaceAttentionView: View {
     private var bottomBar: some View {
         HStack(spacing: RaceTheme.Space.s4) {
             Text("cao-server · " + model.serverLabel)
-            Text("theme " + theme.themeID + " · " + (theme.mode == .dark ? "dark" : "light"))
+            Text(theme.themeID + " · " + (theme.mode == .dark ? "dark" : "light"))
             Spacer(minLength: 0)
             Text("terminal " + String(model.terminals.count) + " · 需要处理 " + String(model.attentionCount))
         }
