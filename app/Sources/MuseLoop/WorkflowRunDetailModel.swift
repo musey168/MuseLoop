@@ -19,6 +19,8 @@ final class WorkflowRunDetailModel: ObservableObject {
     @Published private(set) var isLoading = false
     /// 最近一次成功读完的时间。
     @Published private(set) var lastUpdated: Date?
+    /// 当前选中的事件（票 B13：选中事件后，下方联动显示那一步的终端）。
+    @Published private(set) var selectedEvent: CAOWorkflowEvent?
 
     /// 运行对比的数据源（票 #32）：挑一次别的运行，按步骤对齐看差异。
     let compareModel: WorkflowRunCompareModel
@@ -88,6 +90,38 @@ final class WorkflowRunDetailModel: ObservableObject {
     /// 某个步骤的终端画面数据源。没有这一项时返回 nil（这一步没有终端）。
     func stepTerminal(for step: CAOWorkflowStepDetail) -> StepTerminalModel? {
         stepTerminals[step.id]
+    }
+
+    // MARK: - 事件联动（票 B13）
+
+    /// 选中一条事件（再点一次同一条不算取消；传 nil 取消选择）。
+    func selectEvent(_ event: CAOWorkflowEvent?) {
+        selectedEvent = event
+    }
+
+    /// 联动面板的决策：这一步有没有终端可看。
+    ///
+    /// 判据放在 Kit 层（CAOSyncedTerminalPaneDecision），检查能直接验，
+    /// 界面与检查不会各说各话。
+    var syncedPaneDecision: CAOSyncedTerminalPaneDecision {
+        selectedEvent?.syncedPaneDecision(context: syncedPaneContext) ?? .noSelection
+    }
+
+    /// 选中事件那一步在运行详情里的当前状态（运行详情比事件新）。
+    var syncedPaneContext: CAOSyncedTerminalPaneContext? {
+        // 这里直接看事件里的步骤标识，不走 syncedPaneDecision：
+        // 那个判据要拿这里的上下文，走一圈就成死循环了。
+        guard let event = selectedEvent,
+              let stepID = event.stepID,
+              !stepID.isEmpty else { return nil }
+        guard let step = steps.first(where: { $0.id == stepID }) else { return nil }
+        return CAOSyncedTerminalPaneContext(stepState: step.state, terminalID: step.terminalID)
+    }
+
+    /// 选中事件那一步的终端数据源（票 #29 的那一个，不另起一套）。
+    var selectedStepTerminal: StepTerminalModel? {
+        guard let stepID = syncedPaneDecision.stepID else { return nil }
+        return stepTerminals[stepID]
     }
 
     /// 手动刷新：重新读一遍 CAO。

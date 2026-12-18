@@ -30,6 +30,16 @@ final class MemoryPanelModel: ObservableObject {
     @Published var scopeFilter: String = ""
     /// 类型过滤（空 = 全部）。
     @Published var typeFilter: String = ""
+    /// 导出前要不要让服务端脱敏（redact）。
+    ///
+    /// 服务端 GET /memory/export 真的收 redact 参数（2.5.5 的源码里
+    /// `export_memories_endpoint` 把它一路传到 `export_bundle_to_tar`），
+    /// 所以这个开关是真生效的，不是界面上的摆设。
+    @Published var redactEnabled: Bool = true
+    /// 待确认删除的记忆：界面上弹二次确认时用它。
+    @Published private(set) var pendingDeletion: CAOMemorySummary?
+    /// 正在删除。
+    @Published private(set) var isDeleting = false
 
     private let memoryClient: CAOMemoryListClient
 
@@ -129,19 +139,22 @@ final class MemoryPanelModel: ObservableObject {
     ///   - scope: 作用域（global / project）。
     ///   - scopeID: 作用域内的归属（project 必填）。
     ///   - url: 写到哪儿。
-    func export(scope: String, scopeID: String?, to url: URL) {
+    ///   - redact: 导出前要不要脱敏。nil 表示用界面上的开关（redactEnabled）。
+    func export(scope: String, scopeID: String?, to url: URL, redact: Bool? = nil) {
         guard !isExporting else { return }
         isExporting = true
         actionMessage = nil
         actionErrorMessage = nil
+        let shouldRedact = redact ?? redactEnabled
         let client = memoryClient
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             do {
-                let result = try client.export(scope: scope, scopeID: scopeID)
+                let result = try client.export(scope: scope, scopeID: scopeID, redact: shouldRedact)
                 try result.data.write(to: url, options: .atomic)
                 DispatchQueue.main.async {
                     self?.isExporting = false
-                    self?.actionMessage = "已导出 " + result.filename + "（" + String(result.data.count) + " 字节）到 " + url.path
+                    self?.actionMessage = "已导出 " + result.filename + "（" + String(result.data.count) + " 字节"
+                        + (shouldRedact ? "，已按服务端 redact 参数脱敏" : "，未脱敏") + "）到 " + url.path
                     Logger.shared.log(
                         .info,
                         "memory.export.done",
@@ -149,7 +162,8 @@ final class MemoryPanelModel: ObservableObject {
                         fields: [
                             "subject": "cao-server",
                             "scope": result.scope,
-                            "bytes": String(result.data.count)
+                            "bytes": String(result.data.count),
+                            "redact": shouldRedact ? "true" : "false"
                         ]
                     )
                 }
@@ -161,6 +175,72 @@ final class MemoryPanelModel: ObservableObject {
                 }
             }
         }
+    }
+
+    // MARK: - 删除记忆
+
+    /// 选中一条记忆，等用户确认（界面上弹二次确认）。
+    ///
+    /// 删除是不可逆的，所以这里只「记住要删哪一条」，不真的删。
+    func requestDeletion(of entry: CAOMemorySummary) {
+        pendingDeletion = entry
+    }
+
+    /// 取消删除。
+    func cancelDeletion() {
+        pendingDeletion = nil
+    }
+
+    /// 确认删除：真的去服务端删这一条。
+    ///
+    /// 删成功后列表里这一条要消失；删失败时原因原样给出来，
+    /// 列表保持原样（不假装删掉了）。
+    func confirmDeletion() {
+        guard let entry = pendingDeletion else { return }
+        pendingDeletion = nil
+        isDeleting = true
+        actionMessage = nil
+        actionErrorMessage = nil
+        let client = memoryClient
+        let key = entry.key
+        let scope = entry.scope
+        let scopeID = entry.scopeID
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let result = try client.deleteMemory(key: key, scope: scope, scopeID: scopeID)
+                DispatchQueue.main.async {
+                    self?.isDeleting = false
+                    self?.removeEntry(key: key, scope: scope, scopeID: scopeID)
+                    self?.actionMessage = "已删除记忆 " + key + "（" + scope + "）。删除不可恢复。"
+                    Logger.shared.log(
+                        .info,
+                        "memory.delete.done",
+                        "删除 memory",
+                        fields: [
+                            "subject": "cao-server",
+                            "key": key,
+                            "scope": scope,
+                            "action": result.action
+                        ]
+                    )
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.isDeleting = false
+                    self?.actionErrorMessage = "删不掉 " + key + "：" + Self.describe(error)
+                    self?.logFailure(action: "删除 memory", error: error)
+                }
+            }
+        }
+    }
+
+    /// 把删掉的那一条从列表与搜索结果里去掉。
+    private func removeEntry(key: String, scope: String, scopeID: String?) {
+        let matches: (CAOMemorySummary) -> Bool = { entry in
+            entry.key == key && entry.scope == scope && entry.scopeID == scopeID
+        }
+        entries.removeAll(where: matches)
+        searchHits.removeAll(where: matches)
     }
 
     /// 读列表的公共流程：后台读，回主线程落地。

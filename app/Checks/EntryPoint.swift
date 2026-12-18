@@ -194,6 +194,16 @@ struct MuseLoopChecksMain {
             MemoryGraphChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--memory-manage") {
+            // 只跑 memory 删除、redact 开关与 Obsidian 导出的检查（票 B5）。
+            MemoryManageChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--synced-terminal") {
+            // 只跑事件选中联动步骤终端的检查（票 B13）。
+            SyncedTerminalPaneChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--new-session") {
             // 只跑新建 CAO session 的检查。
             NewSessionChecks.run(runner)
@@ -284,6 +294,10 @@ struct MuseLoopChecksMain {
         MemoryChecks.run(runner)
         // 票 #26：memory 关系图的检查。
         MemoryGraphChecks.run(runner)
+        // 票 B5：memory 删除、redact 开关与 Obsidian 导出的检查。
+        MemoryManageChecks.run(runner)
+        // 票 B13：事件选中联动步骤终端的检查。
+        SyncedTerminalPaneChecks.run(runner)
         // 票 #12：终端实时画面的检查（渲染与真实链路都是真跑）。
         TerminalViewChecks.run(runner)
         // 票 #21：菜单栏常驻与窗口生命周期的检查。

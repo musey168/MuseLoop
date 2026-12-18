@@ -31,11 +31,15 @@ struct MemoryGraphView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
+            exportBanner
             content
         }
         .padding(12)
         .background(palette.color(for: .canvas))
     }
+
+    /// vault 目录名（相对服务端导出根目录；服务端会把它关在自己的目录里）。
+    @State private var vaultName: String = "museloop-vault"
 
     /// 标题栏：节点数、边数、重置视图。
     private var header: some View {
@@ -66,7 +70,39 @@ struct MemoryGraphView: View {
             }
             .font(.system(size: 12))
             .disabled(model.nodes.isEmpty)
+            TextField("vault 名", text: $vaultName)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 11))
+                .frame(width: 150)
+            Button(model.isExportingVault ? "导出中…" : "导出到 Obsidian") {
+                exportToObsidian()
+            }
+            .font(.system(size: 12))
+            .disabled(model.isExportingVault || model.nodes.isEmpty)
         }
+    }
+
+    /// 导出结果或失败原因：失败时必须看得到原因。
+    @ViewBuilder
+    private var exportBanner: some View {
+        if let message = model.exportMessage {
+            Text(message)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .brandBlue))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if let error = model.exportErrorMessage {
+            Text(error)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .ink))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// 把当前这张图导出成 Obsidian vault。
+    private func exportToObsidian() {
+        guard let target = model.exportScope else { return }
+        model.exportToObsidian(scope: target.scope, scopeID: target.scopeID, dest: vaultName)
     }
 
     @ViewBuilder

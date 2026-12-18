@@ -32,13 +32,25 @@ final class MemoryGraphModel: ObservableObject {
     @Published private(set) var droppedEdgeCount = 0
     /// 某个作用域的关系查不到时的说明（不影响别的作用域）。
     @Published private(set) var scopeErrors: [String] = []
+    /// 正在导出 Obsidian vault。
+    @Published private(set) var isExportingVault = false
+    /// 导出结果说明（人话）。有值就是刚导完。
+    @Published private(set) var exportMessage: String?
+    /// 导出失败的原因（人话）。有值就是失败。
+    @Published private(set) var exportErrorMessage: String?
 
     private let graphClient: CAOMemoryGraphClient
+    /// 导出用的客户端（与服务端 POST /graph/memory/export 对话）。
+    private let exportClient: CAOMemoryGraphExportClient
     /// 每次重画的自增编号：只有最新一次的结果能落地（避免旧结果覆盖新结果）。
     private var reloadToken = 0
 
-    init(graphClient: CAOMemoryGraphClient = CAOMemoryGraphClient()) {
+    init(
+        graphClient: CAOMemoryGraphClient = CAOMemoryGraphClient(),
+        exportClient: CAOMemoryGraphExportClient = CAOMemoryGraphExportClient()
+    ) {
         self.graphClient = graphClient
+        self.exportClient = exportClient
     }
 
     /// 界面状态：加载中 / 空态 / 错误态 / 内容态。
@@ -134,6 +146,66 @@ final class MemoryGraphModel: ObservableObject {
 
     /// 每个节点的度数。
     private var degrees: [String: Int] = [:]
+
+    // MARK: - 导出 Obsidian vault
+
+    /// 图上这些节点属于哪个作用域（导出时服务端按这个作用域投影）。
+    ///
+    /// 图的节点与记忆列表同一批，所以作用域从节点上取就对了。
+    var exportScope: (scope: String, scopeID: String?)? {
+        guard let first = nodes.first else { return nil }
+        return (first.scope, first.scopeID)
+    }
+
+    /// 把关系图导出成 Obsidian vault（服务端落盘：一节点一个 Markdown 笔记）。
+    ///
+    /// - Parameters:
+    ///   - dest: vault 目录名（相对服务端导出根目录，不能带路径）。
+    func exportToObsidian(scope: String, scopeID: String?, dest: String) {
+        guard !isExportingVault else { return }
+        isExportingVault = true
+        exportMessage = nil
+        exportErrorMessage = nil
+        let client = exportClient
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let result = try client.exportObsidian(scope: scope, scopeID: scopeID, dest: dest)
+                DispatchQueue.main.async {
+                    self?.isExportingVault = false
+                    let count = result.writtenFiles.count
+                    // vault 目录就是第一个文件所在的目录（服务端把它关在导出根目录下面），
+                    // 把它说清楚，用户才能直接拿这个目录去开 Obsidian。
+                    let directory = result.writtenFiles.first.map { path -> String in
+                        (path as NSString).deletingLastPathComponent
+                    } ?? ""
+                    self?.exportMessage = "已导出 " + String(count) + " 个 Markdown 笔记到 vault「"
+                        + result.dest + "」" + (directory.isEmpty ? "" : "：" + directory)
+                    Logger.shared.log(
+                        .info,
+                        "memory.graph.exported",
+                        "导出关系图到 Obsidian vault",
+                        fields: [
+                            "subject": "cao-server",
+                            "sink": result.sink,
+                            "dest": result.dest,
+                            "files": String(count)
+                        ]
+                    )
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.isExportingVault = false
+                    self?.exportErrorMessage = CAOMemoryGraphExportClient.describe(error)
+                    Logger.shared.log(
+                        .error,
+                        "memory.graph.export.failed",
+                        "导出关系图到 Obsidian vault 失败：" + CAOMemoryGraphExportClient.describe(error),
+                        fields: ["subject": "cao-server"]
+                    )
+                }
+            }
+        }
+    }
 
     /// 画好了。
     private func apply(graph: CAOMemoryGraph, layout: MemoryGraphLayout) {

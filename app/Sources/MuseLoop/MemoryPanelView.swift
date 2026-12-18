@@ -48,6 +48,25 @@ struct MemoryPanelView: View {
         .onChange(of: model.typeFilter) { _ in
             model.refresh()
         }
+        // 删除是不可逆的：必须二次确认，确认框里写清删的是哪一条。
+        .confirmationDialog(
+            "删除这条记忆？",
+            isPresented: Binding(
+                get: { model.pendingDeletion != nil },
+                set: { if !$0 { model.cancelDeletion() } }
+            ),
+            presenting: model.pendingDeletion
+        ) { entry in
+            Button("删除 " + entry.key + "（不可恢复）", role: .destructive) {
+                model.confirmDeletion()
+            }
+            Button("取消", role: .cancel) {
+                model.cancelDeletion()
+            }
+        } message: { entry in
+            Text("要删的是「" + entry.key + "」（" + entry.scopeDisplayName
+                + (entry.scopeID.map { " / " + $0 } ?? "") + "）。删掉就找不回来了，服务端不做备份。")
+        }
     }
 
     private var header: some View {
@@ -123,6 +142,11 @@ struct MemoryPanelView: View {
                 .labelsHidden()
                 .frame(width: 190)
             }
+            // redact 是服务端真支持的参数（GET /memory/export?redact=true）。
+            Toggle("脱敏", isOn: $model.redactEnabled)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 11))
+                .help("服务端 GET /memory/export 收 redact 参数：开着时敏感内容被换成 [REDACTED:…]；关着时带敏感内容的话题整个不导出")
             Button(model.isExporting ? "导出中…" : "导出") {
                 presentExportPanel()
             }
@@ -247,6 +271,7 @@ struct MemoryPanelView: View {
             Text(Self.shortTime(entry.updatedAt))
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
+            deleteButton(entry)
         }
     }
 
@@ -272,7 +297,20 @@ struct MemoryPanelView: View {
             Text(Self.shortTime(entry.updatedAt))
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
+            deleteButton(entry)
         }
+    }
+
+    /// 每一行末尾的删除按钮：点了只是「选中要删的那一条」，
+    /// 真正删除要走二次确认（不可恢复的操作不一步到位）。
+    private func deleteButton(_ entry: CAOMemorySummary) -> some View {
+        Button("删除") {
+            model.requestDeletion(of: entry)
+        }
+        .font(.system(size: 11))
+        .buttonStyle(.borderless)
+        .disabled(model.isDeleting)
+        .help("删除这条记忆（不可恢复，会先让你确认）")
     }
 
     /// 导出：先选保存位置，再让模型去下载并写盘。
