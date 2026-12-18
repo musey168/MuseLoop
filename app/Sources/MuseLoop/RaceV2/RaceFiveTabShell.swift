@@ -246,7 +246,7 @@ struct RaceInboxStreamView: View {
                     title: "读不到 cao-server",
                     detail: error,
                     actionTitle: "重试",
-                    action: { model.refresh() }
+                    action: { Task { await model.refreshAsync() } }
                 )
             } else if rows.isEmpty {
                 stateBlock(
@@ -254,7 +254,7 @@ struct RaceInboxStreamView: View {
                     title: "没有待看的回执",
                     detail: "所有环境都没有未读回执。有新回执时这里会自己出现。",
                     actionTitle: "刷新",
-                    action: { model.refresh() }
+                    action: { Task { await model.refreshAsync() } }
                 )
             } else {
                 ScrollView {

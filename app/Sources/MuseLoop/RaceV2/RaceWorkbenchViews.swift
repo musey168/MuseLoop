@@ -251,7 +251,7 @@ struct RaceSidebarView: View {
             VStack(alignment: .leading, spacing: RaceTheme.Space.s1) {
                 HStack(spacing: 6) {
                     Circle().fill(model.errorMessage == nil ? theme.review : theme.failure).frame(width: 6, height: 6)
-                    Text("cao-server 127.0.0.1:9889")
+                    Text("cao-server " + model.serverLabel)
                         .font(RaceTheme.TypeScale.monoSm)
                         .foregroundColor(theme.mutedForeground)
                 }
@@ -365,13 +365,14 @@ struct RaceAttentionView: View {
                     attentionBlock
                     if model.terminals.isEmpty {
                         RaceEmptyState(
-                            symbol: "tray",
-                            title: "现在没有会话",
-                            detail: model.errorMessage.map { "读本机 cao-server 失败：" + $0 }
-                                ?? "cao-server 上还没有 session。等 agent 跑起来，这里会自己出现。",
+                            symbol: model.errorMessage == nil ? "tray" : "exclamationmark.triangle",
+                            title: model.errorMessage == nil ? "现在没有会话" : "连不上 cao-server",
+                            detail: model.errorMessage.map {
+                                "App 读不到 " + model.serverLabel + " 上的会话，所以这里是空的。确认 cao-server 起来了再重试。\n\n" + $0
+                            } ?? "cao-server 上还没有 session。等 agent 跑起来，这里会自己出现。",
                             theme: theme,
                             actionTitle: "重试连接",
-                            action: { model.refresh() }
+                            action: { Task { await model.refreshAsync() } }
                         )
                     } else {
                         ForEach(model.groups, id: \.title) { group in
@@ -574,7 +575,7 @@ struct RaceAttentionView: View {
     /// 底部状态条：只放环境与资源信息。
     private var bottomBar: some View {
         HStack(spacing: RaceTheme.Space.s4) {
-            Text("cao-server · 127.0.0.1:9889")
+            Text("cao-server · " + model.serverLabel)
             Text("theme " + theme.themeID + " · " + (theme.mode == .dark ? "dark" : "light"))
             Spacer(minLength: 0)
             Text("terminal " + String(model.terminals.count) + " · 需要处理 " + String(model.attentionCount))
