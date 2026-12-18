@@ -85,6 +85,8 @@ struct RaceFiveTabShell: View {
 
     var body: some View {
         shellContent
+            .navigationTitle(current.rawValue)
+            .navigationSubtitle(current.duty)
             .background { widthWatcher }
             .background { shortcutButtons }
             .environment(\.colorScheme, theme.mode == .dark ? .dark : .light)
@@ -176,11 +178,9 @@ struct RaceFiveTabShell: View {
         .navigationSplitViewColumnWidth(min: 180, ideal: 204, max: 240)
     }
 
-    /// 内容列：标题 + 副标题 + 工具条 + 当前页签的内容。
+    /// 内容列：工具条 + 当前页签的内容（标题挂在最外层，避免被窗口标题盖掉）。
     private var contentColumn: some View {
         content
-            .navigationTitle(current.rawValue)
-            .navigationSubtitle(current.duty)
             .toolbar { toolbarContent }
     }
 
