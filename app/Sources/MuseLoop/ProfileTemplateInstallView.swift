@@ -59,6 +59,20 @@ struct ProfileTemplateInstallView: View {
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
+                // 票 #51 第 1 条：自动配置挑不出语义安全的值时，
+                // 不许悄悄拿假值充数——把「哪些字段要你自己的真实值」摆出来。
+                if let notice = model.unresolvedNotice {
+                    Text(notice)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let notice = model.placeholderNotice {
+                    Text(notice)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             fieldRow(title: "profile 名") {

@@ -259,6 +259,11 @@ enum GuardCaseChecks {
     ///
     /// 走真实链路：真的读真实 cao-server 的模板与 schema，
     /// 真的把配置发给服务端校验（POST /agents/profiles/templates/validate）。
+    ///
+    /// 票 #51 第 1 条：这里用的是**探测配置**（probeConfig），
+    /// 它只用来问服务端「这份 schema 收不收」，值里可能有带假账号的地址与 ARN；
+    /// 这份配置不会被装进任何 profile，也不会被运行。
+    /// 真正装东西的时候只装语义安全的值（见 ProfileChecks 与 ProfileSelfCheck）。
     private static func checkTemplateConfigsPassServerValidation() throws {
         let client = CAOClient.fromEnvironment()
         let store = CAOProfileStoreClient(client: client)
@@ -268,7 +273,7 @@ enum GuardCaseChecks {
         var problems: [String] = []
         for template in templates {
             let schema = try store.fetchTemplateSchema(template: template.name)
-            guard let config = CAOProfileConfigFiller.config(for: schema) else {
+            guard let config = CAOProfileConfigFiller.probeConfig(for: schema) else {
                 problems.append(template.name + "：自动挑不出能用的配置")
                 continue
             }
@@ -290,6 +295,6 @@ enum GuardCaseChecks {
             problems.isEmpty,
             "有 " + String(problems.count) + " 个模板的自动配置不成立：" + problems.joined(separator: "；")
         )
-        print("      · " + String(templates.count) + " 个模板的自动配置都过了服务端校验")
+        print("      · " + String(templates.count) + " 个模板的探测配置都过了服务端校验（探测配置只用于验 schema，不会被安装）")
     }
 }

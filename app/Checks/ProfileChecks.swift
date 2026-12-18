@@ -96,10 +96,21 @@ enum ProfileChecks {
         let lastReason = "所有模板都配不出能通过 schema 的示例配置"
         for template in templates {
             let schema = try store.fetchTemplateSchema(template: template.name)
-            guard let config = CAOProfileConfigFiller.config(for: schema) else { continue }
+            // 票 #51 第 1 条：渲染要用一份完整的配置，但探测值里有带假账号的队列地址/ARN，
+            // 装进去的 profile 一跑就会真去连 AWS。
+            // 所以：渲染用探测值，装之前把那些值换成看得见的占位说明。
+            guard let config = CAOProfileConfigFiller.probeConfig(for: schema) else { continue }
             let content = try store.previewTemplate(template: template.name, config: config)
             let name = temporaryName("tpl")
-            let document = CAOProfileDocument.rewritingName(content, to: name)
+            let plan = CAOProfileConfigFiller.plan(for: schema)
+            let document = CAOProfileDocument.rewritingName(
+                CAOProfileConfigFiller.neutralizingAccountBoundValues(
+                    in: content,
+                    plan: plan,
+                    probeConfig: config
+                ),
+                to: name
+            )
             let result: CAOProfileInstallResult
             do {
                 result = try store.installProfile(name: name, content: document)
@@ -118,6 +129,12 @@ enum ProfileChecks {
             // 收尾：真实删掉 profile，并把装到 provider 目录下的文件丢进废纸篓。
             cleanupProfile(name: name, client: client, result: result)
             print("      · 从模板 " + template.name + " 装了 " + name + "，列表里能看到，收尾已删")
+            if let notice = plan.unresolvedNotice {
+                print("      · " + notice)
+            }
+            if let notice = plan.placeholderNotice {
+                print("      · " + notice)
+            }
             installed = true
             break
         }
