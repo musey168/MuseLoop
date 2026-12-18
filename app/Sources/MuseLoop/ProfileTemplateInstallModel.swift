@@ -27,16 +27,14 @@ final class ProfileTemplateInstallModel: ObservableObject {
     @Published private(set) var errorMessage: String?
     /// 装成功后的回执。
     @Published private(set) var installResult: CAOProfileInstallResult?
-    /// 自动配置不替用户编的必填字段（要他们自己的真实值）。
+    /// 自动配置挑不出值的字段：字段名 → 人话原因。
     ///
     /// 票 #51 第 1 条：以前这些字段要么被填上「格式对但语义错」的假值
     /// （例如带假账号的 AWS 队列地址），要么悄悄留空。
-    /// 现在挑不出语义安全的值就不给值，并把字段名与原因摆到界面上。
-    @Published private(set) var manualFields: [String] = []
-    /// 自动配置的占位值提示（人话）。没有占位值时是 nil。
-    @Published private(set) var placeholderNotice: String?
-    /// 自动配置挑不出值的提示（人话）。没有这类字段时是 nil。
-    @Published private(set) var unresolvedNotice: String?
+    /// 现在挑不出语义安全的值就不给值，并把**原因**摆到界面上（逐字段）。
+    @Published private(set) var fieldReasons: [String: String] = [:]
+    /// 自动配置挑不出值的字段名（有先后顺序）。
+    @Published private(set) var unresolvedFieldNames: [String] = []
     /// 值是「自动填的」而不是人敲的字段。
     ///
     /// 票 #51 第 1 条：自动填进去的值要是指向真实云账号的（例如 AWS 队列地址），
@@ -66,8 +64,12 @@ final class ProfileTemplateInstallModel: ObservableObject {
     }
 
     /// 现在能不能装。
+    ///
+    /// 票 #51 第 1 条：必填字段没填就不许装——
+    /// 装一个缺字段的 profile，出来的文档是半截的，跑起来才出错（静默）。
     var canInstall: Bool {
         (previewContent?.isEmpty == false)
+            && missingRequiredFields.isEmpty
             && CAOProfileDocument.isValidName(profileName.trimmingCharacters(in: .whitespaces))
             && !isBusy
     }
@@ -81,9 +83,8 @@ final class ProfileTemplateInstallModel: ObservableObject {
         profileName = ""
         errorMessage = nil
         installResult = nil
-        manualFields = []
-        placeholderNotice = nil
-        unresolvedNotice = nil
+        fieldReasons = [:]
+        unresolvedFieldNames = []
         autoFilledFields = []
     }
 
@@ -136,13 +137,15 @@ final class ProfileTemplateInstallModel: ObservableObject {
                         guard planned.source == .defaultValue, let value = planned.value else { continue }
                         seeded[planned.field] = Self.text(for: value)
                     }
-                    self.manualFields = plan.unresolvedFields
-                        .filter { schema.requiredFieldNames.contains($0.field) }
-                        .map { field -> String in
-                            field.description.isEmpty ? field.field : field.field + "（" + field.description + "）"
-                        }
-                    self.placeholderNotice = plan.placeholderNotice
-                    self.unresolvedNotice = plan.unresolvedNotice
+                    // 逐字段给原因：界面上要看得见「为什么这个字段是空的」。
+                    var reasons: [String: String] = [:]
+                    var names: [String] = []
+                    for field in plan.unresolvedFields {
+                        reasons[field.field] = field.reason ?? "自动配置不替你编，要你自己的真实值"
+                        names.append(field.field)
+                    }
+                    self.fieldReasons = reasons
+                    self.unresolvedFieldNames = names
                     self.configValues = seeded
                     self.autoFilledFields = Set(seeded.keys)
                     self.isBusy = false
@@ -211,6 +214,13 @@ final class ProfileTemplateInstallModel: ObservableObject {
             errorMessage = "profile 名不合规：只能用字母、数字、下划线与短横线，最长 64 个字符"
             return
         }
+        // 票 #51 第 1 条：必填字段没填就不许装。
+        // 装一个缺字段的 profile 出来是半截文档，跑起来才出错（静默）。
+        let missing = self.missingRequiredFields
+        if !missing.isEmpty {
+            errorMessage = "还有必填字段没填：" + missing.joined(separator: "、")
+            return
+        }
         isBusy = true
         errorMessage = nil
         let store = self.store
@@ -266,15 +276,16 @@ final class ProfileTemplateInstallModel: ObservableObject {
     /// 把「自动填的、指向真实云账号」的值换成看得见的占位说明。
     ///
     /// 只动自动填的值：用户自己敲的队列地址、账号不能动。
+    /// 判据是值本身安不安全（带真实主机名或 12 位账号数字就算不安全），
+    /// 不是「字段有没有被挑不出来」——模板的枚举值里带账号时同样要中和。
     private func neutralizingAutoFilledValues(in document: String) -> String {
-        guard let schema = self.schema else { return document }
-        let plan = CAOProfileConfigFiller.plan(for: schema)
         var result = document
-        for field in plan.unresolvedFields where self.autoFilledFields.contains(field.field) {
-            guard let raw = self.configValues[field.field], !raw.isEmpty else { continue }
+        for field in self.autoFilledFields {
+            guard let raw = self.configValues[field], !raw.isEmpty else { continue }
+            guard !CAOProfileConfigFiller.isSemanticallySafe(raw) else { continue }
             result = result.replacingOccurrences(
                 of: raw,
-                with: "<<这里要填你自己的 " + field.field + ">>"
+                with: "<<这里要填你自己的 " + field + ">>"
             )
         }
         return result

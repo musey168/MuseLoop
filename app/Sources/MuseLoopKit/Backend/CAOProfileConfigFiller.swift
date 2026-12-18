@@ -83,17 +83,6 @@ public struct CAOProfileConfigPlan {
         return result
     }
 
-    /// 模板自己声明的值（枚举、默认值）：语义安全，可以直接用。
-    public var templateDefinedValues: [String: Any] {
-        var result: [String: Any] = [:]
-        for field in self.fields {
-            guard let value = field.value else { continue }
-            guard field.source == .enumValue || field.source == .defaultValue else { continue }
-            result[field.field] = value
-        }
-        return result
-    }
-
     /// 凑出来的占位值：落地前必须改。
     public var placeholderFields: [CAOProfileConfigFieldPlan] {
         self.fields.filter { $0.isPlaceholder }
@@ -190,16 +179,15 @@ public enum CAOProfileConfigFiller {
     /// 一个值是不是**语义上安全**：不指向任何真实云账号或真实服务端。
     ///
     /// 判据：
-    /// - 是 URL 的，主机必须是文档域名（example.com 之类）；指向 amazonaws.com 这类真实服务端的地址不安全；
-    /// - 是 ARN 的，里面不能带 12 位账号数字（`arn:aws:s3:::demo-bucket` 这种不带账号的可以）；
-    /// - 其它文本一律安全（名字、区域、数字这类不会自己跑去连谁）。
+    /// - 带 12 位账号数字的一律不安全（哪怕它只是一个数字字符串，或混在普通文本里）；
+    /// - 是 URL 的，主机还必须是文档域名（example.com 之类）；指向 amazonaws.com 这类真实服务端的地址不安全；
+    /// - 其它文本安全（名字、区域、普通数字这类不会自己跑去连谁）。
     public static func isSemanticallySafe(_ value: String) -> Bool {
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 账号数字：任何形态都不安全。
+        if self.containsAccountIdentifier(text) { return false }
         if let host = self.host(of: text) {
             return self.documentationHosts.contains(host.lowercased())
-        }
-        if text.lowercased().hasPrefix("arn:") {
-            return !self.containsAccountIdentifier(text)
         }
         return true
     }
@@ -242,18 +230,32 @@ public enum CAOProfileConfigFiller {
 
     /// 单个字段的方案。
     public static func plan(for field: CAOProfileTemplateField) -> CAOProfileConfigFieldPlan {
-        // 一、模板自己说的：枚举值与默认值。语义安全，直接用。
-        for enumValue in field.enumValues {
-            guard self.matches(enumValue, field: field) else { continue }
-            guard self.isSemanticallySafe(enumValue) else { continue }
+        // 一、模板给了枚举：形状由枚举定死了，不能拿别的值去凑。
+        if !field.enumValues.isEmpty {
+            for enumValue in field.enumValues {
+                guard self.matches(enumValue, field: field) else { continue }
+                guard self.isSemanticallySafe(enumValue) else { continue }
+                return CAOProfileConfigFieldPlan(
+                    field: field.name,
+                    description: field.description,
+                    value: self.typed(enumValue, as: field.type),
+                    source: .enumValue,
+                    reason: nil
+                )
+            }
+            // 枚举值都指向真实资源：不给值，并说清楚。
+            let offending = field.enumValues.first { !self.isSemanticallySafe($0) } ?? field.enumValues[0]
             return CAOProfileConfigFieldPlan(
                 field: field.name,
                 description: field.description,
-                value: self.typed(enumValue, as: field.type),
-                source: .enumValue,
-                reason: nil
+                value: nil,
+                source: nil,
+                reason: "模板给的枚举值 " + offending + " 指向具体的云账号/服务端，自动配置不替你用它",
+                refusedProbeValue: offending
             )
         }
+
+        // 二、模板自己说的：默认值。语义安全，直接用。
         if let defaultValue = field.defaultValue, self.matches(defaultValue, field: field) {
             if self.isSemanticallySafe(defaultValue) {
                 return CAOProfileConfigFieldPlan(
@@ -336,13 +338,30 @@ public enum CAOProfileConfigFiller {
     }
 
     /// 探测用的单个字段值（按 enum → 默认值 → 探测候选池的顺序找）。
+    ///
+    /// 优先挑**语义安全**的值；实在挑不出来时（模板给的枚举/默认值本身就是
+    /// 带账号的值），才用那份「形状对但带账号」的值——
+    /// 它只发给服务端验 schema，装进 profile 之前会被中和掉。
     public static func probeValue(for field: CAOProfileTemplateField) -> Any? {
-        if let first = field.enumValues.first {
-            return self.typed(first, as: field.type)
+        // enum 字段：枚举值才是服务端认的形状。
+        // 优先取语义安全的；都不安全时也取一个（只用于验 schema，装之前会中和）。
+        if !field.enumValues.isEmpty {
+            for enumValue in field.enumValues where self.isSemanticallySafe(enumValue) {
+                return self.typed(enumValue, as: field.type)
+            }
+            return self.typed(field.enumValues[0], as: field.type)
         }
         if let defaultValue = field.defaultValue, self.matches(defaultValue, field: field) {
+            // 默认值形状是对的，优先用它。
+            // 默认值本身带账号时它仍然可以用作探测值（只发给服务端验 schema，装之前会中和）。
             return self.typed(defaultValue, as: field.type)
         }
+        for candidate in self.probeCandidates {
+            guard self.matches(candidate, field: field) else { continue }
+            guard self.isSemanticallySafe(candidate) else { continue }
+            return self.typed(candidate, as: field.type)
+        }
+        // 都不安全：给一份形状对的值（只用于验 schema，装之前会中和）。
         for candidate in self.probeCandidates {
             guard self.matches(candidate, field: field) else { continue }
             return self.typed(candidate, as: field.type)
@@ -356,23 +375,24 @@ public enum CAOProfileConfigFiller {
     /// 装进去的 profile 带着假账号，一跑就会真去连 AWS。
     /// 换成占位说明之后，装进去的东西既跑不起来（连不成），又看得出这是占位。
     ///
+    /// 判据是**探测值本身安不安全**，不是「字段有没有被挑不出来」：
+    /// 模板的枚举值或默认值里就带真实账号时，那个值同样要中和。
+    ///
     /// - Parameters:
     ///   - document: 服务端渲染出来的 profile 文档。
-    ///   - plan: 自动配置方案：哪些字段挑不出安全的值。
     ///   - probeConfig: 渲染时用的那份配置：用来知道文档里被写进去的是哪个值。
     public static func neutralizingAccountBoundValues(
         in document: String,
-        plan: CAOProfileConfigPlan,
         probeConfig: [String: Any]
     ) -> String {
         var result = document
-        for field in plan.unresolvedFields {
-            guard let probe = probeConfig[field.field] else { continue }
+        for (field, probe) in probeConfig {
             let text = String(describing: probe)
             guard !text.isEmpty else { continue }
+            guard !self.isSemanticallySafe(text) else { continue }
             result = result.replacingOccurrences(
                 of: text,
-                with: "<<这里要填你自己的 " + field.field + ">>"
+                with: "<<这里要填你自己的 " + field + ">>"
             )
         }
         return result

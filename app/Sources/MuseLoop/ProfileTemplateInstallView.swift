@@ -43,15 +43,25 @@ struct ProfileTemplateInstallView: View {
 
             if let schema = model.schema {
                 ForEach(schema.fields) { field in
-                    fieldRow(title: field.name + (field.required ? "（必填）" : "")) {
-                        TextField(
-                            field.description.isEmpty ? field.name : field.description,
-                            text: Binding(
-                                get: { model.configValues[field.name] ?? "" },
-                                set: { model.setValue(field.name, to: $0) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        fieldRow(title: field.name + (field.required ? "（必填）" : "")) {
+                            TextField(
+                                field.description.isEmpty ? field.name : field.description,
+                                text: Binding(
+                                    get: { model.configValues[field.name] ?? "" },
+                                    set: { model.setValue(field.name, to: $0) }
+                                )
                             )
-                        )
-                        .textFieldStyle(.roundedBorder)
+                            .textFieldStyle(.roundedBorder)
+                        }
+                        // 票 #51 第 1 条：自动配置不替用户编的字段，
+                        // 要把**为什么**摆出来（逐字段说明，不是一句笼统的话）。
+                        if let reason = model.fieldReasons[field.name] {
+                            Text(field.name + "：" + reason)
+                                .font(.system(size: 11))
+                                .foregroundColor(palette.color(for: .muted))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 if !model.missingRequiredFields.isEmpty {
@@ -59,16 +69,8 @@ struct ProfileTemplateInstallView: View {
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 }
-                // 票 #51 第 1 条：自动配置挑不出语义安全的值时，
-                // 不许悄悄拿假值充数——把「哪些字段要你自己的真实值」摆出来。
-                if let notice = model.unresolvedNotice {
-                    Text(notice)
-                        .font(.system(size: 11))
-                        .foregroundColor(palette.color(for: .muted))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let notice = model.placeholderNotice {
-                    Text(notice)
+                if !model.unresolvedFieldNames.isEmpty {
+                    Text("自动配置不替你编，要你自己的真实值：" + model.unresolvedFieldNames.joined(separator: "、"))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                         .fixedSize(horizontal: false, vertical: true)

@@ -80,19 +80,28 @@ enum ProfileSelfCheck {
                     if !result.success {
                         succeeded = false
                         installPayload["error"] = result.message.isEmpty ? "没装成" : result.message
-                    } else {
-                        // 收尾：真实删掉 profile，并把 provider 目录下的文件丢进废纸篓。
-                        let client = CAOClient.fromEnvironment()
-                        _ = try? client.request(method: "DELETE", url: client.url(for: "/agents/profiles/" + name))
-                        for path in [result.contextFile, result.agentFile] {
-                            guard let path, !path.isEmpty else { continue }
-                            try? FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
-                        }
-                        installPayload["cleanedUp"] = true
                     }
                 } else {
                     succeeded = false
                     installPayload["error"] = installModel.errorMessage ?? "没装成"
+                }
+                // 收尾：不管装成没装成都要清。
+                // 以前只在成功时清，装失败就把半个 profile 留在 CAO 里了。
+                // 清不掉的把路径写进 JSON，不留看不见的残留。
+                let client = CAOClient.fromEnvironment()
+                _ = try? client.request(method: "DELETE", url: client.url(for: "/agents/profiles/" + name))
+                var leftovers: [String] = []
+                let files = installModel.installResult.map { [$0.contextFile, $0.agentFile] } ?? []
+                for path in files.compactMap({ $0 }) where !path.isEmpty {
+                    do {
+                        try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
+                    } catch {
+                        leftovers.append(path)
+                    }
+                }
+                installPayload["cleanedUp"] = leftovers.isEmpty
+                if !leftovers.isEmpty {
+                    installPayload["leftoverFiles"] = leftovers
                 }
             } else {
                 succeeded = false

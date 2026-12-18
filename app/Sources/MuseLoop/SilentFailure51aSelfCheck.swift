@@ -31,6 +31,7 @@ enum SilentFailure51aSelfCheck {
             let templates = try store.fetchTemplates()
             var problems: [String] = []
             var notices: [String] = []
+            var reasons: [String: String] = [:]
             for template in templates {
                 let schema = try store.fetchTemplateSchema(template: template.name)
                 let plan = CAOProfileConfigFiller.plan(for: schema)
@@ -43,6 +44,9 @@ enum SilentFailure51aSelfCheck {
                 for field in plan.unresolvedFields where (field.reason ?? "").isEmpty {
                     problems.append(template.name + " 的 " + field.field + " 挑不出值却没有原因（静默）")
                 }
+                for field in plan.unresolvedFields {
+                    reasons[field.field] = field.reason ?? ""
+                }
                 if let notice = plan.unresolvedNotice {
                     notices.append(template.name + "：" + notice)
                 }
@@ -53,6 +57,7 @@ enum SilentFailure51aSelfCheck {
             payload["templates"] = templates.count
             payload["problems"] = problems
             payload["notices"] = notices
+            payload["fieldReasons"] = reasons
             if !problems.isEmpty {
                 succeeded = false
             }

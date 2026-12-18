@@ -106,7 +106,6 @@ enum ProfileChecks {
             let document = CAOProfileDocument.rewritingName(
                 CAOProfileConfigFiller.neutralizingAccountBoundValues(
                     in: content,
-                    plan: plan,
                     probeConfig: config
                 ),
                 to: name

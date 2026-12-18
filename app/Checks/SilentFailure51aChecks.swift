@@ -6,18 +6,21 @@ import MuseLoopKit
 /// 1. profile 自动配置不能挑出「格式对但语义错」的值：
 ///    例如 AWS 模板的队列地址被填成 `https://sqs.us-east-1.amazonaws.com/123456789012/demo`，
 ///    格式能过服务端校验，装出来的 profile 一跑却会带着假账号真去连 AWS。
-///    现在的口径是：挑不出语义上安全的值就不给值，并说明原因（不许静默充数）。
+///    现在的口径是：挑不出语义上安全的值就不给值，并说明原因（不许静默充数）；
+///    实在要用的探测值，装进 profile 之前必须被换成看得见的占位说明。
 /// 3. `cao env list` 的输出解析只认真正的 `KEY=VALUE`：
 ///    「warning: x=1」这类提示行以前会凭空多出一条假的环境变量。
 ///
 /// 约定：真链路，不 mock。
-/// - 第 1 条的纯逻辑部分用真实的模板字段形状做夹具；
-/// - 第 1 条的现场部分读真实 cao-server 的模板与 schema（服务端不在场就显式 skip）；
-/// - 第 3 条用真实的命令行输出格式做夹具（解析器是纯函数）。
+/// - 纯逻辑部分用真实的模板字段形状做夹具；
+/// - 现场部分读真实 cao-server 的模板与 schema（服务端不在场就显式 skip）。
 enum SilentFailure51aChecks {
     static func run(_ runner: CheckRunner) {
         runner.check("自动配置挑不出语义安全的值时必须说明原因，不许填假账号") {
             try checkAutoConfigRefusesFakeAccount()
+        }
+        runner.check("模板自带的默认值或枚举值带真实账号时，自动配置不许用它") {
+            try checkTemplateSuppliedAccountValues()
         }
         runner.check("环境变量列表只认真正的 KEY=VALUE，提示行不能变成变量") {
             try checkEnvironmentListParsing()
@@ -35,9 +38,13 @@ enum SilentFailure51aChecks {
         }
         if let serverDown {
             runner.skip("服务端真实模板的自动配置里没有假账号，也没有静默挑不出值", serverDown)
+            runner.skip("装出来的 profile 原文里不许留着假账号", serverDown)
         } else {
             runner.check("服务端真实模板的自动配置里没有假账号，也没有静默挑不出值") {
                 try checkLiveTemplatesHaveNoFakeAccount(client: client)
+            }
+            runner.check("装出来的 profile 原文里不许留着假账号") {
+                try checkInstalledProfileHasNoFakeAccount(client: client)
             }
         }
     }
@@ -70,12 +77,12 @@ enum SilentFailure51aChecks {
             reason.contains("不替你编"),
             "原因要写明「自动配置不替你编」，实际写的是：" + reason
         )
-        // 拒绝掉的那份值要留个记录：不然以后没人知道当初拒绝的是什么。
+        // 三、拒绝掉的那份值要留个记录：不然以后没人知道当初拒绝的是什么。
         try require(
             plan.refusedProbeValue != nil,
             "拒绝掉的假账号值没有留记录（拒绝过什么要看得见）"
         )
-        // 三、旧行为会填的值现在必须被判定为不安全（否则以后有人把它放回候选池又会出事）。
+        // 四、旧行为会填的值现在必须被判定为不安全（否则以后有人把它放回候选池又会出事）。
         try require(
             !CAOProfileConfigFiller.isSemanticallySafe("https://sqs.us-east-1.amazonaws.com/123456789012/demo"),
             "带真实服务端与假账号的队列地址必须被判定为不安全"
@@ -84,7 +91,69 @@ enum SilentFailure51aChecks {
             CAOProfileConfigFiller.isSemanticallySafe("demo"),
             "普通示例值必须被判定为安全"
         )
+        // 五、光是 12 位账号数字（不带 ARN、不带 URL）也算不安全。
+        try require(
+            !CAOProfileConfigFiller.isSemanticallySafe("123456789012"),
+            "12 位账号数字必须被判定为不安全"
+        )
         print("      · 队列地址这类账号字段不再被自动填值，原因写明了：" + reason)
+    }
+
+    /// 模板自己给的默认值或枚举值里带真实账号时，自动配置不许拿它充数。
+    private static func checkTemplateSuppliedAccountValues() throws {
+        // 分支一：默认值本身就是带真实账号的队列地址。
+        let defaultField = CAOProfileTemplateField(
+            name: "queue_url",
+            type: "string",
+            description: "Full SQS queue URL",
+            required: true,
+            defaultValue: "https://sqs.us-east-1.amazonaws.com/123456789012/demo",
+            pattern: "^https://sqs\\.[a-z0-9-]+\\.amazonaws\\.com/[0-9]+/[a-zA-Z0-9_.-]+$"
+        )
+        let defaultPlan = CAOProfileConfigFiller.plan(for: defaultField)
+        try require(
+            defaultPlan.value == nil,
+            "模板自带的默认值带真实账号，自动配置不该用它，实际填了 " + String(describing: defaultPlan.value)
+        )
+        try require(
+            !(defaultPlan.reason ?? "").isEmpty,
+            "默认值带真实账号时必须说明原因，不许静默"
+        )
+
+        // 分支二：枚举值里带真实账号。
+        let enumField = CAOProfileTemplateField(
+            name: "queue_arn",
+            type: "string",
+            description: "SQS queue ARN",
+            required: true,
+            enumValues: ["arn:aws:sqs:us-east-1:123456789012:demo"]
+        )
+        let enumPlan = CAOProfileConfigFiller.plan(for: enumField)
+        try require(
+            enumPlan.value == nil,
+            "模板的枚举值带真实账号，自动配置不该用它，实际填了 " + String(describing: enumPlan.value)
+        )
+        try require(
+            !(enumPlan.reason ?? "").isEmpty,
+            "枚举值带真实账号时必须说明原因，不许静默"
+        )
+
+        // 这两种情况下，探测值即便带账号，装进 profile 之前也要被中和掉。
+        for field in [defaultField, enumField] {
+            let probe = CAOProfileConfigFiller.probeValue(for: field)
+            guard let probe else { continue }
+            let text = String(describing: probe)
+            let rendered = "QUEUE=\"" + text + "\""
+            let neutralized = CAOProfileConfigFiller.neutralizingAccountBoundValues(
+                in: rendered,
+                probeConfig: [field.name: probe]
+            )
+            try require(
+                !neutralized.contains("123456789012"),
+                field.name + " 的探测值带着假账号，装之前没被中和：" + neutralized
+            )
+        }
+        print("      · 默认值/枚举值里带真实账号时，自动配置既不填值也会给原因，装之前还会被中和")
     }
 
     /// 真实服务端上的每个模板：自动配置里不许有假账号，挑不出值也要说原因。
@@ -116,6 +185,72 @@ enum SilentFailure51aChecks {
             "自动配置里有不该出现的值：" + problems.joined(separator: "；")
         )
         print("      · " + String(templates.count) + " 个真实模板的自动配置里没有假账号，挑不出值的都带了原因")
+    }
+
+    /// 端到端：真装一个模板，把装进去的原文读回来，里面不许留着假账号。
+    ///
+    /// 走真实链路：真的读模板、真的渲染、真的装进 CAO、真的读回文件，完了真删。
+    private static func checkInstalledProfileHasNoFakeAccount(client: CAOClient) throws {
+        let store = CAOProfileStoreClient(client: client)
+        let templates = try store.fetchTemplates()
+
+        // 挑一个带账号类字段的模板：只有它才带得出假账号。
+        var targetTemplate = ""
+        var targetConfig: [String: Any] = [:]
+        for template in templates {
+            let schema = try store.fetchTemplateSchema(template: template.name)
+            guard let config = CAOProfileConfigFiller.probeConfig(for: schema) else { continue }
+            let hasAccountBound = config.contains { _, value in
+                !CAOProfileConfigFiller.isSemanticallySafe(String(describing: value))
+            }
+            if hasAccountBound {
+                targetTemplate = template.name
+                targetConfig = config
+                break
+            }
+        }
+        try require(!targetTemplate.isEmpty, "服务端没有带账号类字段的模板，这条没法验")
+
+        let content = try store.previewTemplate(template: targetTemplate, config: targetConfig)
+        let name = "museloop-t51a-" + String(UUID().uuidString.prefix(8).lowercased())
+        let document = CAOProfileDocument.rewritingName(
+            CAOProfileConfigFiller.neutralizingAccountBoundValues(
+                in: content,
+                probeConfig: targetConfig
+            ),
+            to: name
+        )
+        let result = try store.installProfile(name: name, content: document)
+        defer {
+            _ = try? client.request(method: "DELETE", url: client.url(for: "/agents/profiles/" + name))
+            for path in [result.contextFile, result.agentFile] {
+                guard let path, !path.isEmpty else { continue }
+                try? FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
+            }
+        }
+        try require(result.success, "装模板失败：" + result.message)
+
+        // 读回装进去的原文（contextFile 是 CAO 存的那份原文，agentFile 是 provider 侧那份）。
+        var readBack = ""
+        var readFrom: [String] = []
+        for path in [result.contextFile, result.agentFile] {
+            guard let path, !path.isEmpty else { continue }
+            if let text = try? String(contentsOf: URL(fileURLWithPath: path), encoding: .utf8) {
+                readBack += text + "\n"
+                readFrom.append(path)
+            }
+        }
+        try require(!readBack.isEmpty, "装完读不回 profile 原文（agentFile/contextFile 都没读到）")
+        try require(
+            !readBack.contains("123456789012"),
+            "装进去的 profile 原文里还留着假账号 123456789012"
+        )
+        try require(
+            !readBack.contains("amazonaws.com/123456789012"),
+            "装进去的 profile 原文里还留着带账号的地址 amazonaws.com/123456789012"
+        )
+        print("      · 装了 " + targetTemplate + " 并读回原文（" + String(readBack.count) + " 字符，"
+            + readFrom.joined(separator: "、") + "），里面没有假账号")
     }
 
     // MARK: - 第 3 条：环境变量列表解析
