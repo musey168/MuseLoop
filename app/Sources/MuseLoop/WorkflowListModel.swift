@@ -13,8 +13,18 @@ struct PendingWorkflowApproval: Equatable, Identifiable {
     let workflowName: String
     /// 服务端给的人话说明。
     let message: String
+    /// 被拦下那次的入参。批准后带同样的入参重跑。
+    let inputs: [String: Any]
 
     var id: String { planID }
+
+    /// 入参的值可能是数字或布尔，没法直接比，
+    /// 所以相等只看计划标识、workflow 名与说明这三样。
+    static func == (lhs: PendingWorkflowApproval, rhs: PendingWorkflowApproval) -> Bool {
+        lhs.planID == rhs.planID
+            && lhs.workflowName == rhs.workflowName
+            && lhs.message == rhs.message
+    }
 }
 
 /// 界面上「workflow 与运行列表」的数据源。
@@ -47,9 +57,16 @@ final class WorkflowListModel: ObservableObject {
     @Published private(set) var pendingApproval: PendingWorkflowApproval?
     /// 审批决定记录（批准与拒绝都记），新的在最后。
     @Published private(set) var approvalDecisions: [WorkflowApprovalDecision] = []
+    /// 输入表单正在为哪个 workflow 服务。空就是表单没开。
+    @Published private(set) var formWorkflowName: String?
+    /// 输入表单的行（按声明生成的键值行）。
+    @Published private(set) var inputRows: [CAOWorkflowInputRow] = []
+    /// 输入表单的错（读不到声明，或某一行填错了）。
+    @Published private(set) var inputFormError: String?
 
     private let workflowClient: CAOWorkflowListClient
     private let approvalService: CAOWorkflowApprovalService
+    private let editorClient: CAOWorkflowEditorClient
     private var timer: Timer?
 
     /// 自动刷新间隔。运行状态会自己变，定时重读才看得出变化。
@@ -58,9 +75,11 @@ final class WorkflowListModel: ObservableObject {
     init(
         workflowClient: CAOWorkflowListClient = CAOWorkflowListClient(),
         approvalService: CAOWorkflowApprovalService? = nil,
+        editorClient: CAOWorkflowEditorClient? = nil,
         refreshInterval: TimeInterval = 5
     ) {
         self.workflowClient = workflowClient
+        self.editorClient = editorClient ?? CAOWorkflowEditorClient(client: workflowClient.client)
         self.approvalService = approvalService ?? CAOWorkflowApprovalService(
             workflowClient: workflowClient,
             planClient: CAOPlanApprovalClient(client: workflowClient.client),
@@ -125,16 +144,88 @@ final class WorkflowListModel: ObservableObject {
     /// 服务端因为要审批而拦下时（脚本型 workflow 的新计划），
     /// 把 plan_id 放进 pendingApproval，等人批准或拒绝。
     func run(workflowName: String) {
+        startRun(workflowName: workflowName, inputs: [:])
+    }
+
+    /// 带输入表单里的入参启动一次运行（票 #52 的 B10）。
+    ///
+    /// 入参按 workflow 声明的类型换算（int 发数字、bool 发布尔），
+    /// 换算不出来的行会让这次启动被拦下并把原因写在表单上。
+    func runWithInputs(workflowName: String) {
+        let errors = CAOWorkflowInputForm.errors(in: inputRows)
+        guard errors.isEmpty else {
+            inputFormError = errors.joined(separator: "；")
+            actionMessage = nil
+            actionErrorMessage = inputFormError
+            return
+        }
+        inputFormError = nil
+        startRun(workflowName: workflowName, inputs: CAOWorkflowInputForm.payload(from: inputRows))
+    }
+
+    /// 打开输入表单：按 workflow 声明的 inputs 生成键值行。
+    func openInputForm(workflowName: String) {
+        formWorkflowName = workflowName
+        inputFormError = nil
+        let client = editorClient
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let spec = try client.fetchSpec(name: workflowName)
+                let rows = CAOWorkflowInputForm.rows(from: spec.inputs)
+                DispatchQueue.main.async {
+                    self?.inputRows = rows
+                    self?.inputFormError = nil
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    // 读不到声明就留一行空的：用户还能自己填名字与值。
+                    self?.inputRows = []
+                    self?.inputFormError = "读不到 " + workflowName + " 的输入声明，可以自己填："
+                        + Self.describe(error)
+                }
+            }
+        }
+    }
+
+    /// 关掉输入表单。
+    func closeInputForm() {
+        formWorkflowName = nil
+        inputRows = []
+        inputFormError = nil
+    }
+
+    /// 加一行空输入。
+    func addInputRow() {
+        inputRows.append(
+            CAOWorkflowInputRow(id: "manual:" + UUID().uuidString, key: "", value: "")
+        )
+    }
+
+    /// 删掉一行输入。
+    func removeInputRow(id: String) {
+        inputRows.removeAll { $0.id == id }
+    }
+
+    /// 改一行输入（键或值）。
+    func updateInputRow(id: String, key: String? = nil, value: String? = nil) {
+        guard let index = inputRows.firstIndex(where: { $0.id == id }) else { return }
+        if let key { inputRows[index].key = key }
+        if let value { inputRows[index].value = value }
+        inputFormError = nil
+    }
+
+    /// 启动一次运行（带入参）。
+    private func startRun(workflowName: String, inputs: [String: Any]) {
         guard runningWorkflowName == nil else { return }
         runningWorkflowName = workflowName
         actionMessage = nil
         actionErrorMessage = nil
         let service = approvalService
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let outcome = service.startRun(workflowName: workflowName)
+            let outcome = service.startRun(workflowName: workflowName, inputs: inputs)
             DispatchQueue.main.async {
                 self?.runningWorkflowName = nil
-                self?.applyStartOutcome(outcome, workflowName: workflowName)
+                self?.applyStartOutcome(outcome, workflowName: workflowName, inputs: inputs)
             }
         }
     }
@@ -200,14 +291,16 @@ final class WorkflowListModel: ObservableObject {
         actionMessage = nil
         actionErrorMessage = nil
         let service = approvalService
+        let inputs = pending.inputs
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let outcome = service.approveAndStart(
                 planID: pending.planID,
-                workflowName: pending.workflowName
+                workflowName: pending.workflowName,
+                inputs: inputs
             )
             DispatchQueue.main.async {
                 self?.runningWorkflowName = nil
-                self?.applyStartOutcome(outcome, workflowName: pending.workflowName)
+                self?.applyStartOutcome(outcome, workflowName: pending.workflowName, inputs: inputs)
                 self?.refreshApprovalDecisions()
             }
         }
@@ -252,7 +345,11 @@ final class WorkflowListModel: ObservableObject {
     }
 
     /// 启动结果落到界面上。
-    private func applyStartOutcome(_ outcome: CAOWorkflowStartOutcome, workflowName: String) {
+    private func applyStartOutcome(
+        _ outcome: CAOWorkflowStartOutcome,
+        workflowName: String,
+        inputs: [String: Any]
+    ) {
         switch outcome {
         case .started(let runID, let state):
             pendingApproval = nil
@@ -263,7 +360,8 @@ final class WorkflowListModel: ObservableObject {
             pendingApproval = PendingWorkflowApproval(
                 planID: refusal.planID ?? "",
                 workflowName: workflowName,
-                message: refusal.message
+                message: refusal.message,
+                inputs: inputs
             )
             actionMessage = "这个计划要人批准才能运行：" + workflowName
             actionErrorMessage = nil

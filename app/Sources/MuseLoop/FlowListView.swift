@@ -7,6 +7,10 @@ import MuseLoopKit
 /// 空态、错误态、动作失败都是明确的一态，失败原因原样显示。
 struct FlowListView: View {
     @ObservedObject var model: FlowListModel
+    /// 新建 flow 的表单是不是展开着。
+    @State private var showCreatePanel = false
+    /// 正在等第二次确认的 flow 名。
+    @State private var pendingDelete: String?
     private let palette: BrandPalette
 
     init(model: FlowListModel, palette: BrandPalette? = nil) {
@@ -14,10 +18,18 @@ struct FlowListView: View {
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
+    /// 新建表单里的常量（下拉里的「自定义 cron」这一项用它当占位值）。
+    enum FlowCreateView {
+        /// 选中「自定义 cron」时用的占位值。它不是合法 cron，所以不会和预设撞上。
+        static let customCronTag = "__custom__"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
             actionBanner
+            filterBar
+            createPanel
             content
         }
         .padding(12)
@@ -35,11 +47,154 @@ struct FlowListView: View {
                     .foregroundColor(palette.color(for: .muted))
             }
             Spacer()
+            Button(showCreatePanel ? "收起新建" : "新建") {
+                showCreatePanel.toggle()
+            }
+            .font(.system(size: 12))
             Button("刷新") {
                 model.refresh()
             }
             .font(.system(size: 12))
             .disabled(model.isLoading)
+        }
+    }
+
+    /// 过滤下拉：按 provider、按来源（票 #52 的 B11）。
+    ///
+    /// 过滤在前端做：flow 列表一次就全取回来了，不给服务端加参数。
+    private var filterBar: some View {
+        HStack(spacing: 8) {
+            Text("筛选")
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+            Picker("provider", selection: $model.providerFilter) {
+                Text("全部 provider").tag("")
+                ForEach(model.availableProviders, id: \.self) { provider in
+                    Text(provider).tag(provider)
+                }
+            }
+            .font(.system(size: 11))
+            .frame(width: 150)
+            Picker("来源", selection: $model.sourceFilter) {
+                ForEach(CAOFlowSourceFilter.allCases, id: \.self) { source in
+                    Text(source.displayName).tag(source)
+                }
+            }
+            .font(.system(size: 11))
+            .frame(width: 140)
+            if model.filter.isActive {
+                Text("筛出 " + String(model.filteredFlows.count) + " / " + String(model.flows.count))
+                    .font(.system(size: 10))
+                    .foregroundColor(palette.color(for: .muted))
+                Button("清掉筛选") {
+                    model.providerFilter = ""
+                    model.sourceFilter = .all
+                }
+                .font(.system(size: 10))
+            }
+            Spacer()
+        }
+    }
+
+    /// 新建 flow 的表单：名字、时间表（预设或自定义）、profile、provider、提示词。
+    @ViewBuilder
+    private var createPanel: some View {
+        if showCreatePanel {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("新建 flow")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(palette.color(for: .ink))
+                field("名字") {
+                    TextField("例如 daily-review", text: $model.createDraft.name)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11))
+                }
+                field("时间表") {
+                    HStack(spacing: 6) {
+                        Picker("时间表", selection: $model.createDraft.selectedPresetCron) {
+                            ForEach(CAOFlowSchedulePresets.all) { preset in
+                                Text(preset.label).tag(preset.cron)
+                            }
+                            Text("自定义 cron").tag(FlowCreateView.customCronTag)
+                        }
+                        .font(.system(size: 11))
+                        .frame(width: 150)
+                        .onChange(of: model.createDraft.selectedPresetCron) { newValue in
+                            if newValue == FlowCreateView.customCronTag {
+                                model.createDraft.selectCustom()
+                            } else {
+                                model.createDraft.select(preset: newValue)
+                            }
+                        }
+                        if model.createDraft.isCustomSchedule {
+                            TextField("*/30 * * * *", text: $model.createDraft.schedule)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 11, design: .monospaced))
+                        } else {
+                            Text(model.createDraft.effectiveSchedule)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundColor(palette.color(for: .muted))
+                        }
+                    }
+                }
+                field("profile") {
+                    TextField("例如 reviewer", text: $model.createDraft.agentProfile)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11))
+                }
+                field("provider") {
+                    HStack(spacing: 6) {
+                        if model.providerOptions.isEmpty {
+                            TextField("留空用服务端默认", text: $model.createDraft.provider)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 11))
+                        } else {
+                            Picker("provider", selection: $model.createDraft.provider) {
+                                Text("默认").tag("")
+                                ForEach(model.providerOptions, id: \.self) { provider in
+                                    Text(provider).tag(provider)
+                                }
+                            }
+                            .font(.system(size: 11))
+                            .frame(width: 150)
+                        }
+                    }
+                }
+                field("提示词") {
+                    TextField("这个 flow 让 agent 做什么", text: $model.createDraft.promptTemplate)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11))
+                }
+                if let problem = model.createDraft.validationMessage {
+                    Text(problem)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .ink))
+                }
+                HStack(spacing: 6) {
+                    Button(model.isCreating ? "创建中…" : "创建") {
+                        model.createFlow()
+                    }
+                    .font(.system(size: 12))
+                    .disabled(model.isCreating)
+                    Button("取消") {
+                        model.createDraft = FlowCreateDraft()
+                        showCreatePanel = false
+                    }
+                    .font(.system(size: 12))
+                }
+            }
+            .padding(8)
+        }
+    }
+
+    /// 一行表单（左边是字段名，右边是控件）。
+    private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 6) {
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+                .frame(width: 52, alignment: .leading)
+            content()
         }
     }
 
@@ -95,10 +250,17 @@ struct FlowListView: View {
             }
         case .loaded(let flows):
             VStack(alignment: .leading, spacing: 6) {
-                Text("共 " + String(flows.count) + " 个 flow")
+                Text(model.filter.isActive
+                     ? "筛出 " + String(model.filteredFlows.count) + " / 共 " + String(flows.count) + " 个 flow"
+                     : "共 " + String(flows.count) + " 个 flow")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                ForEach(flows) { flow in
+                if model.filteredFlows.isEmpty {
+                    Text("没有符合筛选条件的 flow")
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                }
+                ForEach(model.filteredFlows) { flow in
                     flowRow(flow)
                 }
             }
@@ -123,6 +285,7 @@ struct FlowListView: View {
                 Spacer()
                 toggleButton(flow)
                 runButton(flow)
+                deleteButton(flow)
             }
             HStack(spacing: 6) {
                 Text("上次运行 " + (flow.lastRun ?? "—"))
@@ -158,6 +321,31 @@ struct FlowListView: View {
         }
         .font(.system(size: 11))
         .disabled(model.actingFlowName != nil || isBusy)
+    }
+
+    /// 删除：第一次点是「删除…」，再点一次才真删。
+    ///
+    /// 删 flow 会连它的定时任务一起停掉，不可撤销，所以确认前把后果写清楚。
+    private func deleteButton(_ flow: CAOFlow) -> some View {
+        let isDeleting = model.deletingFlowName == flow.name
+        return VStack(alignment: .trailing, spacing: 2) {
+            Button(pendingDelete == flow.name ? "确认删除" : "删除…") {
+                if pendingDelete == flow.name {
+                    pendingDelete = nil
+                    model.deleteFlow(flowName: flow.name)
+                } else {
+                    pendingDelete = flow.name
+                }
+            }
+            .font(.system(size: 11))
+            .disabled(isDeleting)
+            if pendingDelete == flow.name {
+                Text("删掉 " + flow.name + " 会停掉它的定时任务，不可撤销")
+                    .font(.system(size: 10))
+                    .foregroundColor(palette.color(for: .ink))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     /// 时间只显示到分秒。

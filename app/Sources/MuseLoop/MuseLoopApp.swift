@@ -412,6 +412,18 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--flow-create-delete-check") {
+            // 真跑界面上的那个数据源：新建、过滤、删掉（票 #52 的 B4 与 B11）。
+            let summary = FlowCreateDeleteSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--workflow-input-form-check") {
+            // 真跑界面上的那个数据源：打开输入表单、带输入启动一次（票 #52 的 B10）。
+            let summary = WorkflowInputFormSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--memory-graph-check") {
             // 无界面跑一遍 memory 关系图：真读列表、真读关系、真算布局、真点节点读正文。
             let summary = MemoryGraphSelfCheck.run()

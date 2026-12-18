@@ -189,6 +189,16 @@ struct MuseLoopChecksMain {
             FlowListChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--flow-create-delete") {
+            // 只跑 flow 的新建、删除、cron 预设与过滤的检查（票 #52 的 B4 与 B11）。
+            FlowCreateDeleteChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--workflow-input-form") {
+            // 只跑 workflow 启动输入表单的检查（票 #52 的 B10）。
+            WorkflowInputFormChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--memory-graph") {
             // 只跑 memory 关系图的检查（票 #26）。
             MemoryGraphChecks.run(runner)
@@ -252,6 +262,10 @@ struct MuseLoopChecksMain {
         WorkflowReplayChecks.run(runner)
         // 票 #35 的 flow 列表、启用、停用与立即运行检查也是真实行为检查，一并保留。
         FlowListChecks.run(runner)
+        // 票 #52 的 B4 与 B11：flow 的新建、删除、cron 预设与过滤检查。
+        FlowCreateDeleteChecks.run(runner)
+        // 票 #52 的 B10：workflow 启动输入表单的检查。
+        WorkflowInputFormChecks.run(runner)
         // 票 #34 的 workflow 编辑器检查（真实 cao-server，真读 spec、真校验、真保存、真跑）。
         WorkflowEditorChecks.run(runner)
         // 票 #43 的 herdr-core 客户端检查也是真实行为检查，一并保留。
