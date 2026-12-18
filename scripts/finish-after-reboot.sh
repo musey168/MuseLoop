@@ -61,9 +61,10 @@ cleanup() {
   return 0
 }
 # INT/TERM 必须自己退出：zsh 里只装 cleanup 的话，Ctrl-C 清理完还会继续往下跑。
+# 中断也是一次失败现场：先 keep_logs 再退出，别把日志一起删掉。
 trap cleanup EXIT
-trap 'cleanup; exit 130' INT
-trap 'cleanup; exit 143' TERM
+trap 'keep_logs; cleanup; exit 130' INT
+trap 'keep_logs; cleanup; exit 143' TERM
 
 # 超时包装：本机没有 timeout / gtimeout（macOS 默认不带 coreutils），
 # 用 python3 起子进程（独立进程组），到点整组杀掉：先 SIGTERM，5 秒后 SIGKILL。
@@ -122,7 +123,8 @@ else
   if [ "$build_rc" = "124" ]; then
     echo "!! 构建超时（$BUILD_TIMEOUT 秒）：SwiftTermBuildInfoPlugin 死锁。"
     echo "   先换一个干净的 scratch 目录重试（例：把 .build 整个挪走再重跑本脚本），"
-    echo "   换干净目录后仍然卡住，再重启机器。"
+    echo "   换干净目录后仍然卡住，就再把 .build/<arch>/debug/ModuleCache 也清掉"
+    echo "   （pcm 里写死了旧路径）；不用重启机器（.build 重启后还在）。"
   else
     echo "!! 构建失败（退出码 $build_rc），先修构建再跑本脚本"
   fi
@@ -203,6 +205,10 @@ echo "探活客户端：HC_BIN=$HC_BIN"
 # 失败现场信息直接用这份输出，不再另外写第二套 curl/hc 探活命令。
 CAO_HEALTH_OUTPUT="(还没探活)"
 HC_STATUS_OUTPUT="(还没探活)"
+HC_STATUS_STDERR=""
+# hc 的 stderr 单独落一个文件：反复探活时复用同一个，别每次探活都留一个新临时文件。
+HC_STDERR_FILE="$(mktemp -t museloop-hc-stderr)"
+track_file "$HC_STDERR_FILE"
 
 cao_healthy() {
   local body
@@ -230,10 +236,15 @@ hc_healthy() {
   fi
   # 跑一次就够：输出留作现场信息，退出码就是判定依据。探活带超时。
   local out rc=0
-  # 不合并 2>&1：run_with_timeout 的超时提示走 stderr 直接显示，
-  # 不混进捕获变量里（现场信息里只留 hc 自己的输出）。
-  out="$(run_with_timeout "$HEALTH_PROBE_TIMEOUT" "$HC_BIN" server status --json)" || rc=$?
+  # stdout 捕获，stderr 单独落文件：现场信息里要能看到 hc 自己失败的原因。
+  # 超时包装器自己的提示（"超时 Ns，中断：…"）不算 hc 的输出，摘掉再展示。
+  : > "$HC_STDERR_FILE"
+  out="$(run_with_timeout "$HEALTH_PROBE_TIMEOUT" "$HC_BIN" server status --json 2>"$HC_STDERR_FILE")" || rc=$?
   HC_STATUS_OUTPUT="$(printf '%s' "$out" | head -3)"
+  HC_STATUS_STDERR="$(grep -v '^超时 ' "$HC_STDERR_FILE" | head -5 || true)"
+  if [ "$rc" = "124" ]; then
+    HC_STATUS_STDERR="(hc 探活超时 ${HEALTH_PROBE_TIMEOUT}s)${HC_STATUS_STDERR:+；$HC_STATUS_STDERR}"
+  fi
   return $rc
 }
 
@@ -295,6 +306,9 @@ ensure_running() {
   echo "!! daemon 没能就绪。现场信息："
   echo "   cao-server /health：$CAO_HEALTH_OUTPUT"
   echo "   hc server status --json：$HC_STATUS_OUTPUT"
+  if [ -n "$HC_STATUS_STDERR" ]; then
+    echo "   hc stderr：$HC_STATUS_STDERR"
+  fi
 
   # 只有「本次拉起之前没有加载过」的 LaunchAgent 才是我们自己带起来的，
   # 探活确实失败时才可以停掉它；用户原本就在跑的 daemon 一律不动。
@@ -323,6 +337,7 @@ ensure_running || { keep_logs; exit 1; }
 echo "== 3) 终端输入与断线重连自检，各连续 3 次全绿 =="
 if [ ! -x "$APP_BINARY" ]; then
   echo "!! 找不到打包产物里的 App 二进制：$APP_BINARY"
+  keep_logs
   exit 1
 fi
 # 用的是 App 自己的自检开关（MuseLoop 二进制），不是 MuseLoopChecks 那套 runner 的检查。
@@ -374,12 +389,17 @@ fi
 # 用 SwiftPM 自己报的产物目录定位二进制（package-app.sh 也这么做），不写死架构名。
 # 不用「命令替换 + 管道」：set -e + pipefail 下管道一失败整条命令就失败，脚本会静默退出，
 # 后面的兜底路径根本走不到。这里先整体收下输出，再取最后一行。
+# 只收 stdout（不写 2>&1）：警告和错误信息不要混进来；而且最后一行必须是以 / 开头的
+# 绝对路径才认，否则说明 stdout 里混进了别的东西，走下面的 candidate 兜底。
 BIN_DIR=""
 show_bin_out=""
 show_bin_rc=0
-show_bin_out="$(run_with_timeout "$SHOW_BIN_PATH_TIMEOUT" swift build --package-path app --scratch-path .build --show-bin-path 2>&1)" || show_bin_rc=$?
+show_bin_out="$(run_with_timeout "$SHOW_BIN_PATH_TIMEOUT" swift build --package-path app --scratch-path .build --show-bin-path)" || show_bin_rc=$?
 if [ "$show_bin_rc" = "0" ] && [ -n "$show_bin_out" ]; then
-  BIN_DIR="${show_bin_out##*$'\n'}"
+  bin_last="${show_bin_out##*$'\n'}"
+  case "$bin_last" in
+    /*) BIN_DIR="$bin_last" ;;
+  esac
 fi
 CHECKS_BINARY=""
 if [ -n "$BIN_DIR" ] && [ -x "$BIN_DIR/MuseLoopChecks" ]; then
