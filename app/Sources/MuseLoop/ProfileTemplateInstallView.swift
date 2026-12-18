@@ -147,10 +147,11 @@ struct ProfileTemplateInstallView: View {
         }
     }
 
-    /// 站点提供的一键安装：一排 chip，点一下就装。
+    /// 站点提供的一键安装：一排 chip。
     ///
-    /// 这一栏是只读的：chip 来自部署方给的 ui-presets.json，
-    /// 界面只能点它，不能改它；服务端没有这个文件时整栏都不出现。
+    /// chip 来自部署方给的 ui-presets.json，界面不能改它们；
+    /// 但**点 chip 是写操作**（会往 CAO 的本地 profile store 里写文件），
+    /// 所以点下去先出确认框，不标「只读」——这一栏会改机器上的东西。
     @ViewBuilder
     private var siteInstallRow: some View {
         if !model.siteInstalls.isEmpty {
@@ -159,14 +160,18 @@ struct ProfileTemplateInstallView: View {
                     Text("站点一键安装")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(palette.color(for: .brandBlue))
-                    Text("只读")
+                    Text("部署方提供")
                         .font(.system(size: 10))
                         .foregroundColor(palette.color(for: .muted))
                 }
+                Text("点 chip 会真的装（写 CAO 的本地 profile store），装之前会再确认一次。")
+                    .font(.system(size: 10))
+                    .foregroundColor(palette.color(for: .muted))
                 HStack(spacing: 6) {
                     ForEach(model.siteInstalls) { preset in
                         Button {
-                            model.installSitePreset(preset)
+                            // 写操作：先记下要装什么，等用户确认。
+                            model.requestSiteInstall(preset)
                         } label: {
                             Text(preset.label)
                                 .font(.system(size: 11))
@@ -176,6 +181,9 @@ struct ProfileTemplateInstallView: View {
                         .disabled(model.isBusy)
                     }
                 }
+                if let pending = model.pendingSiteInstall {
+                    siteInstallConfirmBox(pending)
+                }
                 if let message = model.siteInstallMessage {
                     Text(message)
                         .font(.system(size: 11))
@@ -183,6 +191,50 @@ struct ProfileTemplateInstallView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+        }
+    }
+
+    /// 站点一键安装的确认框：装的是什么、从哪装、后果是什么，都写清。
+    private func siteInstallConfirmBox(_ preset: CAOUIInstallPreset) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("确认安装 profile（写操作）")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(palette.color(for: .ink))
+            confirmRow("装的是什么", preset.label)
+            confirmRow("从哪装", preset.source)
+            confirmRow("provider", preset.provider ?? "按 profile 自己的 frontmatter")
+            Text("装上以后会往 CAO 的本地 profile store 里写文件；同名文件会被覆盖。")
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .ink))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button("确认安装") {
+                    model.confirmSiteInstall()
+                }
+                .font(.system(size: 12, weight: .semibold))
+                Button("取消") {
+                    model.cancelSiteInstall()
+                }
+                .font(.system(size: 12))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(palette.color(for: .white))
+    }
+
+    /// 确认框里的一行「标签: 值」。
+    private func confirmRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(label)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(palette.color(for: .ink))
+                .frame(width: 90, alignment: .leading)
+            Text(value)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(palette.color(for: .muted))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

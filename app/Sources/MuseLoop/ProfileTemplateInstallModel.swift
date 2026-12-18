@@ -33,6 +33,12 @@ final class ProfileTemplateInstallModel: ObservableObject {
     @Published private(set) var isLoadingSiteInstalls = false
     /// 站点一键安装的结果说明（成功或失败都写在这里）。
     @Published private(set) var siteInstallMessage: String?
+    /// 待确认的站点安装。
+    ///
+    /// 站点一键安装是**写操作**（会往 CAO 的本地 profile store 里写文件，
+    /// source 还可能是一个 https 地址），所以先记下要装什么，
+    /// 用户确认之后才真的发请求。
+    @Published private(set) var pendingSiteInstall: CAOUIInstallPreset?
     /// 装成功后的回调：界面据此收起弹窗并刷新列表。
     var onInstalled: ((CAOProfileInstallResult) -> Void)?
     /// 站点一键装成功后的回调：外面据此刷新列表（弹窗不收起来）。
@@ -80,6 +86,7 @@ final class ProfileTemplateInstallModel: ObservableObject {
         errorMessage = nil
         installResult = nil
         siteInstallMessage = nil
+        pendingSiteInstall = nil
     }
 
     /// 读模板清单。
@@ -122,10 +129,31 @@ final class ProfileTemplateInstallModel: ObservableObject {
         }
     }
 
+    /// 请求装一个站点预设：只记下要装什么，不发请求。
+    ///
+    /// 界面在确认框里按下「确认安装」之后才调 confirmSiteInstall()。
+    func requestSiteInstall(_ preset: CAOUIInstallPreset) {
+        pendingSiteInstall = preset
+    }
+
+    /// 取消这次安装。
+    func cancelSiteInstall() {
+        pendingSiteInstall = nil
+    }
+
+    /// 确认之后真的装。
+    func confirmSiteInstall() {
+        guard let preset = pendingSiteInstall else { return }
+        pendingSiteInstall = nil
+        installSitePreset(preset)
+    }
+
     /// 按站点给的名字或 https:// URL 装一个 profile。
     ///
     /// 这一条不带文档，走 CAO 的「按名字或 URL 取」分支；
     /// 装不装得成由服务端说了算，失败时把服务端给的原因原样摆出来。
+    ///
+    /// 这是执行口：界面上的路径是 requestSiteInstall → 用户确认 → confirmSiteInstall。
     func installSitePreset(_ preset: CAOUIInstallPreset) {
         isBusy = true
         siteInstallMessage = nil

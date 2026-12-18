@@ -314,35 +314,13 @@ final class IsolatedServer {
     }
 
     /// 找一个当前没人占的端口。
+    ///
+    /// 实现只有一份：MuseLoopKit 的 LoopbackPorts.unusedPort()。
     static func freePort() throws -> Int {
-        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
-        guard descriptor >= 0 else {
+        guard let port = LoopbackPorts.unusedPort() else {
             throw CheckFailure("拿不到临时端口")
         }
-        defer { close(descriptor) }
-        var address = sockaddr_in()
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = 0
-        address.sin_addr.s_addr = inet_addr("127.0.0.1")
-        let bound = withUnsafePointer(to: &address) { pointer -> Int32 in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-            }
-        }
-        guard bound == 0 else {
-            throw CheckFailure("临时端口绑定失败")
-        }
-        var actual = sockaddr_in()
-        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-        let named = withUnsafeMutablePointer(to: &actual) { pointer -> Int32 in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                getsockname(descriptor, $0, &length)
-            }
-        }
-        guard named == 0 else {
-            throw CheckFailure("读不到临时端口")
-        }
-        return Int(UInt16(bigEndian: actual.sin_port))
+        return Int(port)
     }
 
     /// 轮询 /health，等服务真的起来。

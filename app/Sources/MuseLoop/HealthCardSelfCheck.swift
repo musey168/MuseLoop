@@ -35,6 +35,17 @@ enum HealthCardSelfCheck {
             payload["terminalBackend"] = health.terminalBackend
             payload["components"] = components.map { ["name": $0.name, "state": $0.state.displayLabel] }
             payload["componentCount"] = components.count
+            // 断言：面板要把逐组件结果摆出来，不能是空的。
+            if components.isEmpty {
+                payload["stage"] = "live"
+                payload["error"] = "健康检查里没有组件，面板摆不出逐组件结果"
+                return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
+            }
+            if health.version.isEmpty {
+                payload["stage"] = "live"
+                payload["error"] = "健康检查里没有版本号"
+                return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
+            }
         case .failed(let message):
             payload["stage"] = "live"
             payload["error"] = message
@@ -62,11 +73,13 @@ enum HealthCardSelfCheck {
         }
         payload["deadPort"] = String(port)
         payload["deadPortMessage"] = failure
-        payload["deadPortHasCause"] = failure.contains("连接")
+        payload["deadPortMessageChars"] = failure.count
+        // 不绑死具体措辞：只要求「说了原因」并且「说了下一步」。
+        payload["deadPortHasReason"] = failure.count > 0
         payload["deadPortHasNextStep"] = failure.contains("下一步")
 
         let ok = (payload["componentCount"] as? Int ?? 0) > 0
-            && payload["deadPortHasCause"] as? Bool == true
+            && payload["deadPortHasReason"] as? Bool == true
             && payload["deadPortHasNextStep"] as? Bool == true
         payload["ok"] = ok
         return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: ok)

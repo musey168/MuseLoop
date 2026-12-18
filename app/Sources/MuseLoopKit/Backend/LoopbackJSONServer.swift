@@ -72,41 +72,17 @@ public final class LoopbackJSONServer {
     /// 起服务。返回它的根地址。
     @discardableResult
     public func start() throws -> URL {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
-        guard fd >= 0 else {
-            throw LoopbackServerError("建 socket 失败：" + String(cString: strerror(errno)))
+        // 绑端口这一段只有一份实现：LoopbackSocket.bindEphemeral()。
+        guard let socket = LoopbackSocket.bindEphemeral() else {
+            throw LoopbackServerError("绑 127.0.0.1 的临时端口失败：" + String(cString: strerror(errno)))
         }
-        var reuse: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
-
-        var address = sockaddr_in()
-        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        address.sin_family = sa_family_t(AF_INET)
-        // 端口 0 = 让系统挑一个没人用的端口。
-        address.sin_port = 0
-        address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
-        let bound = withUnsafePointer(to: &address) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-            }
-        }
-        guard bound == 0 else {
-            close(fd)
-            throw LoopbackServerError("绑 127.0.0.1 失败：" + String(cString: strerror(errno)))
-        }
+        let fd = socket.fd
         guard listen(fd, 16) == 0 else {
             close(fd)
             throw LoopbackServerError("listen 失败：" + String(cString: strerror(errno)))
         }
-        var actual = sockaddr_in()
-        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-        _ = withUnsafeMutablePointer(to: &actual) { pointer -> Int32 in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
-                getsockname(fd, sockaddrPointer, &length)
-            }
-        }
         lock.lock()
-        boundPort = UInt16(bigEndian: actual.sin_port)
+        boundPort = socket.port
         listenFD = fd
         lock.unlock()
 
@@ -213,16 +189,20 @@ public final class LoopbackJSONServer {
     }
 }
 
-/// 找一个现在没人听的本机回环端口。
+/// 回环 socket 的共用小工具。
 ///
-/// 做法：绑一下拿到系统分配的端口号，马上放开——之后这个端口多半没人听，
-/// 用来验证「连不上」这条路。
-public enum LoopbackPorts {
-    /// 没人听的端口。取不到就返回 nil。
-    public static func unusedPort() -> UInt16? {
+/// 「找一个没人听的本机端口」这件事全仓库只做一次：绑一个临时端口、读回端口号。
+/// 临时服务器自己起服、以及检查里找死端口，都走这一份。
+enum LoopbackSocket {
+    /// 绑一个 127.0.0.1 的临时端口（端口 0 = 让系统挑）。
+    ///
+    /// 返回的 socket 由调用方负责关。
+    static func bindEphemeral() -> (fd: Int32, port: UInt16)? {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
-        defer { close(fd) }
+        // 复用地址要在 bind 之前设好。
+        var reuse: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
@@ -233,14 +213,34 @@ public enum LoopbackPorts {
                 bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
-        guard bound == 0 else { return nil }
+        guard bound == 0 else {
+            close(fd)
+            return nil
+        }
         var actual = sockaddr_in()
         var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-        _ = withUnsafeMutablePointer(to: &actual) { pointer -> Int32 in
+        let named = withUnsafeMutablePointer(to: &actual) { pointer -> Int32 in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
                 getsockname(fd, sockaddrPointer, &length)
             }
         }
-        return UInt16(bigEndian: actual.sin_port)
+        guard named == 0 else {
+            close(fd)
+            return nil
+        }
+        return (fd, UInt16(bigEndian: actual.sin_port))
+    }
+}
+
+/// 找一个现在没人听的本机回环端口。
+///
+/// 做法：绑一下拿到系统分配的端口号，马上放开——之后这个端口多半没人听，
+/// 用来验证「连不上」这条路。全仓库只有这一份实现。
+public enum LoopbackPorts {
+    /// 没人听的端口。取不到就返回 nil。
+    public static func unusedPort() -> UInt16? {
+        guard let socket = LoopbackSocket.bindEphemeral() else { return nil }
+        close(socket.fd)
+        return socket.port
     }
 }

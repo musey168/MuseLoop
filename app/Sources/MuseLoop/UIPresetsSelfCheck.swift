@@ -95,15 +95,65 @@ enum UIPresetsSelfCheck {
             payload["stage"] = "install-chips"
             payload["error"] = "装 profile 区没有出现站点安装 chip"
         } else {
-            // 点 chip：真的发一次安装请求，并把服务端回执摆出来。
-            installModel.installSitePreset(installModel.siteInstalls[0])
-            wait(timeout: 20) { installModel.isBusy }
-            payload["siteInstallMessage"] = installModel.siteInstallMessage ?? ""
-            if (installModel.siteInstallMessage ?? "").contains("装好了") == false {
+            // 点 chip 是写操作：先出确认，不发请求。
+            installModel.requestSiteInstall(installModel.siteInstalls[0])
+            payload["pendingInstallLabel"] = installModel.pendingSiteInstall?.label ?? ""
+            if installModel.pendingSiteInstall == nil {
                 succeeded = false
-                payload["stage"] = "site-install"
-                payload["error"] = "站点安装 chip 没有拿到成功回执：" + (installModel.siteInstallMessage ?? "")
+                payload["stage"] = "site-confirm"
+                payload["error"] = "点站点安装 chip 没有出待确认项"
+            } else {
+                // 确认之后才真的发安装请求，并把服务端回执摆出来。
+                installModel.confirmSiteInstall()
+                wait(timeout: 20) { installModel.isBusy }
+                payload["siteInstallMessage"] = installModel.siteInstallMessage ?? ""
+                if (installModel.siteInstallMessage ?? "").contains("装好了") == false {
+                    succeeded = false
+                    payload["stage"] = "site-install"
+                    payload["error"] = "站点安装 chip 没有拿到成功回执：" + (installModel.siteInstallMessage ?? "")
+                }
             }
+        }
+
+        // 4. 装不上的时候也要说清原因。
+        let failingServer = LoopbackJSONServer(routes: [
+            "/agents/profiles/install": .json(
+                """
+                {"success": false, "message": "profile 'reviewer' 不存在"}
+                """
+            )
+        ])
+        let failingURL: URL
+        do {
+            failingURL = try failingServer.start()
+        } catch {
+            succeeded = false
+            payload["stage"] = "site-install-failed"
+            payload["error"] = "起不了失败分支的临时服务器：" + String(describing: error)
+            payload["ok"] = succeeded
+            return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
+        }
+        defer { failingServer.stop() }
+        let failingModel = ProfileTemplateInstallModel(
+            store: CAOProfileStoreClient(client: CAOClient(baseURL: failingURL, timeout: 10)),
+            presetsClient: CAOUIPresetsClient(client: stubClient)
+        )
+        failingModel.loadSiteInstalls()
+        wait(timeout: 20) { failingModel.isLoadingSiteInstalls }
+        if let preset = failingModel.siteInstalls.first {
+            failingModel.requestSiteInstall(preset)
+            failingModel.confirmSiteInstall()
+            wait(timeout: 20) { failingModel.isBusy }
+            payload["siteInstallFailureMessage"] = failingModel.siteInstallMessage ?? ""
+            if (failingModel.siteInstallMessage ?? "").contains("没装成") == false {
+                succeeded = false
+                payload["stage"] = "site-install-failed"
+                payload["error"] = "站点安装失败时没有给出原因：" + (failingModel.siteInstallMessage ?? "")
+            }
+        } else {
+            succeeded = false
+            payload["stage"] = "site-install-failed"
+            payload["error"] = "失败分支没有读到站点安装项"
         }
 
         payload["ok"] = succeeded
