@@ -74,15 +74,25 @@ struct RaceEmptyState: View {
     let title: String
     let detail: String
     let theme: RaceTheme
+    /// 有品牌图就画品牌图，没有才退回 SF Symbol。
+    var brandImage: NSImage? = nil
     /// 空态是可点的：给一个下一步动作（补充规则 5.5.7）。
     var actionTitle: String? = nil
     var action: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: RaceTheme.Space.s3) {
-            Image(systemName: symbol)
-                .font(.system(size: 22, weight: .regular))
-                .foregroundColor(theme.mutedForeground)
+            if let brandImage {
+                Image(nsImage: brandImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(height: 96)
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: 22, weight: .regular))
+                    .foregroundColor(theme.mutedForeground)
+            }
             Text(title)
                 .font(RaceTheme.TypeScale.title)
                 .foregroundColor(theme.foreground)
@@ -251,7 +261,7 @@ struct RaceSidebarView: View {
             VStack(alignment: .leading, spacing: RaceTheme.Space.s1) {
                 HStack(spacing: 6) {
                     Circle().fill(model.errorMessage == nil ? theme.review : theme.failure).frame(width: 6, height: 6)
-                    Text("cao-server 127.0.0.1:9889")
+                    Text("cao-server " + model.serverLabel)
                         .font(RaceTheme.TypeScale.monoSm)
                         .foregroundColor(theme.mutedForeground)
                 }
@@ -365,13 +375,15 @@ struct RaceAttentionView: View {
                     attentionBlock
                     if model.terminals.isEmpty {
                         RaceEmptyState(
-                            symbol: "tray",
-                            title: "现在没有会话",
-                            detail: model.errorMessage.map { "读本机 cao-server 失败：" + $0 }
-                                ?? "cao-server 上还没有 session。等 agent 跑起来，这里会自己出现。",
+                            symbol: model.errorMessage == nil ? "tray" : "exclamationmark.triangle",
+                            title: model.errorMessage == nil ? "现在没有会话" : "连不上 cao-server",
+                            detail: model.errorMessage.map {
+                                "App 读不到 " + model.serverLabel + " 上的会话，所以这里是空的。确认 cao-server 起来了再重试。\n\n" + $0
+                            } ?? "cao-server 上还没有 session。等 agent 跑起来，这里会自己出现。",
                             theme: theme,
+                            brandImage: model.errorMessage == nil ? BrandArt.mascot() : nil,
                             actionTitle: "重试连接",
-                            action: { model.refresh() }
+                            action: { Task { await model.refreshAsync() } }
                         )
                     } else {
                         ForEach(model.groups, id: \.title) { group in
@@ -574,8 +586,8 @@ struct RaceAttentionView: View {
     /// 底部状态条：只放环境与资源信息。
     private var bottomBar: some View {
         HStack(spacing: RaceTheme.Space.s4) {
-            Text("cao-server · 127.0.0.1:9889")
-            Text("theme " + theme.themeID + " · " + (theme.mode == .dark ? "dark" : "light"))
+            Text("cao-server · " + model.serverLabel)
+            Text(theme.themeID + " · " + (theme.mode == .dark ? "dark" : "light"))
             Spacer(minLength: 0)
             Text("terminal " + String(model.terminals.count) + " · 需要处理 " + String(model.attentionCount))
         }
@@ -1025,7 +1037,7 @@ struct RaceRootView: View {
     public init() {}
 
     public var body: some View {
-        RaceTopTabShell(model: model, theme: theme)
+        RaceFiveTabShell(model: model, theme: theme)
             .onAppear {
                 // 窗口外观也跟着主题走：只改 colorScheme 的话，标题栏还是系统的
                 // 浅色，顶栏页签里的选中项会白底白字。

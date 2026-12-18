@@ -50,11 +50,8 @@ enum OrchestrateSegment: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 }
 
-/// 版本 B 的真窗口外壳：工具栏上的 5 个页签（单层）+ 内容区 + 右侧检视器。
-///
-/// 与版本 A 的差别只有外壳：左侧栏换成工具栏页签。五个页签的内容实现、
-/// 右侧检视器与数据流一字未改——`refreshAsync()` 仍是真窗口里唯一的取数入口。
-struct RaceTopTabShell: View {
+/// 版本 A 的真窗口外壳：侧栏 5 项（单层）+ 内容 + 右侧检视器。
+struct RaceFiveTabShell: View {
     /// 右侧检视器的固定宽度（与版本 A 的 ideal 320 一致）。
     private static let inspectorWidth: CGFloat = 320
 
@@ -73,6 +70,8 @@ struct RaceTopTabShell: View {
         }
     }()
     @State private var showsNewSession = false
+    /// 窗口窄到放不下内容 + 检视器时，收起检视器（内容独占宽度）。
+    @State private var isNarrow = false
     @StateObject private var newSessionModel = NewSessionModel()
     @State private var inspectorTab: RaceInspectorView.RaceInspectorTab = .overview
     @State private var assetSegment: AssetSegment = .profiles
@@ -85,23 +84,29 @@ struct RaceTopTabShell: View {
     @StateObject private var memoryModel = MemoryPanelModel()
     @StateObject private var settingsModel = SettingsModel()
 
+    private var current: MainTab { tab }
+
     var body: some View {
         tabHost
-        .environment(\.colorScheme, theme.mode == .dark ? .dark : .light)
-        .sheet(isPresented: $showsNewSession) {
-            NewSessionView(model: newSessionModel) { _ in
-                showsNewSession = false
-                Task { await model.refreshAsync() }
+            .navigationTitle(current.rawValue)
+            .navigationSubtitle(current.duty)
+            .background { widthWatcher }
+            .background { shortcutButtons }
+            .environment(\.colorScheme, theme.mode == .dark ? .dark : .light)
+            .sheet(isPresented: $showsNewSession) {
+                NewSessionView(model: newSessionModel) { _ in
+                    showsNewSession = false
+                    Task { await model.refreshAsync() }
+                }
+                .frame(minWidth: 520, minHeight: 360)
             }
-            .frame(minWidth: 520, minHeight: 360)
-        }
     }
 
     /// 顶栏页签本体。
     ///
-    /// macOS 15 以上用 `TabView` 的 `sidebarAdaptable` 样式：窗口宽时页签排在
-    /// 工具栏上，窗口窄时自动收成侧栏——这是系统标准控件，行为由系统决定。
-    /// macOS 13/14 没有这个样式，退回一个顶部分段控件，页签仍是同一组、同一份内容。
+    /// macOS 15 以上用系统 `TabView`：页签条排在窗口标题栏上，是系统控件，
+    /// 选中态、悬停态、键盘可达、减少动态效果都由系统负责。
+    /// macOS 13/14 没有这套样式，退回一个顶部分段控件，页签仍是同一组、同一份内容。
     @ViewBuilder
     private var tabHost: some View {
         if #available(macOS 15.0, *) {
@@ -133,34 +138,63 @@ struct RaceTopTabShell: View {
 
             Divider().overlay(theme.border)
 
-            split(for: tab)
+            page(for: current)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// 一个页签的完整页面：内容区 + 右侧检视器，标题与工具栏动作都在内容列上。
+    /// 一个页签的页面：内容区 + 右侧检视器。窄窗口时检视器收起，内容独占宽度。
     private func page(for item: MainTab) -> some View {
-        split(for: item)
-    }
-
-    /// 内容区 + 右侧检视器（版本 A 的两列结构原样保留）。
-    private func split(for item: MainTab) -> some View {
         NavigationStack {
             HStack(spacing: 0) {
                 pageContent(item)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                Divider().overlay(theme.border)
+                if !isNarrow {
+                    Divider().overlay(theme.border)
 
-                RaceInspectorView(model: model, theme: theme, tab: $inspectorTab)
-                    .frame(width: Self.inspectorWidth)
-                    .background(theme.background)
+                    RaceInspectorView(model: model, theme: theme, tab: $inspectorTab)
+                        .frame(width: Self.inspectorWidth)
+                        .background(theme.background)
+                }
             }
-            .navigationTitle(item.rawValue)
-            .navigationSubtitle(item.duty)
             .toolbar { toolbarContent }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// 监听窗口宽度：< 1200 就收起检视器。
+    private var widthWatcher: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear { applyWidth(proxy.size.width) }
+                .onChange(of: proxy.size.width) { width in applyWidth(width) }
+        }
+    }
+
+    /// 宽度变化时决定收不收检视器。
+    private func applyWidth(_ width: CGFloat) {
+        let narrow = width < 1200
+        if isNarrow != narrow {
+            isNarrow = narrow
+        }
+    }
+
+    /// 键盘可达：⌘1…⌘5 切页签，⌘N 新建会话，⌘R 刷新。
+    private var shortcutButtons: some View {
+        Group {
+            ForEach(Array(MainTab.allCases.enumerated()), id: \.element.id) { index, item in
+                Button("") { tab = item }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+            }
+            Button("") { showsNewSession = true }
+                .keyboardShortcut("n", modifiers: .command)
+            Button("") { Task { await model.refreshAsync() } }
+                .keyboardShortcut("r", modifiers: .command)
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     @ToolbarContentBuilder
@@ -186,23 +220,6 @@ struct RaceTopTabShell: View {
                 Label("刷新", systemImage: "arrow.clockwise")
             }
             .help("重新读一次 cao-server")
-        }
-    }
-
-    @ViewBuilder
-    private func pageContent(_ item: MainTab) -> some View {
-        switch item {
-        case .workbench:
-            RaceAttentionView(model: model, theme: theme, showsToolbar: false)
-        case .inbox:
-            RaceInboxStreamView(model: model, theme: theme)
-        case .orchestrate:
-            orchestrateContent
-        case .assets:
-            assetsContent
-        case .settings:
-            SettingsView(model: settingsModel)
-                .task { settingsModel.load() }
         }
     }
 
@@ -262,6 +279,22 @@ struct RaceTopTabShell: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
+    @ViewBuilder
+    private func pageContent(_ item: MainTab) -> some View {
+        switch item {
+        case .workbench:
+            RaceAttentionView(model: model, theme: theme, showsToolbar: false)
+        case .inbox:
+            RaceInboxStreamView(model: model, theme: theme)
+        case .orchestrate:
+            orchestrateContent
+        case .assets:
+            assetsContent
+        case .settings:
+            SettingsView(model: settingsModel)
+                .task { settingsModel.load() }
+        }
+    }
 }
 
 /// 收件箱页：所有环境的回执。完成的默认折叠成一行摘要；四种状态都有设计。
@@ -287,7 +320,7 @@ struct RaceInboxStreamView: View {
                     title: "读不到 cao-server",
                     detail: error,
                     actionTitle: "重试",
-                    action: { model.refresh() }
+                    action: { Task { await model.refreshAsync() } }
                 )
             } else if rows.isEmpty {
                 stateBlock(
@@ -295,7 +328,7 @@ struct RaceInboxStreamView: View {
                     title: "没有待看的回执",
                     detail: "所有环境都没有未读回执。有新回执时这里会自己出现。",
                     actionTitle: "刷新",
-                    action: { model.refresh() }
+                    action: { Task { await model.refreshAsync() } }
                 )
             } else {
                 ScrollView {
