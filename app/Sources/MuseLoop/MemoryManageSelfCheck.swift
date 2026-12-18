@@ -100,7 +100,17 @@ enum MemoryManageSelfCheck {
                 RunLoop.current.run(until: Date().addingTimeInterval(0.2))
             }
             let dest = "museloop-b5-selfcheck-" + String(ProcessInfo.processInfo.processIdentifier)
-            graph.exportToObsidian(scope: "global", scopeID: nil, dest: dest)
+            // 用图上记住的作用域导出（不是随手写一个）。
+            guard let scope = graph.exportScope else {
+                obsidianReport = ["error": "这张图没有记住导出用的作用域"]
+                throw OperationError(
+                    location: "memory 自检导出 Obsidian",
+                    usage: "导出前图上要记住一个作用域",
+                    nextStep: "先按作用域过滤记忆列表，再导出",
+                    cause: "图里混了多个作用域，导出让服务端拒绝"
+                )
+            }
+            graph.exportToObsidian(scope: scope.scope, scopeID: scope.scopeID, dest: dest)
             let exportDeadline = Date().addingTimeInterval(180)
             while Date() < exportDeadline, graph.isExportingVault {
                 RunLoop.current.run(until: Date().addingTimeInterval(0.3))
@@ -110,7 +120,8 @@ enum MemoryManageSelfCheck {
             } else {
                 let files = graph.exportMessage ?? ""
                 obsidianReport = [
-                    "message": files
+                    "message": files,
+                    "scope": graph.exportScopeDisplayName
                 ]
             }
         } catch {

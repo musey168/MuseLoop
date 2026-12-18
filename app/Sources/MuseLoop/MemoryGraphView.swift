@@ -74,17 +74,42 @@ struct MemoryGraphView: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 11))
                 .frame(width: 150)
-            Button(model.isExportingVault ? "导出中…" : "导出到 Obsidian") {
+            Button {
                 exportToObsidian()
+            } label: {
+                Text(verbatim: Self.exportButtonTitle(
+                    scopeName: model.exportScopeDisplayName,
+                    isExporting: model.isExportingVault
+                ))
             }
             .font(.system(size: 12))
-            .disabled(model.isExportingVault || model.nodes.isEmpty)
+            .disabled(model.isExportingVault || model.nodes.isEmpty || model.exportScope == nil)
         }
+    }
+
+    /// 导出按钮的标题：写清在导哪个作用域。
+    ///
+    /// 用 `Text(verbatim:)`：字面量加拼接会让类型检查器在
+    /// LocalizedStringKey 与 String 两个重载之间反复试，复杂一点就超时。
+    static func exportButtonTitle(scopeName: String, isExporting: Bool) -> String {
+        if isExporting {
+            return "导出中…"
+        }
+        if scopeName.isEmpty {
+            return "导出到 Obsidian"
+        }
+        return "导出到 Obsidian（" + scopeName + "）"
     }
 
     /// 导出结果或失败原因：失败时必须看得到原因。
     @ViewBuilder
     private var exportBanner: some View {
+        if let reason = model.exportBlockedReason {
+            Text(verbatim: reason)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+                .fixedSize(horizontal: false, vertical: true)
+        }
         if let message = model.exportMessage {
             Text(message)
                 .font(.system(size: 11))

@@ -30,6 +30,15 @@ public struct CAOWorkflowEvent: Equatable, Sendable, Identifiable {
     public let agentProfile: String?
     /// 关联的 terminal。
     public let terminalID: String?
+    /// 事件发生那一刻在终端输出里的字节窗口起点。
+    ///
+    /// 服务端今天还没有填这两个字段（实测一直是 null），
+    /// 但字段已经在事件表里（workflow_journal 的 terminal_offset_start /
+    /// terminal_offset_len）。这里照样解析：CAO 一填上，
+    /// 界面这一支就能直接接上，不用再改协议。
+    public let terminalOffsetStart: Int?
+    /// 事件发生那一刻在终端输出里的字节窗口长度。
+    public let terminalOffsetLen: Int?
     /// 失败种类。
     public let errorKind: String?
     /// 原因原文。
@@ -55,6 +64,8 @@ public struct CAOWorkflowEvent: Equatable, Sendable, Identifiable {
         provider: String? = nil,
         agentProfile: String? = nil,
         terminalID: String? = nil,
+        terminalOffsetStart: Int? = nil,
+        terminalOffsetLen: Int? = nil,
         errorKind: String? = nil,
         reason: String? = nil,
         validationResult: String? = nil,
@@ -72,6 +83,8 @@ public struct CAOWorkflowEvent: Equatable, Sendable, Identifiable {
         self.provider = provider
         self.agentProfile = agentProfile
         self.terminalID = terminalID
+        self.terminalOffsetStart = terminalOffsetStart
+        self.terminalOffsetLen = terminalOffsetLen
         self.errorKind = errorKind
         self.reason = reason
         self.validationResult = validationResult
@@ -96,6 +109,8 @@ public struct CAOWorkflowEvent: Equatable, Sendable, Identifiable {
             provider: json["provider"] as? String,
             agentProfile: json["agent_profile"] as? String,
             terminalID: json["terminal_id"] as? String,
+            terminalOffsetStart: jsonIntValue(json["terminal_offset_start"]),
+            terminalOffsetLen: jsonIntValue(json["terminal_offset_len"]),
             errorKind: json["error_kind"] as? String,
             reason: json["reason"] as? String,
             validationResult: json["validation_result"] as? String,
@@ -139,6 +154,16 @@ public struct CAOWorkflowEvent: Equatable, Sendable, Identifiable {
     /// 这一条是不是失败类事件（用于配色）。
     public var isFailure: Bool {
         eventType.hasSuffix(".failed") || (errorKind?.isEmpty == false)
+    }
+
+    /// 这条事件带不带「那一刻的字节窗口」。
+    ///
+    /// 与 CAO Web UI 2.5.5 的 hasTerminalOffsets 一个口径：
+    /// 三个字段（terminal_id、offset 起点、offset 长度）都在才算。
+    public var hasTerminalOffsets: Bool {
+        guard let terminalID, !terminalID.isEmpty else { return false }
+        guard terminalOffsetStart != nil, terminalOffsetLen != nil else { return false }
+        return true
     }
 }
 

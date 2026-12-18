@@ -132,5 +132,36 @@ public struct CAOMemoryGraphExportClient {
     }
 }
 
+/// 导出作用域的判定（纯逻辑，界面与检查共用一份）。
+///
+/// 导出到 Obsidian 是服务端按**一个**作用域投影的，
+/// 所以作用域必须跟加载这张图时用的一致：
+/// - 指定了作用域过滤：就用它；
+/// - 没指定而图里混了多个作用域：说不准，返回 nil（不猜）。
+public enum CAOMemoryExportScope {
+    /// 从这一批条目里定出「这张图属于哪个作用域」。
+    ///
+    /// - Parameters:
+    ///   - entries: 这批条目（图的节点来源）。
+    ///   - filterScope: 加载时用的作用域过滤（空 = 没过滤）。
+    /// - Returns: 作用域与归属；说不准时返回 nil。
+    public static func resolve(
+        entries: [CAOMemorySummary],
+        filterScope: String
+    ) -> (scope: String, scopeID: String?)? {
+        let wanted = filterScope.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let scoped = wanted.isEmpty
+            ? entries
+            : entries.filter { $0.scope.lowercased() == wanted }
+        guard let first = scoped.first else { return nil }
+        if wanted.isEmpty {
+            // 没指定作用域时，图里混了几个作用域就不能猜。
+            let scopes = Set(scoped.map { $0.scope.lowercased() })
+            guard scopes.count == 1 else { return nil }
+        }
+        return (first.scope, first.scopeID)
+    }
+}
+
 // 里面只有一个不可变的 CAOClient，可以跨线程用。
 extension CAOMemoryGraphExportClient: Sendable {}

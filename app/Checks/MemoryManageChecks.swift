@@ -38,6 +38,7 @@ enum MemoryManageChecks {
         runner.skip("删除记忆：真删一条自建夹具，列表里消失", serverDown)
         runner.skip("redact 开关：服务端真的按参数脱敏", serverDown)
         runner.skip("Obsidian 导出：真落盘，文件读得到内容", serverDown)
+        runner.skip("Obsidian 导出用的是加载图时的那个作用域", serverDown)
     }
 
     /// 真实依赖在场时的检查。
@@ -147,6 +148,32 @@ enum MemoryManageChecks {
             print("      · 导出 " + String(result.writtenFiles.count) + " 个 Markdown 笔记到 vault「"
                 + result.dest + "」，读到内容的有 " + String(readable) + " 个；第一份 "
                 + (result.writtenFiles.first ?? ""))
+        }
+
+        // 验收标准 3 附带：导出用的作用域必须是「加载这张图时用的那个」，
+        // 不是从图上第一个节点猜的（列表混了多个作用域时猜出来的是错的）。
+        runner.check("Obsidian 导出用的是加载图时的那个作用域") {
+            let global = CAOMemorySummary(key: "g1", scope: "global")
+            let project = CAOMemorySummary(key: "p1", scope: "project", scopeID: "scope-1")
+            let mixed = [global, project]
+
+            // 没指定作用域、图里混了多个：说不准就不猜。
+            let ambiguous = CAOMemoryExportScope.resolve(entries: mixed, filterScope: "")
+            try require(ambiguous == nil, "混了多个作用域时不该猜出一个作用域")
+
+            // 指定了作用域：就用它（归属取同作用域那条的 scope_id）。
+            let picked = CAOMemoryExportScope.resolve(entries: mixed, filterScope: "global")
+            try require(picked?.scope == "global", "指定 global 时导出的作用域")
+            try require(picked?.scopeID == nil, "global 作用域不带归属")
+            let pickedProject = CAOMemoryExportScope.resolve(entries: mixed, filterScope: "project")
+            try require(pickedProject?.scope == "project", "指定 project 时导出的作用域")
+            try require(pickedProject?.scopeID == "scope-1", "project 作用域的归属")
+
+            // 没指定但图里就一个作用域：认它。
+            let single = CAOMemoryExportScope.resolve(entries: [project], filterScope: "")
+            try require(single?.scope == "project", "只有一个作用域时导出的作用域")
+            try require(single?.scopeID == "scope-1", "只有一个作用域时的归属")
+            print("      · 混了多个作用域且没指定时不猜；指定了就用它（project 带着 scope_id）")
         }
     }
 

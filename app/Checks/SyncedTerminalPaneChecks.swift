@@ -55,7 +55,42 @@ enum SyncedTerminalPaneChecks {
             )
             try require(context.isRunning, "运行详情说这一步在跑")
             try require(stepEvent.syncedPaneDecision().hasStepTerminal, "步骤事件应当有步骤终端")
-            print("      · 运行级事件 → 没有终端；步骤事件 → 联动到那一步；运行详情更新时终端标识以运行详情为准")
+
+            // 字节窗口那一支（CAO 的 SyncedTerminalPane 第一支）：
+            // 事件带了 terminal_offset_start / terminal_offset_len 时，
+            // 优先读那一刻的那段字节，不显示步骤「现在」的终端。
+            let offsetEvent = CAOWorkflowEvent(
+                runID: "r",
+                seq: 3,
+                eventType: "step.output.received",
+                stepID: "reply",
+                terminalID: "term-1",
+                terminalOffsetStart: 120,
+                terminalOffsetLen: 64
+            )
+            try require(offsetEvent.hasTerminalOffsets, "带偏移的事件应当被认出来")
+            try requireEqual(
+                offsetEvent.syncedPaneDecision(),
+                .offsetWindow(terminalID: "term-1", start: 120, length: 64),
+                "带字节窗口的事件的联动判据"
+            )
+            // 缺 terminal_id 就不算字节窗口（与 CAO 的 hasTerminalOffsets 一个口径）。
+            let halfEvent = CAOWorkflowEvent(
+                runID: "r",
+                seq: 4,
+                eventType: "step.completed",
+                stepID: "reply",
+                terminalOffsetStart: 10,
+                terminalOffsetLen: 5
+            )
+            try require(!halfEvent.hasTerminalOffsets, "没有 terminal_id 时不算字节窗口")
+            try requireEqual(
+                halfEvent.syncedPaneDecision(),
+                .stepTerminal(stepID: "reply", terminalID: nil),
+                "半个字节窗口的事件退回步骤分支"
+            )
+            print("      · 运行级事件 → 没有终端；步骤事件 → 联动到那一步；运行详情更新时终端标识以运行详情为准；"
+                + "带字节窗口的事件 → 读那一刻的那段字节（缺 terminal_id 时不算）")
         }
 
         let client = CAOClient.fromEnvironment()
@@ -165,6 +200,7 @@ enum SyncedTerminalPaneChecks {
             // 作证：服务端这一步的屏幕/存档读得到（终端标识对得上）。
             let screen = stepTerminalClient.fetchScreen(runID: ack.runID, stepID: stepID)
             let transcript = try? stepTerminalClient.fetchTranscript(runID: ack.runID, stepID: stepID)
+            let offsetEvents = timeline.events.filter { $0.hasTerminalOffsets }.count
             var evidence = "屏幕：" + describeScreen(screen)
             if let transcript {
                 evidence += "；存档终端 " + transcript.terminalID + "，长度 " + String(transcript.text.count)
@@ -172,7 +208,9 @@ enum SyncedTerminalPaneChecks {
                 evidence += "；没有存档（步骤已经结束且服务端没留记录）"
             }
             print("      · 事件 " + String(stepEvent.seq) + " 属于步骤 " + stepID
-                + "，联动终端标识 " + (decision.terminalID ?? "（无）") + "；服务端这一侧：" + evidence)
+                + "，联动终端标识 " + (decision.terminalID ?? "（无）") + "；服务端这一侧：" + evidence
+                + "；这次运行里带字节窗口的事件有 " + String(offsetEvents) + " 条"
+                + "（服务端今天还没填 offset 字段，这一支是留着给 CAO 填上就能用的）")
         }
     }
 

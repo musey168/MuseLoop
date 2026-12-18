@@ -49,6 +49,14 @@ struct MemoryPanelView: View {
             model.refresh()
         }
         // 删除是不可逆的：必须二次确认，确认框里写清删的是哪一条。
+        //
+        // 这里为什么绕着写：
+        // - 文案与按钮标题抽成静态函数（deletionNotice / deletionButtonTitle），
+        //   里面是普通的字符串拼接，不在字面量里；
+        // - 显示一律用 Text(verbatim:)，不走字面量重载。
+        // 原因：字面量里再套拼接与可选值的 ??，SwiftUI 的类型检查器会在
+        // LocalizedStringKey 与 String 两个重载之间反复试，复杂一点直接超时
+        // （2026-12-18 实测：unable to type-check this expression in reasonable time）。
         .confirmationDialog(
             "删除这条记忆？",
             isPresented: deletionDialogBinding,
@@ -90,12 +98,16 @@ struct MemoryPanelView: View {
     }
 
     /// 确认框里的话：删的是哪一条（键 + 作用域）、删掉能不能恢复。
+    ///
+    /// 写成普通函数返回 String：ViewBuilder 里直接拼字面量会让类型检查器超时
+    /// （见上面 confirmationDialog 那段注释）。
     static func deletionNotice(_ entry: CAOMemorySummary) -> String {
         var scope = entry.scopeDisplayName
         if let scopeID = entry.scopeID, !scopeID.isEmpty {
             scope += " / " + scopeID
         }
         return "要删的是「" + entry.key + "」（" + scope + "）。删掉就找不回来了，服务端不做备份。"
+            + "服务端这条路由要管理员权限（cao:admin），权限不够会回 403。"
     }
 
     private var header: some View {
@@ -130,33 +142,51 @@ struct MemoryPanelView: View {
     /// 作用域与类型过滤。
     private var filters: some View {
         HStack(spacing: 8) {
-            Picker("", selection: $viewMode) {
-                ForEach(MemoryViewMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 160)
-            Picker("", selection: $model.scopeFilter) {
-                Text("全部作用域").tag("")
-                ForEach(model.availableScopes, id: \.self) { scope in
-                    Text(scope).tag(scope)
-                }
-            }
-            .labelsHidden()
-            .frame(width: 150)
-            Picker("", selection: $model.typeFilter) {
-                Text("全部类型").tag("")
-                ForEach(Self.memoryTypes, id: \.self) { type in
-                    Text(type).tag(type)
-                }
-            }
-            .labelsHidden()
-            .frame(width: 130)
+            viewModePicker
+            scopeFilterPicker
+            typeFilterPicker
             Spacer()
             exportButton
         }
+    }
+
+    /// 视图模式（列表 / 关系图）。
+    private var viewModePicker: some View {
+        Picker("", selection: $viewMode) {
+            ForEach(MemoryViewMode.allCases) { mode in
+                Text(mode.title).tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(width: 160)
+    }
+
+    /// 作用域过滤。
+    ///
+    /// 这个过滤同时决定关系图是按哪个作用域加载的：
+    /// 导出到 Obsidian 时服务端按同一个作用域投影（不另设一套作用域选择）。
+    private var scopeFilterPicker: some View {
+        Picker("", selection: $model.scopeFilter) {
+            Text("全部作用域").tag("")
+            ForEach(model.availableScopes, id: \.self) { scope in
+                Text(scope).tag(scope)
+            }
+        }
+        .labelsHidden()
+        .frame(width: 150)
+    }
+
+    /// 类型过滤。
+    private var typeFilterPicker: some View {
+        Picker("", selection: $model.typeFilter) {
+            Text("全部类型").tag("")
+            ForEach(Self.memoryTypes, id: \.self) { type in
+                Text(type).tag(type)
+            }
+        }
+        .labelsHidden()
+        .frame(width: 130)
     }
 
     /// 导出：先选作用域与归属，再选保存位置。
@@ -215,7 +245,10 @@ struct MemoryPanelView: View {
     private var graphContent: some View {
         MemoryGraphView(model: graphModel, palette: palette)
             .task(id: model.displayedEntries.map { $0.id }.joined(separator: "|")) {
-                graphModel.reload(entries: model.displayedEntries)
+                // 把加载这批条目时用的作用域一起给过去：
+                // 导出到 Obsidian 时服务端按这个作用域投影，
+                // 不能从图上第一个节点猜（列表混了多个作用域时会取错）。
+                graphModel.reload(entries: model.displayedEntries, scope: model.scopeFilter)
             }
     }
 
@@ -339,7 +372,7 @@ struct MemoryPanelView: View {
         .font(.system(size: 11))
         .buttonStyle(.borderless)
         .disabled(model.isDeleting)
-        .help("删除这条记忆（不可恢复，会先让你确认）")
+        .help("删除这条记忆（不可恢复，会先让你确认；服务端这条路由要管理员权限 cao:admin）")
     }
 
     /// 导出：先选保存位置，再让模型去下载并写盘。
