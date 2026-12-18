@@ -60,6 +60,9 @@ enum WorkflowRunControlChecks {
         runner.check("跟随运行中的步骤的规则") {
             try checkFollowRule()
         }
+        runner.check("恢复的说法与超时的说法都说得准") {
+            try checkResumeWording()
+        }
 
         guard let serverDown else {
             runLiveChecks(
@@ -343,6 +346,49 @@ enum WorkflowRunControlChecks {
         try require(follow.isOn, "跟随应该打开")
         try requireEqual(follow.selectedStepID ?? "", "s3", "打开跟随后选中的步骤")
         print("      · 跟随规则：跟跑、手动选、关跟随、再打开都对")
+    }
+
+    /// 恢复的说法：
+    /// - 恢复是阻塞的（服务端把整段运行重新驱动完才回响应），
+    ///   所以界面上的说法是「恢复已结束，状态 X」，不是「已请求恢复」；
+    /// - 客户端超时不代表服务端停了，这句必须出现在下一步里。
+    private static func checkResumeWording() throws {
+        let done = CAOWorkflowRunControl.resumeFinishedMessage(runID: "run-abc", state: "completed")
+        try require(done.contains("恢复已结束"), "恢复的说法：" + done)
+        try require(done.contains("状态 completed"), "恢复的说法要带状态：" + done)
+        try require(!done.contains("已请求"), "恢复是阻塞的，不能说「已请求」：" + done)
+
+        // 服务端没回状态时也要说人话。
+        let unknown = CAOWorkflowRunControl.resumeFinishedMessage(runID: "run-abc", state: nil)
+        try require(unknown.contains("恢复已结束"), "没有状态时的说法：" + unknown)
+        try require(unknown.contains("刷新运行详情"), "没有状态时要给下一步：" + unknown)
+
+        // 超时的说法。
+        try require(
+            CAOWorkflowRunControl.timeoutNextStep.contains("客户端超时不代表服务端停了"),
+            "超时的下一步：" + CAOWorkflowRunControl.timeoutNextStep
+        )
+        let timeoutError = OperationError(
+            location: "恢复运行 POST /workflows/runs/run-abc/resume",
+            usage: "cao-server 正常时这个接口返回 2xx",
+            nextStep: "重试",
+            cause: "请求超时（超过 600 秒）"
+        )
+        try require(
+            CAOWorkflowRunControl.isTimeout(timeoutError),
+            "超时错误要认得出"
+        )
+        let otherError = OperationError(
+            location: "恢复运行 POST /workflows/runs/run-abc/resume",
+            usage: "cao-server 正常时这个接口返回 2xx",
+            nextStep: "重试",
+            cause: "连接被拒绝：目标端口没有进程在听（daemon 没起来）"
+        )
+        try require(
+            !CAOWorkflowRunControl.isTimeout(otherError),
+            "不是超时的错误不该被当成超时"
+        )
+        print("      · 恢复的说法是「恢复已结束，状态 X」；超时会说清服务端可能还在跑")
     }
 
     // MARK: - 工具

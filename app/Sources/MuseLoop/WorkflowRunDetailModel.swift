@@ -202,8 +202,13 @@ final class WorkflowRunDetailModel: ObservableObject {
                 let outcome = try client.resume(runID: runID)
                 DispatchQueue.main.async {
                     self?.isActing = false
-                    self?.actionMessage = "已请求恢复 " + runID
-                        + (outcome.state.map { "（状态 " + $0 + "）" } ?? "")
+                    // 恢复是**阻塞**的：服务端把整段运行重新驱动完才回响应。
+                    // 所以这条消息出现时恢复已经结束了，说「已请求」会骗人
+                    // （界面看上去像「刚发出去了，还没跑」）。
+                    self?.actionMessage = CAOWorkflowRunControl.resumeFinishedMessage(
+                        runID: runID,
+                        state: outcome.state
+                    )
                     self?.resultLoadedForState = nil
                     self?.refresh()
                 }

@@ -84,11 +84,7 @@ public struct CAOWorkflowRunControlClient {
         if let decisions, !decisions.isEmpty {
             body = ["decisions": decisions]
         }
-        let result = try client.withTimeout(timeout).request(
-            method: "POST",
-            url: try runURL(runID: id).appendingPathComponent("resume"),
-            json: body
-        )
+        let result = try resumeResponse(runID: id, body: body, timeout: timeout)
         let state = result.jsonObject?["state"] as? String
         return CAOWorkflowRunResumeOutcome(runID: id, state: state)
     }
@@ -122,6 +118,60 @@ public struct CAOWorkflowRunControlClient {
             )
         }
         return client.url(for: "/workflows/runs/" + encoded)
+    }
+
+    /// 发恢复请求，把「客户端超时不代表服务端停了」这句补进错误里。
+    private func resumeResponse(
+        runID: String,
+        body: [String: Any]?,
+        timeout: TimeInterval
+    ) throws -> CAOClient.Result {
+        do {
+            return try client.withTimeout(timeout).request(
+                method: "POST",
+                url: try runURL(runID: runID).appendingPathComponent("resume"),
+                json: body
+            )
+        } catch let error as OperationError where CAOWorkflowRunControl.isTimeout(error) {
+            // 客户端等超时了，**不代表服务端停了**：这条路由在服务端是阻塞重跑，
+            // 客户端放弃等待时它可能还在跑。不说清这一点，用户会以为恢复没生效
+            // 而去点第二次。
+            throw OperationError(
+                location: error.location,
+                usage: error.usage,
+                nextStep: CAOWorkflowRunControl.timeoutNextStep,
+                cause: error.cause + "；客户端超时不代表服务端停了，服务端可能还在重跑这段运行"
+            )
+        }
+    }
+
+    // MARK: - 超时的语义
+
+    /// 恢复结束后的说法。
+    ///
+    /// 恢复这条路由在服务端是**阻塞**的：服务端把整段运行重新驱动完才回响应。
+    /// 所以这条消息出现时恢复已经结束了 —— 说「已请求」会骗人
+    ///（界面看上去像「刚发出去，还没跑」）。
+    public static func resumeFinishedMessage(runID: String, state: String?) -> String {
+        let trimmed = state?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let stateText = trimmed.isEmpty
+            ? "未知（服务端没有回状态，刷新运行详情看最终状态）"
+            : trimmed
+        return "恢复已结束，" + runID + " 状态 " + stateText
+    }
+
+    /// 超时之后给用户看的话：客户端不等了，服务端可能还在跑。
+    public static let timeoutNextStep = "客户端超时不代表服务端停了：服务端可能还在重跑这段运行。"
+        + "稍后刷新运行详情看最终状态，别重复点恢复。"
+
+    /// 这个错误是不是「等超时了」。
+    ///
+    /// 传输层把超时报成 OperationError，原因里带「超时」二字
+    /// （CAOTransport：请求超时 / 连接超时）。这里按原因文本判，
+    /// 与传输层的口径一致；判不出来就当不是超时（宁可少说一句，也不误报）。
+    public static func isTimeout(_ error: Error) -> Bool {
+        guard let operationError = error as? OperationError else { return false }
+        return operationError.cause.contains("超时")
     }
 }
 

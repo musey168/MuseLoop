@@ -4,8 +4,13 @@ import Foundation
 ///
 /// 服务端 DELETE /sessions/{name} 的返回体是 {success, deleted, errors}：
 /// deleted 是确认删掉的 session 名，errors 是清理遗留（例如某个 provider
-/// 的私有目录还没释放，清理被推迟）。errors 非空时 session 本身多半已经没了，
-/// 但收尾没做完 —— 这两件事必须分开说，不能一律报「删除成功」。
+/// 的私有目录还没释放，清理被推迟）。
+///
+/// **errors 非空时服务端回的是 409 而不是 200**（见 api/main.py 的 delete 分支：
+/// errors 非空、或 session 名没进 deleted，都回 409 cleanup deferred）。
+/// 所以「收尾没做完」这条状态在 HTTP 路径上只能从 409 进来 ——
+/// 这个模型因此多带一个 cleanupDeferred，不再指望 200 的 errors 字段
+/// （那条路走不到，是死模型）。
 public struct CAOSessionDeleteOutcome: Equatable, Sendable {
     /// 被删的 session 名（调用方给的那个）。
     public let sessionName: String
@@ -13,11 +18,27 @@ public struct CAOSessionDeleteOutcome: Equatable, Sendable {
     public let deleted: [String]
     /// 服务端报的清理遗留说明。
     public let errors: [String]
+    /// 收尾被推迟（服务端回 409 cleanup deferred）。
+    ///
+    /// 服务端的真实语义：**session 的后台（tmux）已经拆掉了**，没清完的是
+    /// provider 的残留（terminal 行、私有目录），稍后再删一次即可收干净。
+    /// 所以这不是「没删成」，界面不能把它报成失败。
+    public let cleanupDeferred: Bool
+    /// 收尾被推迟的原因（服务端 409 的 detail 原文）。
+    public let deferredReason: String?
 
-    public init(sessionName: String, deleted: [String], errors: [String]) {
+    public init(
+        sessionName: String,
+        deleted: [String],
+        errors: [String],
+        cleanupDeferred: Bool = false,
+        deferredReason: String? = nil
+    ) {
         self.sessionName = sessionName
         self.deleted = deleted
         self.errors = errors
+        self.cleanupDeferred = cleanupDeferred
+        self.deferredReason = deferredReason
     }
 
     /// 这个 session 是不是确认删掉了。
@@ -25,13 +46,36 @@ public struct CAOSessionDeleteOutcome: Equatable, Sendable {
         deleted.contains(sessionName)
     }
 
+    /// session 是不是已经没了。
+    ///
+    /// 两种情况都算没了：
+    /// - 200 路径：服务端把 session 名放进了 deleted；
+    /// - 409 路径：session 的后台已经拆掉，只是 provider 的残留还没清完
+    ///   （服务端原话：the tmux session is still gone, the deferral is about
+    ///   on-disk provider state）。
+    public var isSessionGone: Bool {
+        isDeleted || cleanupDeferred
+    }
+
     /// 清理有没有遗留。遗留时要把服务端给的原文说给用户，不能装作删干净了。
     public var hasDeferredCleanup: Bool {
-        !errors.isEmpty
+        cleanupDeferred || !errors.isEmpty
     }
 
     /// 给人看的一句话说明。
     public var summary: String {
+        // 409 这一支单独说：session 已经没了，只是收尾推迟。
+        // 混在「删除失败」里说，会让用户以为要重来一遍。
+        if cleanupDeferred {
+            var parts = ["session " + sessionName + " 已删除"]
+            if let reason = deferredReason, !reason.isEmpty {
+                parts.append("残留收尾未完成（原因：" + reason + "）")
+            } else {
+                parts.append("残留收尾未完成")
+            }
+            parts.append("稍后重试删除即可")
+            return parts.joined(separator: "，")
+        }
         var parts: [String] = []
         if isDeleted {
             parts.append("已删除 session " + sessionName)
@@ -90,7 +134,7 @@ public struct SessionDeletePlan: Equatable, Sendable {
 /// - 删 session 会连它名下所有 terminal 一起拆掉，**不可撤销**；
 /// - 这条路由要 cao:admin 权限（本机默认关鉴权时直接通过）；
 /// - 服务端清理被推迟时回 409（cleanup deferred），此时 session 已经没了，
-///   但 provider 的残留要等下次再删；
+///   但 provider 的残留要等下次再删 —— 这一支单开，见 deleteSession；
 /// - 服务端对一个不存在的 session 也回 200（deleted 里带上这个名字），
 ///   所以「删完再读列表里有没有」才是判断依据，不能只看这一次的返回体。
 ///
@@ -116,18 +160,34 @@ public struct CAOSessionDeleteClient {
                 cause: "没有选中 session"
             )
         }
-        let result = try client.request(method: "DELETE", url: try sessionURL(name: sessionName))
-        guard let object = result.jsonObject else {
-            throw OperationError(
-                location: "删除 CAO session DELETE " + client.url(for: "/sessions/" + sessionName).absoluteString,
-                usage: "DELETE /sessions/{name} 返回 {success, deleted, errors}",
-                nextStep: "确认 cao-server 正常，再点刷新看列表里还有没有这个 session",
-                cause: "响应正文不是 JSON 对象：" + String(result.text.prefix(200))
+        do {
+            let result = try client.request(method: "DELETE", url: try sessionURL(name: sessionName))
+            guard let object = result.jsonObject else {
+                throw OperationError(
+                    location: "删除 CAO session DELETE " + client.url(for: "/sessions/" + sessionName).absoluteString,
+                    usage: "DELETE /sessions/{name} 返回 {success, deleted, errors}",
+                    nextStep: "确认 cao-server 正常，再点刷新看列表里还有没有这个 session",
+                    cause: "响应正文不是 JSON 对象：" + String(result.text.prefix(200))
+                )
+            }
+            let deleted = (object["deleted"] as? [String]) ?? []
+            let errors = Self.errorTexts(object["errors"])
+            return CAOSessionDeleteOutcome(sessionName: sessionName, deleted: deleted, errors: errors)
+        } catch let error as CAOError where error.statusCode == 409 {
+            // 409 的真实语义：session 的后台已经拆掉了，只是 provider 的残留
+            // （terminal 行、私有目录）还没清完 —— 服务端让「稍后再删一次」
+            // （api/main.py：retry delete after residual Grok processes exit）。
+            //
+            // 所以这里**不抛错**：抛出去会被界面报成「没删成」，
+            // 用户会以为要重来一遍，而实际上 session 已经没了。
+            return CAOSessionDeleteOutcome(
+                sessionName: sessionName,
+                deleted: [],
+                errors: [],
+                cleanupDeferred: true,
+                deferredReason: error.detail
             )
         }
-        let deleted = (object["deleted"] as? [String]) ?? []
-        let errors = Self.errorTexts(object["errors"])
-        return CAOSessionDeleteOutcome(sessionName: sessionName, deleted: deleted, errors: errors)
     }
 
     // MARK: - 内部实现

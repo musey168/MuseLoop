@@ -266,6 +266,19 @@ final class SessionListModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.deletingSessionName = nil
                     self?.actionMessage = outcome.summary
+                    // 409 不是失败，是「收尾推迟」：记一条 warn 便于事后追。
+                    if outcome.cleanupDeferred {
+                        Logger.shared.log(
+                            .warn,
+                            "session.delete.deferred",
+                            "session " + name + " 已删除，残留收尾未完成",
+                            fields: [
+                                "subject": "cao-server",
+                                "session": name,
+                                "reason": outcome.deferredReason ?? ""
+                            ]
+                        )
+                    }
                     self?.refresh()
                 }
             } catch {

@@ -34,6 +34,9 @@ enum SessionDeleteChecks {
         runner.check("删除前的清单列得全，漏一个就是漏报后果") {
             try checkPlanShape()
         }
+        runner.check("409 的语义是「session 已删、收尾推迟」，不是「没删成」") {
+            try checkDeferredCleanupSemantics()
+        }
 
         guard let serverDown else {
             runLiveChecks(
@@ -344,6 +347,52 @@ enum SessionDeleteChecks {
         try requireEqual(plan.terminalLines().count, 2, "逐条列出的行数")
         try require(plan.terminalLines()[0].contains("developer"), "逐条列出的第一行")
         print("      · 删除前的清单与警告文案都对")
+    }
+
+    /// 409（cleanup deferred）的说法：session 已经没了，只是收尾推迟。
+    ///
+    /// 服务端语义（api/main.py 的 delete 分支）：errors 非空或 session 名没进
+    /// deleted 时回 409，detail 是 "cleanup deferred for session '…'; retry delete
+    /// after residual Grok processes exit"。此时 tmux session 已经拆了，
+    /// 剩下的只是 provider 的残留。界面必须说成「已删除，收尾推迟」，
+    /// 报成「没删成」会让用户以为要重来一遍。
+    private static func checkDeferredCleanupSemantics() throws {
+        let reason = "cleanup deferred for session 'cao-x'; retry delete after residual Grok processes exit"
+        let deferred = CAOSessionDeleteOutcome(
+            sessionName: "cao-x",
+            deleted: [],
+            errors: [],
+            cleanupDeferred: true,
+            deferredReason: reason
+        )
+        try require(deferred.cleanupDeferred, "409 这一支要标出收尾推迟")
+        try require(deferred.hasDeferredCleanup, "409 这一支属于「收尾没做完」")
+        try require(deferred.isSessionGone, "409 之后 session 本身已经没了")
+        try require(deferred.summary.contains("已删除"), "说法里要写清 session 已删除：" + deferred.summary)
+        try require(
+            deferred.summary.contains("残留收尾未完成"),
+            "说法里要写清收尾没做完：" + deferred.summary
+        )
+        try require(
+            deferred.summary.contains(reason),
+            "说法里要带上服务端给的原因：" + deferred.summary
+        )
+        try require(
+            deferred.summary.contains("稍后重试删除即可"),
+            "说法里要给下一步（稍后重试）：" + deferred.summary
+        )
+        try require(
+            !deferred.summary.contains("没有确认删除"),
+            "409 不该说成「没有确认删除」：" + deferred.summary
+        )
+
+        // 正常路径（200）不受影响：确认删掉了就说删掉了。
+        let ok = CAOSessionDeleteOutcome(sessionName: "cao-x", deleted: ["cao-x"], errors: [])
+        try require(ok.isDeleted, "200 路径要确认删除")
+        try require(ok.isSessionGone, "200 路径 session 也算没了")
+        try require(!ok.cleanupDeferred, "200 路径不该标收尾推迟")
+        try require(ok.summary.contains("已删除 session cao-x"), "200 路径的说法：" + ok.summary)
+        print("      · 409 说成「已删除、收尾推迟」；200 路径不变")
     }
 
     // MARK: - 工具
