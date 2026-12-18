@@ -6,11 +6,19 @@ import MuseLoopKit
 ///
 /// 跑的是界面上真正那条路：
 /// - TerminalDetailModel（界面的数据源）连真实的 cao-server 终端 WebSocket；
-/// - 把连接掐断（模拟网络掉线），看它会不会自动重连、画面会不会恢复；
+/// - 把连接掐断（模拟网络掉线），看它会不会自动重连；
 /// - 断线期间打字，看这帧是不是排队等重连后补发（不丢、不重复）。
 ///
+/// 票 #53 改了断言方式：以前这里等 agent 把它打的字回显出来才算过，
+/// 于是红不红取决于 agent 那一刻有没有吐字。现在改成：
+/// 1. **先等终端就绪**（OSC 7501 状态上报，或首个输出字节）；
+/// 2. 断言全在连接与送达这一层：「帧真的送出去了」「断线期间排队了」
+///    「重连后补发了，且每帧只补一次」；
+/// 3. 端到端那一段用服务端真实屏幕作证：断线期间打的字，重连后真的出现在
+///    终端画面上——不需要 agent 干活，也不看 agent 说了什么。
+///
 /// 从 worker 终端起 App 进程接不到窗口服务，所以这里不用窗口：
-/// 用真连接 + 真回显做证据。
+/// 用真连接 + 真送达 + 真屏幕做证据。
 enum TerminalReconnectSelfCheck {
     /// 自检结果。
     struct Outcome {
@@ -41,8 +49,11 @@ enum TerminalReconnectSelfCheck {
         defer { deleteSession(sessionName: session.sessionName) }
 
         // 2. 界面上那个数据源连真终端。
-        let model = TerminalDetailModel(terminalID: session.terminalID)
+        //    连接管家自己拿着：要它的「已送达帧数」「排队帧数」当证据（票 #53）。
+        let coordinator = TerminalStreamCoordinator(terminalID: session.terminalID)
+        let model = TerminalDetailModel(terminalID: session.terminalID, coordinator: coordinator)
         model.start()
+        var bytes = [UInt8]()
         guard waitUntil(timeout: 40, condition: {
             if case .streaming = model.state { return true }
             if case .failed = model.state { return true }
@@ -57,56 +68,87 @@ enum TerminalReconnectSelfCheck {
             payload["error"] = reason
             return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
         }
+        bytes.append(contentsOf: model.output.drain())
 
-        // 3. 断线前打一行字：确认这条连接能送输入。
+        // 3. 等终端就绪（票 #53）：等 OSC 7501 状态上报，或等首个输出字节。
+        let ready = TerminalSelfCheckSupport.waitForReady(
+            coordinator: coordinator,
+            accumulated: { bytes },
+            timeout: 120
+        )
+        payload["readySignal"] = ready.signal
+        payload["readySeconds"] = String(format: "%.1f", ready.seconds)
+        payload["readyStates"] = ready.states
+        guard !ready.signal.isEmpty else {
+            payload["stage"] = "ready"
+            payload["error"] = "终端一直不报状态，也没有输出"
+            return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: false)
+        }
+
+        // 4. 断线前打一行字：确认这条连接能送输入（送达证据在连接这一层）。
+        let deliveredBefore = coordinator.deliveredFrameCount
         model.sendInput(bytes: Array(probeBefore.utf8))
-        let beforeSeen = waitUntil(timeout: 20, condition: {
-            contains(model.output.drain(), probeBefore)
-        })
-        let bytesBeforeDrop = model.output.totalBytes
+        let beforeDelivered = waitUntil(timeout: 20) {
+            coordinator.deliveredFrameCount > deliveredBefore
+        }
+        let bytesBeforeDrop = coordinator.receivedByteCount
+        payload["bytesBeforeDrop"] = bytesBeforeDrop
 
-        // 4. 把连接掐断，模拟网络掉线。
+        // 5. 把连接掐断，模拟网络掉线。
         model.simulateConnectionDrop()
 
-        // 5. 等它走到「重连中」。
+        // 6. 等它走到「重连中」。
         let sawReconnecting = waitUntil(timeout: 20, condition: {
             if case .reconnecting = model.state { return true }
             return false
         })
 
-        // 6. 断线窗口里打字：这帧要排队，不能丢。
+        // 7. 断线窗口里打字：这帧要排队，不能丢。
         model.sendInput(bytes: Array(probeDuring.utf8))
-        Thread.sleep(forTimeInterval: 0.5)
-        let queuedDuringDrop = model.queuedInputCount
+        let queuedDuringDrop = waitUntil(timeout: 10) {
+            coordinator.queuedFrameCount > 0
+        }
+        let queuedFrames = coordinator.queuedFrameCount
+        let deliveredBeforeReconnect = coordinator.deliveredFrameCount
 
-        // 7. 等重连成功、画面恢复。
+        // 8. 等重连成功：连接回到收流状态，并且排队的帧真的补发出去了。
         let reconnected = waitUntil(timeout: 60, condition: {
             if case .streaming = model.state {
-                return model.output.totalBytes > bytesBeforeDrop
+                return coordinator.deliveredFrameCount > deliveredBeforeReconnect
             }
             return false
         })
+        bytes.append(contentsOf: model.output.drain())
 
-        // 8. 断线期间打的字最后有没有到真 agent 画面上。
-        var bytes = model.output.drain()
-        let duringSeen = waitUntil(timeout: 20, condition: {
-            bytes.append(contentsOf: model.output.drain())
-            return contains(bytes, probeDuring)
-        })
-        let duringCount = count(bytes, probeDuring)
+        // 9. 端到端：断线期间打的字，最后出现在服务端真实屏幕上。
+        //    终端渲染有延迟，所以这里轮询一小会儿，不是读一次就下结论。
+        var screen = ""
+        _ = TerminalSelfCheckSupport.waitUntil(timeout: 30) {
+            screen = TerminalSelfCheckSupport.serverScreen(terminalID: session.terminalID)
+            return screen.contains(probeDuring)
+        }
+        let duringSeen = TerminalSelfCheckSupport.contains(screen, probeDuring)
+        let duringCount = count(screen, probeDuring)
+        let queuedAfterReconnect = coordinator.queuedFrameCount
         model.stop()
 
-        payload["beforeSeen"] = beforeSeen
+        payload["beforeDelivered"] = beforeDelivered
         payload["sawReconnecting"] = sawReconnecting
         payload["reconnected"] = reconnected
         payload["queuedDuringDrop"] = queuedDuringDrop
+        payload["queuedFrames"] = queuedFrames
+        payload["queuedAfterReconnect"] = queuedAfterReconnect
         payload["duringSeen"] = duringSeen
         payload["duringCount"] = duringCount
+        payload["deliveredFrames"] = coordinator.deliveredFrameCount
+        payload["streamBytes"] = coordinator.receivedByteCount
         payload["bytes"] = bytes.count
         payload["state"] = "\(model.state)"
 
-        let ok = beforeSeen && sawReconnecting && reconnected
-            && queuedDuringDrop > 0 && duringSeen && duringCount >= 1
+        let ok = beforeDelivered && sawReconnecting && reconnected
+            && queuedDuringDrop && queuedFrames > 0
+            && queuedAfterReconnect == 0
+            && duringSeen && duringCount >= 1
         payload["ok"] = ok
         return Outcome(json: SelfCheckReport.terminalJSON(payload), passed: ok)
     }
@@ -195,26 +237,17 @@ enum TerminalReconnectSelfCheck {
     /// 用主线程的 run loop 等（不是 Thread.sleep）：模型是 @MainActor，
     /// 状态更新排在主线程上，sleep 的话那些更新永远轮不到执行。
     private static func waitUntil(timeout: Double, condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if condition() { return true }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        }
-        return condition()
+        TerminalSelfCheckSupport.waitUntil(timeout: timeout, condition: condition)
     }
 
-    /// 判断一段字节里有没有这个字符串的 UTF-8 编码。
-    private static func contains(_ bytes: [UInt8], _ text: String) -> Bool {
-        count(bytes, text) > 0
-    }
-
-    /// 数一段字节里这个字符串出现了几次。
-    private static func count(_ bytes: [UInt8], _ text: String) -> Int {
-        let needle = Array(text.utf8)
-        guard !needle.isEmpty, bytes.count >= needle.count else { return 0 }
+    /// 数一段文字里这个字符串出现了几次。
+    private static func count(_ text: String, _ needle: String) -> Int {
+        guard !needle.isEmpty else { return 0 }
         var count = 0
-        for start in 0...(bytes.count - needle.count) {
-            if Array(bytes[start..<(start + needle.count)]) == needle { count += 1 }
+        var cursor = text.startIndex
+        while let found = text.range(of: needle, range: cursor ..< text.endIndex) {
+            count += 1
+            cursor = found.upperBound
         }
         return count
     }
