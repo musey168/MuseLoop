@@ -162,7 +162,14 @@ enum SessionDeleteChecks {
             plan.warningText.contains(String(terminals.count)),
             "确认框的警告没写清会没几个 terminal：" + plan.warningText
         )
+        // 删前它确实在：直接按 id 查得到（后面用同一个查询证明它没了）。
+        let terminalBefore = try client.get("/terminals/" + created.terminalID)
+        try require(
+            terminalBefore.jsonObject != nil,
+            "删之前 GET /terminals/" + created.terminalID + " 没查到它"
+        )
         print("      · 删除前清单：" + plan.terminalLines().joined(separator: " / "))
+        print("      · 删前 GET /terminals/" + created.terminalID + " 查得到它")
 
         // 真删。
         let outcome = try deleteClient.deleteSession(name: created.sessionName)
@@ -176,13 +183,24 @@ enum SessionDeleteChecks {
             "删掉的 session " + created.sessionName + " 还在列表里"
         )
 
-        // 它的 terminal 也没了。
-        let terminalAfter = try client.get("/terminals/" + created.terminalID)
-        try require(
-            terminalAfter.statusCode == 404 || terminalAfter.jsonObject == nil,
-            "terminal " + created.terminalID + " 还在（HTTP " + String(terminalAfter.statusCode) + "）"
-        )
-        print("      · session 与它的 terminal 都没了")
+        // 它的 terminal 也没了：同一个查询，删前查得到、删后查不到。
+        // 删后得到 404 正是「它没了」的证据 —— 客户端把非 2xx 抛成 CAOError，
+        // 所以这里要接住 404，而不是把它当成失败。
+        var terminalGone = false
+        var goneReason = ""
+        do {
+            let terminalAfter = try client.get("/terminals/" + created.terminalID)
+            // 2xx = 服务端还查得到它 = 没删掉（正文是什么不重要）。
+            terminalGone = false
+            goneReason = "服务端还查得到它（HTTP " + String(terminalAfter.statusCode) + "）"
+        } catch let error as CAOError {
+            // 404 = 这个 terminal 没了；别的状态码是真出了别的问题。
+            try requireEqual(error.statusCode ?? 0, 404, "删后查 terminal 的状态码")
+            terminalGone = true
+            goneReason = "服务端回 404（这个 terminal 没了）"
+        }
+        try require(terminalGone, "terminal " + created.terminalID + " 还在：" + goneReason)
+        print("      · session 与它的 terminal 都没了（" + goneReason + "）")
         cleaned = true
     }
 
