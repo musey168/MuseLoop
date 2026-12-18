@@ -74,15 +74,25 @@ struct RaceEmptyState: View {
     let title: String
     let detail: String
     let theme: RaceTheme
+    /// 有品牌图就画品牌图，没有才退回 SF Symbol。
+    var brandImage: NSImage? = nil
     /// 空态是可点的：给一个下一步动作（补充规则 5.5.7）。
     var actionTitle: String? = nil
     var action: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: RaceTheme.Space.s3) {
-            Image(systemName: symbol)
-                .font(.system(size: 22, weight: .regular))
-                .foregroundColor(theme.mutedForeground)
+            if let brandImage {
+                Image(nsImage: brandImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(height: 96)
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: 22, weight: .regular))
+                    .foregroundColor(theme.mutedForeground)
+            }
             Text(title)
                 .font(RaceTheme.TypeScale.title)
                 .foregroundColor(theme.foreground)
@@ -371,6 +381,7 @@ struct RaceAttentionView: View {
                                 "App 读不到 " + model.serverLabel + " 上的会话，所以这里是空的。确认 cao-server 起来了再重试。\n\n" + $0
                             } ?? "cao-server 上还没有 session。等 agent 跑起来，这里会自己出现。",
                             theme: theme,
+                            brandImage: model.errorMessage == nil ? BrandArt.mascot() : nil,
                             actionTitle: "重试连接",
                             action: { Task { await model.refreshAsync() } }
                         )
