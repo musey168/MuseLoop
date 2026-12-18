@@ -20,7 +20,8 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TOOLS_DIR="$REPO_ROOT/.build-tools"
-VENV_DIR="$TOOLS_DIR/venv"
+DMG_TOOLS_DIR="$TOOLS_DIR/dmg"
+VENV_DIR="$DMG_TOOLS_DIR/venv"
 DMGBUILD_BIN="$VENV_DIR/bin/dmgbuild"
 
 APP_PATH="${1:-${MUSELOOP_APP_PATH:-$REPO_ROOT/.build/package/MuseLoop.app}}"
@@ -62,9 +63,9 @@ if [[ -z "$VERSION" && -f "$APP_PATH/Contents/Info.plist" ]]; then
 fi
 VERSION="${VERSION:-0.0.0}"
 
-mkdir -p "$OUT_DIR" "$TOOLS_DIR/bin"
+mkdir -p "$OUT_DIR" "$DMG_TOOLS_DIR"
 DMG_PATH="$OUT_DIR/MuseLoop-$VERSION.dmg"
-WORK_DIR="$(mktemp -d "$TOOLS_DIR/dmg-work.XXXXXX")"
+WORK_DIR="$(mktemp -d "$DMG_TOOLS_DIR/work.XXXXXX")"
 STAGE_DIR="$WORK_DIR/stage"
 
 echo "==> App：$APP_PATH"
@@ -74,9 +75,12 @@ echo "==> 输出：$DMG_PATH"
 # ---------- 0. 工具 ----------
 ensure_dmgbuild() {
   [[ -x "$DMGBUILD_BIN" ]] && return 0
-  [[ "${MUSELOOP_NO_BOOTSTRAP:-0}" == "1" ]] && return 1
+  if [[ "${MUSELOOP_NO_BOOTSTRAP:-0}" == "1" ]]; then
+    echo "==> 已关闭自动安装（MUSELOOP_NO_BOOTSTRAP=1）" >&2
+    return 1
+  fi
   if command -v uv >/dev/null 2>&1; then
-    echo "==> 安装 dmgbuild 到仓库内的 .build-tools/venv"
+    echo "==> 安装 dmgbuild 到仓库内的 .build-tools/dmg/venv"
     uv venv --python 3.13 "$VENV_DIR" >/dev/null 2>&1 || return 1
     uv pip install --python "$VENV_DIR/bin/python" dmgbuild >/dev/null 2>&1 || return 1
   elif command -v python3 >/dev/null 2>&1; then
@@ -148,6 +152,10 @@ if ensure_dmgbuild; then
   LAYOUT_MODE="dmgbuild"
 else
   echo "警告：未找到 ${DMGBUILD_BIN}，走朴素 DMG" >&2
+  echo "提示：朴素 DMG 没有安装窗口布局与背景。要完整布局，先让网络可用并重跑一次" >&2
+  echo "      （脚本会自动把 dmgbuild 装进仓库内的 .build-tools/dmg/venv），" >&2
+  echo "      或手动执行：uv venv --python 3.13 .build-tools/dmg/venv &&" >&2
+  echo "      uv pip install --python .build-tools/dmg/venv/bin/python dmgbuild" >&2
   build_plain
   LAYOUT_MODE="plain"
 fi
@@ -182,5 +190,11 @@ hdiutil detach "$VERIFY_MOUNT" -quiet
 if [[ "$LAYOUT_MODE" == "dmgbuild" ]]; then
   echo "==> 布局校验（旧版 checkMacDmgLayout 移植版）"
   node "$REPO_ROOT/scripts/check-dmg-layout.mjs" "$DMG_PATH"
+else
+  echo "==> 朴素 DMG：未做布局校验"
 fi
-echo "==> 全部校验通过"
+if [[ "$LAYOUT_MODE" == "dmgbuild" ]]; then
+  echo "==> 全部校验通过"
+else
+  echo "==> 基础校验通过（朴素 DMG，无窗口布局与背景）"
+fi

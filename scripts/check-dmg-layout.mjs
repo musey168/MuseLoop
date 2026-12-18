@@ -12,6 +12,7 @@ import { execFile } from "node:child_process";
 import { mkdtemp, readFile, readdir, readlink, realpath, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -108,9 +109,16 @@ export async function validateMountedLayout(volume) {
 	if (backgrounds.length !== 1) problems.push(`expected one background image, found ${backgrounds.length}`);
 	else if (/\.tiff?$/i.test(backgrounds[0])) {
 		// The @2x art merged in: without it Retina displays upscale the 1x image.
+		// Both representations have to be there: the 1x for non-Retina screens,
+		// the 2x for Retina ones.
 		const { stdout } = await run("tiffutil", ["-info", path.join(volume, backgrounds[0])]);
-		const want = `Image Width: ${DMG_LAYOUT.window.width * 2} Image Length: ${DMG_LAYOUT.window.height * 2}`;
-		if (!stdout.includes(want)) problems.push(`background has no ${DMG_LAYOUT.window.width * 2}x${DMG_LAYOUT.window.height * 2} Retina representation`);
+		for (const [width, height] of [
+			[DMG_LAYOUT.window.width, DMG_LAYOUT.window.height],
+			[DMG_LAYOUT.window.width * 2, DMG_LAYOUT.window.height * 2],
+		]) {
+			const want = `Image Width: ${width} Image Length: ${height}`;
+			if (!stdout.includes(want)) problems.push(`background has no ${width}x${height} representation`);
+		}
 	}
 	if (!entries.has(".DS_Store")) {
 		problems.push("missing .DS_Store (Finder will show the default window)");
@@ -189,7 +197,10 @@ export async function checkMacDmgLayout(dmg) {
 	}
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
+// fileURLToPath, not new URL(import.meta.url).pathname: the latter stays
+// percent-encoded, so a repository path with a space or a non-ASCII character
+// would never compare equal and the check would silently do nothing.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	try {
 		const dmg = process.argv[2];
 		if (!dmg) throw new Error("usage: check-dmg-layout.mjs <file.dmg>");

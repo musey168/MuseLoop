@@ -1,3 +1,23 @@
+/*
+ * 旧版 MuseLoop 的 DMG 构建脚本原文（参考件，不要在本仓库运行）。
+ *
+ * 来源：musey168/MuseLoop-old 的 frontend/scripts/build-mac-dmg.mjs
+ *       （同目录素材 frontend/assets/dmg/，已收录在本仓库 brand/assets/dmg/）。
+ *
+ * 用途：只作布局常量与校验逻辑的参考——DMG_LAYOUT（窗口 660x400、图标 128px、
+ *       图标文字 12px、App (170,184)、Applications (490,184)）和
+ *       validateMountedLayout / checkMacDmgLayout 的校验口径。
+ *
+ * 在本仓库不要运行：它通篇按旧版口径写，引用 frontend/assets/…、
+ * makers/maker-dmg.ts、npm run make、electron-builder 的 app-builder-lib 等
+ * 本仓库不存在的路径与依赖，直接执行会失败。
+ *
+ * 本仓库对应的实现：
+ *   scripts/make-dmg.sh        构建（直接写 .DS_Store，不依赖 Finder / GUI）
+ *   scripts/check-dmg-layout.mjs  布局校验（移植自下面的 validateMountedLayout /
+ *                               checkMacDmgLayout，只用 Node 内置模块）
+ */
+
 #!/usr/bin/env node
 // The macOS install window: one layout definition, a builder that wraps an
 // existing .app in a dmg with that layout, and a check that a finished dmg

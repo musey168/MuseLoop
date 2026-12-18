@@ -1,17 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="400" viewBox="0 0 660 400">
 	<!--
 		Source for the macOS install window background (background.png and
-		background@2x.png beside this file). Regenerate after editing:
-		  node scripts/render-dmg-background.mjs
+		background@2x.png beside this file). Source repository:
+		  musey168/MuseLoop-old — frontend/assets/dmg/background.svg
+		The two PNGs beside this file are the shipped artwork; this SVG is kept
+		as the editable source of record. It is not wired to a renderer in this
+		repository: the harness tiles below reference the old repository's
+		../../src/renderer/assets/agents/*.svg logos, which do not exist here,
+		so re-rendering it in place is not possible as-is.
 		The image sets the window FRAME size, so Finder's title bar covers the
 		bottom ~32pt: keep everything within the top 368pt. Geometry is coupled
-		to DMG_LAYOUT in scripts/build-mac-dmg.mjs: the app icon is centred at
-		(170, 184) and the Applications link at (490, 184), both 128pt, with
-		Finder's labels below them.
+		to DMG_LAYOUT (see brand/assets/dmg/build-mac-dmg.mjs for the original
+		definition): the app icon is centred at (170, 184) and the Applications
+		link at (490, 184), both 128pt, with Finder's labels below them.
 
 		The tiles are the agent harnesses MuseLoop runs, using the renderer's
 		own logo files so the art tracks the product's logo set. Keep them in the
-		margins, clear of the icons and labels (build-mac-dmg.test.mjs checks).
+		margins, clear of the icons and labels.
 		The tapered ink arrow between the icons is the drag cue.
 	-->
 	<defs>
