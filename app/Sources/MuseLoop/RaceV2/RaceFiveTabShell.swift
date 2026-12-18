@@ -112,7 +112,23 @@ struct RaceFiveTabShell: View {
             RaceInspectorView(model: model, theme: theme, tab: $inspectorTab)
                 .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
         }
-        .environment(\.colorScheme, theme.mode == .dark ? .dark : .light)
+        .background {
+            // 键盘可达：⌘1…⌘5 切页签，⌘N 新建会话，⌘R 刷新。
+            // 用不可见按钮挂快捷键（SwiftUI 里按钮的 keyboardShortcut 会注册到窗口）。
+            Group {
+                ForEach(Array(MainTab.allCases.enumerated()), id: \.element.id) { index, item in
+                    Button("") { tab = item }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+                }
+                Button("") { showsNewSession = true }
+                    .keyboardShortcut("n", modifiers: .command)
+                Button("") { Task { await model.refreshAsync() } }
+                    .keyboardShortcut("r", modifiers: .command)
+            }
+            .frame(width: 0, height: 0)
+            .opacity(0)
+            .accessibilityHidden(true)
+        }        .environment(\.colorScheme, theme.mode == .dark ? .dark : .light)
         .sheet(isPresented: $showsNewSession) {
             NewSessionView(model: newSessionModel) { _ in
                 showsNewSession = false
