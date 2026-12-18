@@ -317,7 +317,7 @@ struct RaceInboxStreamView: View {
             } else if let error = model.errorMessage {
                 stateBlock(
                     symbol: "exclamationmark.triangle",
-                    title: "读不到 cao-server",
+                    title: "连不上 cao-server",
                     detail: error,
                     actionTitle: "重试",
                     action: { Task { await model.refreshAsync() } }

@@ -123,7 +123,12 @@ public struct RaceTheme: Equatable, Sendable {
 
         // 状态色：取调色板的语义色相（语义色只用于状态点与状态文案）。
         needsYou = Color(hex: source.blue)
-        review = Color(hex: source.green)
+        // 「待你看」这类状态文案是正文级文字：亮色下原绿只有 3.30:1，达不到 4.5:1。
+        // 按调色板规则把绿色朝黑压 18%（#0E7C37）：卡片上 5.31:1、画布上 5.09:1、
+        // 徽章所在的 element 面上 4.66:1 —— 三个面都过 4.5:1（压 15% 时 element 面只有 4.32:1）。
+        review = Color(hex: mode == .dark
+                       ? source.green
+                       : RaceColorMath.mix(source.green, "#000000", 0.18))
         failure = Color(hex: source.red)
         running = Color(hex: source.orange)
         backgrounded = Color(hex: source.purple)
