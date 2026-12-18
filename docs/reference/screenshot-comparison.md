@@ -97,9 +97,9 @@
 | S15 | workflow 编辑器（等票 #34 合并后再截） | `components/workflow/WorkflowBuilder.tsx` | 布局：表单在左、YAML 与流程图在右；交互：校验、保存；状态：校验错误 | 依赖 A6 |
 | S16 | 分屏工作区（等票 #15 合并后再截） | `components/WorkspacePanel.tsx` | 布局：1/2/4 分屏；交互：关页签不杀 terminal；状态：离屏变状态的提醒 | 依赖 A1 |
 | S17 | 输出查看器（等票 #16 合并后再截） | `components/OutputViewer.tsx` | 布局：最近 / 全部两种模式；交互：复制；状态：加载中 | 依赖 A2 |
-| S18 | fleet（fleet 页签） | Home 里的 fleet 卡片 | 布局：概况 + worker 列表；交互：展开看详情；状态：没有 fleet 时的说法 | |
+| S18 | fleet（fleet 页签） | Home 里的 fleet 卡片 | 布局：概况 + worker 列表；交互：展开看详情；状态：没有 fleet 时的说法 | 必须在真集群上点，见第七节 E1 |
 | S19 | 计划审批（workflow 页签的审批区） | `components/workflow/PlanApprovalForm.tsx` | 布局：待批计划一块；交互：批准或拒绝；状态：批准结果 | |
-| S20 | 系统页（系统页签） | 没有对应界面 | 不比 | MuseLoop 独有：CAO 命令行独有能力在这页，比不了 |
+| S20 | 系统页（系统页签） | 没有对应界面 | 不比 | MuseLoop 独有：CAO 命令行独有能力在这页，比不了。系统页里的 CAO health 面板要连着真 cao-server 看，见第七节 E3 |
 
 ## 五、记录表
 
@@ -114,3 +114,23 @@
 - 不比配色与图标：规格写明视觉与文案用 MuseLoop 品牌，CAO 的配色不算差异。
 - 不比浏览器专属行为：URL 路由、token 片段、localStorage（MuseLoop 的对应物是 App 状态）。
 - 不比 CAO 里没有的能力：系统页、执行与文件、machine 管理、模板页是 MuseLoop 独有的。
+
+## 七、两条环境绑定的证据缺口（票 #54 关闭时承诺，2026-12-18 记）
+
+这两条在开发机（没有窗口会话、没有 broker、没有集群）上怎么点都点不出来，
+所以它们不算「还没做」，而是**证据缺口**：代码在，结论得在特定环境里点一次才算数。
+这两条是票 #54 关闭时承诺补的，别跟清单里的「部分复刻」混着看。
+
+| 编号 | 缺口 | 为什么在这台机器上点不出来 | 要在什么环境里点 | 要记下来的证据 |
+| --- | --- | --- | --- | --- |
+| E1 | fleet 概况与 worker 列表要逐字段复核一遍 | 本机没配 broker，`GET /fleet/status` 直接回 503，界面上只有「读不到」这一态，字段一个都验不了 | 有 worker 的真集群（broker 起着，至少一个 worker 在线） | fleet 页签的截图 + 概况与 worker 列表的逐字段对照表：每个字段在 CAO 与 MuseLoop 两边的值，标「一致 / 差异-接受 / 差异-待修」 |
+| E2 | App 侧 `cao agent assign` / `handoff` 要真起一次 worker | 这台机器上没有窗口会话，App 起不来，worker 也起不来；只做过接口层的自检，不算数 | 有桌面会话的机器（能开 App、能起 cao-server 与 worker） | 一次真的 assign 与一次 handoff 的截图：worker 起来后的状态、在 App 里看到的 worker 列表、以及两边行为是否一致 |
+
+E1、E2 点完之前，下面这两行结论只能算「代码层对得上」：
+
+- `components/FleetStatusCard.tsx`、`components/FleetWorkers.tsx`（清单里判「已复刻」）：只核过代码与接口口径，
+  真集群上的字段值没点过。
+- `components/AgentPanel.tsx` 里的派工与交接路径：接口调用与回调在代码里，真实会话没跑过。
+
+另有一条同类但已在清单里记着的：系统页的 CAO health 面板（`components/HealthCard.tsx`）
+要在连着真 cao-server 的机器上点一次，看逐组件探针是不是与服务端返回一致（清单里的 S20 一行指到这里）。
