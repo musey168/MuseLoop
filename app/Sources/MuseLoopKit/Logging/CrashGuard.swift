@@ -246,9 +246,11 @@ public final class CrashGuard: ObservableObject {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        // 前缀已经开到 "ts":" 上了，这里直接接时间原文，
+        // 后面 "","id":" 那段负责把 ts 的引号闭上（与信号路径同一套拼法）。
         return String(cString: head)
-            + quote(formatter.string(from: notice.timestamp))
-            + ",\"id\":"
+            + formatter.string(from: notice.timestamp)
+            + "\",\"id\":"
             + quote(notice.id)
             + "}"
     }
@@ -263,8 +265,10 @@ public final class CrashGuard: ObservableObject {
     }
 
     /// JSON 字符串转义（与主日志同一套口径：斜杠不转义）。
+    ///
+    /// `LogEntry.escape` 自己就带两端引号，这里直接用它，不要再包一层。
     static func quote(_ text: String) -> String {
-        "\"" + LogEntry.escape(text) + "\""
+        LogEntry.escape(text)
     }
 
     /// 解析一行 JSON。
