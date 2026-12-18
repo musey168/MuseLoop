@@ -188,17 +188,9 @@ public struct CAOFlowListClient {
     ///
     /// CAO 会写一个 `<name>.flow.md` 定义文件并登记到数据库。
     ///
-    /// provider 留空时**不传这个键**，理由是「服务端只在字段缺失时才用自己的默认值」
-    /// （CreateFlowRequest.provider 的默认值 kiro_cli 只在键缺失时生效；显式传一个值
-    /// 走的是校验，不是默认值）。把「不传这个键」当成拿到服务端的默认 provider 的
-    /// 唯一办法，两种情况下都不会错：
-    /// - 传空串在 CAO 2.5.5 上会被 CreateFlowRequest 的 validate_not_empty 拒掉
-    ///   （HTTP 422，detail: provider must not be empty），请求根本到不了 add_flow；
-    /// - 就算某一版没有这条非空校验，add_flow 读 frontmatter 时用的是
-    ///   `metadata.get("provider", DEFAULT_PROVIDER)` —— 键存在但值是空串时取到的
-    ///   仍是空串，会原样落库成一个 provider 为空的 flow（那个键缺失才给默认值）。
-    /// CAO Web UI 也是这么做的：下拉里选了第一个装好的 provider 就带上，没选就整个键不传
-    /// （web/src/components/FlowsPanel.tsx 的 `provider: provider || undefined`）。
+    /// provider 留空时**不传这个键**：CAO 的请求模型只在字段缺失时才用自己的默认值
+    /// （空串会被判非法，回 422）。CAO Web UI 也是这么做的：下拉里选了第一个装好的
+    /// provider 就带上，没选就整个键不传。
     public func createFlow(
         name: String,
         schedule: String,

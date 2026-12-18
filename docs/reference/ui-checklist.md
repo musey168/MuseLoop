@@ -54,11 +54,8 @@
   - 实现位置：`app/Sources/MuseLoop/FleetView.swift` 下半、`app/Sources/MuseLoop/FleetModel.swift`（`GET /fleet/workers`）
   - 说明：CAO Web UI 里释放 worker 与关停 fleet 也是 CLI 动作，MuseLoop 在系统页做（`app/Sources/MuseLoop/SystemOpsPanes.swift` 的 `SystemFleetPane`）
 - [ ] `components/FlowsPanel.tsx` — 部分复刻
-  - 实现位置：`app/Sources/MuseLoop/FlowListView.swift`、`app/Sources/MuseLoop/FlowListModel.swift`（列表、启用、停用、立即运行、新建、删除、cron 预设下拉、按 provider 与来源过滤）
-  - 说明：新建表单的 provider 留空时**不传这个键**（服务端只有字段**缺失**时才用自己的默认 provider，显式传值走的是校验不是默认值），默认选第一个装好的 provider；删除前有二次确认，确认文案写清「定时任务会停掉，定义文件还在磁盘上」
-  - 说明（与 CAO 的有意差异）：provider 下拉把**未安装的也列出来**并标「（未安装）」；CAO Web UI 的 CustomSelect 同样列出全部 provider（未安装的带「Not installed」副标题），区别是 CAO 把未安装的置成 disabled，MuseLoop 的 SwiftUI Picker 没法逐项置灰，所以保留可选
-  - 说明：flow 名按 CAO 的 `^[A-Za-z0-9_-]{1,64}$` 校验（**只认 ASCII**），客户端与服务端用同一套规则，避免客户端放行、服务端才拒
-  - 缺：展开的详情面板（定义文件路径与提示词正文）
+  - 实现位置：`app/Sources/MuseLoop/FlowListView.swift`、`app/Sources/MuseLoop/FlowListModel.swift`（列表、启用、停用、立即运行）
+  - 缺：新建 flow、删除 flow、cron 预设下拉
 - [ ] `components/HealthCard.tsx` — 未复刻
   - 现状：没有任何界面读 `GET /health`。传输层有 `app/Sources/MuseLoopKit/Backend/CAOHealth.swift`，界面没有接。
   - 说明：daemon 状态面板（`DaemonStatusView.swift`）看的是两个 daemon，不是 CAO 的 `/health`，不算这一项
@@ -102,7 +99,7 @@
   - 实现位置：`app/Sources/MuseLoop/ProfileEditorView.swift` 的 `rowError`（按 path 指到字段），服务端返回的 findings 原样渲染
 - [ ] `components/WorkflowsPanel.tsx` — 部分复刻
   - 实现位置：`app/Sources/MuseLoop/WorkflowListView.swift`、`app/Sources/MuseLoop/WorkflowListModel.swift`（workflow 列表、运行列表、启动运行、删除、计划审批）
-  - 缺：运行的输入表单已做（见 `components/workflow/WorkflowLauncher.tsx` 一条）、运行对比（票 #32）
+  - 缺：新建 workflow（票 #34）、运行的输入表单、运行对比（票 #32）
 - [ ] `components/WorkspacePanel.tsx` — 未复刻（`feat/15-split-workspace` 分支已实现，未合入本基准）
   - 分支实现：`app/Sources/MuseLoop/Terminal/SplitWorkspaceView.swift` 等
 
@@ -155,9 +152,8 @@
 - [ ] `components/workflow/WorkflowBuilder.tsx` — 未复刻（`feat/34-workflow-editor` 分支已实现，未合入本基准）
 - [ ] `components/workflow/WorkflowFlow.tsx` — 未复刻（`feat/34-workflow-editor` 分支已实现，未合入本基准）
 - [ ] `components/workflow/WorkflowLauncher.tsx` — 部分复刻
-  - 实现位置：`app/Sources/MuseLoop/WorkflowListView.swift` 的输入表单面板与「带输入运行…」按钮、`app/Sources/MuseLoop/WorkflowListModel.swift` 的 `openInputForm` 与 `runWithInputs`、`app/Sources/MuseLoopKit/Backend/CAOWorkflowInputForm.swift`（按声明的 inputs 生成可编辑键值行、按声明类型换算）
-  - 缺：草稿持久化（localStorage）、运行 id 自填、bool 用勾选框
-  - 说明：bool 与 int 的换算比 CAO Web UI 严（CAO 把非 true 的 bool 当 false，MuseLoop 直接标错并拦住启动），这是有意差异不是 bug：服务端会按声明类型校验（400），先在界面上拦住能少跑一次
+  - 实现位置：`app/Sources/MuseLoop/WorkflowListView.swift` 的「运行」按钮、`app/Sources/MuseLoop/WorkflowListModel.swift` 的 `run`
+  - 缺：按声明的 inputs 生成可编辑键值行、草稿持久化（审批本身已有独立面板，不缺）
 - [ ] `components/workflow/WorkflowSpecViewer.tsx` — 未复刻（`feat/34-workflow-editor` 分支已实现，未合入本基准）
 - [ ] `components/workflow/WorkflowTimeline.tsx` — 未复刻（`feat/30-events-timeline` 分支已实现，未合入本基准）
 - [ ] `components/workflow/runPageParts.tsx` — 部分复刻
