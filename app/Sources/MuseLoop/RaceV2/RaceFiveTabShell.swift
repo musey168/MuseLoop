@@ -50,6 +50,13 @@ enum OrchestrateSegment: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 }
 
+/// 工作台的视图模式。
+enum WorkbenchMode: String, CaseIterable, Identifiable, Hashable {
+    case list = "列表"
+    case split = "分屏"
+    var id: String { rawValue }
+}
+
 /// 版本 A 的真窗口外壳：侧栏 5 项（单层）+ 内容 + 右侧检视器。
 struct RaceFiveTabShell: View {
     @ObservedObject var model: RaceWorkbenchModel
@@ -80,6 +87,12 @@ struct RaceFiveTabShell: View {
     @StateObject private var pluginModel = PluginListModel()
     @StateObject private var memoryModel = MemoryPanelModel()
     @StateObject private var settingsModel = SettingsModel()
+    /// 工作台的两种视图：列表（默认）/ 分屏（CAO 的 Workspace，多个 terminal 同屏）。
+    @State private var workbenchMode: WorkbenchMode = {
+        // 验收用：MUSELOOP_WORKBENCH_MODE=split 直接落在分屏视图。
+        ProcessInfo.processInfo.environment["MUSELOOP_WORKBENCH_MODE"] == "split" ? .split : .list
+    }()
+    @StateObject private var splitModel = SplitWorkspaceModel()
 
     private var current: MainTab { tab ?? .workbench }
 
@@ -216,6 +229,17 @@ struct RaceFiveTabShell: View {
             .help("去收件箱看所有回执")
 
             Button {
+                tab = .workbench
+                workbenchMode = workbenchMode == .list ? .split : .list
+            } label: {
+                Label(
+                    workbenchMode == .list ? "分屏" : "列表",
+                    systemImage: workbenchMode == .list ? "rectangle.split.2x1" : "list.bullet"
+                )
+            }
+            .help("工作台在「列表」与「分屏」之间切换（分屏就是 CAO 的 Workspace）")
+
+            Button {
                 Task { await model.refreshAsync() }
             } label: {
                 Label("刷新", systemImage: "arrow.clockwise")
@@ -228,7 +252,18 @@ struct RaceFiveTabShell: View {
     private var content: some View {
         switch current {
         case .workbench:
-            RaceAttentionView(model: model, theme: theme, showsToolbar: false)
+            if workbenchMode == .split {
+                // CAO 的 Workspace：多 terminal 同屏。
+                SplitWorkspaceView(model: splitModel)
+                    .navigationTitle(current.rawValue)
+                    .navigationSubtitle(current.duty)
+                    .task { splitModel.updateTerminals(model.terminals) }
+                    .onChange(of: model.terminals.count) { _ in
+                        splitModel.updateTerminals(model.terminals)
+                    }
+            } else {
+                RaceAttentionView(model: model, theme: theme, showsToolbar: false)
+            }
         case .inbox:
             RaceInboxStreamView(model: model, theme: theme)
         case .orchestrate:
