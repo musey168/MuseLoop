@@ -29,21 +29,41 @@ HEALTH_PROBE_TIMEOUT=15
 SHOW_BIN_PATH_TIMEOUT=120
 
 # 临时文件登记册：脚本退出时统一清掉（正常路径与失败路径都走 EXIT trap）。
+# 失败时日志要留着：现场信息比事后重跑有用，所以失败路径先调 keep_logs 再退出。
 TMP_FILES=()
 TMP_DIRS=()
+KEEP_LOGS=0
 track_file() { TMP_FILES+=("$1"); }
 track_dir() { TMP_DIRS+=("$1"); }
+
+# 失败时调它：日志不删，并把路径打出来。
+keep_logs() {
+  KEEP_LOGS=1
+  local p
+  echo "日志保留在下面这些路径（失败现场，方便事后查）："
+  for p in "${TMP_FILES[@]}"; do
+    [ -n "$p" ] && [ -e "$p" ] && echo "   $p"
+  done
+}
+
 cleanup() {
   local p
-  for p in "${TMP_FILES[@]}"; do
-    [ -n "$p" ] && [ -e "$p" ] && rm -f "$p"
-  done
+  # 成功路径删日志；失败路径（keep_logs 调过）留着。
+  if [ "$KEEP_LOGS" = "0" ]; then
+    for p in "${TMP_FILES[@]}"; do
+      [ -n "$p" ] && [ -e "$p" ] && rm -f "$p"
+    done
+  fi
+  # 桌面上的临时目录（暂存/回滚用的 App 副本）不管成功失败都要清。
   for p in "${TMP_DIRS[@]}"; do
     [ -n "$p" ] && [ -e "$p" ] && rm -rf "$p"
   done
   return 0
 }
-trap cleanup EXIT INT TERM
+# INT/TERM 必须自己退出：zsh 里只装 cleanup 的话，Ctrl-C 清理完还会继续往下跑。
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT
+trap 'cleanup; exit 143' TERM
 
 # 超时包装：本机没有 timeout / gtimeout（macOS 默认不带 coreutils），
 # 用 python3 起子进程（独立进程组），到点整组杀掉：先 SIGTERM，5 秒后 SIGKILL。
@@ -106,6 +126,7 @@ else
   else
     echo "!! 构建失败（退出码 $build_rc），先修构建再跑本脚本"
   fi
+  keep_logs
   exit "$build_rc"
 fi
 
@@ -126,6 +147,7 @@ if [ "$package_rc" != "0" ]; then
   fi
   echo "--- 打包输出（末尾 20 行） ---"
   tail -20 "$PACKAGE_LOG"
+  keep_logs
   exit "$package_rc"
 fi
 
@@ -140,6 +162,7 @@ staged_rc=0
 cp -R "$PACKAGED_APP" "$STAGED_APP" || staged_rc=$?
 if [ "$staged_rc" != "0" ]; then
   echo "!! 拷贝到临时目录失败（退出码 $staged_rc），桌面 App 保持原样"
+  keep_logs
   exit "$staged_rc"
 fi
 if [ -d "$DESKTOP_APP" ]; then
@@ -152,6 +175,7 @@ if [ "$swap_rc" != "0" ]; then
   if [ -d "$PREVIOUS_APP" ]; then
     mv "$PREVIOUS_APP" "$DESKTOP_APP"
   fi
+  keep_logs
   exit "$swap_rc"
 fi
 if [ -d "$PREVIOUS_APP" ]; then
@@ -206,7 +230,9 @@ hc_healthy() {
   fi
   # 跑一次就够：输出留作现场信息，退出码就是判定依据。探活带超时。
   local out rc=0
-  out="$(run_with_timeout "$HEALTH_PROBE_TIMEOUT" "$HC_BIN" server status --json 2>&1)" || rc=$?
+  # 不合并 2>&1：run_with_timeout 的超时提示走 stderr 直接显示，
+  # 不混进捕获变量里（现场信息里只留 hc 自己的输出）。
+  out="$(run_with_timeout "$HEALTH_PROBE_TIMEOUT" "$HC_BIN" server status --json)" || rc=$?
   HC_STATUS_OUTPUT="$(printf '%s' "$out" | head -3)"
   return $rc
 }
@@ -292,7 +318,7 @@ ensure_running() {
   return 1
 }
 
-ensure_running || exit 1
+ensure_running || { keep_logs; exit 1; }
 
 echo "== 3) 终端输入与断线重连自检，各连续 3 次全绿 =="
 if [ ! -x "$APP_BINARY" ]; then
@@ -321,8 +347,8 @@ CHECK_LOG="$(mktemp -t museloop-selfcheck)"
 track_file "$CHECK_LOG"
 for i in 1 2 3; do
   echo "--- 第 $i 次 ---"
-  run_app_self_check --terminal-input-check "$CHECK_LOG" || exit 1
-  run_app_self_check --terminal-reconnect-check "$CHECK_LOG" || exit 1
+  run_app_self_check --terminal-input-check "$CHECK_LOG" || { keep_logs; exit 1; }
+  run_app_self_check --terminal-reconnect-check "$CHECK_LOG" || { keep_logs; exit 1; }
 done
 
 echo "== 4) 全量检查 =="
@@ -342,6 +368,7 @@ if [ "$checks_build_rc" != "0" ]; then
   else
     echo "!! 构建 MuseLoopChecks 失败（退出码 $checks_build_rc）"
   fi
+  keep_logs
   exit "$checks_build_rc"
 fi
 # 用 SwiftPM 自己报的产物目录定位二进制（package-app.sh 也这么做），不写死架构名。
@@ -371,6 +398,7 @@ else
 fi
 if [ -z "$CHECKS_BINARY" ]; then
   echo "!! 构建成功但找不到 MuseLoopChecks 二进制"
+  keep_logs
   exit 1
 fi
 echo "跑全量检查：$CHECKS_BINARY（构建于 $(ls -l "$CHECKS_BINARY" | tr -s ' ' | cut -d' ' -f6,7)，上限 $FULL_CHECK_TIMEOUT s）"
@@ -386,10 +414,12 @@ if [ "$checks_rc" != "0" ]; then
   fi
   echo "--- 全量检查输出（末尾 30 行） ---"
   tail -30 "$CHECKS_LOG"
+  keep_logs
   exit "$checks_rc"
 fi
 
 echo "== 收尾说明 =="
 echo "- 桌面 App 已换成当前构建"
 echo "- 终端输入 / 断线重连自检：连续 3 轮全绿（#53 已合并并关票）"
-echo "- 人工截图对比清单：docs/reference/screenshot-comparison.md（条数以文档为准，需要有桌面会话的机器由人点）"
+echo "- 人工真点 22 条：docs/measurements/50-new-user-smoke.md"
+echo "- 截图对比 20 条：docs/reference/screenshot-comparison.md（都要有桌面会话的机器由人点）"
