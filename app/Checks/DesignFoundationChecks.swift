@@ -358,6 +358,48 @@ enum DesignFoundationChecks {
             }
         }
 
+        runner.check("Impeccable 门禁：圆角只用旧版 token 的档位") {
+            let files = try componentSourceFiles()
+            for file in files {
+                let text = try read(file)
+                for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                    let code = stripComments(String(line))
+                    guard !code.isEmpty else { continue }
+                    for match in code.matches(of: "cornerRadius: ([0-9]+)") {
+                        let value = Int(match.groups[1])!
+                        // 9999 是胶囊档（徽章与状态胶囊），其余圆角必须走 token。
+                        try require(value == 9999, "\(file.lastPathComponent):\(index + 1) 自造了圆角 \(value)px")
+                    }
+                }
+            }
+        }
+
+        runner.check("一屏只允许一个彩色主操作：主按钮只有一处") {
+            // 彩色主色只允许出现在主按钮实现与徽章（徽章是计数，不是操作）。
+            let allowedTypes = ["DesignButtonCore", "Badge"]
+            let files = try componentSourceFiles().filter { $0.lastPathComponent.hasPrefix("SharedComponents") }
+            var counts: [String: Int] = [:]
+            for file in files {
+                let text = try read(file)
+                var currentType = "<文件顶层>"
+                for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+                    let code = stripComments(String(line))
+                    if let match = code.matches(of: "struct ([A-Za-z]+)").first {
+                        currentType = match.groups[1]
+                    }
+                    guard code.contains("tokens.primary") else { continue }
+                    counts[currentType, default: 0] += 1
+                }
+            }
+            for (type, count) in counts {
+                try require(allowedTypes.contains(type), "\(type) 用了彩色主色（主操作只能有一个）")
+                if type == "DesignButtonCore" {
+                    try require(count >= 1, "主按钮实现里没有用彩色主色")
+                }
+            }
+            try require((counts["DesignButtonCore"] ?? 0) >= 1, "找不到主按钮实现")
+        }
+
         runner.check("Impeccable 门禁：卡片不是幽灵卡片，也不贴边") {
             let files = try componentSourceFiles()
             guard let cardFile = files.first(where: { $0.lastPathComponent == "SharedComponents.swift" }) else {

@@ -82,7 +82,7 @@ public struct ThemePicker: View {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.s2) {
                         HStack(spacing: DesignTokens.Spacing.s1) {
                             ForEach(swatchColors(of: theme), id: \.self) { hex in
-                                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                Rectangle()
                                     .fill(Color(designHex: hex))
                                     .frame(width: 12, height: 12)
                             }

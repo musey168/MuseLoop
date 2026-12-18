@@ -631,7 +631,11 @@ enum ScreenShots {
         lines.append("固定 1440×900 点、2 倍像素（2880×1800 像素）。")
         lines.append("这一版只加截图入口，没改任何界面行为、布局或配色。")
         lines.append("")
-        lines.append("数据来源：本机 cao-server（127.0.0.1:9889）与本机 hc。")
+        if shots.isEmpty {
+            lines.append("本次只出共享组件图鉴（--foundation-only），没有应用各页的截图。")
+        } else {
+            lines.append("数据来源：本机 cao-server（127.0.0.1:9889）与本机 hc。")
+        }
         lines.append("标成「空态」的界面是真读不到数据，界面上显示的就是它自己的空态。")
         lines.append("")
         lines.append("| 文件 | 界面 | 数据 | 状态 |")
