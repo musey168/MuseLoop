@@ -5,6 +5,7 @@
 # 退出码约定：任何一步失败都以非 0 退出，并且失败原因原样打印出来。
 # 管道一律不用于关键步骤（| tail 会吃掉退出码），关键输出先落日志文件再回显末尾几行。
 # 所有会卡死的外部命令（swift build / 打包 / daemon-check / 自检 / 全量检查）都带超时上限。
+# 脚本退出时（正常或失败）都清掉自己建的临时文件。
 set -e
 set -o pipefail
 cd "$(dirname "$0")/.."
@@ -23,6 +24,26 @@ DAEMON_CHECK_TIMEOUT=120
 SELF_CHECK_TIMEOUT=120
 FULL_CHECK_TIMEOUT=1800
 DAEMON_WAIT_SECONDS=60
+# 探活用的小命令（curl / hc）也要有上限，免得探活本身卡住把脚本拖死。
+HEALTH_PROBE_TIMEOUT=15
+SHOW_BIN_PATH_TIMEOUT=120
+
+# 临时文件登记册：脚本退出时统一清掉（正常路径与失败路径都走 EXIT trap）。
+TMP_FILES=()
+TMP_DIRS=()
+track_file() { TMP_FILES+=("$1"); }
+track_dir() { TMP_DIRS+=("$1"); }
+cleanup() {
+  local p
+  for p in "${TMP_FILES[@]}"; do
+    [ -n "$p" ] && [ -e "$p" ] && rm -f "$p"
+  done
+  for p in "${TMP_DIRS[@]}"; do
+    [ -n "$p" ] && [ -e "$p" ] && rm -rf "$p"
+  done
+  return 0
+}
+trap cleanup EXIT INT TERM
 
 # 超时包装：本机没有 timeout / gtimeout（macOS 默认不带 coreutils），
 # 用 python3 起子进程（独立进程组），到点整组杀掉：先 SIGTERM，5 秒后 SIGKILL。
@@ -69,6 +90,7 @@ fi
 
 echo "== 1) 确认构建恢复（最多等 $BUILD_TIMEOUT 秒） =="
 BUILD_LOG="$(mktemp -t museloop-build)"
+track_file "$BUILD_LOG"
 # 用「|| rc=$?」拿真实退出码：不能写成「if ! cmd; then rc=$?」，那样取到的是「!」的状态，恒为 0。
 build_rc=0
 run_with_timeout "$BUILD_TIMEOUT" swift build --package-path app --scratch-path .build --product MuseLoop >"$BUILD_LOG" 2>&1 || build_rc=$?
@@ -89,6 +111,7 @@ fi
 
 echo "== 2) 重新打包并替换桌面 App（最多等 $PACKAGE_TIMEOUT 秒） =="
 PACKAGE_LOG="$(mktemp -t museloop-package)"
+track_file "$PACKAGE_LOG"
 # 打包脚本内部会跑两次 swift build（插件死锁那条路），所以这里必须带超时；
 # 打包失败也必须以非 0 退出：不能用「| tail -3」，管道会把退出码吃掉。
 package_rc=0
@@ -111,6 +134,8 @@ fi
 DESKTOP_APP="$HOME/Desktop/MuseLoop.app"
 STAGED_APP="$HOME/Desktop/.MuseLoop.app.staged.$$"
 PREVIOUS_APP="$HOME/Desktop/.MuseLoop.app.previous.$$"
+track_dir "$STAGED_APP"
+track_dir "$PREVIOUS_APP"
 staged_rc=0
 cp -R "$PACKAGED_APP" "$STAGED_APP" || staged_rc=$?
 if [ "$staged_rc" != "0" ]; then
@@ -143,6 +168,7 @@ echo "== 2.5) 确保 cao-server 与 hc 在跑 =="
 #  - hc：跟 App 对齐——用「安装位置的 hc」优先（App 里明确写了：herdr-core 启动要用到 hc 旁边的
 #    App 包资源，光把可执行文件拷进 App 里起不来，所以自带那份只作兜底），
 #    探活命令也用 App 的那条：hc server status --json。
+# 两个探活命令都带超时上限，探活本身卡住也不能把脚本拖死。
 HC_BIN="$(command -v hc 2>/dev/null || true)"
 if [ -z "$HC_BIN" ] || [ ! -x "$HC_BIN" ]; then
   HC_BIN="$PACKAGED_APP/Contents/Resources/bin/hc"
@@ -178,9 +204,9 @@ hc_healthy() {
     HC_STATUS_OUTPUT="(找不到 hc)"
     return 1
   fi
-  # 跑一次就够：输出留作现场信息，退出码就是判定依据。
+  # 跑一次就够：输出留作现场信息，退出码就是判定依据。探活带超时。
   local out rc=0
-  out="$("$HC_BIN" server status --json 2>&1)" || rc=$?
+  out="$(run_with_timeout "$HEALTH_PROBE_TIMEOUT" "$HC_BIN" server status --json 2>&1)" || rc=$?
   HC_STATUS_OUTPUT="$(printf '%s' "$out" | head -3)"
   return $rc
 }
@@ -212,6 +238,7 @@ ensure_running() {
   # --daemon-check 也要带超时：它会去拉 daemon，卡住不能让脚本挂死。
   # 它的失败原因必须原样打出来：不能用「|| echo」把原因吃掉。
   DAEMON_LOG="$(mktemp -t museloop-daemoncheck)"
+  track_file "$DAEMON_LOG"
   local daemon_rc=0
   run_with_timeout "$DAEMON_CHECK_TIMEOUT" "$APP_BINARY" --daemon-check >"$DAEMON_LOG" 2>&1 || daemon_rc=$?
   if [ "$daemon_rc" = "0" ]; then
@@ -291,6 +318,7 @@ run_app_self_check() {
   return 1
 }
 CHECK_LOG="$(mktemp -t museloop-selfcheck)"
+track_file "$CHECK_LOG"
 for i in 1 2 3; do
   echo "--- 第 $i 次 ---"
   run_app_self_check --terminal-input-check "$CHECK_LOG" || exit 1
@@ -301,9 +329,12 @@ echo "== 4) 全量检查 =="
 # 不用 swift run 跑全量：swift run 会重新走 SwiftPM 插件流程，正是 SwiftTermBuildInfoPlugin
 # 死锁的那条路，而且原来没有超时。这里先带超时把 MuseLoopChecks 构建出来（保证是当前代码的
 # 结果，不会命中 .build 里上次留下的旧二进制），再直接跑那个二进制，同样带超时上限。
+# 注意：Package.swift 的 products 里只有 MuseLoop 与 MuseLoopKit，MuseLoopChecks 是 executableTarget，
+# 所以构建它要用 --target，不是 --product。
 CHECKS_BUILD_LOG="$(mktemp -t museloop-checks-build)"
+track_file "$CHECKS_BUILD_LOG"
 checks_build_rc=0
-run_with_timeout "$BUILD_TIMEOUT" swift build --package-path app --scratch-path .build --product MuseLoopChecks >"$CHECKS_BUILD_LOG" 2>&1 || checks_build_rc=$?
+run_with_timeout "$BUILD_TIMEOUT" swift build --package-path app --scratch-path .build --target MuseLoopChecks >"$CHECKS_BUILD_LOG" 2>&1 || checks_build_rc=$?
 tail -10 "$CHECKS_BUILD_LOG"
 if [ "$checks_build_rc" != "0" ]; then
   if [ "$checks_build_rc" = "124" ]; then
@@ -314,7 +345,15 @@ if [ "$checks_build_rc" != "0" ]; then
   exit "$checks_build_rc"
 fi
 # 用 SwiftPM 自己报的产物目录定位二进制（package-app.sh 也这么做），不写死架构名。
-BIN_DIR="$(run_with_timeout 120 swift build --package-path app --scratch-path .build --show-bin-path 2>/dev/null | tail -1)"
+# 不用「命令替换 + 管道」：set -e + pipefail 下管道一失败整条命令就失败，脚本会静默退出，
+# 后面的兜底路径根本走不到。这里先整体收下输出，再取最后一行。
+BIN_DIR=""
+show_bin_out=""
+show_bin_rc=0
+show_bin_out="$(run_with_timeout "$SHOW_BIN_PATH_TIMEOUT" swift build --package-path app --scratch-path .build --show-bin-path 2>&1)" || show_bin_rc=$?
+if [ "$show_bin_rc" = "0" ] && [ -n "$show_bin_out" ]; then
+  BIN_DIR="${show_bin_out##*$'\n'}"
+fi
 CHECKS_BINARY=""
 if [ -n "$BIN_DIR" ] && [ -x "$BIN_DIR/MuseLoopChecks" ]; then
   CHECKS_BINARY="$BIN_DIR/MuseLoopChecks"
@@ -336,6 +375,7 @@ if [ -z "$CHECKS_BINARY" ]; then
 fi
 echo "跑全量检查：$CHECKS_BINARY（构建于 $(ls -l "$CHECKS_BINARY" | tr -s ' ' | cut -d' ' -f6,7)，上限 $FULL_CHECK_TIMEOUT s）"
 CHECKS_LOG="$(mktemp -t museloop-checks)"
+track_file "$CHECKS_LOG"
 checks_rc=0
 run_with_timeout "$FULL_CHECK_TIMEOUT" "$CHECKS_BINARY" >"$CHECKS_LOG" 2>&1 || checks_rc=$?
 tail -3 "$CHECKS_LOG"
@@ -352,4 +392,4 @@ fi
 echo "== 收尾说明 =="
 echo "- 桌面 App 已换成当前构建"
 echo "- 终端输入 / 断线重连自检：连续 3 轮全绿（#53 已合并并关票）"
-echo "- 22 条人工真点清单：docs/reference/screenshot-comparison.md（需要有桌面会话的机器由人点）"
+echo "- 人工截图对比清单：docs/reference/screenshot-comparison.md（条数以文档为准，需要有桌面会话的机器由人点）"
