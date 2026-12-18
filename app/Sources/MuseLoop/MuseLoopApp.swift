@@ -486,6 +486,19 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--memory-manage-check") {
+            // 票 B5：无界面真跑一遍删除记忆、redact 导出与 Obsidian 导出。
+            let summary = MemoryManageSelfCheck.runThroughModels()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
+        if CommandLine.arguments.contains("--synced-terminal-check") {
+            // 票 B13：无界面真跑一遍选中事件联动那一步的终端。
+            let runID = CommandLine.arguments.last(where: { $0.hasPrefix("run-") })
+            let summary = SyncedTerminalPaneSelfCheck.run(runID: runID)
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--daemon-check") {
             // 无界面跑一遍：探活、缺则拉起、等健康，然后打印真实状态。
             let states = DaemonSupervisor(specs: MuseLoopDaemons.defaultSpecs()).ensureRunning()

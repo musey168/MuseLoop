@@ -31,11 +31,15 @@ struct MemoryGraphView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
+            exportBanner
             content
         }
         .padding(12)
         .background(palette.color(for: .canvas))
     }
+
+    /// vault 目录名（相对服务端导出根目录；服务端会把它关在自己的目录里）。
+    @State private var vaultName: String = "museloop-vault"
 
     /// 标题栏：节点数、边数、重置视图。
     private var header: some View {
@@ -66,7 +70,64 @@ struct MemoryGraphView: View {
             }
             .font(.system(size: 12))
             .disabled(model.nodes.isEmpty)
+            TextField("vault 名", text: $vaultName)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 11))
+                .frame(width: 150)
+            Button {
+                exportToObsidian()
+            } label: {
+                Text(verbatim: Self.exportButtonTitle(
+                    scopeName: model.exportScopeDisplayName,
+                    isExporting: model.isExportingVault
+                ))
+            }
+            .font(.system(size: 12))
+            .disabled(model.isExportingVault || model.nodes.isEmpty || model.exportScope == nil)
         }
+    }
+
+    /// 导出按钮的标题：写清在导哪个作用域。
+    ///
+    /// 用 `Text(verbatim:)`：字面量加拼接会让类型检查器在
+    /// LocalizedStringKey 与 String 两个重载之间反复试，复杂一点就超时。
+    static func exportButtonTitle(scopeName: String, isExporting: Bool) -> String {
+        if isExporting {
+            return "导出中…"
+        }
+        if scopeName.isEmpty {
+            return "导出到 Obsidian"
+        }
+        return "导出到 Obsidian（" + scopeName + "）"
+    }
+
+    /// 导出结果或失败原因：失败时必须看得到原因。
+    @ViewBuilder
+    private var exportBanner: some View {
+        if let reason = model.exportBlockedReason {
+            Text(verbatim: reason)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .muted))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if let message = model.exportMessage {
+            Text(message)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .brandBlue))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if let error = model.exportErrorMessage {
+            Text(error)
+                .font(.system(size: 11))
+                .foregroundColor(palette.color(for: .ink))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// 把当前这张图导出成 Obsidian vault。
+    private func exportToObsidian() {
+        guard let target = model.exportScope else { return }
+        model.exportToObsidian(scope: target.scope, scopeID: target.scopeID, dest: vaultName)
     }
 
     @ViewBuilder

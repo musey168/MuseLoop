@@ -178,7 +178,23 @@ struct WorkflowRunDetailView: View {
         // 事件流与步骤详情是两块独立的东西：事件流自己读自己的数据源，
         // 运行详情读不到时也照样看得见事件流。
         if tab == .timeline {
-            WorkflowEventTimelineView(model: timelineModel, palette: palette)
+            VStack(alignment: .leading, spacing: 8) {
+                WorkflowEventTimelineView(
+                    model: timelineModel,
+                    palette: palette,
+                    onSelectEvent: { event in
+                        model.selectEvent(event)
+                    },
+                    selectedEventSeq: model.selectedEvent?.seq
+                )
+                // 票 B13：选中事件后，下方联动显示那一步的终端（只读）。
+                SyncedTerminalPaneView(
+                    event: model.selectedEvent,
+                    terminal: model.selectedStepTerminal,
+                    context: model.syncedPaneContext,
+                    palette: palette
+                )
+            }
         } else if tab == .playback {
             // 回放用的是同一条事件时间线，只是换一种读法（按位置折叠）。
             WorkflowPlaybackView(model: playbackModel, palette: palette)
