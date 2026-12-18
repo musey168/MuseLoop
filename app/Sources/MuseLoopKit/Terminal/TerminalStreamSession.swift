@@ -71,6 +71,21 @@ public enum TerminalInputCodec {
 ///
 /// 发送走一条串行队列，保证「先打的字先到」，不会因为并发发送而乱序。
 public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
+    /// 一帧发出去的结果。
+    ///
+    /// 为什么要分三种（票 #51 第 6 条）：以前 `send(frame:)` 只返回 true/false，
+    /// true 只说明「这一帧被收下了」——握手还没完成时，帧只是排进 pendingFrames，
+    /// 根本没上线。上层拿 true 就记「已送出」，于是「排队」被算成「送到了」，
+    /// 账目对不上也没人知道。
+    public enum FrameOutcome: Equatable, Sendable {
+        /// 已经交给 socket：这一帧真的送上线了。
+        case delivered
+        /// 连接还没握手完：帧排在 pendingFrames 里，等握手完成后才补发。
+        case queued
+        /// 连接已经关了：这一帧没送出去。
+        case rejected
+    }
+
     /// 握手完成时回调（回调发生在 delegate 队列上，不是主线程）。
     public var onOpen: ((TerminalStreamSession) -> Void)?
     /// 服务端关掉连接时回调（回调发生在 delegate 队列上，不是主线程）。
@@ -194,10 +209,19 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
     /// - Returns: false 表示连接已经关了，这帧没发出去（调用方要自己兜住，别静默丢）。
     @discardableResult
     public func send(frame: String) -> Bool {
+        sendReportingOutcome(frame) != .rejected
+    }
+
+    /// 排队并发送一帧，并说清这一帧到底送出去没有。
+    ///
+    /// 上层要记账（「送出多少帧」）时必须看这个返回值，不要看 `send(frame:)`：
+    /// 后者的 true 包含「只是排队」这种情况。
+    @discardableResult
+    public func sendReportingOutcome(_ frame: String) -> FrameOutcome {
         lock.lock()
         if closed {
             lock.unlock()
-            return false
+            return .rejected
         }
         let ready = opened
         if !ready {
@@ -206,8 +230,23 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
         lock.unlock()
         if ready {
             deliver(frame)
+            return .delivered
         }
-        return true
+        return .queued
+    }
+
+    /// 握手是不是已经完成（帧能直接上线，不用排队）。
+    public var isOpen: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return opened && !closed
+    }
+
+    /// 排队中、还没送出去的帧数（握手完成前发出去的帧会先落在这里）。
+    public var pendingFrameCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return pendingFrames.count
     }
 
     /// 真发一帧（串行队列，保证顺序）。

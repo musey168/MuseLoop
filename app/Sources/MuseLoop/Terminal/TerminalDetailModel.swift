@@ -53,6 +53,9 @@ final class TerminalDetailModel: ObservableObject {
     @Published private(set) var queuedInputCount: Int = 0
     /// 服务端健康检查的提醒（例如输入会被静默丢弃）。
     @Published private(set) var healthWarnings: [String] = []
+    /// 输入没原样送到时的提醒（票 #51 第 2 条：非法 UTF-8 被替换成 U+FFFD）。
+    /// 没有这类问题时是 nil；界面上直接显示这句话（用户必须知道自己打的字被换了）。
+    @Published private(set) var inputNotice: String?
 
     private let terminalID: String
     /// 回看画面的数据源：重开 App 时先把之前的画面取回来。
@@ -130,7 +133,12 @@ final class TerminalDetailModel: ObservableObject {
     /// 字节先在 MuseLoopKit 里转成协议文本，多字节字符不会丢。
     /// 连接没就绪时不会丢：这帧排队，连上以后补发。
     func sendInput(bytes: [UInt8]) {
-        coordinator.sendInput(bytes: bytes)
+        let conversion = coordinator.sendInput(bytes: bytes)
+        // 票 #51 第 2 条：字节没原样送到时，界面必须说清楚，不能只写一行日志。
+        // （连接管家那边已经写过 terminal.input.lossy 日志了，这里不重复写。）
+        if let notice = TerminalInputNotice.notice(for: conversion) {
+            inputNotice = notice
+        }
         sentInputCount += 1
         queuedInputCount = coordinator.queuedFrameCount
         logger.log(

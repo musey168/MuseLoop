@@ -207,6 +207,14 @@ struct MuseLoopApp: App {
             print(outcome.json)
             exit(outcome.passed ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--silent-failure-51b-check") {
+            // 无界面跑一遍票 #51 静默失败专项的第 2、4、5、6 条：
+            // 非法 UTF-8 的输入要有提示；CAO 已删 session 底下活着的终端要报成孤儿；
+            // HTTP 出口的并发结果要可靠；排队中的帧不算送出去了。
+            let summary = SilentFailure51bSelfCheck.run()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--terminal-reconnect-check") {
             // 无界面跑一遍断线重连（票 #14）：真连终端、真掐断、真看重连与补发。
             let application = NSApplication.shared
