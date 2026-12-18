@@ -1,0 +1,398 @@
+/* MuseLoop 暗色主题层 —— 由 scripts/gen-theme-overlay.py 按 CAO 当前构建产物自动生成，请勿手改
+ * 调色板取自旧 MuseLoop 的 Orchestrate 暗色调色板（画布 #1c1b1a / 面板 #252423 / 元素 #2f2e2d）
+ * 只覆盖颜色，不改变任何结构与行为；CAO 升级后重跑脚本即可。
+ */
+:root {
+  --color-gray-50: #f6f5f4;
+  --color-gray-100: #f6f5f4;
+  --color-gray-200: #e2e1e0;
+  --color-gray-300: #cfcdcc;
+  --color-gray-400: #a9a7a6;
+  --color-gray-500: #a09e9d;
+  --color-gray-600: #999796;
+  --color-gray-700: #393837;
+  --color-gray-800: #2f2e2d;
+  --color-gray-900: #252423;
+  --color-gray-950: #1c1b1a;
+}
+:where(.divide-gray-800>:not(:last-child)) { border-color: oklch(1 0 0 / 9%) !important; }
+:where(.divide-gray-800\/70>:not(:last-child)) { border-color: oklch(1 0 0 / 6.3%) !important; }
+.border-amber-500 { border-color: #f89a39 !important; }
+.border-amber-500\/30 { border-color: color-mix(in oklab, #f89a39 30.0%, transparent) !important; }
+.border-amber-500\/50 { border-color: color-mix(in oklab, #f89a39 50.0%, transparent) !important; }
+.border-amber-500\/80 { border-color: color-mix(in oklab, #f89a39 80.0%, transparent) !important; }
+.border-amber-600\/40 { border-color: color-mix(in oklab, #f89a39 30.0%, transparent) !important; }
+.border-amber-600\/50 { border-color: color-mix(in oklab, #f89a39 37.5%, transparent) !important; }
+.border-amber-700\/40 { border-color: color-mix(in oklab, #f89a39 20.0%, transparent) !important; }
+.border-amber-700\/50 { border-color: color-mix(in oklab, #f89a39 25.0%, transparent) !important; }
+.border-amber-700\/60 { border-color: color-mix(in oklab, #f89a39 30.0%, transparent) !important; }
+.border-amber-700\/70 { border-color: color-mix(in oklab, #f89a39 35.0%, transparent) !important; }
+.border-amber-800 { border-color: color-mix(in oklab, #f89a39 40.0%, transparent) !important; }
+.border-amber-800\/60 { border-color: color-mix(in oklab, #f89a39 24.0%, transparent) !important; }
+.border-blue-400\/45 { border-color: color-mix(in oklab, #338ad3 45.0%, transparent) !important; }
+.border-blue-400\/50 { border-color: color-mix(in oklab, #338ad3 50.0%, transparent) !important; }
+.border-blue-500 { border-color: #338ad3 !important; }
+.border-blue-500\/50 { border-color: color-mix(in oklab, #338ad3 50.0%, transparent) !important; }
+.border-blue-700\/50 { border-color: color-mix(in oklab, #338ad3 25.0%, transparent) !important; }
+.border-blue-700\/70 { border-color: color-mix(in oklab, #338ad3 35.0%, transparent) !important; }
+.border-blue-800 { border-color: color-mix(in oklab, #338ad3 40.0%, transparent) !important; }
+.border-emerald-500 { border-color: #4ade80 !important; }
+.border-emerald-500\/40 { border-color: color-mix(in oklab, #4ade80 40.0%, transparent) !important; }
+.border-emerald-500\/50 { border-color: color-mix(in oklab, #4ade80 50.0%, transparent) !important; }
+.border-emerald-500\/70 { border-color: color-mix(in oklab, #4ade80 70.0%, transparent) !important; }
+.border-emerald-600\/50 { border-color: color-mix(in oklab, #4ade80 37.5%, transparent) !important; }
+.border-emerald-700\/30 { border-color: color-mix(in oklab, #4ade80 15.0%, transparent) !important; }
+.border-emerald-700\/40 { border-color: color-mix(in oklab, #4ade80 20.0%, transparent) !important; }
+.border-emerald-700\/50 { border-color: color-mix(in oklab, #4ade80 25.0%, transparent) !important; }
+.border-emerald-700\/60 { border-color: color-mix(in oklab, #4ade80 30.0%, transparent) !important; }
+.border-emerald-800 { border-color: color-mix(in oklab, #4ade80 40.0%, transparent) !important; }
+.border-emerald-800\/60 { border-color: color-mix(in oklab, #4ade80 24.0%, transparent) !important; }
+.border-emerald-800\/70 { border-color: color-mix(in oklab, #4ade80 28.0%, transparent) !important; }
+.border-gray-500 { border-color: oklch(1 0 0 / 16%) !important; }
+.border-gray-500\/50 { border-color: oklch(1 0 0 / 8.0%) !important; }
+.border-gray-600 { border-color: oklch(1 0 0 / 13%) !important; }
+.border-gray-700 { border-color: oklch(1 0 0 / 11%) !important; }
+.border-gray-700\/30 { border-color: oklch(1 0 0 / 3.3%) !important; }
+.border-gray-700\/40 { border-color: oklch(1 0 0 / 4.4%) !important; }
+.border-gray-700\/50 { border-color: oklch(1 0 0 / 5.5%) !important; }
+.border-gray-700\/60 { border-color: oklch(1 0 0 / 6.6%) !important; }
+.border-gray-800 { border-color: oklch(1 0 0 / 9%) !important; }
+.border-gray-800\/60 { border-color: oklch(1 0 0 / 5.4%) !important; }
+.border-gray-800\/70 { border-color: oklch(1 0 0 / 6.3%) !important; }
+.border-orange-500 { border-color: #f06445 !important; }
+.border-orange-700\/70 { border-color: color-mix(in oklab, #f06445 35.0%, transparent) !important; }
+.border-purple-500\/50 { border-color: color-mix(in oklab, #c084fc 50.0%, transparent) !important; }
+.border-purple-700\/50 { border-color: color-mix(in oklab, #c084fc 25.0%, transparent) !important; }
+.border-red-500 { border-color: #ff6467 !important; }
+.border-red-500\! { border-color: #ff6467 !important; }
+.border-red-500\/50 { border-color: color-mix(in oklab, #ff6467 50.0%, transparent) !important; }
+.border-red-700 { border-color: color-mix(in oklab, #ff6467 50.0%, transparent) !important; }
+.border-red-700\/40 { border-color: color-mix(in oklab, #ff6467 20.0%, transparent) !important; }
+.border-red-700\/50 { border-color: color-mix(in oklab, #ff6467 25.0%, transparent) !important; }
+.border-red-700\/60 { border-color: color-mix(in oklab, #ff6467 30.0%, transparent) !important; }
+.border-red-700\/70 { border-color: color-mix(in oklab, #ff6467 35.0%, transparent) !important; }
+.border-red-800 { border-color: color-mix(in oklab, #ff6467 40.0%, transparent) !important; }
+.border-red-800\/60 { border-color: color-mix(in oklab, #ff6467 24.0%, transparent) !important; }
+.border-red-800\/70 { border-color: color-mix(in oklab, #ff6467 28.0%, transparent) !important; }
+.border-red-900\/60 { border-color: color-mix(in oklab, #ff6467 18.0%, transparent) !important; }
+.border-sky-800\/60 { border-color: color-mix(in oklab, #5bade4 24.0%, transparent) !important; }
+.border-violet-700\/60 { border-color: color-mix(in oklab, #c084fc 30.0%, transparent) !important; }
+.border-yellow-600\/40 { border-color: color-mix(in oklab, #facc15 30.0%, transparent) !important; }
+.border-yellow-800 { border-color: color-mix(in oklab, #facc15 40.0%, transparent) !important; }
+.bg-\[\#0a0d12\] { background-color: #1c1b1a !important; }
+.bg-\[\#0a1322\] { background-color: #24303b !important; }
+.bg-\[\#0b1016\] { background-color: #252423 !important; }
+.bg-\[\#0b1016\]\/95 { background-color: color-mix(in oklab, #252423 95%, transparent) !important; }
+.bg-\[\#0b1017\] { background-color: #252423 !important; }
+.bg-\[\#0c1118\] { background-color: #252423 !important; }
+.bg-\[\#0d131b\] { background-color: #252423 !important; }
+.bg-\[\#0d1117\] { background-color: #0d1117 !important; }
+.bg-\[\#0f0f14\] { background-color: #1c1b1a !important; }
+.bg-\[\#0f151d\] { background-color: #2f2e2d !important; }
+.bg-\[\#0f1828\] { background-color: #232d37 !important; }
+.bg-\[\#1a1306\] { background-color: #423224 !important; }
+.bg-\[\#080b10\] { background-color: #151413 !important; }
+.bg-\[\#131b25\] { background-color: #2f2e2d !important; }
+.bg-\[\#170e06\] { background-color: #423224 !important; }
+.bg-\[\#07140d\] { background-color: #2a3d2d !important; }
+.bg-\[\#10233f\] { background-color: #273a4c !important; }
+.bg-\[\#18212d\] { background-color: #2f2e2d !important; }
+.bg-amber-400\/10 { background-color: color-mix(in oklab, #f89a39 10.0%, transparent) !important; }
+.bg-amber-500\/10 { background-color: color-mix(in oklab, #f89a39 10.0%, transparent) !important; }
+.bg-amber-500\/15 { background-color: color-mix(in oklab, #f89a39 15.0%, transparent) !important; }
+.bg-amber-500\/70 { background-color: color-mix(in oklab, #f89a39 70.0%, transparent) !important; }
+.bg-amber-600 { background-color: #f89a39 !important; }
+.bg-amber-700 { background-color: #cc8137 !important; }
+.bg-amber-900\/20 { background-color: color-mix(in oklab, #f89a39 8.0%, transparent) !important; }
+.bg-amber-900\/40 { background-color: color-mix(in oklab, #f89a39 16.0%, transparent) !important; }
+.bg-amber-900\/50 { background-color: color-mix(in oklab, #f89a39 20.0%, transparent) !important; }
+.bg-amber-950\/10 { background-color: color-mix(in oklab, #f89a39 3.0%, transparent) !important; }
+.bg-amber-950\/20 { background-color: color-mix(in oklab, #f89a39 6.0%, transparent) !important; }
+.bg-amber-950\/30 { background-color: color-mix(in oklab, #f89a39 9.0%, transparent) !important; }
+.bg-amber-950\/40 { background-color: color-mix(in oklab, #f89a39 12.0%, transparent) !important; }
+.bg-blue-500\/15 { background-color: color-mix(in oklab, #338ad3 15.0%, transparent) !important; }
+.bg-blue-500\/80 { background-color: color-mix(in oklab, #338ad3 80.0%, transparent) !important; }
+.bg-blue-600 { background-color: #338ad3 !important; }
+.bg-blue-900\/40 { background-color: color-mix(in oklab, #338ad3 16.0%, transparent) !important; }
+.bg-blue-900\/50 { background-color: color-mix(in oklab, #338ad3 20.0%, transparent) !important; }
+.bg-blue-900\/60 { background-color: color-mix(in oklab, #338ad3 24.0%, transparent) !important; }
+.bg-cao-accent { background-color: #c084fc !important; }
+.bg-cao-accent\/10 { background-color: color-mix(in oklab, #c084fc 10%, transparent) !important; }
+.bg-cao-accent\/20 { background-color: color-mix(in oklab, #c084fc 20%, transparent) !important; }
+.bg-cao-danger { background-color: #ff6467 !important; }
+.bg-cao-danger\/10 { background-color: color-mix(in oklab, #ff6467 10%, transparent) !important; }
+.bg-cao-danger\/20 { background-color: color-mix(in oklab, #ff6467 20%, transparent) !important; }
+.bg-cao-info { background-color: #60a5fa !important; }
+.bg-cao-info\/10 { background-color: color-mix(in oklab, #60a5fa 10%, transparent) !important; }
+.bg-cao-neutral { background-color: #a9a7a6 !important; }
+.bg-cao-neutral\/10 { background-color: color-mix(in oklab, #a9a7a6 10%, transparent) !important; }
+.bg-cao-success { background-color: #4ade80 !important; }
+.bg-cao-success\/10 { background-color: color-mix(in oklab, #4ade80 10%, transparent) !important; }
+.bg-cao-warning { background-color: #f89a39 !important; }
+.bg-cao-warning\/10 { background-color: color-mix(in oklab, #f89a39 10%, transparent) !important; }
+.bg-cao-warning\/20 { background-color: color-mix(in oklab, #f89a39 20%, transparent) !important; }
+.bg-cyan-900\/50 { background-color: color-mix(in oklab, #56b6c2 20.0%, transparent) !important; }
+.bg-emerald-100 { background-color: #bcedc6 !important; }
+.bg-emerald-400 { background-color: #4ade80 !important; }
+.bg-emerald-400\/10 { background-color: color-mix(in oklab, #4ade80 10.0%, transparent) !important; }
+.bg-emerald-500\/10 { background-color: color-mix(in oklab, #4ade80 10.0%, transparent) !important; }
+.bg-emerald-500\/15 { background-color: color-mix(in oklab, #4ade80 15.0%, transparent) !important; }
+.bg-emerald-500\/70 { background-color: color-mix(in oklab, #4ade80 70.0%, transparent) !important; }
+.bg-emerald-600 { background-color: #4ade80 !important; }
+.bg-emerald-600\/40 { background-color: color-mix(in oklab, #4ade80 40.0%, transparent) !important; }
+.bg-emerald-700 { background-color: #46b76c !important; }
+.bg-emerald-900\/20 { background-color: color-mix(in oklab, #4ade80 8.0%, transparent) !important; }
+.bg-emerald-900\/30 { background-color: color-mix(in oklab, #4ade80 12.0%, transparent) !important; }
+.bg-emerald-900\/40 { background-color: color-mix(in oklab, #4ade80 16.0%, transparent) !important; }
+.bg-emerald-900\/50 { background-color: color-mix(in oklab, #4ade80 20.0%, transparent) !important; }
+.bg-emerald-900\/60 { background-color: color-mix(in oklab, #4ade80 24.0%, transparent) !important; }
+.bg-gray-300 { background-color: #969594 !important; }
+.bg-gray-500 { background-color: #525150 !important; }
+.bg-gray-500\/15 { background-color: color-mix(in oklab, #525150 15%, transparent) !important; }
+.bg-gray-600 { background-color: #444342 !important; }
+.bg-gray-700 { background-color: #393837 !important; }
+.bg-gray-700\/60 { background-color: color-mix(in oklab, #393837 60%, transparent) !important; }
+.bg-gray-800 { background-color: #2f2e2d !important; }
+.bg-gray-800\/30 { background-color: color-mix(in oklab, #2f2e2d 30%, transparent) !important; }
+.bg-gray-800\/40 { background-color: color-mix(in oklab, #2f2e2d 40%, transparent) !important; }
+.bg-gray-800\/50 { background-color: color-mix(in oklab, #2f2e2d 50%, transparent) !important; }
+.bg-gray-800\/60 { background-color: color-mix(in oklab, #2f2e2d 60%, transparent) !important; }
+.bg-gray-800\/80 { background-color: color-mix(in oklab, #2f2e2d 80%, transparent) !important; }
+.bg-gray-900 { background-color: #252423 !important; }
+.bg-gray-900\/30 { background-color: color-mix(in oklab, #252423 30%, transparent) !important; }
+.bg-gray-900\/40 { background-color: color-mix(in oklab, #252423 40%, transparent) !important; }
+.bg-gray-900\/50 { background-color: color-mix(in oklab, #252423 50%, transparent) !important; }
+.bg-gray-900\/60 { background-color: color-mix(in oklab, #252423 60%, transparent) !important; }
+.bg-gray-900\/70 { background-color: color-mix(in oklab, #252423 70%, transparent) !important; }
+.bg-gray-900\/80 { background-color: color-mix(in oklab, #252423 80%, transparent) !important; }
+.bg-gray-950 { background-color: #1c1b1a !important; }
+.bg-gray-950\/40 { background-color: color-mix(in oklab, #1c1b1a 40%, transparent) !important; }
+.bg-gray-950\/60 { background-color: color-mix(in oklab, #1c1b1a 60%, transparent) !important; }
+.bg-indigo-500\/15 { background-color: color-mix(in oklab, #8a9bfb 15.0%, transparent) !important; }
+.bg-orange-500\/15 { background-color: color-mix(in oklab, #f06445 15.0%, transparent) !important; }
+.bg-purple-900\/40 { background-color: color-mix(in oklab, #c084fc 16.0%, transparent) !important; }
+.bg-purple-900\/50 { background-color: color-mix(in oklab, #c084fc 20.0%, transparent) !important; }
+.bg-purple-900\/60 { background-color: color-mix(in oklab, #c084fc 24.0%, transparent) !important; }
+.bg-red-400\/10 { background-color: color-mix(in oklab, #ff6467 10.0%, transparent) !important; }
+.bg-red-500\/15 { background-color: color-mix(in oklab, #ff6467 15.0%, transparent) !important; }
+.bg-red-500\/60 { background-color: color-mix(in oklab, #ff6467 60.0%, transparent) !important; }
+.bg-red-600 { background-color: #ff6467 !important; }
+.bg-red-900\/20 { background-color: color-mix(in oklab, #ff6467 8.0%, transparent) !important; }
+.bg-red-900\/30 { background-color: color-mix(in oklab, #ff6467 12.0%, transparent) !important; }
+.bg-red-900\/40 { background-color: color-mix(in oklab, #ff6467 16.0%, transparent) !important; }
+.bg-red-900\/50 { background-color: color-mix(in oklab, #ff6467 20.0%, transparent) !important; }
+.bg-red-950\/20 { background-color: color-mix(in oklab, #ff6467 6.0%, transparent) !important; }
+.bg-red-950\/30 { background-color: color-mix(in oklab, #ff6467 9.0%, transparent) !important; }
+.bg-red-950\/40 { background-color: color-mix(in oklab, #ff6467 12.0%, transparent) !important; }
+.bg-red-950\/50 { background-color: color-mix(in oklab, #ff6467 15.0%, transparent) !important; }
+.bg-rose-500\/15 { background-color: color-mix(in oklab, #ea75a0 15.0%, transparent) !important; }
+.bg-sky-500\/15 { background-color: color-mix(in oklab, #5bade4 15.0%, transparent) !important; }
+.bg-sky-950\/30 { background-color: color-mix(in oklab, #5bade4 9.0%, transparent) !important; }
+.bg-teal-500\/15 { background-color: color-mix(in oklab, #50cba5 15.0%, transparent) !important; }
+.bg-violet-500\/15 { background-color: color-mix(in oklab, #c084fc 15.0%, transparent) !important; }
+.bg-violet-950\/30 { background-color: color-mix(in oklab, #c084fc 9.0%, transparent) !important; }
+.bg-white { background-color: #f6f5f4 !important; }
+.bg-white\/20 { background-color: color-mix(in oklab, #f6f5f4 20%, transparent) !important; }
+.bg-yellow-600 { background-color: #facc15 !important; }
+.bg-yellow-900\/40 { background-color: color-mix(in oklab, #facc15 16.0%, transparent) !important; }
+.bg-yellow-900\/50 { background-color: color-mix(in oklab, #facc15 20.0%, transparent) !important; }
+.text-amber-100 { color: #fcb16e !important; }
+.text-amber-200 { color: #fcb16e !important; }
+.text-amber-300 { color: #fcb16e !important; }
+.text-amber-400 { color: #fcb16e !important; }
+.text-amber-400\/80 { color: color-mix(in oklab, #fcb16e 80%, transparent) !important; }
+.text-amber-400\/90 { color: color-mix(in oklab, #fcb16e 90%, transparent) !important; }
+.text-amber-500 { color: #fcb16e !important; }
+.text-amber-500\/80 { color: color-mix(in oklab, #fcb16e 80%, transparent) !important; }
+.text-blue-100 { color: #66a4de !important; }
+.text-blue-200 { color: #66a4de !important; }
+.text-blue-300 { color: #66a4de !important; }
+.text-blue-400 { color: #66a4de !important; }
+.text-cao-accent { color: #cea0fe !important; }
+.text-cao-danger { color: #ff8a88 !important; }
+.text-cao-info { color: #84bafd !important; }
+.text-cao-neutral { color: #bbbab9 !important; }
+.text-cao-success { color: #7fe69d !important; }
+.text-cao-warning { color: #fcb16e !important; }
+.text-cyan-300 { color: #80c6cf !important; }
+.text-cyan-400 { color: #80c6cf !important; }
+.text-emerald-200 { color: #7fe69d !important; }
+.text-emerald-300 { color: #7fe69d !important; }
+.text-emerald-400 { color: #7fe69d !important; }
+.text-emerald-500 { color: #7fe69d !important; }
+.text-emerald-500\/70 { color: color-mix(in oklab, #7fe69d 70%, transparent) !important; }
+.text-fuchsia-300 { color: #e999c6 !important; }
+.text-gray-100 { color: #f6f5f4 !important; }
+.text-gray-200 { color: #e2e1e0 !important; }
+.text-gray-300 { color: #cfcdcc !important; }
+.text-gray-400 { color: #a9a7a6 !important; }
+.text-gray-500 { color: #a09e9d !important; }
+.text-gray-600 { color: #999796 !important; }
+.text-indigo-300 { color: #a2b2fe !important; }
+.text-orange-300 { color: #f88970 !important; }
+.text-orange-400 { color: #f88970 !important; }
+.text-purple-300 { color: #cea0fe !important; }
+.text-purple-400 { color: #cea0fe !important; }
+.text-red-200 { color: #ff8a88 !important; }
+.text-red-300 { color: #ff8a88 !important; }
+.text-red-300\/90 { color: color-mix(in oklab, #ff8a88 90%, transparent) !important; }
+.text-red-400 { color: #ff8a88 !important; }
+.text-red-400\/80 { color: color-mix(in oklab, #ff8a88 80%, transparent) !important; }
+.text-red-500 { color: #ff8a88 !important; }
+.text-rose-300 { color: #f295b4 !important; }
+.text-sky-200 { color: #82bfeb !important; }
+.text-sky-300 { color: #82bfeb !important; }
+.text-teal-300 { color: #7fd7b8 !important; }
+.text-violet-200 { color: #cea0fe !important; }
+.text-violet-300 { color: #cea0fe !important; }
+.text-white { color: #f6f5f4 !important; }
+.text-yellow-300 { color: #fbd869 !important; }
+.text-yellow-400 { color: #fbd869 !important; }
+.text-yellow-400\/80 { color: color-mix(in oklab, #fbd869 80%, transparent) !important; }
+.placeholder-gray-600::placeholder { color: #999796 !important; }
+.ring-amber-600\/30 { --tw-ring-color: color-mix(in oklab, #f89a39 22.5%, transparent) !important; }
+.ring-emerald-400 { --tw-ring-color: #4ade80 !important; }
+.ring-emerald-600\/40 { --tw-ring-color: color-mix(in oklab, #4ade80 30.0%, transparent) !important; }
+.ring-red-500\/30 { --tw-ring-color: color-mix(in oklab, #ff6467 30.0%, transparent) !important; }
+.hover\:border-blue-500\/60:hover { border-color: color-mix(in oklab, #338ad3 60.0%, transparent) !important; }
+.hover\:border-emerald-700\/50:hover { border-color: color-mix(in oklab, #4ade80 25.0%, transparent) !important; }
+.hover\:border-gray-500:hover { border-color: oklch(1 0 0 / 16%) !important; }
+.hover\:border-gray-600:hover { border-color: oklch(1 0 0 / 13%) !important; }
+.hover\:bg-\[\#15305a\]:hover { background-color: #2a435a !important; }
+.hover\:bg-amber-500:hover { background-color: #f89a39 !important; }
+.hover\:bg-amber-600:hover { background-color: #f89a39 !important; }
+.hover\:bg-amber-900\/30:hover { background-color: color-mix(in oklab, #f89a39 12.0%, transparent) !important; }
+.hover\:bg-amber-900\/40:hover { background-color: color-mix(in oklab, #f89a39 16.0%, transparent) !important; }
+.hover\:bg-emerald-500:hover { background-color: #4ade80 !important; }
+.hover\:bg-emerald-600:hover { background-color: #4ade80 !important; }
+.hover\:bg-emerald-900\/30:hover { background-color: color-mix(in oklab, #4ade80 12.0%, transparent) !important; }
+.hover\:bg-emerald-900\/40:hover { background-color: color-mix(in oklab, #4ade80 16.0%, transparent) !important; }
+.hover\:bg-gray-600:hover { background-color: #444342 !important; }
+.hover\:bg-gray-700:hover { background-color: #393837 !important; }
+.hover\:bg-gray-700\/50:hover { background-color: color-mix(in oklab, #393837 50%, transparent) !important; }
+.hover\:bg-gray-800:hover { background-color: #2f2e2d !important; }
+.hover\:bg-gray-800\/40:hover { background-color: color-mix(in oklab, #2f2e2d 40%, transparent) !important; }
+.hover\:bg-gray-800\/50:hover { background-color: color-mix(in oklab, #2f2e2d 50%, transparent) !important; }
+.hover\:bg-gray-800\/60:hover { background-color: color-mix(in oklab, #2f2e2d 60%, transparent) !important; }
+.hover\:bg-gray-800\/70:hover { background-color: color-mix(in oklab, #2f2e2d 70%, transparent) !important; }
+.hover\:bg-gray-800\/80:hover { background-color: color-mix(in oklab, #2f2e2d 80%, transparent) !important; }
+.hover\:bg-gray-900:hover { background-color: #252423 !important; }
+.hover\:bg-red-500:hover { background-color: #ff6467 !important; }
+.hover\:bg-red-900\/30:hover { background-color: color-mix(in oklab, #ff6467 12.0%, transparent) !important; }
+.hover\:bg-red-900\/40:hover { background-color: color-mix(in oklab, #ff6467 16.0%, transparent) !important; }
+.hover\:bg-red-900\/50:hover { background-color: color-mix(in oklab, #ff6467 20.0%, transparent) !important; }
+.hover\:bg-red-950\/40:hover { background-color: color-mix(in oklab, #ff6467 12.0%, transparent) !important; }
+.hover\:bg-sky-900\/30:hover { background-color: color-mix(in oklab, #5bade4 12.0%, transparent) !important; }
+.hover\:bg-yellow-500:hover { background-color: #facc15 !important; }
+.hover\:text-amber-400:hover { color: #fcb16e !important; }
+.hover\:text-emerald-100:hover { color: #7fe69d !important; }
+.hover\:text-emerald-300:hover { color: #7fe69d !important; }
+.hover\:text-emerald-400:hover { color: #7fe69d !important; }
+.hover\:text-gray-200:hover { color: #e2e1e0 !important; }
+.hover\:text-gray-300:hover { color: #cfcdcc !important; }
+.hover\:text-red-100:hover { color: #ff8a88 !important; }
+.hover\:text-red-300:hover { color: #ff8a88 !important; }
+.hover\:text-red-400:hover { color: #ff8a88 !important; }
+.hover\:text-white:hover { color: #f6f5f4 !important; }
+.focus\:border-emerald-500:focus { border-color: #4ade80 !important; }
+.focus\:border-emerald-600:focus { border-color: color-mix(in oklab, #4ade80 75.0%, transparent) !important; }
+.focus\:border-red-600:focus { border-color: color-mix(in oklab, #ff6467 75.0%, transparent) !important; }
+.focus\:bg-gray-800:focus { background-color: #2f2e2d !important; }
+.focus\:ring-emerald-500:focus { --tw-ring-color: #4ade80 !important; }
+.focus\:ring-gray-500:focus { --tw-ring-color: oklch(1 0 0 / 16%) !important; }
+.focus\:ring-red-500:focus { --tw-ring-color: #ff6467 !important; }
+.focus\:ring-yellow-500:focus { --tw-ring-color: #facc15 !important; }
+.focus-visible\:ring-blue-500:focus-visible { --tw-ring-color: #338ad3 !important; }
+.focus-visible\:ring-emerald-500:focus-visible { --tw-ring-color: #4ade80 !important; }
+.focus-visible\:ring-emerald-600:focus-visible { --tw-ring-color: color-mix(in oklab, #4ade80 75.0%, transparent) !important; }
+.focus-visible\:outline-emerald-500:focus-visible { outline-color: #4ade80 !important; }
+.disabled\:hover\:text-gray-400:disabled:hover { color: #a9a7a6 !important; }
+.from-gray-800\/80 { --tw-gradient-from: color-mix(in oklab, #2f2e2d 80%, transparent) !important; }
+.to-gray-900\/80 { --tw-gradient-to: color-mix(in oklab, #252423 80%, transparent) !important; }
+.from-emerald-600 { --tw-gradient-from: #4ade80 !important; }
+.to-emerald-500 { --tw-gradient-to: #4ade80 !important; }
+.shadow-\[0_0_0_3px_rgba\(52\,211\,153\,0\.15\)\] { --tw-shadow-color: color-mix(in oklab, #4ade80 14.9%, transparent) !important; }
+.shadow-\[inset_0_0_0_1px_rgba\(59\,130\,246\,0\.6\)\,0_0_16px_rgba\(59\,130\,246\,0\.2\)\] { --tw-shadow-color: color-mix(in oklab, #338ad3 60.0%, transparent) !important; }
+.shadow-emerald-500\/20 { --tw-shadow-color: color-mix(in oklab, #4ade80 20%, transparent) !important; }
+[class~="bg-red-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-red-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-red-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-red-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-rose-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-rose-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-rose-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-rose-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-orange-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-orange-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-orange-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-orange-700"][class~="text-white"] { color: #ffffff !important; }
+[class~="bg-amber-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-amber-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-amber-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-amber-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-yellow-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-yellow-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-yellow-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-yellow-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-lime-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-lime-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-lime-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-lime-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-emerald-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-emerald-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-emerald-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-emerald-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-green-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-green-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-green-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-green-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-teal-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-teal-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-teal-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-teal-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-cyan-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-cyan-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-cyan-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-cyan-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-sky-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-sky-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-sky-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-sky-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-indigo-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-indigo-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-indigo-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-indigo-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-violet-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-violet-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-violet-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-violet-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-purple-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-purple-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-purple-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-purple-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-fuchsia-400"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-fuchsia-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-fuchsia-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-fuchsia-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-blue-500"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-blue-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-blue-700"][class~="text-white"] { color: #ffffff !important; }
+[class~="bg-cao-accent"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-cao-danger"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-cao-info"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-cao-neutral"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-cao-success"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-cao-warning"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="bg-emerald-600"], [class~="bg-emerald-700"] { background-color: #e0dfde !important; }
+[class~="hover:bg-emerald-500"]:hover, [class~="hover:bg-emerald-600"]:hover { background-color: #c6c4c3 !important; }
+[class~="bg-emerald-600"][class~="text-white"], [class~="bg-emerald-700"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="from-emerald-600"] { --tw-gradient-from: #e0dfde !important; }
+[class~="to-emerald-500"] { --tw-gradient-to: #e0dfde !important; }
+[class~="from-emerald-600"][class~="text-white"] { color: #1c1b1a !important; }
+[class~="shadow-emerald-500/20"] { --tw-shadow-color: oklch(0 0 0 / 35%) !important; }
+[class~="bg-emerald-600"][class~="border-emerald-500"] { background-color: #4ade80 !important; }
+[class~="bg-emerald-600"][class~="border-emerald-500"][class~="text-white"] { color: #1c1b1a !important; }
+body { background: #1c1b1a !important; }
+::-webkit-scrollbar-thumb { background: #403f3e !important; }
+:focus-visible { outline-color: #338ad3 !important; }
+*, ::before, ::after, ::backdrop { border-color: oklch(1 0 0 / 9%); --tw-ring-offset-color: #1c1b1a; }

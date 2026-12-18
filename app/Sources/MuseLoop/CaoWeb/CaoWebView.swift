@@ -9,7 +9,7 @@ import MuseLoopKit
 /// 1. 载入 App 自带后端的地址
 /// 2. 藏掉 CAO 自己的顶栏页签条（导航改由原生左侧栏负责）
 /// 3. 品牌：标题与页头换成 MuseLoop
-/// 4. 主题：浅色时注入 MuseLoop 亮色主题层，深色用 CAO 自己的深色
+/// 4. 主题：注入 MuseLoop 的亮色或暗色主题层（两套都由 scripts/gen-theme-overlay.py 按 CAO 的构建产物生成）
 /// 5. 语言：中文注入字典层，英文用 CAO 原生英文
 /// 6. 把原生侧栏选中的页签点进 Web，并把 Web 当前页签回传原生
 struct CaoWebView: NSViewRepresentable {
@@ -27,7 +27,7 @@ struct CaoWebView: NSViewRepresentable {
     @Binding var hasLoaded: Bool
     /// 界面语言：中文（注入字典层）或英文（CAO 原生）。
     var language: AppLanguage
-    /// 浅色主题（注入 MuseLoop 亮色层）；false 用 CAO 原生深色。
+    /// 浅色主题（注入 museloop-light.css）；false 注入 museloop-dark.css。
     var prefersLight: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -183,9 +183,11 @@ struct CaoWebView: NSViewRepresentable {
 
     /// 按当前语言与主题装上全部注入脚本。
     static func installScripts(into controller: WKUserContentController, language: AppLanguage, prefersLight: Bool) {
+        controller.addUserScript(healthShapeScript)
         controller.addUserScript(hideTabBarScript)
         controller.addUserScript(brandScript)
-        if prefersLight, let css = overlay(named: "museloop-light", ext: "css") {
+        let theme = prefersLight ? "museloop-light" : "museloop-dark"
+        if let css = overlay(named: theme, ext: "css") {
             controller.addUserScript(styleScript(css: css, id: "museloop-theme"))
         }
         if language == .zhHans, let js = overlay(named: "museloop-i18n", ext: "js") {
@@ -284,8 +286,39 @@ struct CaoWebView: NSViewRepresentable {
         """
         return WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
     }()
-}
 
+    /// 健康检查的展示口径：自带后端跑的是 herdr-app（herdr-core RPC），
+    /// 而 CAO 的 `/health` 里那个 `herdr` 组件探测的是另一条 CLI 后端——这条我们用不上，
+    /// 摆在首页只会让人以为缺了东西。只在界面层把这个键去掉，不改后端、不改上游文件。
+    static let healthShapeScript: WKUserScript = {
+        let js = """
+        (function () {
+          var original = window.fetch;
+          if (!original) { return; }
+          window.fetch = function (input, init) {
+            var url = typeof input === 'string' ? input : ((input && input.url) || '');
+            var result = original.apply(this, arguments);
+            if (!/\\/health(\\?|$)/.test(url)) { return result; }
+            return result.then(function (response) {
+              try {
+                return response.clone().json().then(function (data) {
+                  if (data && data.components && data.terminal_backend === 'herdr-app') {
+                    delete data.components.herdr;
+                  }
+                  return new Response(JSON.stringify(data), {
+                    status: response.status,
+                    statusText: response.statusText,
+                    headers: { 'Content-Type': 'application/json' }
+                  });
+                });
+              } catch (e) { return response; }
+            });
+          };
+        })();
+        """
+        return WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }()
+}
 private extension String {
     /// 把字符串变成能安全放进 JS 的字面量。
     var jsQuoted: String {

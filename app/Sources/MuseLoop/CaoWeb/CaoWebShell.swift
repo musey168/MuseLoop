@@ -10,6 +10,13 @@ struct CaoWebShell: View {
     @StateObject private var runtime = CaoRuntimeController()
     /// 界面语言：默认跟随系统，选过就记住。
     @AppStorage("museloop.language") private var languageRaw: String = AppLanguage.systemDefault.rawValue
+    /// 外观：跟随系统 / 浅色 / 深色。选过就记住。
+    @AppStorage("museloop.appearance") private var appearanceRaw: String = AppearanceChoice.system.rawValue
+    /// AI 命令行引导表：点侧栏底部按钮打开；第一次进「智能体」页且一个都没装时自动弹一次。
+    @State private var showProviders = false
+    @AppStorage("museloop.providerSheetShown") private var providerSheetShown = false
+    /// 自带后端就绪后的地址（引导表要用）。
+    @State private var readyBase: URL?
     @Environment(\.colorScheme) private var colorScheme
 
     /// 侧栏条目：默认按 CAO 的页签顺序；Web 载入后会被真实标签覆盖。
@@ -23,6 +30,8 @@ struct CaoWebShell: View {
     @State private var reloadToken: Int = 0
     @State private var loadError: String?
     @State private var hasLoaded = false
+    /// 界面迟迟没载入完（上游卡住）时不再一直盖着加载态：最多等 8 秒。
+    @State private var loadTimedOut = false
 
     private let symbols: [String] = [
         "house.fill", "shippingbox.fill", "cpu.fill", "clock.fill",
@@ -31,6 +40,31 @@ struct CaoWebShell: View {
 
     private var language: AppLanguage {
         AppLanguage(rawValue: languageRaw) ?? .zhHans
+    }
+
+    /// 验收用：MUSELOOP_APPEARANCE=dark|light 强制整套外观，不去改用户的系统外观设置。
+    private static let envScheme: ColorScheme? = {
+        switch ProcessInfo.processInfo.environment["MUSELOOP_APPEARANCE"] {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
+        }
+    }()
+
+    /// 整套外观（原生外壳与 Web 一起）：环境变量优先，其次用户的选择，最后跟随系统。
+    private var forcedScheme: ColorScheme? {
+        if let env = Self.envScheme { return env }
+        switch AppearanceChoice(rawValue: appearanceRaw) ?? .system {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    /// Web 界面用哪一套主题层：强制优先，否则跟随系统。
+    private var prefersLight: Bool {
+        if let forced = forcedScheme { return forced == .light }
+        return colorScheme == .light
     }
 
     var body: some View {
@@ -84,6 +118,40 @@ struct CaoWebShell: View {
         .task {
             runtime.start()
         }
+        .preferredColorScheme(forcedScheme)
+        .onChange(of: selectedIndex) { newValue in
+            guideIfNeeded()
+        }
+        .onChange(of: readyBase) { base in
+            guideIfNeeded()
+            // 验收用：MUSELOOP_SHOW_PROVIDERS=1 直接打开引导表（截图走查用）。
+            if base != nil, ProcessInfo.processInfo.environment["MUSELOOP_SHOW_PROVIDERS"] == "1" {
+                showProviders = true
+            }
+        }
+        .sheet(isPresented: $showProviders) {
+            if let base = readyBase {
+                ProviderSetupSheet(base: base, language: language)
+            }
+        }
+    }
+
+    /// 一个 AI 命令行都没装才弹；查不到就什么都不做（不弹也不记「已弹过」）。
+    @MainActor
+    private func maybeShowProviderSheet(base: URL) async {
+        guard let providers = try? await ProviderCatalog.fetch(base: base) else { return }
+        guard !providers.contains(where: { $0.installed }) else { return }
+        providerSheetShown = true
+        showProviders = true
+    }
+
+    /// 「需要的那一刻」给引导：人在智能体页、且一个 AI 命令行都没装时弹一次。
+    /// 不在启动时静默检测；侧栏底部随时能自己打开。
+    private func guideIfNeeded() {
+        guard !providerSheetShown, let base = readyBase else { return }
+        let label = tabLabels[min(selectedIndex, tabLabels.count - 1)]
+        guard label == "智能体" || label == "Agents" else { return }
+        Task { await maybeShowProviderSheet(base: base) }
     }
 
     // MARK: - 品牌
@@ -120,6 +188,22 @@ struct CaoWebShell: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            Picker(language == .zhHans ? "外观" : "Appearance", selection: $appearanceRaw) {
+                ForEach(AppearanceChoice.allCases) { item in
+                    Text(item.displayName(language: language)).tag(item.rawValue)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            Button {
+                showProviders = true
+            } label: {
+                Label(language == .zhHans ? "AI 命令行" : "AI command line", systemImage: "terminal")
+                    .font(.system(size: 12))
+            }
+            .buttonStyle(.borderless)
+            .disabled(readyBase == nil)
+            .help(language == .zhHans ? "查看已安装的 AI 命令行与安装方式" : "See installed AI command lines and how to install them")
             Text("版本 \(AppMetadata.current().shortVersion)")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
@@ -164,12 +248,22 @@ struct CaoWebShell: View {
                 loadError: $loadError,
                 hasLoaded: $hasLoaded,
                 language: language,
-                prefersLight: colorScheme == .light
+                prefersLight: prefersLight
             )
+            .onAppear { readyBase = base }
             .overlay {
                 if let failure = loadError {
                     failureView(failure, retry: { loadError = nil; reloadToken += 1 })
+                } else if !hasLoaded && !loadTimedOut {
+                    startingView(language == .zhHans ? "正在载入界面" : "Loading the interface")
+                        .background(Color(nsColor: .windowBackgroundColor))
                 }
+            }
+            .task(id: hasLoaded) {
+                guard !hasLoaded else { return }
+                loadTimedOut = false
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                loadTimedOut = true
             }
 
         case .failed(let reason):

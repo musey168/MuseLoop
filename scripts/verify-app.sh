@@ -5,6 +5,7 @@
 #   MUSELOOP_VERIFY_RUNTIME=1 时额外真跑一次无界面验收（--runtime-selfcheck）。
 set -euo pipefail
 
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="${1:-}"
 if [[ -z "$APP" || ! -d "$APP" ]]; then
   echo "用法：scripts/verify-app.sh <path/to/MuseLoop.app>" >&2
@@ -34,6 +35,21 @@ if grep -l '/Users/' "$RES"/bin/* >/dev/null 2>&1; then
 fi
 
 codesign --verify --strict --deep "$APP"
+
+# 主题覆盖层必须与**随包这份 CAO 的构建产物**一致：CAO 升级后忘了重跑生成脚本，这里拦下。
+CAO_CSS="$(ls "$RES"/runtime/python/lib/python*/site-packages/cli_agent_orchestrator/web_ui/assets/index-*.css 2>/dev/null | head -1 || true)"
+OVERLAY_DIR="$(find "$RES/MuseLoop_MuseLoopKit.bundle" -type d -name WebOverlay 2>/dev/null | head -1 || true)"
+if [[ -n "$CAO_CSS" && -n "$OVERLAY_DIR" ]]; then
+  TMP_DIR="$(mktemp -d)"
+  python3 "$ROOT/scripts/gen-theme-overlay.py" --css "$CAO_CSS" --out-dir "$TMP_DIR" >/dev/null
+  for mode in light dark; do
+    if ! diff -q "$TMP_DIR/museloop-$mode.css" "$OVERLAY_DIR/museloop-$mode.css" >/dev/null; then
+      echo "主题覆盖层 museloop-$mode.css 与随包 CAO 的构建产物不一致：重跑 scripts/gen-theme-overlay.py" >&2
+      exit 1
+    fi
+  done
+  echo "==> 主题覆盖层与随包 CAO 一致"
+fi
 
 if [[ "${MUSELOOP_VERIFY_RUNTIME:-0}" == "1" ]]; then
   echo "==> 无界面真跑一次自带后端"
