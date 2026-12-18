@@ -132,14 +132,14 @@ public struct CAOWorkflowRunControlClient {
                 url: try runURL(runID: runID).appendingPathComponent("resume"),
                 json: body
             )
-        } catch let error as OperationError where CAOWorkflowRunControl.isTimeout(error) {
+        } catch let error as OperationError where CAOWorkflowRunControlClient.isTimeout(error) {
             // 客户端等超时了，**不代表服务端停了**：这条路由在服务端是阻塞重跑，
             // 客户端放弃等待时它可能还在跑。不说清这一点，用户会以为恢复没生效
             // 而去点第二次。
             throw OperationError(
                 location: error.location,
                 usage: error.usage,
-                nextStep: CAOWorkflowRunControl.timeoutNextStep,
+                nextStep: CAOWorkflowRunControlClient.timeoutNextStep,
                 cause: error.cause + "；客户端超时不代表服务端停了，服务端可能还在重跑这段运行"
             )
         }

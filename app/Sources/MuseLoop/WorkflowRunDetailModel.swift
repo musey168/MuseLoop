@@ -205,7 +205,7 @@ final class WorkflowRunDetailModel: ObservableObject {
                     // 恢复是**阻塞**的：服务端把整段运行重新驱动完才回响应。
                     // 所以这条消息出现时恢复已经结束了，说「已请求」会骗人
                     // （界面看上去像「刚发出去了，还没跑」）。
-                    self?.actionMessage = CAOWorkflowRunControl.resumeFinishedMessage(
+                    self?.actionMessage = CAOWorkflowRunControlClient.resumeFinishedMessage(
                         runID: runID,
                         state: outcome.state
                     )

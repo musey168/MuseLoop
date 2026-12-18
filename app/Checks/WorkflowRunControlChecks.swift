@@ -353,20 +353,20 @@ enum WorkflowRunControlChecks {
     ///   所以界面上的说法是「恢复已结束，状态 X」，不是「已请求恢复」；
     /// - 客户端超时不代表服务端停了，这句必须出现在下一步里。
     private static func checkResumeWording() throws {
-        let done = CAOWorkflowRunControl.resumeFinishedMessage(runID: "run-abc", state: "completed")
+        let done = CAOWorkflowRunControlClient.resumeFinishedMessage(runID: "run-abc", state: "completed")
         try require(done.contains("恢复已结束"), "恢复的说法：" + done)
         try require(done.contains("状态 completed"), "恢复的说法要带状态：" + done)
         try require(!done.contains("已请求"), "恢复是阻塞的，不能说「已请求」：" + done)
 
         // 服务端没回状态时也要说人话。
-        let unknown = CAOWorkflowRunControl.resumeFinishedMessage(runID: "run-abc", state: nil)
+        let unknown = CAOWorkflowRunControlClient.resumeFinishedMessage(runID: "run-abc", state: nil)
         try require(unknown.contains("恢复已结束"), "没有状态时的说法：" + unknown)
         try require(unknown.contains("刷新运行详情"), "没有状态时要给下一步：" + unknown)
 
         // 超时的说法。
         try require(
-            CAOWorkflowRunControl.timeoutNextStep.contains("客户端超时不代表服务端停了"),
-            "超时的下一步：" + CAOWorkflowRunControl.timeoutNextStep
+            CAOWorkflowRunControlClient.timeoutNextStep.contains("客户端超时不代表服务端停了"),
+            "超时的下一步：" + CAOWorkflowRunControlClient.timeoutNextStep
         )
         let timeoutError = OperationError(
             location: "恢复运行 POST /workflows/runs/run-abc/resume",
@@ -375,7 +375,7 @@ enum WorkflowRunControlChecks {
             cause: "请求超时（超过 600 秒）"
         )
         try require(
-            CAOWorkflowRunControl.isTimeout(timeoutError),
+            CAOWorkflowRunControlClient.isTimeout(timeoutError),
             "超时错误要认得出"
         )
         let otherError = OperationError(
@@ -385,7 +385,7 @@ enum WorkflowRunControlChecks {
             cause: "连接被拒绝：目标端口没有进程在听（daemon 没起来）"
         )
         try require(
-            !CAOWorkflowRunControl.isTimeout(otherError),
+            !CAOWorkflowRunControlClient.isTimeout(otherError),
             "不是超时的错误不该被当成超时"
         )
         print("      · 恢复的说法是「恢复已结束，状态 X」；超时会说清服务端可能还在跑")
