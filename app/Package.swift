@@ -49,7 +49,9 @@ let package = Package(
                 // 「输入到画面」的延迟与渲染侧的内存，跟 App 走同一条渲染路径。
                 .product(name: "SwiftTerm", package: "SwiftTerm")
             ],
-            path: "Checks"
+            path: "Checks",
+            // 票 #81：豁免表是检查运行时从源码树读的，不是编译产物。
+            exclude: ["LocalizationAllowlist.txt"]
         )
     ],
     swiftLanguageModes: [.v5]
