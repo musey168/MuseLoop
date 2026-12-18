@@ -30,6 +30,18 @@ struct MuseLoopApp: App {
         // 状态三通道自检（票 #52 B6）：图标 + 文案 + 朗读短语，真的画出来看看。
         // 离屏截图（票 ui/offscreen-shots）：把现在的界面渲染成 PNG 存到指定目录。
         // 只加这个入口，不改任何界面行为、布局与配色。
+        // v1 侧栏工作台的离屏截图（赛马分支）：渲染新外壳与首屏。
+        if let wbIndex = CommandLine.arguments.firstIndex(of: "--render-workbench"),
+           wbIndex + 1 < CommandLine.arguments.count {
+            let outputPath = CommandLine.arguments[wbIndex + 1]
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let summary = WorkbenchShots.run(
+                outputDirectory: URL(fileURLWithPath: outputPath)
+            )
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if let screenIndex = CommandLine.arguments.firstIndex(of: "--render-screens"),
            screenIndex + 1 < CommandLine.arguments.count {
             let outputPath = CommandLine.arguments[screenIndex + 1]
