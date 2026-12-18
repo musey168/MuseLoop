@@ -126,6 +126,17 @@ struct WindowAccessor: NSViewRepresentable {
                 window.title = MainWindow.title
                 window.titleVisibility = .visible
                 onResolve(window)
+                // 验收用：MUSELOOP_WINDOW_SIZE=1100x760 时把窗口固定成这个尺寸，
+                // 这样窄窗口的截图与走查可以复现（外部改窗口大小需要辅助功能权限）。
+                if let raw = ProcessInfo.processInfo.environment["MUSELOOP_WINDOW_SIZE"] {
+                    let parts = raw.split(separator: "x")
+                    if parts.count == 2, let width = Double(parts[0]), let height = Double(parts[1]) {
+                        var frame = window.frame
+                        frame.size = NSSize(width: width, height: height)
+                        window.setFrame(frame, display: true)
+                    }
+                }
+
             }
         }
         return view
