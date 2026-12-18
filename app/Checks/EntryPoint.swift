@@ -244,6 +244,16 @@ struct MuseLoopChecksMain {
             AppLifecycleChecks.run(runner)
             exit(runner.report())
         }
+        if arguments.contains("--state-cue") {
+            // 只跑状态三通道的检查（票 #52 B6）。
+            StateCueChecks.run(runner)
+            exit(runner.report())
+        }
+        if arguments.contains("--crash-guard") {
+            // 只跑 App 级崩溃兜底的检查（票 #52 B7）。
+            CrashGuardChecks.run(runner)
+            exit(runner.report())
+        }
         if arguments.contains("--inbox") {
             // 只跑收件箱与回执的检查（票 #20）。
             InboxChecks.run(runner)
@@ -377,6 +387,10 @@ struct MuseLoopChecksMain {
         GuardCaseChecks.run(runner)
         // 票 #51 第 1、3 条：自动配置不许填假账号；env list 解析不许把提示行当变量。
         SilentFailure51aChecks.run(runner)
+        // 票 #52 B6：状态语义三通道（图标 + 文案 + 朗读短语）的检查。
+        StateCueChecks.run(runner)
+        // 票 #52 B7：App 级崩溃兜底与崩溃日志落盘的检查。
+        CrashGuardChecks.run(runner)
         exit(runner.report())
     }
 

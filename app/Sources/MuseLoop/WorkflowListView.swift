@@ -270,9 +270,8 @@ struct WorkflowListView: View {
             Text(run.workflowName)
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
-            Text(run.stateDisplayName)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(palette.color(for: run.isFinished ? .muted : .brandBlue))
+            // 状态三通道（票 #52 B6）：图标 + 文案 + 朗读短语，共用组件。
+            StateCueView(cue: StateCueFactory.run(run), palette: palette)
             if let step = run.currentStepID {
                 Text(step)
                     .font(.system(size: 11))

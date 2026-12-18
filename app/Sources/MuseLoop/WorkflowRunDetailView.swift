@@ -72,9 +72,8 @@ struct WorkflowRunDetailView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
                 if let detail = model.detail {
-                    Text(detail.stateDisplayName)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(palette.color(for: detail.isFailed ? .ink : (detail.isRunning ? .brandBlue : .muted)))
+                    // 状态三通道（票 #52 B6）：图标 + 文案 + 朗读短语，共用组件。
+                    StateCueView(cue: StateCueFactory.run(detail), palette: palette)
                     Text(detail.runID)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(palette.color(for: .muted))
@@ -407,9 +406,8 @@ struct WorkflowRunDetailView: View {
                 Text(step.id)
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
                     .foregroundColor(palette.color(for: .ink))
-                Text(step.stateDisplayName)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(palette.color(for: step.isFailed ? .ink : (step.state == "running" ? .brandBlue : .muted)))
+                // 步骤状态也走同一个组件（票 #52 B6）。
+                StateCueView(cue: StateCueFactory.step(step), palette: palette)
                 Text("尝试 " + String(step.attempts) + " 次")
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
