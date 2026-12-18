@@ -62,7 +62,9 @@ else
   echo "--- 构建输出（末尾 10 行） ---"
   tail -10 "$BUILD_LOG"
   if [ "$rc" = "124" ]; then
-    echo "!! 构建超时（600 秒），SwiftTermBuildInfoPlugin 死锁，先重启机器再跑本脚本"
+    echo "!! 构建超时（600 秒）：SwiftTermBuildInfoPlugin 死锁。"
+    echo "   先换一个干净的 scratch 目录重试（例：把 .build 整个挪走再重跑本脚本），"
+    echo "   换干净目录后仍然卡住，再重启机器。"
   else
     echo "!! 构建失败（退出码 $rc），先修构建再跑本脚本"
   fi
@@ -107,11 +109,28 @@ else
   echo "cao-server 与 hc 已就绪"
 fi
 
-echo "== 3) 跑 #53 的验收：两条检查连续 3 次全绿 =="
+echo "== 3) 跑 #53 的验收：App 自检的终端输入与断线重连，各连续 3 次全绿 =="
+if [ ! -x "$APP_BINARY" ]; then
+  echo "!! 找不到打包产物里的 App 二进制：$APP_BINARY"
+  exit 1
+fi
+# #53 说的是 App 自己的自检开关（MuseLoop 二进制），不是 MuseLoopChecks 那套 runner 的检查。
+# 任何一次没过就停：跑满 3 次才叫「连续 3 次全绿」。
+run_app_self_check() {
+  local flag="$1" log="$2"
+  if "$APP_BINARY" "$flag" >"$log" 2>&1; then
+    tail -3 "$log"
+    return 0
+  fi
+  tail -5 "$log"
+  echo "!! $flag 没通过（退出码非 0）"
+  return 1
+}
+CHECK_LOG="$(mktemp -t museloop-selfcheck)"
 for i in 1 2 3; do
   echo "--- 第 $i 次 ---"
-  swift run --package-path app --scratch-path .build MuseLoopChecks --terminal-input 2>&1 | tail -3
-  swift run --package-path app --scratch-path .build MuseLoopChecks --terminal-reconnect 2>&1 | tail -3
+  run_app_self_check --terminal-input-check "$CHECK_LOG" || exit 1
+  run_app_self_check --terminal-reconnect-check "$CHECK_LOG" || exit 1
 done
 
 echo "== 4) 全量检查（应仍是 259 通过 / 2 跳过 / 0 失败） =="
