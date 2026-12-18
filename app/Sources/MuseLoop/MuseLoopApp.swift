@@ -36,7 +36,8 @@ struct MuseLoopApp: App {
             // AppKit 的视图要在主线程上建，所以先把应用对象准备好（不显示窗口）。
             let application = NSApplication.shared
             application.setActivationPolicy(.prohibited)
-            let summary = ScreenShots.run(
+            // 赛马 v4：渲染终端优先外壳（RaceV4Shots）。
+            let summary = RaceV4Shots.run(
                 outputDirectory: URL(fileURLWithPath: outputPath)
             )
             print(summary.json)
