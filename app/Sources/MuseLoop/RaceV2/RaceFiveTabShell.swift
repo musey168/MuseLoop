@@ -50,6 +50,13 @@ enum OrchestrateSegment: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 }
 
+/// 工作台的视图模式。
+enum WorkbenchMode: String, CaseIterable, Identifiable, Hashable {
+    case list = "列表"
+    case split = "分屏"
+    var id: String { rawValue }
+}
+
 /// 版本 A 的真窗口外壳：侧栏 5 项（单层）+ 内容 + 右侧检视器。
 struct RaceFiveTabShell: View {
     @ObservedObject var model: RaceWorkbenchModel
@@ -67,6 +74,8 @@ struct RaceFiveTabShell: View {
         }
     }()
     @State private var showsNewSession = false
+    /// 窗口窄到放不下三栏时收成两栏（侧栏 + 内容），检视器收起。
+    @State private var isNarrow = false
     @StateObject private var newSessionModel = NewSessionModel()
     @State private var inspectorTab: RaceInspectorView.RaceInspectorTab = .overview
     // 验收截图用：MUSELOOP_START_ASSET_SEGMENT=profiles|plugins|memory 直接落在那一段。
@@ -86,63 +95,127 @@ struct RaceFiveTabShell: View {
     @StateObject private var pluginModel = PluginListModel()
     @StateObject private var memoryModel = MemoryPanelModel()
     @StateObject private var settingsModel = SettingsModel()
+    /// 工作台的两种视图：列表（默认）/ 分屏（CAO 的 Workspace，多个 terminal 同屏）。
+    @State private var workbenchMode: WorkbenchMode = {
+        // 验收用：MUSELOOP_WORKBENCH_MODE=split 直接落在分屏视图。
+        ProcessInfo.processInfo.environment["MUSELOOP_WORKBENCH_MODE"] == "split" ? .split : .list
+    }()
+    @StateObject private var splitModel = SplitWorkspaceModel()
 
     private var current: MainTab { tab ?? .workbench }
 
     var body: some View {
-        NavigationSplitView {
-            List(MainTab.allCases, selection: $tab) { item in
-                HStack(spacing: 8) {
-                    Image(systemName: item.symbol)
-                        .foregroundColor(theme.accent)
-                    Text(item.rawValue)
-                        .foregroundColor(theme.foreground)
-                    Spacer(minLength: 0)
-                    if item == .workbench, model.attentionCount > 0 {
-                        Text(String(model.attentionCount))
-                            .font(.caption2)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(theme.accent.opacity(0.18)))
-                            .foregroundColor(theme.accent)
-                            .accessibilityLabel("需要你处理 \(model.attentionCount) 条")
-                    }
+        shellContent
+            .navigationTitle(current.rawValue)
+            .navigationSubtitle(current.duty)
+            .background { widthWatcher }
+            .background { shortcutButtons }
+            .environment(\.colorScheme, theme.mode == .dark ? .dark : .light)
+            .sheet(isPresented: $showsNewSession) {
+                NewSessionView(model: newSessionModel) { _ in
+                    showsNewSession = false
+                    Task { await model.refreshAsync() }
                 }
-                .tag(item)
+                .frame(minWidth: 520, minHeight: 360)
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 204, max: 240)
-        } content: {
-            content
-                .navigationTitle(current.rawValue)
-                .navigationSubtitle(current.duty)
-                .toolbar { toolbarContent }
-        } detail: {
-            RaceInspectorView(model: model, theme: theme, tab: $inspectorTab)
-                .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
+    }
+
+    /// 宽窗口三栏、窄窗口两栏（拆成两个独立表达式，避免类型检查超时）。
+    @ViewBuilder
+    private var shellContent: some View {
+        if isNarrow {
+            narrowShell
+        } else {
+            wideShell
         }
-        .background {
-            // 键盘可达：⌘1…⌘5 切页签，⌘N 新建会话，⌘R 刷新。
-            // 用不可见按钮挂快捷键（SwiftUI 里按钮的 keyboardShortcut 会注册到窗口）。
-            Group {
-                ForEach(Array(MainTab.allCases.enumerated()), id: \.element.id) { index, item in
-                    Button("") { tab = item }
-                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+    }
+
+    private var narrowShell: some View {
+        // 两栏版用 detail: 标签（NavigationSplitView 的两栏初始化器）。
+        NavigationSplitView {
+            sidebarList
+        } detail: {
+            contentColumn
+        }
+    }
+
+    private var wideShell: some View {
+        NavigationSplitView {
+            sidebarList
+        } content: {
+            contentColumn
+        } detail: {
+            inspectorColumn
+        }
+    }
+
+    /// 监听窗口宽度：< 1200 就收成两栏。
+    private var widthWatcher: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear { applyWidth(proxy.size.width) }
+                .onChange(of: proxy.size.width) { width in applyWidth(width) }
+        }
+    }
+
+    /// 键盘可达：⌘1…⌘5 切页签，⌘N 新建会话，⌘R 刷新。
+    private var shortcutButtons: some View {
+        Group {
+            ForEach(Array(MainTab.allCases.enumerated()), id: \.element.id) { index, item in
+                Button("") { tab = item }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+            }
+            Button("") { showsNewSession = true }
+                .keyboardShortcut("n", modifiers: .command)
+            Button("") { Task { await model.refreshAsync() } }
+                .keyboardShortcut("r", modifiers: .command)
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
+    /// 侧栏：五个页签，单层。
+    private var sidebarList: some View {
+        List(MainTab.allCases, selection: $tab) { item in
+            HStack(spacing: 8) {
+                Image(systemName: item.symbol)
+                    .foregroundColor(theme.accent)
+                Text(item.rawValue)
+                    .foregroundColor(theme.foreground)
+                Spacer(minLength: 0)
+                if item == .workbench, model.attentionCount > 0 {
+                    Text(String(model.attentionCount))
+                        .font(.caption2)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(theme.accent.opacity(0.18)))
+                        .foregroundColor(theme.accent)
+                        .accessibilityLabel("需要你处理 \(model.attentionCount) 条")
                 }
-                Button("") { showsNewSession = true }
-                    .keyboardShortcut("n", modifiers: .command)
-                Button("") { Task { await model.refreshAsync() } }
-                    .keyboardShortcut("r", modifiers: .command)
             }
-            .frame(width: 0, height: 0)
-            .opacity(0)
-            .accessibilityHidden(true)
-        }        .environment(\.colorScheme, theme.mode == .dark ? .dark : .light)
-        .sheet(isPresented: $showsNewSession) {
-            NewSessionView(model: newSessionModel) { _ in
-                showsNewSession = false
-                Task { await model.refreshAsync() }
-            }
-            .frame(minWidth: 520, minHeight: 360)
+            .tag(item)
+        }
+        .navigationSplitViewColumnWidth(min: 180, ideal: 204, max: 240)
+    }
+
+    /// 内容列：工具条 + 当前页签的内容（标题挂在最外层，避免被窗口标题盖掉）。
+    private var contentColumn: some View {
+        content
+            .toolbar { toolbarContent }
+    }
+
+    /// 检视器列：peek / 回执 / 审批。
+    private var inspectorColumn: some View {
+        RaceInspectorView(model: model, theme: theme, tab: $inspectorTab)
+            .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
+    }
+
+    /// 宽度变化时决定收不收检视器。
+    private func applyWidth(_ width: CGFloat) {
+        let narrow = width < 1200
+        if isNarrow != narrow {
+            isNarrow = narrow
         }
     }
 
@@ -164,6 +237,17 @@ struct RaceFiveTabShell: View {
             .help("去收件箱看所有回执")
 
             Button {
+                tab = .workbench
+                workbenchMode = workbenchMode == .list ? .split : .list
+            } label: {
+                Label(
+                    workbenchMode == .list ? "分屏" : "列表",
+                    systemImage: workbenchMode == .list ? "rectangle.split.2x1" : "list.bullet"
+                )
+            }
+            .help("工作台在「列表」与「分屏」之间切换（分屏就是 CAO 的 Workspace）")
+
+            Button {
                 Task { await model.refreshAsync() }
             } label: {
                 Label("刷新", systemImage: "arrow.clockwise")
@@ -176,7 +260,18 @@ struct RaceFiveTabShell: View {
     private var content: some View {
         switch current {
         case .workbench:
-            RaceAttentionView(model: model, theme: theme, showsToolbar: false)
+            if workbenchMode == .split {
+                // CAO 的 Workspace：多 terminal 同屏。
+                SplitWorkspaceView(model: splitModel)
+                    .navigationTitle(current.rawValue)
+                    .navigationSubtitle(current.duty)
+                    .task { splitModel.updateTerminals(model.terminals) }
+                    .onChange(of: model.terminals.count) { _ in
+                        splitModel.updateTerminals(model.terminals)
+                    }
+            } else {
+                RaceAttentionView(model: model, theme: theme, showsToolbar: false)
+            }
         case .inbox:
             RaceInboxStreamView(model: model, theme: theme)
         case .orchestrate:
