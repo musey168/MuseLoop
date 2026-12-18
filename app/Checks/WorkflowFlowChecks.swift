@@ -94,7 +94,10 @@ enum WorkflowFlowChecks {
         do {
             _ = try client.health()
         } catch let error as OperationError {
-            serverDown = "cao-server 连不上（" + client.baseURL.absoluteString + "）：" + error.cause
+            let base: String = client.baseURL.absoluteString
+            var down: String = "cao-server 连不上（" + base + "）："
+            down += error.cause
+            serverDown = down
         } catch {
             serverDown = "cao-server 健康检查异常：" + String(describing: error)
         }
@@ -247,17 +250,19 @@ enum WorkflowFlowChecks {
                 if WorkflowFlowStateCue.isKnown(step.state) {
                     try requireEqual(cue.text, step.stateDisplayName, "步骤 " + step.id + " 的状态文案")
                 }
-                print(
-                    "      · " + step.id + "：" + cue.iconName + " " + cue.glyph + " " + cue.text
-                        + "（服务端：" + step.state + "）"
-                )
+                var cueText: String = cue.iconName + " " + cue.glyph
+                cueText += " " + cue.text
+                var cueLine: String = "      · " + step.id + "："
+                cueLine += cueText
+                print(cueLine + "（服务端：" + step.state + "）")
             }
             // 调用类型从 spec 里查来，图上要写出来。
             try require(
                 graph.edges.allSatisfy { $0.label.contains("handoff") },
                 "图上的连线没有写出调用类型：" + graph.edges.map { $0.label }.joined(separator: "；")
             )
-            print("      · 运行 " + ack.runID + " 的图上有 " + String(graph.stepNodes.count) + " 个节点")
+            let nodeTotal: Int = graph.stepNodes.count
+            print("      · 运行 " + ack.runID + " 的图上有 " + String(nodeTotal) + " 个节点")
         }
 
         // 验收 3：步骤多时不出界、不重叠。
@@ -285,10 +290,11 @@ enum WorkflowFlowChecks {
             try requireEqual(numbers, Array(1...9), "节点序号")
             let tops = graph.stepNodes.map { $0.frame.minY }
             try requireEqual(tops, tops.sorted(), "节点从上往下排")
-            print(
-                "      · 9 步的图：" + String(graph.canvasSize.width) + "×"
-                    + String(Int(graph.canvasSize.height)) + " 点，没有重叠、没有出界"
-            )
+            let canvasWidth: Int = Int(graph.canvasSize.width)
+            let canvasHeight: Int = Int(graph.canvasSize.height)
+            var sizeText: String = String(canvasWidth)
+            sizeText += "×" + String(canvasHeight)
+            print("      · 9 步的图：" + sizeText + " 点，没有重叠、没有出界")
         }
 
         // 额外：状态线索不能只靠颜色——每种状态都有自己的图标、字形与文案。
@@ -303,7 +309,7 @@ enum WorkflowFlowChecks {
                 try require(!cue.iconName.isEmpty, "状态 " + state + " 没有图标")
                 try require(!cue.glyph.isEmpty, "状态 " + state + " 没有字形")
                 try require(!cue.text.isEmpty, "状态 " + state + " 没有文案")
-                let signature = cue.iconName + "|" + cue.glyph + "|" + cue.text
+                let signature: String = cue.iconName + "|" + cue.glyph + "|" + cue.text
                 if let previous = seen[signature] {
                     throw CheckFailure("状态 " + state + " 与 " + previous + " 的线索一样，看不出区别")
                 }
