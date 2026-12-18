@@ -1025,7 +1025,12 @@ struct RaceRootView: View {
     public init() {}
 
     public var body: some View {
-        RaceFiveTabShell(model: model, theme: theme)
+        RaceTopTabShell(model: model, theme: theme)
+            .onAppear {
+                // 窗口外观也跟着主题走：只改 colorScheme 的话，标题栏还是系统的
+                // 浅色，顶栏页签里的选中项会白底白字。
+                NSApp.appearance = NSAppearance(named: theme.mode == .dark ? .darkAqua : .aqua)
+            }
             .task {
                 // 控制台要看实时状态：启动先读一次，之后每 5 秒自动重读。
                 // 手动「刷新」按钮仍然在工具栏里。

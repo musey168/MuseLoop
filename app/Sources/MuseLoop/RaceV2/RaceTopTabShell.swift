@@ -50,12 +50,18 @@ enum OrchestrateSegment: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 }
 
-/// 版本 A 的真窗口外壳：侧栏 5 项（单层）+ 内容 + 右侧检视器。
-struct RaceFiveTabShell: View {
+/// 版本 B 的真窗口外壳：工具栏上的 5 个页签（单层）+ 内容区 + 右侧检视器。
+///
+/// 与版本 A 的差别只有外壳：左侧栏换成工具栏页签。五个页签的内容实现、
+/// 右侧检视器与数据流一字未改——`refreshAsync()` 仍是真窗口里唯一的取数入口。
+struct RaceTopTabShell: View {
+    /// 右侧检视器的固定宽度（与版本 A 的 ideal 320 一致）。
+    private static let inspectorWidth: CGFloat = 320
+
     @ObservedObject var model: RaceWorkbenchModel
     let theme: RaceTheme
 
-    @State private var tab: MainTab? = {
+    @State private var tab: MainTab = {
         // 验收截图用：MUSELOOP_START_TAB=inbox|orchestrate|assets|settings 直接落在那个页签。
         let raw = ProcessInfo.processInfo.environment["MUSELOOP_START_TAB"] ?? ""
         switch raw {
@@ -79,39 +85,8 @@ struct RaceFiveTabShell: View {
     @StateObject private var memoryModel = MemoryPanelModel()
     @StateObject private var settingsModel = SettingsModel()
 
-    private var current: MainTab { tab ?? .workbench }
-
     var body: some View {
-        NavigationSplitView {
-            List(MainTab.allCases, selection: $tab) { item in
-                HStack(spacing: 8) {
-                    Image(systemName: item.symbol)
-                        .foregroundColor(theme.accent)
-                    Text(item.rawValue)
-                        .foregroundColor(theme.foreground)
-                    Spacer(minLength: 0)
-                    if item == .workbench, model.attentionCount > 0 {
-                        Text(String(model.attentionCount))
-                            .font(.caption2)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(theme.accent.opacity(0.18)))
-                            .foregroundColor(theme.accent)
-                            .accessibilityLabel("需要你处理 \(model.attentionCount) 条")
-                    }
-                }
-                .tag(item)
-            }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 204, max: 240)
-        } content: {
-            content
-                .navigationTitle(current.rawValue)
-                .navigationSubtitle(current.duty)
-                .toolbar { toolbarContent }
-        } detail: {
-            RaceInspectorView(model: model, theme: theme, tab: $inspectorTab)
-                .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
-        }
+        tabHost
         .environment(\.colorScheme, theme.mode == .dark ? .dark : .light)
         .sheet(isPresented: $showsNewSession) {
             NewSessionView(model: newSessionModel) { _ in
@@ -120,6 +95,72 @@ struct RaceFiveTabShell: View {
             }
             .frame(minWidth: 520, minHeight: 360)
         }
+    }
+
+    /// 顶栏页签本体。
+    ///
+    /// macOS 15 以上用 `TabView` 的 `sidebarAdaptable` 样式：窗口宽时页签排在
+    /// 工具栏上，窗口窄时自动收成侧栏——这是系统标准控件，行为由系统决定。
+    /// macOS 13/14 没有这个样式，退回一个顶部分段控件，页签仍是同一组、同一份内容。
+    @ViewBuilder
+    private var tabHost: some View {
+        if #available(macOS 15.0, *) {
+            TabView(selection: $tab) {
+                ForEach(MainTab.allCases) { item in
+                    Tab(item.rawValue, systemImage: item.symbol, value: item) {
+                        page(for: item)
+                    }
+                }
+            }
+            .tabViewStyle(.automatic)
+        } else {
+            legacyTabs
+        }
+    }
+
+    /// 旧系统（macOS 13/14）的顶栏页签：分段控件，仍然只有一层、五个。
+    private var legacyTabs: some View {
+        VStack(spacing: 0) {
+            Picker("", selection: $tab) {
+                ForEach(MainTab.allCases) { item in
+                    Text(item.rawValue).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, RaceTheme.Space.s4)
+            .padding(.vertical, RaceTheme.Space.s2)
+
+            Divider().overlay(theme.border)
+
+            split(for: tab)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// 一个页签的完整页面：内容区 + 右侧检视器，标题与工具栏动作都在内容列上。
+    private func page(for item: MainTab) -> some View {
+        split(for: item)
+    }
+
+    /// 内容区 + 右侧检视器（版本 A 的两列结构原样保留）。
+    private func split(for item: MainTab) -> some View {
+        NavigationStack {
+            HStack(spacing: 0) {
+                pageContent(item)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                Divider().overlay(theme.border)
+
+                RaceInspectorView(model: model, theme: theme, tab: $inspectorTab)
+                    .frame(width: Self.inspectorWidth)
+                    .background(theme.background)
+            }
+            .navigationTitle(item.rawValue)
+            .navigationSubtitle(item.duty)
+            .toolbar { toolbarContent }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ToolbarContentBuilder
@@ -149,8 +190,8 @@ struct RaceFiveTabShell: View {
     }
 
     @ViewBuilder
-    private var content: some View {
-        switch current {
+    private func pageContent(_ item: MainTab) -> some View {
+        switch item {
         case .workbench:
             RaceAttentionView(model: model, theme: theme, showsToolbar: false)
         case .inbox:
