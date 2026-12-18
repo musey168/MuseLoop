@@ -36,6 +36,7 @@ struct WorkflowListView: View {
             header
             actionBanner
             approvalPanel
+            inputFormPanel
             content
             approvalDecisionSection
         }
@@ -101,6 +102,12 @@ struct WorkflowListView: View {
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
+                if !pending.inputs.isEmpty {
+                    Text("这次批准覆盖的入参：" + CAOWorkflowInputForm.summary(of: pending.inputs))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(palette.color(for: .muted))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(spacing: 6) {
                     Button(model.runningWorkflowName != nil ? "处理中…" : "批准并运行") {
                         model.approvePendingApproval()
@@ -144,6 +151,80 @@ struct WorkflowListView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// 输入表单：按 workflow 声明的 inputs 生成可编辑的键值行（票 #52 的 B10）。
+    @ViewBuilder
+    private var inputFormPanel: some View {
+        if let workflowName = model.formWorkflowName {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("启动 " + workflowName + " 的入参")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(palette.color(for: .ink))
+                    Spacer()
+                    Button("关闭") {
+                        model.closeInputForm()
+                    }
+                    .font(.system(size: 11))
+                }
+                if model.inputRows.isEmpty {
+                    Text("这个 workflow 没有声明输入；要临时加参数就在下面加一行。")
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .muted))
+                }
+                ForEach(model.inputRows) { row in
+                    inputRow(row)
+                }
+                HStack(spacing: 6) {
+                    Button("加一行输入") {
+                        model.addInputRow()
+                    }
+                    .font(.system(size: 11))
+                    Button(model.runningWorkflowName != nil ? "启动中…" : "带这些入参运行") {
+                        model.runWithInputs(workflowName: workflowName)
+                    }
+                    .font(.system(size: 11))
+                    .disabled(model.runningWorkflowName != nil)
+                }
+                if let error = model.inputFormError {
+                    Text(error)
+                        .font(.system(size: 11))
+                        .foregroundColor(palette.color(for: .ink))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(8)
+        }
+    }
+
+    /// 一行输入：名字、值、类型说明、删掉这一行。
+    private func inputRow(_ row: CAOWorkflowInputRow) -> some View {
+        HStack(spacing: 6) {
+            TextField("输入名", text: Binding(
+                get: { row.key },
+                set: { model.updateInputRow(id: row.id, key: $0) }
+            ))
+            .textFieldStyle(.roundedBorder)
+            .font(.system(size: 11, design: .monospaced))
+            .frame(width: 110)
+            TextField(
+                row.required ? "值（必填" + (row.type.isEmpty ? "" : "，" + row.typeDisplayName) + "）" : "值",
+                text: Binding(
+                    get: { row.value },
+                    set: { model.updateInputRow(id: row.id, value: $0) }
+                )
+            )
+            .textFieldStyle(.roundedBorder)
+            .font(.system(size: 11))
+            Text(row.required ? row.typeDisplayName + " · 必填" : row.typeDisplayName)
+                .font(.system(size: 10))
+                .foregroundColor(palette.color(for: .muted))
+            Button("删") {
+                model.removeInputRow(id: row.id)
+            }
+            .font(.system(size: 10))
         }
     }
     @ViewBuilder
@@ -232,6 +313,11 @@ struct WorkflowListView: View {
             }
             Button(model.runningWorkflowName == workflow.name ? "启动中…" : "运行") {
                 model.run(workflowName: workflow.name)
+            }
+            .font(.system(size: 11))
+            .disabled(model.runningWorkflowName != nil)
+            Button("带输入运行…") {
+                model.openInputForm(workflowName: workflow.name)
             }
             .font(.system(size: 11))
             .disabled(model.runningWorkflowName != nil)
