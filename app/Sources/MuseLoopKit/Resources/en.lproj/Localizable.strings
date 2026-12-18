@@ -116,6 +116,8 @@
 " to confirm the deletion: " = " to confirm the deletion: ";
 /*  to make your own copy: the name in the frontmatter is changed to the new name. */
 " to make your own copy: the name in the frontmatter is changed to the new name." = " to make your own copy: the name in the frontmatter is changed to the new name.";
+/*  vs  */
+" vs " = " vs ";
 /*  was not deleted */
 " was not deleted" = " was not deleted";
 /*  |  */
@@ -124,8 +126,6 @@
 " · relation " = " · relation ";
 /*  · required */
 " · required" = " · required";
-/*  → compare  */
-" → compare " = " → compare ";
 /* %@ could not be started again: %@ */
 "%@ could not be started again: %@" = "%@ could not be started again: %@";
 /* %@ was started again */

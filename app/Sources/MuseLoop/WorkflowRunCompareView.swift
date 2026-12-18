@@ -130,7 +130,7 @@ struct RunCompareSection: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             ForEach(comparison.outputDiffs) { diff in
-                Text(diff.stepID + L10n.s(": baseline ") + describe(diff.baselineRefs) + L10n.s(" → compare ") + describe(diff.compareRefs))
+                Text(diff.stepID + L10n.s(": baseline ") + describe(diff.baselineRefs) + L10n.s(" vs ") + describe(diff.compareRefs))
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(palette.color(for: .muted))
             }

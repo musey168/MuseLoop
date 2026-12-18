@@ -116,6 +116,8 @@
 " to confirm the deletion: " = " 以确认删除：";
 /*  to make your own copy: the name in the frontmatter is changed to the new name. */
 " to make your own copy: the name in the frontmatter is changed to the new name." = " 复制成一份自己的：frontmatter 里的 name 会改成新名字。";
+/*  vs  */
+" vs " = " → 对比 ";
 /*  was not deleted */
 " was not deleted" = " 没有被删掉";
 /*  |  */
@@ -124,8 +126,6 @@
 " · relation " = " · 关系 ";
 /*  · required */
 " · required" = " · 必填";
-/*  → compare  */
-" → compare " = " → 对比 ";
 /* %@ could not be started again: %@ */
 "%@ could not be started again: %@" = "%@ 重新拉起失败：%@";
 /* %@ was started again */

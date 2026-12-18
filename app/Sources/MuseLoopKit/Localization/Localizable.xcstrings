@@ -987,6 +987,23 @@
         }
       }
     },
+    " vs ": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " vs "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " → 对比 "
+          }
+        }
+      }
+    },
     " was not deleted": {
       "extractionState": "manual",
       "localizations": {
@@ -1051,23 +1068,6 @@
           "stringUnit": {
             "state": "translated",
             "value": " · 必填"
-          }
-        }
-      }
-    },
-    " → compare ": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-US": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " → compare "
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " → 对比 "
           }
         }
       }
