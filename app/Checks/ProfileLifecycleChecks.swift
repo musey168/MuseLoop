@@ -421,14 +421,17 @@ enum ProfileLifecycleChecks {
             "名字不合规的文件没有被预检拦下"
         )
 
-        // 合规的：预检放行（真正建 profile 的那步在 importProfile 里）。
+        // 合规的：预检放行。
+        // 这里只验预检本身（validateImportFile 是纯客户端判断，不发请求），
+        // 真的建 profile 那一步由上面「能导入 profile 建成新的」那条覆盖。
         let good = directory.appendingPathComponent("museloop-t52-import-ok.md")
         defer { try? FileManager.default.removeItem(at: good) }
         try document(name: "museloop-t52-import-ok").write(to: good, atomically: true, encoding: .utf8)
-        try require(
-            !importRejected(lifecycle: lifecycle, url: good),
-            "合规的文件被预检误拦了"
-        )
+        do {
+            try lifecycle.validateImportFile(good, content: document(name: "museloop-t52-import-ok"))
+        } catch {
+            throw CheckFailure("合规的文件被预检误拦了：" + describe(error))
+        }
         print("      · 非 .md、名字不合规的都被预检拦下，合规的放行")
     }
 
@@ -438,11 +441,19 @@ enum ProfileLifecycleChecks {
         url: URL
     ) -> Bool {
         do {
-            _ = try lifecycle.importProfile(from: url)
+            let content = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            try lifecycle.validateImportFile(url, content: content)
             return false
         } catch {
             return true
         }
+    }
+
+    /// 把错误翻成人话（Checks 只依赖 MuseLoopKit，用不了 App 里的 ProfileListModel）。
+    private static func describe(_ error: Error) -> String {
+        if let operationError = error as? OperationError { return operationError.description }
+        if let caoError = error as? CAOError { return caoError.description }
+        return String(describing: error)
     }
 
     /// 删除前查引用时，flow 也要算上。
@@ -467,14 +478,15 @@ enum ProfileLifecycleChecks {
         defer { cleanup(names: [name], client: client) }
 
         // 建一个用着它的 flow。
+        // 时间表选一年才有的那天（2 月 29 日），免得这个夹具在检查期间被
+        // cao-server 的调度器捞起来真跑一遍。
         _ = try? flowClient.createFlow(
             name: flowName,
-            schedule: "0 3 * * *",
+            schedule: "0 0 29 2 *",
             agentProfile: name,
             provider: "codex",
             promptTemplate: "Reply with exactly: PASS"
         )
-        removeFlowDefinitionFile(name: flowName)
 
         let hits = try lifecycle.flowsReferencing(profileName: name)
         try require(
