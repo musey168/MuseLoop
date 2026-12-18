@@ -84,6 +84,14 @@ struct RaceTheme {
     /// 焦点环（2px 强调色）。
     var ring: Color { accent }
 
+    /// L4 浮层表面：暗色 mix(panel, element, 0.6)，亮色 mix(panel, #ffffff, 0.6)。
+    /// 层次靠表面亮度台阶 + 发丝线，浮层不用阴影。
+    var popover: Color {
+        appearance == .dark
+            ? raceMix(panel, element, 0.6)
+            : raceMix(panel, Color(hex: "#ffffff"), 0.6)
+    }
+
     // —— 间距 token（4px 基数，DESIGN.md 4.1）——
     enum Space {
         static let s1: CGFloat = 4
@@ -95,18 +103,16 @@ struct RaceTheme {
         static let s8: CGFloat = 32
     }
 
-    // —— 圆角 token（DESIGN.md 4.2）——
+    // —— 圆角 token（只有三档，lead-5：卡片 12 / 控件 6 / 胶囊 9999，徽章 4）——
     enum Radius {
-        /// 紧凑元素、浮层行。
-        static let md: CGFloat = 8
-        /// 按钮、输入框等控件。
-        static let control: CGFloat = 10
         /// 卡片与大容器。
-        static let base: CGFloat = 10
-        /// 浮层容器。
-        static let overlay: CGFloat = 13
-        /// 对话框。
-        static let dialog: CGFloat = 14
+        static let card: CGFloat = 12
+        /// 按钮、输入框、chip 等控件。
+        static let control: CGFloat = 6
+        /// 胶囊（状态点、圆角标签）。
+        static let capsule: CGFloat = 9999
+        /// 徽章。
+        static let badge: CGFloat = 4
     }
 
     /// 控件高度 token（DESIGN.md 4.3）。

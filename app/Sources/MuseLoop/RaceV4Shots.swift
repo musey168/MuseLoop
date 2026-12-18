@@ -97,6 +97,21 @@ enum RaceV4Shots {
         var serverLine: String = "cao-server 连不上"
         var workers: [RaceWorker] = []
         var errorNote: String = ""
+        /// 真 plan（待审批时才有）。
+        var plan: CAOWorkflowPlan?
+    }
+
+    /// 找一个真的、还没批的 plan（脚本层运行才有 plan）。
+    private static func pendingPlan(client: CAOClient) -> CAOWorkflowPlan? {
+        guard let rows = try? client.get("/workflows/runs").jsonArray else { return nil }
+        let approval = CAOPlanApprovalClient(client: client)
+        for row in rows {
+            guard let runID = row["run_id"] as? String,
+                  (row["tier"] as? String) == "script" else { continue }
+            guard let plan = try? approval.fetchPlan(runID: runID) else { continue }
+            if plan.planID != nil, plan.approved != true { return plan }
+        }
+        return nil
     }
 
     private static func loadRealData() -> RealData {
@@ -121,6 +136,9 @@ enum RaceV4Shots {
             return data
         }
         data.sessionName = snapshot.sessions.first?.name ?? "（无 session）"
+
+        // 待审批的 plan（真的去问 cao-server；没有就没有，不 mock）。
+        data.plan = RaceV4Shots.pendingPlan(client: client)
 
         let reader = CAOOutputReader(client: client)
         for terminal in snapshot.terminals {
@@ -327,6 +345,49 @@ enum RaceV4Shots {
                 split: .vertical
             ))
         ))
+
+        // 9. peek：不离开列表就能看这个环境最近输出、并直接回一句。
+        shots.append(Shot(
+            fileName: "09-peek-dark",
+            title: "peek：看一个环境最近在说什么并回一句（不离开列表）",
+            dataNote: note,
+            isEmptyState: data.workers.isEmpty,
+            width: 1440,
+            height: 900,
+            view: AnyView(RaceV4Shell(
+                theme: dark,
+                workers: data.workers,
+                sessionName: data.sessionName,
+                serverLine: data.serverLine,
+                focus: 0,
+                split: .single,
+                peekIndex: data.workers.isEmpty ? nil : 1
+            ))
+        ))
+
+        // 10. 审批卡：只在真的有未批 plan 时出图（没有就不 mock）。
+        if let plan = data.plan {
+            shots.append(Shot(
+                fileName: "10-approval-card-dark",
+                title: "审批卡：允许 / 拒绝 / 以后都允许这条（真 plan）",
+                dataNote: "真实数据（连本机 cao-server 的待审批 plan：" + plan.runID + "）",
+                isEmptyState: false,
+                width: 1440,
+                height: 900,
+                view: AnyView(ZStack {
+                    RaceV4Shell(
+                        theme: dark,
+                        workers: data.workers,
+                        sessionName: data.sessionName,
+                        serverLine: data.serverLine,
+                        focus: 0,
+                        split: .single
+                    )
+                    Color.black.opacity(0.45).ignoresSafeArea()
+                    RaceApprovalCard(plan: plan, theme: dark)
+                })
+            ))
+        }
 
         return shots
     }
