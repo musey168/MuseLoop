@@ -17,12 +17,23 @@ public struct HCRPCError: Error, CustomStringConvertible {
     public let hint: String
     /// JSON-RPC 错误码。
     public let code: Int?
+    /// 出错的方法名，例如 terminal.get；拿不到时是 nil。
+    ///
+    /// 用来区分「找不到 terminal」与「找不到文件」——两者的下一步不一样。
+    public let method: String?
 
-    public init(kind: String, message: String, hint: String = "", code: Int? = nil) {
+    public init(
+        kind: String,
+        message: String,
+        hint: String = "",
+        code: Int? = nil,
+        method: String? = nil
+    ) {
         self.kind = kind
         self.message = message
         self.hint = hint
         self.code = code
+        self.method = method
     }
 
     /// 人话版的错误说明：这个分类意味着什么。
@@ -34,7 +45,7 @@ public struct HCRPCError: Error, CustomStringConvertible {
 
     /// 出错之后该做什么。
     public var nextStep: String {
-        HCErrors.nextStep(for: kind)
+        HCErrors.nextStep(for: kind, method: method)
     }
 
     public var description: String {
@@ -49,14 +60,15 @@ public struct HCRPCError: Error, CustomStringConvertible {
     /// 从 JSON-RPC 错误体里解析出错误。
     ///
     /// - Parameter object: 整个响应对象。
-    public static func parse(_ object: [String: Any]) -> HCRPCError? {
+    /// - Parameter method: 出错的方法名；调用方知道就传进来，不知道就留 nil（不猜）。
+    public static func parse(_ object: [String: Any], method: String? = nil) -> HCRPCError? {
         guard let error = object["error"] as? [String: Any] else { return nil }
         let data = error["data"] as? [String: Any] ?? [:]
         let kind = (data["kind"] as? String) ?? "error"
         let message = (error["message"] as? String) ?? ""
         let hint = (data["hint"] as? String) ?? ""
         let code = (error["code"] as? NSNumber)?.intValue
-        return HCRPCError(kind: kind, message: message, hint: hint, code: code)
+        return HCRPCError(kind: kind, message: message, hint: hint, code: code, method: method)
     }
 }
 
@@ -132,10 +144,14 @@ public enum HCErrors {
     }
 
     /// 出错之后该做什么。
-    public static func nextStep(for kind: String) -> String {
+    ///
+    /// - Parameter method: 出错的方法名。`not_found` 的下一步跟方法类别有关：
+    ///   terminal 类要给「用 hc ls --all 核对 terminal」，file 类要给「核对文件路径与权限」，
+    ///   拿不到方法名就只给一句中性提示，不猜。
+    public static func nextStep(for kind: String, method: String? = nil) -> String {
         switch kind {
         case "not_found":
-            return "先用 hc ls --all 看现存的 terminal 与地址，核对后再重试"
+            return notFoundNextStep(method: method)
         case "invalid_params":
             return "按 hc schema 里该方法的参数表补齐参数后重试"
         case "unknown_method":
@@ -177,5 +193,20 @@ public enum HCErrors {
         default:
             return "看 hc schema 里这个方法的错误说明，确认调用方式后重试"
         }
+    }
+
+    /// not_found 的下一步：按方法类别给不同的核对方式。
+    public static func notFoundNextStep(method: String?) -> String {
+        guard let method = method, !method.isEmpty else {
+            // 拿不到方法名时不能瞎猜成 terminal。
+            return "核对要找的东西是否真的存在、名字与标识是否写对，再重试"
+        }
+        if method.hasPrefix("terminal.") {
+            return "先用 hc ls --all 看现存的 terminal 与地址，核对后再重试"
+        }
+        if method.hasPrefix("file.") {
+            return "核对文件路径与权限，确认文件存在后再重试"
+        }
+        return "核对要找的东西是否真的存在、名字与标识是否写对，再重试"
     }
 }

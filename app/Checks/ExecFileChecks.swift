@@ -114,6 +114,14 @@ enum ExecFileChecks {
             try requireEqual(error.kind, "not_found", "错误分类")
             try require(!error.readable.isEmpty, "错误没有可读说明")
             try require(!error.nextStep.isEmpty, "错误没有下一步")
+            try require(
+                error.nextStep.contains("文件"),
+                "读不到文件的下一步要核对文件路径：" + error.nextStep
+            )
+            try require(
+                !error.nextStep.contains("hc ls --all"),
+                "读不到文件的下一步不该让人去核对 terminal：" + error.nextStep
+            )
             print("      · 读不到文件的原因：" + error.description)
         }
     }

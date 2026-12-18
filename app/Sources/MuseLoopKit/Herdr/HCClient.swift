@@ -172,7 +172,8 @@ public final class HCClient {
                   messageID.intValue == requestID else {
                 continue
             }
-            if let error = HCRPCError.parse(message) {
+            // 把方法名带进错误里：not_found 的下一步要按 terminal / file 分类给。
+            if let error = HCRPCError.parse(message, method: method) {
                 let operationError = OperationError(
                     location: "调用 herdr-core 方法 " + method,
                     usage: "hc 的方法调用按 schema 给参数；错误体的 data.kind 是稳定的错误分类",
