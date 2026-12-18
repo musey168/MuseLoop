@@ -51,7 +51,8 @@ struct TerminalPaneView: View {
         VStack(alignment: .leading, spacing: 6) {
             header
             // 票 #51 第 2 条：这一格里的输入有字节没原样送到时，也要说清楚。
-            if let notice = session?.inputNotice {
+            // （提示挂在工作区上：格子随工作区一起刷新，不会显示成旧的那条。）
+            if let notice = workspace.inputNotices[terminal.id] {
                 Text(notice)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
