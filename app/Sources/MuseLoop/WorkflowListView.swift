@@ -102,6 +102,12 @@ struct WorkflowListView: View {
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
                     .fixedSize(horizontal: false, vertical: true)
+                if !pending.inputs.isEmpty {
+                    Text("这次批准覆盖的入参：" + CAOWorkflowInputForm.summary(of: pending.inputs))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(palette.color(for: .muted))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(spacing: 6) {
                     Button(model.runningWorkflowName != nil ? "处理中…" : "批准并运行") {
                         model.approvePendingApproval()

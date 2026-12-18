@@ -199,11 +199,13 @@ final class WorkflowListModel: ObservableObject {
         inputRows.append(
             CAOWorkflowInputRow(id: "manual:" + UUID().uuidString, key: "", value: "")
         )
+        invalidatePendingApprovalIfInputsChanged()
     }
 
     /// 删掉一行输入。
     func removeInputRow(id: String) {
         inputRows.removeAll { $0.id == id }
+        invalidatePendingApprovalIfInputsChanged()
     }
 
     /// 改一行输入（键或值）。
@@ -212,6 +214,22 @@ final class WorkflowListModel: ObservableObject {
         if let key { inputRows[index].key = key }
         if let value { inputRows[index].value = value }
         inputFormError = nil
+        invalidatePendingApprovalIfInputsChanged()
+    }
+
+    /// 入参真改了，之前那个待批的计划就作废。
+    ///
+    /// CAO 的计划绑定脚本与入参（服务端会回 plan_inputs_changed）：
+    /// 入参改了还批准旧计划，跑的就是旧入参。
+    /// 所以这里直接把待批的计划清掉，让人重新运行一次拿新的计划。
+    /// 改了个寂寞（值没变）就留着计划：它覆盖的还是同一份入参。
+    private func invalidatePendingApprovalIfInputsChanged() {
+        guard let pending = pendingApproval else { return }
+        let current = CAOWorkflowInputForm.payload(from: inputRows)
+        guard !CAOWorkflowInputForm.inputsMatch(current, pending.inputs) else { return }
+        pendingApproval = nil
+        actionMessage = "入参改了，刚才待批的计划作废了，请重新运行一次"
+        actionErrorMessage = nil
     }
 
     /// 启动一次运行（带入参）。

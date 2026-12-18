@@ -48,6 +48,8 @@ struct FlowListView: View {
             }
             Spacer()
             Button(showCreatePanel ? "收起新建" : "新建") {
+                // 打开新建表单前先把 profile 与 provider 清单读一遍（下拉里的选项）。
+                model.refreshCatalog()
                 showCreatePanel.toggle()
             }
             .font(.system(size: 12))
@@ -138,9 +140,20 @@ struct FlowListView: View {
                     }
                 }
                 field("profile") {
-                    TextField("例如 reviewer", text: $model.createDraft.agentProfile)
-                        .textFieldStyle(.roundedBorder)
+                    if model.profileOptions.isEmpty {
+                        TextField("例如 reviewer", text: $model.createDraft.agentProfile)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11))
+                    } else {
+                        Picker("profile", selection: $model.createDraft.agentProfile) {
+                            Text("选一个 profile").tag("")
+                            ForEach(model.profileOptions, id: \.self) { profile in
+                                Text(profile).tag(profile)
+                            }
+                        }
                         .font(.system(size: 11))
+                        .frame(width: 150)
+                    }
                 }
                 field("provider") {
                     HStack(spacing: 6) {
@@ -150,13 +163,22 @@ struct FlowListView: View {
                                 .font(.system(size: 11))
                         } else {
                             Picker("provider", selection: $model.createDraft.provider) {
-                                Text("默认").tag("")
+                                Text("服务端默认（不传 provider）").tag("")
                                 ForEach(model.providerOptions, id: \.self) { provider in
-                                    Text(provider).tag(provider)
+                                    Text(
+                                        model.installedProviderOptions.contains(provider)
+                                            ? provider
+                                            : provider + "（未安装）"
+                                    )
+                                    .tag(provider)
                                 }
                             }
                             .font(.system(size: 11))
-                            .frame(width: 150)
+                            .frame(width: 200)
+                            .onChange(of: model.createDraft.provider) { _ in
+                                // 人选过就不再自动挑默认值（哪怕选的是「服务端默认」）。
+                                model.createDraft.providerChosen = true
+                            }
                         }
                     }
                 }
@@ -325,7 +347,8 @@ struct FlowListView: View {
 
     /// 删除：第一次点是「删除…」，再点一次才真删。
     ///
-    /// 删 flow 会连它的定时任务一起停掉，不可撤销，所以确认前把后果写清楚。
+    /// 删 flow 会连它的定时任务一起停掉（CAO 的 DELETE /flows 只删数据库登记，
+    /// 定义文件 `<name>.flow.md` 还留在磁盘上），所以确认前把后果写准确。
     private func deleteButton(_ flow: CAOFlow) -> some View {
         let isDeleting = model.deletingFlowName == flow.name
         return VStack(alignment: .trailing, spacing: 2) {
@@ -340,7 +363,7 @@ struct FlowListView: View {
             .font(.system(size: 11))
             .disabled(isDeleting)
             if pendingDelete == flow.name {
-                Text("删掉 " + flow.name + " 会停掉它的定时任务，不可撤销")
+                Text("删掉 " + flow.name + " 会停掉它的定时任务；定义文件还在磁盘上，需要的话可以手工改回来")
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .ink))
                     .fixedSize(horizontal: false, vertical: true)

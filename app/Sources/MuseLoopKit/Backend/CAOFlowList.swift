@@ -160,6 +160,10 @@ public struct CAOFlowListClient {
     /// POST /flows：建一个 flow（201）。
     ///
     /// CAO 会写一个 `<name>.flow.md` 定义文件并登记到数据库。
+    ///
+    /// provider 留空时**不传这个键**：CAO 的请求模型只在字段缺失时才用自己的默认值
+    /// （空串会被判非法，回 422）。CAO Web UI 也是这么做的：下拉里选了第一个装好的
+    /// provider 就带上，没选就整个键不传。
     public func createFlow(
         name: String,
         schedule: String,
@@ -168,16 +172,20 @@ public struct CAOFlowListClient {
         promptTemplate: String
     ) throws -> CAOFlow {
         let bare = try validatedName(name)
+        var payload: [String: Any] = [
+            "name": bare,
+            "schedule": schedule,
+            "agent_profile": agentProfile,
+            "prompt_template": promptTemplate
+        ]
+        let bareProvider = provider.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !bareProvider.isEmpty {
+            payload["provider"] = bareProvider
+        }
         let result = try client.request(
             method: "POST",
             url: client.url(for: "/flows"),
-            json: [
-                "name": bare,
-                "schedule": schedule,
-                "agent_profile": agentProfile,
-                "provider": provider,
-                "prompt_template": promptTemplate
-            ]
+            json: payload
         )
         guard let object = result.jsonObject, let flow = CAOFlow(json: object) else {
             throw OperationError(
@@ -238,6 +246,9 @@ public struct CAOFlowListClient {
     // MARK: - 内部实现
 
     /// 校验 flow 名。CAO 只认字母、数字、下划线与短横线（名字会变成文件名）。
+    ///
+    /// 长度也对齐 CAO：flow_service.add_flow 的规则是 `^[A-Za-z0-9_-]{1,64}$`，
+    /// 超过 64 个字符 CAO 自己也会拒（名字进 frontmatter 与数据库列）。
     private func validatedName(_ name: String) throws -> String {
         let bare = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !bare.isEmpty else {
@@ -255,6 +266,14 @@ public struct CAOFlowListClient {
                 usage: "flow 名只含字母、数字、下划线与短横线",
                 nextStep: "换一个名字再试",
                 cause: "flow 名里有不认识的字符：" + bare
+            )
+        }
+        guard bare.count <= 64 else {
+            throw OperationError(
+                location: "CAO flow 操作",
+                usage: "flow 名最长 64 个字符（CAO 的规则是 ^[A-Za-z0-9_-]{1,64}$）",
+                nextStep: "换一个短一点的名字再试",
+                cause: "flow 名有 " + String(bare.count) + " 个字符，超过 64 个"
             )
         }
         return bare

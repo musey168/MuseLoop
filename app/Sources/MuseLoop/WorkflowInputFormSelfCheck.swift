@@ -39,6 +39,26 @@ enum WorkflowInputFormSelfCheck {
         "TOKEN-" + String(UUID().uuidString.prefix(8))
     }
 
+    /// 脚本型夹具：声明一个必填入参 INPUTS。
+    ///
+    /// 脚本型 workflow 的第一次运行会被服务端拦下等批准（票 #33），
+    /// 正好用来验「改了入参，待批的计划要作废」。
+    static let scriptSourceTemplate = """
+    from __future__ import annotations
+
+    from cao_workflow import emit_output
+
+    INPUTS = {"token": {"type": "string", "required": True}}
+
+
+    def main() -> None:
+        emit_output({"token": "TOKEN"})
+
+
+    if __name__ == "__main__":
+        main()
+    """
+
     /// 走界面上的那个数据源跑一遍。
     @MainActor
     static func runThroughModel() -> Summary {
@@ -103,6 +123,44 @@ enum WorkflowInputFormSelfCheck {
         payload["runAppeared"] = appeared
         if !appeared {
             return failure("带输入启动的运行没出现在运行列表里")
+        }
+
+        // 5. 脚本型 workflow：改了入参，待批的计划要作废（票 #52 的 B10 补充）。
+        let scriptName = name + "-script"
+        do {
+            _ = try? client.request(method: "DELETE", url: client.url(for: "/workflows/" + scriptName))
+            _ = try editor.create(name: scriptName, source: scriptSourceTemplate, tier: "python")
+        } catch {
+            return failure("建脚本夹具失败：" + describe(error))
+        }
+        defer {
+            _ = try? client.request(method: "DELETE", url: client.url(for: "/workflows/" + scriptName))
+        }
+
+        model.openInputForm(workflowName: scriptName)
+        wait(until: { model.inputRows.count > 0 || model.inputFormError != nil }, timeout: 30)
+        guard let scriptRow = model.inputRows.first else {
+            return failure("脚本夹具的输入表单没有行：" + (model.inputFormError ?? "无说明"))
+        }
+        payload["scriptDeclaredKey"] = scriptRow.key
+
+        // 脚本型第一次运行会被服务端拦下等批准（这里不批准，只要那个 plan_id）。
+        model.updateInputRow(id: scriptRow.id, value: tokenValue)
+        model.runWithInputs(workflowName: scriptName)
+        wait(until: { model.pendingApproval != nil }, timeout: 60)
+        guard let pending = model.pendingApproval else {
+            return failure("脚本型 workflow 没被拦下等批准：" + (model.actionErrorMessage ?? model.actionMessage ?? "无说明"))
+        }
+        payload["pendingPlanID"] = pending.planID
+        payload["pendingInputs"] = CAOWorkflowInputForm.summary(of: pending.inputs)
+
+        // 改了入参：那个待批的计划必须作废（批了也是批旧入参）。
+        model.updateInputRow(id: scriptRow.id, value: tokenValue + "-CHANGED")
+        wait(until: { model.pendingApproval == nil }, timeout: 20)
+        payload["pendingClearedAfterInputChange"] = model.pendingApproval == nil
+        payload["invalidateMessage"] = model.actionMessage ?? ""
+        guard model.pendingApproval == nil else {
+            return failure("改了入参，待批的计划还在")
         }
 
         return Summary(json: jsonText(payload), succeeded: true)

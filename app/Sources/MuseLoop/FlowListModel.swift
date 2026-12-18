@@ -19,6 +19,8 @@ struct FlowCreateDraft: Equatable {
     var agentProfile: String = ""
     /// 用的 provider 名。空就是服务端默认。
     var provider: String = ""
+    /// 人是不是自己选过 provider。选过就不再自动挑默认值。
+    var providerChosen: Bool = false
     /// 提示词正文。
     var promptTemplate: String = ""
 
@@ -47,6 +49,9 @@ struct FlowCreateDraft: Equatable {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-"))
         if !bareName.unicodeScalars.allSatisfy({ allowed.contains($0) }) {
             return "flow 名只认字母、数字、下划线与短横线"
+        }
+        if bareName.count > 64 {
+            return "flow 名最长 64 个字符（CAO 的规则是 1 到 64 个）"
         }
         if !CAOFlowSchedulePresets.isValidCronExpression(effectiveSchedule) {
             return "时间表要是五段 cron（例如 0 9 * * *）"
@@ -99,6 +104,8 @@ final class FlowListModel: ObservableObject {
     private var profileSources: [String: String] = [:]
     /// CAO 装着的 provider（新建 flow 时选）。
     private var providers: [CAOProvider] = []
+    /// CAO 装着的 profile 名（新建 flow 的 profile 下拉用）。
+    private var profileNames: [String] = []
     /// 上次读 profile 与 provider 清单的时间（用来少读几遍）。
     private var lastCatalogFetch: Date?
 
@@ -149,6 +156,16 @@ final class FlowListModel: ObservableObject {
         providers.map(\.name)
     }
 
+    /// 装好的 provider（CAO Web UI 默认选第一个装好的那个）。
+    var installedProviderOptions: [String] {
+        providers.filter { $0.installed }.map(\.name)
+    }
+
+    /// CAO 装着的 profile 名（新建 flow 的 profile 下拉用）。
+    var profileOptions: [String] {
+        profileNames.sorted()
+    }
+
     /// 某个 flow 的来源（它用的 profile 是内置还是本地）。
     func source(of flow: CAOFlow) -> CAOFlowSourceFilter {
         CAOFlowSourceFilter.classify(profileSource: profileSources[flow.agentProfile])
@@ -176,8 +193,20 @@ final class FlowListModel: ObservableObject {
             DispatchQueue.main.async {
                 self?.profileSources = info.profileSources
                 self?.providers = info.providers
+                self?.profileNames = info.profileNames
+                self?.defaultProviderIfUnchosen()
             }
         }
+    }
+
+    /// 没选过 provider 时，默认挑第一个装好的那个。
+    ///
+    /// 与 CAO Web UI 一致：新建表单默认选第一个已安装的 provider。
+    /// 人自己选过（哪怕选的是「服务端默认」）就不再改。
+    private func defaultProviderIfUnchosen() {
+        guard !createDraft.providerChosen else { return }
+        guard createDraft.provider.isEmpty else { return }
+        createDraft.provider = installedProviderOptions.first ?? ""
     }
 
     /// 停止定时刷新。
@@ -404,15 +433,19 @@ final class FlowListModel: ObservableObject {
     /// profile 清单读不到时所有 flow 归到「来源未知」，不假装它是内置还是本地。
     nonisolated private static func fetchCatalogInfo(
         client: CAOFlowListClient
-    ) -> (profileSources: [String: String], providers: [CAOProvider]) {
+    ) -> (
+        profileSources: [String: String],
+        profileNames: [String],
+        providers: [CAOProvider]
+    ) {
         let catalog = CAOAgentCatalogClient(client: client.client)
         guard let profiles = try? catalog.fetchProfiles() else {
-            return ([:], [])
+            return ([:], [], [])
         }
         var out: [String: String] = [:]
         for profile in profiles {
             out[profile.name] = profile.source
         }
-        return (out, (try? catalog.fetchProviders()) ?? [])
+        return (out, profiles.map(\.name), (try? catalog.fetchProviders()) ?? [])
     }
 }

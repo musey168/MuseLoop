@@ -37,6 +37,8 @@ enum FlowCreateDeleteChecks {
         runner.skip("能新建 flow（真建真删）", serverDown)
         runner.skip("cron 预设下拉的取值与 CAO 行为一致", serverDown)
         runner.skip("删除 flow 会停掉定时任务", serverDown)
+        runner.skip("provider 留空时按 CAO 的做法不传这个键", serverDown)
+        runner.skip("flow 名按 CAO 的规则校验长度", serverDown)
         runner.skip("过滤不破坏现有列表", serverDown)
     }
 
@@ -148,6 +150,78 @@ enum FlowCreateDeleteChecks {
                 try require(!error.detail.isEmpty, "错误没有给出原因")
             }
             print("      · 删掉之后再读是 404，定时任务已经不登记了")
+        }
+
+        // 验收标准 3.5：provider 留空时按 CAO 的做法不传这个键。
+        runner.check("provider 留空时按 CAO 的做法不传这个键") {
+            let name = fixtureName("noprovider")
+            created.append(name)
+            _ = try? flowClient.deleteFlow(name: name)
+            removeDefinitionFile(name: name)
+
+            // provider 留空：客户端不传这个键，服务端用自己的默认值。
+            let flow = try flowClient.createFlow(
+                name: name,
+                schedule: "0 * * * *",
+                agentProfile: "reviewer",
+                provider: "",
+                promptTemplate: "Reply with exactly: PASS"
+            )
+            try require(
+                !flow.provider.isEmpty,
+                "留空 provider 之后服务端给的 provider 是空的"
+            )
+            let reread = try flowClient.fetchFlow(name: name)
+            try require(
+                !reread.provider.isEmpty,
+                "留空 provider 建出来的 flow 里没有 provider"
+            )
+            try flowClient.deleteFlow(name: name)
+            removeDefinitionFile(name: name)
+            print("      · 留空 provider 也能建成，服务端给了自己的默认：" + reread.provider)
+        }
+
+        // 验收标准 3.6：flow 名按 CAO 的规则校验长度（1 到 64 个字符）。
+        runner.check("flow 名按 CAO 的规则校验长度") {
+            // 64 个字符：CAO 的上限，建得起来。
+            let okName = String(repeating: "a", count: 64)
+            _ = try? flowClient.deleteFlow(name: okName)
+            removeDefinitionFile(name: okName)
+            let flow = try flowClient.createFlow(
+                name: okName,
+                schedule: "0 * * * *",
+                agentProfile: "reviewer",
+                provider: "codex",
+                promptTemplate: "Reply with exactly: PASS"
+            )
+            try requireEqual(flow.name, okName, "64 个字符的 flow 名")
+            try flowClient.deleteFlow(name: okName)
+            removeDefinitionFile(name: okName)
+
+            // 65 个字符：CAO 的规则 ^[A-Za-z0-9_-]{1,64}$ 不认，客户端就要拦住。
+            let tooLong = String(repeating: "a", count: 65)
+            do {
+                _ = try flowClient.createFlow(
+                    name: tooLong,
+                    schedule: "0 * * * *",
+                    agentProfile: "reviewer",
+                    provider: "codex",
+                    promptTemplate: "Reply with exactly: PASS"
+                )
+                throw CheckFailure("65 个字符的 flow 名却建成了")
+            } catch let error as OperationError {
+                try require(
+                    error.cause.contains("64"),
+                    "错误没有说清长度上限：" + error.cause
+                )
+                print("      · 65 个字符被拦下：" + error.cause)
+            }
+            // 失败的请求不该留下夹具。
+            let flows = try flowClient.fetchFlows()
+            try require(
+                !flows.contains { $0.name == tooLong },
+                "被拦下的名字却留在了列表里"
+            )
         }
 
         // 验收标准 4：过滤不破坏现有列表（票 #52 的 B11）。

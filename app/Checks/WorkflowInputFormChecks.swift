@@ -67,6 +67,29 @@ enum WorkflowInputFormChecks {
     /// 这是纯逻辑（不是 mock）：换算规则就在 MuseLoopKit 里，
     /// 服务端在不在场都不影响它的正确性。
     private static func runPureChecks(_ runner: CheckRunner) {
+        // 验收标准 5：改了入参，之前那个待批的计划要作废。
+        //
+        // CAO 的计划绑定脚本与解析后的入参（服务端会回 plan_inputs_changed）：
+        // 入参一改，旧计划批的就不是这次的入参，界面必须把它作废。
+        runner.check("改了入参会让待批的计划作废") {
+            let pending: [String: Any] = ["token": "TOKEN-A"]
+            let changed = CAOWorkflowInputForm.payload(from: [
+                CAOWorkflowInputRow(id: "a", key: "token", value: "TOKEN-B", type: "string")
+            ])
+            let same = CAOWorkflowInputForm.payload(from: [
+                CAOWorkflowInputRow(id: "a", key: "token", value: "TOKEN-A", type: "string")
+            ])
+            try require(
+                !CAOWorkflowInputForm.inputsMatch(changed, pending),
+                "改了入参却还说计划作数"
+            )
+            try require(
+                CAOWorkflowInputForm.inputsMatch(same, pending),
+                "入参没变却说计划作废了"
+            )
+            print("      · 入参改了计划作废，入参没变计划留着")
+        }
+
         // 验收标准 3：入参按声明的类型换算（int 发数字、bool 发布尔）。
         runner.check("入参按声明的类型换算") {
             let rows = [

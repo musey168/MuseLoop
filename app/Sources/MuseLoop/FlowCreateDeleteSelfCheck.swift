@@ -36,6 +36,19 @@ enum FlowCreateDeleteSelfCheck {
             "flowsBefore": model.flows.count
         ]
 
+        // profile 与 provider 清单：新建表单的下拉靠它。
+        model.refreshCatalog()
+        wait(until: { !model.installedProviderOptions.isEmpty }, timeout: 30)
+        payload["profileOptionCount"] = model.profileOptions.count
+        payload["installedProviders"] = model.installedProviderOptions.joined(separator: ",")
+        // 没选过 provider 时，默认挑第一个装好的（与 CAO Web UI 一致）。
+        payload["defaultProvider"] = model.createDraft.provider
+        if let first = model.installedProviderOptions.first {
+            guard model.createDraft.provider == first else {
+                return failure("默认 provider 不是第一个装好的：" + model.createDraft.provider)
+            }
+        }
+
         defer {
             _ = try? flowClient.deleteFlow(name: name)
             removeDefinitionFile(name: name)

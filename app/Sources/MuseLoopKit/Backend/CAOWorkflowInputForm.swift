@@ -52,6 +52,14 @@ public struct CAOWorkflowInputRow: Equatable, Sendable, Identifiable {
 /// 值的类型换算照 CAO 命令行的规则（cli/commands/workflow.py 的 _coerce）：
 /// 声明成 int 的行要发 JSON 数字，声明成 bool 的行要发 JSON 布尔，
 /// 发成字符串服务端会回 400。发不出去的行在界面上直接标红，不让用户白跑一次。
+///
+/// **与 CAO Web UI 的一处有意差异（不是 bug）**：CAO Web UI 的 coerceInput
+/// 对声明成 bool 的行是「只要不是 true 就当 false」（不报错），
+/// 对声明成 int 的行是「能 parse 成整数就发数字，否则报 Must be a whole number」。
+/// MuseLoop 这边更严：bool 行只认 true / false，其它值（空、yes、1 之类）直接标错并拦住启动；
+/// int 行只认纯十进制整数（042、12abc 这类一律标错）。
+/// 之所以更严：CAO 服务端会按声明的类型校验入参（类型不对回 400），
+/// 在界面上先拦下来能少跑一次，报错也更直白。
 public enum CAOWorkflowInputForm {
     /// 从 workflow 声明的 inputs 生成表单行。
     ///
@@ -127,5 +135,37 @@ public enum CAOWorkflowInputForm {
             payload[key] = value
         }
         return payload
+    }
+
+    /// 两份入参是不是同一份（用来判断待批的计划还作不作数）。
+    ///
+    /// CAO 的计划绑定脚本与**解析后的入参**（服务端会回 plan_inputs_changed）：
+    /// 入参一改，批准的就是旧入参的计划，所以界面要把那个计划作废。
+    /// 值只有字符串、整数、布尔三种，比较时统一写成文本再比。
+    public static func inputsMatch(_ lhs: [String: Any], _ rhs: [String: Any]) -> Bool {
+        canonical(lhs) == canonical(rhs)
+    }
+
+    /// 入参的规范形式：键 → 值的文本。
+    private static func canonical(_ payload: [String: Any]) -> [String: String] {
+        var out: [String: String] = [:]
+        for (key, value) in payload {
+            if let flag = value as? Bool {
+                out[key] = flag ? "true" : "false"
+            } else if let number = value as? Int {
+                out[key] = String(number)
+            } else {
+                out[key] = String(describing: value)
+            }
+        }
+        return out
+    }
+
+    /// 入参的一行人话（给界面显示用）：token=TOKEN-A，count=3。
+    public static func summary(of payload: [String: Any]) -> String {
+        let canonicalForm = canonical(payload)
+        return canonicalForm.keys.sorted().map { key in
+            key + "=" + canonicalForm[key]!
+        }.joined(separator: "，")
     }
 }
