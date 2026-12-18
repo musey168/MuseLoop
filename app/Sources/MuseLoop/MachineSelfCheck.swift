@@ -26,6 +26,9 @@ enum MachineSelfCheck {
     /// hc 会直接拒（票 #50 冒烟时真跑出来的）。所以另取一个短名。
     static let renamedMachineName = "ms-r-" + UUID().uuidString.prefix(6).lowercased()
 
+    /// hc 的 machine 名上限（字符数）。超了会被 hc 直接拒。
+    static let machineNameLimit = 32
+
     /// 只读一遍：读 machine 列表并报真实结果（界面加载态与每一行）。
     @MainActor
     static func runListOnly() -> Summary {
@@ -59,6 +62,13 @@ enum MachineSelfCheck {
         let model = MachineListModel()
         let sandbox = HCScratchCore()
         var payload: [String: Any] = [:]
+
+        // 夹具名必须短于 hc 的上限，否则添加/重命名会被直接拒（票 #50 冒烟时真跑出来的）。
+        for name in [machineName, renamedMachineName] {
+            guard name.count <= machineNameLimit else {
+                return failure("自检夹具名超长：" + name + "（" + String(name.count) + " 字符）")
+            }
+        }
 
         do {
             payload["sandboxCorePID"] = try sandbox.start()

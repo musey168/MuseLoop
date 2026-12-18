@@ -44,6 +44,10 @@ enum HCClientChecks {
         runner.check("子进程环境剔除了调用方 core 的变量") {
             try checkEnvironment()
         }
+        // 这一条不依赖真实 hc：not_found 的下一步按方法类别给，拿不到方法名时不瞎猜。
+        runner.check("not_found 的下一步按方法类别给") {
+            try checkNotFoundNextStep()
+        }
     }
 
     // MARK: - 验收标准对应检查
@@ -97,8 +101,38 @@ enum HCClientChecks {
             try require(!error.readable.isEmpty, "错误没有可读说明")
             try require(!error.nextStep.isEmpty, "错误没有下一步")
             try require(error.readable.contains("不存在"), "错误说明要人话：" + error.readable)
+            try require(
+                error.nextStep.contains("hc ls --all"),
+                "terminal 类的下一步要让人去核对 terminal：" + error.nextStep
+            )
             print("      · 错误映射：" + error.description)
         }
+    }
+
+    /// not_found 的下一步：terminal 类、file 类、拿不到方法名时各给各的。
+    private static func checkNotFoundNextStep() throws {
+        let terminalError = HCRPCError(kind: "not_found", message: "没有这个 terminal", method: "terminal.get")
+        try require(
+            terminalError.nextStep.contains("hc ls --all"),
+            "terminal 类的下一步要核对 terminal：" + terminalError.nextStep
+        )
+
+        let fileError = HCRPCError(kind: "not_found", message: "没有这个文件", method: "file.read")
+        try require(fileError.nextStep.contains("文件"), "file 类的下一步要核对文件路径：" + fileError.nextStep)
+        try require(
+            !fileError.nextStep.contains("hc ls --all"),
+            "file 类的下一步不该让人去核对 terminal：" + fileError.nextStep
+        )
+
+        // 拿不到方法名时只能给中性提示，不能猜成 terminal。
+        let unknownError = HCRPCError(kind: "not_found", message: "没有这个东西")
+        try require(!unknownError.nextStep.isEmpty, "拿不到方法名时也要给下一步")
+        try require(
+            !unknownError.nextStep.contains("hc ls --all"),
+            "拿不到方法名时不该猜成 terminal：" + unknownError.nextStep
+        )
+        print("      · not_found 下一步：" + terminalError.nextStep + " / " + fileError.nextStep
+            + " / " + unknownError.nextStep)
     }
 
     /// 参数不对时的错误也能映射。
