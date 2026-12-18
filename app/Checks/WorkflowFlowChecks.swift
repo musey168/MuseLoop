@@ -89,6 +89,14 @@ enum WorkflowFlowChecks {
         let workflowClient = CAOWorkflowListClient(client: client)
         let detailClient = CAOWorkflowRunDetailClient(client: client)
 
+        // 不依赖服务端的规则先跑：退回规则、调用类型的归一与「还没建成」的判定。
+        runner.check("运行还没记下 step 行时退回用 spec 的步骤") {
+            try checkRunFallback()
+        }
+        runner.check("spec 里没有 call 字段按 handoff 画；非 handoff 一律算还没建成") {
+            try checkCallRules()
+        }
+
         // 真实 cao-server 在不在场：不在场就把依赖它的用例显式跳过。
         var serverDown: String? = nil
         do {
@@ -117,6 +125,124 @@ enum WorkflowFlowChecks {
         runner.skip("运行页的图上每步状态与服务端一致", serverDown)
         runner.skip("步骤多时不出界不重叠", serverDown)
         runner.skip("状态线索不只靠颜色", serverDown)
+    }
+
+    // MARK: - 纯规则检查（不依赖服务端）
+
+    /// 运行还没写出 step 行时，图上退回用 spec 的步骤。
+    ///
+    /// 对齐 CAO 的 runFlowSteps：
+    /// `const ids = run.steps.length > 0 ? run.steps.map(s => s.id) : (specSteps ?? []).map(s => s.id)`。
+    /// 少了这条退回，刚起跑那一瞬运行页会显示「这个 workflow 还没有步骤」，
+    /// 而编辑器里能看到全部步骤。
+    private static func checkRunFallback() throws {
+        let spec = makeSpec(steps: [
+            makeSpecStep(id: "first", call: "handoff"),
+            makeSpecStep(id: "second", call: "assign")
+        ])
+
+        // 还没记下 step 行：退回 spec 的步骤。
+        let fresh = CAOWorkflowRunDetail(
+            runID: "run-fresh",
+            workflowName: "wf",
+            state: "running",
+            steps: []
+        )
+        let fallback = WorkflowFlowGraph.from(run: fresh, spec: spec)
+        try requireEqual(fallback.stepNodes.count, 2, "退回后图上的步数")
+        try requireEqual(
+            fallback.stepNodes.map { $0.id },
+            ["first", "second"],
+            "退回后图上的节点标识"
+        )
+        try requireEqual(
+            fallback.stepNodes.map { $0.call ?? "" },
+            ["handoff", "assign"],
+            "退回后图上的调用类型"
+        )
+        // 退回时还没有状态可画。
+        try require(
+            fallback.stepNodes.allSatisfy { $0.state == nil },
+            "退回的步骤不该带状态"
+        )
+
+        // 有 step 行时以运行为准（状态来自服务端）。
+        let running = CAOWorkflowRunDetail(
+            runID: "run-live",
+            workflowName: "wf",
+            state: "running",
+            steps: [CAOWorkflowStepDetail(id: "first", state: "running", attempts: 1)]
+        )
+        let live = WorkflowFlowGraph.from(run: running, spec: spec)
+        try requireEqual(live.stepNodes.count, 1, "有 step 行时的步数")
+        try requireEqual(live.stepNodes.first?.state ?? "", "running", "有 step 行时的状态")
+
+        // 既没有 step 行也没有 spec：图上只有编排器（这时才该说「没有步骤」）。
+        let empty = WorkflowFlowGraph.from(run: fresh, spec: nil)
+        try requireEqual(empty.stepNodes.count, 0, "没有 step 行也没有 spec 时的步数")
+        print("      · 还没记下 step 行时退回用 spec 的步骤；有 step 行时以运行为准")
+    }
+
+    /// 调用类型的归一与「还没建成」的判定。
+    private static func checkCallRules() throws {
+        // 归一：spec 里没写 call 字段就是 handoff；nil 是「不知道」。
+        try requireEqual(WorkflowFlowGraph.resolvedCall(nil) ?? "<nil>", "<nil>", "nil 不该当成 handoff")
+        try requireEqual(WorkflowFlowGraph.resolvedCall("") ?? "<nil>", "handoff", "空 call 按 handoff")
+        try requireEqual(WorkflowFlowGraph.resolvedCall("  ") ?? "<nil>", "handoff", "空白 call 按 handoff")
+        try requireEqual(WorkflowFlowGraph.resolvedCall("assign") ?? "<nil>", "assign", "assign 归一后不变")
+
+        // 「还没建成」：任何非 handoff 的 call 都算（服务端对非 handoff 一律拒跑）。
+        try require(!WorkflowFlowGraph.isReservedCall("handoff"), "handoff 不该算还没建成")
+        try require(WorkflowFlowGraph.isReservedCall("assign"), "assign 算还没建成")
+        try require(WorkflowFlowGraph.isReservedCall("send_message"), "send_message 算还没建成")
+        try require(
+            WorkflowFlowGraph.isReservedCall("some_new_call"),
+            "没见过的非 handoff call 也算还没建成"
+        )
+        try require(!WorkflowFlowGraph.isReservedCall(nil), "不知道的调用类型不算还没建成")
+
+        // 图上体现出来：空 call 的步骤画成 handoff，未知的仍是「未知」。
+        let graph = WorkflowFlowGraph.build(steps: [
+            WorkflowFlowStep(id: "a", call: ""),
+            WorkflowFlowStep(id: "b", call: nil),
+            WorkflowFlowStep(id: "c", call: "send_message")
+        ])
+        try requireEqual(graph.stepNodes.map { $0.call ?? "<nil>" }, ["handoff", "<nil>", "send_message"], "图上的调用类型")
+        try requireEqual(graph.edges.map { $0.label }, ["1 · handoff", "2 · 调用类型未知", "3 · send_message"], "连线标签")
+        try require(!graph.stepNodes[0].isReserved, "handoff 不该是保留调用")
+        try require(!graph.stepNodes[1].isReserved, "未知调用类型不该是保留调用")
+        try require(graph.stepNodes[2].isReserved, "send_message 是保留调用")
+        try require(graph.edges[2].isReserved, "保留调用的连线要标出来")
+        print("      · 空 call 按 handoff；非 handoff 一律标「还没建成」")
+    }
+
+    /// 造一份 spec 文档（纯规则检查用）。
+    private static func makeSpec(steps: [CAOWorkflowSpecStep]) -> CAOWorkflowSpecDocument {
+        CAOWorkflowSpecDocument(
+            name: "wf",
+            description: "纯规则检查用的 spec",
+            mode: "sequential",
+            inputs: [],
+            steps: steps,
+            path: "/tmp/wf.yaml",
+            source: "name: wf",
+            contentHash: "hash"
+        )
+    }
+
+    /// 造一个 spec 步骤（纯规则检查用）。
+    private static func makeSpecStep(id: String, call: String) -> CAOWorkflowSpecStep {
+        CAOWorkflowSpecStep(
+            id: id,
+            provider: "codex",
+            agent: "reviewer",
+            prompt: "hi",
+            call: call,
+            params: [],
+            retries: nil,
+            onFailure: nil,
+            blockingFields: []
+        )
     }
 
     /// 真实依赖在场时的检查。

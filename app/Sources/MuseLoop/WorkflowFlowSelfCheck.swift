@@ -78,6 +78,24 @@ enum WorkflowFlowSelfCheck {
         payload["editorNodes"] = draftGraph.stepNodes.map { $0.id }
         payload["editorEdgeLabels"] = draftGraph.edges.map { $0.label }
 
+        // 2b. 还没记下 step 行时退回用 spec 的步骤（对齐 CAO 的 runFlowSteps）。
+        // 这一条走的是界面上同一个 WorkflowFlowGraph.from(run:spec:)。
+        let freshRun = CAOWorkflowRunDetail(
+            runID: "run-selfcheck-fresh",
+            workflowName: fixtureName,
+            state: "running",
+            steps: []
+        )
+        let fallbackGraph = WorkflowFlowGraph.from(run: freshRun, spec: editorSpec)
+        guard fallbackGraph.stepNodes.count == editorSpec.steps.count else {
+            return failure("还没记下 step 行时图上退回的步数不对")
+        }
+        payload["fallbackNodes"] = fallbackGraph.stepNodes.map { $0.id }
+        payload["reservedCalls"] = [
+            "handoff": WorkflowFlowGraph.isReservedCall("handoff"),
+            "send_message": WorkflowFlowGraph.isReservedCall("send_message")
+        ]
+
         // 3. 真跑一次多步骤 workflow。
         do {
             let ack = try workflowClient.submitRun(workflowName: fixtureName)

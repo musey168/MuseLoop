@@ -293,8 +293,11 @@ public struct WorkflowFlowGraph: Equatable, Sendable {
             let nodeID = step.id.isEmpty ? String(number) : step.id
             let frame = CGRect(x: nodeX, y: rowTop, width: metrics.nodeWidth, height: height)
             let edgeY = rowTop + height / 2
-            let reserved = isReservedCall(step.call)
-            let callText = step.call ?? "调用类型未知"
+            // 调用类型先归一：spec 里没写 call 字段就是 handoff（对齐 CAO 的
+            // `spec.call ?? 'handoff'`）；nil 是「不知道」，不是 handoff。
+            let effectiveCall = WorkflowFlowGraph.resolvedCall(step.call)
+            let reserved = isReservedCall(effectiveCall)
+            let callText = effectiveCall ?? "调用类型未知"
             let label = String(number) + " · " + callText
             nodes.append(
                 WorkflowFlowNode(
@@ -303,7 +306,7 @@ public struct WorkflowFlowGraph: Equatable, Sendable {
                     number: number,
                     title: nodeID,
                     subtitle: subtitle(for: step),
-                    call: step.call,
+                    call: effectiveCall,
                     isReserved: reserved,
                     state: step.state,
                     frame: frame
@@ -360,28 +363,69 @@ public struct WorkflowFlowGraph: Equatable, Sendable {
     ///
     /// 调用类型从 spec 里按步骤标识查：运行详情本身不带调用类型。
     /// 读不到 spec 时调用类型就是「未知」，图上写明，不猜。
+    ///
+    /// **运行还没写出 step 行时退回用 spec 的步骤**（对齐 CAO 的 runFlowSteps：
+    /// `run.steps.length > 0 ? run.steps : specSteps`）。刚起跑的那一瞬运行页
+    /// 只有编排器一个节点，而编辑器里能看到全部步骤 —— 那不是「这个 workflow
+    /// 没有步骤」，是运行还没记下步骤行。
     public static func from(run: CAOWorkflowRunDetail, spec: CAOWorkflowSpecDocument?) -> WorkflowFlowGraph {
         var specByID: [String: CAOWorkflowSpecStep] = [:]
         for step in spec?.steps ?? [] {
             specByID[step.id] = step
         }
-        let steps = run.steps.map { step -> WorkflowFlowStep in
-            let specStep = specByID[step.id]
-            return WorkflowFlowStep(
-                id: step.id,
-                call: specStep?.call,
-                agent: specStep?.agent,
-                provider: specStep?.provider,
-                state: step.state
-            )
+        let steps: [WorkflowFlowStep]
+        if run.steps.isEmpty {
+            // 还没有 step 行：退回用 spec 的步骤（此时还没有状态可画）。
+            steps = (spec?.steps ?? []).map { specStep in
+                WorkflowFlowStep(
+                    id: specStep.id,
+                    call: specStep.call,
+                    agent: specStep.agent,
+                    provider: specStep.provider,
+                    state: nil
+                )
+            }
+        } else {
+            steps = run.steps.map { step -> WorkflowFlowStep in
+                let specStep = specByID[step.id]
+                return WorkflowFlowStep(
+                    id: step.id,
+                    call: specStep?.call,
+                    agent: specStep?.agent,
+                    provider: specStep?.provider,
+                    state: step.state
+                )
+            }
         }
         return build(steps: steps)
     }
 
+    /// 归一调用类型：spec 里没写 call 字段就是 handoff。
+    ///
+    /// 服务端只跑 handoff（或没有 call）的步骤（models/workflow.py：
+    /// "handoff (or no call) is the only one the engine runs"），
+    /// 所以 spec 里没有 call 字段的步骤照 handoff 画（对齐 CAO 的
+    /// `spec.call ?? 'handoff'`）。
+    ///
+    /// nil 是「不知道」（运行页读不到 spec 时），不能当成 handoff ——
+    /// 不知道就说不知道，不猜。
+    public static func resolvedCall(_ call: String?) -> String? {
+        guard let call else { return nil }
+        let trimmed = call.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return "handoff" }
+        return trimmed
+    }
+
     /// 调用类型是不是「还没建成」（服务端会拒跑）。
+    ///
+    /// 服务端只跑 handoff：别的调用类型（assign、send_message，以及以后
+    /// 服务端加了但还没接上的类型）一律拒跑，所以**任何非 handoff 的 call**
+    /// 都标成「还没建成」，不能只认 assign / send_message 这两个已知名字。
     public static func isReservedCall(_ call: String?) -> Bool {
         guard let call else { return false }
-        return call == "assign" || call == "send_message"
+        let trimmed = call.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return false }
+        return trimmed != "handoff"
     }
 
     // MARK: - 排版细节

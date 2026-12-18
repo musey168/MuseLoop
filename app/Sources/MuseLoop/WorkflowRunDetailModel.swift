@@ -183,6 +183,10 @@ final class WorkflowRunDetailModel: ObservableObject {
                 DispatchQueue.main.async {
                     self?.spec = nil
                     self?.specErrorMessage = Self.describe(error)
+                    // 读失败不算「读过了」：把已读标记清回去，下次刷新再试一次。
+                    // 不清的话这次失败就变成永久的：spec 再也读不到了，
+                    // 图上的调用类型会一直是「未知」。
+                    self?.loadedSpecName = nil
                 }
             }
         }
