@@ -194,54 +194,74 @@ public enum CAOProfileDocument {
     /// 只改 frontmatter 块里的第一行 name:，正文一个字都不动。
     /// 模板渲染出来的文档带的是模板自己的名字（如 sqs-monitor-agent），
     /// 而 CAO 要求 frontmatter 的 name 与要安装/新建的名字一致。
+    ///
+    /// 行尾按 CRLF / LF 都认：切分时保留每一行原来的行尾（
+    /// CAOProfileDocumentText.split），所以改完的文档里 \r\n 仍是 \r\n，
+    /// 不会像「按 .newlines 切再按 \n 拼」那样凭空多出一堆空行、
+    /// 也把整篇文档的行尾改写成 LF。
     public static func rewritingName(_ content: String, to name: String) -> String {
-        let lines = content.components(separatedBy: .newlines)
-        guard let first = lines.first, first.trimmingCharacters(in: .whitespaces) == "---" else {
+        let lines = CAOProfileDocumentText.split(content)
+        guard let frontmatter = CAOProfileDocumentText.frontmatter(of: lines) else {
             return content
         }
-        // 找 frontmatter 的结束行：后面第一行 --- 。找不到就不改。
-        var endIndex: Int?
-        for index in lines.indices where index > 0 {
-            if lines[index].trimmingCharacters(in: .whitespaces) == "---" {
-                endIndex = index
-                break
-            }
-        }
-        guard let endIndex else { return content }
-        var updated = lines
+        var texts = lines.texts
+        var eols = lines.eols
         var replaced = false
-        for index in 1..<endIndex where !replaced {
-            if lines[index].hasPrefix("name:") {
-                updated[index] = "name: " + name
+        for index in frontmatter.firstLine..<frontmatter.closingLine where !replaced {
+            if isNameLine(lines.texts[index]) {
+                texts[index] = "name: " + name
                 replaced = true
             }
         }
         if !replaced {
-            // frontmatter 里没有 name：插到 frontmatter 开头。
-            updated.insert("name: " + name, at: 1)
+            // frontmatter 里没有 name：插到 frontmatter 开头（name 该在的位置）。
+            // 新行的行尾沿用原来那一行的行尾，CRLF 文档不会因此混进 LF。
+            let eol = frontmatter.firstLine < eols.count
+                ? eols[frontmatter.firstLine]
+                : "\n"
+            texts.insert("name: " + name, at: frontmatter.firstLine)
+            eols.insert(eol, at: frontmatter.firstLine)
         }
-        return updated.joined(separator: "\n")
+        return CAOProfileDocumentText.join(CAOProfileDocumentText.Lines(texts: texts, eols: eols))
     }
 
     /// frontmatter 里的 name（读不到就是 nil）。
+    ///
+    /// 只在 frontmatter 块里找 name 键（照 CAO Web UI 的 extractFrontmatterName）：
+    /// 正文中出现的 "name: ..." 不算数。值可以带单引号或双引号，都去掉。
     public static func frontmatterName(_ content: String) -> String? {
-        let lines = content.components(separatedBy: .newlines)
-        guard let first = lines.first, first.trimmingCharacters(in: .whitespaces) == "---" else {
+        let lines = CAOProfileDocumentText.split(content)
+        guard let frontmatter = CAOProfileDocumentText.frontmatter(of: lines) else {
             return nil
         }
-        for index in lines.indices where index > 0 {
-            let line = lines[index]
-            if line.trimmingCharacters(in: .whitespaces) == "---" { return nil }
-            if line.hasPrefix("name:") {
+        for index in frontmatter.firstLine..<frontmatter.closingLine {
+            let line = lines.texts[index]
+            if isNameLine(line) {
                 var value = String(line.dropFirst("name:".count))
                 value = value.trimmingCharacters(in: .whitespaces)
-                if value.hasPrefix("\"") && value.hasSuffix("\"") && value.count >= 2 {
+                if value.count >= 2, isQuoted(value) {
                     value = String(value.dropFirst().dropLast())
                 }
-                return value.trimmingCharacters(in: .whitespaces)
+                let trimmed = value.trimmingCharacters(in: .whitespaces)
+                // name 后面没有值：不算（与 CAO 的 name:\s*["']?(.+) 一致）。
+                if trimmed.isEmpty { return nil }
+                return trimmed
             }
         }
         return nil
+    }
+
+    /// 这一行是不是 frontmatter 里的 name 键。
+    ///
+    /// 顶格（没有前导空白）、以 name: 开头就算；值的引号在读取时去掉。
+    private static func isNameLine(_ line: String) -> Bool {
+        CAOProfileDocumentText.isTopLevel(line) && line.hasPrefix("name:")
+    }
+
+    /// 值是不是带了一对引号（单引号或双引号）。
+    private static func isQuoted(_ value: String) -> Bool {
+        guard let first = value.first, let last = value.last, first == last else { return false }
+        return first == "\"" || first == "'"
     }
 }
 
@@ -315,6 +335,30 @@ public struct CAOProfileStoreClient {
                 location: "CAO 安装 profile POST " + client.url(for: path).absoluteString,
                 usage: "安装接口返回 {success, message, agent_name}",
                 nextStep: "按回执里的失败原因核对文档内容，修正后重试",
+                cause: "响应正文不是安装结果：" + String(result.text.prefix(200))
+            )
+        }
+        return parsed
+    }
+
+    /// POST /agents/profiles/install：按名字或 https:// URL 装一个内置 profile。
+    ///
+    /// 与上面的 installProfile(name:content:) 是两条不同的路：
+    /// 这一条**不带 content**，所以服务端走「按名字或 URL 取」的分支，
+    /// 能装站点预设里给的 https:// 地址；带 content 的那条会被服务端的
+    /// 名字校验挡掉 URL 形态的 source。
+    public func installProfile(source: String, provider: String? = nil) throws -> CAOProfileInstallResult {
+        let path = "/agents/profiles/install"
+        var payload: [String: Any] = ["source": source]
+        if let provider, !provider.isEmpty {
+            payload["provider"] = provider
+        }
+        let result = try client.post(path, json: payload)
+        guard let object = result.jsonObject, let parsed = CAOProfileInstallResult(json: object) else {
+            throw OperationError(
+                location: "CAO 安装 profile POST " + client.url(for: path).absoluteString,
+                usage: "安装接口返回 {success, message, agent_name}",
+                nextStep: "按回执里的失败原因核对 profile 名或 https 地址，修正后重试",
                 cause: "响应正文不是安装结果：" + String(result.text.prefix(200))
             )
         }

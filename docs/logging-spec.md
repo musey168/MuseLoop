@@ -123,6 +123,8 @@ tail -10 ~/Library/Logs/MuseLoop/museloop.log
 | `app/Sources/MuseLoopKit/Logging/OperationError.swift` | 错误的四件套字段 |
 | `app/Sources/MuseLoopKit/Backend/DaemonHealth.swift` | daemon 真实探活与错误说明（HTTP 探活唯一实现，票 #3 的 HTTP 探活也走它） |
 | `app/Sources/MuseLoopKit/Daemons/DaemonSupervisor.swift` | daemon 拉起与常驻：探活、LaunchAgent 托管、重启（票 #3） |
+| `app/Sources/MuseLoopKit/Logging/CrashGuard.swift` | App 级崩溃兜底：崩溃记录落盘、信号与未捕获异常的处理（票 #52 B7） |
+| `app/Sources/MuseLoopKit/StateCue.swift` | 状态语义三通道：图标 + 文案 + 朗读短语（票 #52 B6） |
 
 用法：
 
@@ -130,4 +132,39 @@ tail -10 ~/Library/Logs/MuseLoop/museloop.log
 let request = Logger.shared.beginRequest("session.create", "新建 CAO session", fields: ["subject": "session:demo"])
 request.log(.info, "cao.request", "已调用 POST /sessions")
 request.failure(OperationError(location: ..., usage: ..., nextStep: ..., cause: ...))
+```
+
+## 10. 崩溃日志（App 级兜底）
+
+App 崩了不能一声不响。崩溃记录单独落一份文件，位置与格式如下。
+
+| 项 | 值 |
+| --- | --- |
+| 路径 | `~/Library/Logs/MuseLoop/crash.log` |
+| 格式 | JSON Lines，一行一条 JSON，字段顺序固定（见下表） |
+| 目录覆盖 | 环境变量 `MUSELOOP_LOG_DIR`，与主日志同一个目录 |
+| 触发 | 信号（`SIGILL` / `SIGABRT` / `SIGTRAP` / `SIGSEGV` / `SIGBUS` / `SIGFPE`）与未捕获的 Objective-C 异常 |
+
+字段（顺序固定，解析时别按字典序排）：
+
+| 字段 | 含义 |
+| --- | --- |
+| `kind` | `caught`（运行中被兜底接住）、`uncaught_signal`（收到信号）、`uncaught_exception`（未捕获异常） |
+| `context` | 哪一块崩了 |
+| `detail` | 细节：错误原文或信号名 |
+| `log_path` | 崩溃日志自己的位置 |
+| `next_step` | 下一步：出了这个事该做什么 |
+| `summary` | 发生了什么：一句话人话 |
+| `ts` | UTC 时间，ISO8601 秒精度 |
+| `id` | 记录标识（认领时用） |
+
+认领一条记录时追加一行 `kind=acknowledged`，里面带被认领的 `id`；
+下次启动读出最后一条没被认领的崩溃记录，在界面上提示「上次崩了」。
+
+```sh
+# 最近一次崩溃
+tail -1 ~/Library/Logs/MuseLoop/crash.log
+
+# 所有真崩（信号与异常）
+grep '"kind":"uncaught' ~/Library/Logs/MuseLoop/crash.log
 ```

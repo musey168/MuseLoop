@@ -27,13 +27,47 @@ final class ProfileTemplateInstallModel: ObservableObject {
     @Published private(set) var errorMessage: String?
     /// 装成功后的回执。
     @Published private(set) var installResult: CAOProfileInstallResult?
+    /// 自动配置挑不出值的字段：字段名 → 人话原因。
+    ///
+    /// 票 #51 第 1 条：以前这些字段要么被填上「格式对但语义错」的假值
+    /// （例如带假账号的 AWS 队列地址），要么悄悄留空。
+    /// 现在挑不出语义安全的值就不给值，并把**原因**摆到界面上（逐字段）。
+    @Published private(set) var fieldReasons: [String: String] = [:]
+    /// 自动配置挑不出值的字段名（有先后顺序）。
+    @Published private(set) var unresolvedFieldNames: [String] = []
+    /// 值是「自动填的」而不是人敲的字段。
+    ///
+    /// 票 #51 第 1 条：自动填进去的值要是指向真实云账号的（例如 AWS 队列地址），
+    /// 装出来的 profile 一跑就会真去连 AWS。装之前要把这类值换成看得见的占位说明。
+    /// 人自己敲的值不动——那是用户自己的账号与资源。
+    @Published private(set) var autoFilledFields: Set<String> = []
+    /// 站点提供的一键安装项（票 #52 B12）：只读，来源是 ui-presets.json。
+    @Published private(set) var siteInstalls: [CAOUIInstallPreset] = []
+    /// 正在读站点安装项。
+    @Published private(set) var isLoadingSiteInstalls = false
+    /// 站点一键安装的结果说明（成功或失败都写在这里）。
+    @Published private(set) var siteInstallMessage: String?
+    /// 待确认的站点安装。
+    ///
+    /// 站点一键安装是**写操作**（会往 CAO 的本地 profile store 里写文件，
+    /// source 还可能是一个 https 地址），所以先记下要装什么，
+    /// 用户确认之后才真的发请求。
+    @Published private(set) var pendingSiteInstall: CAOUIInstallPreset?
     /// 装成功后的回调：界面据此收起弹窗并刷新列表。
     var onInstalled: ((CAOProfileInstallResult) -> Void)?
+    /// 站点一键装成功后的回调：外面据此刷新列表（弹窗不收起来）。
+    var onSiteInstalled: ((CAOProfileInstallResult) -> Void)?
 
     private let store: CAOProfileStoreClient
+    /// 站点安装项的来源。
+    private let presetsClient: CAOUIPresetsClient
 
-    init(store: CAOProfileStoreClient = CAOProfileStoreClient()) {
+    init(
+        store: CAOProfileStoreClient = CAOProfileStoreClient(),
+        presetsClient: CAOUIPresetsClient = CAOUIPresetsClient()
+    ) {
         self.store = store
+        self.presetsClient = presetsClient
     }
 
     /// 必填但还没填的配置字段名。
@@ -50,8 +84,12 @@ final class ProfileTemplateInstallModel: ObservableObject {
     }
 
     /// 现在能不能装。
+    ///
+    /// 票 #51 第 1 条：必填字段没填就不许装——
+    /// 装一个缺字段的 profile，出来的文档是半截的，跑起来才出错（静默）。
     var canInstall: Bool {
         (previewContent?.isEmpty == false)
+            && missingRequiredFields.isEmpty
             && CAOProfileDocument.isValidName(profileName.trimmingCharacters(in: .whitespaces))
             && !isBusy
     }
@@ -65,10 +103,16 @@ final class ProfileTemplateInstallModel: ObservableObject {
         profileName = ""
         errorMessage = nil
         installResult = nil
+        fieldReasons = [:]
+        unresolvedFieldNames = []
+        autoFilledFields = []
+        siteInstallMessage = nil
+        pendingSiteInstall = nil
     }
 
     /// 读模板清单。
     func loadTemplates() {
+        loadSiteInstalls()
         isBusy = true
         errorMessage = nil
         let store = self.store
@@ -91,6 +135,93 @@ final class ProfileTemplateInstallModel: ObservableObject {
         }
     }
 
+    /// 读站点提供的一键安装项。
+    ///
+    /// 读不到就当没有（不报错、不拦界面）：这个文件平时就不在服务端。
+    func loadSiteInstalls() {
+        isLoadingSiteInstalls = true
+        let client = self.presetsClient
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let installs = client.fetch().installs
+            DispatchQueue.main.async {
+                self?.siteInstalls = installs
+                self?.isLoadingSiteInstalls = false
+            }
+        }
+    }
+
+    /// 请求装一个站点预设：只记下要装什么，不发请求。
+    ///
+    /// 界面在确认框里按下「确认安装」之后才调 confirmSiteInstall()。
+    func requestSiteInstall(_ preset: CAOUIInstallPreset) {
+        pendingSiteInstall = preset
+    }
+
+    /// 取消这次安装。
+    func cancelSiteInstall() {
+        pendingSiteInstall = nil
+    }
+
+    /// 确认之后真的装。
+    func confirmSiteInstall() {
+        guard let preset = pendingSiteInstall else { return }
+        pendingSiteInstall = nil
+        installSitePreset(preset)
+    }
+
+    /// 按站点给的名字或 https:// URL 装一个 profile。
+    ///
+    /// 这一条不带文档，走 CAO 的「按名字或 URL 取」分支；
+    /// 装不装得成由服务端说了算，失败时把服务端给的原因原样摆出来。
+    ///
+    /// 这是执行口：界面上的路径是 requestSiteInstall → 用户确认 → confirmSiteInstall。
+    func installSitePreset(_ preset: CAOUIInstallPreset) {
+        isBusy = true
+        siteInstallMessage = nil
+        let store = self.store
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let result = try store.installProfile(source: preset.source, provider: preset.provider)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isBusy = false
+                    if result.success {
+                        self.siteInstallMessage = "装好了：" + (result.message.isEmpty ? preset.label : result.message)
+                        self.onSiteInstalled?(result)
+                        Logger.shared.log(
+                            .info,
+                            "profile.site.installed",
+                            "按站点预设装了 profile " + preset.source,
+                            fields: [
+                                "subject": "cao-server",
+                                "source": preset.source,
+                                "provider": result.provider ?? ""
+                            ]
+                        )
+                    } else {
+                        self.siteInstallMessage = "没装成：" + (result.message.isEmpty ? "服务端没说清楚为什么" : result.message)
+                    }
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isBusy = false
+                    self.siteInstallMessage = "没装成：" + ProfileListModel.describe(error)
+                    Logger.shared.log(
+                        .error,
+                        "profile.site.failed",
+                        "按站点预设装 profile 失败",
+                        fields: [
+                            "subject": "cao-server",
+                            "source": preset.source,
+                            "cause": self.siteInstallMessage ?? ""
+                        ]
+                    )
+                }
+            }
+        }
+    }
+
     /// 选一个模板：读它的配置字段，并把默认值填进去。
     func selectTemplate(_ name: String) {
         selectedTemplateName = name
@@ -107,13 +238,26 @@ final class ProfileTemplateInstallModel: ObservableObject {
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.schema = schema
+                    // 票 #51 第 1 条：只填模板自己声明的值（枚举、默认值），
+                    // 而且默认值要过安全关——指向具体云账号的默认值不填。
+                    // 挑不出语义安全的值就留空，并说明原因，不许悄悄充数。
+                    let plan = CAOProfileConfigFiller.plan(for: schema)
                     var seeded: [String: String] = [:]
-                    for field in schema.fields {
-                        if let value = field.defaultValue {
-                            seeded[field.name] = value
-                        }
+                    for planned in plan.fields {
+                        guard planned.source == .defaultValue, let value = planned.value else { continue }
+                        seeded[planned.field] = Self.text(for: value)
                     }
+                    // 逐字段给原因：界面上要看得见「为什么这个字段是空的」。
+                    var reasons: [String: String] = [:]
+                    var names: [String] = []
+                    for field in plan.unresolvedFields {
+                        reasons[field.field] = field.reason ?? "自动配置不替你编，要你自己的真实值"
+                        names.append(field.field)
+                    }
+                    self.fieldReasons = reasons
+                    self.unresolvedFieldNames = names
                     self.configValues = seeded
+                    self.autoFilledFields = Set(seeded.keys)
                     self.isBusy = false
                 }
             } catch {
@@ -127,6 +271,19 @@ final class ProfileTemplateInstallModel: ObservableObject {
     /// 改一个配置值。
     func setValue(_ field: String, to value: String) {
         configValues[field] = value
+        // 人敲的值不再算「自动填的」。
+        autoFilledFields.remove(field)
+        previewContent = nil
+    }
+
+    /// 自动填一批配置值（自检与自动检查用）。
+    ///
+    /// 与人敲的值分开记：自动填的、又是账号类字段的值，装之前会被换成占位说明。
+    func fillAutomatically(with values: [String: String]) {
+        for (field, value) in values {
+            configValues[field] = value
+            autoFilledFields.insert(field)
+        }
         previewContent = nil
     }
 
@@ -167,12 +324,22 @@ final class ProfileTemplateInstallModel: ObservableObject {
             errorMessage = "profile 名不合规：只能用字母、数字、下划线与短横线，最长 64 个字符"
             return
         }
+        // 票 #51 第 1 条：必填字段没填就不许装。
+        // 装一个缺字段的 profile 出来是半截文档，跑起来才出错（静默）。
+        let missing = self.missingRequiredFields
+        if !missing.isEmpty {
+            errorMessage = "还有必填字段没填：" + missing.joined(separator: "、")
+            return
+        }
         isBusy = true
         errorMessage = nil
         let store = self.store
         // 模板渲染出来的 frontmatter 带的是模板自己的名字，
         // CAO 要求它与要安装的名字一致，所以这里改写 frontmatter 里的 name。
-        let document = CAOProfileDocument.rewritingName(content, to: name)
+        let document = CAOProfileDocument.rewritingName(
+            self.neutralizingAutoFilledValues(in: content),
+            to: name
+        )
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             do {
                 let result = try store.installProfile(name: name, content: document)
@@ -216,6 +383,24 @@ final class ProfileTemplateInstallModel: ObservableObject {
         )
     }
 
+    /// 把「自动填的、指向真实云账号」的值换成看得见的占位说明。
+    ///
+    /// 只动自动填的值：用户自己敲的队列地址、账号不能动。
+    /// 判据是值本身安不安全（带真实主机名或 12 位账号数字就算不安全），
+    /// 不是「字段有没有被挑不出来」——模板的枚举值里带账号时同样要中和。
+    private func neutralizingAutoFilledValues(in document: String) -> String {
+        var result = document
+        for field in self.autoFilledFields {
+            guard let raw = self.configValues[field], !raw.isEmpty else { continue }
+            guard !CAOProfileConfigFiller.isSemanticallySafe(raw) else { continue }
+            result = result.replacingOccurrences(
+                of: raw,
+                with: "<<这里要填你自己的 " + field + ">>"
+            )
+        }
+        return result
+    }
+
     /// 按字段类型把文本转成 JSON 值，提交给模板预览接口。
     private func configPayload() -> [String: Any] {
         var payload: [String: Any] = [:]
@@ -239,5 +424,21 @@ final class ProfileTemplateInstallModel: ObservableObject {
             }
         }
         return payload
+    }
+
+    /// 把 JSON 值转成能回填到输入框的文本。
+    private static func text(for value: Any) -> String {
+        switch value {
+        case let text as String:
+            return text
+        case let flag as Bool:
+            return flag ? "true" : "false"
+        case let number as Int:
+            return String(number)
+        case let number as Double:
+            return String(number)
+        default:
+            return String(describing: value)
+        }
     }
 }

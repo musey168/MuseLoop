@@ -105,14 +105,36 @@ struct WorkflowEditorView: View {
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundColor(palette.color(for: .muted))
                 }
+                flowSection(graph: specGraph, note: "图上画的是文件里已经有的步骤（只读）。")
                 specPreview(readOnly: true)
             }
         case .ready:
             VStack(alignment: .leading, spacing: 10) {
+                flowSection(graph: draftGraph, note: "图上画的是当前草稿：改了步骤这里立刻跟着变，保存后与服务端的 spec 一致。")
                 form
                 specPreview(readOnly: false)
             }
         }
+    }
+
+    // MARK: - 流程图
+
+    /// 当前草稿画出来的那张图。
+    private var draftGraph: WorkflowFlowGraph {
+        WorkflowFlowGraph.from(draft: model.draft)
+    }
+
+    /// 服务端文件里那份 spec 画出来的那张图（只读态用）。
+    private var specGraph: WorkflowFlowGraph {
+        guard let spec = model.spec else { return WorkflowFlowGraph.build(steps: []) }
+        return WorkflowFlowGraph.from(spec: spec)
+    }
+
+    /// 流程图（编辑器与运行页共用同一个组件）。
+    ///
+    /// 编辑器里表单本来就长，流程图只给 240 点高，剩下的一眼能扫到步骤卡片。
+    private func flowSection(graph: WorkflowFlowGraph, note: String?) -> some View {
+        WorkflowFlowView(graph: graph, palette: palette, note: note, maxHeight: 240)
     }
 
     // MARK: - 表单

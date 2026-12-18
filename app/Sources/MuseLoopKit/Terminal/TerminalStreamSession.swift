@@ -71,6 +71,21 @@ public enum TerminalInputCodec {
 ///
 /// 发送走一条串行队列，保证「先打的字先到」，不会因为并发发送而乱序。
 public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
+    /// 一帧发出去的结果。
+    ///
+    /// 为什么要分三种（票 #51 第 6 条）：以前 `send(frame:)` 只返回 true/false，
+    /// true 只说明「这一帧被收下了」——握手还没完成时，帧只是排进 pendingFrames，
+    /// 根本没上线。上层拿 true 就记「已送出」，于是「排队」被算成「送到了」，
+    /// 账目对不上也没人知道。
+    public enum FrameOutcome: Equatable, Sendable {
+        /// 已经交给 socket：这一帧真的送上线了。
+        case delivered
+        /// 连接还没握手完：帧排在 pendingFrames 里，等握手完成后才补发。
+        case queued
+        /// 连接已经关了：这一帧没送出去。
+        case rejected
+    }
+
     /// 握手完成时回调（回调发生在 delegate 队列上，不是主线程）。
     public var onOpen: ((TerminalStreamSession) -> Void)?
     /// 服务端关掉连接时回调（回调发生在 delegate 队列上，不是主线程）。
@@ -160,7 +175,7 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
     ///
     /// 握手完成前调用也没关系：帧会排队，握手完成后按顺序补发。
     @discardableResult
-    public func sendInput(_ text: String) -> Bool {
+    public func sendInput(_ text: String) -> FrameOutcome {
         send(frame: TerminalControlFrame.input(text))
     }
 
@@ -185,19 +200,22 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
 
     /// 改服务端 PTY 的尺寸（协议帧 type=resize）。
     @discardableResult
-    public func sendResize(rows: Int, cols: Int) -> Bool {
+    public func sendResize(rows: Int, cols: Int) -> FrameOutcome {
         send(frame: TerminalControlFrame.resize(rows: rows, cols: cols))
     }
 
-    /// 排队并发送一帧。
+    /// 排队并发送一帧，并说清这一帧到底送出去没有。
     ///
-    /// - Returns: false 表示连接已经关了，这帧没发出去（调用方要自己兜住，别静默丢）。
+    /// 以前这里返回 true/false，true 里混着「只是排队」这种情况，
+    /// 上层拿它记账就会把排队算成送到了（票 #51 第 6 条）。
+    /// 现在是三态：.delivered 才是真的送上线；.queued 是还在排队；
+    /// .rejected 是连接关了、这帧没送出去（调用方要自己兜住，别静默丢）。
     @discardableResult
-    public func send(frame: String) -> Bool {
+    public func send(frame: String) -> FrameOutcome {
         lock.lock()
         if closed {
             lock.unlock()
-            return false
+            return .rejected
         }
         let ready = opened
         if !ready {
@@ -206,8 +224,16 @@ public final class TerminalStreamSession: NSObject, URLSessionWebSocketDelegate,
         lock.unlock()
         if ready {
             deliver(frame)
+            return .delivered
         }
-        return true
+        return .queued
+    }
+
+    /// 排队中、还没送出去的帧数（握手完成前发出去的帧会先落在这里）。
+    public var pendingFrameCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return pendingFrames.count
     }
 
     /// 真发一帧（串行队列，保证顺序）。

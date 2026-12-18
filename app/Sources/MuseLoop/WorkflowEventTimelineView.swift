@@ -7,10 +7,21 @@ import MuseLoopKit
 /// 服务端声明的缺口单独画成一条标记，写清楚缺了几条、在哪一段、为什么。
 struct WorkflowEventTimelineView: View {
     @ObservedObject var model: WorkflowEventTimelineModel
+    /// 选中一条事件时的回调（联动显示那一步的终端，票 B13）。
+    var onSelectEvent: ((CAOWorkflowEvent) -> Void)?
+    /// 当前选中的事件序号（选中的那条高亮）。
+    var selectedEventSeq: Int?
     private let palette: BrandPalette
 
-    init(model: WorkflowEventTimelineModel, palette: BrandPalette? = nil) {
+    init(
+        model: WorkflowEventTimelineModel,
+        palette: BrandPalette? = nil,
+        onSelectEvent: ((CAOWorkflowEvent) -> Void)? = nil,
+        selectedEventSeq: Int? = nil
+    ) {
         self.model = model
+        self.onSelectEvent = onSelectEvent
+        self.selectedEventSeq = selectedEventSeq
         self.palette = palette ?? (try? BrandPalette.loadFromBundledResources()) ?? BrandPalette(hexes: [:])
     }
 
@@ -45,6 +56,9 @@ struct WorkflowEventTimelineView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(palette.color(for: .brandBlue))
             }
+            Text("点一条事件看它的步骤终端")
+                .font(.system(size: 10))
+                .foregroundColor(palette.color(for: .muted))
             Spacer()
             Button("刷新") {
                 model.refresh()
@@ -93,7 +107,8 @@ struct WorkflowEventTimelineView: View {
 
     /// 一个事件：序号、时间、类型、步骤、状态、失败原因。
     private func eventRow(_ event: CAOWorkflowEvent) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        let isSelected = selectedEventSeq == event.seq
+        return HStack(alignment: .top, spacing: 8) {
             Text(String(event.seq))
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
@@ -138,7 +153,11 @@ struct WorkflowEventTimelineView: View {
             }
         }
         .padding(6)
-        .background(palette.color(for: .white))
+        .background(palette.color(for: isSelected ? .canvas : .white))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            onSelectEvent?(event)
+        }
     }
 
     /// 服务端声明的缺口：单独一条标记，写清楚缺了什么。
