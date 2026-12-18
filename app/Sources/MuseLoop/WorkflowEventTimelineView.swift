@@ -45,10 +45,10 @@ struct WorkflowEventTimelineView: View {
             Text(L10n.s("Event timeline"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text(L10n.s("Event ") + String(model.eventCount))
+            Text(L10n.s("Event ") + model.eventCount.formatted(.number))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
-            Text(L10n.s("Gap ") + String(model.gapCount))
+            Text(L10n.s("Gap ") + model.gapCount.formatted(.number))
                 .font(.system(size: 11, weight: model.gapCount > 0 ? .semibold : .regular))
                 .foregroundColor(palette.color(for: model.gapCount > 0 ? .ink : .muted))
             if model.isFollowing {
@@ -109,7 +109,7 @@ struct WorkflowEventTimelineView: View {
     private func eventRow(_ event: CAOWorkflowEvent) -> some View {
         let isSelected = selectedEventSeq == event.seq
         return HStack(alignment: .top, spacing: 8) {
-            Text(String(event.seq))
+            Text(event.seq.formatted(.number))
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundColor(palette.color(for: .muted))
                 .frame(width: 28, alignment: .trailing)
@@ -124,7 +124,7 @@ struct WorkflowEventTimelineView: View {
                             .foregroundColor(palette.color(for: .muted))
                     }
                     if let attempt = event.attempt {
-                        Text(L10n.s("Step  #2") + String(attempt) + L10n.s(" times"))
+                        Text(L10n.s("Step  #2") + attempt.formatted(.number) + L10n.s(" times"))
                             .font(.system(size: 10))
                             .foregroundColor(palette.color(for: .muted))
                     }

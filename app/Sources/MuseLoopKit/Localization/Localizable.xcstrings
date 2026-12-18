@@ -75,7 +75,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": " (it cannot be assembled yet — see the highlighted fields below)"
+            "value": " (it cannot be assembled yet; see the highlighted fields below)"
           }
         },
         "zh-Hans": {
@@ -630,23 +630,6 @@
         }
       }
     },
-    " items": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-US": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " items"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " 条"
-          }
-        }
-      }
-    },
     " lines)": {
       "extractionState": "manual",
       "localizations": {
@@ -660,23 +643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": " 行）"
-          }
-        }
-      }
-    },
-    " live workers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-US": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " live workers"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " 个活着的 worker"
           }
         }
       }
@@ -1038,23 +1004,6 @@
         }
       }
     },
-    " workers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-US": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " workers"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " 个 worker"
-          }
-        }
-      }
-    },
     " | ": {
       "extractionState": "manual",
       "localizations": {
@@ -1157,6 +1106,91 @@
         }
       }
     },
+    "%d item": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d item"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 条"
+          }
+        }
+      }
+    },
+    "%d items": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d items"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 条"
+          }
+        }
+      }
+    },
+    "%d live worker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d live worker"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 个活着的 worker"
+          }
+        }
+      }
+    },
+    "%d live workers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d live workers"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 个活着的 worker"
+          }
+        }
+      }
+    },
+    "%d step": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d step"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 步"
+          }
+        }
+      }
+    },
     "%d steps": {
       "extractionState": "manual",
       "localizations": {
@@ -1170,6 +1204,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%d 步"
+          }
+        }
+      }
+    },
+    "%d worker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d worker"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 个 worker"
+          }
+        }
+      }
+    },
+    "%d workers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d workers"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 个 worker"
           }
         }
       }
@@ -1299,7 +1367,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "). Once deleted it cannot be found again — the server keeps no backup."
+            "value": "). Once deleted it cannot be found again. The server keeps no backup."
           }
         },
         "zh-Hans": {
@@ -1894,7 +1962,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "After installing press Re-check — MuseLoop continues from there."
+            "value": "After installing press Re-check. MuseLoop continues from there."
           }
         },
         "zh-Hans": {
@@ -1911,7 +1979,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "After signing in press Re-check — MuseLoop then goes straight to the main interface."
+            "value": "After signing in press Re-check. MuseLoop then goes straight to the main interface."
           }
         },
         "zh-Hans": {
@@ -2234,7 +2302,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto configuration does not invent values for you — it needs your real ones"
+            "value": "Auto configuration does not invent values for you. It needs your real ones"
           }
         },
         "zh-Hans": {
@@ -2251,7 +2319,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto configuration does not invent values for you — it needs your real ones: "
+            "value": "Auto configuration does not invent values for you. It needs your real ones: "
           }
         },
         "zh-Hans": {
@@ -2438,7 +2506,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "CAO has no terminal at all — create a session first"
+            "value": "CAO has no terminal at all. Create a session first"
           }
         },
         "zh-Hans": {
@@ -3050,7 +3118,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cannot read the server schema — falling back to the minimal form"
+            "value": "Cannot read the server schema. Falling back to the minimal form"
           }
         },
         "zh-Hans": {
@@ -3084,7 +3152,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cannot read the spec of this workflow — the call type on the graph is unknown: "
+            "value": "Cannot read the spec of this workflow. The call type on the graph is unknown: "
           }
         },
         "zh-Hans": {
@@ -5441,6 +5509,23 @@
         }
       }
     },
+    "Error details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失败信封"
+          }
+        }
+      }
+    },
     "Error output": {
       "extractionState": "manual",
       "localizations": {
@@ -6093,7 +6178,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "Failed to read the CAO list — the menu bar keeps the previous value: "
+            "value": "Failed to read the CAO list. The menu bar keeps the previous value: "
           }
         },
         "zh-Hans": {
@@ -6372,23 +6457,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "失败："
-          }
-        }
-      }
-    },
-    "Failure envelope": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-US": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Failure envelope"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "失败信封"
           }
         }
       }
@@ -9249,23 +9317,6 @@
         }
       }
     },
-    "Orchestrator → %d steps": {
-      "extractionState": "manual",
-      "localizations": {
-        "en-US": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Orchestrator → %d steps"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "编排器 → %d 步"
-          }
-        }
-      }
-    },
     "Original document (this is what gets stored back into CAO)": {
       "extractionState": "manual",
       "localizations": {
@@ -11720,7 +11771,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "Run the command below in the terminal to sign in. MuseLoop neither reads nor writes any key files — you have to sign in yourself."
+            "value": "Run the command below in the terminal to sign in. MuseLoop neither reads nor writes any key files. You have to sign in yourself."
           }
         },
         "zh-Hans": {
@@ -11805,7 +11856,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "Running — operate it directly with the keyboard"
+            "value": "Running. Operate it directly with the keyboard"
           }
         },
         "zh-Hans": {
@@ -13261,6 +13312,23 @@
         }
       }
     },
+    "Steps in the orchestrator: %d": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steps in the orchestrator: %d"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编排器 → %d 步"
+          }
+        }
+      }
+    },
     "Steps that differ ": {
       "extractionState": "manual",
       "localizations": {
@@ -13301,7 +13369,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "Still reading the schema — fill this in once it is done."
+            "value": "Still reading the schema. Fill this in once it is done."
           }
         },
         "zh-Hans": {
@@ -13658,7 +13726,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "The body text uses these placeholders — should they become parameters?"
+            "value": "The body text uses these placeholders. Should they become parameters?"
           }
         },
         "zh-Hans": {
@@ -13811,7 +13879,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "The codex executable was not found — entering the installation guide"
+            "value": "The codex executable was not found. Entering the installation guide"
           }
         },
         "zh-Hans": {
@@ -14236,7 +14304,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "The input arguments changed, so the pending plan is void — run it again"
+            "value": "The input arguments changed, so the pending plan is void. Run it again"
           }
         },
         "zh-Hans": {
@@ -14967,7 +15035,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "The validation failed — fix the errors highlighted below before saving."
+            "value": "The validation failed. Fix the errors highlighted below before saving."
           }
         },
         "zh-Hans": {
@@ -14984,7 +15052,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "The validation failed — fix the highlighted fields before saving."
+            "value": "The validation failed. Fix the highlighted fields before saving."
           }
         },
         "zh-Hans": {
@@ -15409,7 +15477,7 @@
         "en-US": {
           "stringUnit": {
             "state": "translated",
-            "value": "This run has not finished yet — the result comes afterwards."
+            "value": "This run has not finished yet. The result comes afterwards."
           }
         },
         "zh-Hans": {

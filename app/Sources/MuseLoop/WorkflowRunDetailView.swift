@@ -309,7 +309,7 @@ struct WorkflowRunDetailView: View {
                 }
                 if let envelope = result.failureEnvelope {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.s("Failure envelope"))
+                        Text(L10n.s("Error details"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(palette.color(for: .ink))
                         if let kind = envelope.errorKindDisplayName {
@@ -381,7 +381,7 @@ struct WorkflowRunDetailView: View {
 
     private func stepSection(detail: CAOWorkflowRunDetail) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.s("Step (") + String(detail.steps.count) + L10n.s(") #2"))
+            Text(L10n.s("Step (") + detail.steps.count.formatted(.number) + L10n.s(") #2"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if detail.steps.isEmpty {

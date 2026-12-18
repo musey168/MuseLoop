@@ -66,7 +66,7 @@ final class FleetWorkerModel: ObservableObject {
         self.run {
             let workers = try operations.listWorkers()
             return Outcome(
-                message: L10n.s("Read  #2") + workers.count.formatted(.number) + L10n.s(" workers"),
+                message: L10n.s("Read  #2") + L10n.plural(workers.count, "%d worker", "%d workers"),
                 detail: nil,
                 workers: workers
             )

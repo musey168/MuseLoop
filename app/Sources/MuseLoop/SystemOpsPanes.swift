@@ -22,7 +22,7 @@ struct SystemInfoPane: View {
                 VStack(alignment: .leading, spacing: 2) {
                     infoRow(L10n.s("Database path"), info.databasePath)
                     infoRow("CAO session", info.sessionID)
-                    infoRow(L10n.s("Active terminal"), info.activeTerminals.map { String($0) })
+                    infoRow(L10n.s("Active terminal"), info.activeTerminals.map { $0.formatted(.number) })
                     infoRow(L10n.s("CAO version"), info.version)
                 }
                 Text(info.raw)

@@ -54,7 +54,7 @@ struct WorkflowFlowView: View {
             Text(L10n.s("Flow chart"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
-            Text(L10n.f("Orchestrator → %d steps", graph.stepNodes.count))
+            Text(L10n.f("Steps in the orchestrator: %d", graph.stepNodes.count))
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             Spacer()

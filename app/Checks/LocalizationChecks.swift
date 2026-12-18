@@ -99,6 +99,18 @@ enum LocalizationChecks {
             try require(placeholder.isEmpty, "占位符会直接露在界面上：" + placeholder.prefix(10).joined(separator: ", "))
         }
 
+        runner.check("英文复数：1 用单数，其余用复数") {
+            let one = L10n.plural(1, "%d item", "%d items")
+            let many = L10n.plural(2, "%d item", "%d items")
+            if L10n.language == "en" {
+                try requireEqual(one, "1 item", "英文单数")
+                try requireEqual(many, "2 items", "英文复数")
+            } else {
+                try requireEqual(one, "1 条", "中文单数")
+                try requireEqual(many, "2 条", "中文复数")
+            }
+        }
+
         runner.check("String Catalog 被打包成 .lproj，运行时取得到译文") {
             let bundle = MuseLoopResources.bundle
             let localizations = bundle.localizations
@@ -350,6 +362,7 @@ enum LocalizationChecks {
     }
 
     /// 代码里用到的 L10n key。
+    /// 代码里用到的 L10n key。
     static func collectKeyUsage(sources: [URL]) -> KeyUsage {
         var usage = KeyUsage()
         for file in sources {
@@ -358,41 +371,94 @@ enum LocalizationChecks {
             while let found = text.range(of: "L10n.", range: search..<text.endIndex) {
                 search = found.upperBound
                 let rest = text[found.upperBound...]
+                // s 是普通文案；f 与 plural 的参数是带占位符的文案。
                 let isFormat = rest.hasPrefix("f(")
-                guard rest.hasPrefix("s(") || isFormat else { continue }
-                var characters = Array(rest.dropFirst(2))
-                guard characters.first == quote else { continue }
-                characters.removeFirst()
-                var key = ""
-                var index = 0
-                while index < characters.count {
-                    let character = characters[index]
-                    if character == backslash {
-                        // 按 Swift 字面量的规则解义，取到的就是运行时的 key。
-                        if index + 1 < characters.count {
-                            let escaped = characters[index + 1]
-                            switch escaped {
-                            case "n": key.append(newline)
-                            case "t": key.append(tab)
-                            case "r": key.append(Character(UnicodeScalar(13)!))
-                            case "\\": key.append(backslash)
-                            case "\"": key.append(quote)
-                            default: key.append(escaped)
-                            }
-                        }
-                        index += 2
-                        continue
-                    }
-                    if character == quote { break }
-                    key.append(character)
-                    index += 1
-                }
-                if !key.isEmpty {
+                let isPlural = rest.hasPrefix("plural(")
+                guard rest.hasPrefix("s(") || isFormat || isPlural else { continue }
+                let arguments = callArguments(String(rest))
+                for key in stringLiterals(in: arguments) where !key.isEmpty {
                     usage.keys.insert(key)
-                    if isFormat { usage.formatKeys.insert(key) }
+                    if isFormat || isPlural { usage.formatKeys.insert(key) }
                 }
             }
         }
         return usage
+    }
+
+    /// 取一次调用的参数部分（配平括号里的内容）。
+    /// 取一次调用的参数部分（配平括号里的内容；字符串里的括号不算）。
+    static func callArguments(_ text: String) -> String {
+        var depth = 0
+        var index = text.startIndex
+        var inString = false
+        while index < text.endIndex {
+            let character = text[index]
+            if inString {
+                if character == backslash {
+                    index = text.index(after: index)
+                    if index < text.endIndex { index = text.index(after: index) }
+                    continue
+                }
+                if character == quote { inString = false }
+                index = text.index(after: index)
+                continue
+            }
+            if character == quote {
+                inString = true
+                index = text.index(after: index)
+                continue
+            }
+            if character == "(" {
+                depth += 1
+                index = text.index(after: index)
+                continue
+            }
+            if character == ")" {
+                depth -= 1
+                index = text.index(after: index)
+                if depth == 0 { return String(text[text.startIndex..<index]) }
+                continue
+            }
+            index = text.index(after: index)
+        }
+        return text
+    }
+
+    /// 取一段文本里的所有字符串字面量，按 Swift 字面量的规则解义。
+    /// 取一段文本里的所有字符串字面量，按 Swift 字面量的规则解义。
+    static func stringLiterals(in text: String) -> [String] {
+        var result: [String] = []
+        var index = text.startIndex
+        while index < text.endIndex {
+            guard text[index] == quote else {
+                index = text.index(after: index)
+                continue
+            }
+            var key = ""
+            index = text.index(after: index)
+            while index < text.endIndex {
+                let character = text[index]
+                if character == backslash {
+                    let next = text.index(after: index)
+                    guard next < text.endIndex else { break }
+                    switch text[next] {
+                    case "n": key.append(newline)
+                    case "t": key.append(tab)
+                    case "r": key.append(Character(UnicodeScalar(13)!))
+                    case "\\": key.append(backslash)
+                    case "\"": key.append(quote)
+                    default: key.append(text[next])
+                    }
+                    index = text.index(after: next)
+                    continue
+                }
+                if character == quote { break }
+                key.append(character)
+                index = text.index(after: index)
+            }
+            if index < text.endIndex { index = text.index(after: index) }
+            result.append(key)
+        }
+        return result
     }
 }

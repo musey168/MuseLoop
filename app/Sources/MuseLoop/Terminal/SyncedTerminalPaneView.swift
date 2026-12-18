@@ -143,7 +143,7 @@ struct SyncedTerminalPaneView: View {
     /// 事件带了那一刻的字节窗口：显示那一段输出。
     private func offsetWindowSection(start: Int, length: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: L10n.s("Shows the output at the moment the event happened (bytes ") + String(start) + "–" + String(start + length) + L10n.s("). "))
+            Text(verbatim: L10n.s("Shows the output at the moment the event happened (bytes ") + start.formatted(.number) + "–" + (start + length).formatted(.number) + L10n.s("). "))
                 .font(.system(size: 10))
                 .foregroundColor(palette.color(for: .muted))
                 .fixedSize(horizontal: false, vertical: true)

@@ -135,9 +135,9 @@ struct TaskDeliveryView: View {
 
     /// 预设条数：本地与站点只读分开说。
     private var presetCountText: String {
-        let local = model.presets.isEmpty ? L10n.s("No local preset yet") : L10n.s("Local ") + model.presets.count.formatted(.number) + L10n.s(" items")
+        let local = model.presets.isEmpty ? L10n.s("No local preset yet") : L10n.s("Local ") + L10n.plural(model.presets.count, "%d item", "%d items")
         guard !model.sitePresets.isEmpty else { return local }
-        return local + L10n.s(", site read-only ") + model.sitePresets.count.formatted(.number) + L10n.s(" items")
+        return local + L10n.s(", site read-only ") + L10n.plural(model.sitePresets.count, "%d item", "%d items")
     }
 
     /// 存新预设的一行：名字 + 保存 / 取消。

@@ -294,7 +294,7 @@ struct WorkflowListView: View {
                 .font(.system(size: 11))
                 .foregroundColor(palette.color(for: .muted))
             if let steps = workflow.stepCount {
-                Text(L10n.f("%d steps", steps))
+                Text(L10n.plural(steps, "%d step", "%d steps"))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }

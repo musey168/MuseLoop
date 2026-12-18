@@ -9,7 +9,7 @@
 /*  (empty) */
 " (empty)" = " (empty)";
 /*  (it cannot be assembled yet — see the highlighted fields below) */
-" (it cannot be assembled yet — see the highlighted fields below)" = " (it cannot be assembled yet — see the highlighted fields below)";
+" (it cannot be assembled yet — see the highlighted fields below)" = " (it cannot be assembled yet; see the highlighted fields below)";
 /*  (none) */
 " (none)" = " (none)";
 /*  (not installed) */
@@ -74,12 +74,8 @@
 " input declaration, you can fill it in yourself: " = " input declaration, you can fill it in yourself: ";
 /*  is the current terminal, not the one at the moment the event happened. */
 " is the current terminal, not the one at the moment the event happened." = " is the current terminal, not the one at the moment the event happened.";
-/*  items */
-" items" = " items";
 /*  lines) */
 " lines)" = " lines)";
-/*  live workers */
-" live workers" = " live workers";
 /*  ms */
 " ms" = " ms";
 /*  pane */
@@ -122,8 +118,6 @@
 " to make your own copy: the name in the frontmatter is changed to the new name." = " to make your own copy: the name in the frontmatter is changed to the new name.";
 /*  was not deleted */
 " was not deleted" = " was not deleted";
-/*  workers */
-" workers" = " workers";
 /*  |  */
 " | " = " | ";
 /*  · relation  */
@@ -136,8 +130,22 @@
 "%@ could not be started again: %@" = "%@ could not be started again: %@";
 /* %@ was started again */
 "%@ was started again" = "%@ was started again";
+/* %d item */
+"%d item" = "%d item";
+/* %d items */
+"%d items" = "%d items";
+/* %d live worker */
+"%d live worker" = "%d live worker";
+/* %d live workers */
+"%d live workers" = "%d live workers";
+/* %d step */
+"%d step" = "%d step";
 /* %d steps */
 "%d steps" = "%d steps";
+/* %d worker */
+"%d worker" = "%d worker";
+/* %d workers */
+"%d workers" = "%d workers";
 /* ( */
 "(" = "(";
 /* ) */
@@ -153,7 +161,7 @@
 /* ).  */
 "). " = "). ";
 /* ). Once deleted it cannot be found again — the server keeps no backup. */
-"). Once deleted it cannot be found again — the server keeps no backup." = "). Once deleted it cannot be found again — the server keeps no backup.";
+"). Once deleted it cannot be found again — the server keeps no backup." = "). Once deleted it cannot be found again. The server keeps no backup.";
 /* ). The deletion cannot be undone. */
 "). The deletion cannot be undone." = "). The deletion cannot be undone.";
 /* ,  */
@@ -223,9 +231,9 @@
 /* Advanced fields ( */
 "Advanced fields (" = "Advanced fields (";
 /* After installing press Re-check — MuseLoop continues from there. */
-"After installing press Re-check — MuseLoop continues from there." = "After installing press Re-check — MuseLoop continues from there.";
+"After installing press Re-check — MuseLoop continues from there." = "After installing press Re-check. MuseLoop continues from there.";
 /* After signing in press Re-check — MuseLoop then goes straight to the main interface. */
-"After signing in press Re-check — MuseLoop then goes straight to the main interface." = "After signing in press Re-check — MuseLoop then goes straight to the main interface.";
+"After signing in press Re-check — MuseLoop then goes straight to the main interface." = "After signing in press Re-check. MuseLoop then goes straight to the main interface.";
 /* Agent directories */
 "Agent directories" = "Agent directories";
 /* Agent directory disabled state */
@@ -263,9 +271,9 @@
 /* Artifacts */
 "Artifacts" = "Artifacts";
 /* Auto configuration does not invent values for you — it needs your real ones */
-"Auto configuration does not invent values for you — it needs your real ones" = "Auto configuration does not invent values for you — it needs your real ones";
+"Auto configuration does not invent values for you — it needs your real ones" = "Auto configuration does not invent values for you. It needs your real ones";
 /* Auto configuration does not invent values for you — it needs your real ones:  */
-"Auto configuration does not invent values for you — it needs your real ones: " = "Auto configuration does not invent values for you — it needs your real ones: ";
+"Auto configuration does not invent values for you — it needs your real ones: " = "Auto configuration does not invent values for you. It needs your real ones: ";
 /* Back to the first event */
 "Back to the first event" = "Back to the first event";
 /* Baseline */
@@ -287,7 +295,7 @@
 /* CAO has no other run to compare with */
 "CAO has no other run to compare with" = "CAO has no other run to compare with";
 /* CAO has no terminal at all — create a session first */
-"CAO has no terminal at all — create a session first" = "CAO has no terminal at all — create a session first";
+"CAO has no terminal at all — create a session first" = "CAO has no terminal at all. Create a session first";
 /* CAO has no terminal at all, so no task can be sent */
 "CAO has no terminal at all, so no task can be sent" = "CAO has no terminal at all, so no task can be sent";
 /* CAO loads skills from these directories. The global skill directory is fixed by the server and is read-only. */
@@ -359,11 +367,11 @@
 /* Cannot read the run details */
 "Cannot read the run details" = "Cannot read the run details";
 /* Cannot read the server schema — falling back to the minimal form */
-"Cannot read the server schema — falling back to the minimal form" = "Cannot read the server schema — falling back to the minimal form";
+"Cannot read the server schema — falling back to the minimal form" = "Cannot read the server schema. Falling back to the minimal form";
 /* Cannot read the spec of this workflow */
 "Cannot read the spec of this workflow" = "Cannot read the spec of this workflow";
 /* Cannot read the spec of this workflow — the call type on the graph is unknown:  */
-"Cannot read the spec of this workflow — the call type on the graph is unknown: " = "Cannot read the spec of this workflow — the call type on the graph is unknown: ";
+"Cannot read the spec of this workflow — the call type on the graph is unknown: " = "Cannot read the spec of this workflow. The call type on the graph is unknown: ";
 /* Cannot read the template list */
 "Cannot read the template list" = "Cannot read the template list";
 /* Change agent description */
@@ -640,6 +648,8 @@
 "Environment variables" = "Environment variables";
 /* Error */
 "Error" = "Error";
+/* Error details */
+"Error details" = "Error details";
 /* Error output */
 "Error output" = "Error output";
 /* Event  */
@@ -717,7 +727,7 @@
 /* Failed to read the CAO flow list:  */
 "Failed to read the CAO flow list: " = "Failed to read the CAO flow list: ";
 /* Failed to read the CAO list — the menu bar keeps the previous value:  */
-"Failed to read the CAO list — the menu bar keeps the previous value: " = "Failed to read the CAO list — the menu bar keeps the previous value: ";
+"Failed to read the CAO list — the menu bar keeps the previous value: " = "Failed to read the CAO list. The menu bar keeps the previous value: ";
 /* Failed to read the CAO memory list:  */
 "Failed to read the CAO memory list: " = "Failed to read the CAO memory list: ";
 /* Failed to read the CAO plugin list:  */
@@ -750,8 +760,6 @@
 "Failed to save the profile: " = "Failed to save the profile: ";
 /* Failed:  */
 "Failed: " = "Failed: ";
-/* Failure envelope */
-"Failure envelope" = "Failure envelope";
 /* Failure reason */
 "Failure reason" = "Failure reason";
 /* Fields come from the server schema */
@@ -1088,8 +1096,6 @@
 "Operation failed" = "Operation failed";
 /* Operations */
 "Operations" = "Operations";
-/* Orchestrator → %d steps */
-"Orchestrator → %d steps" = "Orchestrator → %d steps";
 /* Original document (this is what gets stored back into CAO) */
 "Original document (this is what gets stored back into CAO)" = "Original document (this is what gets stored back into CAO)";
 /* Original file text (read-only) */
@@ -1379,7 +1385,7 @@
 /* Run result */
 "Run result" = "Run result";
 /* Run the command below in the terminal to sign in. MuseLoop neither reads nor writes any key files — you have to sign in yourself. */
-"Run the command below in the terminal to sign in. MuseLoop neither reads nor writes any key files — you have to sign in yourself." = "Run the command below in the terminal to sign in. MuseLoop neither reads nor writes any key files — you have to sign in yourself.";
+"Run the command below in the terminal to sign in. MuseLoop neither reads nor writes any key files — you have to sign in yourself." = "Run the command below in the terminal to sign in. MuseLoop neither reads nor writes any key files. You have to sign in yourself.";
 /* Run with these inputs */
 "Run with these inputs" = "Run with these inputs";
 /* Running */
@@ -1389,7 +1395,7 @@
 /* Running with inputs… */
 "Running with inputs…" = "Running with inputs…";
 /* Running — operate it directly with the keyboard */
-"Running — operate it directly with the keyboard" = "Running — operate it directly with the keyboard";
+"Running — operate it directly with the keyboard" = "Running. Operate it directly with the keyboard";
 /* Running… */
 "Running…" = "Running…";
 /* Running… #2 */
@@ -1560,12 +1566,14 @@
 "Step terminal" = "Step terminal";
 /* Step terminal status:  */
 "Step terminal status: " = "Step terminal status: ";
+/* Steps in the orchestrator: %d */
+"Steps in the orchestrator: %d" = "Steps in the orchestrator: %d";
 /* Steps that differ  */
 "Steps that differ " = "Steps that differ ";
 /* Still empty:  */
 "Still empty: " = "Still empty: ";
 /* Still reading the schema — fill this in once it is done. */
-"Still reading the schema — fill this in once it is done." = "Still reading the schema — fill this in once it is done.";
+"Still reading the schema — fill this in once it is done." = "Still reading the schema. Fill this in once it is done.";
 /* Still waiting for the run details of this step (this fills in as soon as they are read). */
 "Still waiting for the run details of this step (this fills in as soon as they are read)." = "Still waiting for the run details of this step (this fills in as soon as they are read).";
 /* Stopped */
@@ -1607,7 +1615,7 @@
 /* Terminals that will disappear:  */
 "Terminals that will disappear: " = "Terminals that will disappear: ";
 /* The body text uses these placeholders — should they become parameters? */
-"The body text uses these placeholders — should they become parameters?" = "The body text uses these placeholders — should they become parameters?";
+"The body text uses these placeholders — should they become parameters?" = "The body text uses these placeholders. Should they become parameters?";
 /* The broker address is unknown */
 "The broker address is unknown" = "The broker address is unknown";
 /* The cao-server is up but has no profile at all. Install one from a template, or create one directly. */
@@ -1625,7 +1633,7 @@
 /* The codex CLI must be runnable from PATH; the app only reads its exit code and never touches its config files */
 "The codex CLI must be runnable from PATH; the app only reads its exit code and never touches its config files" = "The codex CLI must be runnable from PATH; the app only reads its exit code and never touches its config files";
 /* The codex executable was not found — entering the installation guide */
-"The codex executable was not found — entering the installation guide" = "The codex executable was not found — entering the installation guide";
+"The codex executable was not found — entering the installation guide" = "The codex executable was not found. Entering the installation guide";
 /* The command failed:  */
 "The command failed: " = "The command failed: ";
 /* The command finished: exit code  */
@@ -1675,7 +1683,7 @@
 /* The index has no workflow */
 "The index has no workflow" = "The index has no workflow";
 /* The input arguments changed, so the pending plan is void — run it again */
-"The input arguments changed, so the pending plan is void — run it again" = "The input arguments changed, so the pending plan is void — run it again";
+"The input arguments changed, so the pending plan is void — run it again" = "The input arguments changed, so the pending plan is void. Run it again";
 /* The last position is not visible on the current screen, so it is not restored */
 "The last position is not visible on the current screen, so it is not restored" = "The last position is not visible on the current screen, so it is not restored";
 /* The last refresh did not succeed ( */
@@ -1761,9 +1769,9 @@
 /* The text and the return key are sent in two frames with 2 seconds in between (measured constraint: a single combined frame is not submitted) */
 "The text and the return key are sent in two frames with 2 seconds in between (measured constraint: a single combined frame is not submitted)" = "The text and the return key are sent in two frames with 2 seconds in between (measured constraint: a single combined frame is not submitted)";
 /* The validation failed — fix the errors highlighted below before saving. */
-"The validation failed — fix the errors highlighted below before saving." = "The validation failed — fix the errors highlighted below before saving.";
+"The validation failed — fix the errors highlighted below before saving." = "The validation failed. Fix the errors highlighted below before saving.";
 /* The validation failed — fix the highlighted fields before saving. */
-"The validation failed — fix the highlighted fields before saving." = "The validation failed — fix the highlighted fields before saving.";
+"The validation failed — fix the highlighted fields before saving." = "The validation failed. Fix the highlighted fields before saving.";
 /* The window lifecycle probe finished */
 "The window lifecycle probe finished" = "The window lifecycle probe finished";
 /* The window self-check finished */
@@ -1813,7 +1821,7 @@
 /* This run has no step record (a script run drives its own steps) */
 "This run has no step record (a script run drives its own steps)" = "This run has no step record (a script run drives its own steps)";
 /* This run has not finished yet — the result comes afterwards. */
-"This run has not finished yet — the result comes afterwards." = "This run has not finished yet — the result comes afterwards.";
+"This run has not finished yet — the result comes afterwards." = "This run has not finished yet. The result comes afterwards.";
 /* This section has no output. */
 "This section has no output." = "This section has no output.";
 /* This server route requires the admin scope (cao:admin); without it the server answers 403. */

@@ -48,8 +48,8 @@ struct MemoryGraphView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if model.nodes.count > 0 {
-                Text(L10n.s("Node ") + String(model.nodes.count)
-                     + L10n.s(" · relation ") + String(model.edges.count))
+                Text(L10n.s("Node ") + model.nodes.count.formatted(.number)
+                     + L10n.s(" · relation ") + model.edges.count.formatted(.number))
                     .font(.system(size: 11))
                     .foregroundColor(palette.color(for: .muted))
             }
@@ -241,7 +241,7 @@ struct MemoryGraphView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if model.droppedEdgeCount > 0 {
-                Text(L10n.s(" has ") + String(model.droppedEdgeCount)
+                Text(L10n.s(" has ") + model.droppedEdgeCount.formatted(.number)
                      + L10n.s(" relations point at memories outside the list, so they are not drawn on the graph."))
                     .font(.system(size: 10))
                     .foregroundColor(palette.color(for: .muted))

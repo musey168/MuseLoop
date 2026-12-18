@@ -74,12 +74,8 @@
 " input declaration, you can fill it in yourself: " = " 的输入声明，可以自己填：";
 /*  is the current terminal, not the one at the moment the event happened. */
 " is the current terminal, not the one at the moment the event happened." = " 现在的终端，不是事件发生那一刻的。";
-/*  items */
-" items" = " 条";
 /*  lines) */
 " lines)" = " 行）";
-/*  live workers */
-" live workers" = " 个活着的 worker";
 /*  ms */
 " ms" = " 毫秒";
 /*  pane */
@@ -122,8 +118,6 @@
 " to make your own copy: the name in the frontmatter is changed to the new name." = " 复制成一份自己的：frontmatter 里的 name 会改成新名字。";
 /*  was not deleted */
 " was not deleted" = " 没有被删掉";
-/*  workers */
-" workers" = " 个 worker";
 /*  |  */
 " | " = "｜";
 /*  · relation  */
@@ -136,8 +130,22 @@
 "%@ could not be started again: %@" = "%@ 重新拉起失败：%@";
 /* %@ was started again */
 "%@ was started again" = "%@ 已重新拉起";
+/* %d item */
+"%d item" = "%d 条";
+/* %d items */
+"%d items" = "%d 条";
+/* %d live worker */
+"%d live worker" = "%d 个活着的 worker";
+/* %d live workers */
+"%d live workers" = "%d 个活着的 worker";
+/* %d step */
+"%d step" = "%d 步";
 /* %d steps */
 "%d steps" = "%d 步";
+/* %d worker */
+"%d worker" = "%d 个 worker";
+/* %d workers */
+"%d workers" = "%d 个 worker";
 /* ( */
 "(" = "（";
 /* ) */
@@ -640,6 +648,8 @@
 "Environment variables" = "环境变量";
 /* Error */
 "Error" = "错误";
+/* Error details */
+"Error details" = "失败信封";
 /* Error output */
 "Error output" = "错误输出";
 /* Event  */
@@ -750,8 +760,6 @@
 "Failed to save the profile: " = "保存 profile 失败：";
 /* Failed:  */
 "Failed: " = "失败：";
-/* Failure envelope */
-"Failure envelope" = "失败信封";
 /* Failure reason */
 "Failure reason" = "失败原因";
 /* Fields come from the server schema */
@@ -1088,8 +1096,6 @@
 "Operation failed" = "操作失败";
 /* Operations */
 "Operations" = "运维";
-/* Orchestrator → %d steps */
-"Orchestrator → %d steps" = "编排器 → %d 步";
 /* Original document (this is what gets stored back into CAO) */
 "Original document (this is what gets stored back into CAO)" = "原始文档（要存回 CAO 的就是它）";
 /* Original file text (read-only) */
@@ -1560,6 +1566,8 @@
 "Step terminal" = "步骤终端";
 /* Step terminal status:  */
 "Step terminal status: " = "步骤终端状态：";
+/* Steps in the orchestrator: %d */
+"Steps in the orchestrator: %d" = "编排器 → %d 步";
 /* Steps that differ  */
 "Steps that differ " = "有差别的步骤 ";
 /* Still empty:  */

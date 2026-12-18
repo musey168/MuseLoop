@@ -55,4 +55,11 @@ public enum L10n {
     public static func f(_ key: String, _ arguments: CVarArg...) -> String {
         String(format: s(key), arguments: arguments)
     }
+
+    /// 英文的复数：数量是 1 用单数，其余用复数。
+    ///
+    /// 两条文案在目录里各存一条，中文没有单复数之分，译文写成同一句。
+    public static func plural(_ count: Int, _ singular: String, _ plural: String) -> String {
+        count == 1 ? f(singular, count) : f(plural, count)
+    }
 }

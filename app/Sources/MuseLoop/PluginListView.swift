@@ -216,7 +216,7 @@ struct PluginListView: View {
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                 } else {
-                    Text(String(plugin.affectedSessions.count) + L10n.s(" running terminals use the skills it provides: "))
+                    Text(plugin.affectedSessions.count.formatted(.number) + L10n.s(" running terminals use the skills it provides: "))
                         .font(.system(size: 11))
                         .foregroundColor(palette.color(for: .muted))
                     ForEach(plugin.affectedSessions) { session in

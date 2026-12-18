@@ -216,7 +216,7 @@ struct WorkflowEditorView: View {
     /// 步骤卡片。
     private var stepSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L10n.s("Step (") + String(model.draft.steps.count) + L10n.s(") #2"))
+            Text(L10n.s("Step (") + model.draft.steps.count.formatted(.number) + L10n.s(") #2"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(palette.color(for: .ink))
             if let message = model.fieldErrors["steps"] {

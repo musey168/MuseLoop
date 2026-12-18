@@ -96,10 +96,10 @@ struct FleetView: View {
                     .truncationMode(.middle)
             }
             HStack(spacing: 6) {
-                Text(String(status.live) + L10n.s(" live workers"))
+                Text(L10n.plural(status.live, "%d live worker", "%d live workers"))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(palette.color(for: .ink))
-                Text(String(status.cleanupPending) + L10n.s(" pending cleanup"))
+                Text(status.cleanupPending.formatted(.number) + L10n.s(" pending cleanup"))
                     .font(.system(size: 12))
                     .foregroundColor(palette.color(for: .muted))
             }
