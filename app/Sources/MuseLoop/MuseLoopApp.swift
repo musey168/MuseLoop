@@ -42,6 +42,19 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        // v5 三栏 SOLO 的离屏截图入口（赛马分支专用）：
+        // `--render-screens-v5 <输出目录>`。
+        if let screenIndex = CommandLine.arguments.firstIndex(of: "--render-screens-v5"),
+           screenIndex + 1 < CommandLine.arguments.count {
+            let outputPath = CommandLine.arguments[screenIndex + 1]
+            let application = NSApplication.shared
+            application.setActivationPolicy(.prohibited)
+            let summary = RaceV5Shots.run(
+                outputDirectory: URL(fileURLWithPath: outputPath)
+            )
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--state-cue-check") {
             let summary = StateCueSelfCheck.run()
             print(summary.json)
