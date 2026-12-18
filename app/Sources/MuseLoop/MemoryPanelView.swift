@@ -51,22 +51,51 @@ struct MemoryPanelView: View {
         // 删除是不可逆的：必须二次确认，确认框里写清删的是哪一条。
         .confirmationDialog(
             "删除这条记忆？",
-            isPresented: Binding(
-                get: { model.pendingDeletion != nil },
-                set: { if !$0 { model.cancelDeletion() } }
-            ),
+            isPresented: deletionDialogBinding,
             presenting: model.pendingDeletion
         ) { entry in
-            Button("删除 " + entry.key + "（不可恢复）", role: .destructive) {
+            Button(role: .destructive) {
                 model.confirmDeletion()
+            } label: {
+                Text(verbatim: Self.deletionButtonTitle(entry))
             }
-            Button("取消", role: .cancel) {
+            Button(role: .cancel) {
                 model.cancelDeletion()
+            } label: {
+                Text("取消")
             }
         } message: { entry in
-            Text("要删的是「" + entry.key + "」（" + entry.scopeDisplayName
-                + (entry.scopeID.map { " / " + $0 } ?? "") + "）。删掉就找不回来了，服务端不做备份。")
+            Text(verbatim: Self.deletionNotice(entry))
         }
+    }
+
+    /// 二次确认弹窗的开关：弹窗关掉就等于「取消删除」。
+    ///
+    /// 单独拎出来写：写在修饰符里会让类型检查器在一个已经很长的表达式里
+    /// 反复试各种重载（实测直接超时）。
+    private var deletionDialogBinding: Binding<Bool> {
+        Binding(
+            get: { model.pendingDeletion != nil },
+            set: { isPresented in
+                if !isPresented {
+                    model.cancelDeletion()
+                }
+            }
+        )
+    }
+
+    /// 确认框上那个危险按钮的标题：写清删的是哪一条、能不能恢复。
+    static func deletionButtonTitle(_ entry: CAOMemorySummary) -> String {
+        return "删除 " + entry.key + "（不可恢复）"
+    }
+
+    /// 确认框里的话：删的是哪一条（键 + 作用域）、删掉能不能恢复。
+    static func deletionNotice(_ entry: CAOMemorySummary) -> String {
+        var scope = entry.scopeDisplayName
+        if let scopeID = entry.scopeID, !scopeID.isEmpty {
+            scope += " / " + scopeID
+        }
+        return "要删的是「" + entry.key + "」（" + scope + "）。删掉就找不回来了，服务端不做备份。"
     }
 
     private var header: some View {
