@@ -1,4 +1,5 @@
 import Foundation
+import MuseLoopKit
 
 /// 检查失败时抛出的错误，携带一句人话说明。
 struct CheckFailure: Error, CustomStringConvertible {
@@ -31,18 +32,18 @@ final class CheckRunner {
     /// 失败时同样记录原因但不中断。
     func checkAsync(_ name: String, _ body: @escaping () async throws -> Void) {
         let semaphore = DispatchSemaphore(value: 0)
-        let result = ResultBox()
+        let box = FirstValueBox<AsyncCheckOutcome>()
         Task {
             do {
                 try await body()
-                result.succeed()
+                box.set(.passed)
             } catch {
-                result.fail("\(error)")
+                box.set(.failed("\(error)"))
             }
             semaphore.signal()
         }
         semaphore.wait()
-        if let message = result.message {
+        if case .some(.value(.failed(let message))) = box.current {
             failures.append("\(name)：\(message)")
             print("FAIL  \(name)：\(message)")
         } else {
@@ -72,28 +73,10 @@ final class CheckRunner {
     }
 }
 
-/// 跨线程传递异步检查的结果。
-final class ResultBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var failure: String?
-
-    var message: String? {
-        lock.lock()
-        defer { lock.unlock() }
-        return failure
-    }
-
-    func succeed() {
-        lock.lock()
-        defer { lock.unlock() }
-        failure = nil
-    }
-
-    func fail(_ message: String) {
-        lock.lock()
-        defer { lock.unlock() }
-        failure = message
-    }
+/// 异步检查的结果。用 MuseLoopKit 的「首值盒」传递，不另写一份。
+enum AsyncCheckOutcome {
+    case passed
+    case failed(String)
 }
 
 /// 断言条件为真，失败时抛出带说明的错误。
