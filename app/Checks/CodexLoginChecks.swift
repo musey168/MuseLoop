@@ -104,7 +104,74 @@ struct CodexLoginChecks {
             try requireEqual(onboardingDestination(for: status), .troubleshooting, "不可用时的落点")
         }
 
+        runSearchPathChecks(runner)
+
         runAppLevelChecks(runner)
+    }
+
+    /// 票 fix/codex-detection-gui-path：GUI 启动时 PATH 不全，codex 在 ~/.local/bin 也要能被发现。
+    ///
+    /// 这些检查不依赖本机是否装了 codex：搜索路径的清单直接断言，
+    /// 「搜索路径真的被用上」用临时目录里的假 codex 验证（真跑真实可执行文件）。
+    private static func runSearchPathChecks(_ runner: CheckRunner) {
+        runner.check("默认可执行文件搜索路径包含 PATH 之外的用户级与系统级安装目录") {
+            let entries = CodexDetector.defaultPathEntries(environment: ["PATH": "/usr/bin:/bin"])
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            try require(entries.contains("/usr/bin"), "应保留 PATH 里的目录，实际 \(entries)")
+            try require(entries.contains(home + "/.local/bin"), "应补上 ~/.local/bin，实际 \(entries)")
+            try require(entries.contains("/opt/homebrew/bin"), "应补上 /opt/homebrew/bin，实际 \(entries)")
+            try require(entries.contains("/usr/local/bin"), "应补上 /usr/local/bin，实际 \(entries)")
+        }
+
+        runner.check("注入的搜索路径真的被用来定位 codex") {
+            let tempDir = try makeTemporaryDirectory(named: "codex-search-path")
+            defer { try? FileManager.default.removeItem(at: tempDir) }
+            let fake = tempDir.appendingPathComponent("codex")
+            let pathDump = tempDir.appendingPathComponent("child-path.txt")
+            let script = """
+            #!/bin/sh
+            if [ -n "$FAKE_CODEX_PATH_FILE" ]; then printf '%s' "$PATH" > "$FAKE_CODEX_PATH_FILE"; fi
+            case "$1" in
+              --version) echo "codex-cli 0.0.0-fake"; exit 0 ;;
+              login) echo "Logged in using ChatGPT"; exit 0 ;;
+            esac
+            exit 1
+            """
+            try Data(script.utf8).write(to: fake)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
+
+            let detector = CodexDetector(
+                explicitCandidates: [],
+                pathEntries: [tempDir.path],
+                environmentOverrides: ["FAKE_CODEX_PATH_FILE": pathDump.path]
+            )
+            let status = detector.detect()
+            guard case .installed(let path, let version) = status.install else {
+                throw CheckFailure("应判定为已安装，实际 \(status.install)")
+            }
+            try requireEqual(path, fake.path, "定位到的可执行文件")
+            try requireEqual(version, "0.0.0-fake", "读到的版本号")
+            try requireEqual(status.login, .loggedIn(method: .chatGPT), "读到的登录状态")
+
+            // 子进程拿到的 PATH 也必须含搜索目录，codex 自己依赖的工具才找得到。
+            let childPath = try String(contentsOf: pathDump, encoding: .utf8)
+            try require(childPath.contains(tempDir.path), "子进程 PATH 应含搜索目录，实际 \(childPath)")
+        }
+
+        // GUI（Finder / LaunchServices）启动的 App 拿到的 PATH 只有系统目录。
+        // 本机没把 codex 装在 ~/.local/bin 时这条没法定，不装软件来凑通过。
+        let userHome = FileManager.default.homeDirectoryForCurrentUser.path
+        let localBin = userHome + "/.local/bin"
+        if !FileManager.default.isExecutableFile(atPath: localBin + "/codex") {
+            runner.skip("GUI 的最小 PATH 下也能找到 ~/.local/bin 里的 codex", "本机 ~/.local/bin 下没有 codex")
+        } else {
+            runner.check("GUI 的最小 PATH 下也能找到 ~/.local/bin 里的 codex") {
+                let minimal = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
+                let entries = CodexDetector.defaultPathEntries(environment: minimal)
+                let detector = CodexDetector(explicitCandidates: [], pathEntries: entries)
+                try requireEqual(detector.locateExecutable(), localBin + "/codex", "最小 PATH 下定位到的 codex")
+            }
+        }
     }
 
     /// 界面落点的真跑验证：用真的 App 可执行文件跑命令行自检，看它报的落点对不对。
@@ -121,7 +188,12 @@ struct CodexLoginChecks {
                 appBinary.path,
                 arguments: ["--codex-status"],
                 workingDirectory: RepositoryLayout.root,
-                environment: ["PATH": "/nonexistent-dir-for-museloop-check"]
+                // 用显式覆盖把搜索路径限定成一个不存在的目录：
+                // 现在默认路径含 ~/.local/bin，只改 PATH 已经不能保证「找不到」。
+                environment: [
+                    "PATH": "/nonexistent-dir-for-museloop-check",
+                    ExecutableSearchPaths.overrideEnvironmentKey: "/nonexistent-dir-for-museloop-check"
+                ]
             )
             try requireEqual(result.exitCode, 0, "退出码")
             let payload = try Shell.jsonObject(result.stdout)

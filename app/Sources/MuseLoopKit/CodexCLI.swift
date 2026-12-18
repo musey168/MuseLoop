@@ -193,10 +193,12 @@ public struct CodexDetector {
         self.commandTimeout = commandTimeout
     }
 
-    /// 当前环境的 PATH 目录。
+    /// 默认搜索路径：PATH 目录 + PATH 之外的用户级安装目录（~/.local/bin 等）。
+    ///
+    /// GUI（Finder / LaunchServices）启动的 App 拿到的 PATH 不全，靠补这些目录才能找到
+    /// 用户自己装的 codex；清单与 daemon 侧共用 `ExecutableSearchPaths`，避免两边分叉。
     public static func defaultPathEntries(environment: [String: String] = ProcessInfo.processInfo.environment) -> [String] {
-        let raw = environment["PATH"] ?? "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-        return raw.split(separator: ":").map(String.init)
+        ExecutableSearchPaths.defaultPathEntries(environment: environment)
     }
 
     /// 检测 codex 的安装与登录状态。
@@ -253,6 +255,11 @@ public struct CodexDetector {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         var environment = ProcessInfo.processInfo.environment
+        // 子进程也要能拿到完整搜索路径：codex 自己会去找它依赖的工具
+        // （node、git、ripgrep 等），PATH 缺目录时它们会「消失」。
+        if !pathEntries.isEmpty {
+            environment["PATH"] = pathEntries.joined(separator: ":")
+        }
         for (key, value) in environmentOverrides {
             environment[key] = value
         }
