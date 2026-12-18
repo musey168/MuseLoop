@@ -51,7 +51,7 @@ struct RaceStateBadge: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            RaceStatusDot(state: state, theme: theme, size: 8)
+            RaceStatusDot(state: state, theme: theme, size: 6)
             Text(state.label)
                 .font(RaceTheme.TypeScale.caption)
                 .foregroundColor(color)
@@ -63,12 +63,8 @@ struct RaceStateBadge: View {
         }
         .padding(.horizontal, RaceTheme.Space.s2)
         .padding(.vertical, 3)
-        .background(theme.weakBackground(for: color))
-        .overlay(
-            RoundedRectangle(cornerRadius: RaceTheme.Radius.pill, style: .continuous)
-                .strokeBorder(theme.border, lineWidth: 1)
-        )
-        .clipShape(Capsule())
+        .background(Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: RaceTheme.Radius.badge, style: .continuous))
     }
 }
 
@@ -78,6 +74,9 @@ struct RaceEmptyState: View {
     let title: String
     let detail: String
     let theme: RaceTheme
+    /// 空态是可点的：给一个下一步动作（补充规则 5.5.7）。
+    var actionTitle: String? = nil
+    var action: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: RaceTheme.Space.s3) {
@@ -92,6 +91,10 @@ struct RaceEmptyState: View {
                 .foregroundColor(theme.mutedForeground)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 320)
+            if let actionTitle, let action {
+                RaceToolButton(symbol: "arrow.clockwise", title: actionTitle, theme: theme, style: .outline)
+                    .onTapGesture(perform: action)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, RaceTheme.Space.s8)
@@ -100,13 +103,23 @@ struct RaceEmptyState: View {
 
 /// 工具栏按钮：次按钮（1px 边框 + 圆角 10 + 高 28）。
 struct RaceToolButton: View {
+    /// 三种样式：一屏只允许一个 primary（补充规则 5.5.1），其余走 outline / ghost。
+    enum Style {
+        /// 唯一的主操作：主题强调色底。
+        case primary
+        /// 中性：1px 发丝线 + 内嵌底。
+        case outline
+        /// 中性：透明底，只有文字与图标。
+        case ghost
+    }
+
     let symbol: String
     let title: String
     let theme: RaceTheme
-    var isPrimary: Bool = false
+    var style: Style = .outline
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: RaceTheme.Space.s1 + 2) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
             Text(title)
@@ -114,13 +127,28 @@ struct RaceToolButton: View {
         }
         .padding(.horizontal, RaceTheme.Space.s3)
         .frame(height: 28)
-        .foregroundColor(isPrimary ? theme.primaryForeground : theme.foreground)
-        .background(isPrimary ? theme.primary : theme.element)
+        .foregroundColor(foreground)
+        .background(background)
         .overlay(
             RoundedRectangle(cornerRadius: RaceTheme.Radius.control, style: .continuous)
-                .strokeBorder(isPrimary ? Color.clear : theme.border, lineWidth: 1)
+                .strokeBorder(style == .outline ? theme.border : Color.clear, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: RaceTheme.Radius.control, style: .continuous))
+    }
+
+    private var foreground: Color {
+        switch style {
+        case .primary: return theme.primaryForeground
+        case .outline, .ghost: return theme.foreground
+        }
+    }
+
+    private var background: Color {
+        switch style {
+        case .primary: return theme.primary
+        case .outline: return theme.element
+        case .ghost: return Color.clear
+        }
     }
 }
 
@@ -138,9 +166,15 @@ struct RaceScroll<Content: View>: View {
 
     var body: some View {
         if scrolls {
-            RaceScroll(scrolls: scrolls) { content }
+            ScrollView { content }
         } else {
-            content
+            // 离屏渲染：ScrollView 不给视口，内容会整块消失。
+            // 这里用 GeometryReader 拿到确定高度，超出的部分按真窗口那样裁掉。
+            GeometryReader { proxy in
+                content
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+                    .clipped()
+            }
         }
     }
 }
@@ -291,7 +325,7 @@ struct RaceSidebarView: View {
         .padding(.horizontal, RaceTheme.Space.s2)
         .frame(height: 28)
         .background(isSelected ? theme.element : Color.clear)
-        .clipShape(RoundedRectangle(cornerRadius: RaceTheme.Radius.row, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: RaceTheme.Radius.control, style: .continuous))
     }
 
     private func symbol(for title: String) -> String {
@@ -331,7 +365,9 @@ struct RaceAttentionView: View {
                             title: "现在没有会话",
                             detail: model.errorMessage.map { "读本机 cao-server 失败：" + $0 }
                                 ?? "cao-server 上还没有 session。等 agent 跑起来，这里会自己出现。",
-                            theme: theme
+                            theme: theme,
+                            actionTitle: "重试连接",
+                            action: { model.refresh() }
                         )
                     } else {
                         ForEach(model.groups, id: \.title) { group in
@@ -378,9 +414,9 @@ struct RaceAttentionView: View {
                     .strokeBorder(theme.border, lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: RaceTheme.Radius.control, style: .continuous))
-            RaceToolButton(symbol: "plus", title: "新建会话", theme: theme, isPrimary: true)
-            RaceToolButton(symbol: "tray.and.arrow.down", title: "收回执", theme: theme)
-            RaceToolButton(symbol: "arrow.clockwise", title: "刷新", theme: theme)
+            RaceToolButton(symbol: "plus", title: "新建会话", theme: theme, style: .primary)
+            RaceToolButton(symbol: "tray.and.arrow.down", title: "收回执", theme: theme, style: .outline)
+            RaceToolButton(symbol: "arrow.clockwise", title: "刷新", theme: theme, style: .ghost)
         }
         .padding(.horizontal, RaceTheme.Space.s6)
         .frame(height: 52)
@@ -429,7 +465,7 @@ struct RaceAttentionView: View {
         VStack(alignment: .trailing, spacing: 0) {
             Text(String(value))
                 .font(.system(size: 22, weight: .semibold))
-                .foregroundColor(value > 0 ? color : theme.passive)
+                .foregroundColor(theme.foreground)
             Text(title)
                 .font(RaceTheme.TypeScale.caption)
                 .foregroundColor(theme.mutedForeground)
@@ -466,6 +502,32 @@ struct RaceAttentionView: View {
         }
     }
 
+    /// 「等了你多久」：从最早一条未读回执算起（真实 inbox 落库时间）。
+    private func stateSuffix(_ item: RaceWorkItem) -> String? {
+        guard item.state == .needsYou || item.state == .review else { return nil }
+        guard let since = item.waitingSince else { return nil }
+        let seconds = Int(Date().timeIntervalSince(since))
+        if seconds < 60 { return "不到 1m" }
+        if seconds < 3600 { return String(seconds / 60) + "m" }
+        if seconds < 86400 { return String(seconds / 3600) + "h" }
+        return String(seconds / 86400) + "d"
+    }
+
+    /// 行尾产物标记：只挂真能确知的产物（本机只有未读回执这一种）。
+    private func artifactMark(_ item: RaceWorkItem) -> some View {
+        HStack(spacing: RaceTheme.Space.s1) {
+            Image(systemName: "doc.text")
+                .font(.system(size: 10))
+            Text(String(item.pendingInbox))
+                .font(RaceTheme.TypeScale.monoSm)
+        }
+        .foregroundColor(theme.mutedForeground)
+        .padding(.horizontal, RaceTheme.Space.s2)
+        .padding(.vertical, 3)
+        .background(theme.element)
+        .clipShape(RoundedRectangle(cornerRadius: RaceTheme.Radius.badge, style: .continuous))
+    }
+
     /// 一行的解剖：状态点 + 名字/profile + 活动摘要 + 已运行时长 + 是否在等你。
     private func workRow(_ item: RaceWorkItem) -> some View {
         let isSelected = model.selectedTerminalID == item.id
@@ -486,16 +548,15 @@ struct RaceAttentionView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: RaceTheme.Space.s3)
-            VStack(alignment: .trailing, spacing: 3) {
+            VStack(alignment: .trailing, spacing: RaceTheme.Space.s1) {
                 Text(duration(item))
-                    .font(RaceTheme.TypeScale.monoSm)
+                    .font(RaceTheme.TypeScale.caption)
                     .foregroundColor(theme.mutedForeground)
-                if item.state == .needsYou {
-                    RaceStateBadge(state: .needsYou, theme: theme, trailingText: "在等你")
-                } else if item.pendingInbox > 0 {
-                    RaceStateBadge(state: .review, theme: theme, trailingText: String(item.pendingInbox) + " 条")
-                } else {
-                    RaceStateBadge(state: item.state, theme: theme)
+                HStack(spacing: RaceTheme.Space.s2) {
+                    RaceStateBadge(state: item.state, theme: theme, trailingText: stateSuffix(item))
+                    if item.pendingInbox > 0 {
+                        artifactMark(item)
+                    }
                 }
             }
         }
@@ -503,11 +564,6 @@ struct RaceAttentionView: View {
         .padding(.vertical, RaceTheme.Space.s2)
         .frame(minHeight: 52)
         .background(isSelected ? theme.element : Color.clear)
-        .overlay(alignment: .leading) {
-            if isSelected {
-                Rectangle().fill(theme.accent).frame(width: 2)
-            }
-        }
         .contentShape(Rectangle())
     }
 
@@ -569,9 +625,11 @@ struct RaceInspectorView: View {
     let theme: RaceTheme
     @Binding var tab: RaceInspectorTab
     var scrolls: Bool = true
+    /// peek 里「回一句」的输入框内容。
+    @State private var draft: String = ""
 
     enum RaceInspectorTab: String, CaseIterable {
-        case terminal = "终端"
+        case overview = "概览"
         case receipt = "回执"
         case approval = "审批"
     }
@@ -605,7 +663,7 @@ struct RaceInspectorView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 26)
                         .background(tab == item ? theme.primary : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: RaceTheme.Radius.row, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: RaceTheme.Radius.control, style: .continuous))
                 }
             }
             .padding(RaceTheme.Space.s1)
@@ -619,7 +677,7 @@ struct RaceInspectorView: View {
             RaceScroll(scrolls: scrolls) {
                 VStack(alignment: .leading, spacing: RaceTheme.Space.s4) {
                     switch tab {
-                    case .terminal: terminalPane
+                    case .overview: overviewPane
                     case .receipt: receiptPane
                     case .approval: approvalPane
                     }
@@ -629,6 +687,53 @@ struct RaceInspectorView: View {
                 .frame(maxHeight: .infinity, alignment: .top)
                 .clipped()
             }
+
+            // peek 的下半截固定在底部：不滚动也能回一句、能接管成完整终端。
+            if tab == .overview {
+                Divider().overlay(theme.border)
+                VStack(alignment: .leading, spacing: RaceTheme.Space.s2) {
+                    HStack(spacing: RaceTheme.Space.s2) {
+                        if scrolls {
+                            TextField("回一句…", text: $draft)
+                                .textFieldStyle(.plain)
+                                .font(RaceTheme.TypeScale.bodySm)
+                                .foregroundColor(theme.foreground)
+                                .padding(.horizontal, RaceTheme.Space.s3)
+                                .frame(height: 28)
+                                .background(theme.element)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: RaceTheme.Radius.control, style: .continuous)
+                                        .strokeBorder(theme.border, lineWidth: 1)
+                                )
+                                .clipShape(RoundedRectangle(cornerRadius: RaceTheme.Radius.control, style: .continuous))
+                        } else {
+                            // 离屏渲染画不出 AppKit 输入框（会出一条黄条），这里画同尺寸的占位。
+                            Text("回一句…")
+                                .font(RaceTheme.TypeScale.bodySm)
+                                .foregroundColor(theme.passive)
+                                .padding(.horizontal, RaceTheme.Space.s3)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .frame(height: 28)
+                                .background(theme.element)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: RaceTheme.Radius.control, style: .continuous)
+                                        .strokeBorder(theme.border, lineWidth: 1)
+                                )
+                                .clipShape(RoundedRectangle(cornerRadius: RaceTheme.Radius.control, style: .continuous))
+                        }
+                        RaceToolButton(symbol: "arrow.up", title: "发送", theme: theme, style: .outline)
+                            .onTapGesture {
+                                model.reply(draft)
+                                draft = ""
+                            }
+                    }
+                    RaceToolButton(symbol: "rectangle.on.rectangle", title: "接管成完整终端", theme: theme, style: .outline)
+                    Text("接管之后这一行会被完整终端画面占住；停止 worker 不会删掉它已产出的东西。")
+                        .font(RaceTheme.TypeScale.caption)
+                        .foregroundColor(theme.passive)
+                }
+                .padding(RaceTheme.Space.s4)
+            }
         }
         .background(theme.card)
         .overlay(alignment: .leading) {
@@ -637,16 +742,17 @@ struct RaceInspectorView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private var terminalPane: some View {
+    /// peek：不离开列表就能看它最近在说什么、正在问什么，并且能直接回一句。
+    private var overviewPane: some View {
         VStack(alignment: .leading, spacing: RaceTheme.Space.s3) {
             if let selected {
                 let item = model.items.first { $0.id == selected.id }
-                RaceStateBadge(state: item?.state ?? .idle, theme: theme)
+                RaceStateBadge(state: item?.state ?? .idle, theme: theme, trailingText: waitingSuffix(item))
+                field("环境", selected.id)
+                field("会话", selected.sessionName)
                 field("profile", selected.agentProfile)
                 field("provider", selected.provider)
-                field("session", selected.sessionName)
                 field("最后活动", model.itemDuration(id: selected.id))
-                field("未读回执", String(selected.pendingInboxCount) + " 条")
                 if let dir = selected.workingDirectory {
                     VStack(alignment: .leading, spacing: RaceTheme.Space.s1) {
                         Text("工作目录")
@@ -659,19 +765,65 @@ struct RaceInspectorView: View {
                             .truncationMode(.middle)
                     }
                 }
-                Text("终端实时画面是 AppKit 视图，只在真窗口里有；离屏渲染出不来。")
-                    .font(RaceTheme.TypeScale.caption)
-                    .foregroundColor(theme.passive)
-                    .padding(.top, RaceTheme.Space.s2)
+                block("正在问什么", askingText(item))
+                block("最近输出", recentOutputText)
             } else {
                 RaceEmptyState(
                     symbol: "sidebar.right",
                     title: "没有选中",
-                    detail: "左边点一行，这里显示它的终端信息。",
+                    detail: "左边点一行，这里就能看它最近在说什么，并且直接回一句。",
                     theme: theme
                 )
             }
         }
+    }
+
+    /// 小标题 + 正文。
+    private func block(_ title: String, _ body: String) -> some View {
+        VStack(alignment: .leading, spacing: RaceTheme.Space.s1) {
+            Text(title)
+                .font(RaceTheme.TypeScale.caption)
+                .foregroundColor(theme.mutedForeground)
+            Text(body)
+                .font(RaceTheme.TypeScale.bodySm)
+                .foregroundColor(theme.foreground)
+                .lineLimit(4)
+        }
+    }
+
+    /// 「等了你多久」。
+    private func waitingSuffix(_ item: RaceWorkItem?) -> String? {
+        guard let item else { return nil }
+        guard item.state == .needsYou || item.state == .review else { return nil }
+        guard let since = item.waitingSince else { return nil }
+        let seconds = Int(Date().timeIntervalSince(since))
+        if seconds < 60 { return "不到 1m" }
+        if seconds < 3600 { return String(seconds / 60) + "m" }
+        if seconds < 86400 { return String(seconds / 3600) + "h" }
+        return String(seconds / 86400) + "d"
+    }
+
+    /// 它正在问什么（按真实状态与未读条数说，不猜）。
+    private func askingText(_ item: RaceWorkItem?) -> String {
+        guard let item else { return "没有选中环境。" }
+        switch item.state {
+        case .needsYou:
+            return "它在等你回答。下面可以直接回一句。"
+        case .review:
+            return "有 " + String(item.pendingInbox) + " 条回执等你验收。"
+        case .running:
+            return "它在跑，没有要你回答的问题。"
+        default:
+            return "现在没有要你回答的问题。"
+        }
+    }
+
+    /// 最近输出（真实收件箱里的最新一条）。
+    private var recentOutputText: String {
+        guard let first = model.inboxMessages.first else {
+            return "这个环境还没有回执。"
+        }
+        return first.message
     }
 
     private var receiptPane: some View {
@@ -684,8 +836,10 @@ struct RaceInspectorView: View {
                 RaceEmptyState(
                     symbol: "tray",
                     title: "没有回执",
-                    detail: "这个 terminal 的收件箱是空的。",
-                    theme: theme
+                    detail: "这个环境的收件箱是空的。",
+                    theme: theme,
+                    actionTitle: "刷新回执",
+                    action: { if let id = model.selectedTerminalID { model.loadInbox(terminalID: id) } }
                 )
             } else {
                 ForEach(model.inboxMessages.prefix(8)) { message in
@@ -718,11 +872,20 @@ struct RaceInspectorView: View {
                 Text(summary)
                     .font(RaceTheme.TypeScale.bodySm)
                     .foregroundColor(theme.foreground)
-                Text("批准只对这一次运行生效，作用域就是上面的运行与它的步骤。")
+                if let scope = model.planScope {
+                    Text(scope)
+                        .font(RaceTheme.TypeScale.caption)
+                        .foregroundColor(theme.mutedForeground)
+                }
+                HStack(spacing: RaceTheme.Space.s2) {
+                    RaceToolButton(symbol: "checkmark", title: "Yes", theme: theme, style: .outline)
+                    RaceToolButton(symbol: "xmark", title: "No", theme: theme, style: .ghost)
+                    RaceToolButton(symbol: "checkmark.circle", title: "以后都允许这条", theme: theme, style: .outline)
+                }
+                .padding(.top, RaceTheme.Space.s2)
+                Text("Yes / No 只对这一次运行生效；「以后都允许这条」= 作用域本项目、时效永久。")
                     .font(RaceTheme.TypeScale.caption)
-                    .foregroundColor(theme.mutedForeground)
-                RaceToolButton(symbol: "checkmark.shield.fill", title: "批准这一次", theme: theme, isPrimary: true)
-                    .padding(.top, RaceTheme.Space.s2)
+                    .foregroundColor(theme.passive)
             } else if let error = model.planErrorMessage {
                 Text("读不到计划：" + error)
                     .font(RaceTheme.TypeScale.caption)
@@ -778,14 +941,14 @@ struct RaceWorkbenchShell: View {
     var scrolls: Bool = true
 
     @State private var selection: RaceSidebarSelection = .item(.attention)
-    @State private var inspectorTab: RaceInspectorView.RaceInspectorTab = .terminal
+    @State private var inspectorTab: RaceInspectorView.RaceInspectorTab = .overview
 
     public init(
         model: RaceWorkbenchModel,
         theme: RaceTheme,
         showsInspector: Bool = true,
         scrolls: Bool = true,
-        initialInspectorTab: RaceInspectorView.RaceInspectorTab = .terminal
+        initialInspectorTab: RaceInspectorView.RaceInspectorTab = .overview
     ) {
         self.model = model
         self.theme = theme
@@ -823,7 +986,7 @@ struct RaceNavigationShell: View {
     @ObservedObject var model: RaceWorkbenchModel
     let theme: RaceTheme
     @State private var selection: RaceSidebarSelection = .item(.attention)
-    @State private var inspectorTab: RaceInspectorView.RaceInspectorTab = .terminal
+    @State private var inspectorTab: RaceInspectorView.RaceInspectorTab = .overview
 
     public init(model: RaceWorkbenchModel, theme: RaceTheme) {
         self.model = model

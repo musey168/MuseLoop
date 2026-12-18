@@ -75,12 +75,11 @@ public struct RaceTheme: Equatable, Sendable {
     }
 
     /// 圆角 token（第 4.2 节）。
+    /// 圆角只有三档（补充规则 5.5.3）：卡片 12 / 控件 6 / 胶囊 9999，徽章 4。
     public enum Radius {
-        public static let row: CGFloat = 8
-        public static let control: CGFloat = 10
-        public static let card: CGFloat = 10
-        public static let overlay: CGFloat = 13
-        public static let dialog: CGFloat = 14
+        public static let card: CGFloat = 12
+        public static let control: CGFloat = 6
+        public static let badge: CGFloat = 4
         public static let pill: CGFloat = 9999
     }
 

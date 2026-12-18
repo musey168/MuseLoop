@@ -70,6 +70,8 @@ public struct RaceWorkItem: Identifiable, Equatable, Sendable {
     public let lastActive: Date?
     /// 未读回执条数（>0 表示有一堆东西等用户看）。
     public let pendingInbox: Int
+    /// 最早一条未读回执的时间（用来算「等了你多久」）。
+    public let waitingSince: Date?
     /// 是否被置顶。
     public let pinned: Bool
     /// 所属 session 名。
@@ -116,6 +118,11 @@ public final class RaceWorkbenchModel: ObservableObject {
     @Published public private(set) var inboxMessages: [CAOInboxMessage] = []
     /// 收件箱读取失败说明。
     @Published public private(set) var inboxErrorMessage: String?
+    /// 每个 terminal 最早一条未读回执的落库时间（真实 inbox 数据）。
+    /// 「等了你多久」用它算。
+    @Published public private(set) var pendingSince: [String: Date] = [:]
+    /// 计划的作用域与时效（真实 run 的步骤数）。
+    @Published public private(set) var planScope: String?
     /// 最近一次 workflow 运行的计划（真实），没有就空态。
     @Published public private(set) var planSummary: String?
     /// 计划读取失败说明。
@@ -134,6 +141,7 @@ public final class RaceWorkbenchModel: ObservableObject {
                     : (terminal.model.map { "provider " + $0 } ?? "没有说明"),
                 lastActive: Self.parseDate(terminal.lastActive),
                 pendingInbox: terminal.pendingInboxCount,
+                waitingSince: pendingSince[terminal.id],
                 pinned: false,
                 sessionName: terminal.sessionName,
                 workingDirectory: terminal.workingDirectory
@@ -181,10 +189,44 @@ public final class RaceWorkbenchModel: ObservableObject {
         if selectedTerminalID == nil {
             selectedTerminalID = terminals.first?.id
         }
+        // 逐个环境读它最早一条未读回执的时间：真数据，算「等了你多久」。
+        var since: [String: Date] = [:]
+        for terminal in terminals where terminal.pendingInboxCount > 0 {
+            if let oldest = oldestPendingMessage(terminalID: terminal.id) {
+                since[terminal.id] = oldest
+            }
+        }
+        pendingSince = since
         if let id = selectedTerminalID {
             loadInbox(terminalID: id)
         }
         loadPlanSummary()
+    }
+
+    /// 这个环境最早一条未读回执的时间（真实 inbox 数据，读不到就 nil）。
+    public func oldestPendingMessage(terminalID: String) -> Date? {
+        guard let messages = try? inboxClient.fetchMessages(
+            terminalID: terminalID,
+            limit: CAOInboxClient.serverLimit,
+            status: .pending,
+            order: "asc"
+        ) else {
+            return nil
+        }
+        return messages.compactMap { $0.createdAt }.min()
+    }
+
+    /// 回一句（真实投递到对方的 inbox）。
+    public func reply(_ text: String) {
+        guard let id = selectedTerminalID else { return }
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return }
+        do {
+            _ = try inboxClient.send(message: body, toReceiverID: id)
+            loadInbox(terminalID: id)
+        } catch {
+            planErrorMessage = (error as? CAOError)?.description ?? String(describing: error)
+        }
     }
 
     /// 选中某个 terminal：读它的收件箱（真实）。
@@ -208,6 +250,7 @@ public final class RaceWorkbenchModel: ObservableObject {
     public func loadPlanSummary() {
         planErrorMessage = nil
         planSummary = nil
+        planScope = nil
         do {
             let result = try client.get("/workflows/runs")
             guard let rows = result.jsonArray, let first = rows.first else { return }
@@ -217,6 +260,7 @@ public final class RaceWorkbenchModel: ObservableObject {
             let approved = object["approved"] as? Bool
             let planID = object["plan_id"] as? String ?? object["planId"] as? String
             let steps = (object["steps"] as? [[String: Any]])?.count ?? 0
+            planScope = "作用域：运行 " + runID + " 的 " + String(steps) + " 个步骤；时效：本次运行内有效"
             planSummary = "运行 " + runID + " 的计划："
                 + (approved == true ? "已批准" : "未批准")
                 + (planID.map { "（plan " + $0 + "）" } ?? "")
