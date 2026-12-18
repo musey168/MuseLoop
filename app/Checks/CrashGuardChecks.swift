@@ -69,6 +69,47 @@ enum CrashGuardChecks {
             crashGuard.dismiss()
             let afterAcknowledge = CrashGuard.readPendingNotice(from: url)
             try require(afterAcknowledge == nil, "认领之后还在提示")
+            // 重复认领：不出错、不多写一条、还是不再提示。
+            crashGuard.dismiss()
+            try require(
+                CrashGuard.readPendingNotice(from: url) == nil,
+                "重复认领之后又提示了"
+            )
+            let lines = (try? String(contentsOf: url, encoding: .utf8))?
+                .split(separator: "\n")
+                .map(String.init) ?? []
+            try requireEqual(lines.count, 2, "崩溃日志的行数（1 条崩溃 + 1 条认领）")
+        }
+
+        runner.check("日志里躺着更早的崩溃时，认领最新那条也不该再提示") {
+            let (crashGuard, url) = makeGuard()
+            crashGuard.record(
+                error: OperationError(
+                    location: "崩溃兜底检查",
+                    usage: "检查故意制造一个错误",
+                    nextStep: "看崩溃日志的最后一条记录",
+                    cause: "检查故意制造的错误（早的那条）"
+                ),
+                context: "检查：早的一次崩溃"
+            )
+            crashGuard.record(
+                error: OperationError(
+                    location: "崩溃兜底检查",
+                    usage: "检查故意制造一个错误",
+                    nextStep: "看崩溃日志的最后一条记录",
+                    cause: "检查故意制造的错误（晚的那条）"
+                ),
+                context: "检查：晚的一次崩溃"
+            )
+            let pending = CrashGuard.readPendingNotice(from: url)
+            try require(pending != nil, "读不出最近一次崩溃")
+            try requireEqual(pending?.context ?? "", "检查：晚的一次崩溃", "提示的是最近一次崩溃")
+            // 认领最近那一条：更早的那条不该再冒出来打扰人。
+            crashGuard.dismiss()
+            try require(
+                CrashGuard.readPendingNotice(from: url) == nil,
+                "认领之后还在提示"
+            )
         }
 
         runner.check("崩溃处理器装上了：真崩了不会静默退出") {
@@ -86,7 +127,8 @@ enum CrashGuardChecks {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("museloop-crash-checks-" + String(ProcessInfo.processInfo.processIdentifier), isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent("crash.log")
+        // 每条检查用自己的文件：检查之间不共享状态。
+        let url = directory.appendingPathComponent("crash-" + UUID().uuidString + ".log")
         return (CrashGuard(logURL: url), url)
     }
 

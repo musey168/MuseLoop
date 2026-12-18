@@ -151,10 +151,23 @@ public final class CrashGuard: ObservableObject {
     }
 
     /// 提示已经看过了：记一笔，下次启动不再提示。
+    ///
+    /// 幂等：先把当前提示原子地取走，再写认领标记；
+    /// 没有提示可认领时直接返回（重复点「知道了」不会多写、不会出错）。
     public func dismiss() {
-        guard let current = currentNotice else { return }
+        lock.lock()
+        let current = storedNotice
+        storedNotice = nil
+        lock.unlock()
+        guard let current else { return }
         sink.write(CrashGuard.acknowledgedLine(for: current))
-        setNotice(nil)
+        if Thread.isMainThread {
+            notice = nil
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                self?.notice = nil
+            }
+        }
     }
 
     /// 装上信号与未捕获异常的处理器。装过一次就不再装。
@@ -192,10 +205,14 @@ public final class CrashGuard: ObservableObject {
     }
 
     /// 上一次崩了还没认领的记录（下次启动提示用）。
+    ///
+    /// 口径：看**最近一条**崩溃记录——它没被认领才提示。
+    /// 认领过就不再提示（日志里留着历史，但不再反复打扰人）。
+    /// 这样「认领之后不再提示」跟日志里还躺着多少条旧记录无关。
     public static func readPendingNotice(from url: URL) -> CrashNotice? {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         var acknowledged: Set<String> = []
-        var crashes: [CrashNotice] = []
+        var latestCrash: CrashNotice?
         for line in text.split(separator: "\n") {
             guard let object = CrashGuard.parseObject(String(line)) else { continue }
             let kind = object["kind"] ?? ""
@@ -204,9 +221,10 @@ public final class CrashGuard: ObservableObject {
                 continue
             }
             guard let notice = CrashGuard.notice(from: object) else { continue }
-            crashes.append(notice)
+            latestCrash = notice
         }
-        return crashes.reversed().first { !acknowledged.contains($0.id) }
+        guard let latestCrash else { return nil }
+        return acknowledged.contains(latestCrash.id) ? nil : latestCrash
     }
 
     /// 「发生了什么」的一句话。
