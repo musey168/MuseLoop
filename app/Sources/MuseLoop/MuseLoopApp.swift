@@ -581,7 +581,7 @@ struct MuseLoopApp: App {
         Window("MuseLoop", id: "main") {
             // App 级崩溃兜底（票 #52 B7）：出了事，整窗换成提示页，写清发生了什么与下一步。
             CrashBoundaryView {
-                RaceRootView()
+                CaoWebShell()
                     .background(
                         // 拿到真正的 NSWindow，才能记位置与恢复位置。
                         WindowAccessor { window in

@@ -176,7 +176,10 @@ struct RaceScroll<Content: View>: View {
 
     var body: some View {
         if scrolls {
+            // minHeight 0：不让滚动内容把窗口的最小高度撑大（窗口会跟着内容长到屏幕外）。
             ScrollView { content }
+                .frame(minHeight: 0)
+                .layoutPriority(1)
         } else {
             // 离屏渲染：ScrollView 不给视口，内容会整块消失。
             // 这里用 GeometryReader 拿到确定高度，超出的部分按真窗口那样裁掉。
@@ -392,10 +395,10 @@ struct RaceAttentionView: View {
                     }
                 }
                 .padding(.horizontal, RaceTheme.Space.s6)
-                .padding(.vertical, RaceTheme.Space.s5)
+                .padding(.top, RaceTheme.Space.s5)
+                .padding(.bottom, RaceTheme.Space.s8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(maxHeight: .infinity, alignment: .top)
-                .clipped()
             }
             bottomBar
         }
@@ -1038,6 +1041,10 @@ struct RaceRootView: View {
 
     public var body: some View {
         RaceFiveTabShell(model: model, theme: theme)
+            .onAppear {
+                // 只改 colorScheme 的话标题栏仍是浅色、深色下顶栏选中项会白底白字（B 版实测）。
+                NSApp.appearance = NSAppearance(named: theme.mode == .dark ? .darkAqua : .aqua)
+            }
             .task {
                 // 控制台要看实时状态：启动先读一次，之后每 5 秒自动重读。
                 // 手动「刷新」按钮仍然在工具栏里。
