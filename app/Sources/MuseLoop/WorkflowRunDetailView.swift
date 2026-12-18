@@ -216,6 +216,8 @@ struct WorkflowRunDetailView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
+                        // 流程图：每一步的状态就是服务端给的状态（图标 + 字形 + 文案）。
+                        flowSection
                         runFailureSection(detail: detail)
                         // B9：运行结果面板（终态才有）。
                         resultSection
@@ -333,6 +335,11 @@ struct WorkflowRunDetailView: View {
         }
         .padding(6)
         .background(palette.color(for: .white))
+    }
+
+    /// 流程图（与编辑器共用同一个组件）。
+    private var flowSection: some View {
+        WorkflowFlowView(graph: model.flowGraph, palette: palette, note: model.flowNote)
     }
 
     /// 运行整体失败的原因（脚本型运行抛异常时，CAO 把调用栈放在这里）。

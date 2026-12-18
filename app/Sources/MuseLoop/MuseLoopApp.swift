@@ -345,6 +345,13 @@ struct MuseLoopApp: App {
             print(summary.json)
             exit(summary.succeeded ? 0 : 1)
         }
+        if CommandLine.arguments.contains("--workflow-flow-check") {
+            // 真跑界面上的那两个数据源：编辑器里的图与 spec 对得上，
+            // 运行页的图上每步状态与服务端一致（包 07 / B14）。
+            let summary = WorkflowFlowSelfCheck.runThroughModel()
+            print(summary.json)
+            exit(summary.succeeded ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--plan-approval-ui-check") {
             // 真跑界面上的那条路：拦下、批准并运行、拒绝并留痕（票 #33）。
             let summary = PlanApprovalSelfCheck.runThroughModel()

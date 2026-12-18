@@ -19,6 +19,12 @@ final class WorkflowRunDetailModel: ObservableObject {
     @Published private(set) var isLoading = false
     /// 最近一次成功读完的时间。
     @Published private(set) var lastUpdated: Date?
+    /// 这次运行的 workflow 的 spec（用来知道每一步的调用类型）。
+    ///
+    /// 运行详情本身不带调用类型，spec 里才有。读不到就写明「调用类型未知」，不猜。
+    @Published private(set) var spec: CAOWorkflowSpecDocument?
+    /// 读 spec 失败的原因（人话）。有值就是读不到。
+    @Published private(set) var specErrorMessage: String?
 
     // MARK: - B9：结果面板、取消/恢复、跟随运行中的步骤、进度与时长
 
@@ -54,6 +60,10 @@ final class WorkflowRunDetailModel: ObservableObject {
     private let controlClient: CAOWorkflowRunControlClient
     /// 已经读过结果的那次运行状态（变了才重读，避免每 3 秒刷一次）。
     private var resultLoadedForState: String?
+    /// 读 spec（拿调用类型）。
+    private let editorClient: CAOWorkflowEditorClient
+    /// 已经读过 spec 的 workflow 名：同一个 workflow 不重复读。
+    private var loadedSpecName: String?
     private var timer: Timer?
     /// 每一步的终端（票 #29）：按步骤标识存，界面按这个取。
     private var stepTerminals: [String: StepTerminalModel] = [:]
@@ -65,6 +75,7 @@ final class WorkflowRunDetailModel: ObservableObject {
         detailClient: CAOWorkflowRunDetailClient = CAOWorkflowRunDetailClient(),
         resultClient: CAOWorkflowRunResultClient = CAOWorkflowRunResultClient(),
         controlClient: CAOWorkflowRunControlClient = CAOWorkflowRunControlClient(),
+        editorClient: CAOWorkflowEditorClient = CAOWorkflowEditorClient(),
         refreshInterval: TimeInterval = 3,
         compareModel: WorkflowRunCompareModel? = nil,
         artifactsModel: WorkflowRunArtifactsModel? = nil,
@@ -74,6 +85,7 @@ final class WorkflowRunDetailModel: ObservableObject {
         self.detailClient = detailClient
         self.resultClient = resultClient
         self.controlClient = controlClient
+        self.editorClient = editorClient
         self.refreshInterval = refreshInterval
         self.compareModel = compareModel ?? WorkflowRunCompareModel(runID: runID)
         self.artifactsModel = artifactsModel ?? WorkflowRunArtifactsModel(runID: runID)
@@ -224,6 +236,23 @@ final class WorkflowRunDetailModel: ObservableObject {
         }
     }
 
+    /// 流程图：编排器 + 每一步（带服务端给的状态）。
+    var flowGraph: WorkflowFlowGraph {
+        guard let detail else { return WorkflowFlowGraph.build(steps: []) }
+        return WorkflowFlowGraph.from(run: detail, spec: spec)
+    }
+
+    /// 图下面要写明的说明（读不到 spec 时告诉人调用类型是未知的）。
+    var flowNote: String? {
+        if specErrorMessage != nil {
+            return "读不到这个 workflow 的 spec，图上的调用类型是未知的：" + (specErrorMessage ?? "")
+        }
+        if spec == nil {
+            return "还没读到 spec，图上的调用类型暂时是未知的。"
+        }
+        return nil
+    }
+
     /// 进入界面时调用：先读一次，然后在运行期间定时刷新。
     func start() {
         refresh()
@@ -268,6 +297,7 @@ final class WorkflowRunDetailModel: ObservableObject {
     private func apply(detail: CAOWorkflowRunDetail) {
         self.detail = detail
         updateStepTerminals(detail: detail)
+        loadSpecIfNeeded(workflowName: detail.workflowName)
         self.errorMessage = nil
         self.isLoading = false
         self.lastUpdated = Date()
@@ -290,6 +320,39 @@ final class WorkflowRunDetailModel: ObservableObject {
                 "steps": String(detail.steps.count)
             ]
         )
+    }
+
+    /// 读一次这个 workflow 的 spec（拿调用类型）。
+    ///
+    /// 同一个 workflow 只读一次：运行详情每 3 秒刷一次，
+    /// spec 不会跟着变，没必要一遍遍读。
+    private func loadSpecIfNeeded(workflowName: String) {
+        let name = workflowName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            specErrorMessage = "服务端没有给这个 workflow 的名字，读不到 spec。"
+            return
+        }
+        guard loadedSpecName != name else { return }
+        loadedSpecName = name
+        let client = editorClient
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let document = try client.fetchSpec(name: name)
+                DispatchQueue.main.async {
+                    self?.spec = document
+                    self?.specErrorMessage = nil
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.spec = nil
+                    self?.specErrorMessage = Self.describe(error)
+                    // 读失败不算「读过了」：把已读标记清回去，下次刷新再试一次。
+                    // 不清的话这次失败就变成永久的：spec 再也读不到了，
+                    // 图上的调用类型会一直是「未知」。
+                    self?.loadedSpecName = nil
+                }
+            }
+        }
     }
 
     /// 把每一步的最新状态喂给它的终端（票 #29）。
