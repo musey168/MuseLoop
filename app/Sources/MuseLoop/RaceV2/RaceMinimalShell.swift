@@ -61,6 +61,14 @@ enum RaceOrchestrateSegment: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 }
 
+/// 工作台的视图模式：列表（默认）/ 分屏（CAO 的 Workspace，多个 terminal 同屏）。
+enum WorkbenchMode: String, CaseIterable, Identifiable, Hashable {
+    case list = "列表"
+    case split = "分屏"
+
+    var id: String { rawValue }
+}
+
 // MARK: - 命令面板
 
 /// ⌘K 命令面板里的一条命令。
@@ -147,6 +155,12 @@ struct RaceMinimalShell: View {
     @StateObject private var pluginModel = PluginListModel()
     @StateObject private var memoryModel = MemoryPanelModel()
     @StateObject private var settingsModel = SettingsModel()
+    /// 工作台的两种视图：列表（默认）/ 分屏（CAO 的 Workspace，多个 terminal 同屏）。
+    @State private var workbenchMode: WorkbenchMode = {
+        // 验收用：MUSELOOP_WORKBENCH_MODE=split 直接落在分屏视图。
+        ProcessInfo.processInfo.environment["MUSELOOP_WORKBENCH_MODE"] == "split" ? .split : .list
+    }()
+    @StateObject private var splitModel = SplitWorkspaceModel()
 
     public init(model: RaceWorkbenchModel, theme: RaceTheme) {
         self.model = model
@@ -320,6 +334,18 @@ struct RaceMinimalShell: View {
             .help("新建一个 CAO session")
 
             Button {
+                tab = .workbench
+                workbenchSegment = .sessions
+                workbenchMode = workbenchMode == .list ? .split : .list
+            } label: {
+                Label(
+                    workbenchMode == .list ? "分屏" : "列表",
+                    systemImage: workbenchMode == .list ? "rectangle.split.2x1" : "list.bullet"
+                )
+            }
+            .help("工作台在「列表」与「分屏」之间切换（分屏就是 CAO 的 Workspace）")
+
+            Button {
                 Task { await model.refreshAsync() }
             } label: {
                 Label("刷新", systemImage: "arrow.clockwise")
@@ -371,6 +397,13 @@ struct RaceMinimalShell: View {
                 title: "正在读 cao-server",
                 detail: "从 " + model.serverLabel + " 读 session 与 terminal。"
             )
+        } else if workbenchMode == .split {
+            // CAO 的 Workspace：多 terminal 同屏。
+            SplitWorkspaceView(model: splitModel)
+                .task { splitModel.updateTerminals(model.terminals) }
+                .onChange(of: model.terminals.count) { _ in
+                    splitModel.updateTerminals(model.terminals)
+                }
         } else {
             RaceAttentionView(model: model, theme: theme, showsToolbar: false)
         }
@@ -440,6 +473,18 @@ struct RaceMinimalShell: View {
             hint: "重新读一次 cao-server",
             shortcut: nil,
             run: { Task { await model.refreshAsync() } }
+        ))
+        list.append(RaceCommand(
+            id: "toggle-workbench-mode",
+            symbol: workbenchMode == .list ? "rectangle.split.2x1" : "list.bullet",
+            title: workbenchMode == .list ? "工作台切到分屏" : "工作台切回列表",
+            hint: "分屏就是 CAO 的 Workspace，多个 terminal 同屏",
+            shortcut: nil,
+            run: {
+                tab = .workbench
+                workbenchSegment = .sessions
+                workbenchMode = workbenchMode == .list ? .split : .list
+            }
         ))
         list.append(RaceCommand(
             id: "go-inbox",
