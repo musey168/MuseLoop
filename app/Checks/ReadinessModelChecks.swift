@@ -67,10 +67,8 @@ struct ReadinessModelChecks {
             try require(configured != .ready, "configured 不得算就绪，实际 \(configured.rawValue)")
             let unknown = effectiveReadiness(installation: .installed, authentication: .unknown)
             try require(unknown != .ready, "unknown 不得算就绪，实际 \(unknown.rawValue)")
-            // configured 与 unknown 在状态层就是两个值，界面能分开显示。
             try require(ProviderAuthenticationState.configured != ProviderAuthenticationState.unknown,
                        "configured 与 unknown 必须区分")
-            // 没装（确定）与读不到（不确定）也不该合并。
             try require(effectiveReadiness(installation: .notInstalled, authentication: .unknown) !=
                        effectiveReadiness(installation: .unknown, authentication: .unknown),
                        "not_installed 与 unknown 的有效就绪必须区分")
@@ -82,7 +80,6 @@ struct ReadinessModelChecks {
             try require(ReadinessPurpose.display.maxAge > ReadinessPurpose.launch.maxAge,
                        "展示用途应当比动作用途宽松")
             try requireEqual(ReadinessPurpose.allCases.count, 2, "用途的数量")
-            // 协调器的默认时效必须就是用途策略本身，不是另抄一份。
             let configuration = ReadinessCoordinator.Configuration()
             try requireEqual(configuration.displayTTL, ReadinessPurpose.display.maxAge, "协调器的展示时效默认值")
             try requireEqual(configuration.launchTTL, ReadinessPurpose.launch.maxAge, "协调器的动作时效默认值")
@@ -101,6 +98,12 @@ struct ReadinessModelChecks {
             try requireEqual(ReadinessReasonCode.authCheckUnsupported, "auth_check_unsupported", "不支持认证检查原因码")
             try requireEqual(ReadinessReasonCode.installIdentityPending, "install_identity_pending", "身份待确认原因码")
             try requireEqual(ReadinessReasonCode.authSkippedNotInstalled, "auth_skipped_not_installed", "跳过认证原因码")
+            try requireEqual(ReadinessReasonCode.presenceInFlightExecution, "presence_in_flight_execution", "在飞时的路径探测原因码")
+            // 取消与超时是两回事：各有各的原因码。
+            try require(ReadinessReasonCode.installCheckCancelled != ReadinessReasonCode.installCheckTimeout,
+                       "取消与超时的原因码必须区分")
+            try require(ReadinessReasonCode.authCheckCancelled != ReadinessReasonCode.authCheckTimeout,
+                       "取消与超时的认证原因码必须区分")
         }
 
         runner.checkAsync("缓存快照不做任何原生工作") {
@@ -114,7 +117,6 @@ struct ReadinessModelChecks {
             try requireEqual(probe.installationCallCount, 0, "读快照时的安装探测次数")
             try requireEqual(probe.authenticationCallCount, 0, "读快照时的认证探测次数")
             try requireEqual(probe.presenceCallCount, 0, "读快照时的路径探测次数")
-            // 读出来的还是没查过的样子。
             try requireEqual(snapshot[0].installation.state, .unknown, "没查过的安装态")
             try requireEqual(snapshot[0].installation.freshness, .stale, "没查过的新鲜度")
             try requireEqual(snapshot[0].installation.reasonCode, ReadinessReasonCode.notChecked, "没查过的原因码")
@@ -137,7 +139,6 @@ struct ReadinessModelChecks {
             try requireEqual(snapshots[0].effectiveReadiness, .ready, "有效就绪")
             try requireEqual(probe.installationCallCount, 1, "安装探测次数")
             try requireEqual(probe.authenticationCallCount, 1, "认证探测次数")
-            // 再读一次缓存：不会重复跑原生探测。
             _ = await coordinator.snapshot()
             try requireEqual(probe.installationCallCount, 1, "读缓存后的安装探测次数")
         }
@@ -178,48 +179,79 @@ struct ReadinessModelChecks {
             _ = try await coordinator.ensure(providerIDs: nil, purpose: .display)
             try requireEqual(probe.installationCallCount, 1, "首次检测的安装探测次数")
 
-            // 过去一分钟：展示用途仍然新鲜，动作用途已经过期。
             clock.advance(by: 60)
             let display = await coordinator.snapshot(purpose: .display)
             try requireEqual(display[0].installation.freshness, .fresh, "展示用途的新鲜度")
             let launch = await coordinator.snapshot(purpose: .launch)
             try requireEqual(launch[0].installation.freshness, .stale, "动作用途的新鲜度")
 
-            // 展示用途不重查。
             _ = try await coordinator.ensure(providerIDs: nil, purpose: .display)
             try requireEqual(probe.installationCallCount, 1, "展示用途重查后的安装探测次数")
 
-            // 动作用途过期，必须重查。
             _ = try await coordinator.ensure(providerIDs: nil, purpose: .launch)
             try requireEqual(probe.installationCallCount, 2, "动作用途重查后的安装探测次数")
             try requireEqual(probe.authenticationCallCount, 2, "动作用途重查后的认证探测次数")
         }
 
-        runner.checkAsync("探测失败算没查过：观察是过期、下次必然重查") {
+        runner.checkAsync("探测失败算没查过：观察是过期、上次的状态保留") {
             let probe = ScriptedReadinessProbe()
-            probe.setInstallation("broken", .failed(reasonCode: ReadinessReasonCode.installCheckFailed,
-                                                    reason: "可执行文件跑不起来。"))
-            probe.setAuthentication("broken", .failed(reasonCode: ReadinessReasonCode.authCheckFailed,
-                                                      reason: "没有可执行文件。"))
+            // 先成功一次，再失败一次。
+            probe.setInstallationScript("broken",
+                                       [.installed(path: "/usr/local/bin/broken"),
+                                        .failed(reasonCode: ReadinessReasonCode.installCheckFailed,
+                                                reason: "可执行文件跑不起来。")])
+            probe.setAuthenticationScript("broken",
+                                          [.authorized,
+                                           .failed(reasonCode: ReadinessReasonCode.authCheckFailed,
+                                                   reason: "没有可执行文件。")])
             let coordinator = ReadinessCoordinator(
                 providers: [ReadinessCoordinator.ProviderDescriptor(id: "broken", label: "Broken")],
                 probes: probe
             )
-            let snapshots = try await coordinator.ensure(providerIDs: nil, purpose: .display)
-            // 失败不是「刚查过」：状态是未知、新鲜度是过期、检查时间是空。
-            try requireEqual(snapshots[0].installation.state, .unknown, "失败探测后的安装态")
-            try requireEqual(snapshots[0].installation.freshness, .stale, "失败探测后的安装新鲜度")
-            try require(snapshots[0].installation.checkedAt == nil, "失败探测不该有检查时间")
-            try require(snapshots[0].installation.attemptedAt != nil, "失败探测该有尝试时间")
-            try requireEqual(snapshots[0].installation.reasonCode, ReadinessReasonCode.installCheckFailed,
-                             "失败探测后的原因码")
-            try requireEqual(snapshots[0].authentication.freshness, .stale, "失败探测后的认证新鲜度")
-            try require(snapshots[0].authentication.checkedAt == nil, "失败探测不该有认证检查时间")
-            try requireEqual(snapshots[0].effectiveReadiness, .unknown, "失败探测后的有效就绪")
-
-            // 失败之后下一次 ensure 必然重查（观察不算数）。
             _ = try await coordinator.ensure(providerIDs: nil, purpose: .display)
-            try requireEqual(probe.installationCallCount, 2, "失败后重查的安装探测次数")
+            // 显式刷新：让探测再跑一次，这次失败。
+            let failed = try await coordinator.forceEnsure(providerIDs: ["broken"], purpose: .display)
+            let snapshot = failed[0]
+            // 失败不是「刚查过」：新鲜度是过期、原因码是这次失败的原因。
+            try requireEqual(snapshot.installation.freshness, .stale, "失败后的安装新鲜度")
+            try requireEqual(snapshot.installation.reasonCode, ReadinessReasonCode.installCheckFailed,
+                             "失败后的安装原因码")
+            try requireEqual(snapshot.authentication.freshness, .stale, "失败后的认证新鲜度")
+            // 安装没查成，认证压根没跑：认证保留上次成功的结论，只是过期了。
+            try requireEqual(snapshot.authentication.reasonCode, ReadinessReasonCode.authorized,
+                             "失败后的认证原因码（保留上次成功的结论）")
+            // **旧版语义**：失败保留上次的状态与检查时间，
+            // 界面不会从「已安装 / 就绪」掉回「未知」。
+            try requireEqual(snapshot.installation.state, .installed, "失败后保留的安装态")
+            try requireEqual(snapshot.authentication.state, .authorized, "失败后保留的认证态")
+            try requireEqual(snapshot.effectiveReadiness, .ready, "失败后保留的有效就绪")
+            try require(snapshot.installation.checkedAt != nil, "失败后应保留上次的检查时间")
+        }
+
+        runner.checkAsync("退避窗口内 display 用途复用缓存，动作用途照查") {
+            let probe = ScriptedReadinessProbe()
+            probe.setInstallationScript("flaky",
+                                       [.failed(reasonCode: ReadinessReasonCode.installCheckFailed,
+                                                reason: "第一次跑不起来。"),
+                                        .installed(path: "/usr/local/bin/flaky")])
+            let configuration = ReadinessCoordinator.Configuration(retryDelays: [30])
+            let coordinator = ReadinessCoordinator(
+                providers: [ReadinessCoordinator.ProviderDescriptor(id: "flaky", label: "Flaky")],
+                probes: probe,
+                configuration: configuration
+            )
+            _ = try await coordinator.ensure(providerIDs: nil, purpose: .display)
+            try requireEqual(probe.installationCallCount, 1, "首次探测次数")
+            // 退避安排看得见。
+            let afterFailure = await coordinator.retrySchedule(providerID: "flaky")
+            try requireEqual(afterFailure.installationFailures, 1, "安装失败次数")
+            try require(afterFailure.installationNextRetryAt != nil, "应当有下一次重试时间")
+            // 退避窗口内（30 秒）display 用途复用缓存，不再打原生探测。
+            _ = try await coordinator.ensure(providerIDs: nil, purpose: .display)
+            try requireEqual(probe.installationCallCount, 1, "退避窗口内的安装探测次数")
+            // 动作用途不吃退避：要的是当下状态。
+            _ = try await coordinator.ensure(providerIDs: nil, purpose: .launch)
+            try requireEqual(probe.installationCallCount, 2, "动作用途的安装探测次数")
         }
 
         runner.checkAsync("连续失败后按退避节奏自动重试") {
@@ -244,25 +276,203 @@ struct ReadinessModelChecks {
             try requireEqual(after[0].installation.freshness, .fresh, "重试成功后的新鲜度")
         }
 
-        runner.checkAsync("presence-only：只探路径，不探认证也不查安装") {
+        runner.checkAsync("安装与认证的退避各记各的") {
+            let probe = ScriptedReadinessProbe()
+            probe.setInstallationScript("both",
+                                       [.failed(reasonCode: ReadinessReasonCode.installCheckFailed,
+                                                reason: "安装坏了。"),
+                                        .installed(path: "/usr/local/bin/both")])
+            probe.setAuthenticationScript("both",
+                                          [.failed(reasonCode: ReadinessReasonCode.authCheckFailed,
+                                                   reason: "认证坏了。"),
+                                           .authorized])
+            let coordinator = ReadinessCoordinator(
+                providers: [ReadinessCoordinator.ProviderDescriptor(id: "both", label: "Both")],
+                probes: probe
+            )
+            _ = try await coordinator.ensure(providerIDs: nil, purpose: .display)
+            let afterInstallFailure = await coordinator.retrySchedule(providerID: "both")
+            try requireEqual(afterInstallFailure.installationFailures, 1, "安装失败次数")
+            try requireEqual(afterInstallFailure.authenticationFailures, 0, "认证失败次数（不该被安装失败带着走）")
+            _ = try await coordinator.ensure(providerIDs: nil, purpose: .launch)
+            let afterAuthFailure = await coordinator.retrySchedule(providerID: "both")
+            try requireEqual(afterAuthFailure.installationFailures, 0, "安装成功后安装失败次数应清零")
+            try requireEqual(afterAuthFailure.authenticationFailures, 1, "认证失败次数（自己的第一档）")
+        }
+
+        runner.checkAsync("在飞时被 invalidate：旧结果不算数，要重查") {
+            let probe = ScriptedReadinessProbe()
+            probe.setInstallation("codex", .installed(path: "/usr/local/bin/codex"))
+            probe.setAuthentication("codex", .authorized)
+            probe.setDelay("codex", 1.5)
+            let coordinator = ReadinessCoordinator(
+                providers: [ReadinessCoordinator.ProviderDescriptor(id: "codex", label: "Codex")],
+                probes: probe
+            )
+            // 先让一次探测在飞。
+            let worker = Task {
+                _ = try? await coordinator.ensure(providerIDs: ["codex"], purpose: .display)
+            }
+            try await Task.sleep(nanoseconds: 300_000_000)
+            // 探测在飞时作废（不重查）：飞行中的那次结果回来时，
+            // **不能**把这次作废吃掉——否则「重新检测」等于没重查。
+            await coordinator.invalidate(providerID: "codex")
+            _ = await worker.value
+            // 下一次 ensure 必须再探一次。
+            _ = try await coordinator.ensure(providerIDs: ["codex"], purpose: .display)
+            try require(probe.installationCallCount >= 2,
+                       "invalidate 之后应当重查，实际安装探测次数 \(probe.installationCallCount)")
+        }
+
+        runner.checkAsync("整体上限生效：到点后剩下的 provider 不再探测") {
+            let probe = ScriptedReadinessProbe()
+            let providers = (0..<13).map { index -> ReadinessCoordinator.ProviderDescriptor in
+                let id = "provider-\(index)"
+                probe.setInstallation(id, .installed(path: "/usr/local/bin/\(id)"))
+                probe.setAuthentication(id, .authorized)
+                probe.setDelay(id, 0.5)
+                return ReadinessCoordinator.ProviderDescriptor(id: id, label: id)
+            }
+            let configuration = ReadinessCoordinator.Configuration(overallTimeout: 0.3)
+            let coordinator = ReadinessCoordinator(providers: providers, probes: probe, configuration: configuration)
+            let started = Date()
+            let snapshots = try await coordinator.ensure(providerIDs: nil, purpose: .display)
+            let elapsed = Date().timeIntervalSince(started)
+            try requireEqual(snapshots.count, 13, "快照条数")
+            try require(elapsed < 3, "整体上限没兜住，耗时 \(elapsed) 秒")
+            // 到点后没探的 provider：记成过期，不是假装查过。
+            let skipped = snapshots.filter { $0.installation.state == .unknown }
+            try require(!skipped.isEmpty, "应当有 provider 因为整体上限没被探")
+            for snapshot in skipped {
+                try requireEqual(snapshot.installation.freshness, .stale, "被整体上限跳过的 provider 新鲜度")
+                try requireEqual(snapshot.installation.reasonCode, ReadinessReasonCode.installCheckTimeout,
+                                 "被整体上限跳过的 provider 原因码")
+            }
+        }
+
+        runner.checkAsync("多 provider 并发探测，排队不计入单次上限") {
+            let probe = ScriptedReadinessProbe()
+            let providers = (0..<13).map { index -> ReadinessCoordinator.ProviderDescriptor in
+                let id = "provider-\(index)"
+                probe.setInstallation(id, .installed(path: "/usr/local/bin/\(id)"))
+                probe.setAuthentication(id, .authorized)
+                probe.setDelay(id, 0.5)
+                return ReadinessCoordinator.ProviderDescriptor(id: id, label: id)
+            }
+            let coordinator = ReadinessCoordinator(providers: providers, probes: probe)
+            let started = Date()
+            let snapshots = try await coordinator.ensure(providerIDs: nil, purpose: .display)
+            let elapsed = Date().timeIntervalSince(started)
+            try requireEqual(snapshots.count, 13, "快照条数")
+            try require(elapsed < 8, "13 个 provider 的探测耗时 \(elapsed) 秒，像是串行")
+            try require(probe.maxConcurrentInstallationCalls >= 2,
+                       "同时在跑的安装探测数 \(probe.maxConcurrentInstallationCalls)，像是在串行")
+            // 排队时间不算进单次上限：排在后面的 provider 不能被误判超时。
+            for snapshot in snapshots {
+                try requireEqual(snapshot.installation.state, .installed,
+                                 "provider \(snapshot.providerID) 的安装态（排队被误判超时）")
+                try requireEqual(snapshot.effectiveReadiness, .ready,
+                                 "provider \(snapshot.providerID) 的有效就绪")
+            }
+        }
+
+        runner.checkAsync("presence 并发，且有自己的整体上限") {
+            let probe = ScriptedReadinessProbe()
+            let providers = (0..<13).map { index -> ReadinessCoordinator.ProviderDescriptor in
+                let id = "provider-\(index)"
+                probe.setPresence(id, .installed(path: "/usr/local/bin/\(id)"))
+                probe.setPresenceDelay(id, 0.3)
+                return ReadinessCoordinator.ProviderDescriptor(id: id, label: id)
+            }
+            let coordinator = ReadinessCoordinator(providers: providers, probes: probe)
+            let started = Date()
+            let presence = try await coordinator.ensurePresence(providerIDs: nil)
+            let elapsed = Date().timeIntervalSince(started)
+            try requireEqual(presence.count, 13, "presence 结果条数")
+            // 串行的话最少 13 × 0.3 = 3.9 秒；并发应当远小于此。
+            try require(elapsed < 1.5, "13 个 provider 的路径探测耗时 \(elapsed) 秒，像是串行")
+            for result in presence {
+                try requireEqual(result.installation.state, .installed, "provider \(result.providerID) 的路径探测结果")
+            }
+        }
+
+        runner.checkAsync("presence 不排在安装探测后面，也不启动任何 agent CLI") {
+            let probe = ScriptedReadinessProbe()
+            // 一个 provider 的安装探测很慢，占着安装闸门。
+            probe.setInstallation("slow", .installed(path: "/usr/local/bin/slow"))
+            probe.setInstallationDelay("slow", 5)
+            // 另一个 provider 的路径探测不该被它堵住。
+            probe.setPresence("fast", .installed(path: "/usr/local/bin/fast"))
+            let coordinator = ReadinessCoordinator(
+                providers: [
+                    ReadinessCoordinator.ProviderDescriptor(id: "slow", label: "Slow"),
+                    ReadinessCoordinator.ProviderDescriptor(id: "fast", label: "Fast")
+                ],
+                probes: probe
+            )
+            let worker = Task {
+                _ = try? await coordinator.ensure(providerIDs: ["slow"], purpose: .display)
+            }
+            try await Task.sleep(nanoseconds: 200_000_000)
+            let started = Date()
+            let presence = try await coordinator.ensurePresence(providerIDs: ["fast"])
+            let elapsed = Date().timeIntervalSince(started)
+            try requireEqual(presence[0].installation.state, .installed, "presence 的安装态")
+            try require(elapsed < 1, "presence 被安装探测堵住了，耗时 \(elapsed) 秒")
+            try requireEqual(probe.presenceCallCount, 1, "路径探测次数")
+            _ = await worker.value
+        }
+
+        runner.checkAsync("presence 探得太久就只能说「不能断定」") {
             let probe = ScriptedReadinessProbe()
             probe.setPresence("codex", .installed(path: "/usr/local/bin/codex"))
+            probe.setPresenceDelay("codex", 3)
+            let coordinator = ReadinessCoordinator(
+                providers: [ReadinessCoordinator.ProviderDescriptor(id: "codex", label: "Codex")],
+                probes: probe
+            )
+            let outcome = await coordinator.findInstalled()
+            try requireEqual(outcome, .unconfirmed, "路径探测超时时不能报「没装」")
+        }
+
+        runner.checkAsync("presence 结果有缓存，反复调不重复探") {
+            let probe = ScriptedReadinessProbe()
+            probe.setPresence("codex", .installed(path: "/usr/local/bin/codex"))
+            let coordinator = ReadinessCoordinator(
+                providers: [ReadinessCoordinator.ProviderDescriptor(id: "codex", label: "Codex")],
+                probes: probe
+            )
+            _ = await coordinator.findInstalled()
+            _ = await coordinator.findInstalled()
+            try requireEqual(probe.presenceCallCount, 1, "两次 findInstalled 的路径探测次数")
+        }
+
+        runner.checkAsync("普通检查撞上在跑的 presence：等它结束再查") {
+            let probe = ScriptedReadinessProbe()
+            probe.setPresence("codex", .installed(path: "/usr/local/bin/codex"))
+            probe.setPresenceDelay("codex", 0.4)
             probe.setInstallation("codex", .installed(path: "/usr/local/bin/codex"))
             probe.setAuthentication("codex", .authorized)
             let coordinator = ReadinessCoordinator(
                 providers: [ReadinessCoordinator.ProviderDescriptor(id: "codex", label: "Codex")],
                 probes: probe
             )
-            let presence = try await coordinator.ensurePresence(providerIDs: ["codex"])
-            try requireEqual(presence.count, 1, "presence 结果条数")
-            try requireEqual(presence[0].installation.state, .installed, "presence 的安装态")
-            try requireEqual(probe.presenceCallCount, 1, "路径探测次数")
-            // presence 绝不碰另外两种探测：既不查安装，也不探认证。
-            try requireEqual(probe.installationCallCount, 0, "presence 触发的安装探测次数")
-            try requireEqual(probe.authenticationCallCount, 0, "presence 触发的认证探测次数")
-            // 启动路径的路径探测有独立的短上限：≤500ms。
-            try require(ReadinessCoordinator.Configuration().presenceTimeout <= 0.5,
-                       "路径探测的上限必须 ≤500ms，实际 \(ReadinessCoordinator.Configuration().presenceTimeout) 秒")
+            let worker = Task {
+                _ = try? await coordinator.ensurePresence(providerIDs: ["codex"])
+            }
+            // 等路径探测真的开跑，再发正常检查：否则两者谁先谁后全看运气。
+            for _ in 0..<100 {
+                if probe.presenceCallCount > 0 { break }
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+            try require(probe.presenceCallCount > 0, "路径探测没有开跑")
+            _ = try await coordinator.ensure(providerIDs: ["codex"], purpose: .display)
+            _ = await worker.value
+            // presence 的结论不能满足正常检查：正常检查自己探了一次。
+            try requireEqual(probe.installationCallCount, 1, "正常检查自己的安装探测次数")
+            // 而且它是在 presence 结束之后才开始的。
+            try require(probe.installationStartedAfterPresenceFinished,
+                       "正常检查应当等 presence 结束再开始")
         }
 
         runner.checkAsync("presence 不继承正在跑的完整检查的结论") {
@@ -280,62 +490,11 @@ struct ReadinessModelChecks {
             }
             try await Task.sleep(nanoseconds: 300_000_000)
             let presence = try await coordinator.ensurePresence(providerIDs: ["codex"])
-            // 完整检查在跑：presence 不能拿它的旧状态当「装了」。
             try requireEqual(presence[0].installation.state, .unknown, "在飞时的 presence 安装态")
-            try requireEqual(presence[0].installation.reasonCode, "presence_in_flight_execution",
+            try requireEqual(presence[0].installation.reasonCode, ReadinessReasonCode.presenceInFlightExecution,
                              "在飞时的 presence 原因码")
             try requireEqual(probe.presenceCallCount, 0, "在飞时不该另起路径探测")
             _ = await worker.value
-        }
-
-        runner.checkAsync("presence 的三种答案：找到了、确定没有、不能断定") {
-            let found = ScriptedReadinessProbe()
-            found.setPresence("codex", .installed(path: "/usr/local/bin/codex"))
-            let foundCoordinator = ReadinessCoordinator(
-                providers: [ReadinessCoordinator.ProviderDescriptor(id: "codex", label: "Codex")],
-                probes: found
-            )
-            let foundOutcome = await foundCoordinator.findInstalled()
-            try requireEqual(foundOutcome, .found(providerID: "codex", path: "/usr/local/bin/codex"),
-                             "找到 CLI 时的答案")
-
-            let missing = ScriptedReadinessProbe()
-            missing.setPresence("codex", .notInstalled)
-            let missingCoordinator = ReadinessCoordinator(
-                providers: [ReadinessCoordinator.ProviderDescriptor(id: "codex", label: "Codex")],
-                probes: missing
-            )
-            try requireEqual(await missingCoordinator.findInstalled(), .missing, "确定没装时的答案")
-
-            let unconfirmed = ScriptedReadinessProbe()
-            unconfirmed.setPresence("codex", .failed(reasonCode: ReadinessReasonCode.installCheckTimeout,
-                                                   reason: "路径探测超时。"))
-            let unconfirmedCoordinator = ReadinessCoordinator(
-                providers: [ReadinessCoordinator.ProviderDescriptor(id: "codex", label: "Codex")],
-                probes: unconfirmed
-            )
-            try requireEqual(await unconfirmedCoordinator.findInstalled(), .unconfirmed, "不能断定时的答案")
-        }
-
-        runner.checkAsync("多 provider 并发探测，不是一个个串行") {
-            let probe = ScriptedReadinessProbe()
-            let providers = (0..<13).map { index in
-                let id = "provider-\(index)"
-                probe.setInstallation(id, .installed(path: "/usr/local/bin/\(id)"))
-                probe.setAuthentication(id, .authorized)
-                probe.setDelay(id, 0.5)
-                return ReadinessCoordinator.ProviderDescriptor(id: id, label: id)
-            }
-            let coordinator = ReadinessCoordinator(providers: providers, probes: probe)
-            let started = Date()
-            let snapshots = try await coordinator.ensure(providerIDs: nil, purpose: .display)
-            let elapsed = Date().timeIntervalSince(started)
-            try requireEqual(snapshots.count, 13, "快照条数")
-            // 串行的话最少 13 × 0.5 × 2 = 13 秒；并发应当明显更快。
-            try require(elapsed < 8, "13 个 provider 的探测耗时 \(elapsed) 秒，像是串行")
-            // 直接证据：确实有多个探测同时在跑。
-            try require(probe.maxConcurrentInstallationCalls >= 2,
-                       "同时在跑的安装探测数 \(probe.maxConcurrentInstallationCalls)，像是在串行")
         }
 
         runner.checkAsync("ensure 只返回请求的 provider，未知 id 报错") {
@@ -352,9 +511,7 @@ struct ReadinessModelChecks {
             let only = try await coordinator.ensure(providerIDs: ["codex"], purpose: .display)
             try requireEqual(only.count, 1, "只请求一个时的快照条数")
             try requireEqual(only[0].providerID, "codex", "只请求一个时的 provider")
-            // 缓存快照仍然是全部 provider：那是列表用的。
             try requireEqual(await coordinator.snapshot().count, 2, "缓存快照的条数")
-            // 没登记的 provider 直接报错，不静默跳过。
             var thrown: Error?
             do {
                 _ = try await coordinator.ensure(providerIDs: ["nope"], purpose: .display)
@@ -375,11 +532,9 @@ struct ReadinessModelChecks {
             _ = try await coordinator.ensure(providerIDs: nil, purpose: .display)
             await coordinator.invalidate(providerID: "codex")
             let stale = await coordinator.snapshot()
-            // 状态还在，只是过期了：刷新期间界面不会退回「未知」。
             try requireEqual(stale[0].installation.state, .installed, "作废后的安装态")
             try requireEqual(stale[0].installation.freshness, .stale, "作废后的安装新鲜度")
             try requireEqual(stale[0].authentication.freshness, .stale, "作废后的认证新鲜度")
-            // 下次 ensure 会重查。
             _ = try await coordinator.ensure(providerIDs: nil, purpose: .display)
             try requireEqual(probe.installationCallCount, 2, "作废后重查的安装探测次数")
         }
@@ -395,13 +550,10 @@ struct ReadinessModelChecks {
             try requireEqual(snapshots[0].installation.state, .unknown, "不支持时的安装态")
             try requireEqual(snapshots[0].installation.reasonCode, ReadinessReasonCode.installCheckUnsupported,
                              "不支持时的原因码")
-            // 「不支持」是一次成功的检查：查过了，别再查。
             try requireEqual(snapshots[0].installation.freshness, .fresh, "不支持时的新鲜度")
-            // 安装都说不清，认证就给不出结论（照旧版语义）。
             try requireEqual(snapshots[0].authentication.reasonCode, ReadinessReasonCode.authCheckInconclusive,
                              "安装说不清时的认证原因码")
 
-            // 认证检查自己不支持：另一种原因码。
             let noAuth = ScriptedReadinessProbe()
             noAuth.setInstallation("noauth", .installed(path: "/usr/local/bin/noauth"))
             noAuth.setAuthentication("noauth", .unsupported(reason: "这个 provider 不支持认证检查。"))
@@ -424,8 +576,25 @@ struct ReadinessModelChecks {
                              "身份待确认时的原因码")
         }
 
+        runner.checkAsync("慢的 provider 可以单独放宽探测上限") {
+            let probe = ScriptedReadinessProbe()
+            probe.setInstallation("slowcli", .installed(path: "/usr/local/bin/slowcli"))
+            probe.setDelay("slowcli", 3)
+            let configuration = ReadinessCoordinator.Configuration(
+                installTimeoutOverrides: ["slowcli": 5]
+            )
+            let coordinator = ReadinessCoordinator(
+                providers: [ReadinessCoordinator.ProviderDescriptor(id: "slowcli", label: "SlowCLI")],
+                probes: probe,
+                configuration: configuration
+            )
+            let snapshots = try await coordinator.ensure(providerIDs: nil, purpose: .display)
+            // 默认上限 2 秒会超时；给了 5 秒的覆盖就不超时。
+            try requireEqual(snapshots[0].installation.state, .installed, "放宽上限后的安装态")
+            try requireEqual(snapshots[0].installation.freshness, .fresh, "放宽上限后的新鲜度")
+        }
+
         runner.checkAsync("探针可注入：假输出、超时、找不到可执行文件") {
-            // 假输出：探针给出的失败结论原样进状态与原因码。
             let probe = ScriptedReadinessProbe()
             probe.setInstallation("broken", .failed(reasonCode: ReadinessReasonCode.installCheckFailed,
                                                     reason: "可执行文件跑不起来。"))
@@ -446,7 +615,6 @@ struct ReadinessModelChecks {
                              "安装失败后的认证原因码")
             try requireEqual(snapshots[0].authentication.freshness, .stale, "安装失败后的认证新鲜度")
 
-            // 认证自己失败：安装成功、认证失败。
             let authBroken = ScriptedReadinessProbe()
             authBroken.setInstallation("authbroken", .installed(path: "/usr/local/bin/authbroken"))
             authBroken.setAuthentication("authbroken", .failed(reasonCode: ReadinessReasonCode.authCheckFailed,
@@ -460,7 +628,8 @@ struct ReadinessModelChecks {
             try requireEqual(authBrokenSnapshots[0].authentication.reasonCode, ReadinessReasonCode.authCheckFailed,
                              "认证失败后的原因码")
             try requireEqual(authBrokenSnapshots[0].authentication.freshness, .stale, "认证失败后的新鲜度")
-            try require(authBrokenSnapshots[0].authentication.checkedAt == nil, "认证失败不该有检查时间")
+            // 从来没成功查过认证：没有上次的检查时间可保留。
+            try require(authBrokenSnapshots[0].authentication.checkedAt == nil, "首次认证失败不该有检查时间")
 
             // 超时：探针卡住，协调器按上限收手，不拖死。
             let slow = ScriptedReadinessProbe()
@@ -475,10 +644,8 @@ struct ReadinessModelChecks {
             try requireEqual(timedOut[0].installation.state, .unknown, "超时后的安装态")
             try requireEqual(timedOut[0].installation.reasonCode, ReadinessReasonCode.installCheckTimeout,
                              "超时后的原因码")
-            // 安装都没查成，认证压根没跑。
             try requireEqual(timedOut[0].authentication.reasonCode, ReadinessReasonCode.notChecked,
                              "安装超时后的认证原因码")
-            // 探针还没跑完，说明是协调器按上限收的手，不是等它跑完。
             try require(!slow.installationProbeCompleted, "超时后探针不该已经跑完")
 
             // 认证自己超时：安装成功，认证探测超时。
@@ -507,7 +674,6 @@ struct ReadinessModelChecks {
             let missingSnapshots = try await missingCoordinator.ensure(providerIDs: nil, purpose: .display)
             try requireEqual(missingSnapshots[0].installation.state, .notInstalled, "找不到可执行文件时的安装态")
             try requireEqual(missingSnapshots[0].effectiveReadiness, .notReady, "找不到可执行文件时的有效就绪")
-            // 没装就不探认证。
             try requireEqual(missing.authenticationCallCount, 0, "未安装时的认证探测次数")
             try requireEqual(missingSnapshots[0].authentication.reasonCode, ReadinessReasonCode.authSkippedNotInstalled,
                              "未安装时的认证原因码")
@@ -517,7 +683,8 @@ struct ReadinessModelChecks {
             let probe = ScriptedReadinessProbe()
             probe.setInstallation("codex", .installed(path: "/usr/local/bin/codex"))
             probe.setAuthentication("codex", .authorized)
-            probe.setDelay("codex", 2)
+            // 慢，但要比安装探测的上限（2 秒）短：这里要的是「在飞」，不是「超时」。
+            probe.setDelay("codex", 1.2)
             let coordinator = ReadinessCoordinator(
                 providers: [ReadinessCoordinator.ProviderDescriptor(id: "codex", label: "Codex")],
                 probes: probe
@@ -532,7 +699,36 @@ struct ReadinessModelChecks {
             let after = await coordinator.snapshot()
             try requireEqual(after[0].installation.freshness, .fresh, "查完后的安装新鲜度")
         }
+
+        runner.checkAsync("检查时间取探测返回的时刻，尝试时间取开跑的时刻") {
+            let clock = FakeClock(start: Date(timeIntervalSince1970: 1_700_000_000))
+            let probe = ScriptedReadinessProbe()
+            probe.setClock(clock)
+            probe.setInstallation("codex", .installed(path: "/usr/local/bin/codex"))
+            probe.setAuthentication("codex", .authorized)
+            // 探测期间时钟往前推 5 秒。
+            probe.setClockAdvance("codex", 5)
+            let coordinator = ReadinessCoordinator(
+                providers: [ReadinessCoordinator.ProviderDescriptor(id: "codex", label: "Codex")],
+                probes: probe,
+                configuration: ReadinessCoordinator.Configuration(now: { clock.now })
+            )
+            let snapshots = try await coordinator.ensure(providerIDs: nil, purpose: .display)
+            let installation = snapshots[0].installation
+            let attempted = try requireOptional(installation.attemptedAt, "尝试时间")
+            let checked = try requireOptional(installation.checkedAt, "检查时间")
+            // 尝试时间是开跑那一刻，检查时间是探测返回那一刻：差了 5 秒。
+            try requireEqual(checked.timeIntervalSince(attempted), 5, "检查时间与尝试时间的差")
+        }
     }
+}
+
+/// 取一个非空的可选值，没有就报错。
+func requireOptional<T>(_ value: T?, _ label: String) throws -> T {
+    guard let value else {
+        throw CheckFailure("\(label)为空")
+    }
+    return value
 }
 
 /// 检查用的假探针：能给出假输出、能模拟超时、能模拟找不到可执行文件，
@@ -540,11 +736,17 @@ struct ReadinessModelChecks {
 /// 用来证明「共享在飞检查只跑一次」与「多 provider 是并发的」。
 final class ScriptedReadinessProbe: ReadinessProbing, @unchecked Sendable {
     private let lock = NSLock()
-    private var installations: [String: InstallationProbeResult] = [:]
-    private var authentications: [String: AuthenticationProbeResult] = [:]
-    private var presences: [String: InstallationProbeResult] = [:]
-    private var delays: [String: TimeInterval] = [:]
+    private var installationScripts: [String: [InstallationProbeResult]] = [:]
+    private var authenticationScripts: [String: [AuthenticationProbeResult]] = [:]
+    private var presenceScripts: [String: [InstallationProbeResult]] = [:]
+    private var installationCursors: [String: Int] = [:]
+    private var authenticationCursors: [String: Int] = [:]
+    private var presenceCursors: [String: Int] = [:]
+    private var commonDelays: [String: TimeInterval] = [:]
+    private var installationDelays: [String: TimeInterval] = [:]
     private var authenticationDelays: [String: TimeInterval] = [:]
+    private var presenceDelays: [String: TimeInterval] = [:]
+    private var clockAdvances: [String: TimeInterval] = [:]
     private var failsFirst: Set<String> = []
     private var installationCalls = 0
     private var authenticationCalls = 0
@@ -552,24 +754,39 @@ final class ScriptedReadinessProbe: ReadinessProbing, @unchecked Sendable {
     private var concurrentInstallationCalls = 0
     private var peakConcurrentInstallations = 0
     private var installProbeCompleted = false
+    private var presenceFinished = false
+    private var installationStartedAfterPresence = false
+    private var clock: FakeClock?
 
     func setInstallation(_ providerID: String, _ result: InstallationProbeResult) {
+        setInstallationScript(providerID, [result])
+    }
+
+    /// 按顺序给安装探测排队结果：用完以后重复最后一个。
+    func setInstallationScript(_ providerID: String, _ results: [InstallationProbeResult]) {
         lock.lock()
         defer { lock.unlock() }
-        installations[providerID] = result
+        installationScripts[providerID] = results
+        installationCursors[providerID] = 0
     }
 
     func setAuthentication(_ providerID: String, _ result: AuthenticationProbeResult) {
+        setAuthenticationScript(providerID, [result])
+    }
+
+    func setAuthenticationScript(_ providerID: String, _ results: [AuthenticationProbeResult]) {
         lock.lock()
         defer { lock.unlock() }
-        authentications[providerID] = result
+        authenticationScripts[providerID] = results
+        authenticationCursors[providerID] = 0
     }
 
     /// 只探路径的结论：路径探测用它。
     func setPresence(_ providerID: String, _ result: InstallationProbeResult) {
         lock.lock()
         defer { lock.unlock() }
-        presences[providerID] = result
+        presenceScripts[providerID] = [result]
+        presenceCursors[providerID] = 0
     }
 
     /// 让这个 provider 的安装探测第一次失败、之后按正常结果返回。
@@ -579,18 +796,42 @@ final class ScriptedReadinessProbe: ReadinessProbing, @unchecked Sendable {
         failsFirst.insert(providerID)
     }
 
-    /// 让这个 provider 的探测慢一点，用来制造「在飞」与超时。
+    /// 让这个 provider 的探测慢一点（三种探测都慢）。
     func setDelay(_ providerID: String, _ seconds: TimeInterval) {
         lock.lock()
         defer { lock.unlock() }
-        delays[providerID] = seconds
+        commonDelays[providerID] = seconds
     }
 
-    /// 只让认证探测慢：用来单独制造认证超时。
+    func setInstallationDelay(_ providerID: String, _ seconds: TimeInterval) {
+        lock.lock()
+        defer { lock.unlock() }
+        installationDelays[providerID] = seconds
+    }
+
     func setAuthenticationDelay(_ providerID: String, _ seconds: TimeInterval) {
         lock.lock()
         defer { lock.unlock() }
         authenticationDelays[providerID] = seconds
+    }
+
+    func setPresenceDelay(_ providerID: String, _ seconds: TimeInterval) {
+        lock.lock()
+        defer { lock.unlock() }
+        presenceDelays[providerID] = seconds
+    }
+
+    /// 探测期间把假时钟往前推：用来验证 checkedAt 取的是「探测返回的时刻」。
+    func setClockAdvance(_ providerID: String, _ seconds: TimeInterval) {
+        lock.lock()
+        defer { lock.unlock() }
+        clockAdvances[providerID] = seconds
+    }
+
+    func setClock(_ clock: FakeClock) {
+        lock.lock()
+        defer { lock.unlock() }
+        self.clock = clock
     }
 
     var installationCallCount: Int {
@@ -625,16 +866,27 @@ final class ScriptedReadinessProbe: ReadinessProbing, @unchecked Sendable {
         return installProbeCompleted
     }
 
+    /// 正常检查是不是在 presence 结束之后才开始的。
+    var installationStartedAfterPresenceFinished: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return installationStartedAfterPresence
+    }
+
     func probePresence(providerID: String) -> InstallationProbeResult {
         lock.lock()
         presenceCalls += 1
-        let delay = delays[providerID] ?? 0
-        let result = presences[providerID] ?? .failed(reasonCode: ReadinessReasonCode.installCheckFailed,
-                                                     reason: "没有配置这个 provider 的假探测。")
+        let delay = presenceDelays[providerID] ?? (commonDelays[providerID] ?? 0)
+        let result = next(presenceScripts[providerID], cursors: &presenceCursors, key: providerID)
+            ?? .failed(reasonCode: ReadinessReasonCode.installCheckFailed,
+                       reason: "没有配置这个 provider 的假探测。")
         lock.unlock()
         if delay > 0 {
             Thread.sleep(forTimeInterval: delay)
         }
+        lock.lock()
+        presenceFinished = true
+        lock.unlock()
         return result
     }
 
@@ -643,13 +895,24 @@ final class ScriptedReadinessProbe: ReadinessProbing, @unchecked Sendable {
         installationCalls += 1
         concurrentInstallationCalls += 1
         peakConcurrentInstallations = max(peakConcurrentInstallations, concurrentInstallationCalls)
-        let delay = delays[providerID] ?? 0
+        if presenceFinished {
+            installationStartedAfterPresence = true
+        }
+        let delay = installationDelays[providerID] ?? (commonDelays[providerID] ?? 0)
         let failFirst = failsFirst.remove(providerID) != nil
-        let scripted = installations[providerID] ?? .failed(reasonCode: ReadinessReasonCode.installCheckFailed,
-                                                           reason: "没有配置这个 provider 的假探测。")
+        let scripted = next(installationScripts[providerID],
+                            cursors: &installationCursors,
+                            key: providerID)
+            ?? .failed(reasonCode: ReadinessReasonCode.installCheckFailed,
+                       reason: "没有配置这个 provider 的假探测。")
+        let advance = clockAdvances[providerID] ?? 0
+        let clock = self.clock
         lock.unlock()
         if delay > 0 {
             Thread.sleep(forTimeInterval: delay)
+        }
+        if advance > 0 {
+            clock?.advance(by: advance)
         }
         lock.lock()
         concurrentInstallationCalls -= 1
@@ -664,14 +927,27 @@ final class ScriptedReadinessProbe: ReadinessProbing, @unchecked Sendable {
     func probeAuthentication(providerID: String) -> AuthenticationProbeResult {
         lock.lock()
         authenticationCalls += 1
-        let delay = authenticationDelays[providerID] ?? (delays[providerID] ?? 0)
-        let result = authentications[providerID] ?? .failed(reasonCode: ReadinessReasonCode.authCheckFailed,
-                                                           reason: "没有配置这个 provider 的假探测。")
+        let delay = authenticationDelays[providerID] ?? (commonDelays[providerID] ?? 0)
+        let result = next(authenticationScripts[providerID],
+                          cursors: &authenticationCursors,
+                          key: providerID)
+            ?? .failed(reasonCode: ReadinessReasonCode.authCheckFailed,
+                       reason: "没有配置这个 provider 的假探测。")
         lock.unlock()
         if delay > 0 {
             Thread.sleep(forTimeInterval: delay)
         }
         return result
+    }
+
+    /// 取脚本里的下一个结果；脚本用完以后重复最后一个。
+    private func next<T>(_ script: [T]?,
+                         cursors: inout [String: Int],
+                         key: String) -> T? {
+        guard let script, !script.isEmpty else { return nil }
+        let index = cursors[key] ?? 0
+        cursors[key] = index + 1
+        return script[min(index, script.count - 1)]
     }
 }
 

@@ -203,6 +203,7 @@ public enum ReadinessReasonCode {
     public static let installIdentityPending = "install_identity_pending"
     public static let installCheckTimeout = "install_check_timeout"
     public static let installCheckFailed = "install_check_failed"
+    public static let installCheckCancelled = "install_check_cancelled"
     public static let authorized = "authorized"
     public static let unauthorized = "unauthorized"
     public static let authConfigured = "auth_configured_unverified"
@@ -211,5 +212,8 @@ public enum ReadinessReasonCode {
     public static let authCheckInconclusive = "auth_check_inconclusive"
     public static let authCheckTimeout = "auth_check_timeout"
     public static let authCheckFailed = "auth_check_failed"
+    public static let authCheckCancelled = "auth_check_cancelled"
     public static let authSkippedNotInstalled = "auth_skipped_not_installed"
+    /// 完整安装检查在飞时，路径探测不继承它的结论。
+    public static let presenceInFlightExecution = "presence_in_flight_execution"
 }
